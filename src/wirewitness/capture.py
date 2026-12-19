@@ -1,0 +1,285 @@
+"""Read a bounded window from an IEEE-style digital Value Change Dump.
+
+This is a deliberately small, strict reader. It resolves names once, retains
+only requested signals, and samples values *before* any change at a positive
+clock timestamp. No interpolation across a clock gap or unknown transition.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+
+from .common import Error
+from .rtl import guarded_read
+from .spec import fields, integer, nets, require
+
+MAX_BYTES = 32 * 1024 * 1024
+
+
+@dataclass(frozen=True)
+class Var:
+    key: str
+    width: int
+    left: int
+    right: int
+
+
+@dataclass(frozen=True)
+class Fact:
+    signal: str
+    cycle: int
+    value: bool
+    ref: int
+
+    def literal(self):
+        return self.ref if self.value else -self.ref
+
+    def report(self):
+        return {"signal": self.signal, "cycle": self.cycle, "value": int(self.value)}
+
+
+@dataclass
+class Capture:
+    settings: dict
+    times: list[int]
+    facts: list[Fact]
+    unknown: int
+
+
+def read_bytes(file):
+    require(
+        file.is_file() and file.stat().st_size <= MAX_BYTES, "Expected a VCD file of at most 32 MiB"
+    )
+    return file.read_bytes()
+
+
+def options(spec, scope="", clock=None, skip=0, mapping=None, reset=None):
+    def path(name):
+        return f"{scope}.{name}" if scope else name
+
+    if not mapping:
+        mapping = {k: path(k) for k in spec.observed}
+    return {"clock": clock or path(spec.clock), "skip": skip, "map": mapping, "reset": reset}
+
+
+def validate(settings):
+    fields(settings, ("clock", "skip", "map", "reset"), "capture settings")
+    require(set(settings) == {"clock", "skip", "map", "reset"}, "Incomplete capture settings")
+    integer(settings["skip"], "skip", 0, 10**8)
+    mapping = settings["map"]
+    require(
+        isinstance(mapping, dict) and 1 <= len(mapping) <= 1024,
+        "Choose 1 to 1,024 VCD channels with --probe NET=PATH",
+    )
+    nets(list(mapping), "VCD mapping")
+    for name in [
+        settings["clock"],
+        *mapping.values(),
+        *([settings["reset"]] if settings["reset"] is not None else []),
+    ]:
+        require(
+            isinstance(name, str)
+            and 0 < len(name) <= 2048
+            and name.isprintable()
+            and not re.search(r"\s", name),
+            "Expected a fully qualified VCD name",
+        )
+
+
+def directive(tokens):
+    words = []
+    for item in tokens:
+        if item == "$end":
+            return words
+        words.append(item)
+        require(len(words) <= 65536, "Oversized VCD directive")
+    raise Error("Unterminated VCD directive")
+
+
+def header(tokens):
+    scope = []
+    names = {}
+    keys = {}
+    for token in tokens:
+        require(token.startswith("$"), "Expected VCD definitions")
+        parts = directive(tokens)
+        if token == "$enddefinitions":
+            require(not scope and not parts, "Unbalanced VCD scopes")
+            return names, keys
+        if token == "$scope":
+            require(len(parts) == 2 and len(scope) < 64, "Malformed or too deeply nested VCD scope")
+            scope.append(parts[1].removeprefix("\\"))
+        elif token == "$upscope":
+            require(scope and not parts, "Unmatched VCD upscope")
+            scope.pop()
+        elif token == "$var":
+            require(len(parts) >= 4 and parts[1].isdigit(), "Malformed VCD variable")
+            _kind, size, key, name, *suffix = parts
+            width = integer(int(size), "VCD width", 1, 32768)
+            name = name.removeprefix("\\")
+            if suffix:
+                suffix_text = "".join(suffix)
+                m = re.fullmatch(r"\[(-?\d+)(?::(-?\d+))?\]", suffix_text)
+                require(m, "Malformed VCD subscript")
+                if m[2] is None:
+                    name += suffix_text
+                    left, right = width - 1, 0
+                else:
+                    left, right = int(m[1]), int(m[2])
+                    require(abs(left - right) + 1 == width, "Inconsistent VCD range")
+            else:
+                left, right = width - 1, 0
+            full = ".".join([*scope, name])
+            require(len(names) < 100000 and len(full) <= 4096, "Oversized VCD dictionary")
+            require(keys.setdefault(key, width) == width, "VCD aliases have different widths")
+            ref = Var(key, width, left, right)
+            require(names.setdefault(full, ref) == ref, f"Ambiguous VCD name {full}")
+        elif token not in ("$comment", "$date", "$version", "$timescale"):
+            raise Error(f"Unsupported VCD header token {token[:80]!r}")
+    raise Error("VCD has no enddefinitions marker")
+
+
+def resolve(names, name):
+    if name in names:
+        entry = names[name]
+        # Bits in a VCD vector value are written MSB first.
+        return [(entry.key, i) for i in reversed(range(entry.width))]
+    m = re.fullmatch(r"(.+)\[(-?\d+)\]", name)
+    if m and m[1] in names:
+        var = names[m[1]]
+        index = int(m[2])
+        if min(var.left, var.right) <= index <= max(var.left, var.right):
+            return [(var.key, abs(index - var.left))]
+    raise Error(f"No VCD signal {name!r}. Check --scope or supply --probe NET=PATH.")
+
+
+def changes(tokens, widths, needed):
+    """Yield each timestamp exactly once, even when the dump repeats #N."""
+    time = 0
+    pending = {}
+    for token in tokens:
+        if token.startswith("#"):
+            require(token[1:].isdigit() and len(token) <= 32, "Malformed VCD timestamp")
+            at = int(token[1:])
+            require(at >= time, "VCD time moved backwards")
+            if at != time:
+                yield time, pending
+                time = at
+                pending = {}
+            continue
+        if token.startswith("$"):
+            if token == "$comment":
+                directive(tokens)
+            elif token in ("$dumpon", "$dumpoff"):
+                raise Error("VCD dump gaps may hide clock edges. Export a contiguous window.")
+            else:
+                require(token in ("$dumpvars", "$dumpall", "$end"), "Unsupported VCD command")
+            continue
+        if token[0] in "01zZxX":
+            key = token[1:]
+            word = token[0].lower()
+            require(widths.get(key) == 1, "A scalar change must name a declared bit")
+        elif token[0] in "bB":
+            key = next(tokens, None)
+            word = token[1:].lower()
+            require(
+                key in widths and len(word) <= widths[key] and re.fullmatch("[01xz]+", word),
+                "Invalid VCD vector or identifier",
+            )
+            if key in needed:
+                word = word.rjust(widths[key], word[0] if word[0] in "xz" else "0")
+        elif token[0] in "rRsS":
+            key = next(tokens, None)
+            require(key in widths and key not in needed, "Real or string VCD signal selected")
+            continue
+        else:
+            raise Error(f"Unsupported VCD change {token[:60]!r}")
+        if key in needed:
+            pending.setdefault(key, []).append(word)
+    yield time, pending
+
+
+def sample(w, data: bytes, settings):
+    validate(settings)
+    require(0 < len(data) <= MAX_BYTES, "Use a nonempty VCD of at most 32 MiB")
+    tokens = (m.group() for m in re.finditer(r"\S+", data.decode("utf-8")))
+    names, widths = header(tokens)
+
+    def control(path):
+        bits = resolve(names, path)
+        require(
+            len(bits) == 1 and widths[bits[0][0]] == 1,
+            "Control signals must be scalar VCD declarations",
+        )
+        return bits[0][0]
+
+    clk = control(settings["clock"])
+    rst = control(settings["reset"]) if settings["reset"] else None
+    require(
+        rst is None or (w.spec.reset and clk != rst),
+        "Reset mapping requires a distinct declared reset",
+    )
+    selected = []
+    seen = set()
+    for signal, path in sorted(settings["map"].items()):
+        src = resolve(names, path)
+        dest = w.circuit.expand([signal])
+        require(len(src) == len(dest), f"Width mismatch between {signal} and {path}")
+        for (key, pos), (label, wire) in zip(src, dest):
+            require(
+                label not in seen
+                and wire not in (w.circuit.clk, w.circuit.rst)
+                and key not in (clk, rst),
+                "A signal is repeated or aliases a control",
+            )
+            seen.add(label)
+            selected.append((label, wire, key, pos))
+    require(len(selected) * (w.spec.last + 1) <= 32768, "Select at most 32,768 sampled bits")
+    needed = {clk, *[t[2] for t in selected]}
+    if rst:
+        needed.add(rst)
+    previous = {}
+    times = []
+    facts = []
+    skipped = 0
+    missing = 0
+    last_reset = None
+    for at, updates in changes(tokens, widths, needed):
+        clocks = updates.get(clk, [])
+        old = previous.get(clk)
+        if clocks:
+            require(len(set(clocks)) == 1, "Multiple clock values at one VCD timestamp")
+            new = clocks[-1]
+            require(new in "01", "Unknown VCD clock value")
+            if old == "0" and new == "1":
+                reset_value = previous.get(rst) if rst else None
+                if skipped < settings["skip"]:
+                    skipped += 1
+                else:
+                    t = len(times)
+                    if rst:
+                        if t == 0 and w.spec.start == "reset":
+                            require(
+                                last_reset == str(w.spec.active),
+                                "Select the first sample after a measured reset edge",
+                            )
+                        require(
+                            reset_value == str(1 - w.spec.active),
+                            "Reset is active or unknown inside the capture",
+                        )
+                    times.append(at)
+                    for label, wire, key, pos in selected:
+                        value = previous[key][pos] if key in previous else "x"
+                        if value in "xz":
+                            missing += 1
+                        else:
+                            ref = guarded_read(w.circuit, wire, t)
+                            facts.append(Fact(label, t, value == "1", ref))
+                    if len(times) == w.spec.last + 1:
+                        return Capture(settings, times, facts, missing)
+                last_reset = reset_value
+        previous.update((key, words[-1]) for key, words in updates.items())
+    raise Error(
+        f"Found {len(times)} selected rising edges. Need {w.spec.last + 1} after skipping {settings['skip']}."
+    )

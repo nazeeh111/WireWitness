@@ -1,0 +1,326 @@
+// Every "yes" returned by check is a universal quantifier over the
+// matching concrete inputs, even for adversarial split trees.
+#![targets("x86_64-linux")]
+
+use core::marker::Model;
+
+type Rail = (bool, bool);
+type Gate = (usize, usize);
+
+#[derive(Drop)]
+#[total]
+enum Cover {
+    Done,
+    Fork(usize, Box<Cover>, Box<Cover>),
+}
+
+impl Model for Cover {
+    ghost Value = { specs.Cover };
+    ghost Done = { specs.done };
+    ghost Fork = { specs.fork };
+}
+
+#[total]
+fn nand(x: Rail, y: Rail) -> Rail
+    ensures { result ≡ specs.nand x y }
+{
+    (x.1 && y.1, x.0 || y.0)
+}
+
+#[total]
+fn at(slots: &[Rail], wire: usize) -> Rail
+    ensures { result ≡ specs.probe slots.now wire }
+{
+    if wire < slots.len() { slots[wire] } else { (true, true) }
+}
+
+#[total]
+fn replay(mut slots: Vec<Rail>, gates: &[Gate]) -> Vec<Rail>
+    ensures { result ≡ specs.replay gates.now slots }
+{
+    for &g in gates {
+        let x = at(&slots, g.0);
+        let y = at(&slots, g.1);
+        slots.push(nand(x, y));
+    }
+    slots
+}
+
+#[total]
+fn force(mut slots: Vec<Rail>, wire: usize, value: bool) -> Vec<Rail>
+    ensures { result ≡ specs.force slots wire value }
+{
+    if wire < slots.len() {
+        slots[wire] = (!value, value);
+    }
+    slots
+}
+
+#[total]
+fn duplicate(slots: &[Rail]) -> Vec<Rail>
+    ensures { result ≡ slots.now }
+{
+    let mut copy = Vec::new();
+    for &x in slots {
+        copy.push(x);
+    }
+    copy
+}
+
+#[total]
+fn check(tree: &Cover, gates: &[Gate], slots: Vec<Rail>, root: usize) -> bool
+    ensures { result ≡ specs.closed tree.now gates.now slots root }
+{
+    match tree {
+        Cover::Done => !at(&replay(slots, gates), root).1,
+        Cover::Fork(i, left, right) => {
+            let low = force(duplicate(&slots), *i, false);
+            let high = force(slots, *i, true);
+            check(left, gates, low, root) && check(right, gates, high, root)
+        }
+    }
+}
+
+#[total]
+fn certify(tree: &Cover, gates: &[Gate], slots: Vec<Rail>, root: usize) -> bool
+    ensures {
+        result ≡ true → (bs : List Bool) → specs.R slots bs →
+          specs.value gates.now bs root ≡ false
+    }
+{
+    check(tree, gates, slots, root)
+}
+
+// A second kind of certificate avoids enumerating probe selections.
+// Every price vector is supplied as untrusted advice. The checker demands
+// exact payment at every separator and forbids machine-word underflow.
+#[derive(Drop)]
+#[total]
+enum Row {
+    End,
+    Slot(usize, bool, Box<Row>),
+}
+
+impl Model for Row {
+    ghost Value = { specs.Row };
+    ghost End = { specs.end };
+    ghost Slot = { specs.slot };
+}
+
+#[derive(Drop)]
+#[total]
+enum Ledger {
+    Settled,
+    Debit(usize, Row, Box<Ledger>),
+}
+
+impl Model for Ledger {
+    ghost Value = { specs.Ledger };
+    ghost Settled = { specs.settled };
+    ghost Debit = { specs.debit };
+}
+
+#[total]
+fn charge(before: &Row, after: &Row, amount: usize) -> bool
+    ensures { result ≡ true → specs.charged before.now after.now amount }
+{
+    match (before, after) {
+        (Row::End, Row::End) => true,
+        (Row::Slot(p, split, xs), Row::Slot(q, _, ys)) => {
+            let fee = if *split { amount } else { 0 };
+            fee <= *p && *p - fee == *q && charge(xs, ys, amount)
+        }
+        _ => false,
+    }
+}
+
+#[total]
+fn funded(row: &Row, ledger: &Ledger, claim: usize) -> bool
+    ensures { result ≡ true → specs.funded row.now ledger.now claim }
+{
+    match ledger {
+        Ledger::Settled => claim == 0,
+        Ledger::Debit(amount, after, more) => {
+            *amount <= claim && charge(row, after, *amount) && funded(after, more, claim - *amount)
+        }
+    }
+}
+
+#[total]
+fn minimum(row: &Row, ledger: &Ledger, claim: usize) -> bool
+    ensures {
+        result ≡ true → (plan : List Bool) → specs.hits row.now ledger.now plan →
+          claim ≤ specs.price row.now plan
+    }
+{
+    funded(row, ledger, claim)
+}
+
+// Row cells arrive in reverse order, terminal row first. This keeps
+// untrusted parsing iterative and the checked recurrence forward.
+fn row(words: &mut Vec<usize>, width: usize) -> Option<Row> {
+    let mut out = Row::End;
+    for _ in 0..width {
+        let price = words.pop()?;
+        let split = words.pop()?;
+        if split > 1 {
+            return None;
+        }
+        out = Row::Slot(price, split == 1, Box::new(out));
+    }
+    Some(out)
+}
+
+#[unconfined]
+fn payment(words: &mut Vec<usize>) -> Option<()> {
+    let width = words.pop()?;
+    let count = words.pop()?;
+    let claim = words.pop()?;
+    if width == 0 || width > 512 || count == 0 || count > 512 {
+        return None;
+    }
+    let mut current = row(words, width)?;
+    let mut ledger = Ledger::Settled;
+    for _ in 0..count {
+        let amount = words.pop()?;
+        ledger = Ledger::Debit(amount, current, Box::new(ledger));
+        current = row(words, width)?;
+    }
+    if !minimum(&current, &ledger, claim) {
+        return None;
+    }
+    println!("0");
+    Some(())
+}
+
+
+// Search is untrusted advice. The only path to an accepted case calls
+// certify on the original inputs, even if we built the tree ourselves.
+fn discover(gates: &[Gate], slots: Vec<Rail>, root: usize, fuel: &mut usize) -> Option<Cover> {
+    if *fuel == 0 {
+        return None;
+    }
+    *fuel -= 1;
+    if check(&Cover::Done, gates, duplicate(&slots), root) {
+        return Some(Cover::Done);
+    }
+    for i in 0..slots.len() {
+        let pair = at(&slots, i);
+        if pair.0 && pair.1 {
+            let low = force(duplicate(&slots), i, false);
+            let high = force(duplicate(&slots), i, true);
+            let left = discover(gates, low, root, fuel)?;
+            let right = discover(gates, high, root, fuel)?;
+            return Some(Cover::Fork(i, Box::new(left), Box::new(right)));
+        }
+    }
+    None
+}
+
+// Only the integer framing is read here. The graph, input rails and root
+// are regenerated by the host from the project when replaying evidence.
+fn tree(words: &mut Vec<usize>, slots: usize, depth: usize) -> Option<Cover> {
+    if words.pop()? == 0 {
+        return Some(Cover::Done);
+    }
+    let i = words.pop()?;
+    if depth == 0 || i >= slots {
+        return None;
+    }
+    let a = tree(words, slots, depth - 1)?;
+    let b = tree(words, slots, depth - 1)?;
+    Some(Cover::Fork(i, Box::new(a), Box::new(b)))
+}
+
+#[unconfined]
+fn emit(t: &Cover) {
+    match t {
+        Cover::Done => println!("0"),
+        Cover::Fork(i, a, b) => {
+            println!("1 {}", *i);
+            emit(a);
+            emit(b);
+        }
+    }
+}
+
+#[unconfined]
+fn one(words: &mut Vec<usize>) -> Option<()> {
+    let count = words.pop()?;
+    if count == 0 {
+        return payment(words);
+    }
+    let mut slots = Vec::new();
+    for _ in 0..count {
+        let v = words.pop()?;
+        if v > 2 {
+            return None;
+        }
+        slots.push((v != 1, v != 0));
+    }
+    let n = words.pop()?;
+    let mut gates = Vec::new();
+    for i in 0..n {
+        let a = words.pop()?;
+        let b = words.pop()?;
+        let end = count.checked_add(i)?;
+        if a >= end || b >= end {
+            return None;
+        }
+        gates.push((a, b));
+    }
+    let root = words.pop()?;
+    if root >= count.checked_add(n)? {
+        return None;
+    }
+    let mode = words.pop()?;
+    let proof = if mode == 0 {
+        tree(words, count, 512)?
+    } else {
+        let mut fuel = words.pop()?;
+        discover(&gates, duplicate(&slots), root, &mut fuel)?
+    };
+    if !certify(&proof, &gates, slots, root) {
+        return None;
+    }
+    emit(&proof);
+    Some(())
+}
+
+#[unconfined]
+fn batch(text: &str) -> Option<()> {
+    let mut forward = Vec::new();
+    for token in text.split_ascii_whitespace() {
+        let word = token.parse::<usize>().ok()?;
+        forward.push(word);
+    }
+    let mut words = Vec::new();
+    while let Some(v) = forward.pop() {
+        words.push(v);
+    }
+    if words.pop()? != 771 {
+        return None;
+    }
+    let cases = words.pop()?;
+    if cases == 0 {
+        return None;
+    }
+    for _ in 0..cases {
+        one(&mut words)?;
+    }
+    if !words.is_empty() {
+        return None;
+    }
+    Some(())
+}
+
+#[unconfined]
+fn main() -> u8 {
+    use std::io::{self, Read};
+    let mut text = String::new();
+    if io::stdin().read_to_string(&mut text).is_ok() && batch(&text).is_some() {
+        println!("CLOSED");
+        return 0;
+    }
+    1
+}

@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="@policy@">
+<meta name="color-scheme" content="dark">
+<meta name="description" content="Compare FPGA executions, trace a hidden failure and inspect a checked trigger in WireWitness.">
+<title>WireWitness · FPGA debugger</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect x='0' y='0' width='40' height='40' rx='6' fill='%23171719'/%3E%3Cpath d='M4 11h6v18h7V11h6v18h7V11h6' stroke='%2374ecd2' stroke-width='3' fill='none'/%3E%3C/svg%3E">
+<style>@css@</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to experiment</a>
+<header class="topbar">
+  <div class="mark" aria-hidden="true">
+    <svg viewBox="0 0 40 32" width="34" height="28" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linejoin="round">
+      <path d="M1 5H7V26H15V5H23V26H31V5H39"/>
+      <path d="M1 12H7V26H15V12H23V18H31V12H39" stroke="var(--trace)"/>
+    </svg>
+  </div>
+  <strong class="brand">WireWitness</strong>
+  <div class="identity"><span class="slash" aria-hidden="true">/</span>
+    <label class="project" title="Switch experiment"><span id="projectName">Project</span><span id="down"></span>
+      <select id="projects" aria-label="Project"></select>
+    </label>
+  </div>
+  <div class="tools"><span id="mode"></span>
+    <button id="edit" class="outlined">Open RTL</button>
+    <button id="download" class="primary">Export</button>
+  </div>
+</header>
+<aside class="rail"><nav id="views" aria-label="Workspace"></nav></aside>
+<main id="main" tabindex="-1">
+  <div id="heading"></div>
+  <section id="screen"></section>
+</main>
+<dialog id="dialog" aria-labelledby="dialogTitle"></dialog>
+<div id="status" role="status" aria-live="polite"></div>
+<noscript>JavaScript is required for waveform interaction. The JSON records, Verilog and VCD remain usable separately.</noscript>
+<script type="application/json" id="experiment">@payload@</script>
+<script>@app@</script>
+<!-- Font licenses
+@licenses@
+-->
+</body>
+</html>

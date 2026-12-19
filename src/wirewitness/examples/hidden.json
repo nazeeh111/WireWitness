@@ -1,0 +1,12 @@
+{
+  "top":"writers", "sources":["hidden.sv"], "clock":"clk",
+  "reset":{"signal":"rst","active":1}, "start":"reset",
+  "event":"write_a && write_b && (data_a != data_b)",
+  "history":4, "delay":1,
+  "observed":["busy","held"],
+  "candidates":[
+    {"name":"Port A strobe","signals":["write_a"],"cost":1},
+    {"name":"Port B strobe","signals":["write_b"],"cost":1},
+    {"name":"Port B data","signals":["data_b"],"cost":2}
+  ], "budget":4
+}

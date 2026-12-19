@@ -1,0 +1,72 @@
+{
+  "axis_register": {
+    "name": "Skid entry while downstream stalls",
+    "repo": "alexforencich/verilog-axis",
+    "rev": "48ff7a7e2ef782cf778d47910cf85835c64b1bce",
+    "file": "rtl/axis_register.v",
+    "sha256": "599fde2d6c2d806643bbffb7c444297e69a71871f962d4b741ec1914342e0d39"
+  },
+  "axis_fifo": {
+    "name": "Upstream blocked at a full FIFO",
+    "repo": "alexforencich/verilog-axis",
+    "rev": "48ff7a7e2ef782cf778d47910cf85835c64b1bce",
+    "file": "rtl/axis_fifo.v",
+    "sha256": "aefddc67fc3552d919280424606fc6b048e61d7df9ee7ee0f8801c082c1cfc39"
+  },
+  "uart_rx": {
+    "name": "Receive overrun condition one cycle before the status bit",
+    "repo": "alexforencich/verilog-uart",
+    "rev": "1b867e53af738e4a8bc7c839ca2f1c07f40382dc",
+    "file": "rtl/uart_rx.v",
+    "sha256": "e686104e5ff2d25fa1504e8d08259cef508f2ec9c9e8cfa63364f3fcb39b9f5c"
+  },
+  "uart_now": {
+    "name": "Same overrun at zero delay",
+    "repo": "alexforencich/verilog-uart",
+    "rev": "1b867e53af738e4a8bc7c839ca2f1c07f40382dc",
+    "file": "rtl/uart_rx.v",
+    "sha256": "e686104e5ff2d25fa1504e8d08259cef508f2ec9c9e8cfa63364f3fcb39b9f5c"
+  },
+  "skidbuffer": {
+    "name": "Backpressure fills the skid slot",
+    "repo": "ZipCPU/wb2axip",
+    "rev": "2e8d3bc2d26ddc33d1881022a2a2b9d3f0c16b9b",
+    "file": "rtl/skidbuffer.v",
+    "sha256": "ed1fda9192563fd7fd7033b564e8cf47ad6cb63ba4f578ed2c302037d47a5389"
+  },
+  "ibex_counter": {
+    "name": "Counter rolls over without a software load",
+    "repo": "lowRISC/ibex",
+    "rev": "b7dbf47a631d6b6485e3a06a8183d33dfc26c5d7",
+    "file": "rtl/ibex_counter.sv",
+    "sha256": "0e953e2e05b5070833029d0f6fed6d3a48fbd3c02dc05785962fb0d451425d8e"
+  },
+  "easyaxil": {
+    "name": "Write response blocks an offered address or beat",
+    "repo": "ZipCPU/wb2axip",
+    "rev": "2e8d3bc2d26ddc33d1881022a2a2b9d3f0c16b9b",
+    "file": "rtl/easyaxil.v",
+    "sha256": "e5cc2acfca9814c1bb17da869cca35097e799e711ea7d8e17463d89be176cd44"
+  },
+  "picorv32": {
+    "name": "Backpressured store to the high address region",
+    "repo": "YosysHQ/picorv32",
+    "rev": "ef203c2b0a3fb793280f5114941416c425c5b461",
+    "file": "picorv32.v",
+    "sha256": "0836050971b3c6cdd28ac3b1e5719a67fb645161912bef1e472e63995ceb0622"
+  },
+  "skidbuffer_reset": {
+    "name": "First post-reset skid insertion",
+    "repo": "ZipCPU/wb2axip",
+    "rev": "2e8d3bc2d26ddc33d1881022a2a2b9d3f0c16b9b",
+    "file": "rtl/skidbuffer.v",
+    "sha256": "ed1fda9192563fd7fd7033b564e8cf47ad6cb63ba4f578ed2c302037d47a5389"
+  },
+  "easyaxil_reset": {
+    "name": "Blocked AXI-Lite response after reset",
+    "repo": "ZipCPU/wb2axip",
+    "rev": "2e8d3bc2d26ddc33d1881022a2a2b9d3f0c16b9b",
+    "file": "rtl/easyaxil.v",
+    "sha256": "e5cc2acfca9814c1bb17da869cca35097e799e711ea7d8e17463d89be176cd44"
+  }
+}

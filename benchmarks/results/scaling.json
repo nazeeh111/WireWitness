@@ -1,0 +1,429 @@
+{
+  "kernel": "dcefc4756eaa1d9e7358830bdd9e7bff1a1d8b00258757f2f5c0daa308bed4f1",
+  "lanes": [
+    {
+      "lanes": 128,
+      "actions": 256,
+      "cost": 128,
+      "optima": 340282366920938463463374607431768211456,
+      "cheaper_subsets": 55011715206933494542740618325412810482764886481832701003424573720324305444573,
+      "conflicts": 128,
+      "placement": {
+        "cost": 128,
+        "sat_calls": 3,
+        "maxsmt_calls": 0,
+        "cpu_ms": 113.763,
+        "wall_ms": 1973.598
+      },
+      "native": {
+        "questions": 136,
+        "max_free": 1,
+        "fuel": 100000,
+        "status": "closed",
+        "leaves": 136,
+        "bytes": 2352292,
+        "cpu_ms": 1025.59,
+        "wall_ms": 17402.7
+      },
+      "eda": {
+        "monitor_replay": true,
+        "integration_elaborated": true,
+        "yosys_sat_checks": 4
+      },
+      "price_question": {
+        "questions": 1,
+        "max_free": 0,
+        "fuel": 4096,
+        "status": "closed",
+        "leaves": 0,
+        "bytes": 132372,
+        "cpu_ms": 671.26,
+        "wall_ms": 10800.01
+      },
+      "maxsmt": {
+        "cost": 128,
+        "sat_calls": 3,
+        "maxsmt_calls": 1,
+        "cpu_ms": 141.624,
+        "wall_ms": 2118.708
+      }
+    },
+    {
+      "lanes": 64,
+      "actions": 128,
+      "cost": 64,
+      "optima": 18446744073709551616,
+      "cheaper_subsets": 158165610439505190298619509827693829853,
+      "conflicts": 64,
+      "placement": {
+        "cost": 64,
+        "sat_calls": 3,
+        "maxsmt_calls": 0,
+        "cpu_ms": 105.891,
+        "wall_ms": 2934.68
+      },
+      "native": {
+        "questions": 72,
+        "max_free": 1,
+        "fuel": 100000,
+        "status": "closed",
+        "leaves": 72,
+        "bytes": 526991,
+        "cpu_ms": 677.94,
+        "wall_ms": 13429.65
+      },
+      "eda": {
+        "monitor_replay": true,
+        "integration_elaborated": true,
+        "yosys_sat_checks": 4
+      },
+      "price_question": {
+        "questions": 1,
+        "max_free": 0,
+        "fuel": 4096,
+        "status": "closed",
+        "leaves": 0,
+        "bytes": 33426,
+        "cpu_ms": 644.49,
+        "wall_ms": 9672.77
+      },
+      "maxsmt": {
+        "cost": 64,
+        "sat_calls": 3,
+        "maxsmt_calls": 1,
+        "cpu_ms": 135.0,
+        "wall_ms": 2462.959
+      }
+    },
+    {
+      "lanes": 32,
+      "actions": 64,
+      "cost": 32,
+      "optima": 4294967296,
+      "cheaper_subsets": 8307059966383480541,
+      "conflicts": 32,
+      "placement": {
+        "cost": 32,
+        "sat_calls": 3,
+        "maxsmt_calls": 0,
+        "cpu_ms": 75.912,
+        "wall_ms": 1290.246
+      },
+      "native": {
+        "questions": 40,
+        "max_free": 1,
+        "fuel": 100000,
+        "status": "closed",
+        "leaves": 40,
+        "bytes": 126870,
+        "cpu_ms": 626.04,
+        "wall_ms": 10568.51
+      },
+      "eda": {
+        "monitor_replay": true,
+        "integration_elaborated": true,
+        "yosys_sat_checks": 4
+      },
+      "price_question": {
+        "questions": 1,
+        "max_free": 0,
+        "fuel": 4096,
+        "status": "closed",
+        "leaves": 0,
+        "bytes": 8529,
+        "cpu_ms": 659.87,
+        "wall_ms": 17288.26
+      },
+      "no_seeding": {
+        "cost": 32,
+        "sat_calls": 458,
+        "maxsmt_calls": 0,
+        "cpu_ms": 1638.571,
+        "wall_ms": 98609.452
+      },
+      "maxsmt": {
+        "cost": 32,
+        "sat_calls": 3,
+        "maxsmt_calls": 1,
+        "cpu_ms": 140.897,
+        "wall_ms": 6486.17
+      }
+    },
+    {
+      "lanes": 16,
+      "actions": 32,
+      "cost": 16,
+      "optima": 65536,
+      "cheaper_subsets": 1846943453,
+      "conflicts": 16,
+      "placement": {
+        "cost": 16,
+        "sat_calls": 3,
+        "maxsmt_calls": 0,
+        "cpu_ms": 85.187,
+        "wall_ms": 2866.866
+      },
+      "native": {
+        "questions": 24,
+        "max_free": 1,
+        "fuel": 100000,
+        "status": "closed",
+        "leaves": 24,
+        "bytes": 31048,
+        "cpu_ms": 356.59,
+        "wall_ms": 7109.37
+      },
+      "eda": {
+        "monitor_replay": true,
+        "integration_elaborated": true,
+        "yosys_sat_checks": 4
+      },
+      "price_question": {
+        "questions": 1,
+        "max_free": 0,
+        "fuel": 4096,
+        "status": "closed",
+        "leaves": 0,
+        "bytes": 2225,
+        "cpu_ms": 327.94,
+        "wall_ms": 6863.58
+      },
+      "no_seeding": {
+        "cost": 16,
+        "sat_calls": 201,
+        "maxsmt_calls": 0,
+        "cpu_ms": 238.421,
+        "wall_ms": 9710.248
+      },
+      "maxsmt": {
+        "cost": 16,
+        "sat_calls": 3,
+        "maxsmt_calls": 1,
+        "cpu_ms": 65.514,
+        "wall_ms": 528.791
+      }
+    },
+    {
+      "lanes": 12,
+      "actions": 24,
+      "cost": 12,
+      "optima": 4096,
+      "cheaper_subsets": 7036530,
+      "conflicts": 12,
+      "placement": {
+        "cost": 12,
+        "sat_calls": 3,
+        "maxsmt_calls": 0,
+        "cpu_ms": 45.332,
+        "wall_ms": 517.108
+      },
+      "native": {
+        "questions": 20,
+        "max_free": 1,
+        "fuel": 100000,
+        "status": "closed",
+        "leaves": 20,
+        "bytes": 17221,
+        "cpu_ms": 329.51,
+        "wall_ms": 6634.25
+      },
+      "eda": {
+        "monitor_replay": true,
+        "integration_elaborated": true,
+        "yosys_sat_checks": 4
+      },
+      "price_question": {
+        "questions": 1,
+        "max_free": 0,
+        "fuel": 4096,
+        "status": "closed",
+        "leaves": 0,
+        "bytes": 1289,
+        "cpu_ms": 361.45,
+        "wall_ms": 7292.35
+      },
+      "no_seeding": {
+        "cost": 12,
+        "sat_calls": 145,
+        "maxsmt_calls": 0,
+        "cpu_ms": 162.079,
+        "wall_ms": 5085.933
+      },
+      "maxsmt": {
+        "cost": 12,
+        "sat_calls": 3,
+        "maxsmt_calls": 1,
+        "cpu_ms": 64.801,
+        "wall_ms": 545.496
+      },
+      "boolean_price_question": {
+        "questions": 1,
+        "max_free": 24,
+        "fuel": 4096,
+        "status": "not_closed",
+        "exit": 1,
+        "cpu_ms": 384.42,
+        "wall_ms": 7801.45
+      }
+    },
+    {
+      "lanes": 8,
+      "actions": 16,
+      "cost": 8,
+      "optima": 256,
+      "cheaper_subsets": 26333,
+      "conflicts": 8,
+      "placement": {
+        "cost": 8,
+        "sat_calls": 3,
+        "maxsmt_calls": 0,
+        "cpu_ms": 38.205,
+        "wall_ms": 222.677
+      },
+      "native": {
+        "questions": 12,
+        "max_free": 8,
+        "fuel": 100000,
+        "status": "closed",
+        "leaves": 19,
+        "bytes": 7487,
+        "cpu_ms": 361.74,
+        "wall_ms": 5440.02
+      },
+      "eda": {
+        "monitor_replay": true,
+        "integration_elaborated": true,
+        "yosys_sat_checks": 4
+      },
+      "price_question": {
+        "questions": 1,
+        "max_free": 0,
+        "fuel": 4096,
+        "status": "closed",
+        "leaves": 0,
+        "bytes": 607,
+        "cpu_ms": 395.74,
+        "wall_ms": 5817.51
+      },
+      "no_seeding": {
+        "cost": 8,
+        "sat_calls": 88,
+        "maxsmt_calls": 0,
+        "cpu_ms": 117.247,
+        "wall_ms": 2299.35
+      },
+      "maxsmt": {
+        "cost": 8,
+        "sat_calls": 3,
+        "maxsmt_calls": 1,
+        "cpu_ms": 91.002,
+        "wall_ms": 2031.083
+      },
+      "boolean_price_question": {
+        "questions": 1,
+        "max_free": 16,
+        "fuel": 4096,
+        "status": "closed",
+        "leaves": 1681,
+        "bytes": 14761,
+        "cpu_ms": 513.4,
+        "wall_ms": 9843.6
+      }
+    },
+    {
+      "lanes": 4,
+      "actions": 8,
+      "cost": 4,
+      "optima": 16,
+      "cheaper_subsets": 93,
+      "conflicts": 4,
+      "placement": {
+        "cost": 4,
+        "sat_calls": 38,
+        "maxsmt_calls": 0,
+        "cpu_ms": 93.358,
+        "wall_ms": 1581.567
+      },
+      "native": {
+        "questions": 8,
+        "max_free": 4,
+        "fuel": 100000,
+        "status": "closed",
+        "leaves": 11,
+        "bytes": 1888,
+        "cpu_ms": 506.04,
+        "wall_ms": 7928.1
+      },
+      "eda": {
+        "monitor_replay": true,
+        "integration_elaborated": true,
+        "yosys_sat_checks": 4
+      },
+      "price_question": {
+        "questions": 1,
+        "max_free": 0,
+        "fuel": 4096,
+        "status": "closed",
+        "leaves": 0,
+        "bytes": 182,
+        "cpu_ms": 474.52,
+        "wall_ms": 6893.55
+      },
+      "no_seeding": {
+        "cost": 4,
+        "sat_calls": 38,
+        "maxsmt_calls": 0,
+        "cpu_ms": 103.446,
+        "wall_ms": 2429.877
+      },
+      "maxsmt": {
+        "cost": 4,
+        "sat_calls": 38,
+        "maxsmt_calls": 4,
+        "cpu_ms": 146.819,
+        "wall_ms": 2848.231
+      },
+      "boolean_price_question": {
+        "questions": 1,
+        "max_free": 8,
+        "fuel": 4096,
+        "status": "closed",
+        "leaves": 49,
+        "bytes": 1014,
+        "cpu_ms": 584.65,
+        "wall_ms": 9975.67
+      },
+      "enumeration": {
+        "cost": 4,
+        "sat_calls": 114,
+        "maxsmt_calls": 0,
+        "cpu_ms": 140.546,
+        "wall_ms": 6390.751
+      }
+    }
+  ],
+  "uart": {
+    "source": "e686104e5ff2d25fa1504e8d08259cef508f2ec9c9e8cfa63364f3fcb39b9f5c",
+    "original_gates": 185,
+    "substitutions": 53,
+    "uncut": {
+      "questions": 1,
+      "max_free": 25,
+      "fuel": 100000,
+      "status": "not_closed",
+      "exit": 1,
+      "cpu_ms": 819.35,
+      "wall_ms": 19489.23
+    },
+    "local_equalities_and_residual": {
+      "questions": 54,
+      "max_free": 25,
+      "fuel": 100000,
+      "status": "closed",
+      "leaves": 157,
+      "bytes": 3497,
+      "cpu_ms": 627.37,
+      "wall_ms": 10552.4
+    }
+  }
+}

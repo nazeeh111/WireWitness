@@ -1,0 +1,73 @@
+{
+  "top": "picorv32",
+  "sources": [
+    "picorv32.v"
+  ],
+  "parameters": {},
+  "clock": "clk",
+  "reset": {
+    "signal": "resetn",
+    "active": 0
+  },
+  "event": "mem_valid && !mem_ready && any(mem_wstrb) && mem_addr[31]",
+  "history": 0,
+  "delay": 0,
+  "observed": [
+    "mem_valid",
+    "mem_ready",
+    "mem_instr"
+  ],
+  "candidates": [
+    {
+      "name": "Address MSB",
+      "signals": [
+        "mem_addr[31]"
+      ],
+      "cost": 1
+    },
+    {
+      "name": "Write enables",
+      "signals": [
+        "mem_wstrb"
+      ],
+      "cost": 4
+    },
+    {
+      "name": "Bus metadata",
+      "signals": [
+        "mem_addr[31]",
+        "mem_wstrb"
+      ],
+      "cost": 4
+    },
+    {
+      "name": "Lookahead",
+      "signals": [
+        "mem_la_write"
+      ],
+      "cost": 1
+    },
+    {
+      "name": "Trap",
+      "signals": [
+        "trap"
+      ],
+      "cost": 1
+    },
+    {
+      "name": "Fetch request",
+      "signals": [
+        "mem_do_rinst"
+      ],
+      "cost": 2
+    },
+    {
+      "name": "Store request",
+      "signals": [
+        "mem_do_wdata"
+      ],
+      "cost": 1
+    }
+  ],
+  "budget": 4
+}

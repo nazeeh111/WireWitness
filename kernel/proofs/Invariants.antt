@@ -1,0 +1,35 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Rattle.witness.crate.given use duplicate-given, replay-given
+from Rattle.witness.specs use Cover, Gate, Ledger, Row, Rail, height, width, replay as evaluate, size
+from RattleOwnership.References use RefValue
+from RattleGenerated.Prelude use ℕ, List, ◌≡◌, ◌++◌
+
+abbrev pub replay {𝓁} : replay-given {𝓁, _}
+replay = record {
+  loop-g = λ now. evaluate now.g-iterator now.slots ≡ evaluate now.args.gates.now now.args.slots;
+}
+
+abbrev pub duplicate {𝓁} : duplicate-given {𝓁, _}
+duplicate = record {
+  loop-x = λ now. now.copy ++ now.x-iterator ≡ now.slots.now;
+}
+
+abbrev pub Cover-impl-Drop-drop-size : Cover → ℕ
+Cover-impl-Drop-drop-size = size
+
+abbrev pub check-size : RefValue Cover → RefValue (List Gate) → List Rail → ℕ → ℕ
+check-size t gs rs root = size t.now
+
+abbrev pub Row-impl-Drop-drop-size : Row → ℕ
+Row-impl-Drop-drop-size = width
+
+abbrev pub Ledger-impl-Drop-drop-size : Ledger → ℕ
+Ledger-impl-Drop-drop-size = height
+
+abbrev pub charge-size : RefValue Row → RefValue Row → ℕ → ℕ
+charge-size row after amount = width row.now
+
+abbrev pub funded-size : RefValue Row → RefValue Ledger → ℕ → ℕ
+funded-size row ledger claim = height ledger.now

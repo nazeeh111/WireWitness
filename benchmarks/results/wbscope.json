@@ -1,0 +1,133 @@
+{
+  "diagnoses": [
+    {
+      "delay": 0,
+      "obligations": 2,
+      "reason": [],
+      "result": "ambiguous"
+    },
+    {
+      "delay": 1,
+      "obligations": 4,
+      "reason": [
+        {
+          "cycle": 9,
+          "signal": "put",
+          "value": 1
+        },
+        {
+          "cycle": 10,
+          "signal": "ack",
+          "value": 0
+        }
+      ],
+      "result": "failure"
+    }
+  ],
+  "first_tag": 15,
+  "input_sha256": "9e7935d9812e718caccf8b656497dd5dfe46b786726b0aef416edd53df36e7e0",
+  "interrupts": 1,
+  "last_tag": 46,
+  "monitor_sha256": "fde1fb762c6ef502cb203e4fecfe280b613aca3b7bf25a54768a42562bbdf282",
+  "samples": 32,
+  "scope_depth": 32,
+  "trigger_delay": 1,
+  "trigger_tags": [
+    42
+  ],
+  "upstream": {
+    "file": "rtl/wbscope.v",
+    "repo": "ZipCPU/wbscope",
+    "rev": "999f35f445817f69be3cd826cc66287f4cc760f7",
+    "sha256": "7e2366383f8a3437d57c4005d0ef260725921989dc47af1ebec213a34739ce43"
+  },
+  "variants": {
+    "any_write": {
+      "carry": 51,
+      "cells": {
+        "$scopeinfo": 2,
+        "SB_CARRY": 51,
+        "SB_DFF": 126,
+        "SB_DFFE": 22,
+        "SB_DFFESR": 41,
+        "SB_DFFSR": 6,
+        "SB_DFFSS": 3,
+        "SB_LUT4": 183,
+        "SB_RAM40_4K": 2
+      },
+      "ff": 198,
+      "lut4": 183,
+      "ram": 2,
+      "route": {
+        "clock_mhz": {
+          "clk$SB_IO_IN_$glb_clk": 170.184
+        },
+        "logic_cells": 316,
+        "part": "iCE40-HX8K-CT256",
+        "pin_constraints": false,
+        "seed": 1,
+        "target_mhz": 48,
+        "unconstrained_io": true
+      },
+      "wishbone_readback": false
+    },
+    "compiled": {
+      "carry": 53,
+      "cells": {
+        "$scopeinfo": 3,
+        "SB_CARRY": 53,
+        "SB_DFF": 129,
+        "SB_DFFE": 22,
+        "SB_DFFESR": 46,
+        "SB_DFFSR": 6,
+        "SB_DFFSS": 3,
+        "SB_LUT4": 190,
+        "SB_RAM40_4K": 2
+      },
+      "ff": 206,
+      "lut4": 190,
+      "ram": 2,
+      "route": {
+        "clock_mhz": {
+          "clk$SB_IO_IN_$glb_clk": 150.761
+        },
+        "logic_cells": 328,
+        "part": "iCE40-HX8K-CT256",
+        "pin_constraints": false,
+        "seed": 1,
+        "target_mhz": 48,
+        "unconstrained_io": true
+      },
+      "wishbone_readback": true
+    },
+    "manual": {
+      "carry": 53,
+      "cells": {
+        "$scopeinfo": 2,
+        "SB_CARRY": 53,
+        "SB_DFF": 129,
+        "SB_DFFE": 22,
+        "SB_DFFESR": 46,
+        "SB_DFFSR": 6,
+        "SB_DFFSS": 3,
+        "SB_LUT4": 190,
+        "SB_RAM40_4K": 2
+      },
+      "ff": 206,
+      "lut4": 190,
+      "ram": 2,
+      "route": {
+        "clock_mhz": {
+          "clk$SB_IO_IN_$glb_clk": 168.379
+        },
+        "logic_cells": 328,
+        "part": "iCE40-HX8K-CT256",
+        "pin_constraints": false,
+        "seed": 1,
+        "target_mhz": 48,
+        "unconstrained_io": true
+      },
+      "wishbone_readback": true
+    }
+  }
+}

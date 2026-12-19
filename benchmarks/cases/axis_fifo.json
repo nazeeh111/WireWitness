@@ -1,0 +1,70 @@
+{
+  "top": "axis_fifo",
+  "sources": [
+    "axis_fifo.v"
+  ],
+  "parameters": {
+    "DEPTH": 32,
+    "DATA_WIDTH": 16,
+    "KEEP_ENABLE": 1,
+    "KEEP_WIDTH": 2
+  },
+  "clock": "clk",
+  "reset": {
+    "signal": "rst",
+    "active": 1
+  },
+  "event": "s_axis_tvalid && full && !m_axis_tready",
+  "history": 1,
+  "delay": 0,
+  "observed": [
+    "s_axis_tvalid",
+    "m_axis_tvalid"
+  ],
+  "candidates": [
+    {
+      "name": "Admission",
+      "signals": [
+        "s_axis_tready"
+      ],
+      "cost": 1
+    },
+    {
+      "name": "Sink",
+      "signals": [
+        "m_axis_tready"
+      ],
+      "cost": 1
+    },
+    {
+      "name": "Internal full",
+      "signals": [
+        "full"
+      ],
+      "cost": 3
+    },
+    {
+      "name": "Source last",
+      "signals": [
+        "s_axis_tlast"
+      ],
+      "cost": 1
+    },
+    {
+      "name": "Sink last",
+      "signals": [
+        "m_axis_tlast"
+      ],
+      "cost": 1
+    },
+    {
+      "name": "Status",
+      "signals": [
+        "empty",
+        "status_overflow"
+      ],
+      "cost": 2
+    }
+  ],
+  "budget": 2
+}

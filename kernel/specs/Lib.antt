@@ -1,0 +1,228 @@
+from std.Bool use Bool, or-true, true, false, not, ◌&&◌, ◌||◌
+from std.Path use refl, ◌≡◌
+from Prim.Native.Nat use ℕ, zero, suc, ◌+◌, ◌-◌, ◌≤◌
+from std.List use List, [], ◌∷◌, ◌++◌
+from std.Bool use true≢false, and-eq-true_iff
+from std.Path use sym, ◌∙◌
+from native.List use get_or, set
+
+-- A pair records possibility of 0 and of 1 respectively. The empty pair
+-- denotes an infeasible branch. Even there, a transfer must not drop a model.
+abbrev pub Rail : Type 0
+Rail = Bool × Bool
+
+abbrev pub admits : Rail → Bool → Type 0
+admits p false = p.0 ≡ true
+admits p true = p.1 ≡ true
+
+abbrev pub nand : Rail → Rail → Rail
+nand x y = (x.1 && y.1, x.0 || y.0)
+
+pub nand-sound : (x y : Rail) (a b : Bool) → admits x a → admits y b →
+  admits (nand x y) (not (a && b))
+nand-sound x y false b hx hy = rw hx refl
+nand-sound x y true false hx hy = rw hy (or-true x.0)
+nand-sound x y true true hx hy = rw (hx, hy) refl
+
+
+abbrev pub Gate : Type 0
+Gate = ℕ × ℕ
+
+abbrev pub any : Rail
+any = (true, true)
+
+abbrev pub pin : Bool → Rail
+pin b = (not b, b)
+
+-- Concrete semantics. Wires are numbered by insertion order. A missing
+-- source reads as zero. The abstract semantics above it reads as either.
+abbrev pub step : List Bool → Gate → Bool
+step bs g = not (get_or bs g.0 false && get_or bs g.1 false)
+
+abbrev pub run : List Gate → List Bool → List Bool
+run [] bs = bs
+run (g ∷ gs) bs = run gs (bs ++ [ step bs g ])
+
+abbrev pub probe : List Rail → ℕ → Rail
+probe rs i = get_or rs i any
+
+abbrev pub transfer : List Rail → Gate → Rail
+transfer rs g = nand (probe rs g.0) (probe rs g.1)
+
+abbrev pub replay : List Gate → List Rail → List Rail
+replay [] rs = rs
+replay (g ∷ gs) rs = replay gs (rs ++ [ transfer rs g ])
+
+-- R is a pointwise relation with equal lengths. No assumption of
+-- well-formed offsets, uniqueness of drivers or disjoint branches is needed.
+abbrev pub R : List Rail → List Bool → Type 0
+R [] [] = true ≡ true
+R [] (b ∷ bs) = ⊥
+R (r ∷ rs) [] = ⊥
+R (r ∷ rs) (b ∷ bs) = admits r b × R rs bs
+
+pub read-sound : (rs : List Rail) (bs : List Bool) (i : ℕ) →
+    R rs bs → admits (probe rs i) (get_or bs i false)
+read-sound [] [] i h = refl
+read-sound [] (b ∷ bs) i h = absurd h
+read-sound (r ∷ rs) [] i h = absurd h
+read-sound (r ∷ rs) (b ∷ bs) zero h = h.0
+read-sound (r ∷ rs) (b ∷ bs) (suc i) h = read-sound rs bs i h.1
+
+snoc : (rs : List Rail) (bs : List Bool) (r : Rail) (b : Bool) →
+    R rs bs → admits r b → R (rs ++ [ r ]) (bs ++ [ b ])
+snoc [] [] r b h k = (k, refl)
+snoc [] (v ∷ vs) r b h k = absurd h
+snoc (a ∷ rest) [] r b h k = absurd h
+snoc (a ∷ rest) (v ∷ vs) r b h k = (h.0, snoc rest vs r b h.1 k)
+
+pub replay-sound : (gs : List Gate) (rs : List Rail) (bs : List Bool) →
+    R rs bs → R (replay gs rs) (run gs bs)
+replay-sound [] rs bs h = h
+replay-sound (g ∷ gs) rs bs h =
+    let next = nand-sound (probe rs g.0) (probe rs g.1)
+          (get_or bs g.0 false) (get_or bs g.1 false)
+          (read-sound rs bs g.0 h) (read-sound rs bs g.1 h) in
+    replay-sound gs (rs ++ [ transfer rs g ]) (bs ++ [ step bs g ])
+       (snoc rs bs (transfer rs g) (step bs g) h next)
+
+pin-admits : (b : Bool) → admits (pin b) b
+pin-admits true = refl
+pin-admits false = refl
+
+split-sound : (rs : List Rail) (bs : List Bool) (i : ℕ) →
+    R rs bs → R (set rs i (pin (get_or bs i false))) bs
+split-sound [] [] i h = refl
+split-sound [] (b ∷ bs) i h = absurd h
+split-sound (r ∷ rs) [] i h = absurd h
+split-sound (r ∷ rs) (b ∷ bs) zero h = (pin-admits b, h.1)
+split-sound (r ∷ rs) (b ∷ bs) (suc i) h = (h.0, split-sound rs bs i h.1)
+
+pub data Cover : Type 0 where
+    done : Cover
+    fork : ℕ → Cover → Cover → Cover
+
+abbrev pub size : Cover → ℕ
+size done = 0
+size (fork i l r) = size l + size r + 1
+
+-- A tree is advice from the search, never an assumption. Splitting on a
+-- known bit may add work but can never make a real execution disappear.
+abbrev pub closed : Cover → List Gate → List Rail → ℕ → Bool
+closed done gs rs root = not (probe (replay gs rs) root).1
+closed (fork i l r) gs rs root =
+    closed l gs (set rs i (pin false)) root && closed r gs (set rs i (pin true)) root
+
+deny : (r : Rail) (b : Bool) → not r.1 ≡ true → admits r b → b ≡ false
+deny r false no-one seen = refl
+deny r true no-one seen = absurd (true≢false (sym no-one ∙ (λ i. not (seen i))))
+
+choose : (rs : List Rail) (bs : List Bool) (i : ℕ) (P : Type 0) (b : Bool) →
+    (R (set rs i (pin false)) bs → P) →
+    (R (set rs i (pin true)) bs → P) →
+    R (set rs i (pin b)) bs → P
+choose rs bs i P false l r = l
+choose rs bs i P true l r = r
+
+pub sound : (t : Cover) (gs : List Gate) (rs : List Rail) (root : ℕ) →
+    closed t gs rs root ≡ true →
+    (bs : List Bool) → R rs bs → get_or (run gs bs) root false ≡ false
+sound done gs rs root pass bs h =
+    deny (probe (replay gs rs) root) (get_or (run gs bs) root false) pass
+      (read-sound (replay gs rs) (run gs bs) root (replay-sound gs rs bs h))
+sound (fork i l r) gs rs root pass bs h =
+    let both = (and-eq-true_iff (closed l gs (set rs i (pin false)) root)
+        (closed r gs (set rs i (pin true)) root)).0 pass in
+    choose rs bs i (get_or (run gs bs) root false ≡ false) (get_or bs i false)
+      (sound l gs (set rs i (pin false)) root both.0 bs)
+      (sound r gs (set rs i (pin true)) root both.1 bs)
+      (split-sound rs bs i h)
+
+abbrev pub force : List Rail → ℕ → Bool → List Rail
+force rs i b = set rs i (pin b)
+
+abbrev pub value : List Gate → List Bool → ℕ → Bool
+value gs bs root = get_or (run gs bs) root false
+-- Integer dual of weighted hitting set. A row contains each remaining
+-- *action* price and the bit telling whether it splits this collision.
+-- The next row debits every separating action by the full collision charge.
+-- Any subset hitting every charged collision must therefore pay the claim.
+
+
+pub data Row : Type 0 where
+    end : Row
+    slot : ℕ → Bool → Row → Row
+
+pub data Ledger : Type 0 where
+    settled : Ledger
+    debit : ℕ → Row → Ledger → Ledger
+
+abbrev pub width : Row → ℕ
+width end = 0
+width (slot p split rest) = suc (width rest)
+
+abbrev pub height : Ledger → ℕ
+height settled = 0
+height (debit d row more) = suc (height more)
+
+abbrev pub fee : Bool → ℕ → ℕ
+fee false d = 0
+fee true d = d
+
+abbrev pub charged : Row → Row → ℕ → Type 0
+charged end end d = true ≡ true
+charged end (slot q g ys) d = ⊥
+charged (slot p f xs) end d = ⊥
+charged (slot p f xs) (slot q g ys) d =
+    (fee f d ≤ p) × (p - fee f d ≡ q) × charged xs ys d
+
+abbrev pub funded : Row → Ledger → ℕ → Type 0
+funded row settled claim = claim ≡ 0
+funded row (debit d after more) claim =
+    (d ≤ claim) × charged row after d × funded after more (claim - d)
+
+abbrev pub price : Row → List Bool → ℕ
+price end plan = 0
+price (slot p f xs) [] = 0
+price (slot p f xs) (false ∷ rest) = price xs rest
+price (slot p f xs) (true ∷ rest) = p + price xs rest
+
+abbrev pub splits : Row → List Bool → Type 0
+splits end plan = ⊥
+splits (slot p f xs) [] = ⊥
+splits (slot p f xs) (false ∷ rest) = splits xs rest
+splits (slot p false xs) (true ∷ rest) = splits xs rest
+splits (slot p true xs) (true ∷ rest) = true ≡ true
+
+abbrev pub hits : Row → Ledger → List Bool → Type 0
+hits row settled plan = true ≡ true
+hits row (debit d after more) plan = splits row plan × hits after more plan
+
+nonincrease : (x y : Row) (d : ℕ) (plan : List Bool) →
+    charged x y d → price y plan ≤ price x plan
+nonincrease end end d plan h = omega
+nonincrease end (slot q g ys) d plan h = absurd h
+nonincrease (slot p f xs) end d plan h = absurd h
+nonincrease (slot p f xs) (slot q g ys) d [] h = omega
+nonincrease (slot p f xs) (slot q g ys) d (false ∷ rest) h = nonincrease xs ys d rest h.2
+nonincrease (slot p f xs) (slot q g ys) d (true ∷ rest) h =
+    omega only (h.1, nonincrease xs ys d rest h.2)
+
+funds-one : (x y : Row) (d : ℕ) (plan : List Bool) →
+    charged x y d → splits x plan → d + price y plan ≤ price x plan
+funds-one end y d plan h found = absurd found
+funds-one (slot p f xs) end d plan h found = absurd h
+funds-one (slot p f xs) (slot q g ys) d [] h found = absurd found
+funds-one (slot p f xs) (slot q g ys) d (false ∷ rest) h found =
+    funds-one xs ys d rest h.2 found
+funds-one (slot p false xs) (slot q g ys) d (true ∷ rest) h found =
+    omega only (h.1, funds-one xs ys d rest h.2 found)
+funds-one (slot p true xs) (slot q g ys) d (true ∷ rest) h found =
+    omega only (h.0, h.1, nonincrease xs ys d rest h.2)
+
+pub dual-sound : (row : Row) (ledger : Ledger) (claim : ℕ) →
+    funded row ledger claim → (plan : List Bool) → hits row ledger plan → claim ≤ price row plan
+dual-sound row settled claim accepts plan all = omega
+dual-sound row (debit d after more) claim accepts plan all =
+    omega only (accepts.0, funds-one row after d plan accepts.1 all.0,
+        dual-sound after more (claim - d) accepts.2 plan all.1)

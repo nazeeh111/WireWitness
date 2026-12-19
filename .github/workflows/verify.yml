@@ -1,0 +1,74 @@
+name: Verify WireWitness
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wirewitness-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  portable:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      matrix:
+        python: ["3.10", "3.14"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+      - run: python3 -m pip install .
+      - run: wirewitness --version
+      - run: python3 -m unittest discover -s tests -p test_logic.py -v
+      - run: make test-ui
+      - name: Regenerate self-contained HTML and vector figures
+        run: |
+          python3 tools/tour.py --render
+          python3 tools/identity.py
+          git diff --exit-code -- docs
+
+  native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+      - name: Install pinned EDA tools
+        uses: YosysHQ/setup-oss-cad-suite@c7845bc0d335c8076aa22047e85972caa8a916df # v4
+        with:
+          version: "2026-10-25"
+      - name: Prove and compile the kernel with pinned community dependencies
+        run: make community JOBS=2
+      - name: Enable the pinned AnTT tools
+        run: echo "$GITHUB_WORKSPACE/build/community" >> "$GITHUB_PATH"
+      - run: make check-logic
+      - run: make quote
+      - run: make test-all
+      - name: Prove the UART trigger and exercise Wishbone readback
+        run: |
+          python3 benchmarks/run.py --repeat 1 --route uart_rx
+          python3 benchmarks/wbscope.py --route
+      - name: Assemble a private candidate and run its self-test
+        run: |
+          make release
+          python3 tools/check_release.py dist/wirewitness-0.1.0-linux-x86_64.tar.gz

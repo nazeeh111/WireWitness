@@ -1,0 +1,65 @@
+{
+  "top": "easyaxil",
+  "sources": [
+    "easyaxil.v"
+  ],
+  "parameters": {},
+  "clock": "S_AXI_ACLK",
+  "reset": {
+    "signal": "S_AXI_ARESETN",
+    "active": 0
+  },
+  "event": "S_AXI_BVALID && !S_AXI_BREADY && (S_AXI_AWVALID || S_AXI_WVALID)",
+  "history": 1,
+  "delay": 0,
+  "observed": [
+    "S_AXI_BVALID",
+    "S_AXI_AWREADY"
+  ],
+  "candidates": [
+    {
+      "name": "Response",
+      "signals": [
+        "S_AXI_BREADY"
+      ],
+      "cost": 1
+    },
+    {
+      "name": "Address",
+      "signals": [
+        "S_AXI_AWVALID"
+      ],
+      "cost": 2
+    },
+    {
+      "name": "Data",
+      "signals": [
+        "S_AXI_WVALID"
+      ],
+      "cost": 2
+    },
+    {
+      "name": "Write bundle",
+      "signals": [
+        "S_AXI_AWVALID",
+        "S_AXI_WVALID"
+      ],
+      "cost": 3
+    },
+    {
+      "name": "Read request",
+      "signals": [
+        "S_AXI_ARVALID"
+      ],
+      "cost": 1
+    },
+    {
+      "name": "Read response",
+      "signals": [
+        "S_AXI_RVALID"
+      ],
+      "cost": 1
+    }
+  ],
+  "budget": 4
+}

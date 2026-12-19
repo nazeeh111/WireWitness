@@ -1,0 +1,18 @@
+{
+  "top": "mailbox",
+  "sources": ["mailbox.sv"],
+  "clock": "clk",
+  "reset": {"signal": "rst", "active": 1},
+  "event": "dropped",
+  "history": 9,
+  "delay": 0,
+  "prefer": {"put": "1011011011", "take": "0101100110"},
+  "observed": ["put", "ack"],
+  "candidates": [
+    {"name": "Occupancy", "signals": ["full"], "cost": 1},
+    {"name": "Reader", "signals": ["take"], "cost": 1},
+    {"name": "Admission", "signals": ["space_now"], "cost": 4},
+    {"name": "Data bus", "signals": ["data"], "cost": 8}
+  ],
+  "budget": 2
+}

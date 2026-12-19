@@ -1,0 +1,127 @@
+-- Observability is relative to a domain of executions and a projection.
+-- This module has no machine integer or solver dependencies.
+from std.Bool use Bool, cond, true, false, true≢false
+from std.List use List, [], ◌∷◌
+from std.Logic use inl, inr, ◌⊎◌, ◌≢◌
+from std.Path use ap, refl, sym, ◌≡◌, ◌∙◌
+
+mod _ {Run Word : Type 0} (event : Run → Bool) (observe : Run → Word) where
+  abbrev pub Exact : (Word → Bool) → Type 0
+  Exact alarm = (x : Run) → alarm (observe x) ≡ event x
+
+  abbrev pub Uniform : Type 0
+  Uniform = (x y : Run) → observe x ≡ observe y → event x ≡ event y
+
+  pub necessary : (alarm : Word → Bool) → Exact alarm → Uniform
+  necessary alarm works x y equal = sym (works x) ∙ ap alarm equal ∙ works y
+
+  -- Includes arbitrary implementations of a deterministic detector.
+  pub impossible : (x y : Run) → event x ≡ true → event y ≡ false →
+      observe x ≡ observe y → (alarm : Word → Bool) → Exact alarm → ⊥
+  impossible x y bad clear same alarm works =
+      true≢false (sym bad ∙ necessary alarm works x y same ∙ clear)
+
+  -- A representative need only be correct on words that can occur.
+  pub factor : (pick : Word → Run) → ((x : Run) → observe (pick (observe x)) ≡ observe x) →
+      Uniform → Exact (λ word. event (pick word))
+  factor pick represents uniform x = uniform (pick (observe x)) x (represents x)
+
+  -- Construct a hardware truth table from a finite presentation. Duplicates
+  -- are allowed. The value for unreachable words is a free choice.
+  abbrev pub Member : Run → List Run → Type 0
+  Member x [] = ⊥
+  Member x (y ∷ ys) = (x ≡ y) ⊎ Member x ys
+
+  mod _ (eq : Word → Word → Bool)
+        (positive : (u v : Word) → eq u v ≡ true → u ≡ v)
+        (negative : (u v : Word) → eq u v ≡ false → u ≢ v) where
+    abbrev pub table : List Run → Bool → Word → Bool
+    table [] default w = default
+    table (x ∷ xs) default w = cond (eq w (observe x)) (event x) (table xs default w)
+
+    tail : (x y : Run) (xs : List Run) → Member x (y ∷ xs) →
+        eq (observe x) (observe y) ≡ false → Member x xs
+    tail x y xs (inl same) miss = absurd (negative (observe x) (observe y) miss (ap observe same))
+    tail x y xs (inr later) miss = later
+
+    table-case : (x y : Run) (xs : List Run) (default : Bool) →
+        Uniform → Member x (y ∷ xs) →
+        (Member x xs → table xs default (observe x) ≡ event x) →
+        (b : Bool) → eq (observe x) (observe y) ≡ b →
+        cond b (event y) (table xs default (observe x)) ≡ event x
+    table-case x y xs default uniform member recur true h =
+        sym (uniform x y (positive (observe x) (observe y) h))
+    table-case x y xs default uniform member recur false h =
+        recur (tail x y xs member h)
+
+    table-at : (xs : List Run) (default : Bool) → Uniform →
+        (x : Run) → Member x xs → table xs default (observe x) ≡ event x
+    table-at [] default uniform x member = absurd member
+    table-at (y ∷ ys) default uniform x member =
+        table-case x y ys default uniform member (table-at ys default uniform x)
+          (eq (observe x) (observe y)) refl
+
+    pub sufficient : (xs : List Run) (default : Bool) → ((x : Run) → Member x xs) →
+        Uniform → Exact (table xs default)
+    sufficient xs default complete uniform x =
+        table-at xs default uniform x (complete x)
+
+-- A library of conflicts need not contain every conflicting pair. Each
+-- contributes a necessary clause. Together they bound every cheaper plan.
+mod _ {Run Word Plan Index : Type 0} (event : Run → Bool) (see : Plan → Run → Word)
+      (left right : Index → Run)
+      (failure : (i : Index) → event (left i) ≡ true)
+      (clear : (i : Index) → event (right i) ≡ false) where
+  abbrev pub Hits : Plan → Type 0
+  Hits p = (i : Index) → see p (left i) ≢ see p (right i)
+
+  pub must-hit : (p : Plan) (alarm : Word → Bool) → Exact event (see p) alarm → Hits p
+  must-hit p alarm correct i same =
+      impossible event (see p) (left i) (right i) (failure i) (clear i) same alarm correct
+
+  pub lower-bound : (cheaper : Plan → Type 0) →
+      ((p : Plan) → cheaper p → Hits p → ⊥) →
+      (p : Plan) → cheaper p → (alarm : Word → Bool) → Exact event (see p) alarm → ⊥
+  lower-bound cheaper excluded p low alarm correct = excluded p low (must-hit p alarm correct)
+-- The inverse circuits provide witnesses for every accepted word, even
+-- when the input alphabet is exponentially larger than a particular test.
+mod _ {Run Word : Type 0} (event : Run → Bool) (observe : Run → Word) where
+  abbrev pub Forward : Bool → (Word → Bool) → Type 0
+  Forward b accepts = (x : Run) → event x ≡ b → accepts (observe x) ≡ true
+
+  abbrev pub Realizes : Bool → (Word → Bool) → (Word → Run) → Type 0
+  Realizes b accepts pick =
+      (w : Word) → accepts w ≡ true → (observe (pick w) ≡ w) × (event (pick w) ≡ b)
+
+  -- Anything able to cover every b execution must accept all the words
+  -- recognized by a constructive image of b. This includes both events.
+  pub tight : (b : Bool) (accepts : Word → Bool) (pick : Word → Run) →
+      Realizes b accepts pick →
+      (other : Word → Bool) → Forward b other →
+      (w : Word) → accepts w ≡ true → other w ≡ true
+  tight b accepts pick realizes other forward w accepts-word =
+      sym (ap other (realizes w accepts-word).0) ∙ forward (pick w) (realizes w accepts-word).1
+
+  -- A legal observation for which both outputs are high *must* be
+  -- ambiguous for every deterministic observer of these same signals.
+  pub ambiguity : (bad clear : Word → Bool) (left right : Word → Run) →
+      Realizes true bad left → Realizes false clear right →
+      (w : Word) → bad w ≡ true → clear w ≡ true →
+      (alarm : Word → Bool) → Exact event observe alarm → ⊥
+  ambiguity bad clear left right realizes-bad realizes-clear w a b =
+      impossible event observe (left w) (right w)
+          (realizes-bad w a).1 (realizes-clear w b).1
+          ((realizes-bad w a).0 ∙ sym (realizes-clear w b).0)
+
+  -- Completeness for clear runs makes the absence of clear a safe alarm.
+  clear-case : (clear : Word → Bool) → Forward false clear →
+      (x : Run) → clear (observe x) ≡ false →
+      (b : Bool) → event x ≡ b → event x ≡ true
+  clear-case clear forward x absent true eq = eq
+  clear-case clear forward x absent false eq =
+      absurd (true≢false (sym (forward x eq) ∙ absent))
+
+  pub certain : (clear : Word → Bool) → Forward false clear →
+      (x : Run) → clear (observe x) ≡ false → event x ≡ true
+  certain clear forward x absent = clear-case clear forward x absent (event x) refl
+

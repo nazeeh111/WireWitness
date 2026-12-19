@@ -1,0 +1,97 @@
+# Installation and first run
+
+| Goal | What you need |
+| --- | --- |
+| Explore the examples, edit RTL or inspect an export | A current browser. Open [demo.html](demo.html) from a downloaded checkout. |
+| Inspect a netlist | Python 3.10+ and Yosys |
+| Explore a plan | Add Z3. Default validation also needs Icarus Verilog and `vvp`. |
+| Issue or replay a checked result | Add the native Rattle checker. Replay uses Yosys to reimport the trusted project. |
+| Map or route a monitor | Yosys `synth_ice40` for mapping. Add `nextpnr-ice40` for routing. |
+| Recheck proof sources | The pinned AnTT libraries, `antt` and `antt-core` on x86-64 Linux |
+
+The measured EDA environment was [OSS CAD Suite 2026-10-25](https://github.com/YosysHQ/oss-cad-suite-build/releases/tag/2026-10-25). Use the release matching your OS and put its `bin` directory on `PATH`. An equivalent toolchain is fine for new builds. A bundle binds the exact imported netlist, including the Yosys producer version. Use the same EDA release to reproduce it.
+
+Run `./ww` directly from this checkout. The host uses the Python standard library. A wheel or `python3 -m pip install .` gives the `wirewitness` command. The wheel contains the host, offline studio, fonts and examples. Install the native checker separately.
+
+## Five-minute tour without a compiler build
+
+```sh
+python3 ww studio --offline studio.html
+```
+
+Open `studio.html` locally. To try your own trusted sources before building the checker, use the EDA tools above and run the following from the checkout root.
+
+```sh
+./ww init lab
+./ww inspect lab/project.json
+./ww build lab/project.json --explore -o trial
+```
+
+The result is explicitly unchecked. The generated files include pending native questions. A checked bundle requires a fresh build with the checker.
+
+## Build from source
+
+[Anthropic’s Rattle instructions](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/README.md) are authoritative for platform requirements. At the pinned revision, target x86-64 Linux with AVX2. Bootstrap needs rustup, GCC, Bazelisk installed as `bazel`, network access and substantial resources. Upstream estimates 32 GiB of memory and four to six hours to build the compiler. Use a checkout path without spaces for Bazel.
+
+```sh
+make source
+make bootstrap
+make kernel JOBS=2
+./ww doctor
+```
+
+`make source` fetches revision `3237c1496bb7566637d2bacf51c67d8c984d4e56` under `build/rattle`. Review that source and [the bootstrap trust assumptions](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/bootstrap/README.md) before running it. If needed, build the two proof tools from the same source using the upstream Rust toolchain.
+
+```sh
+(cd build/rattle/antt && cargo build --release --locked --package antt --package antt-core)
+export PATH="$PWD/build/rattle/antt/target/release:$PATH"
+make check-logic
+make quote
+```
+
+The upstream external-module recipe is in [MODULE.bazel](../MODULE.bazel) and [kernel/BUILD.bazel](../kernel/BUILD.bazel). The flag `--define checked=off` disables taking **cached upstream proofs**. Rattle’s proved binary rule still runs its theorem and verdict steps. This source-bootstrap route has not been exercised on the development host. The direct route below was exercised.
+
+## Community bootstrap
+
+This is an explicit trust decision. [Community releases](https://github.com/suryarajendhran/rattle-builds/releases/tag/rattle-3237c1496) supply a Linux compiler and cached dependency proofs. SHA-256 checks pin those bytes. They do not authenticate the builder or establish source correspondence.
+
+```sh
+make community
+export PATH="$PWD/build/community:$PATH"
+./ww doctor
+make check-logic
+make quote
+```
+
+`make community` downloads the upstream sources plus about 620 MiB of archives, and needs several GiB of working space. It only writes under `build/`. [deps.py](../tools/deps.py) verifies the downloads before selecting regular files. [build_kernel.py](../tools/build_kernel.py) checks the locked x86 model, reproduces the logic source hashes, builds seven library interfaces and runs Rattle `theorem` and `verdict` for WireWitness. Both positive and negative test frames must behave as expected before installation.
+
+For a repeat build, keep the existing checker available and name a fresh directory.
+
+```sh
+python3 tools/build_kernel.py --work build/second
+WIREWITNESS_KERNEL="$PWD/build/second/wirewitness-kernel" ./ww doctor
+```
+
+A failed step leaves its inputs and diagnostic files in place. Choose another fresh destination after fixing the cause. An interrupted dependency download fails the digest check. Inspect the affected archive and move it aside before retrying.
+
+## Run a checked project
+
+```sh
+./ww init example
+./ww sweep example/project.json --through 2
+./ww build example/project.json --delay 1 -o checked --route
+./ww verify example/project.json checked --delay 1
+./ww studio example/project.json
+```
+
+The studio prints a loopback URL and serves one browser session at a time for analysis. Use Ctrl+C to stop the server. No account, cloud service or API key is required. A browser can save a project with its RTL as a `.wwproj` file. Pass it anywhere a CLI command takes a project.
+
+## Platforms and diagnostics
+
+- `WIREWITNESS_KERNEL` selects a specific executable. Otherwise put `wirewitness-kernel` on `PATH` or use `build/wirewitness-kernel` in a checkout.
+- `WIREWITNESS_RUNNER` is a path to a trusted local launcher. It receives the checker path as its only argument and must preserve stdin, stdout and exit status. The checker target remains Linux x86-64. See [the validation environment](verification.md#validation-environment).
+- `./ww doctor` checks versions and runs a native split-tree self-test. A missing checker makes it return nonzero.
+- `--no-eda` skips simulation and the hardware SAT check. Import and wrapper generation still use Yosys. `--explore` skips proof discovery. The two switches are independent.
+- The CLI uses exit 0 for a completed analysis, including a proved hidden or over-budget result. Use `--json` and inspect `status` and `proof`. Exit 2 signals a rejected input, missing tool or failed check. Exit 3 signals an explicit resource limit. Ctrl+C returns 130.
+
+For a local release candidate, see [the release checklist](../RELEASING.md).

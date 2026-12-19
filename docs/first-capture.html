@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WireWitness · A missed write</title>
+<style>
+body{margin:0;background:#171719;color:#f5f5f6;font:18px/1.6 system-ui,sans-serif}
+main{max-width:1040px;margin:auto;padding:32px 4vw 64px}
+figure{margin:0}svg{display:block;width:100%;height:auto}figcaption{margin-top:12px;font-size:15px;color:#b4b5bb}
+h1{font-size:clamp(24px,4vw,36px);line-height:1.15}p{max-width:68ch}a{color:#78e4ca}code{color:#f5f5f6}
+</style></head><body><main>
+<figure><svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="trigger-title trigger-desc" viewBox="0 0 1280 720" width="1280" height="720">
+<title id="trigger-title">A write goes missing at tag 41</title>
+<desc id="trigger-desc">The write request stays high for two clocks, but only the first write receives an acknowledgement, so the delayed observer asserts at tag 42.</desc>
+<rect width="1280" height="720" fill="#111113"/>
+<g fill="none" stroke-linejoin="round" stroke-width="4" transform="translate(56 44)">
+<path d="M0 4 H8 V32 H20 V4 H32 V32 H44 V4 H52" stroke="#f5f5f6"/>
+<path d="M0 14 H8 V32 H20 V14 H32 V21 H44 V14 H52" stroke="#78e4ca"/>
+</g>
+<text x="124" y="73" font-family="Public Sans, Helvetica, Arial, sans-serif" font-size="32" font-weight="700" fill="#f5f5f6" text-anchor="start">WireWitness</text>
+<text x="1224" y="70" font-family="IBM Plex Mono, Menlo, monospace" font-size="18" font-weight="500" fill="#78e4ca" text-anchor="end">FPGA OBSERVABILITY</text>
+<text x="56" y="154" font-family="Public Sans, Helvetica, Arial, sans-serif" font-size="56" font-weight="700" fill="#f5f5f6" text-anchor="start">Two requests. One acknowledgement.</text>
+<text x="58" y="202" font-family="Public Sans, Helvetica, Arial, sans-serif" font-size="25" font-weight="400" fill="#b4b5bb" text-anchor="start">The request at tag 41 looks normal until the next clock.</text>
+<g transform="translate(0 40)">
+<rect x="732" y="248" width="164" height="272" fill="#2a1e1d"/>
+<rect x="896" y="248" width="164" height="272" fill="#152321"/>
+<path d="M240 248V520" stroke="#353538"/>
+<path d="M404 248V520" stroke="#353538"/>
+<path d="M568 248V520" stroke="#353538"/>
+<path d="M732 248V520" stroke="#353538"/>
+<path d="M896 248V520" stroke="#353538"/>
+<path d="M1060 248V520" stroke="#353538"/>
+<path d="M1224 248V520" stroke="#353538"/>
+<text x="322" y="234" font-family="IBM Plex Mono, Menlo, monospace" font-size="23" font-weight="500" fill="#b4b5bb" text-anchor="middle">38</text>
+<text x="486" y="234" font-family="IBM Plex Mono, Menlo, monospace" font-size="23" font-weight="500" fill="#b4b5bb" text-anchor="middle">39</text>
+<text x="650" y="234" font-family="IBM Plex Mono, Menlo, monospace" font-size="23" font-weight="500" fill="#b4b5bb" text-anchor="middle">40</text>
+<text x="814" y="234" font-family="IBM Plex Mono, Menlo, monospace" font-size="23" font-weight="500" fill="#ff957e" text-anchor="middle">41</text>
+<text x="978" y="234" font-family="IBM Plex Mono, Menlo, monospace" font-size="23" font-weight="500" fill="#78e4ca" text-anchor="middle">42</text>
+<text x="1142" y="234" font-family="IBM Plex Mono, Menlo, monospace" font-size="23" font-weight="500" fill="#b4b5bb" text-anchor="middle">43</text>
+<text x="56" y="234" font-family="Public Sans, Helvetica, Arial, sans-serif" font-size="21" font-weight="400" fill="#b4b5bb" text-anchor="start">Sample tag</text>
+<text x="814" y="200" font-family="IBM Plex Mono, Menlo, monospace" font-size="16" font-weight="500" fill="#ff957e" text-anchor="middle">TARGET</text>
+<text x="978" y="200" font-family="IBM Plex Mono, Menlo, monospace" font-size="16" font-weight="500" fill="#78e4ca" text-anchor="middle">DECISION</text>
+<text x="56" y="305" font-family="IBM Plex Mono, Menlo, monospace" font-size="26" font-weight="500" fill="#f5f5f6" text-anchor="start">put</text>
+<path d="M240 316V316H404" fill="none" stroke="#f5f5f6" stroke-width="4"/>
+<path d="M404 316V316H568" fill="none" stroke="#f5f5f6" stroke-width="4"/>
+<path d="M568 316V276H732" fill="none" stroke="#f5f5f6" stroke-width="4"/>
+<path d="M732 276V276H896" fill="none" stroke="#ff957e" stroke-width="4"/>
+<path d="M896 276V316H1060" fill="none" stroke="#f5f5f6" stroke-width="4"/>
+<path d="M1060 316V316H1224" fill="none" stroke="#f5f5f6" stroke-width="4"/>
+<text x="56" y="393" font-family="IBM Plex Mono, Menlo, monospace" font-size="26" font-weight="500" fill="#f5f5f6" text-anchor="start">ack</text>
+<path d="M240 404V404H404" fill="none" stroke="#f5f5f6" stroke-width="4"/>
+<path d="M404 404V404H568" fill="none" stroke="#f5f5f6" stroke-width="4"/>
+<path d="M568 404V404H732" fill="none" stroke="#f5f5f6" stroke-width="4"/>
+<path d="M732 404V364H896" fill="none" stroke="#f5f5f6" stroke-width="4"/>
+<path d="M896 364V404H1060" fill="none" stroke="#f5f5f6" stroke-width="4"/>
+<path d="M1060 404V404H1224" fill="none" stroke="#f5f5f6" stroke-width="4"/>
+<text x="56" y="481" font-family="IBM Plex Mono, Menlo, monospace" font-size="26" font-weight="500" fill="#78e4ca" text-anchor="start">alarm</text>
+<path d="M240 492V492H404" fill="none" stroke="#78e4ca" stroke-width="4"/>
+<path d="M404 492V492H568" fill="none" stroke="#78e4ca" stroke-width="4"/>
+<path d="M568 492V492H732" fill="none" stroke="#78e4ca" stroke-width="4"/>
+<path d="M732 492V492H896" fill="none" stroke="#78e4ca" stroke-width="4"/>
+<path d="M896 492V452H1060" fill="none" stroke="#78e4ca" stroke-width="4"/>
+<path d="M1060 452V492H1224" fill="none" stroke="#78e4ca" stroke-width="4"/>
+<circle cx="814" cy="276" r="7" fill="#ff957e" stroke="#111113" stroke-width="2"/>
+<text x="814" y="262" font-family="IBM Plex Mono, Menlo, monospace" font-size="21" font-weight="600" fill="#ff957e" text-anchor="middle">1</text>
+<circle cx="978" cy="404" r="7" fill="#78e4ca" stroke="#111113" stroke-width="2"/>
+<text x="978" y="390" font-family="IBM Plex Mono, Menlo, monospace" font-size="21" font-weight="600" fill="#78e4ca" text-anchor="middle">0</text>
+</g>
+<path d="M56 632H1224" stroke="#38383c"/>
+<text x="56" y="684" font-family="IBM Plex Mono, Menlo, monospace" font-size="25" font-weight="500" fill="#78e4ca" text-anchor="start">put[t−1] &amp; !ack[t]</text>
+<text x="1224" y="684" font-family="Public Sans, Helvetica, Arial, sans-serif" font-size="22" font-weight="500" fill="#f5f5f6" text-anchor="end">0 extra probes    /    1 clock of delay</text>
+</svg>
+<figcaption>Six consecutive samples from the simulated WBScope. The scope returned 32 words over Wishbone. Only put and ack constrain the diagnosis.</figcaption></figure>
+<h1>Why the first trace is ambiguous</h1>
+<p>At tag 41, <code>ack</code> describes the previous request. The mailbox could accept another item if a reader took the first one on this edge. The available probes hide that choice.</p>
+<p>At tag 42, <code>ack</code> is low. With <code>put</code> high at tag 41, every compatible execution lost the second write. The monitor can now trigger. The capture buffer keeps the clocks leading up to the failure.</p>
+<p>Open <a href="demo.html">the interactive demo</a>, choose Capture and switch between same-cycle and one-cycle detection. Each view uses the same <a href="../integration/wbscope/readback.vcd">input VCD</a>.</p>
+</main></body></html>

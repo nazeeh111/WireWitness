@@ -1,0 +1,117 @@
+{
+  "libraries": {
+    "observability": {
+      "claims": {
+        "ambiguity": {
+          "axioms": [],
+          "dependencies": 24,
+          "kernels": [
+            "new",
+            "proved"
+          ],
+          "native_items": 0,
+          "statement": "631f0aaf2f546e7ae8f69fe24ed0d3110ac7ce22d384c665e05cee6cce829309"
+        },
+        "certain": {
+          "axioms": [],
+          "dependencies": 20,
+          "kernels": [
+            "new",
+            "proved"
+          ],
+          "native_items": 0,
+          "statement": "74f4e7b5f5c24003b4f129f86b80c17fab6f40579f0325421d5f10f4973b6d11"
+        },
+        "impossible": {
+          "axioms": [],
+          "dependencies": 20,
+          "kernels": [
+            "new",
+            "proved"
+          ],
+          "native_items": 0,
+          "statement": "49f33229330fdd444f86182280ad8cc05e03a343abbb8ea93879c402a8a19aef"
+        },
+        "lower-bound": {
+          "axioms": [],
+          "dependencies": 27,
+          "kernels": [
+            "new",
+            "proved"
+          ],
+          "native_items": 0,
+          "statement": "d05a67931c91e04350cb8508ab3f8b332fcb97f5719f67fd0c6ffbf8972a1116"
+        },
+        "necessary": {
+          "axioms": [],
+          "dependencies": 9,
+          "kernels": [
+            "new",
+            "proved"
+          ],
+          "native_items": 0,
+          "statement": "a85dfb99ecdac858a2c176bee6643d52942305c1fa81575a3c0eb2f67f954474"
+        },
+        "sufficient": {
+          "axioms": [],
+          "dependencies": 27,
+          "kernels": [
+            "new",
+            "proved"
+          ],
+          "native_items": 0,
+          "statement": "1279e0df93327b288fac265ed6d0c5f7eb2658db7f34966ed67ca0c30da8e962"
+        },
+        "tight": {
+          "axioms": [],
+          "dependencies": 9,
+          "kernels": [
+            "new",
+            "proved"
+          ],
+          "native_items": 0,
+          "statement": "e2d25f5cbdc03a76c24c48bfc45437652a8360f6562e1de036dd1675b1627004"
+        }
+      },
+      "declarations": 20,
+      "extensions": [],
+      "sha256": "527809143f132b2b500bd232af101a28fd2936ce530aa7e3a786e1bbdd6d0b87",
+      "source": "theory/src/Lib.antt"
+    },
+    "ww": {
+      "claims": {
+        "dual-sound": {
+          "axioms": [],
+          "dependencies": 170,
+          "kernels": [
+            "new",
+            "proved"
+          ],
+          "native_items": 16,
+          "statement": "fe236a9bf9b8b5472af9ab85c6918fcead9815566ddea3de29c0e5cc6294952f"
+        },
+        "sound": {
+          "axioms": [],
+          "dependencies": 72,
+          "kernels": [
+            "new",
+            "proved"
+          ],
+          "native_items": 16,
+          "statement": "230e44f93324dffa28899e3246b97ec13bde9ee55d6ebb819a4bf7bf2d16fdac"
+        }
+      },
+      "declarations": 39,
+      "extensions": [
+        "nat"
+      ],
+      "sha256": "e092e12799d348c76a2e2271cb0d87217b3503260e11132e0e8d8bf398bf325f",
+      "source": "kernel/specs/Lib.antt"
+    }
+  },
+  "tools": {
+    "antt": "46c1b25828eb2d09643bab32c779b337760c70de4d09ae9553b72efa208dcb94",
+    "antt-core": "c7c8e628373cb0877aa63f50e71c5e3bfe615955a4f35087f8e6be4310a46a70"
+  },
+  "upstream": "3237c1496bb7566637d2bacf51c67d8c984d4e56"
+}

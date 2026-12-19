@@ -1,0 +1,58 @@
+{
+  "top": "uart_rx",
+  "sources": [
+    "uart_rx.v"
+  ],
+  "parameters": {},
+  "clock": "clk",
+  "reset": {
+    "signal": "rst",
+    "active": 1
+  },
+  "event": "m_axis_tvalid && rxd_reg && (bit_cnt == 4'd1) && (prescale_reg == 19'd0)",
+  "history": 0,
+  "delay": 1,
+  "observed": [
+    "overrun_error",
+    "busy"
+  ],
+  "candidates": [
+    {
+      "name": "Line",
+      "signals": [
+        "rxd_reg"
+      ],
+      "cost": 1
+    },
+    {
+      "name": "Counter",
+      "signals": [
+        "bit_cnt"
+      ],
+      "cost": 4
+    },
+    {
+      "name": "Prescaler",
+      "signals": [
+        "prescale_reg"
+      ],
+      "cost": 19
+    },
+    {
+      "name": "Pending byte",
+      "signals": [
+        "m_axis_tvalid"
+      ],
+      "cost": 1
+    },
+    {
+      "name": "Phase",
+      "signals": [
+        "bit_cnt",
+        "prescale_reg"
+      ],
+      "cost": 18
+    }
+  ],
+  "budget": 6
+}

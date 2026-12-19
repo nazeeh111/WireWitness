@@ -1,0 +1,2304 @@
+{
+  "format": "wirewitness.benchmark/1",
+  "platform": [
+    "Darwin",
+    "27.2.0",
+    "arm64"
+  ],
+  "python": "3.13.2",
+  "yosys": "Yosys 0.70+219 (git sha1 5053d0e26, Release, Clang /usr/local/osxcross/target/bin/aarch64-apple-darwin25.5-clang++ 21.1.8)",
+  "z3": "Z3 version 4.15.5 - 64 bit",
+  "iverilog": "Icarus Verilog version 14.0 (devel) (s20260301-670-g2b8d42dc0-dirty)",
+  "nextpnr": "\"nextpnr-ice40\" -- Next Generation Place and Route (Version nextpnr-0.11.1-79-g22c5adf4)",
+  "kernel": "dcefc4756eaa1d9e7358830bdd9e7bff1a1d8b00258757f2f5c0daa308bed4f1",
+  "runner": true,
+  "repeat": 3,
+  "rows": [
+    {
+      "name": "axis_register",
+      "binding": {
+        "project": "c006763589c7711bd5e1607414d3726409635bfeb7248605c0ee2319b2597860",
+        "sources": {
+          "axis_register.v": "599fde2d6c2d806643bbffb7c444297e69a71871f962d4b741ec1914342e0d39"
+        },
+        "netlist": "65541ab120d8d60adc2b1754f4852b11322e61e68802f8033ca9f6cdf91d2520"
+      },
+      "import_ms": 712.402,
+      "state_bits": 111,
+      "gates": 189,
+      "cone_nodes": 73,
+      "production_options": 6,
+      "status": "repair",
+      "cost": 2,
+      "selected": [
+        "Admission",
+        "Sink"
+      ],
+      "pairs": 2,
+      "numeric_payments": 2,
+      "prepare_ms": 499.36,
+      "eda_ms": 4447.103,
+      "standalone_mapping_ms": 16262.725,
+      "replay_ms": 4300.945,
+      "rewrites": 5,
+      "obligations": 11,
+      "leaves": 12,
+      "proof_bytes": 7339,
+      "kernel_ms": 6275.119,
+      "eda": {
+        "monitor_replay": true,
+        "integration_elaborated": true,
+        "yosys_sat_checks": 5
+      },
+      "replayed": true,
+      "detector": {
+        "wires": 4,
+        "history_ff": 0,
+        "and_nodes": 3,
+        "depth": 3
+      },
+      "ice40": {
+        "lut4": 8,
+        "ff": 3,
+        "carry": 0,
+        "ram": 0,
+        "cells": {
+          "SB_DFFESR": 3,
+          "SB_LUT4": 8
+        },
+        "route": {
+          "part": "iCE40-HX8K-CT256",
+          "target_mhz": 48,
+          "seed": 1,
+          "pin_constraints": false,
+          "logic_cells": 11,
+          "clock_mhz": {
+            "clk$SB_IO_IN_$glb_clk": 290.613
+          },
+          "unconstrained_io": true
+        }
+      },
+      "methods": {
+        "wirewitness": {
+          "median_cpu_ms": 82.696,
+          "median_ms": 1463.085,
+          "runs": [
+            {
+              "cost": 2,
+              "sat_calls": 33,
+              "maxsmt_calls": 0,
+              "cpu_ms": 99.982,
+              "wall_ms": 1463.085
+            },
+            {
+              "cost": 2,
+              "sat_calls": 33,
+              "maxsmt_calls": 0,
+              "cpu_ms": 82.696,
+              "wall_ms": 1499.746
+            },
+            {
+              "cost": 2,
+              "sat_calls": 33,
+              "maxsmt_calls": 0,
+              "cpu_ms": 77.384,
+              "wall_ms": 1111.552
+            }
+          ]
+        },
+        "maxsmt": {
+          "median_cpu_ms": 104.117,
+          "median_ms": 1636.991,
+          "runs": [
+            {
+              "cost": 2,
+              "sat_calls": 33,
+              "maxsmt_calls": 2,
+              "cpu_ms": 107.204,
+              "wall_ms": 1636.991
+            },
+            {
+              "cost": 2,
+              "sat_calls": 33,
+              "maxsmt_calls": 2,
+              "cpu_ms": 103.955,
+              "wall_ms": 1066.797
+            },
+            {
+              "cost": 2,
+              "sat_calls": 33,
+              "maxsmt_calls": 2,
+              "cpu_ms": 104.117,
+              "wall_ms": 1755.06
+            }
+          ]
+        },
+        "exhaustive": {
+          "median_cpu_ms": 29.217,
+          "median_ms": 388.347,
+          "runs": [
+            {
+              "cost": 2,
+              "sat_calls": 6,
+              "maxsmt_calls": 0,
+              "cpu_ms": 30.177,
+              "wall_ms": 427.154
+            },
+            {
+              "cost": 2,
+              "sat_calls": 6,
+              "maxsmt_calls": 0,
+              "cpu_ms": 25.627,
+              "wall_ms": 272.304
+            },
+            {
+              "cost": 2,
+              "sat_calls": 6,
+              "maxsmt_calls": 0,
+              "cpu_ms": 29.217,
+              "wall_ms": 388.347
+            }
+          ]
+        },
+        "price_first": {
+          "median_cpu_ms": 27.343,
+          "median_ms": 451.556,
+          "runs": [
+            {
+              "cost": 2,
+              "sat_calls": 8,
+              "maxsmt_calls": 0,
+              "cpu_ms": 33.047,
+              "wall_ms": 376.047
+            },
+            {
+              "cost": 2,
+              "sat_calls": 8,
+              "maxsmt_calls": 0,
+              "cpu_ms": 26.952,
+              "wall_ms": 499.717
+            },
+            {
+              "cost": 2,
+              "sat_calls": 8,
+              "maxsmt_calls": 0,
+              "cpu_ms": 27.343,
+              "wall_ms": 451.556
+            }
+          ]
+        },
+        "source_order": {
+          "median_cpu_ms": 29.404,
+          "median_ms": 468.331,
+          "runs": [
+            {
+              "cost": 3,
+              "sat_calls": 8,
+              "maxsmt_calls": 0,
+              "cpu_ms": 28.069,
+              "wall_ms": 468.331
+            },
+            {
+              "cost": 3,
+              "sat_calls": 8,
+              "maxsmt_calls": 0,
+              "cpu_ms": 29.404,
+              "wall_ms": 836.925
+            },
+            {
+              "cost": 3,
+              "sat_calls": 8,
+              "maxsmt_calls": 0,
+              "cpu_ms": 30.926,
+              "wall_ms": 320.836
+            }
+          ]
+        },
+        "no_shrink": {
+          "median_cpu_ms": 54.461,
+          "median_ms": 636.754,
+          "runs": [
+            {
+              "cost": 2,
+              "sat_calls": 7,
+              "maxsmt_calls": 0,
+              "cpu_ms": 54.461,
+              "wall_ms": 636.754
+            },
+            {
+              "cost": 2,
+              "sat_calls": 7,
+              "maxsmt_calls": 0,
+              "cpu_ms": 57.276,
+              "wall_ms": 906.467
+            },
+            {
+              "cost": 2,
+              "sat_calls": 7,
+              "maxsmt_calls": 0,
+              "cpu_ms": 49.719,
+              "wall_ms": 228.037
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "axis_fifo",
+      "binding": {
+        "project": "59e33f4e1b5d354968a960afffedb9866e8b2da9e0736e9ab310c2f3149ebb1d",
+        "sources": {
+          "axis_fifo.v": "aefddc67fc3552d919280424606fc6b048e61d7df9ee7ee0f8801c082c1cfc39"
+        },
+        "netlist": "13915d6ca2bb57c45ac129fa0b6b5fe04a8766fbe9ba9a419c4b103aa342be43"
+      },
+      "import_ms": 1947.915,
+      "state_bits": 556,
+      "gates": 1661,
+      "cone_nodes": 200,
+      "production_options": 6,
+      "status": "repair",
+      "cost": 2,
+      "selected": [
+        "Admission",
+        "Sink"
+      ],
+      "pairs": 2,
+      "numeric_payments": 2,
+      "prepare_ms": 74.968,
+      "eda_ms": 18539.881,
+      "standalone_mapping_ms": 20330.139,
+      "replay_ms": 11348.318,
+      "rewrites": 0,
+      "obligations": 6,
+      "leaves": 16,
+      "proof_bytes": 17841,
+      "kernel_ms": 4738.54,
+      "eda": {
+        "monitor_replay": true,
+        "integration_elaborated": true,
+        "yosys_sat_checks": 5
+      },
+      "replayed": true,
+      "detector": {
+        "wires": 3,
+        "history_ff": 0,
+        "and_nodes": 2,
+        "depth": 2
+      },
+      "ice40": {
+        "lut4": 5,
+        "ff": 2,
+        "carry": 0,
+        "ram": 0,
+        "cells": {
+          "SB_DFFESR": 2,
+          "SB_LUT4": 5
+        },
+        "route": {
+          "part": "iCE40-HX8K-CT256",
+          "target_mhz": 48,
+          "seed": 1,
+          "pin_constraints": false,
+          "logic_cells": 8,
+          "clock_mhz": {
+            "clk$SB_IO_IN_$glb_clk": 147.493
+          },
+          "unconstrained_io": true
+        }
+      },
+      "methods": {
+        "wirewitness": {
+          "median_cpu_ms": 98.702,
+          "median_ms": 906.77,
+          "runs": [
+            {
+              "cost": 2,
+              "sat_calls": 31,
+              "maxsmt_calls": 0,
+              "cpu_ms": 109.502,
+              "wall_ms": 1537.604
+            },
+            {
+              "cost": 2,
+              "sat_calls": 31,
+              "maxsmt_calls": 0,
+              "cpu_ms": 98.702,
+              "wall_ms": 906.77
+            },
+            {
+              "cost": 2,
+              "sat_calls": 31,
+              "maxsmt_calls": 0,
+              "cpu_ms": 93.45,
+              "wall_ms": 791.605
+            }
+          ]
+        },
+        "maxsmt": {
+          "median_cpu_ms": 128.012,
+          "median_ms": 913.601,
+          "runs": [
+            {
+              "cost": 2,
+              "sat_calls": 31,
+              "maxsmt_calls": 2,
+              "cpu_ms": 128.012,
+              "wall_ms": 913.601
+            },
+            {
+              "cost": 2,
+              "sat_calls": 31,
+              "maxsmt_calls": 2,
+              "cpu_ms": 132.921,
+              "wall_ms": 1040.442
+            },
+            {
+              "cost": 2,
+              "sat_calls": 31,
+              "maxsmt_calls": 2,
+              "cpu_ms": 113.987,
+              "wall_ms": 858.466
+            }
+          ]
+        },
+        "exhaustive": {
+          "median_cpu_ms": 31.227,
+          "median_ms": 268.525,
+          "runs": [
+            {
+              "cost": 2,
+              "sat_calls": 7,
+              "maxsmt_calls": 0,
+              "cpu_ms": 33.057,
+              "wall_ms": 297.237
+            },
+            {
+              "cost": 2,
+              "sat_calls": 7,
+              "maxsmt_calls": 0,
+              "cpu_ms": 31.227,
+              "wall_ms": 175.93
+            },
+            {
+              "cost": 2,
+              "sat_calls": 7,
+              "maxsmt_calls": 0,
+              "cpu_ms": 29.473,
+              "wall_ms": 268.525
+            }
+          ]
+        },
+        "price_first": {
+          "median_cpu_ms": 32.545,
+          "median_ms": 138.542,
+          "runs": [
+            {
+              "cost": 2,
+              "sat_calls": 8,
+              "maxsmt_calls": 0,
+              "cpu_ms": 33.706,
+              "wall_ms": 215.679
+            },
+            {
+              "cost": 2,
+              "sat_calls": 8,
+              "maxsmt_calls": 0,
+              "cpu_ms": 32.545,
+              "wall_ms": 134.857
+            },
+            {
+              "cost": 2,
+              "sat_calls": 8,
+              "maxsmt_calls": 0,
+              "cpu_ms": 27.291,
+              "wall_ms": 138.542
+            }
+          ]
+        },
+        "source_order": {
+          "median_cpu_ms": 32.061,
+          "median_ms": 186.229,
+          "runs": [
+            {
+              "cost": 4,
+              "sat_calls": 8,
+              "maxsmt_calls": 0,
+              "cpu_ms": 31.307,
+              "wall_ms": 169.814
+            },
+            {
+              "cost": 4,
+              "sat_calls": 8,
+              "maxsmt_calls": 0,
+              "cpu_ms": 32.061,
+              "wall_ms": 217.639
+            },
+            {
+              "cost": 4,
+              "sat_calls": 8,
+              "maxsmt_calls": 0,
+              "cpu_ms": 34.077,
+              "wall_ms": 186.229
+            }
+          ]
+        },
+        "no_shrink": {
+          "median_cpu_ms": 63.906,
+          "median_ms": 325.496,
+          "runs": [
+            {
+              "cost": 2,
+              "sat_calls": 8,
+              "maxsmt_calls": 0,
+              "cpu_ms": 63.906,
+              "wall_ms": 302.047
+            },
+            {
+              "cost": 2,
+              "sat_calls": 8,
+              "maxsmt_calls": 0,
+              "cpu_ms": 59.931,
+              "wall_ms": 325.496
+            },
+            {
+              "cost": 2,
+              "sat_calls": 8,
+              "maxsmt_calls": 0,
+              "cpu_ms": 65.727,
+              "wall_ms": 407.637
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "uart_rx",
+      "binding": {
+        "project": "87466060595d35661b47844f3839a4593c7585eee6a2b897d03bc9331404d652",
+        "sources": {
+          "uart_rx.v": "e686104e5ff2d25fa1504e8d08259cef508f2ec9c9e8cfa63364f3fcb39b9f5c"
+        },
+        "netlist": "f5c5ae8d68e9859d66186511ee41de3b6d6ba35e9026146879fa367b40c7846a"
+      },
+      "import_ms": 2626.987,
+      "state_bits": 44,
+      "gates": 638,
+      "cone_nodes": 810,
+      "production_options": 5,
+      "status": "observable",
+      "cost": 0,
+      "selected": [],
+      "pairs": 0,
+      "numeric_payments": 0,
+      "prepare_ms": 1837.673,
+      "eda_ms": 7063.757,
+      "standalone_mapping_ms": 24722.573,
+      "replay_ms": 9515.008,
+      "rewrites": 53,
+      "obligations": 56,
+      "leaves": 159,
+      "proof_bytes": 4587,
+      "kernel_ms": 6418.825,
+      "eda": {
+        "monitor_replay": true,
+        "integration_elaborated": true,
+        "yosys_sat_checks": 5
+      },
+      "replayed": true,
+      "detector": {
+        "wires": 1,
+        "history_ff": 0,
+        "and_nodes": 0,
+        "depth": 0
+      },
+      "ice40": {
+        "lut4": 5,
+        "ff": 2,
+        "carry": 0,
+        "ram": 0,
+        "cells": {
+          "SB_DFFESR": 2,
+          "SB_LUT4": 5
+        },
+        "route": {
+          "part": "iCE40-HX8K-CT256",
+          "target_mhz": 48,
+          "seed": 1,
+          "pin_constraints": false,
+          "logic_cells": 8,
+          "clock_mhz": {
+            "clk$SB_IO_IN_$glb_clk": 230.203
+          },
+          "unconstrained_io": true
+        }
+      },
+      "methods": {
+        "wirewitness": {
+          "median_cpu_ms": 113.829,
+          "median_ms": 938.173,
+          "runs": [
+            {
+              "cost": 0,
+              "sat_calls": 3,
+              "maxsmt_calls": 0,
+              "cpu_ms": 115.632,
+              "wall_ms": 934.147
+            },
+            {
+              "cost": 0,
+              "sat_calls": 3,
+              "maxsmt_calls": 0,
+              "cpu_ms": 113.829,
+              "wall_ms": 4322.094
+            },
+            {
+              "cost": 0,
+              "sat_calls": 3,
+              "maxsmt_calls": 0,
+              "cpu_ms": 102.146,
+              "wall_ms": 938.173
+            }
+          ]
+        },
+        "maxsmt": {
+          "median_cpu_ms": 97.495,
+          "median_ms": 750.235,
+          "runs": [
+            {
+              "cost": 0,
+              "sat_calls": 3,
+              "maxsmt_calls": 0,
+              "cpu_ms": 96.863,
+              "wall_ms": 750.235
+            },
+            {
+              "cost": 0,
+              "sat_calls": 3,
+              "maxsmt_calls": 0,
+              "cpu_ms": 97.495,
+              "wall_ms": 605.508
+            },
+            {
+              "cost": 0,
+              "sat_calls": 3,
+              "maxsmt_calls": 0,
+              "cpu_ms": 106.81,
+              "wall_ms": 1258.788
+            }
+          ]
+        },
+        "exhaustive": {
+          "median_cpu_ms": 63.983,
+          "median_ms": 768.587,
+          "runs": [
+            {
+              "cost": 0,
+              "sat_calls": 1,
+              "maxsmt_calls": 0,
+              "cpu_ms": 63.983,
+              "wall_ms": 571.787
+            },
+            {
+              "cost": 0,
+              "sat_calls": 1,
+              "maxsmt_calls": 0,
+              "cpu_ms": 60.94,
+              "wall_ms": 768.587
+            },
+            {
+              "cost": 0,
+              "sat_calls": 1,
+              "maxsmt_calls": 0,
+              "cpu_ms": 66.504,
+              "wall_ms": 1213.805
+            }
+          ]
+        },
+        "price_first": {
+          "median_cpu_ms": 63.012,
+          "median_ms": 959.972,
+          "runs": [
+            {
+              "cost": 0,
+              "sat_calls": 1,
+              "maxsmt_calls": 0,
+              "cpu_ms": 58.509,
+              "wall_ms": 881.629
+            },
+            {
+              "cost": 0,
+              "sat_calls": 1,
+              "maxsmt_calls": 0,
+              "cpu_ms": 66.058,
+              "wall_ms": 1125.676
+            },
+            {
+              "cost": 0,
+              "sat_calls": 1,
+              "maxsmt_calls": 0,
+              "cpu_ms": 63.012,
+              "wall_ms": 959.972
+            }
+          ]
+        },
+        "source_order": {
+          "median_cpu_ms": 61.657,
+          "median_ms": 611.569,
+          "runs": [
+            {
+              "cost": 0,
+              "sat_calls": 1,
+              "maxsmt_calls": 0,
+              "cpu_ms": 61.657,
+              "wall_ms": 959.077
+            },
+            {
+              "cost": 0,
+              "sat_calls": 1,
+              "maxsmt_calls": 0,
+              "cpu_ms": 63.203,
+              "wall_ms": 611.569
+            },
+            {
+              "cost": 0,
+              "sat_calls": 1,
+              "maxsmt_calls": 0,
+              "cpu_ms": 58.514,
+              "wall_ms": 491.533
+            }
+          ]
+        },
+        "no_shrink": {
+          "median_cpu_ms": 103.538,
+          "median_ms": 971.304,
+          "runs": [
+            {
+              "cost": 0,
+              "sat_calls": 3,
+              "maxsmt_calls": 0,
+              "cpu_ms": 100.023,
+              "wall_ms": 721.481
+            },
+            {
+              "cost": 0,
+              "sat_calls": 3,
+              "maxsmt_calls": 0,
+              "cpu_ms": 107.711,
+              "wall_ms": 1762.959
+            },
+            {
+              "cost": 0,
+              "sat_calls": 3,
+              "maxsmt_calls": 0,
+              "cpu_ms": 103.538,
+              "wall_ms": 971.304
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "uart_now",
+      "binding": {
+        "project": "869f08b423708d0b7f4afbfe5b20fdf33dc1f802a8b53a4c89379b59d1238f93",
+        "sources": {
+          "uart_rx.v": "e686104e5ff2d25fa1504e8d08259cef508f2ec9c9e8cfa63364f3fcb39b9f5c"
+        },
+        "netlist": "f5c5ae8d68e9859d66186511ee41de3b6d6ba35e9026146879fa367b40c7846a"
+      },
+      "import_ms": 2789.506,
+      "state_bits": 44,
+      "gates": 638,
+      "cone_nodes": 51,
+      "production_options": 5,
+      "status": "over_budget",
+      "cost": 20,
+      "selected": [
+        "Line",
+        "Pending byte",
+        "Phase"
+      ],
+      "pairs": 3,
+      "numeric_payments": 3,
+      "prepare_ms": 1667.516,
+      "eda_ms": 8477.702,
+      "standalone_mapping_ms": 27125.169,
+      "replay_ms": 12979.527,
+      "rewrites": 5,
+      "obligations": 12,
+      "leaves": 13,
+      "proof_bytes": 9114,
+      "kernel_ms": 9560.391,
+      "eda": {
+        "monitor_replay": true,
+        "integration_elaborated": true,
+        "yosys_sat_checks": 4
+      },
+      "replayed": true,
+      "detector": {
+        "wires": 25,
+        "history_ff": 0,
+        "and_nodes": 24,
+        "depth": 6
+      },
+      "ice40": {
+        "lut4": 14,
+        "ff": 1,
+        "carry": 0,
+        "ram": 0,
+        "cells": {
+          "SB_DFFESR": 1,
+          "SB_LUT4": 14
+        },
+        "route": {
+          "part": "iCE40-HX8K-CT256",
+          "target_mhz": 48,
+          "seed": 1,
+          "pin_constraints": false,
+          "logic_cells": 17,
+          "clock_mhz": {},
+          "unconstrained_io": true
+        }
+      },
+      "methods": {
+        "wirewitness": {
+          "median_cpu_ms": 124.613,
+          "median_ms": 3809.573,
+          "runs": [
+            {
+              "cost": 20,
+              "sat_calls": 46,
+              "maxsmt_calls": 0,
+              "cpu_ms": 101.404,
+              "wall_ms": 1532.5
+            },
+            {
+              "cost": 20,
+              "sat_calls": 46,
+              "maxsmt_calls": 0,
+              "cpu_ms": 126.328,
+              "wall_ms": 3809.573
+            },
+            {
+              "cost": 20,
+              "sat_calls": 46,
+              "maxsmt_calls": 0,
+              "cpu_ms": 124.613,
+              "wall_ms": 4180.031
+            }
+          ]
+        },
+        "maxsmt": {
+          "median_cpu_ms": 153.067,
+          "median_ms": 3309.7,
+          "runs": [
+            {
+              "cost": 20,
+              "sat_calls": 46,
+              "maxsmt_calls": 3,
+              "cpu_ms": 153.067,
+              "wall_ms": 3309.7
+            },
+            {
+              "cost": 20,
+              "sat_calls": 46,
+              "maxsmt_calls": 3,
+              "cpu_ms": 148.234,
+              "wall_ms": 3119.537
+            },
+            {
+              "cost": 20,
+              "sat_calls": 46,
+              "maxsmt_calls": 3,
+              "cpu_ms": 163.729,
+              "wall_ms": 5204.516
+            }
+          ]
+        },
+        "exhaustive": {
+          "median_cpu_ms": 43.762,
+          "median_ms": 924.18,
+          "runs": [
+            {
+              "cost": 20,
+              "sat_calls": 15,
+              "maxsmt_calls": 0,
+              "cpu_ms": 40.197,
+              "wall_ms": 638.591
+            },
+            {
+              "cost": 20,
+              "sat_calls": 15,
+              "maxsmt_calls": 0,
+              "cpu_ms": 43.762,
+              "wall_ms": 8895.308
+            },
+            {
+              "cost": 20,
+              "sat_calls": 15,
+              "maxsmt_calls": 0,
+              "cpu_ms": 47.214,
+              "wall_ms": 924.18
+            }
+          ]
+        },
+        "price_first": {
+          "median_cpu_ms": 34.785,
+          "median_ms": 592.436,
+          "runs": [
+            {
+              "cost": 20,
+              "sat_calls": 7,
+              "maxsmt_calls": 0,
+              "cpu_ms": 34.785,
+              "wall_ms": 476.954
+            },
+            {
+              "cost": 20,
+              "sat_calls": 7,
+              "maxsmt_calls": 0,
+              "cpu_ms": 34.682,
+              "wall_ms": 847.101
+            },
+            {
+              "cost": 20,
+              "sat_calls": 7,
+              "maxsmt_calls": 0,
+              "cpu_ms": 37.713,
+              "wall_ms": 592.436
+            }
+          ]
+        },
+        "source_order": {
+          "median_cpu_ms": 34.028,
+          "median_ms": 737.225,
+          "runs": [
+            {
+              "cost": 20,
+              "sat_calls": 7,
+              "maxsmt_calls": 0,
+              "cpu_ms": 34.028,
+              "wall_ms": 632.172
+            },
+            {
+              "cost": 20,
+              "sat_calls": 7,
+              "maxsmt_calls": 0,
+              "cpu_ms": 29.237,
+              "wall_ms": 1033.603
+            },
+            {
+              "cost": 20,
+              "sat_calls": 7,
+              "maxsmt_calls": 0,
+              "cpu_ms": 39.687,
+              "wall_ms": 737.225
+            }
+          ]
+        },
+        "no_shrink": {
+          "median_cpu_ms": 80.244,
+          "median_ms": 2411.961,
+          "runs": [
+            {
+              "cost": 20,
+              "sat_calls": 10,
+              "maxsmt_calls": 0,
+              "cpu_ms": 68.275,
+              "wall_ms": 962.031
+            },
+            {
+              "cost": 20,
+              "sat_calls": 10,
+              "maxsmt_calls": 0,
+              "cpu_ms": 80.244,
+              "wall_ms": 21329.52
+            },
+            {
+              "cost": 20,
+              "sat_calls": 10,
+              "maxsmt_calls": 0,
+              "cpu_ms": 84.196,
+              "wall_ms": 2411.961
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "skidbuffer",
+      "binding": {
+        "project": "792dda495525d30a4a057b1f7eda1e5a852bf0ad30f1e4736d37de120b54d44e",
+        "sources": {
+          "skidbuffer.v": "ed1fda9192563fd7fd7033b564e8cf47ad6cb63ba4f578ed2c302037d47a5389"
+        },
+        "netlist": "17386163fdd72f7e8f455cbc8f330c954fc1fa73db1f8a2dee0b0dd11a0e5901"
+      },
+      "import_ms": 674.114,
+      "state_bits": 66,
+      "gates": 77,
+      "cone_nodes": 35,
+      "production_options": 6,
+      "status": "repair",
+      "cost": 3,
+      "selected": [
+        "Ready pair"
+      ],
+      "pairs": 2,
+      "numeric_payments": 2,
+      "prepare_ms": 103.751,
+      "eda_ms": 1385.893,
+      "standalone_mapping_ms": 17594.414,
+      "replay_ms": 5953.583,
+      "rewrites": 0,
+      "obligations": 6,
+      "leaves": 64,
+      "proof_bytes": 5107,
+      "kernel_ms": 4113.208,
+      "eda": {
+        "monitor_replay": true,
+        "integration_elaborated": true,
+        "yosys_sat_checks": 5
+      },
+      "replayed": true,
+      "detector": {
+        "wires": 4,
+        "history_ff": 0,
+        "and_nodes": 3,
+        "depth": 3
+      },
+      "ice40": {
+        "lut4": 8,
+        "ff": 3,
+        "carry": 0,
+        "ram": 0,
+        "cells": {
+          "SB_DFFESR": 3,
+          "SB_LUT4": 8
+        },
+        "route": {
+          "part": "iCE40-HX8K-CT256",
+          "target_mhz": 48,
+          "seed": 1,
+          "pin_constraints": false,
+          "logic_cells": 11,
+          "clock_mhz": {
+            "clk$SB_IO_IN_$glb_clk": 290.613
+          },
+          "unconstrained_io": true
+        }
+      },
+      "methods": {
+        "wirewitness": {
+          "median_cpu_ms": 85.05,
+          "median_ms": 1409.131,
+          "runs": [
+            {
+              "cost": 3,
+              "sat_calls": 29,
+              "maxsmt_calls": 0,
+              "cpu_ms": 96.022,
+              "wall_ms": 1409.131
+            },
+            {
+              "cost": 3,
+              "sat_calls": 29,
+              "maxsmt_calls": 0,
+              "cpu_ms": 85.05,
+              "wall_ms": 1454.071
+            },
+            {
+              "cost": 3,
+              "sat_calls": 29,
+              "maxsmt_calls": 0,
+              "cpu_ms": 70.914,
+              "wall_ms": 690.656
+            }
+          ]
+        },
+        "maxsmt": {
+          "median_cpu_ms": 114.842,
+          "median_ms": 1270.557,
+          "runs": [
+            {
+              "cost": 3,
+              "sat_calls": 29,
+              "maxsmt_calls": 2,
+              "cpu_ms": 114.842,
+              "wall_ms": 1496.603
+            },
+            {
+              "cost": 3,
+              "sat_calls": 29,
+              "maxsmt_calls": 2,
+              "cpu_ms": 115.058,
+              "wall_ms": 1270.557
+            },
+            {
+              "cost": 3,
+              "sat_calls": 29,
+              "maxsmt_calls": 2,
+              "cpu_ms": 109.971,
+              "wall_ms": 720.095
+            }
+          ]
+        },
+        "exhaustive": {
+          "median_cpu_ms": 34.242,
+          "median_ms": 453.617,
+          "runs": [
+            {
+              "cost": 3,
+              "sat_calls": 10,
+              "maxsmt_calls": 0,
+              "cpu_ms": 32.522,
+              "wall_ms": 305.503
+            },
+            {
+              "cost": 3,
+              "sat_calls": 10,
+              "maxsmt_calls": 0,
+              "cpu_ms": 38.151,
+              "wall_ms": 513.782
+            },
+            {
+              "cost": 3,
+              "sat_calls": 10,
+              "maxsmt_calls": 0,
+              "cpu_ms": 34.242,
+              "wall_ms": 453.617
+            }
+          ]
+        },
+        "price_first": {
+          "median_cpu_ms": 33.228,
+          "median_ms": 315.073,
+          "runs": [
+            {
+              "cost": 3,
+              "sat_calls": 8,
+              "maxsmt_calls": 0,
+              "cpu_ms": 33.505,
+              "wall_ms": 135.069
+            },
+            {
+              "cost": 3,
+              "sat_calls": 8,
+              "maxsmt_calls": 0,
+              "cpu_ms": 33.228,
+              "wall_ms": 627.539
+            },
+            {
+              "cost": 3,
+              "sat_calls": 8,
+              "maxsmt_calls": 0,
+              "cpu_ms": 29.511,
+              "wall_ms": 315.073
+            }
+          ]
+        },
+        "source_order": {
+          "median_cpu_ms": 35.089,
+          "median_ms": 333.015,
+          "runs": [
+            {
+              "cost": 3,
+              "sat_calls": 8,
+              "maxsmt_calls": 0,
+              "cpu_ms": 35.089,
+              "wall_ms": 176.921
+            },
+            {
+              "cost": 3,
+              "sat_calls": 8,
+              "maxsmt_calls": 0,
+              "cpu_ms": 33.403,
+              "wall_ms": 579.249
+            },
+            {
+              "cost": 3,
+              "sat_calls": 8,
+              "maxsmt_calls": 0,
+              "cpu_ms": 35.639,
+              "wall_ms": 333.015
+            }
+          ]
+        },
+        "no_shrink": {
+          "median_cpu_ms": 64.791,
+          "median_ms": 694.866,
+          "runs": [
+            {
+              "cost": 3,
+              "sat_calls": 8,
+              "maxsmt_calls": 0,
+              "cpu_ms": 64.791,
+              "wall_ms": 694.866
+            },
+            {
+              "cost": 3,
+              "sat_calls": 8,
+              "maxsmt_calls": 0,
+              "cpu_ms": 68.483,
+              "wall_ms": 965.425
+            },
+            {
+              "cost": 3,
+              "sat_calls": 8,
+              "maxsmt_calls": 0,
+              "cpu_ms": 54.648,
+              "wall_ms": 284.509
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "ibex_counter",
+      "binding": {
+        "project": "dd400138acda4cd689e932b538af84b7e4c9248c41fc5f281d0aeb6d60fe66dd",
+        "sources": {
+          "ibex_counter.sv": "0e953e2e05b5070833029d0f6fed6d3a48fbd3c02dc05785962fb0d451425d8e"
+        },
+        "netlist": "2ad816d6e30b60a02e0a1e0b28aebfb2c29029210216493d08a3ca0a07140fb1"
+      },
+      "import_ms": 985.434,
+      "state_bits": 32,
+      "gates": 246,
+      "cone_nodes": 101,
+      "production_options": 5,
+      "status": "repair",
+      "cost": 33,
+      "selected": [
+        "Register",
+        "Write enable"
+      ],
+      "pairs": 2,
+      "numeric_payments": 2,
+      "prepare_ms": 447.229,
+      "eda_ms": 3672.009,
+      "standalone_mapping_ms": 21197.835,
+      "replay_ms": 7124.829,
+      "rewrites": 5,
+      "obligations": 11,
+      "leaves": 12,
+      "proof_bytes": 11480,
+      "kernel_ms": 5029.476,
+      "eda": {
+        "monitor_replay": true,
+        "integration_elaborated": true,
+        "yosys_sat_checks": 4
+      },
+      "replayed": true,
+      "detector": {
+        "wires": 34,
+        "history_ff": 0,
+        "and_nodes": 33,
+        "depth": 6
+      },
+      "ice40": {
+        "lut4": 15,
+        "ff": 1,
+        "carry": 0,
+        "ram": 0,
+        "cells": {
+          "SB_DFFESR": 1,
+          "SB_LUT4": 15
+        },
+        "route": {
+          "part": "iCE40-HX8K-CT256",
+          "target_mhz": 48,
+          "seed": 1,
+          "pin_constraints": false,
+          "logic_cells": 18,
+          "clock_mhz": {},
+          "unconstrained_io": true
+        }
+      },
+      "methods": {
+        "wirewitness": {
+          "median_cpu_ms": 120.133,
+          "median_ms": 1169.136,
+          "runs": [
+            {
+              "cost": 33,
+              "sat_calls": 41,
+              "maxsmt_calls": 0,
+              "cpu_ms": 120.133,
+              "wall_ms": 1169.136
+            },
+            {
+              "cost": 33,
+              "sat_calls": 41,
+              "maxsmt_calls": 0,
+              "cpu_ms": 122.166,
+              "wall_ms": 1327.227
+            },
+            {
+              "cost": 33,
+              "sat_calls": 41,
+              "maxsmt_calls": 0,
+              "cpu_ms": 110.583,
+              "wall_ms": 1030.376
+            }
+          ]
+        },
+        "maxsmt": {
+          "median_cpu_ms": 143.899,
+          "median_ms": 1363.48,
+          "runs": [
+            {
+              "cost": 33,
+              "sat_calls": 41,
+              "maxsmt_calls": 2,
+              "cpu_ms": 143.899,
+              "wall_ms": 1271.904
+            },
+            {
+              "cost": 33,
+              "sat_calls": 41,
+              "maxsmt_calls": 2,
+              "cpu_ms": 136.828,
+              "wall_ms": 1363.48
+            },
+            {
+              "cost": 33,
+              "sat_calls": 41,
+              "maxsmt_calls": 2,
+              "cpu_ms": 150.849,
+              "wall_ms": 1760.062
+            }
+          ]
+        },
+        "exhaustive": {
+          "median_cpu_ms": 34.799,
+          "median_ms": 284.0,
+          "runs": [
+            {
+              "cost": 33,
+              "sat_calls": 11,
+              "maxsmt_calls": 0,
+              "cpu_ms": 34.799,
+              "wall_ms": 369.414
+            },
+            {
+              "cost": 33,
+              "sat_calls": 11,
+              "maxsmt_calls": 0,
+              "cpu_ms": 28.614,
+              "wall_ms": 157.483
+            },
+            {
+              "cost": 33,
+              "sat_calls": 11,
+              "maxsmt_calls": 0,
+              "cpu_ms": 39.858,
+              "wall_ms": 284.0
+            }
+          ]
+        },
+        "price_first": {
+          "median_cpu_ms": 35.801,
+          "median_ms": 174.467,
+          "runs": [
+            {
+              "cost": 34,
+              "sat_calls": 7,
+              "maxsmt_calls": 0,
+              "cpu_ms": 35.801,
+              "wall_ms": 346.072
+            },
+            {
+              "cost": 34,
+              "sat_calls": 7,
+              "maxsmt_calls": 0,
+              "cpu_ms": 28.943,
+              "wall_ms": 101.023
+            },
+            {
+              "cost": 34,
+              "sat_calls": 7,
+              "maxsmt_calls": 0,
+              "cpu_ms": 36.882,
+              "wall_ms": 174.467
+            }
+          ]
+        },
+        "source_order": {
+          "median_cpu_ms": 33.37,
+          "median_ms": 209.617,
+          "runs": [
+            {
+              "cost": 34,
+              "sat_calls": 7,
+              "maxsmt_calls": 0,
+              "cpu_ms": 33.37,
+              "wall_ms": 209.617
+            },
+            {
+              "cost": 34,
+              "sat_calls": 7,
+              "maxsmt_calls": 0,
+              "cpu_ms": 31.76,
+              "wall_ms": 170.526
+            },
+            {
+              "cost": 34,
+              "sat_calls": 7,
+              "maxsmt_calls": 0,
+              "cpu_ms": 38.89,
+              "wall_ms": 254.669
+            }
+          ]
+        },
+        "no_shrink": {
+          "median_cpu_ms": 65.794,
+          "median_ms": 334.429,
+          "runs": [
+            {
+              "cost": 33,
+              "sat_calls": 7,
+              "maxsmt_calls": 0,
+              "cpu_ms": 65.162,
+              "wall_ms": 367.461
+            },
+            {
+              "cost": 33,
+              "sat_calls": 7,
+              "maxsmt_calls": 0,
+              "cpu_ms": 72.117,
+              "wall_ms": 334.429
+            },
+            {
+              "cost": 33,
+              "sat_calls": 7,
+              "maxsmt_calls": 0,
+              "cpu_ms": 65.794,
+              "wall_ms": 303.194
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "easyaxil",
+      "binding": {
+        "project": "0c4103a6361d92258d7611e4b7fd12c00f1bd38956baaaf550d960112cb55934",
+        "sources": {
+          "easyaxil.v": "e5cc2acfca9814c1bb17da869cca35097e799e711ea7d8e17463d89be176cd44"
+        },
+        "netlist": "2d42d68fb97cdc532e16296057569d9664319477253b0fac04e6cda7db265b51"
+      },
+      "import_ms": 1167.661,
+      "state_bits": 163,
+      "gates": 841,
+      "cone_nodes": 25,
+      "production_options": 6,
+      "status": "repair",
+      "cost": 4,
+      "selected": [
+        "Response",
+        "Write bundle"
+      ],
+      "pairs": 3,
+      "numeric_payments": 3,
+      "prepare_ms": 110.416,
+      "eda_ms": 7524.675,
+      "standalone_mapping_ms": 22191.438,
+      "replay_ms": 13120.262,
+      "rewrites": 0,
+      "obligations": 7,
+      "leaves": 18,
+      "proof_bytes": 4358,
+      "kernel_ms": 4419.025,
+      "eda": {
+        "monitor_replay": true,
+        "integration_elaborated": true,
+        "yosys_sat_checks": 5
+      },
+      "replayed": true,
+      "detector": {
+        "wires": 4,
+        "history_ff": 0,
+        "and_nodes": 3,
+        "depth": 2
+      },
+      "ice40": {
+        "lut4": 7,
+        "ff": 2,
+        "carry": 0,
+        "ram": 0,
+        "cells": {
+          "SB_DFFESR": 2,
+          "SB_LUT4": 7
+        },
+        "route": {
+          "part": "iCE40-HX8K-CT256",
+          "target_mhz": 48,
+          "seed": 1,
+          "pin_constraints": false,
+          "logic_cells": 10,
+          "clock_mhz": {
+            "clk$SB_IO_IN_$glb_clk": 262.329
+          },
+          "unconstrained_io": true
+        }
+      },
+      "methods": {
+        "wirewitness": {
+          "median_cpu_ms": 79.031,
+          "median_ms": 815.551,
+          "runs": [
+            {
+              "cost": 4,
+              "sat_calls": 39,
+              "maxsmt_calls": 0,
+              "cpu_ms": 77.244,
+              "wall_ms": 815.551
+            },
+            {
+              "cost": 4,
+              "sat_calls": 39,
+              "maxsmt_calls": 0,
+              "cpu_ms": 79.031,
+              "wall_ms": 824.894
+            },
+            {
+              "cost": 4,
+              "sat_calls": 39,
+              "maxsmt_calls": 0,
+              "cpu_ms": 85.091,
+              "wall_ms": 712.903
+            }
+          ]
+        },
+        "maxsmt": {
+          "median_cpu_ms": 106.934,
+          "median_ms": 917.645,
+          "runs": [
+            {
+              "cost": 4,
+              "sat_calls": 39,
+              "maxsmt_calls": 3,
+              "cpu_ms": 106.934,
+              "wall_ms": 1028.355
+            },
+            {
+              "cost": 4,
+              "sat_calls": 39,
+              "maxsmt_calls": 3,
+              "cpu_ms": 102.464,
+              "wall_ms": 917.645
+            },
+            {
+              "cost": 4,
+              "sat_calls": 39,
+              "maxsmt_calls": 3,
+              "cpu_ms": 108.197,
+              "wall_ms": 863.897
+            }
+          ]
+        },
+        "exhaustive": {
+          "median_cpu_ms": 31.719,
+          "median_ms": 291.966,
+          "runs": [
+            {
+              "cost": 4,
+              "sat_calls": 18,
+              "maxsmt_calls": 0,
+              "cpu_ms": 27.414,
+              "wall_ms": 313.942
+            },
+            {
+              "cost": 4,
+              "sat_calls": 18,
+              "maxsmt_calls": 0,
+              "cpu_ms": 31.719,
+              "wall_ms": 291.966
+            },
+            {
+              "cost": 4,
+              "sat_calls": 18,
+              "maxsmt_calls": 0,
+              "cpu_ms": 32.071,
+              "wall_ms": 247.838
+            }
+          ]
+        },
+        "price_first": {
+          "median_cpu_ms": 25.945,
+          "median_ms": 162.711,
+          "runs": [
+            {
+              "cost": 5,
+              "sat_calls": 8,
+              "maxsmt_calls": 0,
+              "cpu_ms": 24.973,
+              "wall_ms": 162.711
+            },
+            {
+              "cost": 5,
+              "sat_calls": 8,
+              "maxsmt_calls": 0,
+              "cpu_ms": 25.945,
+              "wall_ms": 173.051
+            },
+            {
+              "cost": 5,
+              "sat_calls": 8,
+              "maxsmt_calls": 0,
+              "cpu_ms": 26.404,
+              "wall_ms": 133.819
+            }
+          ]
+        },
+        "source_order": {
+          "median_cpu_ms": 26.578,
+          "median_ms": 153.309,
+          "runs": [
+            {
+              "cost": 4,
+              "sat_calls": 8,
+              "maxsmt_calls": 0,
+              "cpu_ms": 28.416,
+              "wall_ms": 153.309
+            },
+            {
+              "cost": 4,
+              "sat_calls": 8,
+              "maxsmt_calls": 0,
+              "cpu_ms": 25.616,
+              "wall_ms": 153.979
+            },
+            {
+              "cost": 4,
+              "sat_calls": 8,
+              "maxsmt_calls": 0,
+              "cpu_ms": 26.578,
+              "wall_ms": 149.905
+            }
+          ]
+        },
+        "no_shrink": {
+          "median_cpu_ms": 54.801,
+          "median_ms": 325.139,
+          "runs": [
+            {
+              "cost": 4,
+              "sat_calls": 11,
+              "maxsmt_calls": 0,
+              "cpu_ms": 51.248,
+              "wall_ms": 263.125
+            },
+            {
+              "cost": 4,
+              "sat_calls": 11,
+              "maxsmt_calls": 0,
+              "cpu_ms": 56.945,
+              "wall_ms": 451.978
+            },
+            {
+              "cost": 4,
+              "sat_calls": 11,
+              "maxsmt_calls": 0,
+              "cpu_ms": 54.801,
+              "wall_ms": 325.139
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "picorv32",
+      "binding": {
+        "project": "01511f2178b4014b1b5ff48a8f914ff7fb7ca5478993877c23c1153c7e43c49e",
+        "sources": {
+          "picorv32.v": "0836050971b3c6cdd28ac3b1e5719a67fb645161912bef1e472e63995ceb0622"
+        },
+        "netlist": "a4199fd0cee43f78aa9c0ddf7d3d2bda5b9370d05900ae9dc55a02b633c518e8"
+      },
+      "import_ms": 47236.33,
+      "state_bits": 2410,
+      "gates": 14417,
+      "cone_nodes": 21,
+      "production_options": 7,
+      "status": "repair",
+      "cost": 4,
+      "selected": [
+        "Bus metadata"
+      ],
+      "pairs": 2,
+      "numeric_payments": 1,
+      "prepare_ms": 3591.128,
+      "eda_ms": 446986.292,
+      "standalone_mapping_ms": 46658.225,
+      "replay_ms": 181056.259,
+      "rewrites": 0,
+      "obligations": 6,
+      "leaves": 12,
+      "proof_bytes": 2592,
+      "kernel_ms": 7951.625,
+      "eda": {
+        "monitor_replay": true,
+        "integration_elaborated": true,
+        "yosys_sat_checks": 4
+      },
+      "replayed": true,
+      "detector": {
+        "wires": 7,
+        "history_ff": 0,
+        "and_nodes": 6,
+        "depth": 4
+      },
+      "ice40": {
+        "lut4": 5,
+        "ff": 1,
+        "carry": 0,
+        "ram": 0,
+        "cells": {
+          "SB_DFFESR": 1,
+          "SB_LUT4": 5
+        },
+        "route": {
+          "part": "iCE40-HX8K-CT256",
+          "target_mhz": 48,
+          "seed": 1,
+          "pin_constraints": false,
+          "logic_cells": 8,
+          "clock_mhz": {},
+          "unconstrained_io": true
+        }
+      },
+      "methods": {
+        "wirewitness": {
+          "median_cpu_ms": 85.743,
+          "median_ms": 973.614,
+          "runs": [
+            {
+              "cost": 4,
+              "sat_calls": 31,
+              "maxsmt_calls": 0,
+              "cpu_ms": 100.86,
+              "wall_ms": 1726.63
+            },
+            {
+              "cost": 4,
+              "sat_calls": 31,
+              "maxsmt_calls": 0,
+              "cpu_ms": 79.003,
+              "wall_ms": 973.614
+            },
+            {
+              "cost": 4,
+              "sat_calls": 31,
+              "maxsmt_calls": 0,
+              "cpu_ms": 85.743,
+              "wall_ms": 959.221
+            }
+          ]
+        },
+        "maxsmt": {
+          "median_cpu_ms": 115.508,
+          "median_ms": 1123.573,
+          "runs": [
+            {
+              "cost": 4,
+              "sat_calls": 31,
+              "maxsmt_calls": 2,
+              "cpu_ms": 130.463,
+              "wall_ms": 1881.094
+            },
+            {
+              "cost": 4,
+              "sat_calls": 31,
+              "maxsmt_calls": 2,
+              "cpu_ms": 115.508,
+              "wall_ms": 1123.573
+            },
+            {
+              "cost": 4,
+              "sat_calls": 31,
+              "maxsmt_calls": 2,
+              "cpu_ms": 105.449,
+              "wall_ms": 869.418
+            }
+          ]
+        },
+        "exhaustive": {
+          "median_cpu_ms": 40.018,
+          "median_ms": 740.137,
+          "runs": [
+            {
+              "cost": 4,
+              "sat_calls": 22,
+              "maxsmt_calls": 0,
+              "cpu_ms": 40.018,
+              "wall_ms": 740.137
+            },
+            {
+              "cost": 4,
+              "sat_calls": 22,
+              "maxsmt_calls": 0,
+              "cpu_ms": 43.666,
+              "wall_ms": 1335.02
+            },
+            {
+              "cost": 4,
+              "sat_calls": 22,
+              "maxsmt_calls": 0,
+              "cpu_ms": 37.075,
+              "wall_ms": 352.164
+            }
+          ]
+        },
+        "price_first": {
+          "median_cpu_ms": 33.276,
+          "median_ms": 369.467,
+          "runs": [
+            {
+              "cost": 4,
+              "sat_calls": 9,
+              "maxsmt_calls": 0,
+              "cpu_ms": 30.892,
+              "wall_ms": 369.467
+            },
+            {
+              "cost": 4,
+              "sat_calls": 9,
+              "maxsmt_calls": 0,
+              "cpu_ms": 34.059,
+              "wall_ms": 727.072
+            },
+            {
+              "cost": 4,
+              "sat_calls": 9,
+              "maxsmt_calls": 0,
+              "cpu_ms": 33.276,
+              "wall_ms": 243.347
+            }
+          ]
+        },
+        "source_order": {
+          "median_cpu_ms": 31.256,
+          "median_ms": 479.909,
+          "runs": [
+            {
+              "cost": 4,
+              "sat_calls": 9,
+              "maxsmt_calls": 0,
+              "cpu_ms": 31.256,
+              "wall_ms": 479.909
+            },
+            {
+              "cost": 4,
+              "sat_calls": 9,
+              "maxsmt_calls": 0,
+              "cpu_ms": 35.979,
+              "wall_ms": 892.423
+            },
+            {
+              "cost": 4,
+              "sat_calls": 9,
+              "maxsmt_calls": 0,
+              "cpu_ms": 25.907,
+              "wall_ms": 156.517
+            }
+          ]
+        },
+        "no_shrink": {
+          "median_cpu_ms": 57.254,
+          "median_ms": 352.7,
+          "runs": [
+            {
+              "cost": 4,
+              "sat_calls": 9,
+              "maxsmt_calls": 0,
+              "cpu_ms": 62.835,
+              "wall_ms": 445.258
+            },
+            {
+              "cost": 4,
+              "sat_calls": 9,
+              "maxsmt_calls": 0,
+              "cpu_ms": 57.254,
+              "wall_ms": 352.7
+            },
+            {
+              "cost": 4,
+              "sat_calls": 9,
+              "maxsmt_calls": 0,
+              "cpu_ms": 56.045,
+              "wall_ms": 332.956
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "skidbuffer_reset",
+      "binding": {
+        "project": "d3a096ebf2a1fbb41963283c41d7bc9a67d1b51774a8e3cdbfbccad5f6de0790",
+        "sources": {
+          "skidbuffer.v": "ed1fda9192563fd7fd7033b564e8cf47ad6cb63ba4f578ed2c302037d47a5389"
+        },
+        "netlist": "effd45aded25a2f9873f305142820c430897817ba756084415a57c5c03df40be"
+      },
+      "import_ms": 2183.908,
+      "state_bits": 66,
+      "gates": 237,
+      "cone_nodes": 45,
+      "production_options": 6,
+      "status": "repair",
+      "cost": 2,
+      "selected": [
+        "Downstream"
+      ],
+      "pairs": 1,
+      "numeric_payments": 1,
+      "prepare_ms": 7393.977,
+      "eda_ms": 9759.058,
+      "standalone_mapping_ms": 22860.758,
+      "replay_ms": 7014.489,
+      "rewrites": 5,
+      "obligations": 10,
+      "leaves": 11,
+      "proof_bytes": 3744,
+      "kernel_ms": 11562.544,
+      "eda": {
+        "integration_replay": true,
+        "source_replay": true,
+        "monitor_replay": true,
+        "integration_elaborated": true,
+        "yosys_sat_checks": 6
+      },
+      "replayed": true,
+      "detector": {
+        "wires": 3,
+        "history_ff": 9,
+        "and_nodes": 17,
+        "depth": 13
+      },
+      "ice40": {
+        "lut4": 14,
+        "ff": 13,
+        "carry": 1,
+        "ram": 0,
+        "cells": {
+          "SB_CARRY": 1,
+          "SB_DFF": 9,
+          "SB_DFFESR": 4,
+          "SB_LUT4": 14
+        },
+        "route": {
+          "part": "iCE40-HX8K-CT256",
+          "target_mhz": 48,
+          "seed": 1,
+          "pin_constraints": false,
+          "logic_cells": 27,
+          "clock_mhz": {
+            "clk$SB_IO_IN_$glb_clk": 210.837
+          },
+          "unconstrained_io": true
+        }
+      },
+      "methods": {
+        "wirewitness": {
+          "median_cpu_ms": 114.951,
+          "median_ms": 4014.117,
+          "runs": [
+            {
+              "cost": 2,
+              "sat_calls": 20,
+              "maxsmt_calls": 0,
+              "cpu_ms": 124.018,
+              "wall_ms": 4014.117
+            },
+            {
+              "cost": 2,
+              "sat_calls": 20,
+              "maxsmt_calls": 0,
+              "cpu_ms": 113.776,
+              "wall_ms": 3969.54
+            },
+            {
+              "cost": 2,
+              "sat_calls": 20,
+              "maxsmt_calls": 0,
+              "cpu_ms": 114.951,
+              "wall_ms": 6298.96
+            }
+          ]
+        },
+        "maxsmt": {
+          "median_cpu_ms": 163.084,
+          "median_ms": 5912.497,
+          "runs": [
+            {
+              "cost": 2,
+              "sat_calls": 20,
+              "maxsmt_calls": 1,
+              "cpu_ms": 177.045,
+              "wall_ms": 5789.301
+            },
+            {
+              "cost": 2,
+              "sat_calls": 20,
+              "maxsmt_calls": 1,
+              "cpu_ms": 163.084,
+              "wall_ms": 8080.799
+            },
+            {
+              "cost": 2,
+              "sat_calls": 20,
+              "maxsmt_calls": 1,
+              "cpu_ms": 152.585,
+              "wall_ms": 5912.497
+            }
+          ]
+        },
+        "exhaustive": {
+          "median_cpu_ms": 50.977,
+          "median_ms": 1518.224,
+          "runs": [
+            {
+              "cost": 2,
+              "sat_calls": 6,
+              "maxsmt_calls": 0,
+              "cpu_ms": 50.977,
+              "wall_ms": 1518.224
+            },
+            {
+              "cost": 2,
+              "sat_calls": 6,
+              "maxsmt_calls": 0,
+              "cpu_ms": 44.07,
+              "wall_ms": 1743.31
+            },
+            {
+              "cost": 2,
+              "sat_calls": 6,
+              "maxsmt_calls": 0,
+              "cpu_ms": 51.024,
+              "wall_ms": 1100.379
+            }
+          ]
+        },
+        "price_first": {
+          "median_cpu_ms": 49.391,
+          "median_ms": 1418.067,
+          "runs": [
+            {
+              "cost": 2,
+              "sat_calls": 8,
+              "maxsmt_calls": 0,
+              "cpu_ms": 57.539,
+              "wall_ms": 3767.401
+            },
+            {
+              "cost": 2,
+              "sat_calls": 8,
+              "maxsmt_calls": 0,
+              "cpu_ms": 49.391,
+              "wall_ms": 1418.067
+            },
+            {
+              "cost": 2,
+              "sat_calls": 8,
+              "maxsmt_calls": 0,
+              "cpu_ms": 49.124,
+              "wall_ms": 1394.174
+            }
+          ]
+        },
+        "source_order": {
+          "median_cpu_ms": 49.388,
+          "median_ms": 2850.015,
+          "runs": [
+            {
+              "cost": 3,
+              "sat_calls": 8,
+              "maxsmt_calls": 0,
+              "cpu_ms": 56.598,
+              "wall_ms": 2854.393
+            },
+            {
+              "cost": 3,
+              "sat_calls": 8,
+              "maxsmt_calls": 0,
+              "cpu_ms": 47.679,
+              "wall_ms": 1527.633
+            },
+            {
+              "cost": 3,
+              "sat_calls": 8,
+              "maxsmt_calls": 0,
+              "cpu_ms": 49.388,
+              "wall_ms": 2850.015
+            }
+          ]
+        },
+        "no_shrink": {
+          "median_cpu_ms": 102.539,
+          "median_ms": 2807.573,
+          "runs": [
+            {
+              "cost": 2,
+              "sat_calls": 7,
+              "maxsmt_calls": 0,
+              "cpu_ms": 102.539,
+              "wall_ms": 4726.556
+            },
+            {
+              "cost": 2,
+              "sat_calls": 7,
+              "maxsmt_calls": 0,
+              "cpu_ms": 97.87,
+              "wall_ms": 2682.859
+            },
+            {
+              "cost": 2,
+              "sat_calls": 7,
+              "maxsmt_calls": 0,
+              "cpu_ms": 104.554,
+              "wall_ms": 2807.573
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "easyaxil_reset",
+      "binding": {
+        "project": "88e58c7fbb1727c030a4f2aaec895c4022957e0a5649ec51dbca3bb9a2777546",
+        "sources": {
+          "easyaxil.v": "e5cc2acfca9814c1bb17da869cca35097e799e711ea7d8e17463d89be176cd44"
+        },
+        "netlist": "2d42d68fb97cdc532e16296057569d9664319477253b0fac04e6cda7db265b51"
+      },
+      "import_ms": 923.119,
+      "state_bits": 163,
+      "gates": 841,
+      "cone_nodes": 53,
+      "production_options": 6,
+      "status": "repair",
+      "cost": 4,
+      "selected": [
+        "Response",
+        "Write bundle"
+      ],
+      "pairs": 3,
+      "numeric_payments": 3,
+      "prepare_ms": 97.526,
+      "eda_ms": 29552.347,
+      "standalone_mapping_ms": 57831.471,
+      "replay_ms": 19511.542,
+      "rewrites": 0,
+      "obligations": 7,
+      "leaves": 28,
+      "proof_bytes": 9673,
+      "kernel_ms": 6130.439,
+      "eda": {
+        "integration_replay": true,
+        "source_replay": true,
+        "monitor_replay": true,
+        "integration_elaborated": true,
+        "yosys_sat_checks": 6
+      },
+      "replayed": true,
+      "detector": {
+        "wires": 4,
+        "history_ff": 0,
+        "and_nodes": 3,
+        "depth": 2
+      },
+      "ice40": {
+        "lut4": 8,
+        "ff": 4,
+        "carry": 1,
+        "ram": 0,
+        "cells": {
+          "SB_CARRY": 1,
+          "SB_DFFESR": 4,
+          "SB_LUT4": 8
+        },
+        "route": {
+          "part": "iCE40-HX8K-CT256",
+          "target_mhz": 48,
+          "seed": 1,
+          "pin_constraints": false,
+          "logic_cells": 12,
+          "clock_mhz": {
+            "clk$SB_IO_IN_$glb_clk": 233.209
+          },
+          "unconstrained_io": true
+        }
+      },
+      "methods": {
+        "wirewitness": {
+          "median_cpu_ms": 86.325,
+          "median_ms": 1320.119,
+          "runs": [
+            {
+              "cost": 4,
+              "sat_calls": 45,
+              "maxsmt_calls": 0,
+              "cpu_ms": 86.325,
+              "wall_ms": 2237.183
+            },
+            {
+              "cost": 4,
+              "sat_calls": 45,
+              "maxsmt_calls": 0,
+              "cpu_ms": 87.127,
+              "wall_ms": 1320.119
+            },
+            {
+              "cost": 4,
+              "sat_calls": 45,
+              "maxsmt_calls": 0,
+              "cpu_ms": 83.507,
+              "wall_ms": 1101.982
+            }
+          ]
+        },
+        "maxsmt": {
+          "median_cpu_ms": 118.509,
+          "median_ms": 1965.292,
+          "runs": [
+            {
+              "cost": 4,
+              "sat_calls": 45,
+              "maxsmt_calls": 3,
+              "cpu_ms": 118.509,
+              "wall_ms": 3742.978
+            },
+            {
+              "cost": 4,
+              "sat_calls": 45,
+              "maxsmt_calls": 3,
+              "cpu_ms": 111.886,
+              "wall_ms": 1965.292
+            },
+            {
+              "cost": 4,
+              "sat_calls": 45,
+              "maxsmt_calls": 3,
+              "cpu_ms": 119.643,
+              "wall_ms": 1338.076
+            }
+          ]
+        },
+        "exhaustive": {
+          "median_cpu_ms": 31.894,
+          "median_ms": 350.348,
+          "runs": [
+            {
+              "cost": 4,
+              "sat_calls": 18,
+              "maxsmt_calls": 0,
+              "cpu_ms": 37.531,
+              "wall_ms": 1506.831
+            },
+            {
+              "cost": 4,
+              "sat_calls": 18,
+              "maxsmt_calls": 0,
+              "cpu_ms": 31.894,
+              "wall_ms": 350.348
+            },
+            {
+              "cost": 4,
+              "sat_calls": 18,
+              "maxsmt_calls": 0,
+              "cpu_ms": 30.507,
+              "wall_ms": 291.73
+            }
+          ]
+        },
+        "price_first": {
+          "median_cpu_ms": 27.451,
+          "median_ms": 260.194,
+          "runs": [
+            {
+              "cost": 5,
+              "sat_calls": 8,
+              "maxsmt_calls": 0,
+              "cpu_ms": 28.932,
+              "wall_ms": 616.816
+            },
+            {
+              "cost": 5,
+              "sat_calls": 8,
+              "maxsmt_calls": 0,
+              "cpu_ms": 25.62,
+              "wall_ms": 260.194
+            },
+            {
+              "cost": 5,
+              "sat_calls": 8,
+              "maxsmt_calls": 0,
+              "cpu_ms": 27.451,
+              "wall_ms": 171.701
+            }
+          ]
+        },
+        "source_order": {
+          "median_cpu_ms": 25.036,
+          "median_ms": 258.663,
+          "runs": [
+            {
+              "cost": 4,
+              "sat_calls": 8,
+              "maxsmt_calls": 0,
+              "cpu_ms": 25.036,
+              "wall_ms": 480.127
+            },
+            {
+              "cost": 4,
+              "sat_calls": 8,
+              "maxsmt_calls": 0,
+              "cpu_ms": 24.518,
+              "wall_ms": 258.663
+            },
+            {
+              "cost": 4,
+              "sat_calls": 8,
+              "maxsmt_calls": 0,
+              "cpu_ms": 30.599,
+              "wall_ms": 205.517
+            }
+          ]
+        },
+        "no_shrink": {
+          "median_cpu_ms": 54.523,
+          "median_ms": 587.751,
+          "runs": [
+            {
+              "cost": 4,
+              "sat_calls": 9,
+              "maxsmt_calls": 0,
+              "cpu_ms": 56.395,
+              "wall_ms": 780.43
+            },
+            {
+              "cost": 4,
+              "sat_calls": 9,
+              "maxsmt_calls": 0,
+              "cpu_ms": 50.414,
+              "wall_ms": 266.138
+            },
+            {
+              "cost": 4,
+              "sat_calls": 9,
+              "maxsmt_calls": 0,
+              "cpu_ms": 54.523,
+              "wall_ms": 587.751
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

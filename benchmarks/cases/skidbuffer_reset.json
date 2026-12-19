@@ -1,0 +1,69 @@
+{
+  "top": "skidbuffer",
+  "sources": [
+    "skidbuffer.v"
+  ],
+  "parameters": {
+    "DW": 32,
+    "OPT_LOWPOWER": 1
+  },
+  "clock": "i_clk",
+  "reset": {
+    "signal": "i_reset",
+    "active": 1
+  },
+  "event": "i_valid && o_ready && o_valid && !i_ready",
+  "history": 4,
+  "delay": 0,
+  "observed": [
+    "i_valid",
+    "o_valid"
+  ],
+  "candidates": [
+    {
+      "name": "Upstream",
+      "signals": [
+        "o_ready"
+      ],
+      "cost": 2
+    },
+    {
+      "name": "Downstream",
+      "signals": [
+        "i_ready"
+      ],
+      "cost": 2
+    },
+    {
+      "name": "Occupancy",
+      "signals": [
+        "LOGIC.r_valid"
+      ],
+      "cost": 1
+    },
+    {
+      "name": "Ready pair",
+      "signals": [
+        "i_ready",
+        "o_ready"
+      ],
+      "cost": 3
+    },
+    {
+      "name": "Low word",
+      "signals": [
+        "i_data[0]"
+      ],
+      "cost": 1
+    },
+    {
+      "name": "Other bit",
+      "signals": [
+        "i_data[1]"
+      ],
+      "cost": 1
+    }
+  ],
+  "budget": 3,
+  "start": "reset"
+}

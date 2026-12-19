@@ -1,0 +1,72 @@
+# WireWitness
+
+**Find the cheapest set of FPGA probes that can detect a failure.** Give WireWitness your Verilog, a failure condition and a list of signals you can afford to expose. It generates a synthesizable trigger, or two executions that prove why your probes can’t tell failure from success.
+
+[Interactive studio](docs/demo.html) · [First capture](docs/first-capture.html) · [Bring your RTL](docs/projects.md) · [Proof boundaries](docs/verification.md) · [Measurements](benchmarks/README.md)
+
+[![Two consecutive write requests, one acknowledgement and an alarm at tag 42. The extra cycle avoids two probes.](docs/media/trigger.svg)](docs/first-capture.html)
+
+The waveform comes from a [32-word Wishbone readback](integration/wbscope/readback.vcd) in simulation. At tag 41, `ack` describes the **previous** request. A reader might have made room for the next write. The existing probes can’t tell. One clock later, `ack = 0` rules out every execution in which that write succeeded.
+
+| When the answer is needed | Signals used by the monitor | Minimum extra cost |
+| --- | --- | ---: |
+| Same cycle | `put`, `full`, `take` | 2 |
+| One clock later | `put` one sample ago, `ack` now | 0 |
+
+Those prices come from the [mailbox project](src/wirewitness/examples/mailbox.json). The compiler proves the minimum over the offered choices. It reports synthesized LUTs and registers separately.
+
+## Try it locally
+
+**No installation for the demo.** Download the repository and open [docs/demo.html](docs/demo.html) from disk. GitHub shows HTML as source. The page works offline and includes five checked experiments, their RTL, waveform comparisons, compiled monitors where possible, and downloadable evidence.
+
+1. In **Traces**, move the cursor and switch pairs. White signals match. The two labeled traces separate where the executions differ.
+2. In **Probes**, remove a selected tap. Find the pair it stops separating.
+3. In **Capture**, switch from same-cycle to one-cycle detection. Both views use the same WBScope recording. See which two readings force the answer.
+4. Open **RTL** for the pin map or **Proof** for the actual obligations. **Project** lets you edit the inputs and save a portable `.wwproj`.
+
+For new hardware, use Python 3.10+, Yosys, Z3, Icarus Verilog and a [built Rattle checker](docs/install.md). The host has no third-party Python runtime dependencies. A source build can start with `make bootstrap` and `make kernel` on x86-64 Linux. There is also an [explicit community bootstrap option](docs/install.md#community-bootstrap).
+
+```sh
+./ww doctor
+./ww init lab
+./ww sweep lab/project.json --through 2
+./ww build lab/project.json --delay 1 --synth -o result
+./ww verify lab/project.json result --delay 1
+```
+
+Open `result/report.html` or run `./ww studio lab/project.json` for a local compiler with signal inspection and capture analysis. To evaluate the search before building Rattle, use `./ww demo --explore`. The CLI and reports mark that output **unchecked**. Verification refuses it.
+
+## From an incident to an instrument
+
+| Engineering question | WireWitness workflow |
+| --- | --- |
+| Which nets survived elaboration? | `./ww inspect lab/project.json` |
+| Does this trace prove the write was lost? | [Read the actual capture](integration/wbscope/README.md) with `ww diagnose` |
+| What if I can’t route another probe? | Compare delays with `ww sweep` or generate a [partial observer](docs/guards.md) with `ww guard` |
+| How do I connect the result? | Use [`monitor.sv` and its pin map](docs/hardware.md), or the flattened integration and generated testbenches |
+| Can I distrust the optimizer? | Regenerate the questions and replay the proof with `ww verify`. No placement search or Z3 is required for replay. |
+| Can I inspect a concrete theorem? | [Quote a native transcript into AnTT](docs/verification.md#concrete-antt-replay) |
+
+A partial observer has four outputs. It can start a capture on **any possible failure**, stop on **certainty**, flag **ambiguity**, or report that the readings contradict the model. Each accepted class comes with a circuit that reconstructs a matching hidden execution.
+
+## What makes the result checkable
+
+WireWitness asks a solver for two legal executions that look the same to the observer but disagree about the event. Each such pair forces every exact solution to buy at least one of its separating probes. A new pair rules out a whole family of plans.
+
+The solver proposes. A native [Rattle](kernel/src/main.rt) program checks Boolean obligations and integer cost certificates. Its contracts use [AnTT proofs](kernel/specs/Lib.antt) of universal circuit evaluation and weighted lower bounds. The [observability theory](theory/src/Lib.antt) establishes why the conflicting pairs matter and when a finite detector exists.
+
+The checker, studio and CLI all run locally. [How it works](docs/architecture.md) covers the compiler, certificate construction and failure modes. [Related work](docs/research.md) places the design alongside existing SAT techniques and on-chip scopes.
+
+## Evidence and limits
+
+- [Real RTL benchmarks](benchmarks/README.md) include AXI, UART, Ibex and PicoRV32 experiments. Each experiment asks a specific question about the named configuration. No upstream bug is implied.
+- The compiled and hand-written delayed triggers returned the same 32 words in the [WBScope integration](integration/wbscope/README.md). Both complete designs mapped to 190 LUT4s and 206 flip-flops in the [recorded iCE40 run](benchmarks/results/wbscope.json).
+- [AnTT receipts](docs/evidence/antt.json) record two core checkers, the statement hashes and the native arithmetic extension used by the executable model. [Compiler receipt](docs/evidence/rattle.json) records the pinned source and cached dependencies.
+
+**Research preview.** The model is synchronous, single-clock and two-state. A claim covers a specified window, start state and assumptions. A resource limit is inconclusive. The formal boundary includes a trusted RTL translation and host construction of questions. SAT, simulation and place-and-route checks complement the native proofs. No board measurements are claimed. Read [the exact scope](docs/verification.md) before relying on a result.
+
+## Develop and contribute
+
+[Install](docs/install.md) · [Project format](docs/projects.md) · [Contribute](CONTRIBUTING.md) · [Security](SECURITY.md) · [Apache-2.0](LICENSE) · [Third-party notices](NOTICE)
+
+Use `make test-all` to require the native and EDA tools, `make quote` to check the compact example directly in AnTT, and `make bench` to reproduce the RTL suite. [Small reproductions](CONTRIBUTING.md) of slow proofs, missed optimizations and unsupported cells are especially useful.

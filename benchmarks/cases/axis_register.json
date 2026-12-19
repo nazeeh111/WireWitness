@@ -1,0 +1,67 @@
+{
+  "top": "axis_register",
+  "sources": [
+    "axis_register.v"
+  ],
+  "parameters": {
+    "DATA_WIDTH": 32
+  },
+  "clock": "clk",
+  "reset": {
+    "signal": "rst",
+    "active": 1
+  },
+  "event": "genblk1.store_axis_input_to_temp && s_axis_tvalid",
+  "history": 2,
+  "delay": 0,
+  "observed": [
+    "s_axis_tvalid",
+    "m_axis_tvalid"
+  ],
+  "candidates": [
+    {
+      "name": "Admission",
+      "signals": [
+        "s_axis_tready"
+      ],
+      "cost": 1
+    },
+    {
+      "name": "Sink",
+      "signals": [
+        "m_axis_tready"
+      ],
+      "cost": 1
+    },
+    {
+      "name": "Temp write",
+      "signals": [
+        "genblk1.store_axis_input_to_temp"
+      ],
+      "cost": 4
+    },
+    {
+      "name": "Last",
+      "signals": [
+        "m_axis_tlast"
+      ],
+      "cost": 1
+    },
+    {
+      "name": "Route",
+      "signals": [
+        "s_axis_tready",
+        "m_axis_tready"
+      ],
+      "cost": 3
+    },
+    {
+      "name": "Skid valid",
+      "signals": [
+        "genblk1.temp_m_axis_tvalid_reg"
+      ],
+      "cost": 1
+    }
+  ],
+  "budget": 2
+}

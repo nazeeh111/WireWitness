@@ -1,0 +1,17 @@
+{
+  "top": "stream",
+  "sources": ["stream.sv"],
+  "clock": "clk",
+  "reset": {"signal": "reset_n", "active": 0},
+  "start": "reset",
+  "event": "past(stalled) && (!valid || changed(word))",
+  "history": 3,
+  "delay": 0,
+  "observed": ["valid", "ready"],
+  "candidates": [
+    {"name":"Payload", "signals":["word"], "cost":4, "storage":1},
+    {"name":"Change bit", "signals":["moved"], "cost":2},
+    {"name":"Received", "signals":["received"], "cost":3}
+  ],
+  "budget":2
+}

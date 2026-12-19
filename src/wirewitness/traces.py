@@ -1,0 +1,225 @@
+"""Concrete executions for the studio, VCD and executable Verilog replays."""
+
+from __future__ import annotations
+
+from itertools import chain
+
+from .common import Error
+from .hardware import probe_map, shape
+from .logic import bit
+from .rtl import Circuit
+
+
+def signed_word(bits, values):
+    return "".join("1" if bit(values, x) else "0" for x in reversed(bits))
+
+
+def runs(w, record, extra=()):
+    """Complete unconstrained state and input bits with 0 only for display.
+
+    Use a separate graph, so expanding an unobserved signal cannot change
+    the claim, its primary input order or the code of an earlier proof.
+    """
+    s = w.spec
+    c = Circuit(w.circuit.design, s)
+    channels = {}
+
+    def add(name, role):
+        if name in channels:
+            return
+        bits = c.wires(name)
+        channels[name] = {"kind": role, "name": name, "width": len(bits)}
+
+    for k in extra or s.observed:
+        add(k, "observed")
+    for group in s.candidates:
+        for k in group.signals:
+            add(k, "candidate")
+    for expr in (w.expr, *w.constraints):
+        for k in expr.names():
+            add(k, "context")
+    for k, p in c.ports.items():
+        if p["direction"] == "input" and k not in (s.clock, s.reset):
+            add(k, "input")
+    times = range(s.last + 1)
+    base = {k: [tuple(c.read(i, t) for i in c.wires(k)) for t in times] for k in channels}
+    # Pin labels can name single bits of a displayed bus.
+    probes = {t.label: [c.read(t.wire, j) for j in times] for t in w.all_taps}
+    events = []
+    for t in times:
+        try:
+            events.append(w.expr.predicate(c, t))
+        except Error as error:
+            if "earlier cycle" not in str(error):
+                raise
+            events.append(None)
+
+    def evaluate(model):
+        values = c.graph.evaluate({k: model.get(k, False) for k in c.graph.names.values()})
+        trace = {k: [signed_word(refs, values) for refs in frames] for k, frames in base.items()}
+        tap = {k: ["1" if bit(values, x) else "0" for x in refs] for k, refs in probes.items()}
+        pulse = ["x" if x is None else ("1" if bit(values, x) else "0") for x in events]
+        before = {}
+        if s.start == "reset":
+            for name, p in c.ports.items():
+                if p["direction"] != "input" or name in (s.clock, s.reset):
+                    continue
+                before[name] = "".join(
+                    "1" if model.get("in:-1:" + c.inputs[x], False) else "0"
+                    for x in reversed(p["bits"])
+                )
+        return {"signals": trace, "taps": tap, "event": pulse, "reset_inputs": before}
+
+    samples = {k: evaluate(v) for k, v in record["samples"].items()}
+    pairs = [
+        {
+            "bad": evaluate(p["bad"]),
+            "clear": evaluate(p["clear"]),
+            "different": p["different"],
+            "tested": p["tested"],
+        }
+        for p in record["pairs"]
+    ]
+    return {"signals": list(channels.values()), "pairs": pairs, "samples": samples}
+
+
+def executions(traces):
+    for i, pair in enumerate(traces["pairs"], 1):
+        for side in ("bad", "clear"):
+            yield f"pair_{i}_{side}", side == "bad", pair[side]
+    for side, sample in sorted(traces["samples"].items()):
+        yield f"sample_{side}", side == "bad", sample
+
+
+def vcd(w, traces):
+    """Emit each execution in its own scope on a shared sample clock."""
+    code = [
+        "$timescale 1 ns $end",
+        "$scope module WireWitness $end",
+        "$var wire 1 c clk $end",
+        "$var wire 1 t target $end",
+        "$var wire 1 d decision $end",
+    ]
+    signals = []
+    for title, _, run in executions(traces):
+        code.append(f"$scope module {title} $end")
+        for name, values in chain([("ww_event", run["event"])], run["signals"].items()):
+            key = f"n{len(signals)}"
+            code.append(f"$var wire {len(values[0])} {key} \\{name} $end")
+            signals.append((key, values))
+        code.append("$upscope $end")
+    code += ["$upscope $end", "$enddefinitions $end"]
+    for t in range(w.spec.last + 1):
+        code.extend([f"#{t * 10}", "0c", f"{int(t == w.spec.history)}t", f"{int(t == w.spec.last)}d"])
+        for name, seq in signals:
+            code.append(f"{seq[t]}{name}" if len(seq[t]) == 1 else f"b{seq[t]} {name}")
+        code.extend([f"#{t * 10 + 5}", "1c"])
+    code.extend([f"#{(w.spec.last + 1) * 10}", "0c", "0t", "0d", ""])
+    return "\n".join(code)
+
+
+def literal(word):
+    return f"{len(word)}'b{word}"
+
+
+def monitor_tb(w, d, traces):
+    pins = probe_map(w, d)
+    code = [
+        "`timescale 1ns/1ps",
+        "module ww_replay;",
+        "    reg clk, clear;",
+        f"    reg [{max(1, len(pins)) - 1}:0] probe;",
+        "    wire valid, alarm, sticky;",
+        "    ww_monitor observer(clk, clear, probe, valid, alarm, sticky);",
+        "    initial begin",
+        "        clk = 0; clear = 1; probe = 0;",
+    ]
+    for name, bad, run in executions(traces):
+        code += [f"        // {name}", "        clear = 1; #5 clk = 1; #5 clk = 0; clear = 0;"]
+        for t in range(w.spec.last + 1):
+            value = "".join(run["taps"][p["net"]][t] for p in reversed(pins)) or "0"
+            live = t == w.spec.last
+            code += [
+                f"        probe = {literal(value)}; #4;",
+                f"        if (valid !== 1'b{int(live)} || alarm !== 1'b{int(live and bad)})",
+                f'            $fatal(1, "{name} sample {t}");',
+                "        #1 clk = 1; #5 clk = 0;",
+            ]
+        code.append(f'        if (sticky !== 1\'b{int(bad)}) $fatal(1, "sticky {name}");')
+    code += [
+        '        $display("WIREWITNESS MONITOR PASS");',
+        "        $finish;",
+        "    end",
+        "endmodule",
+        "",
+    ]
+    return "\n".join(code)
+
+
+def source_tb(w, traces, integration=False):
+    """For a reset experiment, drive the original RTL and compare named nets."""
+    s = w.spec
+    if s.start != "reset":
+        return None
+    code = ["`timescale 1ns/1ps", "module ww_source_replay;"]
+    inputs = [(name, p) for name, p in w.circuit.ports.items() if p["direction"] == "input"]
+    for name, p in inputs:
+        code.append(f"    reg {shape(p)}{name};")
+    params = ", ".join(f".{name}({v})" for name, v in sorted(s.parameters.items()))
+    param = f" #({params})" if params else ""
+    ports = ", ".join(f".{name}({name})" for name, p in inputs)
+    code.append(f"    {s.top}{param} ww_orig({ports});")
+    compare = []
+    if integration:
+        code.append("    wire ww_valid, ww_alarm, ww_sticky;")
+        conns = [ports, ".ww_valid(ww_valid)", ".ww_alarm(ww_alarm)", ".ww_sticky(ww_sticky)"]
+        for name, p in w.circuit.ports.items():
+            if p["direction"] != "output":
+                continue
+            code.append(f"    wire {shape(p)}ww_result_{name};")
+            conns.append(f".{name}(ww_result_{name})")
+            compare.append(
+                f'        if (ww_orig.{name} !== ww_result_{name}) $fatal(1, "Wrapper changed {name}");'
+            )
+        code.append("    ww_instrumented ww_copy(" + ", ".join(conns) + ");")
+    code += ["    initial begin", f"        {s.clock} = 0;"]
+    tick = f"        #5 {s.clock} = 1; #5 {s.clock} = 0;"
+    for name, bad, run in executions(traces):
+        code += [f"        // {name}", f"        {s.reset} = 1'b{s.active};"]
+        for key, value in run["reset_inputs"].items():
+            code.append(f"        {key} = {literal(value)};")
+        code += [tick, f"        {s.reset} = 1'b{1 - s.active};"]
+        for t in range(s.last + 1):
+            for key in run["reset_inputs"]:
+                code.append(f"        {key} = {literal(run['signals'][key][t])};")
+            code.append("        #4;")
+            for key, seq in run["signals"].items():
+                if key in run["reset_inputs"]:
+                    continue
+                original = key
+                if key.endswith("[0]") and len(w.circuit.names.get(key[:-3], ())) == 1:
+                    original = key[:-3]
+                code += [
+                    f"        if (ww_orig.{original} !== {literal(seq[t])})",
+                    f'            $fatal(1, "{name} sample {t} net {key}");',
+                ]
+            if integration:
+                live = t == s.last
+                code += compare
+                code += [
+                    f"        if (ww_valid !== 1'b{int(live)} || ww_alarm !== 1'b{int(live and bad)})",
+                    f'            $fatal(1, "Integrated alarm {name} sample {t}");',
+                ]
+            code.append(f"        #1 {s.clock} = 1; #5 {s.clock} = 0;")
+        if integration:
+            code.append(
+                f'        if (ww_sticky !== 1\'b{int(bad)}) $fatal(1, "Integrated sticky {name}");'
+            )
+    code += [
+        '        $display("WIREWITNESS SOURCE PASS");',
+        "        $finish;",
+        "    end",
+        "endmodule",
+        "",
+    ]
+    return "\n".join(code)

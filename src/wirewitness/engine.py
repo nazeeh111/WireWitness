@@ -1,0 +1,276 @@
+"""Compiler and independent replay entry points shared by the CLI and studio."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from . import __version__, proof
+from .common import Error, canonical, digest, parse_json
+from .hardware import hardware_miter, instrumented, monitor, probe_map
+from .obligations import materialize, prepare
+from .packing import Payment
+from .rtl import Circuit, lower
+from .search import find_plan
+from .spec import Spec, require
+from .synthesis import synthesize
+from .traces import monitor_tb, runs, source_tb, vcd
+from .validation import check_eda, ice40
+from .window import Window
+
+
+class Project:
+    def __init__(self, cfg, sources, *, design=None, seconds=90):
+        self.cfg = cfg
+        self.spec = s = Spec.parse(cfg)
+        self.sources = {k: sources[k] for k in s.sources}
+        self.design = design if design is not None else lower(s, sources, seconds)
+        self.circuit = Circuit(self.design, s)
+        self.window = Window(self.circuit)
+        self.binding = {
+            "project": digest(canonical(cfg)),
+            "sources": {k: digest(v.encode()) for k, v in self.sources.items()},
+            "netlist": digest(canonical(self.design)),
+        }
+
+    def search(self, budget, shrink=True):
+        w = self.window
+        plan = find_plan(w, budget, shrink=shrink)
+        candidate = synthesize(w, plan, budget)
+        record, d, cost, problems = prepare(w, plan, candidate, budget)
+        return Result(self, record, d, cost, problems)
+
+    def reconstruct(self, record):
+        return Result(self, record, *materialize(self.window, record))
+
+
+class Result:
+    def __init__(self, project, record, detector, cost, problems):
+        self.project = project
+        self.w = project.window
+        self.record = record
+        self.detector = detector
+        self.cost = cost
+        self.problems = problems
+        self.traces = runs(self.w, record)
+        self.proofs = None
+        self.eda = {}
+        self.mapping = None
+        self._hardware = None
+
+    @property
+    def status(self):
+        if self.cost is None:
+            return "hidden"
+        if len(self.record["samples"]) < 2:
+            return "constant"
+        if self.cost == 0:
+            return "observable"
+        budget = self.w.spec.budget
+        return "over_budget" if budget is not None and self.cost > budget else "repair"
+
+    def certify(self, trees=None, timeout=120, limit=100000):
+        self.proofs = proof.check(self.problems, trees, timeout=timeout, limit=limit)
+
+    def hardware(self):
+        if self._hardware is None:
+            files = {}
+            if self.detector:
+                files["monitor.sv"] = monitor(self.w, self.detector)
+                files["instrumented.sv"] = instrumented(self.w, self.detector)
+                files["replay_tb.sv"] = monitor_tb(self.w, self.detector, self.traces)
+                files.update(hardware_miter(self.w, self.detector))
+            tb = source_tb(self.w, self.traces, integration=bool(self.detector))
+            if tb:
+                files["source_tb.sv"] = tb
+            self._hardware = files
+        return self._hardware
+
+    def validate(self, timeout=120):
+        self.eda = check_eda(self.hardware(), self.project.sources, timeout)
+        return self.eda
+
+    def synth(self, route=False, timeout=180):
+        if self.detector:
+            self.mapping = ice40(self.hardware()["monitor.sv"], route=route, timeout=timeout)
+        return self.mapping
+
+    def report(self):
+        w = self.w
+        s = w.spec
+        d = self.detector
+        return {
+            "version": __version__,
+            "top": s.top,
+            "event": s.event,
+            "clock": s.clock,
+            "reset": self.project.cfg.get("reset"),
+            "start": s.start,
+            "assume": list(s.assume),
+            "history": s.history,
+            "delay": s.delay,
+            "budget": s.budget,
+            "status": self.status,
+            "proof": "rattle" if self.proofs else "unchecked",
+            "proof_questions": [
+                {"name": p.label, "gates": None, "free": None, "leaves": None}
+                if isinstance(p, Payment)
+                else {
+                    "name": p.label,
+                    "gates": len(p.gates),
+                    "free": p.seeds.count(2),
+                    "leaves": ((len(self.proofs[i]) + 2) // 3 if self.proofs else None),
+                }
+                for i, p in enumerate(self.problems)
+            ],
+            "selected": self.record["selected"],
+            "cost": self.cost,
+            "actions": w.public_actions(),
+            "observed": list(s.observed),
+            "metrics": d.metrics(w) if d else None,
+            "pins": probe_map(w, d) if d else [],
+            "method": d.method if d else None,
+            "constant": ("bad" in self.record["samples"])
+            if len(self.record["samples"]) == 1
+            else None,
+            "traces": self.traces,
+            "rtl": {
+                "gates": len(self.project.circuit.gates),
+                "state_bits": len(self.project.circuit.ff),
+                "cone_nodes": len(w.graph.cone([w.legal, w.event, *[t.ref for t in w.all_taps]])),
+            },
+            "eda": self.eda,
+            "mapping": self.mapping,
+            "binding": self.project.binding,
+        }
+
+    def files(self):
+        files = {
+            "experiment.json": canonical(self.record),
+            "report.json": canonical(self.report()),
+            "witnesses.vcd": vcd(self.w, self.traces).encode(),
+            **{name: data.encode() for name, data in self.hardware().items()},
+        }
+        if self.proofs:
+            files["closed.ww"] = proof.frame(self.problems, self.proofs)
+            files["proof.json"] = canonical(proof.receipt(self.problems, self.proofs))
+        else:
+            files["queries.ww"] = proof.frame(self.problems)
+        return files
+
+
+def manifest(binding, files):
+    return {
+        "format": "wirewitness.bundle/1",
+        "binding": binding,
+        "files": {k: digest(v) for k, v in files.items()},
+    }
+
+
+def write_bundle(out: Path, result, extra=None):
+    """Reserve a fresh directory. The manifest is the completion marker, written last."""
+    if out.exists() or out.is_symlink():
+        raise Error(f"Output already exists at {out}. Choose a fresh directory with --out.")
+    from .viewer import offline
+
+    data = result.files()
+    data["report.html"] = offline(result.project.cfg, data)
+    if extra:
+        data.update(extra)
+    write_files(out, result.project.binding, data)
+
+
+def write_files(out: Path, binding, data):
+    if out.exists() or out.is_symlink():
+        raise Error(f"Output already exists at {out}. Choose a fresh directory with --out.")
+    data = {**data, "manifest.json": canonical(manifest(binding, data))}
+    out.parent.mkdir(parents=True, exist_ok=True)
+    # Creating the directory exclusively also prevents a second writer from
+    # racing a partially written bundle. A failed job has no valid manifest.
+    out.mkdir(mode=0o700)
+    for name, content in data.items():
+        require(name == Path(name).name and name not in (".", ".."), "Invalid output name")
+        with (out / name).open("xb") as stream:
+            stream.write(content)
+
+
+def read_files(out: Path, binding):
+    require(out.is_dir(), "Expected a WireWitness bundle directory")
+
+    def read(name):
+        path = out / name
+        require(
+            not path.is_symlink() and path.is_file() and path.stat().st_size <= 128 * 1024 * 1024,
+            f"Missing, linked or oversized artifact {name}",
+        )
+        return path.read_bytes()
+
+    doc = parse_json(read("manifest.json").decode())
+    require(
+        isinstance(doc, dict) and doc.get("binding") == binding,
+        "Project, sources or Yosys netlist changed",
+    )
+    names = {p.name for p in out.iterdir() if p.name != "manifest.json"}
+    require(
+        len(names) <= 24 and sum((out / name).lstat().st_size for name in names) <= 256 * 1024 * 1024,
+        "Bundle exceeds file or byte limit",
+    )
+    data = {name: read(name) for name in names}
+    require(
+        canonical(doc) == canonical(manifest(binding, data)), "Bundle file list or digest mismatch"
+    )
+    return data
+
+
+def verify_bundle(project, out: Path, *, eda=True, timeout=120):
+    """Rebuild the questions and hardware. Never run producer-provided code."""
+    data = read_files(out, project.binding)
+    names = set(data)
+    require(
+        {"proof.json", "closed.ww", "experiment.json", "report.json"} <= names,
+        "This bundle has no complete native proof. Build without --explore.",
+    )
+    result = project.reconstruct(parse_json(data["experiment.json"].decode()))
+    archive = parse_json(data["proof.json"].decode())
+    require(
+        isinstance(archive, dict) and archive.get("format") == "wirewitness.proof/1",
+        "Unsupported proof format",
+    )
+    require(
+        canonical(archive.get("questions")) == canonical([p.summary() for p in result.problems]),
+        "Proof obligations differ from the original design",
+    )
+    kernel_id = archive.get("kernel_sha256")
+    require(
+        isinstance(kernel_id, str)
+        and len(kernel_id) == 64
+        and all(c in "0123456789abcdef" for c in kernel_id),
+        "Invalid kernel digest",
+    )
+    result.certify(archive.get("trees", []), timeout)
+    checks = result.files()
+    require(names - set(checks) <= {"report.html"}, "Unexpected files in bundle")
+    for k, content in checks.items():
+        if k == "proof.json":
+            # Rechecking with an independently built binary is encouraged.
+            claim = parse_json(content.decode())
+            claim["kernel_sha256"] = archive.get("kernel_sha256")
+            content = canonical(claim)
+        elif k == "report.json":
+            # Historical tool measurements are not authenticated by a proof.
+            claim = parse_json(content.decode())
+            saved = parse_json(data[k].decode())
+            require(isinstance(saved, dict), "Malformed report")
+            for field in ("eda", "mapping"):
+                claim[field] = saved.get(field)
+            content = canonical(claim)
+        require(k in data and content == data[k], f"Regenerated {k} does not match the bundle")
+    if "report.html" in names:
+        from .viewer import offline
+
+        require(
+            offline(project.cfg, data) == data["report.html"],
+            "Offline viewer differs from the regenerated report",
+        )
+    if eda:
+        result.validate(timeout)
+    return result

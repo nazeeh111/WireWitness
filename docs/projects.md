@@ -1,0 +1,116 @@
+# Bring your RTL
+
+Start with one clock domain and one failure someone can describe precisely. A dropped request, an illegal state transition or a change while stalled all work. The property should describe the failure itself. It can mention internal signals the deployed observer is forbidden to read.
+
+## First project
+
+Run these commands from the repository root. The initializer copies the editable [mailbox module](../src/wirewitness/examples/mailbox.sv) and project to a new folder.
+
+```sh
+./ww init lab
+./ww inspect lab/project.json
+./ww build lab/project.json --delay 0 -o now
+./ww build lab/project.json --delay 1 -o later
+./ww verify lab/project.json later --delay 1
+```
+
+For your own design, put a UTF-8 JSON file beside the sources. This shortened mailbox project is ready to use with the same `mailbox.sv`.
+
+```json
+{
+  "top": "mailbox",
+  "sources": ["mailbox.sv"],
+  "clock": "clk",
+  "reset": {"signal": "rst", "active": 1},
+  "start": "any",
+  "event": "dropped",
+  "history": 2,
+  "delay": 0,
+  "observed": ["put", "ack"],
+  "candidates": [
+    {"name": "Occupancy", "signals": ["full"], "cost": 1},
+    {"name": "Reader", "signals": ["take"], "cost": 1},
+    {"name": "Admission", "signals": ["space_now"], "cost": 4}
+  ],
+  "budget": 2
+}
+```
+
+Change the top, clock and source list first. `ww inspect` only needs syntactically valid settings to inventory a retained signal. Replace `event` with `"0"` temporarily when exploring an unfamiliar module. Add real signals after inspection. `ww inspect PROJECT --actions` lists zero-based purchase options for a [guard](guards.md).
+
+## Time and domain
+
+The clock has one rising edge per sample. Inputs and combinational signals are read immediately **before** that edge. A register still holds the result from the previous edge.
+
+| Quantity | Meaning | Range |
+| --- | --- | --- |
+| `history` or H | Number of earlier samples. The event is evaluated at sample H. | 0–64 |
+| `delay` or D | Extra samples the observer can wait after the event. | 0–64 |
+| Window | Samples numbered 0 through H + D, inclusive. | 1–129 samples |
+| Tap age | Distance back from the decision edge. `put@1` means the previous `put` at that edge. | 0–H + D |
+
+Both integers default to zero. `past(x)` in the event refers to the sample before the **target**. The monitor reads that sample at age D + 1. A delay does not move the failure forward.
+
+- `"start": "any"` is the default. All entry flip-flop values are free. Declared reset stays inactive. The alarm applies on every complete window. A collision can use a state the real design never reaches.
+- `"start": "reset"` models one active reset edge just before sample zero. The reset must be declared. Inputs at that edge are free and reset stays inactive throughout the retained window. Only the **first complete window** after that reset is valid. State the reset does not clear can remain unknown. Simulation can expose this.
+- `assume` is an array of single-cycle predicates, each enforced at every retained sample. Temporal references that need a negative time are rejected. For example, `["!sleep || !request"]` rules out a request during sleep. Changing these assumptions can make an impossible detector appear feasible. They are environment obligations, not extra input pins.
+- `prefer` is an optional object mapping a one-bit input to a string such as `"01?11"`. The first character is sample zero and `?` leaves a position free. These preferences help select understandable examples. They never exclude a legal run.
+
+If no legal window exists the build fails. A constant event is reported explicitly. Treat that as a reason to examine the window and assumptions before using the result.
+
+## Failure expressions
+
+The grammar is smaller than SystemVerilog. An expression must produce one bit. Group with parentheses and use sized literals for vectors. The reader rejects implicit widening.
+
+| Syntax | Example | Meaning |
+| --- | --- | --- |
+| Signals | `status.busy`, `state[3]` | A retained net or a bit with the original HDL index |
+| Constants | `0`, `1`, `8'h80`, `4'd3`, `3'b101` | Unsized zero and one, or unsigned binary, decimal or hex |
+| Unary | `!valid`, `~bus` | Logical or bitwise negation |
+| Comparisons | `state == 3'd5`, `a != b` | Equal-width operands |
+| Bitwise | `a & b`, `a ^ b`, `a \| b` | Equal-width vectors |
+| Logical | `valid && !ready`, `a \|\| b` | Nonzero truth of each operand |
+| Reductions | `any(bus)`, `all(mask)` | Any bit or all bits high |
+| History | `past(valid)`, `past(word, 3)` | Prior value, distance 1–64 |
+| Transitions | `rose(start)`, `fell(ready)` | Scalar edge relative to the previous sample |
+| Stability | `changed(word)`, `stable(word)` | Whole-word comparison with the previous sample |
+
+Binary precedence from tightest to loosest is equality, bitwise AND, XOR, bitwise OR, logical AND and logical OR. For a data-dependent computation outside the grammar, express it as a named wire in your RTL and check it with `inspect`.
+
+The [stream project](../src/wirewitness/examples/stream.json) uses `past(stalled) && (!valid || changed(word))`. It catches a producer retracting valid or changing data after the receiver applied backpressure.
+
+## Prices and storage
+
+`observed` lists free existing channels. Each is available at every sample in the window. An offered action is a named group of signals, offered together for a positive cost. You choose the accounting unit. Examples include available debug wires, reserved bus bits, or an engineering estimate of routing pressure. Cost is additive across chosen options. A budget is a reporting threshold for `build` and a hard upper bound on explicit choices for `guard`.
+
+A group may specify `max_age` and `storage`. With a nonzero storage price the compiler offers one choice for each possible depth from zero through the cap. Buying depth `k` provides **all** bits at ages 0 through `k`. The price is `cost + storage × bit_count × k`. With zero storage price the deepest permitted option subsumes the others. Taps from different groups may overlap. The monitor shares history of the same bit and drops unused inputs.
+
+For a four-bit payload costing four units plus one per stored bit, the options at depths 0, 1 and 2 cost 4, 8 and 12. A separate `moved` flag can be less expensive. The [compiler](architecture.md) proves the minimum **stated purchase price**. It heuristically optimizes circuit size among implementations it finds. Use `--synth` or `--route` to obtain design-specific estimates.
+
+## Source requirements
+
+- Use ordered, self-contained `.v`, `.sv`, `.vh` or `.svh` files inside the project. Relative paths only. Provide preprocessed sources for include-heavy designs. The importer rejects common external file operations. Compile only trusted RTL.
+- `parameters` maps simple top-level names to nonnegative integers up to 2,147,483,647. For example, `{"DATA_WIDTH": 32}`. Values are applied during elaboration.
+- Use simple identifiers for top and ports. Reserve the `ww_` prefix. Hierarchical signal names are allowed when retained by Yosys. The clock and optional reset are distinct scalar input ports.
+- The supported subset lowers to Boolean combinational cells and positive-edge, single-clock registers. An asynchronous reset must match the declared line and polarity. Mixed or gated clocks, latches, unresolved black boxes, inouts and unsupported cells stop import. Memories are mapped to logic and can grow quickly.
+- RTL X or Z values reaching the selected cone cause rejection. An unreachable branch behind a repeated mux selector can be removed. This is two-state reasoning on the lowered circuit. Four-state simulation, unknown power-up behavior and actual reset sequencing require separate review.
+- Project files have unique keys. The portable form is a JSON object with `"format": "wirewitness.project/1"`, the same project under `config` and all source strings under `sources` keyed by filename. A portable project can contain proprietary RTL.
+
+## Diagnosing a failure
+
+The [WBScope walkthrough](../integration/wbscope/README.md) includes a real simulated capture. For your own VCD, specify an absolute clock path and a scope for the current channels.
+
+```sh
+./ww diagnose lab/project.json simulation.vcd --scope bench.dut --clock bench.clk \
+  --delay 1 --skip 5 -o diagnosis
+```
+
+`--probe put=bench.command --probe ack=bench.answer` replaces the observed list with explicit bindings. `--reset-net bench.rst` checks reset at the measured sample edges. Without this argument the project’s reset conditions are assumptions. Only the selected input channels are evidence. An alarm or hidden internal state present elsewhere in the file is ignored.
+
+The reader uses the values before all updates sharing a rising-edge timestamp. X and Z data bits are wildcards. Unknown clocks, dump gaps and conflicting clock values at one timestamp cause an error. One contiguous window is analyzed. Reports contain example completions, possibly with arbitrary choices for unknowns. The evidence for an inconsistent capture may identify misaligned samples, a bad mapping or a violated design assumption.
+
+## Resource controls
+
+Use `--timeout` in seconds per analysis or external check. `--calls` limits SAT queries during an exact build and `--fuel` limits native tree search per obligation. The default build has 8,000 calls and 100,000 search nodes per problem. There are caps of 256 candidate groups, 512 purchase options, 32,768 distinct bit samples, and 512 free boundary bits per native search. A smaller cone or shorter window can be much more useful than a higher time limit.
+
+The studio accepts up to 2 MiB per JSON request including sources. The CLI reads VCD inputs up to 32 MiB. Bundle verification caps individual artifacts at 128 MiB and total artifact data at 256 MiB.

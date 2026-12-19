@@ -1,0 +1,58 @@
+{
+  "top": "ibex_counter",
+  "sources": [
+    "ibex_counter.sv"
+  ],
+  "parameters": {
+    "CounterWidth": 32
+  },
+  "clock": "clk_i",
+  "reset": {
+    "signal": "rst_ni",
+    "active": 0
+  },
+  "event": "counter_inc_i && !we && all(counter_q)",
+  "history": 0,
+  "delay": 0,
+  "observed": [
+    "counter_inc_i"
+  ],
+  "candidates": [
+    {
+      "name": "Register",
+      "signals": [
+        "counter_q"
+      ],
+      "cost": 32
+    },
+    {
+      "name": "Write enable",
+      "signals": [
+        "we"
+      ],
+      "cost": 1
+    },
+    {
+      "name": "Lower write",
+      "signals": [
+        "counter_we_i"
+      ],
+      "cost": 1
+    },
+    {
+      "name": "Upper write",
+      "signals": [
+        "counterh_we_i"
+      ],
+      "cost": 1
+    },
+    {
+      "name": "Reload",
+      "signals": [
+        "counter_val_i"
+      ],
+      "cost": 32
+    }
+  ],
+  "budget": 33
+}
