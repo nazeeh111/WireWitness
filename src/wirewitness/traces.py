@@ -105,7 +105,15 @@ def vcd(w, traces):
         code.append(f"$scope module {title} $end")
         for name, values in chain([("ww_event", run["event"])], run["signals"].items()):
             key = f"n{len(signals)}"
-            code.append(f"$var wire {len(values[0])} {key} \\{name} $end")
+            meta = w.circuit.module["netnames"].get(name)
+            span = ""
+            if (
+                meta
+                and (meta.get("upto") or meta.get("offset"))
+                and len(meta["bits"]) == len(values[0])
+            ):
+                span = " " + shape(meta).strip()
+            code.append(f"$var wire {len(values[0])} {key} \\{name}{span} $end")
             signals.append((key, values))
         code.append("$upscope $end")
     code += ["$upscope $end", "$enddefinitions $end"]

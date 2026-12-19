@@ -109,15 +109,25 @@ class Circuit:
             require(p["direction"] in ("input", "output"), f"Inout port {name} is unsupported")
             if p["direction"] == "input":
                 self.inputs.update(zip(p["bits"], port_labels(name, p)))
+
+        def bind(label, bits):
+            # A literal escaped identifier can look exactly like a vector
+            # index. Every spelling must denote one and the same signal in
+            # inspection, planning, proof construction and export.
+            require(
+                self.names.setdefault(label, bits) == bits,
+                f"Ambiguous net name {label!r}. Rename the colliding signal in the RTL.",
+            )
+
         for name, net in m["netnames"].items():
             if net.get("hide_name") or name.startswith("$"):
                 continue
             bits = tuple(net["bits"])
-            self.names[name] = bits
+            bind(name, bits)
             for index, (label, signal) in enumerate(zip(port_labels(name, net), bits)):
-                self.names[label] = (signal,)
+                bind(label, (signal,))
                 if len(bits) == 1 and label == name:
-                    self.names[f"{name}[0]"] = (signal,)
+                    bind(f"{name}[0]", (signal,))
                 if type(signal) is int:
                     self.labels.setdefault(signal, label)
         self.clk = self.control(spec.clock)
@@ -176,7 +186,9 @@ class Circuit:
         for name in signals:
             bits = self.wires(name)
             labels = port_labels(name, self.module["netnames"][name]) if len(bits) > 1 else [name]
-            out.extend(zip(labels, bits))
+            for label, signal in zip(labels, bits, strict=True):
+                require(self.wires(label) == (signal,), f"Inconsistent bit label {label!r}")
+                out.append((label, signal))
         return out
 
     def read(self, wire, t):

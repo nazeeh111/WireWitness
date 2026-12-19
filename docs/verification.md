@@ -23,9 +23,11 @@ Let `X` be the legal runs and `E(x)` the event at sample `H`. For a choice of pr
 [The AnTT theory](../theory/src/Lib.antt) proves the following generic facts.
 
 - `necessary` and `impossible` give the obstruction. A pair with equal observations and different event values rules out **every** such detector.
-- `factor` uses representatives. `sufficient` constructs a table from a complete finite enumeration and a sound equality decision on words. The compiler can synthesize other circuits without enumerating the domain.
+- Both `factor` and `sufficient` assume uniformity, meaning all legal runs with the same observations agree on the event. The first uses representatives. The second constructs a table from a complete finite enumeration and a sound equality decision on words. The compiler can synthesize other circuits without enumerating the domain.
 - `must-hit` and `lower-bound` transfer a family of real collisions to a necessary covering problem. The latter is conditional on excluding cheaper covers.
 - `tight`, `ambiguity` and `certain` connect constructive images of observations to the capabilities of any detector using those observations.
+
+Assumptions apply at every sample from 0 through H + D, including delay samples. They do not constrain the preceding reset edge. Reset stays inactive during the window. For designs with asynchronous reset, this condition applies continuously between the sampled edges as well. A measured reset line is checked when supplied to `diagnose`. An omitted reset line is a user assumption.
 
 These theorems abstract over a type of runs. The host supplies its finite interpretation. A proof over all arbitrary-entry windows applies at each full window satisfying the assumptions. An arbitrary-entry counterexample can start in an unreachable state. A reset experiment addresses only the first full window after the specified reset edge. It does not establish that later windows are safe.
 
@@ -80,11 +82,12 @@ For a quick native audit, feed `closed.ww` to `wirewitness-kernel`. Require exit
 | Generic observability facts and checker lemmas | Machine checked in AnTT. [The receipt](evidence/antt.json) lists the statements checked with both kernels. No axioms were reported for these statements. The checker specs use the native `nat` extension. |
 | Executable Boolean and price procedures | Rattle checked the procedure contracts. Protocol parsing, result printing, input ordering and correspondence to those calls are separate review obligations. |
 | Search | Z3, weighted cover, local fingerprints, cube growth, parity fitting and projection propose advice. Their optimality or completeness is never the sole basis of a positive claim. |
+| Execution environment | The resolved local checker and any `WIREWITNESS_RUNNER` launcher are trusted. `WIREWITNESS_KERNEL` can override PATH or the checkout. A substituted launcher can produce arbitrary responses. A digest inside an untrusted bundle does not authenticate those processes. |
 | Translation | Trusted Python and Yosys. This includes the expression grammar, cell semantics, unrolling, graph simplification, correspondence of pairs and prices, question construction and certificate framing. |
 | Compiler | Trust the pinned Rattle and AnTT toolchains, their documented assumptions and the dependency caches actually used. See the upstream [threat model](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/docs/THREAT_MODEL.md) and [backend refinement](https://github.com/anthropics/rattle/tree/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/compiler/backend/refinement). |
 | Hardware | HDL emission, Yosys equivalence checks, Icarus simulations, FPGA mapping and routing use separate tools. No theorem here establishes physical placement, metastability behavior, timing closure, or correct operation on a board. |
 
-The host regenerates the HDL and test files before comparing their bytes. Verification runs its own checks on regenerated files and trusted sources. The manifest detects file changes. It is unsigned. A stored tool version, producer binary digest, historical EDA outcome or timing measurement does not establish provenance or become a theorem. Offline HTML is active content. Rebuild reports from trusted inputs before opening third-party HTML.
+The host regenerates the HDL and test files before comparing their bytes. Where applicable, verification runs EDA checks on regenerated files and trusted sources unless `--no-eda` is selected. Hidden results have no monitor, and arbitrary-entry experiments have no original-source replay. Capture evidence uses its own replay path without an EDA stage. The manifest detects file changes. It is unsigned. A stored tool version, producer binary digest, historical EDA outcome or timing measurement does not establish provenance or become a theorem. Offline HTML is active content. Rebuild reports from trusted inputs before opening third-party HTML.
 
 ## Validation environment
 

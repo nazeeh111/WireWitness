@@ -96,7 +96,7 @@ class Window:
         by_name = {t.key: t for t in self.observed}
         for i in indices:
             for t in self.actions[i].taps:
-                by_name[t.key] = t
+                require(by_name.setdefault(t.key, t) == t, f"Conflicting wire samples for {t.key}")
         return sorted(by_name.values(), key=lambda t: (t.age, t.label))
 
     def public_actions(self):

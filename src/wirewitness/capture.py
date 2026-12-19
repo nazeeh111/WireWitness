@@ -248,6 +248,14 @@ def sample(w, data: bytes, settings):
     for at, updates in changes(tokens, widths, needed):
         clocks = updates.get(clk, [])
         old = previous.get(clk)
+        rising = old == "0" and clocks and clocks[-1] == "1"
+        # Asynchronous reset between two otherwise quiet edges invalidates
+        # the modeled transition. Reject even a pulse confined to one tick.
+        if rst and w.circuit.async_ff and (times or (rising and skipped >= settings["skip"])):
+            require(
+                all(v == str(1 - w.spec.active) for v in updates.get(rst, ())),
+                "Asynchronous reset asserted or unknown during the capture",
+            )
         if clocks:
             require(len(set(clocks)) == 1, "Multiple clock values at one VCD timestamp")
             new = clocks[-1]

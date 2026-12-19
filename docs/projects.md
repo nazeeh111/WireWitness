@@ -51,7 +51,7 @@ The clock has one rising edge per sample. Inputs and combinational signals are r
 
 Both integers default to zero. `past(x)` in the event refers to the sample before the **target**. The monitor reads that sample at age D + 1. A delay does not move the failure forward.
 
-- `"start": "any"` is the default. All entry flip-flop values are free. Declared reset stays inactive. The alarm applies on every complete window. A collision can use a state the real design never reaches.
+- `"start": "any"` is the default. All entry flip-flop values are free. Declared reset stays inactive, continuously for asynchronous resets. The alarm applies on every complete window. A collision can use a state the real design never reaches.
 - `"start": "reset"` models one active reset edge just before sample zero. The reset must be declared. Inputs at that edge are free and reset stays inactive throughout the retained window. Only the **first complete window** after that reset is valid. State the reset does not clear can remain unknown. Simulation can expose this.
 - `assume` is an array of single-cycle predicates, each enforced at every retained sample. Temporal references that need a negative time are rejected. For example, `["!sleep || !request"]` rules out a request during sleep. Changing these assumptions can make an impossible detector appear feasible. They are environment obligations, not extra input pins.
 - `prefer` is an optional object mapping a one-bit input to a string such as `"01?11"`. The first character is sample zero and `?` leaves a position free. These preferences help select understandable examples. They never exclude a legal run.
@@ -105,7 +105,7 @@ The [WBScope walkthrough](../integration/wbscope/README.md) includes a real simu
   --delay 1 --skip 5 -o diagnosis
 ```
 
-`--probe put=bench.command --probe ack=bench.answer` replaces the observed list with explicit bindings. `--reset-net bench.rst` checks reset at the measured sample edges. Without this argument the project’s reset conditions are assumptions. Only the selected input channels are evidence. An alarm or hidden internal state present elsewhere in the file is ignored.
+`--probe put=bench.command --probe ack=bench.answer` replaces the observed list with explicit bindings. `--reset-net bench.rst` checks reset at measured edges. For a design with asynchronous reset the reader also rejects active or unknown reset pulses inside the selected window. Without this argument the project’s reset conditions are assumptions. Only the selected input channels are evidence. An alarm or hidden internal state present elsewhere in the file is ignored.
 
 The reader uses the values before all updates sharing a rising-edge timestamp. X and Z data bits are wildcards. Unknown clocks, dump gaps and conflicting clock values at one timestamp cause an error. One contiguous window is analyzed. Reports contain example completions, possibly with arbitrary choices for unknowns. The evidence for an inconsistent capture may identify misaligned samples, a bad mapping or a violated design assumption.
 

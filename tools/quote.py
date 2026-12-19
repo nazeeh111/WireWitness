@@ -105,10 +105,58 @@ question{i} = dual-sound initial{i} ledger{i} {claim} payment{i}
 """
 
 
+def validate_frame(line):
+    """Validate an entire row, including unselected rows, against the wire grammar."""
+    if not line or len(line) > 128 * 1024 * 1024:
+        raise ValueError("Empty or oversized frame")
+
+    def natural(token):
+        if not token.isascii() or not token.isdigit() or len(token) > 20:
+            raise ValueError("Expected native decimal words separated by spaces")
+        return int(token)
+
+    xs = map(natural, line.split(" "))
+    size = word(xs)
+    if size:
+        for _ in range(size):
+            word(xs, 2)
+        count = word(xs)
+        for j in range(count):
+            word(xs, size + j - 1)
+            word(xs, size + j - 1)
+        word(xs, size + count - 1)
+        word(xs, 0)
+        todo = [0]
+        while todo:
+            depth = todo.pop()
+            if word(xs, 1):
+                if depth >= 512:
+                    raise ValueError("Split tree exceeds native depth")
+                word(xs, size - 1)
+                todo.extend([depth + 1, depth + 1])
+    else:
+        width, count = word(xs, 512), word(xs, 512)
+        if not width or not count:
+            raise ValueError("Empty payment")
+        word(xs)
+        for j in range(count + 1):
+            if j:
+                word(xs)
+            for _ in range(width):
+                word(xs)
+                word(xs, 1)
+    if next(xs, None) is not None:
+        raise ValueError("Trailing words in a native frame")
+
+
 def document(data, questions):
-    lines = data.decode("ascii").splitlines()
+    if not data.endswith(b"\n"):
+        raise ValueError("Expected a newline-terminated canonical transcript")
+    lines = data[:-1].decode("ascii").split("\n")
     if not lines or lines[0] != f"771 {len(lines) - 1}" or not questions:
         raise ValueError("Expected a nonempty native transcript")
+    for line in lines[1:]:
+        validate_frame(line)
     source = ROOT / "kernel" / "specs" / "Lib.antt"
     out = [source.read_text(), f"-- Transcript SHA256 {hashlib.sha256(data).hexdigest()}\n"]
     for i in sorted(set(questions)):
