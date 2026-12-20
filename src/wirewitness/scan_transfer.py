@@ -1,13 +1,14 @@
 """Finite-trace transfer certificates on a validated one-clock plant.
 
 Seed each local NAND question with the actual masks and proposed outputs.
-Repeated calls reuse a question only when all its inputs match. Absolute
-clock numbers stay outside the network. Each output is checked at every
-position of the state or signal mask, including zeros.
+Repeated calls use a direct question or a ternary one covering every
+matching completion of selected input bits. Absolute clock numbers stay
+outside the network. Every output bit remains fixed in both formats.
 """
 
 from .common import Limit
 from .obligations import Network, Problem
+from .spec import require
 
 MAX_TRANSFERS = 8192
 MAX_WORDS = 5_000_000
@@ -85,45 +86,167 @@ def template(moves, states, pins, kind):
     return g.problem(kind, mismatch), [n for _, n in layout]
 
 
+def covers(seeds, args, result, layout):
+    """A seed 2 may stand for an input completion. Answers must be fully pinned."""
+    if seeds[:2] != [0, 1] or len(seeds) != 2 + sum(layout):
+        return False
+    pos = 2
+    for j, (word, width) in enumerate(zip((*args, *result), layout, strict=True)):
+        for i in range(width):
+            if seeds[pos] != (word >> i & 1) and not (j < len(args) and seeds[pos] == 2):
+                return False
+            pos += 1
+    return True
+
+
 class Transfers:
     """Bitset evaluation and the native questions that must justify it."""
 
-    def __init__(self, plant):
+    def __init__(self, plant, budget=None):
         self.plant = plant
+        self.budget = budget
+        self.requests = 0
         self.pins = len(plant.ports)
         self.states = len(plant.states)
         self.all_states = (1 << self.states) - 1
         self.all_pins = (1 << self.pins) - 1
         self._schemas = {}
         self._cache = {}
+        self._cubes = None
+        self._columns = {}
         self.problems = []
         self.words = 0
 
+    @property
+    def compressed(self):
+        return self._cubes is not None
+
     def checked(self, kind, *args):
+        self.requests += 1
+        if self.budget is not None and self.requests % 1024 == 0:
+            self.budget.remaining()
         key = (kind, *args)
         if key in self._cache:
             return self._cache[key]
         if kind not in self._schemas:
             if kind != "overlap" and self.pins * len(self.plant.moves) > 65536:
                 raise Limit("Too many tap and move combinations to certify a capture transfer")
-            self._schemas[kind] = template(self.plant.moves, self.states, self.pins, kind)
-        net, layout = self._schemas[kind]
-        self.words += 2 * len(net.gates) + len(net.seeds) + 5
-        if self.words > MAX_WORDS or len(self.problems) >= MAX_TRANSFERS:
+            net, layout = template(self.plant.moves, self.states, self.pins, kind)
+            self._schemas[kind] = net, layout, 2 * len(net.gates) + len(net.seeds) + 5
+        result = self.evaluate(kind, *args)
+        if self._cubes is None and (
+            self.words + self._schemas[kind][2] > MAX_WORDS or len(self.problems) >= MAX_TRANSFERS
+        ):
+            # Every direct question is still in the exact cache. Replace
+            # them all with universal questions before trying the new one.
+            self._cubes = {}
+            self.problems.clear()
+            self.words = 0
+            for (old, *values), answer in self._cache.items():
+                self._record(old, values, answer)
+        self._record(kind, args, result)
+        if len(self._cache) >= MAX_TRANSFERS:
+            self._cache.clear()  # Bounded memoization. Proven cubes stay present.
+        self._cache[key] = result
+        return result
+
+    def _covered(self, kind, args, result):
+        # Bit j names question j. Keep a question only if its output is
+        # the proposed result and each seed is free or the actual value.
+        candidates = self._cubes.get((kind, result), 0)
+        if not candidates:
+            return False
+        for v, field in zip(args, self._columns[kind], strict=True):
+            for bit, column in enumerate(field):
+                candidates &= column[v >> bit & 1]
+                if not candidates:
+                    return False
+        # Independently check the winning index against the exact question
+        # Rattle will receive. A faulty column or key must never certify a
+        # different input, graph, or output. No gate evaluation occurs here.
+        j = (candidates & -candidates).bit_length() - 1
+        problem = self.problems[j]
+        net, layout, _ = self._schemas[kind]
+        require(
+            problem.gates is net.gates
+            and problem.root == net.root
+            and covers(problem.seeds, args, result, layout),
+            "Transfer index names a question that does not cover this request",
+        )
+        return True
+
+    def _record(self, kind, args, result):
+        net, layout, cost = self._schemas[kind]
+        require(
+            all(0 <= v < 1 << n for v, n in zip((*args, *result), layout, strict=True)),
+            "Capture mask exceeds the transfer width",
+        )
+        if self._cubes is not None and self._covered(kind, args, result):
+            return
+        if self.words + cost > MAX_WORDS or len(self.problems) >= MAX_TRANSFERS:
             raise Limit(
                 "Too many distinct capture transfers. Shorten the trace or reduce the tap menu."
             )
-        result = self.evaluate(kind, *args)
+        self.words += cost
+        pins = self._support(kind, args, result) if self._cubes is not None else ()
         seeds = [0, 1]
-        for value, size in zip((*args, *result), layout, strict=True):
-            seeds.extend(value >> i & 1 for i in range(size))
+        for j, (value, size) in enumerate(zip((*args, *result), layout, strict=True)):
+            fixed = pins[j] if j < len(pins) else -1
+            seeds.extend(value >> i & 1 if fixed >> i & 1 else 2 for i in range(size))
+        index = len(self.problems)
         self.problems.append(
-            Problem(
-                f"Capture {kind} {len(self.problems)}", net.inputs, seeds, net.gates, net.root, [0]
-            )
+            Problem(f"Capture {kind} {index}", net.inputs, seeds, net.gates, net.root, [0])
         )
-        self._cache[key] = result
-        return result
+        if self._cubes is not None:
+            idx = 1 << index
+            key = kind, result
+            self._cubes[key] = self._cubes.get(key, 0) | idx
+            if kind not in self._columns:
+                self._columns[kind] = [[[0, 0] for _ in range(w)] for w in layout[: len(args)]]
+            incoming = iter(seeds[2:])
+            for field in self._columns[kind]:
+                for column in field:
+                    seed = next(incoming)
+                    if seed != 1:
+                        column[0] |= idx
+                    if seed != 0:
+                        column[1] |= idx
+            require(self._covered(kind, args, result), "Input outside its transfer certificate")
+
+    def _support(self, kind, args, result):
+        """Propose pinned bits. Rattle must close the original graph for all other bits."""
+        if kind == "overlap":
+            front, a, b = args
+            # One shared state witnesses a hit. For an empty intersection,
+            # keep the event mask and the front bits it selects.
+            x, y = front & a, front & b
+            u, v = x & -x or a, y & -y or b
+            return u | v, u if x else -1, v if y else -1
+        if kind not in ("pre", "post"):
+            return (-1,) * len(args)
+        known, observed, active = args
+        seen = [0, 0]
+        zero = reject = states = 0
+        for s, w, e, d, _ in self.plant.moves:
+            if kind == "pre":
+                s, d = d, s
+            different = observed ^ w
+            mismatch = known & different
+            if result[e] >> d & 1:
+                # Pin one witness per positive output. A matching row
+                # stays enabled if disagreements stay unmeasured and
+                # the other observed values stay fixed.
+                if not mismatch and active >> s & 1 and not (seen[e] >> d & 1):
+                    seen[e] |= 1 << d
+                    states |= 1 << s
+                    zero |= different
+            elif not mismatch:
+                states |= 1 << s
+            elif not reject & mismatch:
+                # For each other row to a zero output, preserve one
+                # known mismatch, reusing earlier exclusions if possible.
+                reject |= mismatch & -mismatch
+        return zero | reject, (self.all_pins ^ zero if any(result) else 0) | reject, states
 
     def evaluate(self, kind, *args):
         if kind == "overlap":

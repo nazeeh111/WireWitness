@@ -69,7 +69,7 @@ For the chosen ambiguous prefix, condition the two passes on each target value i
 
 ## What you can check
 
-- [Rattle](../kernel/src/main.rt) checks the plant witnesses and coverage, plus the [local Boolean transfer questions](../src/wirewitness/scan_transfer.py). Repeated requests with identical inputs reuse the same checked result. The transcript alone does not bind a VCD to RTL. Replay regenerates the requests and reports.
+- [Rattle](../kernel/src/main.rt) checks the plant witnesses and coverage, plus the [local Boolean transfer questions](../src/wirewitness/scan_transfer.py). Repeated requests with identical inputs reuse the same checked result. If a direct transcript would exceed the transfer limits, the host tries to cover groups of requests with one checked question whose inputs can vary. All answers stay fixed. The [FIFO study](../benchmarks/scan/README.md) describes this fallback. The transcript alone does not bind a VCD to RTL. Replay regenerates the requests and reports.
 - [AnTT](../theory/hindsight/Lib.antt) proves the mathematical recurrence over finite paths, including dead ends, the first contradiction, decision delay and the two orientations of a decisive reading. [Four concrete AXI quotations](evidence/axis_scan/antt.json) check the timelines, boundaries, opposing paths and recommendations for the displayed recordings. Run `make check-logic` and `make scan-proof` with the pinned Linux tools.
 - The [independent experiment](../integration/axis_scan/README.md) compares against every eight-edge input history of an unmodified RTL skid register. This is simulation evidence. [The proof boundary](verification.md#whole-capture-diagnosis) includes RTL translation, sampled names and timing, quotation and the host's compressed traversal.
 

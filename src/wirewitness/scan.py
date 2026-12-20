@@ -27,13 +27,15 @@ def binding(project, data, settings, anchor, target):
     }
 
 
-def sample_words(w, data, settings, anchor):
+def sample_words(w, data, settings, anchor, *, budget=None):
     require(anchor in ("reset", "reachable"), "Use the reset or reachable starting domain")
     order = {t.label: j for j, t in enumerate(w.all_taps)}
     columns = None
     times = []
     words = []
     for time, values in edges(w, data, settings, after_reset=anchor == "reset"):
+        if budget is not None and len(times) % 4096 == 0:
+            budget.remaining()
         if len(times) >= MAX_SAMPLES:
             raise Limit(f"Scan exceeds {MAX_SAMPLES:,} samples. Select a shorter capture.")
         if columns is None:
@@ -79,7 +81,7 @@ class Scan:
             "Scan needs start=reachable, a reset and zero history and delay, as for track",
         )
         budget = Budget(timeout)
-        self.times, patterns, self.channels = sample_words(w, data, settings, anchor)
+        self.times, patterns, self.channels = sample_words(w, data, settings, anchor, budget=budget)
         if target is not None:
             integer(target, "sample to explain", 0, len(patterns) - 1)
         self._prefix = None
@@ -112,7 +114,7 @@ class Scan:
         budget.remaining()
         self.plant = plant
         self.signals = [t.label for t in w.all_taps]
-        self.tables = Transfers(plant)
+        self.tables = Transfers(plant, budget)
         initial = sum(1 << i for i in plant.initial) if anchor == "reset" else self.tables.all_states
         self.sweep = sweep = Sweep(self.tables, patterns, initial)
         budget.remaining()
@@ -145,6 +147,14 @@ class Scan:
         now = scan.decided(t)
         detail = self.record["detail"]
         known = sum(mask.bit_count() for mask, _ in scan.patterns)
+        extra = {}
+        if self.tables.compressed:
+            free = [q.seeds.count(2) for q in self.tables.problems]
+            extra["compression"] = {
+                "universal_transfers": sum(n > 0 for n in free),
+                "free_seed_bits": sum(free),
+                "transfer_words": self.tables.words,
+            }
         return {
             "format": FORMAT,
             "binding": self.binding,
@@ -200,6 +210,7 @@ class Scan:
             "proof": "rattle" if self.trees is not None else "unchecked",
             "questions": len(self.problems),
             "transfers": len(self.tables.problems),
+            **extra,
             "states": len(self.plant.states),
             "moves": len(self.plant.moves),
             "max_reverse_masks": scan.width,
@@ -330,5 +341,10 @@ def run(args):
             for r in f["nearest"][:5]:
                 print(f"    {r['signal']} at {r['sample']}  ·  failure if {r['failure_if']}")
     print(
-        f"  Rattle accepted {report['questions']} obligations including {report['transfers']} distinct capture transfers"
+        f"  Rattle accepted {report['questions']} obligations including {report['transfers']} capture transfers"
     )
+    if compressed := report.get("compression"):
+        print(
+            f"  {compressed['universal_transfers']} transfer certificates cover multiple inputs"
+            f"  ·  {compressed['transfer_words']:,} transfer words"
+        )

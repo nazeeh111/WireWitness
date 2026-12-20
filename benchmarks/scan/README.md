@@ -37,7 +37,13 @@ Two opposing histories agree on the complete signal word at 131,069 clocks. Ever
 
 That takes 2,220 distinct capture transfers including six read queries. Examining every partially observed clock would need 5,390 distinct reads at 853 words each, plus 936,322 words for forward, reverse and overlap queries. The arithmetic reference computes this 5,533,992-word minimum for the unfiltered method using the current templates, even before testing which readings decide. The transfer budget is 5,000,000 words.
 
-**A shorter trace can exceed the budget.** Two profiles share a 4,096-edge VCD. Mapping four additional masked occupancy bits hits the limit. WireWitness returns `unknown`. Independent arithmetic finds 163 ambiguous samples with all seven pins. With only the original three pins, WireWitness completes and 859 remain ambiguous. Reducing observations loses information.
+**A shorter trace can exceed the budget.** Two profiles share a 4,096-edge VCD. Adding four masked occupancy bits to the original three pins drove the direct method past both the transfer and word limits in the [baseline](baseline.json). Returning `unknown` loses the chance to explain a much better recording. Independent arithmetic finds 163 ambiguous samples with all seven pins and 859 with just the original three.
+
+The baseline records [this source revision](https://github.com/nazeeh111/WireWitness/tree/d8dc4aa3b08f4bf53c8657c252676f76414b9b03) on a [Linux runner](https://github.com/nazeeh111/WireWitness/actions/runs/50659789969). It is a development commit after the 0.1.1 release. The embedded version still reads 0.1.1. Nine profiles were checked and replayed. All 669,285 rows returned across those runs matched the arithmetic comparison. The same stress recording appears twice with different targets. The old seven-pin profile received no verdict.
+
+The extended study runs the same stimuli with **partially specified proof inputs**. On direct overflow, WireWitness tries covering many requests with a single universal question. For a positive state bit it pins a matching transition. For each negative bit it retains an absent source or a mismatched observation on every incoming transition. Other input bits may range freely. The proposed output mask remains fixed. The host tests membership against the stored question. Rattle has to establish that the output matches on **every completion**. The budget is unchanged.
+
+The driver counts exact calls and their hypothetical encoded sizes separately in the small wide case. It never treats an unbuilt direct certificate as successful. `wide65536` and `wide131072` use longer recordings from the same stimulus family. At the upper end only a transfer-limit result is allowed to stand as `unknown`. Unexpected timeouts and checker failures fail the study.
 
 ## Method and limits
 

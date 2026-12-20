@@ -18,6 +18,7 @@ from hashlib import shake_256
 from io import BytesIO
 from itertools import product
 from pathlib import Path
+from types import SimpleNamespace
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
@@ -27,8 +28,9 @@ from wirewitness import __version__, proof
 from wirewitness.capture import options
 from wirewitness.common import Limit, canonical, digest, execute
 from wirewitness.engine import Project
+from wirewitness.hindsight import Sweep
 from wirewitness.scan import Scan, sample_words
-from wirewitness.scan_transfer import MAX_TRANSFERS, MAX_WORDS
+from wirewitness.scan_transfer import MAX_TRANSFERS, MAX_WORDS, template
 from wirewitness.spec import load_project, require
 
 FIFO = ROOT / "integration/stream_fifo"
@@ -46,7 +48,10 @@ CASES = {
     "control": (131072, 0),
     "wide": (4096, 0),
     "narrow": (4096, 0),
+    "wide65536": (65536, 0),
+    "wide131072": (131072, 0),
 }
+WIDE = {"wide", "wide65536", "wide131072"}
 TIMEOUT = 600
 
 
@@ -55,7 +60,7 @@ def requests(case, n):
     gap = [0b01110] * 6 + [0b01011] * 2 + [0b01110]
     if case == "burst":
         return [0b01010 + (i % 2) for i in range(n)]
-    if case in ("mixed", "stress", "control", "wide", "narrow"):
+    if case in WIDE or case in ("mixed", "stress", "control", "narrow"):
         data = shake_256(b"stream-scan-v1").digest(n - 17)
         return [x & 31 for x in data] + [0b01101] * 8 + gap
     return gap + [0b01100] * (n - 10) + [0b01100 if case == "hidden" else 0b11100]
@@ -63,7 +68,7 @@ def requests(case, n):
 
 def simulate(case, n, wd):
     """The expected symbols come from the stimulus, independently of the VCD parser."""
-    extra = ["-DWITH_FILL"] if case in ("wide", "narrow") else []
+    extra = ["-DWITH_FILL"] if case in WIDE or case == "narrow" else []
     execute(
         ["iverilog", "-g2012", *extra, "-s", "fifo_scan_tb", "-o", "sim", FIFO / "sfifo.v", TB], cwd=wd
     )
@@ -78,7 +83,7 @@ def simulate(case, n, wd):
             trace.append(
                 (rd if code & 4 else None, wr if code & 8 else None, full if code & 16 else None)
             )
-            if case == "wide":
+            if case in WIDE:
                 trace[-1] += tuple(q >> j & 1 if fill_mask >> j & 1 else None for j in range(4))
             q += int(wr and not full) - int(rd and q > 0)
     log = execute(["vvp", "sim", f"+n={n}"], cwd=wd, timeout=TIMEOUT)
@@ -259,6 +264,39 @@ def all_read_cost(trace, scan):
     }
 
 
+def direct_budget(scan):
+    """Count original exact-key calls on a short scan with and without cube reuse."""
+    tables, trace = scan.tables, scan.sweep
+    require(trace.count <= 4096, "Use a short case for direct counts")
+    costs, keys = {}, set()
+
+    def count(kind, *args):
+        if kind not in costs:
+            net, _ = template(scan.plant.moves, tables.states, tables.pins, kind)
+            costs[kind] = 2 * len(net.gates) + len(net.seeds) + 5
+        keys.add((kind, *args))
+        return tables.evaluate(kind, *args)
+
+    independent = SimpleNamespace(
+        plant=scan.plant, checked=count, all_states=tables.all_states, all_pins=tables.all_pins
+    )
+    raw = Sweep(independent, trace.patterns, trace.initial)
+    require(
+        raw.online == trace.online
+        and raw.ends == trace.ends
+        and raw.final == trace.final
+        and raw.explain(scan.focus) == scan.record["detail"],
+        "Direct calls changed a scan answer",
+    )
+    counts = Counter(key[0] for key in keys)
+    return {
+        "exact_calls": len(keys),
+        "exact_words": sum(n * costs[k] for k, n in counts.items()),
+        "exact_by_kind": counts,
+        "free_transfer_seeds": sum(q.seeds.count(2) for q in scan.tables.problems),
+    }
+
+
 def cpu():
     return sum(
         v.ru_utime + v.ru_stime
@@ -290,7 +328,7 @@ def one(case, host_only, wd):
     with measure(row, "import"):
         cfg, sources = load_project(FIFO / "project.json")
         labels = ["i_rd", "i_wr", "o_full"]
-        if case == "wide":
+        if case in WIDE:
             cfg["observed"].append("o_fill")
             labels.append("o_fill")
         p = Project(cfg, sources, seconds=TIMEOUT)
@@ -310,11 +348,11 @@ def one(case, host_only, wd):
                 settings,
                 anchor="reset",
                 target=target,
-                track=None if case == "wide" else TRACK,
+                track=None if case in WIDE else TRACK,
                 timeout=TIMEOUT,
             )
     except Limit as exc:
-        if case != "wide" or "Too many distinct capture transfers" not in str(exc):
+        if case != "wide131072" or "Too many distinct capture transfers" not in str(exc):
             raise
         row.update(status="unknown", reason=str(exc))
     if scan is not None:
@@ -330,7 +368,7 @@ def one(case, host_only, wd):
             data = scan.timeline()
             r = scan.report()
         order = ["i_rd", "i_wr", "o_full"]
-        if case == "wide":
+        if case in WIDE:
             order[2:2] = [f"o_fill[{i}]" for i in range(4)]
         require(r["signals"] == order, "Unexpected signal order")
         row.update(
@@ -379,7 +417,7 @@ def one(case, host_only, wd):
     if scan is None:
         row.update(reference_counts=counts, reference_delayed=delayed)
     else:
-        if case == "wide":
+        if case in WIDE:
             trace = [(rd, wr, *bits, full) for rd, wr, full, *bits in trace]
         compare(trace, ends, data)
         require(
@@ -393,6 +431,10 @@ def one(case, host_only, wd):
                 table[a][1] == table[b][1]
                 for a, b in zip(paths["clear"], paths["failure"], strict=True)
             )
+        if scan.tables.compressed:
+            row["compression"] = r["compression"]
+        if case == "wide":
+            row["uncompressed"] = direct_budget(scan)
         if case == "stress":
             row["unscreened_floor"] = all_read_cost(trace, scan)
     return row
@@ -438,7 +480,7 @@ def main():
         "limits": {"transfers": MAX_TRANSFERS, "words": MAX_WORDS},
     }
     for name in ("iverilog", "vvp", "yosys", "z3"):
-        if name == "z3" and "wide" not in args.cases:
+        if name == "z3" and not WIDE.intersection(args.cases):
             continue
         v = subprocess.run(
             [name, "-version" if name == "z3" else "-V"],

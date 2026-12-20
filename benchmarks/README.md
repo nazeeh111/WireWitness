@@ -8,6 +8,10 @@ For a waveform you can inspect directly, [boot PicoRV32 in Icarus](pico.md). Thr
 
 Each RTL observation result has a specified sampling window and entry condition. No failure in an upstream design is alleged. Prices, probe menus and events are experimental choices. All costs are additional to the observations already supplied. A plan can include a bundle of several signals bought together.
 
+## How long can the trace be?
+
+[The FIFO capture study](scan/README.md) follows a missing write decision through 200,015 samples, checks a separate arithmetic model, and measures how changing the observation mask affects proof size. [The AXI experiment](../integration/axis_scan/README.md) compares 74 shorter traces with every eight-edge binary input sequence. They are separate experiments from the original twelve-suite inventory below.
+
 ## Does the proof work on the full circuit?
 
 [The joint certificate study](model_proofs/README.md) uses the same ten RTL contracts, with a later checker and the same selected costs. The [recorded comparisons](model_proofs/report.md) separate discovery from replay. Under the stated budgets, changing the split variable by branch closed ten direct questions. The fixed-order controls closed eight or nine. On the delayed UART a fixed order extracted from the completed tree achieves exactly the same 26 leaves. On the AXI FIFO even that control exhausted its allowance. This experiment cannot exclude better fixed orders.
