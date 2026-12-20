@@ -7,7 +7,7 @@ permissions:
   contents: read
 
 env:
-  EXPECTED: b886402d1aca1c0ccbc756fc7e37bfd329ad8566facf4791346924037aeba092
+  EXPECTED: dab30c6db9b2a974dfa5a638bbf560dba3ff86310589f36718c6828d2436520a
 
 concurrency:
   group: wirewitness-${{ github.workflow }}-${{ github.ref }}
@@ -66,6 +66,34 @@ jobs:
           github-token: ${{ github.token }}
       - name: Prove and compile the kernel with pinned community dependencies
         run: make community JOBS=2
+      - name: Reproduce the published Rattle library mode under an 8 GiB address-space limit
+        run: |
+          set -euo pipefail
+          mv build/native build/unrestricted
+          mv build/wirewitness-kernel build/unrestricted-checker
+          (
+            ulimit -v 8388608
+            make community JOBS=2
+          ) 2>&1 | tee build/limited.log
+          grep -F "the address space has no room for O3's tables" build/limited.log
+          python3 - <<'PY'
+          import hashlib, json
+          from pathlib import Path
+          def receipt(name):
+              record=json.loads(Path(name).read_bytes())
+              for step in record['steps']:step.pop('seconds')
+              return record
+          a=receipt('build/unrestricted/build.json')
+          b=receipt('build/native/build.json')
+          reference=receipt('docs/evidence/rattle.json')
+          print('::notice::unrestricted='+a['steps'][-1]['sha256']+' limited='+b['steps'][-1]['sha256'])
+          assert b == reference
+          assert b['steps'][-1]['sha256']==hashlib.sha256(Path('build/wirewitness-kernel').read_bytes()).hexdigest()
+          assert a['steps'][-1]['kind']==b['steps'][-1]['kind']=='verdict'
+          a['steps'].pop()
+          b['steps'].pop()
+          assert a==b
+          PY
       - name: Enable the pinned AnTT tools
         run: echo "$GITHUB_WORKSPACE/build/community" >> "$GITHUB_PATH"
       - run: make check-logic
