@@ -7,7 +7,7 @@ permissions:
   contents: read
 
 env:
-  EXPECTED: dab30c6db9b2a974dfa5a638bbf560dba3ff86310589f36718c6828d2436520a
+  EXPECTED: b886402d1aca1c0ccbc756fc7e37bfd329ad8566facf4791346924037aeba092
 
 concurrency:
   group: wirewitness-${{ github.workflow }}-${{ github.ref }}
@@ -124,6 +124,26 @@ jobs:
           python3 -m pip wheel --no-deps --wheel-dir build/verified .
           cp dist/wirewitness-0.1.1-linux-x86_64.tar.gz docs/{demo,channel,memory,first-capture}.html build/verified/
           cd build/verified
+          # Both container bytes and the unpacked tar must match independently.
+          # Log every meaningful boundary, not just the compressed hash.
+          tarball=wirewitness-0.1.1-linux-x86_64.tar.gz
+          raw=$(gzip -cd "$tarball" | sha256sum | cut -d' ' -f1)
+          receipt=$(tar -xOf "$tarball" wirewitness-0.1.1-linux-x86_64/RELEASE.json | sha256sum | cut -d' ' -f1)
+          program=$(sha256sum ../wirewitness-kernel | cut -d' ' -f1)
+          lib=$(python3 -c 'import zlib;print(zlib.ZLIB_RUNTIME_VERSION)')
+          echo "::notice::tar=$raw receipt=$receipt kernel=$program zlib=$lib"
+          if [ "$raw" != "f7ba9c62f1529d509cc9295e0d5e26eccc28b9624d5a2559f2241afff24cb726" ]; then
+            python3 - <<'PY'
+          import json
+          from pathlib import Path
+          first=json.loads(Path("../../docs/evidence/rattle.json").read_text())
+          recent=json.loads(Path("../native/build.json").read_text())
+          for a,b in zip(first["steps"],recent["steps"]):
+              if a["sha256"]!=b["sha256"]: print("::warning::%s %s %s"%(a["crate"],a["kind"],b["sha256"]))
+          PY
+            echo "::error::Unpacked contents differ from the independently reviewed distribution"
+            exit 1
+          fi
           sha256sum *.tar.gz *.whl *.html > SHA256SUMS
           cat SHA256SUMS
           echo "$EXPECTED  SHA256SUMS" | sha256sum --check - || {
