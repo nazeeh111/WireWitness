@@ -1,3 +1,7 @@
+from std.List use reverse, reverse-append, reverse-reverse, cons-eq-cons
+from std.Option use some, some-injective, some-ne-none
+from native.List use get_elem?, take, length-eq-zero_iff
+from native.Nat use suc-ne-zero
 from std.Bool use Bool, or-true, true, false, not, ◌&&◌, ◌||◌
 from std.Path use refl, ◌≡◌
 from Prim.Native.Nat use ℕ, zero, suc, ◌+◌, ◌-◌, ◌≤◌
@@ -549,3 +553,70 @@ optimal-sound n gs legal event free groups row ledger trials claim chosen ds roo
     paid checked price-ok passes =
     (price-ok, exact-sound n gs legal event free groups chosen ds root tree passes,
      bound-sound n gs legal event free groups row ledger trials claim paid checked)
+
+-- Prefix trees on the reversed word vector used by the proof checker.
+-- These statements concern natural words, not ASCII or syscalls.
+
+abbrev pub preorder : Cover → List ℕ → List ℕ
+preorder done rest = 0 ∷ rest
+preorder (fork i l r) rest = 1 ∷ i ∷ preorder l (preorder r rest)
+
+abbrev pub Consumed : List ℕ → List ℕ → Cover → Type 0
+Consumed old new tree = reverse old ≡ preorder tree (reverse new)
+
+-- Project Vec.pop's last/rest clauses to the exact head of the tape.
+private-last : (xs : List ℕ) (n v : ℕ) →
+    length xs ≡ suc n → some v ≡ get_elem? xs n →
+    xs ≡ take n xs ++ [ v ]
+private-last [] n v len got = absurd (suc-ne-zero n (sym len))
+private-last (x ∷ xs) zero v len got =
+    let nil = (length-eq-zero_iff xs).0 (omega len) in
+    λ j. sym (some-injective v x got) j ∷ nil j
+private-last (x ∷ xs) (suc n) v len got =
+    ap (λ rest. x ∷ rest) (private-last xs n v (omega len) got)
+
+pub tape-pop : (old new : List ℕ) (v : ℕ) →
+    some v ≡ get_elem? old (length old - 1) →
+    new ≡ take (length old - 1) old → reverse old ≡ v ∷ reverse new
+tape-pop [] new v got rest = absurd (some-ne-none v got)
+tape-pop (x ∷ xs) new v got rest =
+    let old = x ∷ xs in
+    let split = private-last old (length old - 1) v omega got in
+    let tail = ap (λ r. r ++ [ v ]) (sym rest) in
+    ap reverse (split ∙ tail) ∙ reverse-append new [ v ]
+
+pub tape-fork : (old mid a b tail : List ℕ) (i : ℕ) (x y : Cover) →
+    reverse old ≡ 1 ∷ reverse mid → reverse mid ≡ i ∷ reverse a →
+    Consumed a b x → Consumed b tail y → Consumed old tail (fork i x y)
+tape-fork old mid a b tail i x y tag index left right =
+    tag ∙ ap (λ r. 1 ∷ r) (index ∙ ap (λ r. i ∷ r) (left ∙ ap (preorder x) right))
+
+pub prefix-unique : (x y : Cover) (xs ys : List ℕ) →
+    preorder x xs ≡ preorder y ys → (x ≡ y) × (xs ≡ ys)
+prefix-unique done done xs ys eq = (refl, (cons-eq-cons.0 eq).1)
+prefix-unique done (fork j c d) xs ys eq = absurd (suc-ne-zero 0 (sym (cons-eq-cons.0 eq).0))
+prefix-unique (fork i a b) done xs ys eq = absurd (suc-ne-zero 0 (cons-eq-cons.0 eq).0)
+prefix-unique (fork i a b) (fork j c d) xs ys eq =
+    let rest = cons-eq-cons.0 (cons-eq-cons.0 eq).1 in
+    let left = prefix-unique a c (preorder b xs) (preorder d ys) rest.1 in
+    let right = prefix-unique b d xs ys left.1 in
+    ((λ t. fork (rest.0 t) (left.0 t) (right.0 t)), right.1)
+
+pub unique-tail : (old a b : List ℕ) (x y : Cover) →
+    Consumed old a x → Consumed old b y → (x ≡ y) × (a ≡ b)
+unique-tail old a b x y left right =
+    let result = prefix-unique x y (reverse a) (reverse b) (sym left ∙ right) in
+    (result.0, sym (reverse-reverse a) ∙ ap reverse result.1 ∙ reverse-reverse b)
+
+-- If any other proposed parse of the same stack closes the tree check,
+-- it has the same tree, the same next word stack and the same conclusion.
+pub tape-sound : (old a b : List ℕ) (x y : Cover)
+    (gs : List Gate) (rs : List Rail) (root : ℕ) →
+    Consumed old a x → Consumed old b y →
+    closed x gs rs root ≡ true →
+    (x ≡ y) × (a ≡ b) × (closed y gs rs root ≡ true) ×
+    ((bs : List Bool) → R rs bs → value gs bs root ≡ false)
+tape-sound old a b x y gs rs root left right valid =
+    let same = unique-tail old a b x y left right in
+    (same.0, same.1, ap (λ z. closed z gs rs root) (sym same.0) ∙ valid,
+        sound x gs rs root valid)

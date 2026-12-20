@@ -6,7 +6,7 @@ from Rattle.witness.crate.given use
 from Rattle.witness.specs use
     Cover, Gate, Groups, Ledger, Row, Rail, Trials, group-count, height, reads,
     replay as transfer-all, run, size, taps, trial-count, width
-from RattleOwnership.References use RefValue
+from RattleOwnership.References use RefValue, MutValue
 from RattleGenerated.Prelude use Bool, ℕ, List, length, ◌≡◌, ◌++◌
 
 abbrev pub replay {𝓁} : replay-given {𝓁, _}
@@ -21,6 +21,9 @@ duplicate = record {
 
 abbrev pub Cover-impl-Drop-drop-size : Cover → ℕ
 Cover-impl-Drop-drop-size = size
+
+abbrev pub tree-size : MutValue (List ℕ) → ℕ → ℕ → ℕ
+tree-size words slots depth = depth
 
 abbrev pub check-size : RefValue Cover → RefValue (List Gate) → List Rail → ℕ → ℕ
 check-size t gs rs root = size t.now
