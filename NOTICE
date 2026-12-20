@@ -34,6 +34,11 @@ grants this design to the public domain. The streaming monitor and its
 test fixtures use this particular revision.
 https://github.com/ZipCPU/wb2axip/blob/2e8d3bc2d26ddc33d1881022a2a2b9d3f0c16b9b/rtl/sfifo.v
 
+The unmodified AXI Stream register in integration/axis_scan/axis_register.v
+is copyright (c) 2014-2018 Alex Forencich. The MIT permission notice and
+disclaimer are included at the top of that source file.
+https://github.com/alexforencich/verilog-axis/blob/48ff7a7e2ef782cf778d47910cf85835c64b1bce/rtl/axis_register.v
+
 Other third-party RTL used for measurements is fetched separately.
 Its original license terms apply. See benchmarks/sources.json and the
 arbiter and WBScope integration guides for source revisions. The bundled

@@ -1,0 +1,35 @@
+{
+  "protocol": "6ff533d9f05f2421f033749087fcdf15742878e9ff46f49e53e319ec2735e568",
+  "project": "80928f1d0a4ad9134167639fd16a66746ce05dc144c68765c467a05452d602c4",
+  "axis_register.v": "599fde2d6c2d806643bbffb7c444297e69a71871f962d4b741ec1914342e0d39",
+  "bench": "32765266b480f4872d5e75e01375630fd6c9f5d9ffba311c266995a011fe2190",
+  "iverilog": "Icarus Verilog version 14.0 (devel) (s20260301-670-g2b8d42dc0-dirty)",
+  "paths": 65536,
+  "pre_edge_events": 524288,
+  "paths_sha256": "36f23b833d699267a6f970e68721c68bb6148754955c6f825d664f0ac14aa5a5",
+  "expected.csv": "f3ce6c6d3578ff1d70ced9e8badb7e5c2a63b215d621f7c9b71c842a29b0c2e6",
+  "named": {
+    "ambiguous": 2,
+    "compatible_captures": 8,
+    "delayed_clear": 1,
+    "delayed_failure": 5,
+    "immediate_clear": 55,
+    "immediate_failure": 1,
+    "inconsistent_captures": 2,
+    "maximum_delay": 4
+  },
+  "challenge": {
+    "ambiguous": 67,
+    "compatible_captures": 64,
+    "delayed_clear": 49,
+    "delayed_failure": 17,
+    "immediate_clear": 375,
+    "immediate_failure": 4,
+    "maximum_delay": 3
+  },
+  "disagreements": [],
+  "first_conflict": {
+    "bad_ready": 5,
+    "bad_refill": 6
+  }
+}

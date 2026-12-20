@@ -211,7 +211,12 @@ def changes(tokens, widths, needed):
     yield time, pending
 
 
-def sample(w, data: bytes, settings):
+def edges(w, data: bytes, settings, *, after_reset=False, window=False):
+    """Yield raw pre-edge data without unrolling a graph for every clock.
+
+    A bounded caller stops at the last requested sample. A stream caller
+    consumes the whole VCD and must account for every retained edge.
+    """
     validate(settings)
     require(0 < len(data) <= MAX_BYTES, "Use a nonempty VCD of at most 32 MiB")
     tokens = (m.group() for m in re.finditer(r"\S+", data.decode("utf-8")))
@@ -246,15 +251,17 @@ def sample(w, data: bytes, settings):
             )
             seen.add(label)
             selected.append((label, wire, key, pos))
-    require(len(selected) * (w.spec.last + 1) <= 32768, "Select at most 32,768 sampled bits")
+    if window:
+        require(len(selected) * (w.spec.last + 1) <= 32768, "Select at most 32,768 sampled bits")
+    else:
+        require(len(selected) <= 128, "A continuous capture supports at most 128 channels")
+        require(not after_reset or rst, "Reset anchoring requires a measured reset signal")
     needed = {clk, *[t[2] for t in selected]}
     if rst:
         needed.add(rst)
     previous = {}
-    times = []
-    facts = []
+    started = False
     skipped = 0
-    missing = 0
     last_reset = None
     for at, updates in changes(tokens, widths, needed):
         clocks = updates.get(clk, [])
@@ -262,7 +269,7 @@ def sample(w, data: bytes, settings):
         rising = old == "0" and clocks and clocks[-1] == "1"
         # Asynchronous reset between two otherwise quiet edges invalidates
         # the modeled transition. Reject even a pulse confined to one tick.
-        if rst and w.circuit.async_ff and (times or (rising and skipped >= settings["skip"])):
+        if rst and w.circuit.async_ff and (started or (rising and skipped >= settings["skip"])):
             require(
                 all(v == str(1 - w.spec.active) for v in updates.get(rst, ())),
                 "Asynchronous reset asserted or unknown during the capture",
@@ -276,9 +283,8 @@ def sample(w, data: bytes, settings):
                 if skipped < settings["skip"]:
                     skipped += 1
                 else:
-                    t = len(times)
                     if rst:
-                        if t == 0 and w.spec.start == "reset":
+                        if not started and after_reset:
                             require(
                                 last_reset == str(w.spec.active),
                                 "Select the first sample after a measured reset edge",
@@ -287,18 +293,32 @@ def sample(w, data: bytes, settings):
                             reset_value == str(1 - w.spec.active),
                             "Reset is active or unknown inside the capture",
                         )
-                    times.append(at)
-                    for label, wire, key, pos in selected:
-                        value = previous[key][pos] if key in previous else "x"
-                        if value in "xz":
-                            missing += 1
-                        else:
-                            ref = guarded_read(w.circuit, wire, t)
-                            facts.append(Fact(label, t, value == "1", ref))
-                    if len(times) == w.spec.last + 1:
-                        return Capture(settings, times, facts, missing)
+                    started = True
+                    yield (
+                        at,
+                        [
+                            (label, wire, previous[key][pos] if key in previous else "x")
+                            for label, wire, key, pos in selected
+                        ],
+                    )
                 last_reset = reset_value
         previous.update((key, words[-1]) for key, words in updates.items())
+
+
+def sample(w, data: bytes, settings):
+    times, facts = [], []
+    missing = 0
+    stream = edges(w, data, settings, after_reset=w.spec.start == "reset", window=True)
+    for t, (at, row) in enumerate(stream):
+        times.append(at)
+        for label, wire, value in row:
+            if value in "xz":
+                missing += 1
+            else:
+                ref = guarded_read(w.circuit, wire, t)
+                facts.append(Fact(label, t, value == "1", ref))
+        if len(times) == w.spec.last + 1:
+            return Capture(settings, times, facts, missing)
     raise Error(
         f"Found {len(times)} selected rising edges. Need {w.spec.last + 1} after skipping {settings['skip']}."
     )

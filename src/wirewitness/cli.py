@@ -284,7 +284,7 @@ def capture_inputs(args):
     from .capture import options, read_bytes
     from .spec import require
 
-    if args.replay and (args.explore or args.out):
+    if args.replay and (getattr(args, "explore", False) or args.out):
         raise Error("Use --replay by itself with the original project, capture and sampling options")
     project = Project(*load(args), seconds=args.timeout)
     mapping = {}
@@ -434,7 +434,7 @@ def guard(args):
 
 
 def parser():
-    from . import channel, tracking, variants
+    from . import channel, scan, tracking, variants
 
     cli = argparse.ArgumentParser(
         prog="wirewitness", description="Compile an FPGA trigger or explain why no trigger can work."
@@ -456,6 +456,7 @@ def parser():
         ("build", build, "plan, synthesize and check a bundle"),
         ("demo", build, "compile a bundled experiment"),
         ("guard", guard, "compile a partial observer with possible and certain outputs"),
+        ("scan", scan.run, "find when each event in a VCD first becomes decidable"),
         ("diagnose", diagnose, "explain a VCD capture under the project and replay its evidence"),
         ("resolve", resolve, "choose the cheapest next readings for the same captured execution"),
         ("inspect", inspect, "list retained RTL nets and widths"),
@@ -538,7 +539,18 @@ def parser():
                 help="offer one more bit from the same run, indexed from the first retained sample",
             )
             c.add_argument("--answers", default="", help="answer prefix in policy order, e.g. 01")
-        if name in ("diagnose", "resolve"):
+        if name == "scan":
+            c.add_argument("--at", type=int, help="target sample to explain, indexed from zero")
+            c.add_argument(
+                "--anchor",
+                choices=("reachable", "reset"),
+                default="reachable",
+                help="start at any reachable state or immediately after a measured reset",
+            )
+            c.add_argument(
+                "--from-track", type=Path, help="reuse and recheck the plant in a track bundle"
+            )
+        if name in ("diagnose", "resolve", "scan"):
             c.add_argument("capture", type=Path)
             c.add_argument("--scope", default="", help="VCD prefix for the project probes and clock")
             c.add_argument("--clock", help="absolute VCD clock path")

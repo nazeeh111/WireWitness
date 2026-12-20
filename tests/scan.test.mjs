@@ -1,0 +1,185 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync,existsSync} from "node:fs";
+import {fileURLToPath,pathToFileURL} from "node:url";
+import {resolve} from "node:path";
+import {createHash} from "node:crypto";
+import vm from "node:vm";
+
+const root=fileURLToPath(new URL("../",import.meta.url));
+const html=readFileSync(resolve(root,process.env.WW_SCAN_HTML||"docs/scan.html"),"utf8");
+const js=html.split("<script>")[1].split("</script>")[0];
+const cases=JSON.parse(html.split('id="experiment">')[1].split("</script>")[0]).cases;
+const library=resolve(root,process.env.WW_DOM||"build/dev/linkedom.mjs");
+const skip=existsSync(library)?false:"make test-ui installs the approved DOM fixture";
+const digest=d=>createHash("sha256").update(d).digest("hex");
+
+async function view(examples=cases){
+  assert.equal(digest(readFileSync(library)),"0f4d0c736eac11c98c1d7b7a041a0c36c8d5aa706dfeae64d84747d8b333f3d3");
+  const {parseHTML}=await import(pathToFileURL(library));
+  const {document}=parseHTML(html);
+  const el=q=>{const x=document.querySelector(q);assert.ok(x,"Expected "+q);return x};
+  const click=q=>el(q).click();
+  const saved=[];
+  const context=vm.createContext({
+    document,Blob,Uint8Array,atob,console,
+    URL:{createObjectURL(blob){saved.push(blob);return "blob:test";},revokeObjectURL(){}},
+    setTimeout(){return 1}
+  });
+  el("#experiment").textContent=JSON.stringify({cases:examples});
+  new vm.Script(js,{filename:"scan.js"}).runInContext(context);
+  function choose(i){
+    const s=el("#cases");
+    for(const opt of s.querySelectorAll("option")) opt.toggleAttribute("selected",opt.value===String(i));
+    s.onchange();
+  }
+  function at(i){const t=el("#target");t.value=String(i);t.onchange({target:t});}
+  function through(i){const s=el("#through");s.value=String(i);s.oninput();}
+  return {el,click,choose,at,through,document,saved};
+}
+
+test("scan contains four exact VCDs and matching inline content",()=>{
+  assert.ok(html.includes("script-src 'sha256-"+createHash("sha256").update(js).digest("base64")+"'"));
+  assert.ok(!html.includes("connect-src"));
+  assert.equal(html.match(/<script\b/g).length,2);
+  assert.equal(cases.length,4);
+  for(const c of cases) {
+    assert.equal(c.report.proof,"rattle");
+    for(const a of Object.values(c.downloads)) {
+      const data=Buffer.from(a.data,"base64");
+      assert.equal(data.length,a.bytes);
+      assert.equal(digest(data),a.sha);
+    }
+    assert.equal(c.downloads["capture.vcd"].sha,c.report.binding.capture);
+    const csv=Buffer.from(c.downloads["timeline.csv"].data,"base64").toString().trim().split("\n").slice(1);
+    assert.equal(csv.length,c.rows.length);
+    for(const [i,row] of c.rows.entries()){
+      const [sample,time,online,verdict,decision,delay,,,mask,value]=csv[i].split(",");
+      assert.equal(Number(sample),i); assert.equal(time,row.time);
+      assert.equal(online,row.online); assert.equal(verdict,row.verdict);
+      assert.equal(decision===""?null:Number(decision),row.decided_at);
+      assert.equal(delay===""?null:Number(delay),row.delay);
+      const actual=c.signals.map((_,j)=>Number(mask)>>j&1 ? String(Number(value)>>j&1):"?").join("");
+      assert.equal(row.word,actual);
+    }
+  }
+});
+
+test("one observed AXI bit decides sample 2 four clocks later",{skip},async()=>{
+  const {click,el,choose,through,document}=await view();
+  const result=()=>el("#answer").textContent;
+  assert.equal(result(),"Event detected");
+  assert.equal(el("#target").value,"2");
+  assert.equal(el("#through").value,"6");
+  assert.match(el("#compare").textContent,/m_axis_tvalid @ 6/);
+  assert.equal(el(".signal td.mark").textContent,"1");
+  assert.equal(document.querySelectorAll("td.unknown").length,4);
+  assert.equal(el(".latency span").textContent,"+4 clk");
+  click("#jump");assert.equal(result(),"Still ambiguous");
+  assert.equal(el("#through").value,"5");
+  click("#jump");assert.equal(result(),"Event detected");
+  click("#reading0");assert.equal(result(),"Event ruled out");
+  assert.equal(el("#cases").value,"1");
+  assert.equal(el(".signal td.mark").textContent,"0");
+  click("#reading1");assert.equal(result(),"Still ambiguous");
+  assert.equal(document.querySelectorAll("#reads button").length,5);
+  assert.equal(el(".signal td.mark").textContent,"?");
+  click("#reading2");assert.equal(result(),"Event detected");
+  through(2);assert.equal(result(),"Still ambiguous");
+  through(7);assert.equal(result(),"Event detected");
+  choose(3);
+  assert.equal(result(),"Capture conflict");
+  assert.match(el("#reason").textContent,/Sample 6 is the first contradiction/);
+  assert.equal(el(".seek").hidden,true);
+  assert.equal(el("#alternatives").hidden,true);
+  assert.equal(el("#histories").hidden,true);
+  assert.equal(document.querySelectorAll(".outcomes:last-child .inconsistent").length,8);
+});
+
+test("each displayed history agrees with all observed bits and ends at its certified prefix",{skip},async()=>{
+  const {click,el,choose,document}=await view();
+  for(const [index,c] of cases.entries()) {
+    const pair=c.pair;if(!pair) continue;
+    choose(index);
+    click("#histories");
+    assert.equal(el("#answer").textContent,"Both histories fit");
+    assert.equal(el(".seek").hidden,true);
+    for(const name of ["clear","failure"]) {
+      const waves=document.querySelectorAll("tr.paired."+name);
+      assert.equal(waves.length,c.signals.length);
+      for(const [k,wave] of waves.entries()) {
+        const cells=wave.querySelectorAll("td");
+        for(const [i,cell] of cells.entries()) {
+          if(i>=pair.end) assert.equal(cell.textContent,"–");
+          else {
+            assert.equal(cell.textContent,pair[name][i][k]);
+            if(c.rows[i].word[k]!=="?") assert.equal(cell.textContent,c.rows[i].word[k]);
+          }
+        }
+      }
+    }
+    for(const [k,read] of c.report.focus.nearest.entries()) {
+      click("#read"+k);
+      assert.equal(el(".paired.failure td.mark").textContent,String(read.failure_if));
+      assert.equal(el(".paired.clear td.mark").textContent,String(1-read.failure_if));
+      assert.match(el("#compare").textContent,/decisive reading/);
+    }
+    click("#recorded");
+    assert.equal(el("#target").value,"2");
+  }
+});
+
+test("all targets, cutoffs, keyboard and evidence downloads",{skip},async()=>{
+  const {click,el,choose,through,at,saved}=await view();
+  const key=(q,k)=>el(q).onkeydown({key:k,preventDefault(){}});
+  key("#t2","ArrowRight");assert.equal(el("#target").value,"3");
+  key("#t3","Home");assert.equal(el("#target").value,"0");
+  key("#t0","End");assert.equal(el("#target").value,"7");
+  key("#t7","ArrowLeft");assert.equal(el("#target").value,"6");
+  click("#returnFocus");assert.equal(el("#target").value,"2");
+  click("#prev");click("#histories");click("#recorded");
+  assert.equal(el("#target").value,"2");
+  for(const [i,c] of cases.entries()) {
+    choose(i);
+    for(const row of c.rows) {
+      at(row.sample);
+      const values={ambiguous:"Still ambiguous",inconsistent:"Capture conflict",clear:"Event ruled out",failure:"Event detected"};
+      for(let k=row.sample;k<c.rows.length;k++) {
+        if(c.report.status==="compatible") through(k);
+        const shown=row.decided_at==null || row.decided_at<=k ? row.verdict : row.online;
+        assert.equal(el("#answer").textContent,values[shown]);
+      }
+    }
+  }
+  for(const name of ["timeline.csv","capture.vcd","evidence.zip"]) {
+    click("#download-"+name.split(".")[0]);
+    assert.equal(digest(Buffer.from(await saved.at(-1).arrayBuffer())),cases[3].downloads[name].sha);
+  }
+});
+
+test("no invented comparison or markup, including a long capture with a single case",{skip},async()=>{
+  const c=structuredClone(cases[0]);
+  c.report.top="<strong>example</strong>";
+  c.report.event="<img src=x onerror=1>";
+  c.signals[0]="</code><img>";
+  c.pair=null; c.downloads={};
+  c.rows=Array.from({length:4096},(_,sample)=>({...c.rows[0],sample,decided_at:sample}));
+  const {el,at,click,document}=await view([c]);
+  assert.equal(el("#cases").hidden,true);
+  assert.equal(el("#top").textContent,c.report.top);
+  assert.equal(el("#event").textContent,c.report.event);
+  assert.equal(document.querySelector("img"),null);
+  assert.equal(document.querySelector(".switch"),null);
+  assert.equal(el("#histories").hidden,true);
+  assert.equal(el("#alternatives").hidden,true);
+  at(4095);
+  assert.equal(el("#target").value,"4095");
+  assert.ok(el("#t4095"));
+  assert.equal(el("#next").disabled,true);
+  click("#pageBack");assert.equal(el("#pageNext").disabled,false);
+  assert.equal(document.querySelectorAll(".ticks button").length,8);
+  const other=structuredClone(cases);
+  other[2].rows[0].word="1111";
+  const unmatched=await view(other);
+  assert.equal(unmatched.document.querySelector(".switch"),null);
+});

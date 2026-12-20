@@ -1,0 +1,317 @@
+"""Per-edge VCD diagnosis using finite histories and a checked transition table."""
+
+from __future__ import annotations
+
+import csv
+import io
+import json
+
+from . import proof, scan_viewer
+from .capture import edges
+from .common import Budget, Limit, canonical, digest
+from .engine import read_files, read_record, verify_artifacts, write_files
+from .hindsight import NAMES, Sweep
+from .plant import Plant
+from .scan_transfer import Transfers
+from .spec import integer, require
+
+FORMAT = "wirewitness.scan/1"
+MAX_SAMPLES = 250000
+
+
+def binding(project, data, settings, anchor, target):
+    return {
+        **project.binding,
+        "capture": digest(data),
+        "scan": digest(canonical([settings, anchor, target])),
+    }
+
+
+def sample_words(w, data, settings, anchor):
+    require(anchor in ("reset", "reachable"), "Use the reset or reachable starting domain")
+    order = {t.label: j for j, t in enumerate(w.all_taps)}
+    columns = None
+    times = []
+    words = []
+    for time, values in edges(w, data, settings, after_reset=anchor == "reset"):
+        if len(times) >= MAX_SAMPLES:
+            raise Limit(f"Scan exceeds {MAX_SAMPLES:,} samples. Select a shorter capture.")
+        if columns is None:
+            columns = []
+            for name, _, _ in values:
+                require(name in order, f"{name} must be an observed or candidate tap in the project")
+                columns.append(1 << order[name])
+        known = word = 0
+        for mask, (_, _, value) in zip(columns, values, strict=True):
+            if value in "01":
+                known |= mask
+                if value == "1":
+                    word |= mask
+        times.append(time)
+        words.append((known, word))
+    require(times, "No retained rising edges in the VCD")
+    return times, words, len(columns)
+
+
+class Scan:
+    """A certificate contains the plant, local transfer claims and aligned sample verdicts."""
+
+    def __init__(
+        self,
+        project,
+        data,
+        settings,
+        *,
+        anchor="reachable",
+        target=None,
+        track=None,
+        record=None,
+        timeout=240,
+    ):
+        require(track is None or record is None, "Replay uses only the scan bundle")
+        self.project = project.fresh()
+        self.anchor = anchor
+        self.settings = settings
+        self.binding = binding(project, data, settings, anchor, target)
+        w, s = self.project.window, self.project.spec
+        require(
+            s.start == "reachable" and s.last == 0,
+            "Scan needs start=reachable, a reset and zero history and delay, as for track",
+        )
+        budget = Budget(timeout)
+        self.times, patterns, self.channels = sample_words(w, data, settings, anchor)
+        if target is not None:
+            integer(target, "sample to explain", 0, len(patterns) - 1)
+        self._prefix = None
+        if record is not None or track is not None:
+            if track is not None:
+                source = read_files(track, project.binding)
+                record_in = read_record(source, "track.json")
+                require(record_in.get("format") == "wirewitness.track/1", "Expected a track bundle")
+            else:
+                record_in = record
+                require(
+                    isinstance(record_in, dict) and record_in.get("format") == FORMAT,
+                    "Expected a scan bundle",
+                )
+            require(isinstance(record_in.get("plant"), dict), "Missing transition certificate")
+            plant = Plant(self.project, record=record_in["plant"])
+            if track is not None:
+                # Use only the plant part. Neither the old plan nor its monitor
+                # plays a role in the scan. Submit the prefix to the kernel again.
+                receipt = read_record(source, "proof.json")
+                count = len(plant.problems)
+                trees = receipt.get("trees")
+                require(
+                    isinstance(trees, list) and len(trees) >= count,
+                    "Missing transition proofs in the track bundle",
+                )
+                self._prefix = trees[:count]
+        else:
+            plant = Plant(self.project, budget=budget)
+        budget.remaining()
+        self.plant = plant
+        self.signals = [t.label for t in w.all_taps]
+        self.tables = Transfers(plant)
+        initial = sum(1 << i for i in plant.initial) if anchor == "reset" else self.tables.all_states
+        self.sweep = sweep = Sweep(self.tables, patterns, initial)
+        budget.remaining()
+        self.focus = sweep.focus() if target is None else target
+        detail = sweep.explain(self.focus)
+        budget.remaining()
+        self.record = {
+            "format": FORMAT,
+            "plant": plant.record,
+            "signals": self.signals,
+            "initial": initial,
+            "detail": detail,
+        }
+        if record is not None:
+            require(
+                canonical(record) == canonical(self.record),
+                "Scan histories or transition evidence changed",
+            )
+        self.problems = [*plant.problems, *self.tables.problems]
+        self.trees = None
+
+    def certify(self, trees=None, timeout=240):
+        if trees is None and self._prefix is not None:
+            trees = [*self._prefix, *([0] for _ in self.tables.problems)]
+        self.trees = proof.check(self.problems, trees, timeout=timeout)
+
+    def report(self):
+        t, scan = self.focus, self.sweep
+        n = scan.count
+        now = scan.decided(t)
+        detail = self.record["detail"]
+        known = sum(mask.bit_count() for mask, _ in scan.patterns)
+        return {
+            "format": FORMAT,
+            "binding": self.binding,
+            "top": self.project.spec.top,
+            "event": self.project.spec.event,
+            "assume": list(self.project.spec.assume),
+            "anchor": self.anchor,
+            "settings": self.settings,
+            "status": "compatible" if scan.conflict is None else "inconsistent",
+            "first_conflict": scan.conflict,
+            "samples": n,
+            "mapped_channels": self.channels,
+            "known": known,
+            "unknown": n * self.channels - known,
+            "signals": self.signals,
+            "counts": {name: scan.final.count(code) for code, name in enumerate(NAMES)},
+            "delayed": sum(
+                a == 3 and b in (1, 2) for a, b in zip(scan.online, scan.final, strict=True)
+            ),
+            "longest_delay": max(
+                (scan.decided(i) - i for i in range(n) if scan.decided(i) is not None), default=None
+            ),
+            "focus": {
+                "sample": t,
+                "time": self.times[t],
+                "online": NAMES[scan.online[t]],
+                "verdict": NAMES[scan.final[t]],
+                "decided_at": now,
+                "delay": None if now is None else now - t,
+                "opposed_through": detail["end"] - 1 if detail else None,
+                "single_reads": detail["single_reads"] if detail else None,
+                "nearest": [
+                    {
+                        "signal": self.signals[x["pin"]],
+                        "sample": x["sample"],
+                        "failure_if": x["failure_if"],
+                    }
+                    for x in detail["nearest"]
+                ]
+                if detail
+                else [],
+            },
+            "proof": "rattle" if self.trees is not None else "unchecked",
+            "questions": len(self.problems),
+            "transfers": len(self.tables.problems),
+            "states": len(self.plant.states),
+            "moves": len(self.plant.moves),
+            "max_reverse_masks": scan.width,
+        }
+
+    def timeline(self):
+        out = io.StringIO(newline="")
+        rows = csv.writer(out, lineterminator="\n")
+        rows.writerow(
+            [
+                "sample",
+                "time",
+                "online",
+                "verdict",
+                "decided_at",
+                "delay",
+                "clear_end",
+                "failure_end",
+                "known_mask",
+                "observed_word",
+            ]
+        )
+        s = self.sweep
+        for i, time in enumerate(self.times):
+            decision = s.decided(i)
+            known, value = s.patterns[i]
+            rows.writerow(
+                [
+                    i,
+                    time,
+                    NAMES[s.online[i]],
+                    NAMES[s.final[i]],
+                    decision,
+                    decision - i if decision is not None else None,
+                    *(s.ends[i] or (None, None)),
+                    hex(known),
+                    hex(value),
+                ]
+            )
+        return out.getvalue().encode()
+
+    def files(self):
+        return {
+            "scan.json": canonical(self.record),
+            "timeline.csv": self.timeline(),
+            "report.json": canonical(self.report()),
+            **proof.artifacts(self.problems, self.trees),
+        }
+
+    def render(self, files):
+        return scan_viewer.render([scan_viewer.case(self, files)])
+
+    def save(self, path):
+        require(self.trees, "A scan requires native verification")
+        files = self.files()
+        if self.sweep.count <= scan_viewer.MAX_DISPLAY:
+            files["report.html"] = self.render(files)
+        write_files(path, self.binding, files)
+
+    @classmethod
+    def replay(cls, project, data, settings, path, *, anchor="reachable", target=None, timeout=240):
+        files = read_files(path, binding(project, data, settings, anchor, target))
+        result = cls(
+            project,
+            data,
+            settings,
+            anchor=anchor,
+            target=target,
+            record=read_record(files, "scan.json"),
+            timeout=timeout,
+        )
+        verify_artifacts(result, files, timeout, viewer=True)
+        return result
+
+
+def run(args):
+    from .cli import capture_inputs
+
+    require(proof.executable(), "Scan requires a native checker. Run ww doctor.")
+    require(not (args.replay and args.from_track), "Replay uses the scan bundle alone")
+    project, data, settings = capture_inputs(args)
+    options = {"anchor": args.anchor, "target": args.at, "timeout": args.timeout}
+    if args.replay:
+        result = Scan.replay(project, data, settings, args.replay, **options)
+    else:
+        result = Scan(project, data, settings, track=args.from_track, **options)
+        result.certify(timeout=args.timeout)
+        if args.out:
+            result.save(args.out)
+    report = result.report()
+    if args.json:
+        print(json.dumps(report, sort_keys=True))
+        return
+    if args.out:
+        report_path = args.out / (
+            "report.html" if result.sweep.count <= scan_viewer.MAX_DISPLAY else "timeline.csv"
+        )
+        print(f"  See {report_path}")
+    f = report["focus"]
+    print(
+        f"{report['top']}  ·  {report['event']}  ·  {report['samples']} samples  ·  {report['anchor']} entry"
+    )
+    if report["first_conflict"] is not None:
+        print(
+            f"  Inconsistent at sample {report['first_conflict']}. No complete execution matches the trace."
+        )
+    else:
+        count = report["counts"]
+        print(
+            f"  {count['failure']} failure  ·  {count['clear']} clear  ·  {count['ambiguous']} ambiguous  ·  {report['delayed']} resolved later"
+        )
+        print(
+            f"  Sample {f['sample']}  ·  {f['online']} at the time  ·  {f['verdict']} on the full trace"
+        )
+        if f["decided_at"] is not None:
+            print(f"  First decided at sample {f['decided_at']}  ·  delay {f['delay']}")
+        if f["single_reads"] is not None:
+            print(
+                f"  In the prefix through {f['opposed_through']}, {f['single_reads']} single readings would each settle the question."
+            )
+            for r in f["nearest"][:5]:
+                print(f"    {r['signal']} at {r['sample']}  ·  failure if {r['failure_if']}")
+    print(
+        f"  Rattle accepted {report['questions']} obligations including {report['transfers']} distinct capture transfers"
+    )

@@ -1,0 +1,70 @@
+"""Self-contained presentation of certified samples and two aligned histories."""
+
+from .common import digest
+from .hindsight import NAMES
+from .spec import require
+from .viewer import STATIC, archive, document, encoded
+
+MAX_DISPLAY = 4096
+MAX_ARCHIVE = 4 * 1024 * 1024
+
+
+def case(scan, files, *, label=None, capture=None):
+    sweep = scan.sweep
+    require(scan.trees and sweep.count <= MAX_DISPLAY, "Expected a checked, displayable capture")
+    names = scan.signals
+
+    def word(value, mask=None):
+        # Keep wide signal words and VCD ticks out of JavaScript numeric conversions.
+        return "".join(
+            "?" if mask is not None and not (mask >> j & 1) else str(value >> j & 1)
+            for j in range(len(names))
+        )
+
+    rows = []
+    for i, (mask, value) in enumerate(sweep.patterns):
+        decided = sweep.decided(i)
+        rows.append(
+            {
+                "sample": i,
+                "time": str(scan.times[i]),
+                "word": word(value, mask),
+                "online": NAMES[sweep.online[i]],
+                "verdict": NAMES[sweep.final[i]],
+                "decided_at": decided,
+                "delay": None if decided is None else decided - i,
+            }
+        )
+    pair = None
+    if detail := scan.record["detail"]:
+        pair = {"target": detail["target"], "end": detail["end"]}
+        for key in ("clear", "failure"):
+            pair[key] = [word(scan.plant.moves[k][1]) for k in detail[key]]
+    payloads = {"timeline.csv": files["timeline.csv"]}
+    if sum(map(len, files.values())) <= MAX_ARCHIVE:
+        payloads["evidence.zip"] = archive(files)
+    if capture is not None:
+        require(digest(capture) == scan.binding["capture"], "Different source capture")
+        payloads["capture.vcd"] = capture
+    report = scan.report()
+    report["focus"]["time"] = str(report["focus"]["time"])
+    return {
+        "label": label or report["top"],
+        "report": report,
+        "signals": names,
+        "rows": rows,
+        "pair": pair,
+        "downloads": {
+            name: {"bytes": len(data), "sha": digest(data), "data": encoded(data)}
+            for name, data in payloads.items()
+        },
+    }
+
+
+def render(items):
+    return document(
+        "scan.html",
+        (STATIC / "scan.css").read_text(),
+        (STATIC / "scan.js").read_text(),
+        {"cases": items},
+    )

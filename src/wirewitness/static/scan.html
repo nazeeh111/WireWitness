@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="@policy@">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Scrub a partial FPGA capture. See when a missing bit stops mattering and compare two legal histories of the same samples.">
+<title>WireWitness · When did we know?</title>
+<style>@css@</style>
+</head>
+<body>
+<a class="skip" href="#content">Skip to capture</a>
+<header>
+  <div class="page bar">
+    <div class="brand"><svg viewBox="0 0 56 36" width="40" height="28" fill="none" stroke-linejoin="round" stroke-width="4" aria-hidden="true">
+      <path d="M2 3H10V32H22V3H34V32H46V3H54" stroke="currentColor"/>
+      <path d="M2 14H10V32H22V14H34V21H46V14H54" stroke="var(--mint)"/>
+    </svg>WireWitness</div>
+    <select id="cases" aria-label="Capture"></select>
+    <a href="#evidence">Evidence</a>
+    <a class="source" href="https://github.com/nazeeh111/WireWitness" rel="noreferrer">GitHub ↗</a>
+  </div>
+</header>
+<main id="content" class="page">
+  <div class="intro">
+    <div>
+      <h1>When did we know?</h1>
+      <p class="question"><code id="top"></code> <span>·</span> <code id="event"></code></p>
+    </div>
+    <dl id="facts"></dl>
+  </div>
+  <section class="bench" aria-label="Capture explorer">
+    <div class="plot">
+      <div class="tools">
+        <div class="toggle" role="group" aria-label="Waveform view">
+          <button id="recorded" aria-pressed="true">Capture</button>
+          <button id="histories" aria-pressed="false">Two histories</button>
+        </div>
+        <div id="legend"></div>
+      </div>
+      <div id="chart"></div>
+      <div class="pager" hidden>
+        <button id="pageBack">Earlier</button><span id="range"></span><button id="pageNext">Later</button>
+      </div>
+      <div id="playback">
+        <div class="seek">
+          <label for="through">Use samples through <output id="last"></output></label>
+          <input type="range" id="through" min="0" max="0" value="0">
+          <button id="jump"></button>
+        </div>
+        <p id="explain"></p>
+      </div>
+    </div>
+    <aside>
+      <div class="picker">
+        <div><label for="target">Target sample</label><small id="targetTime"></small></div>
+        <div class="stepper">
+          <button id="prev" aria-label="Previous target sample">−</button>
+          <input id="target" type="number" step="1" inputmode="numeric" min="0">
+          <button id="next" aria-label="Next target sample">+</button>
+        </div>
+      </div>
+      <div role="status" aria-atomic="true">
+        <h2 id="answer"></h2>
+        <p id="reason"></p>
+      </div>
+      <div id="compare"></div>
+    </aside>
+  </section>
+  <section id="alternatives" aria-labelledby="alternativeTitle" hidden>
+    <div>
+      <h2 id="alternativeTitle"></h2>
+      <p id="alternativeNote"></p>
+    </div>
+    <div id="reads"></div>
+  </section>
+  <section id="evidence" tabindex="-1" aria-labelledby="evidenceTitle">
+    <div>
+      <h2 id="evidenceTitle">Evidence</h2>
+      <p id="proof"></p>
+      <p class="quiet">The viewer reads saved results. Replay the evidence with the original project and VCD to check the claims.</p>
+    </div>
+    <div id="downloads"></div>
+    <details>
+      <summary>Sampling, assumptions and file hashes</summary>
+      <dl id="details"></dl>
+    </details>
+  </section>
+  <footer>WireWitness <span>·</span> Sampled before each rising edge <span>·</span> <a href="https://github.com/nazeeh111/WireWitness" rel="noreferrer">Project on GitHub ↗</a></footer>
+</main>
+<noscript>Enable JavaScript for the waveform. The evidence directory includes the original sample verdicts in timeline.csv.</noscript>
+<!-- @licenses@ -->
+<script type="application/json" id="experiment">@payload@</script>
+<script>@app@</script>
+</body>
+</html>

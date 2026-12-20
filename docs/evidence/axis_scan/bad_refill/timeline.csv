@@ -1,0 +1,9 @@
+sample,time,online,verdict,decided_at,delay,clear_end,failure_end,known_mask,observed_word
+0,4000,clear,inconsistent,,,,,0xf,0x0
+1,7000,clear,inconsistent,,,,,0xf,0xc
+2,10000,ambiguous,inconsistent,,,,,0x7,0x6
+3,13000,clear,inconsistent,,,,,0xf,0x2
+4,16000,clear,inconsistent,,,,,0xf,0x2
+5,19000,clear,inconsistent,,,,,0xf,0x3
+6,22000,inconsistent,inconsistent,,,,,0xf,0x5
+7,25000,inconsistent,inconsistent,,,,,0xf,0x5

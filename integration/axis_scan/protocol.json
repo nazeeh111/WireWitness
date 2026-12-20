@@ -1,0 +1,28 @@
+{
+  "protocol": "axis-scan/1",
+  "source": {
+    "repo": "alexforencich/verilog-axis",
+    "rev": "48ff7a7e2ef782cf778d47910cf85835c64b1bce",
+    "file": "rtl/axis_register.v",
+    "sha256": "599fde2d6c2d806643bbffb7c444297e69a71871f962d4b741ec1914342e0d39"
+  },
+  "target": "Insertion of a valid input beat into the skid slot, sampled before the rising edge.",
+  "clock": "One synchronous active-high reset edge, then eight active edges numbered 0 to 7. Consume all eight. A contradiction invalidates the whole capture.",
+  "controls": "Pairs SD in chronological order, unconstrained including non-protocol input sequences. Payload and sideband inputs fixed independently of control.",
+  "pins": {"S": "s_axis_tvalid", "R": "s_axis_tready", "V": "m_axis_tvalid", "D": "m_axis_tready"},
+  "scoring": "Enumerate all 65536 SD trajectories in the unmodified RTL. Filter complete trajectories by each observed prefix. For each target compare the current verdict, final verdict and earliest decisive sample. Score all eight targets in every shot. A contradictory capture requires its earliest failed sample.",
+  "cases": {
+    "complete": {"sd": "00 10 10 00 00 01 01 01", "hide": [], "expect": {"2": ["failure", 2]}},
+    "ready": {"sd": "00 10 10 00 00 01 01 01", "hide": ["S2"], "expect": {"2": ["failure", 3]}},
+    "late_ready": {"sd": "00 10 10 00 00 01 01 01", "hide": ["S2", "R3", "R4"], "expect": {"2": ["failure", 5]}},
+    "refill": {"sd": "00 10 10 00 00 01 01 01", "hide": ["S2", "R3", "R4", "R5"], "expect": {"2": ["failure", 6]}},
+    "empty": {"sd": "00 10 00 00 00 01 01 01", "hide": ["S2", "R3", "R4", "R5"], "expect": {"2": ["clear", 6]}},
+    "unresolved": {"sd": "00 10 10 00 00 01 01 01", "hide": ["S2", "R3", "R4", "R5", "V6"], "expect": {"2": ["ambiguous", null]}},
+    "last_edge": {"sd": "00 10 00 00 00 00 00 10", "hide": ["S7"], "expect": {"7": ["ambiguous", null]}},
+    "twice": {"sd": "00 10 10 01 10 00 00 01", "hide": ["S2", "S4", "R5", "R6"], "expect": {"2": ["failure", 3], "4": ["failure", 7]}},
+    "bad_ready": {"sd": "00 10 10 00 00 01 01 01", "hide": [], "invert": ["R5"], "conflict": 5},
+    "bad_refill": {"sd": "00 10 10 00 00 01 01 01", "hide": ["S2"], "invert": ["V6"], "conflict": 6}
+  },
+  "mask_rule": "Suppress pins on the scope only, X at even samples, Z at odd samples. Invert the listed pins on two negative controls at their named clocks.",
+  "challenge": "Optional 64 additional shots. SHA256 of ASCII axis-register-scan-v1/ followed by the decimal index 0..63 without padding. The first 16 digest bits supply SD, the next 32 bits hide SRVD when 1, all MSB first. No inverted bits."
+}
