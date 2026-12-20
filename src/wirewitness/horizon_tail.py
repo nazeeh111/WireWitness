@@ -10,9 +10,10 @@ from __future__ import annotations
 from . import reach
 from .common import Limit
 from .engine import Project
-from .hardware import probe_map
+from .hardware import monitor, probe_map
 from .optimum import Optimum
 from .spec import require
+from .validation import check_eda
 
 
 class Tail:
@@ -67,10 +68,23 @@ class Tail:
             )
 
     def files(self, project):
-        return self.result.hardware()
+        files = self.result.hardware()
+        if self.delay == 1:
+            return {
+                **files,
+                "monitor.sv": monitor(self.result.w, self.result.detector, direct_start=True),
+            }
+        return files
 
     def validate(self, project, files, timeout):
-        return self.result.validate(timeout)
+        return check_eda(
+            files,
+            project.sources,
+            timeout,
+            circuit=self.result.project.circuit,
+            observer=self.result.record,
+            pins=self.pins,
+        )
 
     def stats(self):
         return {

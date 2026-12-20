@@ -22,7 +22,7 @@ def probe_map(w, d):
 GUARD_OUTPUTS = ("possible", "certain", "ambiguous", "inconsistent")
 
 
-def monitor(w, d, *, guard=False):
+def monitor(w, d, *, guard=False, direct_start=False):
     pins = probe_map(w, d)
     horizon = w.spec.last
     once = w.spec.start == "reset"
@@ -54,7 +54,11 @@ def monitor(w, d, *, guard=False):
         ]
     else:
         code += ["    output wire alarm,", "    output reg  sticky", ");"]
-    if until:
+    if until == 1 and direct_start:
+        # A one-bit saturating counter always holds the inverse of the
+        # preceding clear. Keep the legacy template for stored build bundles.
+        code += ["    reg [0:0] fill;", "    always @(posedge clk) fill <= !clear;"]
+    elif until:
         code += [
             f"    reg [{size - 1}:0] fill;",
             "    always @(posedge clk) begin",
