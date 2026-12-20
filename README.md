@@ -129,6 +129,7 @@ The checker, studio and CLI all run locally. [How it works](docs/architecture.md
 
 ## Evidence and limits
 
+- [Long FIFO captures](benchmarks/scan/README.md) show why evidence diversity matters. A missing write decision became conclusive 200,006 clocks later. Its 172,417-byte native transcript matched that of a 15-sample trace. Seven changing pins needed 5,763 transfer questions for 131,072 samples. A fresh 200,015-sample seven-pin run exceeded the same budget.
 - [All ten RTL contracts](benchmarks/model_proofs/report.md) produced a joint detector and price proof. On the AXI FIFO, the adaptive split search found a 6,557-leaf proof. Three fixed orders exhausted their 32,767-node budgets. Other orders may work.
 - [Four peripheral controllers](integration/channel/peripherals/) expose a tradeoff in channel design. Factoring saved one receiver LUT on two cuts and tied on two. The raw decoder grew on both I²C examples. The [original UART prediction](integration/channel/peripherals/#why-the-uart-result-is-separate) failed 120 of 256 simulation rows despite a valid code for the stated formula.
 - [Twelve recorded benchmark suites](benchmarks/README.md) include AXI, UART, Ibex and PicoRV32. Run `python3 benchmarks/audit` without the hardware tools to check the inventory and cross-references. Each measurement names the compiler revision and configuration it used.

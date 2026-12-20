@@ -265,7 +265,7 @@
     "miter.sv": "e734cd77d92ee858b8d64b2b6e422d2a52bf5248e6bdfc2a8ed6d00560d3fd8c",
     "monitor.sv": "d24f67694d766b3c5b78fec240f24bc33c29461da7718a105165a0b3f8183edb",
     "project.json": "2d641fbd29aeeb79f788711c1299f5e14f55c79e3d7889218d1621a99b8994c2",
-    "proof.json": "5afbc8dc551a21c4ccbc7654d81b48b17422974af31c912b05c9358435dc4cd2",
+    "proof.json": "6fc60e56065318db257607e13ede480e7d552eff4c8e613c1e48005fef7e1acf",
     "run.py": "70199330e612dc97ec032ebfa220506ec8db50ea0fc34d979fb4de6bcd02f9f0",
     "track.json": "44e42b23278d8ff49f8cb68afee2783eccb58a3835d45b6fd193819077755319"
   },
@@ -293,11 +293,11 @@
   "timeout_s": 1800,
   "tools": {
     "iverilog": "Icarus Verilog version 14.0 (devel) (s20260301-670-g2b8d42dc0-dirty)",
-    "kernel": "59ff29c577acdbb32d032776ebaed30e541cc5c5159d35026e4807c6ab33acec",
+    "kernel": "d2b6693c34be567cb821f3f2ad9603a2462c9cd2052470744a9274003d61a014",
     "nextpnr": "\"nextpnr-ice40\" -- Next Generation Place and Route (Version nextpnr-0.11.1-79-g22c5adf4)",
     "platform": [
       "Darwin",
-      "27.2.0",
+      "27.3.0",
       "arm64"
     ],
     "python": "3.14.7",
@@ -328,7 +328,7 @@
     ],
     "assume": [],
     "binding": {
-      "netlist": "9770e59525649aaf6bb2d8d156bfba809685bda2389596cb1a65cddb3d55d66f",
+      "netlist": "380942eb984e61d4f75db01912fff4dfa740c703960aaea86f78b83f7bae775d",
       "project": "3bdbcbd7d00dae76e72286282f437f436caa387260b471b6ed51f9949337f54e",
       "sources": {
         "sfifo.v": "76a653781f1ecca1c1da92c4e5105ecd5d0f832b13cbfd31300ec88d9947e0c1"

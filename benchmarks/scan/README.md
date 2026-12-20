@@ -45,6 +45,44 @@ The extended study runs the same stimuli with **partially specified proof inputs
 
 The driver counts exact calls and their hypothetical encoded sizes separately in the small wide case. It never treats an unbuilt direct certificate as successful. `wide65536` and `wide131072` use longer recordings from the same stimulus family. We tuned the exclusions after seeing the 131,072-edge result. The new `holdout` case keeps the same RTL, with 200,015 edges and separate seeds `stream-scan-holdout` and `stream-fill-holdout` fixed before its first run. Only a transfer-limit result on that profile can stand as `unknown`. Unexpected timeouts and checker failures fail the study.
 
+## Checked measurements
+
+The [Linux run](https://github.com/nazeeh111/WireWitness/actions/runs/50661532372) used [commit ca72958](https://github.com/nazeeh111/WireWitness/tree/ca729580ff1dc4567cac71577fad400308674591), a development snapshot after v0.1.1. The [raw data](compression.json) include tool versions, source digests, every stage time, per-process peak memory and the capture, timeline and transcript hashes. Of thirteen profiles, twelve completed native generation and replay. Every one of their 869,989 CSV rows agreed with the arithmetic reference. That total includes the identical stress and control timelines, and the same 4,096-edge VCD interpreted with two different pin sets.
+
+| Recording | Clocks | Transfers | Ambiguous | Scan (s) | Native (s) | Replay (s) | Peak host MiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `late15` | 15 | 65 | 0 | 0.014 | 0.015 | 0.058 | 25.4 |
+| `late1000` | 1,000 | 65 | 0 | 0.028 | 0.017 | 0.081 | 25.6 |
+| `late200015` | 200,015 | 65 | 0 | 2.906 | 0.015 | 3.411 | 132.2 |
+| `hidden` | 200,015 | 44 | 1 | 2.652 | 0.013 | 3.114 | 131.1 |
+| `burst` | 1,000 | 47 | 992 | 0.026 | 0.014 | 0.076 | 25.4 |
+| `stress` | 131,072 | 2,220 | 26,323 | 1.870 | 0.250 | 2.910 | 104.2 |
+| `wide` | 4,096 | 2,724 | 163 | 0.426 | 0.592 | 1.981 | 62.8 |
+| `narrow` | 4,096 | 1,232 | 859 | 0.078 | 0.155 | 0.555 | 34.3 |
+| `wide65536` | 65,536 | 5,276 | 2,201 | 3.405 | 1.155 | 6.692 | 113.6 |
+| `wide131072` | 131,072 | 5,763 | 4,394 | 6.697 | 1.251 | 10.324 | 142.2 |
+| `holdout` | 200,015 | — | — | 7.716 | — | — | 99.6 |
+
+Scan includes parsing, construction of local questions and the selected explanation. Native includes forming and checking the batch. Replay rebuilds the scan, verifies the evidence again and compares the files. It excludes the initial RTL import. Peak host memory ends at CSV export. Report generation and replay have additional costs. These are individual wall-clock measurements on a shared runner, with no claim of a stable speedup.
+
+**What repeated clocks cost.** All three late profiles use exactly the same 172,417-byte closed transcript. The 200,015-edge CSV has 11,012,085 bytes. The opposite histories, waveform and host scan time still grow. In `burst`, the arithmetic reference took 1.97 ms in the [earlier run](baseline.json) and separate propagation from each target took 118.31 ms. The short late profiles show little difference between these methods. Neither reference constructs native proof obligations.
+
+**What extra pins cost.** With all seven pins on 4,096 edges the uncompressed sweep would need 11,883 distinct requests totalling 9,182,014 integer words. This is an uncapped count. The direct method stopped before emitting the certificate. Compression used **2,724** local questions and **2,289,782** words. The arithmetic reference confirmed that 163 samples stayed ambiguous, compared with 859 on the same recording restricted to three pins. The 65 plant obligations are separate.
+
+**Where compression failed.** On the 200,015-edge seven-pin holdout the method returned no verdict. The arithmetic reference found 6,503 ambiguous samples. That count is a reference observation only. The length-matched idle case and the shorter, highly varied captures show why trace length alone is a poor guide to proof cost.
+
+## Recheck the numbers
+
+```sh
+python3 benchmarks/scan/audit.py
+python3 benchmarks/scan/check.py
+make scan-study
+```
+
+The first command compares both references to 38,578 explicitly enumerated paths and tests corruption of each CSV field. The second cross-checks the recorded cases without EDA tools. The last builds the complete study with native replay and compares deterministic outputs. To reproduce the exact measured code, use the linked revision. Different runner images can change time and memory figures.
+
+[The one-hot limit test](../../tests/check_scan_limit.py) uses fourteen possible winners. At every tick the recording rules out a subset of winners by observing zeros. Distinct excluded subsets yield distinct successor masks, regardless of the previous state. Since each question pins its complete output, 8,193 such requests cannot fit into 8,192 questions. WireWitness must stop with a resource limit, even though the signal alphabet is small.
+
 ## Method and limits
 
 The arithmetic reference computes reachable occupancies from zero. Going backward, each occupancy gets the largest exclusive end reachable through a matching request, defaulting to the current index. Separate maxima for each event over reachable sources give both horizons. A second traversal through 1,000 samples propagates two tagged sets per target until one dies or the capture ends. Both use the same queue recurrence, independently of the parser and tracker table.
