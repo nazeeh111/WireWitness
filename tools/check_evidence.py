@@ -15,6 +15,7 @@ from pathlib import Path
 
 from check_adaptive import source
 from check_antt import JOBS, sha
+from check_channel import source as channel_source
 from check_track import source as continuous_source
 from deps import REVISION, ROOT
 from quote import document
@@ -112,6 +113,56 @@ def check(compared=None):
             f"Outdated streaming proof for {example}",
         )
         receipts[key] = stream
+    experiments = read(ROOT / "integration/channel/results.json")
+    ensure(experiments["native_replay"] is True, "Channel results must include native replay")
+    pins = read(ROOT / "benchmarks/sources.json")
+    ensure(
+        experiments["sources"]
+        == {
+            "axis_register.v": pins["axis_register"]["sha256"],
+            "picorv32.v": pins["picorv32"]["sha256"],
+        },
+        "Unexpected channel integration inputs",
+    )
+    for case in ("axis", "any", "requests"):
+        channel = EVIDENCE / "channel" / case
+        folder = channel / "bundle"
+        receipt = read(channel / "antt.json")
+        proof = read(folder / "proof.json")
+        report = read(folder / "report.json")
+        table = folder / "channel.json"
+        term, claims = channel_source(table.read_bytes())
+        ensure(
+            receipt["channel_sha256"] == sha(table)
+            and receipt["source"] == hash_bytes(term.encode())
+            and set(receipt["statements"]) == set(claims)
+            and receipt["extensions"] == []
+            and proof["transcript_sha256"] == sha(folder / "closed.ww")
+            and proof["kernel_sha256"] == recorded["steps"][-1]["sha256"],
+            f"Outdated channel proof for {case}",
+        )
+        measured = experiments["experiments"][case]
+        ensure(
+            measured["inputs"] == sha(table)
+            and measured["channel_sv"] == sha(folder / "channel.sv")
+            and measured["raw_sv"] == sha(folder / "raw.sv")
+            and measured["rows"] == report["projected_rows"]
+            and measured["raw_bits"] == len(report["raw"])
+            and measured["encoded_bits"] == report["width"],
+            f"Channel measurements and checked bundle differ for {case}",
+        )
+        sources = report["binding"]["sources"]
+        if case == "requests":
+            ensure(
+                sources == {"requests.sv": sha(ROOT / "src/wirewitness/examples/requests.sv")},
+                "Changed request-interface source",
+            )
+        else:
+            ensure(
+                sources == {"axis_register.v": pins["axis_register"]["sha256"]},
+                "Unexpected skid register version",
+            )
+        receipts["channel-" + case] = receipt
     for receipt in receipts.values():
         ensure(
             receipt["axioms"] == [] and receipt["kernels"] == ["new", "proved"],

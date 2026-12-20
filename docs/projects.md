@@ -84,6 +84,8 @@ The [stream project](../src/wirewitness/examples/stream.json) uses `past(stalled
 
 For `reachable`, constraints also apply to every ordinary edge before the retained window, starting with the first after reset. All three entry models leave the reset edge's inputs unrestricted.
 
+For one or more simultaneous event bits, [`ww encode`](channels.md) gives `observed` to the receiver. `--send` specifies pins that only the sender can use when forming the code. Use zero history and delay. This mode minimizes crossing width independently of the purchase menu.
+
 ## Prices and storage
 
 `observed` lists free existing channels. Each is available at every sample in the window. An offered action is a named group of signals, offered together for a positive cost. You choose the accounting unit. Examples include available debug wires, reserved bus bits, or an engineering estimate of routing pressure. Cost is additive across chosen options. A budget is a reporting threshold for `build` and a hard upper bound on explicit choices for `guard`.

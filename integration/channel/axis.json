@@ -1,0 +1,21 @@
+{
+  "top": "axis_register",
+  "clock": "clk",
+  "parameters": {
+    "DATA_WIDTH": 32,
+    "REG_TYPE": 2
+  },
+  "reset": {
+    "signal": "rst",
+    "active": 1
+  },
+  "start": "reachable",
+  "sources": [
+    "axis_register.v"
+  ],
+  "event": "genblk1.store_axis_input_to_temp && s_axis_tvalid",
+  "observed": [
+    "s_axis_tready",
+    "m_axis_tready"
+  ]
+}

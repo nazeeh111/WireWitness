@@ -14,6 +14,7 @@ A WireWitness result is relative to a specific project, a two-state interpretati
 | `diagnose` | The declared probe readings permit exactly the reported set of outcomes. A supplied decisive subset is irredundant under deletion. |
 | `resolve` | A fixed set and a branching policy each decide the event at their minimum respective costs. Costs are measured over the supplied same-run reading menu. [Read the exact proof split](readings.md). |
 | `track` | A causal alarm must be exact at every legal sample after reset. A reachable opposed pair from reset refutes every such observer on the specified pins. A memory optimum requires a matching state lower bound. [See the precise contract](tracking.md). |
+| `encode` | A [stateless sender and receiver](channels.md) recover all required bits at minimum crossing width, or a pair with equal sender and receiver inputs proves impossibility. The minimum number of unencoded wires is a separate cost. |
 | `variants` | Replays each minimum-price plan. A complete listing adds a separate exclusion for any other optimum. A capped list can be partial. [See the comparison contract](variants.md). |
 | `guard` | Two predicates describe exactly the observations compatible with failure and with clear behavior. The claim is for one fixed selection. |
 
@@ -104,6 +105,12 @@ The [general proof](../theory/src/Lib.antt) `stream-sound` carries a simulation 
 With `make tracking-proof`, [the concrete FIFO proof](evidence/stream_fifo/antt.json) establishes these claims on a projected table. It also gives an injection of nine cases into the memory of every exact Mealy observer on the selected pins. All physical input assignments that yield the same labeled transition can share an abstract drive. The quotation alone cannot establish which RTL input vectors produced those moves, the price of another plan or a property of pin assignments beyond the quoted table. [The full replay](tracking.md) checks those other obligations separately. In particular, a changed input witness can leave the abstract AnTT term unchanged while invalidating native replay.
 
 For a **finite** window, the [rank theorem and constructive search](../theory/finite/Suffix.antt) apply on the reachable table. A matched move takes the pair rank down by at least one until zero, where equal observations require equal events and the successor rank stays zero. The function `window-alarm` searches the legal runs with the given suffix. The [pipeline proof](evidence/pipeline/antt.json) proves this function correct on full windows and excludes both smaller depths with one pair of histories. The search function is a mathematical reference. The generated SystemVerilog follows the independently checked Mealy machine. Direct finite quotation currently supports at most 32 state and drive combinations after padding, and at most 64 previous samples.
+
+## One-way channel
+
+[Channel replay](channels.md#evidence) establishes sample realization and coverage, a direct circuit claim for each received answer bit, and separate Boolean exclusions of a cheaper raw subset and a narrower code. The host binds the sender-only expressions and the received words, constructs the graph and validates the clique used for color renaming. In an impossible case, two verified realizations and a shared circuit conflict are sufficient. Their scope is marked `conflicting_pair`.
+
+`make channel-proof` checks [AnTT proofs](../theory/channel/Lib.antt) on all three published channel tables. The algebraic result excludes any smaller fixed-width alphabet on the supplied rows. The host still connects those rows to the hardware. [The integration experiment](../integration/channel/README.md) separately compares the actual hardware with the upstream RTL and a hand implementation.
 
 ## Concrete AnTT replay
 

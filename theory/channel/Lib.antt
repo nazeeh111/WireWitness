@@ -1,0 +1,119 @@
+-- One simultaneous sample. The sender only sees source, the receiver only
+-- sees the message and side. Run is precisely the quoted set of legal rows.
+from std.Bool use Bool, true, false, true≢false
+from std.Logic use inl, inr, ite, ◌⊎◌, ◌≢◌
+from std.Nat use ℕ, zero, one, two, suc, ◌≤◌, ◌<◌, ◌+◌, zero-le, suc-le-suc,
+    le_refl, le_trans, le_ind, le-add_right, le_of_suc-le-suc, lt_irrefl
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+from std.Sum use inr-injective, inr-ne-inl, inl-ne-inr
+
+abbrev pub equal : {E : Type 0} → ((a b : E) → Dec (a ≡ b)) → E → E → Bool
+equal cmp a b = ite (cmp a b) true false
+
+pub different : {E : Type 0} (cmp : (a b : E) → Dec (a ≡ b)) (a b : E) →
+    equal cmp a a ≡ true → equal cmp a b ≡ false → a ≢ b
+different cmp a b p q eq = true≢false (sym p ∙ ap (equal cmp a) eq ∙ q)
+
+abbrev pub Injective : {A B : Type 0} → (A → B) → Type 0
+Injective {A} h = (i j : A) → h i ≡ h j → i ≡ j
+
+mod _ {Run X Y E : Type 0} (source : Run → X) (side : Run → Y) (event : Run → E) where
+  abbrev pub Exact : {M : Type 0} → (X → M) → (M → Y → E) → Type 0
+  Exact f g = (r : Run) → g (f (source r)) (side r) ≡ event r
+
+  -- A separate pair of legal rows can witness each pair of sender words.
+  abbrev pub Conflict : X → X → Type 0
+  Conflict x z = (a : Run) × (b : Run) × (source a ≡ x) × (source b ≡ z) ×
+      (side a ≡ side b) × (event a ≢ event b)
+
+  pub separate : {M : Type 0} (f : X → M) (g : M → Y → E) → Exact f g →
+      (x z : X) → Conflict x z → f x ≢ f z
+  separate f g ok x z p eq = p.5
+      (sym (ok p.0) ∙ ap (λ m. g m (side p.0)) (ap f p.2 ∙ eq ∙ sym (ap f p.3)) ∙
+       ap (g (f (source p.1))) p.4 ∙ ok p.1)
+
+  pub hidden : (x : X) → Conflict x x →
+      {M : Type 0} (f : X → M) (g : M → Y → E) → Exact f g → ⊥
+  hidden x edge f g ok = separate f g ok x x edge refl
+
+  mod _ {V : Type 0} (vertex : V → X) where
+    abbrev pub Clique : Type 0
+    Clique = (i j : V) → (i ≡ j) ⊎ Conflict (vertex i) (vertex j)
+
+    pub clique-bound : Clique → {M : Type 0} (f : X → M) (g : M → Y → E) →
+        Exact f g → Injective (λ i. f (vertex i))
+    clique-bound pairs f g ok i j eq = elim (pairs i j)
+        [ inl same ↦ same
+        | inr edge ↦ absurd (separate f g ok (vertex i) (vertex j) edge eq) ]
+
+-- Slots n is the disjoint union of n singletons, indexed from zero.
+abbrev pub Slots : ℕ → Type 0
+Slots zero = ⊥
+Slots (suc n) = Unit {0} ⊎ Slots n
+
+-- Remove a used slot from a nonempty alphabet by moving the first
+-- element into its place. Every other slot keeps its index in the tail.
+mod _ {A : Type 0} where
+  abbrev drop-slot : (used x : Unit {0} ⊎ A) → x ≢ used → A
+  drop-slot (inl _) (inl _) h = absurd (h refl)
+  drop-slot (inl _) (inr x) h = x
+  drop-slot (inr a) (inl _) h = a
+  drop-slot (inr a) (inr x) h = x
+
+  drop-injective : (used x y : Unit {0} ⊎ A) (p : x ≢ used) (q : y ≢ used) →
+      drop-slot used x p ≡ drop-slot used y q → x ≡ y
+  drop-injective (inl _) (inl _) y p q e = absurd (p refl)
+  drop-injective (inl _) (inr x) (inl _) p q e = absurd (q refl)
+  drop-injective (inl _) (inr x) (inr y) p q e = ap inr e
+  drop-injective (inr a) (inl _) (inl _) p q e = refl
+  drop-injective (inr a) (inl _) (inr y) p q e = absurd (q (ap inr (sym e)))
+  drop-injective (inr a) (inr x) (inl _) p q e = absurd (p (ap inr e))
+  drop-injective (inr a) (inr x) (inr y) p q e = ap inr e
+
+mod _ {A B : Type 0} (f : Unit {0} ⊎ A → Unit {0} ⊎ B) (inj : Injective f) where
+  unused : (x : A) → f (inr x) ≢ f (inl tt)
+  unused x e = inr-ne-inl (inj (inr x) (inl tt) e)
+
+  abbrev rest : A → B
+  rest x = drop-slot (f (inl tt)) (f (inr x)) (unused x)
+
+  rest-injective : Injective rest
+  rest-injective x y e = inr-injective x y (inj (inr x) (inr y)
+      (drop-injective (f (inl tt)) (f (inr x)) (f (inr y)) (unused x) (unused y) e))
+
+pub count : (n m : ℕ) (f : Slots n → Slots m) → Injective f → n ≤ m
+count zero m f inj = zero-le
+count (suc n) zero f inj = absurd (f (inl tt))
+count (suc n) (suc m) f inj = suc-le-suc (count n m (rest f inj) (rest-injective f inj))
+
+abbrev pub capacity : ℕ → ℕ
+capacity zero = one
+capacity (suc w) = capacity w + capacity w
+
+capacity-mono : (i j : ℕ) → i ≤ j → capacity i ≤ capacity j
+capacity-mono i = le_ind (λ j. capacity i ≤ capacity j) (le_refl (capacity i))
+    (λ k h ih. le_trans ih (le-add_right (capacity k) (capacity k)))
+
+pub no-smaller : (k w : ℕ) → capacity w < k → (i : ℕ) → i < suc w →
+    (f : Slots k → Slots (capacity i)) → Injective f → ⊥
+no-smaller k w large i small f inj = lt_irrefl k
+    (le_trans (suc-le-suc (le_trans (count k (capacity i) f inj)
+        (capacity-mono i w (le_of_suc-le-suc small)))) large)
+
+abbrev as-bit : Bool → Slots two
+as-bit false = inl tt
+as-bit true = inr (inl tt)
+
+bit-injective : Injective as-bit
+bit-injective false false eq = refl
+bit-injective false true eq = absurd (inl-ne-inr eq)
+bit-injective true false eq = absurd (inr-ne-inl eq)
+bit-injective true true eq = refl
+
+pub bit-bound : (k : ℕ) → two < k → (f : Slots k → Bool) → Injective f → ⊥
+bit-bound k large f inj = lt_irrefl two (le_trans large
+    (count k two (λ i. as-bit (f i)) (λ i j e. inj i j (bit-injective (f i) (f j) e))))
+
+pub unit-bound : (k : ℕ) → one < k → (f : Slots k → Unit {0}) → Injective f → ⊥
+unit-bound k large f inj = lt_irrefl one (le_trans large
+    (count k one (λ i. inl tt) (λ i j e. inj i j refl)))

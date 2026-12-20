@@ -424,7 +424,7 @@ def guard(args):
 
 
 def parser():
-    from . import tracking, variants
+    from . import channel, tracking, variants
 
     cli = argparse.ArgumentParser(
         prog="wirewitness", description="Compile an FPGA trigger or explain why no trigger can work."
@@ -548,6 +548,7 @@ def parser():
         if name == "sweep":
             c.add_argument("--through", type=int, choices=range(65), metavar="N", default=3)
     variants.add_parser(sub)
+    channel.add_parser(sub)
     tracking.add_parser(sub)
     return cli
 

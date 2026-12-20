@@ -1,0 +1,7 @@
+read_verilog -sv -noautowire channel.sv raw.sv channel_miter.sv
+prep -top ww_channel_miter -flatten
+check -assert
+sat -verify -enable_undef -set-def-inputs -prove sender_ok 1 */w:sender_ok %ci*
+sat -verify -enable_undef -set-def-inputs -prove receiver_ok 1 */w:receiver_ok %ci*
+sat -verify -enable_undef -set-def-inputs -prove channel_ok 1 */w:channel_ok %ci*
+sat -verify -enable_undef -set-def-inputs -prove raw_ok 1 */w:raw_ok %ci*

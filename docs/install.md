@@ -31,7 +31,7 @@ The result is explicitly unchecked. The generated files include pending native q
 
 ## Check the published examples
 
-With the checker and EDA tools on your path, `make check-tour` unpacks and replays the studio downloads, including both diagnosis and adaptive policy data, and checks the FIFO memory lab. `make tracking-proof` checks the continuous observer directly on its transition table using AnTT. `make test-live` starts the HTTP server on loopback, checks origin rejection, compiles RTL and exercises both capture operations. [The router guide](readings.md) lets you replay one policy directly. [The arbiter exercise](../integration/arbiter/README.md) checks original and wrapped third-party RTL.
+With the checker and EDA tools on your path, `make check-tour` unpacks and replays the studio downloads, including both diagnosis and adaptive policy data, and checks the FIFO memory lab. `make tracking-proof` checks continuous and finite history results using AnTT. `make channel-proof` checks the shared observation bus examples. `make channels` connects those circuits to an AXI stream register and a PicoRV32 simulation. `make test-live` starts the HTTP server on loopback, checks origin rejection, compiles RTL and exercises both capture operations. [The router guide](readings.md) lets you replay one policy directly. [The arbiter exercise](../integration/arbiter/README.md) checks original and wrapped third-party RTL.
 
 ## Build from source
 

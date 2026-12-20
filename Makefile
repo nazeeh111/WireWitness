@@ -7,7 +7,7 @@ KIT = build/community
 export PYTHONDONTWRITEBYTECODE := 1
 export PYTHONPATH := $(CURDIR)/src
 
-.PHONY: help source bootstrap kernel community community-deps check-logic quote adaptive-proof tracking-proof check-tour doctor test test-all test-ui test-live test-portable stress-observer demo studio tour bench integrated scaling scope arbiter fifo wheel release
+.PHONY: help source bootstrap kernel community community-deps check-logic quote adaptive-proof tracking-proof channel-proof channels check-tour doctor test test-all test-ui test-live test-portable stress-observer demo studio tour bench integrated scaling scope arbiter fifo wheel release
 
 help:
 	@printf '%s\n' \
@@ -20,6 +20,8 @@ help:
 	  'make quote         Re-check a concrete six-question transcript in AnTT' \
 	  'make adaptive-proof Prove the router reading policy and its optimal cost in AnTT' \
 	  'make tracking-proof Check the FIFO and the shortest sufficient pipeline history' \
+	  'make channel-proof  Prove the width of three observation channels in AnTT' \
+	  'make channels       Simulate the encoder with a CPU and an AXI register' \
 	  'make test-all      Require native and EDA tools and run the Python and DOM tests' \
 	  'make stress-observer  Check continuations and all three-state pair merges' \
 	  'make test-live     Exercise a real local HTTP studio from inspection to replay evidence' \
@@ -66,6 +68,14 @@ adaptive-proof:
 tracking-proof:
 	$(PYTHON) tools/check_track.py docs/evidence/stream_fifo/bundle/track.json --out build/tracking.json
 	$(PYTHON) tools/check_track.py docs/evidence/pipeline/bundle/track.json --out build/pipeline.json
+
+channel-proof:
+	@set -e; for name in axis any requests; do \
+	  $(PYTHON) tools/check_channel.py docs/evidence/channel/$$name/bundle/channel.json --out build/channel-$$name.json; \
+	done
+
+channels:
+	$(PYTHON) integration/channel/run.py
 
 doctor:
 	$(WW) doctor

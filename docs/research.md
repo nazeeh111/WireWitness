@@ -54,6 +54,12 @@ The practical contribution is the evidence connecting these questions on the sam
 
 The [complexity of static sensor selection](https://inl.elsevierpure.com/en/publications/np-completeness-of-sensor-selection-problems-arising-in-partially/) and [dynamic sensor activation for event diagnosis](https://www.sciencedirect.com/science/article/pii/S0005109810001615) are both established topics. [Cost-sensitive decision tree optimization](https://proceedings.mlr.press/v32/cicalese14.html) also predates this work. WireWitness's [read policy](readings.md) concerns a **fixed execution**, including earlier sample times. It can be used with a trace archive that supports selective reads. It cannot retroactively instrument an unrecorded run. The circuit oracle discovers only some compatible executions. Those executions can witness a minimax lower bound even without covering the entire model. A universal miter must still justify the final policy.
 
+## Computing a shared observation
+
+Suppose a distant trigger has pins Y, and the sender has pins X. A single message must let the receiver recover a vector of simultaneous event bits on every legal pair. This is a form of incompletely specified, multi-output functional decomposition. [Wan and Perkowski (Euro-DAC 1992)](https://web.cecs.pdx.edu/~mperkows/%3DPUBLICATIONS/PER/G1992/00246238.pdf#page=3) use graph coloring for that problem. [Lin, Jiang and Lee (ICCAD 2008)](https://alcom.ee.ntu.edu.tw/assets/publications/iccad08-ad.pdf#page=5) derive shared single-bit decompositions through SAT and interpolation. [Charpenay, Le Treust and Roumy (2024)](https://pmc.ncbi.nlm.nih.gov/articles/PMC11049120/) formulate zero-error computation with side information. A fixed-width interface for one sample counts wires, whereas asymptotic compression can exploit a probability distribution.
+
+[WireWitness’s experiment](channels.md) extracts the legal relation from the observation contract. The host proposes a code, obtains a raw comparator, and supplies sampled arguments against narrower codes. A reset-reachable skid register needs a different message width than its arbitrary-entry version. A separate build takes a memory interface and [executes a program on the pinned processor](../integration/channel/README.md). The same rows drive the Rattle questions, [direct AnTT proof](evidence/channel/requests/antt.json), generated RTL and independent comparisons. The graph criterion itself is established prior work.
+
 ## Where it fits in the FPGA workflow
 
 | Engineering task | Relevant work | How to compare |
@@ -71,5 +77,5 @@ The [benchmark comparisons](../benchmarks/README.md) isolate different parts of 
 
 ## Two experiments worth running next
 
-- **Derived observations.** On a bus with a local source and distant trigger, propose small predicates of nearby wires that separate many witnessed pairs. [Simulation-guided resubstitution](https://arxiv.org/abs/2007.02579) suggests a way to filter proposals before checking them. Include the cost of local logic, compare against sending the entire bus and computing the event at the source, and measure the integrated routes. A single-bit predicate may still have expensive fan-in.
+- **Physical tradeoffs.** The [shared-channel study](channels.md) exposes a cost for computing predicates near the source. Compare routing the raw bus, sending a local code and moving the whole trigger. Constrain the locations, count local fan-in and vary the boundary between sender and receiver. A single-bit predicate may still have expensive fan-in.
 - **Reusable sequential summaries.** Compare rebuilding a two-copy circuit at each delay with carrying forward which boundary state pairs can still agree. Use the same legal traces and tap ages in both methods. Measure table growth as well as runtime and ask when carrying finite control-state pairs forward is cheaper than re-unrolling the datapath for each delay.

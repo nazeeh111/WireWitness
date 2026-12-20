@@ -1,0 +1,23 @@
+{
+  "antt": "d0c5009a2caf3a12c0257a93821281ee17e197efe77560d6b2658cbfbcccb6fe",
+  "antt-core": "7709d3742e266f46716e9cf932f2281bdfcc743c7c82d41d82c4ab55b2328a17",
+  "axioms": [],
+  "channel_sha256": "acbb168cfb3ebcd0f8779645e7e4204479829d550094baef9607a4b12b6cd66a",
+  "content": {
+    "lines": 79,
+    "sha256": "264507ff732cb7000b815aa53de2214cffc265aa405f567c64de72e97a422ed6"
+  },
+  "declarations": 41,
+  "extensions": [],
+  "kernels": [
+    "new",
+    "proved"
+  ],
+  "source": "c7cb28fa9e7e448bed6a617a383742822dd45677d2983a4f4ff5ca6a2ac1fc95",
+  "statements": {
+    "exact-channel": "be7fc12adc35c8f7bbcac438697898f206f4c87f8eb1e5d6f625492899d734e4",
+    "message-bound": "b5140266044fa27be27f2037fd1dd5517d7f93d1d6fef037b06f836d59b06d26",
+    "no-narrower": "0156b80a448e61435859407e61fb3eb3f30d4f050fa1691f5700fca13420dba0",
+    "no-unit": "f6982228532a272fd964bc159efbfa403a25010be74c0ea456c6390275213f07"
+  }
+}

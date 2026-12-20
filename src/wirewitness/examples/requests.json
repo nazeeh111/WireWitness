@@ -1,0 +1,17 @@
+{
+  "top": "requests",
+  "clock": "clk",
+  "reset": {
+    "signal": "resetn",
+    "active": 0
+  },
+  "sources": [
+    "requests.sv"
+  ],
+  "event": "mem_valid && !mem_instr && !mem_ready && high && !write",
+  "observed": [
+    "mem_valid",
+    "mem_instr",
+    "mem_ready"
+  ]
+}

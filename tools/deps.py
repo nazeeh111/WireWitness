@@ -174,6 +174,15 @@ def extract_sdk(archive, out):
         raise SystemExit(f"Incomplete dependency cache. Missing {sorted(wanted - written)}")
 
 
+def prepare_output(path):
+    """Allow empty directory scaffolding, never an existing kit or a linked path."""
+    if path.is_symlink() or (path.exists() and not path.is_dir()):
+        raise SystemExit(f"Choose a new directory for the community kit. Found {path}")
+    path.mkdir(parents=True, exist_ok=True)
+    if any(p.is_symlink() or not p.is_dir() for p in path.rglob("*")):
+        raise SystemExit(f"Community output must be empty. Inspect {path} before retrying.")
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--upstream", type=Path, default=BUILD / "rattle")
@@ -187,8 +196,8 @@ def main():
     args = p.parse_args()
     checkout(args.upstream)
     if args.accept_community_sdk:
+        prepare_output(args.output)
         files = {k: fetch(args.cache / k, PREFIX + k, h) for k, h in HASHES.items()}
-        args.output.mkdir(parents=True, exist_ok=False)
         print("Extracting tools and license notices", flush=True)
         extract_tools(files[RELEASE], args.output)
         print("Extracting cached logic and library proofs", flush=True)

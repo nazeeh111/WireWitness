@@ -1,0 +1,179 @@
+{
+  "native_replay": true,
+  "sources": {
+    "axis_register.v": "599fde2d6c2d806643bbffb7c444297e69a71871f962d4b741ec1914342e0d39",
+    "picorv32.v": "0836050971b3c6cdd28ac3b1e5719a67fb645161912bef1e472e63995ceb0622"
+  },
+  "experiments": {
+    "axis": {
+      "rows": 16,
+      "inputs": "acbb168cfb3ebcd0f8779645e7e4204479829d550094baef9607a4b12b6cd66a",
+      "channel_sv": "e0a3fc7bab4e173897f92f3cbbc6aaa5df12b36c411571f5865abddaeb5ab176",
+      "raw_sv": "afb461296c5df4c705895e920ffdbadaa672120e7f1a34678c00654f8df7f035",
+      "raw_bits": 2,
+      "clique": [
+        0,
+        6
+      ],
+      "encoded_bits": 1
+    },
+    "any": {
+      "rows": 32,
+      "inputs": "b04e21ba0080dd0fb4df749af1fc0ae2afc51a6bae2025f03e7cf838488586fd",
+      "channel_sv": "ffe2b733a500061a09e6bdd5519dc49847bcf8e42cd47f8718ed4e186e1297b5",
+      "raw_sv": "ad283a366f9d3ce1fb9b143f2c3a3ccc3511e2c74672b17c3a57e43ac29bca26",
+      "raw_bits": 3,
+      "clique": [
+        0,
+        1,
+        6,
+        7
+      ],
+      "encoded_bits": 2
+    },
+    "requests": {
+      "rows": 256,
+      "inputs": "e947466a4426fc89dcc835ad61dabd844a6838529d71e38acf725e944b874f56",
+      "channel_sv": "a265f357bb8d5098b908a562599a85c313ba8857bbc68ae9d9be0499bb0f9161",
+      "raw_sv": "0eeede1487d7333fb5044e0f11b7c7114294ac3b6bae22ba3381a8e9f8f09b81",
+      "raw_bits": 5,
+      "clique": [
+        15,
+        16,
+        17,
+        31
+      ],
+      "encoded_bits": 2,
+      "cpu_rows": 18,
+      "cpu_samples": [
+        [
+          15,
+          15,
+          4,
+          0,
+          0
+        ],
+        [
+          16,
+          15,
+          5,
+          0,
+          0
+        ],
+        [
+          21,
+          31,
+          4,
+          2,
+          3
+        ],
+        [
+          22,
+          31,
+          5,
+          0,
+          3
+        ],
+        [
+          27,
+          16,
+          4,
+          4,
+          1
+        ],
+        [
+          28,
+          16,
+          5,
+          0,
+          1
+        ],
+        [
+          33,
+          17,
+          4,
+          2,
+          2
+        ],
+        [
+          34,
+          17,
+          5,
+          1,
+          2
+        ],
+        [
+          39,
+          18,
+          4,
+          2,
+          2
+        ],
+        [
+          40,
+          18,
+          5,
+          1,
+          2
+        ],
+        [
+          45,
+          20,
+          4,
+          2,
+          2
+        ],
+        [
+          46,
+          20,
+          5,
+          1,
+          2
+        ],
+        [
+          51,
+          24,
+          4,
+          2,
+          2
+        ],
+        [
+          52,
+          24,
+          5,
+          1,
+          2
+        ],
+        [
+          57,
+          16,
+          4,
+          4,
+          1
+        ],
+        [
+          58,
+          16,
+          5,
+          0,
+          1
+        ],
+        [
+          63,
+          31,
+          4,
+          2,
+          3
+        ],
+        [
+          64,
+          31,
+          5,
+          0,
+          3
+        ]
+      ],
+      "wrong_region_rejected": true
+    }
+  }
+}

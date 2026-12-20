@@ -82,7 +82,10 @@ def files(root=ROOT, notices=None):
     checked_build(result, header, build)
     for step in build["steps"]:
         step.pop("seconds", None)
-    notices = notices or root / "build/community/notices"
+    if notices is None:
+        notices = root / "build/community/notices"
+        if not (notices / "rattle/LICENSE").exists():
+            notices = root / "build/replay/notices"
     if not (notices / "rattle" / "LICENSE").is_file():
         raise SystemExit("Missing upstream redistribution notices")
     for path in sorted(notices.rglob("*")):

@@ -2,6 +2,12 @@
 
 This is an index of decisions that affect interpretation of evidence. For commands, start at [installation](install.md) and [replay](verification.md). Each receipt describes one run. Build locally to check it again.
 
+## 2026-12-20 · Derived observations
+
+The [channel compiler](channels.md) treats sender inputs, receiver inputs and events as simultaneous ordered words. Minimize crossing bits, then report a separate exact baseline that can send only raw inputs. The number of codewords describes the implementation. A clique bound can establish a bit optimum without identifying a minimum-color encoding. The host and Rattle can also exclude a narrower coloring on a graph where the clique is too small. The current direct AnTT lower bound needs a large enough clique.
+
+The [integration](../integration/channel/results.json) uses two entry conditions for a pinned skid register and one two-state CPU interface. The latter includes a trace from the original PicoRV32. Its lower bounds already hold on those eighteen data samples. The universal upper bound concerns the declared interface. A changed region input was rejected in simulation.
+
 ## 2026-12-20 · Joint detector and price evidence
 
 The [joint Rattle question](frame.md#single-model-optimum) gives the detector its own wire indices. Direct checking now verifies the selected price, the exact implementation on every legal input and a lower bound against all deterministic classifiers on the same offered words. A separate cut-based check remains as a translation cross-check. Cost zero is supported. The theorem concerns the quoted network, with a trusted link to the supplied HDL. The host records the proof path and never retries a rejected verdict with weaker obligations.

@@ -58,6 +58,7 @@ Open `result/report.html` or run `./ww studio lab/project.json` for a local comp
 
 | Engineering question | WireWitness workflow |
 | --- | --- |
+| Can several events share a narrow debug bus? | [`ww encode`](docs/channels.md) synthesizes an encoder and receiver, then rules out narrower stateless codes |
 | Which nets survived elaboration? | `./ww inspect lab/project.json` |
 | Does this trace prove the write was lost? | [Read the actual capture](integration/wbscope/README.md) with `ww diagnose` |
 | What if I can’t route another probe? | Compare delays with `ww sweep` or generate a [partial observer](docs/guards.md) with `ww guard` |
@@ -70,6 +71,12 @@ Open `result/report.html` or run `./ww studio lab/project.json` for a local comp
 | Can I inspect a concrete theorem? | [Quote a native transcript into AnTT](docs/verification.md#concrete-antt-replay) |
 
 A partial observer has four outputs. It can start a capture on **any possible failure**, stop on **certainty**, flag **ambiguity**, or report that the readings contradict the model. Each accepted class comes with a circuit that reconstructs a matching hidden execution.
+
+## Three events over two wires
+
+[Watch a PicoRV32 memory transfer](integration/channel/README.md). The sender sees an address bit and four write strobes. A trigger across the chip sees valid, instruction and ready. It needs to distinguish stalled loads, stalled stores and accepted partial writes in the high address region.
+
+Every subset of four raw wires loses information. A [two-bit code](docs/evidence/channel/requests/bundle/channel.sv) works for all 256 combinations at the interface. A hand-packed implementation attains the same width. The generated sender and receiver used nine LUT4s across separate synthesis runs, compared with seven at the raw receiver. This experiment trades logic for a narrower bus. [Compile it and inspect the four messages](docs/channels.md).
 
 ## What makes the result checkable
 
@@ -94,4 +101,4 @@ The checker, studio and CLI all run locally. [How it works](docs/architecture.md
 
 [Install](docs/install.md) · [Project format](docs/projects.md) · [Engineering record](docs/decisions.md) · [Contribute](CONTRIBUTING.md) · [Security](SECURITY.md) · [Apache-2.0](LICENSE) · [Third-party notices](NOTICE)
 
-Use `make test-all` for native, EDA and browser-logic tests. `make check-tour` replays every gallery download. `make quote`, `make adaptive-proof` and `make tracking-proof` recheck the concrete examples in AnTT. `make bench` reproduces the RTL suite. [Small reproductions](CONTRIBUTING.md) of slow proofs, missed optimizations and unsupported cells are especially useful.
+Use `make test-all` for native, EDA and browser-logic tests. `make check-tour` replays every gallery download. `make quote`, `make adaptive-proof`, `make tracking-proof` and `make channel-proof` recheck the concrete examples in AnTT. `make bench` reproduces the RTL suite. [Small reproductions](CONTRIBUTING.md) of slow proofs, missed optimizations and unsupported cells are especially useful.
