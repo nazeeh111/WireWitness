@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="@policy@">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Compare FPGA probe prices at every reporting delay. See the two reset histories behind each price and replay the evidence locally.">
+<title>WireWitness · The price of a clock</title>
+<style>@css@</style>
+</head>
+<body>
+<a class="skip" href="#deadline">Skip to delay control</a>
+<header>
+  <div class="page bar">
+    <div class="brand"><svg viewBox="0 0 56 36" width="40" height="28" fill="none" stroke-linejoin="round" stroke-width="4" aria-hidden="true">
+      <path d="M2 3H10V32H22V3H34V32H46V3H54" stroke="currentColor"/>
+      <path d="M2 14H10V32H22V14H34V21H46V14H54" stroke="var(--mint)"/>
+    </svg>WireWitness</div>
+    <select id="cases" aria-label="Design"></select>
+    <a href="#evidence">Evidence</a>
+    <a class="guide" href="https://github.com/nazeeh111/WireWitness/blob/main/docs/horizon.md" rel="noreferrer">Guide ↗</a>
+  </div>
+</header>
+<main class="page">
+  <div class="intro">
+    <h1>What does waiting save?</h1>
+    <div class="event">Event <code id="event"></code></div>
+  </div>
+  <p id="assume" hidden></p>
+  <div class="workbench">
+    <section class="plan" aria-labelledby="priceHeading">
+      <div class="price-head">
+        <h2 id="priceHeading">Minimum probe cost</h2>
+        <span id="badge"></span>
+      </div>
+      <div class="price" aria-live="polite"><output id="price"></output><span id="purchase"></span></div>
+      <div id="chart" aria-hidden="true"></div>
+      <div class="controls">
+        <button id="less" type="button" aria-label="One clock earlier">−</button>
+        <label for="deadline" class="deadline">Report <strong id="wait"></strong></label>
+        <button id="more" type="button" aria-label="One clock later">+</button>
+      </div>
+      <input type="range" id="deadline" aria-label="Allowed delay in clocks" min="0" step="1" value="0">
+      <p id="consequence"></p>
+      <p id="budget"></p>
+    </section>
+    <section class="scope" aria-labelledby="scopeHeading">
+      <div class="scope-head">
+        <h2 id="scopeHeading">Two legal histories</h2>
+        <select id="pairs" aria-label="History pair"></select>
+      </div>
+      <div id="compare">
+        <div class="legend">
+          <span class="a">A · failure</span>
+          <span class="b">B · clear</span>
+          <span id="target"></span>
+        </div>
+        <div class="waves" id="waves" role="group" aria-label="Aligned pre-edge bit values"></div>
+        <div class="scroll">
+          <button id="prev" type="button" aria-label="Earlier samples">←</button>
+          <span id="extent"></span>
+          <button id="next" type="button" aria-label="Later samples">→</button>
+        </div>
+        <p id="explain" aria-live="polite"></p>
+        <p id="witnessNote"></p>
+      </div>
+      <p id="noPair" hidden>The original observations already suffice at the first sample. No lower-bound witness is needed.</p>
+    </section>
+  </div>
+  <section class="choices" aria-labelledby="deadlines">
+    <div><h2 id="deadlines">Every deadline</h2><p>Choose a row to inspect the earliest decision at that price.</p></div>
+    <div id="bands"></div>
+    <p class="note" id="bounds"></p>
+  </section>
+  <section id="evidence">
+    <h2>Replay the evidence</h2>
+    <div class="evidence-body">
+      <div>
+        <p id="coverage"></p>
+        <p id="hardware"></p>
+        <p class="note" id="sampling"></p>
+        <p class="note">Each price covers a fixed set of live taps. Logic, state storage and routing have separate costs.</p>
+      </div>
+      <div>
+        <div id="downloads"></div>
+        <p class="note" id="bundle"></p>
+        <pre><code>wirewitness horizon project.json --replay evidence</code></pre>
+      </div>
+    </div>
+    <details><summary>Proof scope and file hashes</summary>
+      <p>Native Rattle checks the regenerated transition obligations, delay claims and price evidence. The RTL import, projection and translation to those questions are trusted. A browser displays the saved result. It does not run the checker.</p>
+      <p id="hashes"></p>
+      <a href="https://github.com/nazeeh111/WireWitness/blob/main/docs/verification.md" rel="noreferrer">What the checkers establish ↗</a>
+    </details>
+  </section>
+</main>
+<footer class="page">WireWitness · Delay from reset <a href="https://github.com/nazeeh111/WireWitness" rel="noreferrer">Project on GitHub ↗</a></footer>
+<noscript>Enable JavaScript to view this report or open report.json in the evidence bundle.</noscript>
+<!-- @licenses@ -->
+<script type="application/json" id="experiment">@payload@</script>
+<script>@app@</script>
+</body>
+</html>

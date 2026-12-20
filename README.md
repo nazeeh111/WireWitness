@@ -7,7 +7,7 @@
 
 **Find the least expensive probes that can tell two executions apart.** WireWitness takes your RTL, a Boolean event and a priced menu of signals. It compiles a synthesizable SystemVerilog monitor or shows two legal executions with identical observations and opposite answers. After capture, it can tell you exactly when the waveform settled the question.
 
-[**Try the waveform**](https://nazeeh111.github.io/WireWitness/scan.html) · [**Get the Linux compiler**](docs/install.md#linux-download-with-native-checker) · [Bring your RTL](docs/projects.md) · [Check the proofs](docs/verification.md) · [Read the measurements](benchmarks/README.md)
+[**Explore delay and price**](https://nazeeh111.github.io/WireWitness/horizon.html) · [**Try the waveform**](https://nazeeh111.github.io/WireWitness/scan.html) · [**Get the Linux compiler**](docs/install.md#linux-download-with-native-checker) · [Bring your RTL](docs/projects.md) · [Check the proofs](docs/verification.md) · [Read the measurements](benchmarks/README.md)
 
 [![An AXI stream loses input valid at sample 2. Output valid at 6 reveals that the skid buffer accepted a second beat.](docs/media/scan.svg)](https://nazeeh111.github.io/WireWitness/scan.html)
 
@@ -65,6 +65,19 @@ Those prices come from the [mailbox project](src/wirewitness/examples/mailbox.js
 3. In **Capture**, switch from same-cycle to one-cycle detection. Both views use the same WBScope recording. See which two readings force the answer.
 4. Open **RTL** for the pin map or **Proof** for the actual obligations. **Project** lets you edit the inputs and save a portable `.wwproj`.
 5. [Investigate a lost reply](https://nazeeh111.github.io/WireWitness/demo.html#router/capture). Reading both route bits tells you which of four occupancy flags matters. The worst case drops from six fixed reads to three adaptive reads. [Replay the policy and its AnTT proof](docs/readings.md).
+
+## Find the price of every deadline
+
+[Move the deadline](https://nazeeh111.github.io/WireWitness/horizon.html) from zero to four clocks. An offer is rejected in one execution and succeeds in another. The price of observing that event falls from **8 → 5 → 2 → 0**. One pair of histories explains all three positive prices. At four clocks, two consecutive status readings suffice.
+
+```sh
+./ww init dispatch --example dispatch
+./ww horizon dispatch/project.json -o prices
+./ww horizon dispatch/project.json --from-horizon prices --implement 4 --compact --synth -o delayed
+./ww horizon dispatch/project.json --replay delayed
+```
+
+[Horizon](docs/horizon.md) prices a continuous monitor from reset, including the first decision and idle edges. It covers every finite delay. A repeatable pair can show why waiting will never help. The [benchmark](benchmarks/horizon/README.md) includes an AXI stream, an OpenTitan filter, a FIFO and a circuit that changes its answer after 276 clocks.
 
 ## Three events over two wires
 

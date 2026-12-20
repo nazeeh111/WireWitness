@@ -39,6 +39,8 @@ In every row the opposite value rules out insertion. Each conclusion accounts fo
   --from-track build/control -o build/capture
 ```
 
+`--from-horizon DIR` can reuse the controller in a [delay frontier](horizon.md). This does not silently add purchased probes to a recording. Map the readings you actually captured with `--probe`.
+
 `--from-track` reuses the transition relation and its proof trees. The checker revisits the plant claims. The previously chosen monitor and its cost play no role. Omit the flag to construct the table during the scan.
 
 **Entry matters.** `--anchor reset` needs a measured reset asserted on the last skipped rising edge. The first retained sample follows it immediately. With the default `--anchor reachable` the trace can start in any control state reachable after reset. This admits histories of different ages. Use this mode when the scope began recording midway through a run. Both modes require inactive reset on retained edges. For asynchronous reset, pulses during the recording also invalidate the interval. `--skip` cannot erase an earlier measured partial reset. If the line asserted or became unknown in the skipped prefix, a subsequent skipped rising edge must already see it asserted. An ordinary clock cannot in general restore reachability. If the reset line is omitted in reachable mode, inactive reset is an assumption. Split a recording containing multiple resets.

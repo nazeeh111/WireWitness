@@ -272,15 +272,22 @@ class Horizon:
             **proof.artifacts(self.problems, self.trees),
         }
 
+    def render(self, files):
+        from .horizon_viewer import case, render
+
+        return render([case(files)])
+
     def save(self, path):
         require(self.trees, "Horizon requires native verification")
-        write_files(path, self.project.binding, self.files())
+        files = self.files()
+        files["report.html"] = self.render(files)
+        write_files(path, self.project.binding, files)
 
     @classmethod
     def replay(cls, project, path, *, timeout=240, eda=True):
         data = read_files(path, project.binding)
         out = cls(project, read_record(data, "horizon.json"), timeout=timeout)
-        verify_artifacts(out, data, timeout, measurements=True)
+        verify_artifacts(out, data, timeout, measurements=True, viewer=True)
         if eda:
             out.validate(timeout)
         return out

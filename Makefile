@@ -1,14 +1,14 @@
 PYTHON ?= python3
 BAZEL ?= bazel
 JOBS ?= 1
-UI_TESTS = tests/studio.test.mjs tests/track.test.mjs tests/channel.test.mjs tests/scan.test.mjs
+UI_TESTS = tests/studio.test.mjs tests/track.test.mjs tests/channel.test.mjs tests/scan.test.mjs tests/horizon.test.mjs
 WW = $(PYTHON) -B ./ww
 RATTLE = build/rattle/rattle
 KIT = build/community
 export PYTHONDONTWRITEBYTECODE := 1
 export PYTHONPATH := $(CURDIR)/src
 
-.PHONY: help tape-proof recurrence filters filter-proof restart-proof scan-study scan-proof scan-check source bootstrap kernel community community-deps check-logic quote adaptive-proof tracking-proof channel-proof axis-proof cell-proof channels peripherals channel-map lut-proof check-tour doctor test test-all test-ui test-live test-portable stress-observer demo studio tour bench integrated scaling scope arbiter fifo wheel release
+.PHONY: help horizon-study horizon-proof tape-proof recurrence filters filter-proof restart-proof scan-study scan-proof scan-check source bootstrap kernel community community-deps check-logic quote adaptive-proof tracking-proof channel-proof axis-proof cell-proof channels peripherals channel-map lut-proof check-tour doctor test test-all test-ui test-live test-portable stress-observer demo studio tour bench integrated scaling scope arbiter fifo wheel release
 
 help:
 	@printf '%s\n' \
@@ -33,6 +33,8 @@ help:
 	  'make test-live     Exercise a real local HTTP studio from inspection to replay evidence' \
 	  'make tour          Rebuild all six recorded experiments for the offline studio' \
 	  'make scan-proof    Recheck four whole AXI timelines and reading advice with both AnTT kernels' \
+	  'make horizon-study Compare delay frontiers, AXI implementations and the 24-state chain' \
+	  'make horizon-proof Replay four downloads, then prove the AXI price curve and reading' \
 	  'make tape-proof    Prove the 380-gate arithmetic update from its actual replay tree in AnTT' \
 	  'make recurrence    Compare tables with recovered arithmetic through iCE40 mapping and routing' \
 	  'make filters       Compare both OpenTitan filters and two monitor reset styles' \
@@ -154,6 +156,19 @@ check-tour:
 	$(PYTHON) tools/check_scan.py
 	$(PYTHON) tools/channel_lab.py --replay
 	$(WW) track src/wirewitness/examples/pipeline.json --replay docs/evidence/pipeline/bundle --timeout 420
+
+HORIZON_ROOT ?= build/horizon
+HORIZON_PROOF ?= build/horizon-proof
+horizon-study:
+	$(PYTHON) benchmarks/horizon/compare.py --root . --out "$(HORIZON_ROOT)"
+	$(PYTHON) benchmarks/horizon/run.py "$(HORIZON_ROOT)"
+	$(PYTHON) tests/check_delayed_axis.py --keep "$(HORIZON_ROOT)/axis-delay"
+	$(PYTHON) benchmarks/horizon/chain/check.py --ww ./ww --out "$(HORIZON_ROOT)/chain24"
+
+horizon-proof:
+	$(PYTHON) tools/check_horizon.py --extract "$(HORIZON_PROOF)"
+	$(PYTHON) tools/check_horizon_quote.py "$(HORIZON_PROOF)/skid" --out "$(HORIZON_PROOF)/axi.json"
+	$(PYTHON) tests/check_horizon_rejections.py "$(HORIZON_PROOF)/skid"
 
 tape-proof:
 	$(PYTHON) tools/check_tape.py docs/evidence/recurrence/closed.ww 75 --out build/tape.json

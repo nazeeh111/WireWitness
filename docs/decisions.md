@@ -2,6 +2,12 @@
 
 This is an index of decisions that affect interpretation of evidence. For commands, start at [installation](install.md) and [replay](verification.md). Each receipt describes one run. Build locally to check it again.
 
+## 2026-12-20 · Give every deadline two endpoints
+
+[The initial comparison](../benchmarks/horizon/README.md) showed that one marked pair can justify three different prices. Record the first differing clock for each group. Check a positive plan at the earliest delay in its interval and a lower bound at the last one. Omit deadlines after all legal executions end. The bounds are prices for a fixed menu, independent of its realization.
+
+Keep the default delayed observer's validity check on every observed prefix. Offer the [compact direct window](horizon.md) explicitly because its valid bit only measures startup. In both cases hold clear across a rising edge. Reuse the same reset table in design and capture analysis. Check the reused proofs again.
+
 ## 2026-12-20 · Keep the original implementation as a control
 
 [The arithmetic implementation](../integration/recurrence/README.md) reduces logic on the three FIFO depths, while the original case table remains smaller on the four-slot scheduler. Preserve table generation as the default. Reorder the simulation relation with the observer, then require a separate universal miter over the full binary code space. Mapped SAT and ABC compare the technology-specific implementation independently.

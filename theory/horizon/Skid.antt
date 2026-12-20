@@ -1,0 +1,438 @@
+-- Delayed observability of the four-state AXI register table.
+-- Bus tuple order is m_axis_tready, m_axis_tvalid, s_axis_tready,
+-- s_axis_tvalid. Both m_axis pins are free. The two purchases add
+-- s_axis_tready or s_axis_tvalid or both, sampled before each edge.
+from std.Bool use Bool, true, false, not, beq, ◌&&◌, ◌||◌, and-eq-true_iff, false≢true, true≢false
+from std.Logic use ◌↔◌, ◌⊎◌, inl, inr
+from std.Nat use ℕ, zero, suc, ◌≤◌, ◌+◌, zero-le, suc-le-suc, le_refl, le_trans, le-add_right, not-suc-le-zero, suc-ne-zero, suc_inj
+from std.Path use ◌≡◌, refl, sym, subst, ap, ◌∙◌
+from horizon.History use Seq, [], ◌∷◌, Row, Mask, Listed, ExactEq, Seen, reaches, Target, join, Before, size
+from horizon use projection-meet, check, checked-observer, ExactAfter, Detectable, observer
+from horizon use refinement, relabel, Conflict, finite-pair, no-finite-delay
+
+bool-eq : ExactEq beq
+bool-eq true true = (λ h. refl, λ h. refl)
+bool-eq false false = (λ h. refl, λ h. refl)
+bool-eq true false = (λ h. absurd (false≢true h), λ h. absurd (true≢false h))
+bool-eq false true = (λ h. absurd (false≢true h), λ h. absurd (false≢true h))
+
+-- @axis
+
+abbrev bus-eq : Bus → Bus → Bool
+bus-eq x y =
+    state-eq (x.0, x.1) (y.0, y.1) && state-eq (x.2, x.3) (y.2, y.3)
+
+bus-correct : ExactEq bus-eq
+bus-correct x y =
+    let a = state-correct (x.0, x.1) (y.0, y.1) in
+    let b = state-correct (x.2, x.3) (y.2, y.3) in
+    let both = and-eq-true_iff
+        (state-eq (x.0, x.1) (y.0, y.1)) (state-eq (x.2, x.3) (y.2, y.3)) in
+    (λ eq. let p = both.0 eq in
+        λ i. ((a.0 p.0 i).0, (a.0 p.0 i).1, (b.0 p.1 i).0, (b.0 p.1 i).1),
+     λ eq. both.1 (a.1 (λ i. ((eq i).0, (eq i).1)), b.1 (λ i. ((eq i).2, (eq i).3))))
+
+pub data Purchase : Type 0 where
+    free-only buy-ready buy-valid buy-both : Purchase
+
+pub data Band : Type 0 where
+    instant delayed : Band
+
+abbrev union : Bus → Bus → Bus
+union x y = (x.0 || y.0, x.1 || y.1, x.2 || y.2, x.3 || y.3)
+
+-- Additive prices for the two optional observations.
+abbrev pub price : ℕ → ℕ → Purchase → ℕ
+price r v free-only = zero
+price r v buy-ready = r
+price r v buy-valid = v
+price r v buy-both = v + r
+
+-- @tables
+
+-- The projection keeps wire positions. Every unmeasured bit is zero.
+abbrev pub mask : Purchase → Bus
+mask free-only = observed
+mask buy-ready = union observed ready-bit
+mask buy-valid = union observed valid-bit
+mask buy-both = union (union observed ready-bit) valid-bit
+
+abbrev pub view : Purchase → Bus → Bus
+view p x =
+    let m = mask p in
+    (m.0 && x.0, m.1 && x.1, m.2 && x.2, m.3 && x.3)
+
+abbrev pub fits : Purchase → Bus → Bus → Bool
+fits p w x = bus-eq w (view p x)
+
+abbrev paired : Purchase → Bus → Bus → Bool
+paired p x y = bus-eq (view p x) (view p y)
+
+abbrev pub Works : Purchase → ℕ → Type 0
+Works p d = Detectable axi (fits p) start-axi d
+
+abbrev all-controls : (Control → Bool) → Bool
+all-controls f = f (false, false) && f (true, false) && f (false, true) && f (true, true)
+
+-- Even though the general theorem automatically adds the reset pairs
+-- and ignores large ranks, check the actual serialized label discipline.
+pub rank-domain : (b : Band) → all-controls (λ s. all-controls (λ t.
+    (not (start-axi s && start-axi t) || prefix b s t) &&
+    reaches (rank b s t) (starts b) &&
+    (prefix b s t || reaches (rank b s t) zero))) ≡ true
+rank-domain instant = refl
+rank-domain delayed = refl
+
+-- Check all ordered pairs of the quoted rows. The general theorem
+-- needs only the failure/clear orientation. Also replay the converse.
+pub rank-accepted : (b : Band) →
+    (check start-axi (paired (chosen b)) (starts b) (prefix b) (rank b) axi ≡ true) ×
+    (check start-axi (paired (chosen b)) (starts b)
+        (λ s t. prefix b t s) (λ s t. rank b t s) axi ≡ true)
+rank-accepted instant = (refl, refl)
+rank-accepted delayed = (refl, refl)
+
+pub exact-observer : (b : Band) (d : ℕ) → starts b ≤ d →
+    ExactAfter axi (fits (chosen b)) start-axi d
+        (observer axi (fits (chosen b)) start-axi state-eq d)
+exact-observer b =
+    checked-observer start-axi (paired (chosen b)) (starts b) (prefix b) (rank b)
+        axi (fits (chosen b)) (projection-meet (view (chosen b)) bus-eq bus-correct)
+        state-eq state-correct (rank-accepted b).0
+
+feasible : (b : Band) (d : ℕ) → starts b ≤ d → Works (chosen b) d
+feasible b d h =
+    (observer axi (fits (chosen b)) start-axi state-eq d, exact-observer b d h)
+
+-- Saved row numbers are evidence too. Exact zero-based agreement
+-- with a quoted row entails membership, even with duplicate moves.
+abbrev AtRow : Seq (Row Control Bus) → ℕ → Row Control Bus → Type 0
+AtRow [] i a = ⊥
+AtRow (h ∷ t) zero a = a ≡ h
+AtRow (h ∷ t) (suc i) a = AtRow t i a
+
+abbrev pub Citation : Type 0
+Citation = (a : Row Control Bus) × (i : ℕ) × AtRow axi i a
+
+at-listed : (xs : Seq (Row Control Bus)) (i : ℕ) (a : Row Control Bus) → AtRow xs i a → Listed a xs
+at-listed [] i a h = absurd h
+at-listed (x ∷ xs) zero a h = inl h
+at-listed (x ∷ xs) (suc i) a h = inr (at-listed xs i a h)
+
+-- @witness
+
+-- In the one saved pair, the first two moves coincide. Move 2 is
+-- the conflicting sample and the pair at move 3 is a self-loop.
+recorded : (p : Purchase) (w : Bus) (x : Citation) →
+    w ≡ view p x.0.1 → Seen axi (fits p) w x.0
+recorded p w x eq = (at-listed axi x.1 x.0 x.2, (bus-correct w (view p x.0.1)).1 eq)
+
+abbrev pub Agree : Purchase → Type 0
+Agree p = view p bad-2.0.1 ≡ view p ok-2.0.1
+
+pub conflict : (p : Purchase) → Agree p →
+    Conflict axi (fits p) start-axi bad-2.0.3 ok-2.0.3
+conflict p hit =
+    let u = view p bad-0.0.1 in
+    let v = view p bad-1.0.1 in
+    let w = view p bad-2.0.1 in
+    (w, bad-2.0, ok-2.0, recorded p w bad-2 refl, recorded p w ok-2 hit, refl, refl,
+     (v ∷ u ∷ [],
+      (bad-1.0, recorded p v bad-1 refl, refl, (bad-0.0, recorded p u bad-0 refl, refl, refl)),
+      (ok-1.0, recorded p v ok-1 refl, refl, (ok-0.0, recorded p u ok-0 refl, refl, refl))),
+     refl, refl)
+
+pub ready-needs-clock : Works buy-ready zero → ⊥
+ready-needs-clock =
+    finite-pair axi (fits buy-ready) start-axi bad-2.0.3 ok-2.0.3 (conflict buy-ready refl)
+        [] bad-2.0.3 ok-2.0.3 (refl, refl) zero zero-le
+
+pub forever : (p : Purchase) → Agree p → view p bad-3.0.1 ≡ view p ok-3.0.1 →
+    (d : ℕ) → Works p d → ⊥
+forever p mark loop =
+    let w = view p bad-3.0.1 in
+    no-finite-delay axi (fits p) start-axi bad-2.0.3 ok-2.0.3 (conflict p mark)
+        [] bad-2.0.3 ok-2.0.3 (refl, refl) w []
+        (bad-3.0, ok-3.0, recorded p w bad-3 refl, recorded p w ok-3 loop, refl, refl, (refl, refl))
+
+pub free-never : (d : ℕ) → Works free-only d → ⊥
+free-never = forever free-only refl refl
+
+pub ready-iff : (d : ℕ) → Works buy-ready d ↔ (suc zero ≤ d)
+ready-iff zero = (λ h. absurd (ready-needs-clock h), λ le. absurd (not-suc-le-zero le))
+ready-iff (suc d) = (λ h. suc-le-suc zero-le, feasible delayed (suc d))
+
+-- Compute the first distinguishing clock and the two exact answers.
+pub first-differences :
+    (bad-0.0.1 ≡ ok-0.0.1) × (bad-1.0.1 ≡ ok-1.0.1) ×
+    (paired buy-valid bad-2.0.1 ok-2.0.1 ≡ false) × Agree buy-ready ×
+    (paired buy-ready bad-3.0.1 ok-3.0.1 ≡ false)
+first-differences = (refl, refl, refl, refl, refl)
+
+abbrev pub replay : Citation → Citation → Citation → Citation → Bool
+replay u v x y =
+    let read = view buy-ready in
+    observer axi (fits buy-ready) start-axi state-eq (suc zero)
+        (read u.0.1 ∷ read v.0.1 ∷ read x.0.1 ∷ read y.0.1 ∷ [])
+
+pub separates-next :
+    (replay bad-0 bad-1 bad-2 bad-3 ≡ true) × (replay ok-0 ok-1 ok-2 ok-3 ≡ false)
+separates-next = (refl, refl)
+
+-- Repricing does not require a new search. This equivalence quantifies
+-- over every decoder, all four subsets, both prices and all deadlines.
+abbrev pub Affordable : ℕ → ℕ → ℕ → ℕ → Type 0
+Affordable r v d b = (p : Purchase) × Works p d × (price r v p ≤ b)
+
+abbrev pub Options : ℕ → ℕ → ℕ → ℕ → Type 0
+Options r v d b = (v ≤ b) ⊎ ((suc zero ≤ d) × (r ≤ b))
+
+pub budget-iff : (r v d b : ℕ) → Affordable r v d b ↔ Options r v d b
+budget-iff r v d b = (λ h. necessary h.0 h.1 h.2, sufficient)
+  where
+    necessary : (p : Purchase) → Works p d → price r v p ≤ b → Options r v d b
+    necessary free-only f cheap = absurd (free-never d f)
+    necessary buy-ready f cheap = inr ((ready-iff d).0 f, cheap)
+    necessary buy-valid f cheap = inl cheap
+    necessary buy-both f cheap = inl (le_trans (le-add_right v r) cheap)
+
+    sufficient : Options r v d b → Affordable r v d b
+    sufficient (inl h) = (buy-valid, feasible instant d zero-le, h)
+    sufficient (inr h) = (buy-ready, (ready-iff d).1 h.0, h.1)
+
+abbrev pub band : ℕ → Band
+band zero = instant
+band (suc d) = delayed
+
+abbrev pub cost : Purchase → ℕ
+cost = price ready-cost valid-cost
+
+cheapest : (d b : ℕ) → Options ready-cost valid-cost d b → billed (band d) ≤ b
+cheapest zero b (inl h) = h
+cheapest zero b (inr h) = absurd (not-suc-le-zero h.0)
+cheapest (suc d) b (inl h) = le_trans (suc-le-suc (suc-le-suc zero-le)) h
+cheapest (suc d) b (inr h) = h.1
+
+starts-in-time : (d : ℕ) → starts (band d) ≤ d
+starts-in-time zero = zero-le
+starts-in-time (suc d) = suc-le-suc zero-le
+
+priced : (b : Band) → (cost (chosen b) ≡ billed b) × (billed b ≡ charged b)
+priced instant = (refl, refl)
+priced delayed = (refl, refl)
+
+pub skid-optimum : (d : ℕ) →
+    Works (chosen (band d)) d × (cost (chosen (band d)) ≡ billed (band d)) ×
+    (billed (band d) ≡ charged (band d)) ×
+    ((p : Purchase) → Works p d → billed (band d) ≤ cost p)
+skid-optimum d =
+    (feasible (band d) d (starts-in-time d), (priced (band d)).0, (priced (band d)).1,
+     λ p f. cheapest d (cost p) ((budget-iff ready-cost valid-cost d (cost p)).0
+        (p, f, le_refl (cost p))))
+
+-- The concrete numbers and wire positions belong to the claim.
+pub skid-prices :
+    (chosen instant ≡ buy-valid) × (starts instant ≡ zero) ×
+    (mask (chosen instant) ≡ (true, true, false, true)) ×
+    (billed instant ≡ suc (suc (suc (suc zero)))) ×
+    (chosen delayed ≡ buy-ready) × (starts delayed ≡ suc zero) ×
+    (mask (chosen delayed) ≡ (true, true, true, false)) ×
+    (billed delayed ≡ suc (suc zero))
+skid-prices = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+-- A recorded mask may change at every sample. Extra measured pins never
+-- hurt. Every selected pin must be known, including in the older prefix.
+abbrev covers : Bus → Bus → Bool
+covers m k = (not m.0 || k.0) && (not m.1 || k.1) && (not m.2 || k.2) && (not m.3 || k.3)
+
+abbrev pub capture : Purchase → Sample → Bus → Bool
+capture p o x = covers (mask p) o.0 && masked o x
+
+abbrev reading : Purchase → Sample → Bus
+reading p o = view p o.1
+
+parts : (a b c d : Bool) → (a && b && c && d) ≡ true →
+    (a ≡ true) × (b ≡ true) × (c ≡ true) × (d ≡ true)
+parts a b c d h =
+    let u = (and-eq-true_iff (a && b && c) d).0 h in
+    let v = (and-eq-true_iff (a && b) c).0 u.0 in
+    let w = (and-eq-true_iff a b).0 v.0 in
+    (w.0, w.1, v.1, u.1)
+
+kept-bit : (m k w x : Bool) → (not m || k) ≡ true → agrees-bit k w x ≡ true →
+    (m && w) ≡ (m && x)
+kept-bit false k w x keep hit = refl
+kept-bit true false w x keep hit = absurd (false≢true keep)
+kept-bit true true w x keep hit = (bool-eq w x).0 hit
+
+keeps : (p : Purchase) (o : Sample) (x : Bus) →
+    capture p o x ≡ true → fits p (reading p o) x ≡ true
+keeps p o x h =
+    let m = mask p in let k = o.0 in let w = o.1 in
+    let yes = (and-eq-true_iff (covers m k) (masked o x)).0 h in
+    let a = parts (not m.0 || k.0) (not m.1 || k.1) (not m.2 || k.2) (not m.3 || k.3) yes.0 in
+    let b = parts (agrees-bit k.0 w.0 x.0) (agrees-bit k.1 w.1 x.1)
+                  (agrees-bit k.2 w.2 x.2) (agrees-bit k.3 w.3 x.3) yes.1 in
+    (bus-correct (reading p o) (view p x)).1 (λ i.
+        (kept-bit m.0 k.0 w.0 x.0 a.0 b.0 i, kept-bit m.1 k.1 w.1 x.1 a.1 b.1 i,
+         kept-bit m.2 k.2 w.2 x.2 a.2 b.2 i, kept-bit m.3 k.3 w.3 x.3 a.3 b.3 i))
+
+pub covered-captures : (b : Band) (d : ℕ) → starts b ≤ d →
+    Detectable axi (capture (chosen b)) start-axi d
+covered-captures b d h =
+    let p = chosen b in
+    refinement (reading p) axi start-axi (capture p) (fits p) (keeps p) d (feasible b d h)
+
+-- @capture
+
+-- The first four words are shared by the refill, empty and unresolved
+-- captures. Recover exactly one missing bit at sample 3, s_axis_tready.
+abbrev filled : Bool → Sample
+filled r = ((sample-3.0.0, sample-3.0.1, true, sample-3.0.3),
+            (sample-3.1.0, sample-3.1.1, r, sample-3.1.3))
+
+abbrev pub Compatible : Bool → Bool → Type 0
+Compatible r b = Target axi masked start-axi (sample-1 ∷ sample-0 ∷ []) sample-2 (filled r ∷ []) b
+
+member : (a : Citation) → Listed a.0 axi
+member a = at-listed axi a.1 a.0 a.2
+
+-- Each possible answer has a legal execution with the cited row numbers.
+example : (r : Bool) → Compatible r (not r)
+example false =
+    (bad-2.0, (member bad-2, refl), refl,
+     (bad-1.0, (member bad-1, refl), refl, (bad-0.0, (member bad-0, refl), refl, refl)),
+     (bad-3.0, (member bad-3, refl), refl, tt))
+example true =
+    (ok-2.0, (member ok-2, refl), refl,
+     (ok-1.0, (member ok-1, refl), refl, (ok-0.0, (member ok-0, refl), refl, refl)),
+     (ok-3.0, (member ok-3, refl), refl, tt))
+
+abbrev answer : Bool → Bool
+answer r =
+    let read = reading buy-ready in
+    observer axi (fits buy-ready) start-axi state-eq (suc zero)
+        (read sample-0 ∷ read sample-1 ∷ read sample-2 ∷ read (filled r) ∷ [])
+
+decodes : (r b : Bool) → Compatible r b → answer r ≡ b
+decodes r b h =
+    let read = reading buy-ready in
+    let lift = relabel read axi start-axi (capture buy-ready) (fits buy-ready) (keeps buy-ready) in
+    exact-observer delayed (suc zero) (suc-le-suc zero-le)
+        (read sample-1 ∷ read sample-0 ∷ []) (read sample-2) (read (filled r) ∷ []) refl b
+        (lift (sample-1 ∷ sample-0 ∷ []) sample-2 (filled r ∷ []) b h)
+
+pub missing-reading : (r b : Bool) → Compatible r b ↔ (not r ≡ b)
+missing-reading r b =
+    (λ h. sym (decodes r (not r) (example r)) ∙ decodes r b h,
+     λ eq. subst (Compatible r) eq (example r))
+
+pub missing-answer : (r : Bool) → answer r ≡ not r
+missing-answer r = decodes r (not r) (example r)
+
+-- A direct implementation at delay one needs only the falling edge of
+-- s_axis_tready. On prefixes shorter than two clocks no verdict is due.
+-- The memory function receives strictly older samples, newest first.
+mod _ {O M : Type 0} (remember : Seq O → M) (output : M → O → Bool) where
+    abbrev finish : Seq O → Bool
+    finish [] = false
+    finish (w ∷ r) = output (remember r) w
+
+    abbrev pub readout : Seq O → Bool
+    readout xs = finish (join xs [])
+
+abbrev pub previous : Seq Bool → Bool
+previous [] = false
+previous (w ∷ r) = w
+
+abbrev pub falling : Bool → Bool → Bool
+falling old now = not now && old
+
+abbrev pub ready-wire : Bool → Bus → Bool
+ready-wire w x = beq w x.2
+
+-- One local invariant per edge. Every legal successor exposes the value
+-- predicted by the previous edge, regardless of its own hidden input.
+abbrev open-port : Control → Bool
+open-port = four false true true false
+
+abbrev Gate : Row Control Bus → Type 0
+Gate a = (a.1.2 ≡ open-port a.0) × (a.2 ≡ falling a.1.2 (open-port a.3))
+
+abbrev Gates : Seq (Row Control Bus) → Type 0
+Gates [] = Unit {0}
+Gates (a ∷ xs) = Gate a × Gates xs
+
+all-gates : Gates axi
+all-gates =
+    ((refl, refl), ((refl, refl), ((refl, refl), ((refl, refl),
+    ((refl, refl), ((refl, refl), ((refl, refl), ((refl, refl),
+    ((refl, refl), ((refl, refl), ((refl, refl), ((refl, refl),
+    ((refl, refl), ((refl, refl), ((refl, refl), ((refl, refl),
+    tt))))))))))))))))
+
+local-rule : (xs : Seq (Row Control Bus)) → Gates xs →
+    (a : Row Control Bus) → Listed a xs → Gate a
+local-rule [] rules a own = absurd own
+local-rule (x ∷ xs) rules a (inl same) = subst Gate (sym same) rules.0
+local-rule (x ∷ xs) rules a (inr own) = local-rule xs rules.1 a own
+
+reverse : (l r : Seq Bool) → join (join l r) [] ≡ join r l
+reverse [] r = refl
+reverse (w ∷ l) r = reverse l (w ∷ r)
+
+pub compact-exact : ExactAfter axi ready-wire start-axi (suc zero) (readout previous falling)
+compact-exact l w [] len b h = absurd (suc-ne-zero zero (sym len))
+compact-exact l w (v ∷ u ∷ r) len b h = absurd (suc-ne-zero (size r) (suc_inj len))
+compact-exact l w (v ∷ []) len b h =
+    let a = h.0 in let z = h.4.0 in
+    let old = (bool-eq w a.1.2).0 h.1.1 in
+    let current = (bool-eq v z.1.2).0 h.4.1.1 ∙
+        (local-rule axi all-gates z h.4.1.0).0 ∙ ap open-port h.4.2 in
+    ap (finish previous falling) (reverse l (w ∷ v ∷ [])) ∙
+    (λ i. falling (old i) (current i)) ∙ sym (local-rule axi all-gates a h.1.0).1 ∙ h.2
+
+-- Both histories already contain a spill and return to state 1.
+-- They end with the same next row (12) at the same reporting age.
+-- Even seeing all four raw wires at the reporting instant cannot save
+-- the data bit. Any correct memory representation distinguishes them.
+abbrev lead : Seq Bus
+lead = axi-6.1 ∷ axi-0.1 ∷ []
+
+abbrev common : Seq Bus
+common = axi-9.1 ∷ axi-13.1 ∷ axi-10.1 ∷ lead
+
+prefix-law : Before axi bus-eq start-axi lead axi-10.0
+prefix-law = (axi-6, (listed-6, refl), refl, (axi-0, (listed-0, refl), refl, refl))
+
+pub prior-spill : Target axi bus-eq start-axi lead axi-10.1 (axi-13.1 ∷ axi-9.1 ∷ []) true
+prior-spill = (axi-10, (listed-10, refl), refl, prefix-law,
+    (axi-13, (listed-13, refl), refl, (axi-9, (listed-9, refl), refl, tt)))
+
+returned : Before axi bus-eq start-axi common axi-4.0
+returned = (axi-9, (listed-9, refl), refl,
+    (axi-13, (listed-13, refl), refl, (axi-10, (listed-10, refl), refl, prefix-law)))
+
+abbrev late : Seq Bus
+late = axi-6.1 ∷ axi-4.1 ∷ common
+
+abbrev early : Seq Bus
+early = axi-10.1 ∷ axi-6.1 ∷ common
+
+late-hit : Target axi bus-eq start-axi late axi-10.1 (axi-12.1 ∷ []) true
+late-hit = (axi-10, (listed-10, refl), refl,
+    (axi-6, (listed-6, refl), refl, (axi-4, (listed-4, refl), refl, returned)),
+    (axi-12, (listed-12, refl), refl, tt))
+
+early-hit : Target axi bus-eq start-axi early axi-12.1 (axi-12.1 ∷ []) false
+early-hit = (axi-12, (listed-12, refl), refl,
+    (axi-10, (listed-10, refl), refl, (axi-6, (listed-6, refl), refl, returned)),
+    (axi-12, (listed-12, refl), refl, tt))
+
+pub history-needed : {M : Type 0} (remember : Seq Bus → M) (output : M → Bus → Bool) →
+    ExactAfter axi bus-eq start-axi (suc zero) (readout remember output) →
+    remember (axi-10.1 ∷ late) ≡ remember (axi-12.1 ∷ early) → ⊥
+history-needed remember output exact same =
+    let on = exact late axi-10.1 (axi-12.1 ∷ []) refl true late-hit in
+    let off = exact early axi-12.1 (axi-12.1 ∷ []) refl false early-hit in
+    true≢false (sym on ∙ ap (λ m. output m axi-12.1) same ∙ off)

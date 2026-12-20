@@ -79,6 +79,12 @@ jobs:
           python3 -B tests/check_tape_rejections.py
       - run: make channel-proof
       - run: make scan-proof
+      - name: Replay delay downloads and prove the AXI price curve and diagnostic reading
+        run: make horizon-proof
+      - name: Compare both delayed AXI implementations to hand logic and a short reversing loop
+        run: |
+          python3 -B tests/check_delayed_axis.py --keep build/delay-axi
+          python3 -B benchmarks/horizon/chain/check.py --ww ./ww --n 4 --out build/delay-control
       - name: Reject rehashed false clocks, paths, advice and contradictions in AnTT
         run: python3 -B tests/check_scan_rejections.py
       - run: make cell-proof

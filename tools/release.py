@@ -97,6 +97,7 @@ def files(root=ROOT, notices=None):
         "ww",
         "docs/demo.html",
         "docs/scan.html",
+        "docs/horizon.html",
         "kernel/src/main.rt",
         "LICENSE",
         "NOTICE",

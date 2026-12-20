@@ -1,0 +1,117 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync,existsSync} from "node:fs";
+import {fileURLToPath,pathToFileURL} from "node:url";
+import {resolve} from "node:path";
+import {createHash} from "node:crypto";
+import vm from "node:vm";
+
+const root=fileURLToPath(new URL("../",import.meta.url));
+const html=readFileSync(resolve(root,process.env.WW_HORIZON_HTML||"docs/horizon.html"),"utf8");
+const js=html.split("<script>")[1].split("</script>")[0];
+const cases=JSON.parse(html.split('id="experiment">')[1].split("</script>")[0]).cases;
+const library=resolve(root,process.env.WW_DOM||"build/dev/linkedom.mjs");
+const skip=existsSync(library)?false:"make test-ui installs the approved DOM fixture";
+const digest=d=>createHash("sha256").update(d).digest("hex");
+
+async function view(examples=cases){
+  assert.equal(digest(readFileSync(library)),"0f4d0c736eac11c98c1d7b7a041a0c36c8d5aa706dfeae64d84747d8b333f3d3");
+  const {parseHTML}=await import(pathToFileURL(library));
+  const {document}=parseHTML(html);
+  const el=q=>{const x=document.querySelector(q);assert.ok(x,"Expected "+q);return x};
+  const click=q=>el(q).click();
+  const saved=[];
+  const context=vm.createContext({
+    document,Blob,Uint8Array,atob,console,
+    URL:{createObjectURL(blob){saved.push(blob);return "blob:test";},revokeObjectURL(){}},
+    setTimeout(){return 1}
+  });
+  el("#experiment").textContent=JSON.stringify({cases:examples});
+  new vm.Script(js,{filename:"horizon.js"}).runInContext(context);
+  function choose(i){
+    const s=el("#cases");
+    for(const opt of s.querySelectorAll("option")) opt.toggleAttribute("selected",opt.value===String(i));
+    s.onchange();
+  }
+  return {el,click,choose,saved,document};
+}
+
+test("offline delay explorer embeds checked transcripts and exact downloads",()=>{
+  assert.equal(cases.length,4);
+  assert.ok(html.includes("script-src 'sha256-"+createHash("sha256").update(js).digest("base64")+"'"));
+  assert.equal(html.match(/<script\b/g).length,2);
+  assert.ok(!html.includes("connect-src"));
+  for (const c of cases) {
+    assert.equal(c.report.proof,"rattle");
+    assert.ok(c.downloads["evidence.zip"]);
+    for (const asset of Object.values(c.downloads)) {
+      const bytes=Buffer.from(asset.data,"base64");
+      assert.equal(bytes.length,asset.bytes);
+      assert.equal(digest(bytes),asset.sha256);
+    }
+  }
+});
+
+test("the same dispatch history explains all four prices",{skip},async()=>{
+  const {click,el,document}=await view();
+  assert.equal(el("#price").textContent,"8");
+  assert.match(el("#explain").textContent,/ready first separates A and B at sample 0/);
+  assert.equal(document.querySelectorAll("#waves .trace").length,7);
+  assert.equal(document.querySelectorAll("#bands .band").length,4);
+  click("#more");
+  assert.equal(el("#price").textContent,"5");
+  assert.match(el(".trace.used .label").textContent,/sent/);
+  el('[data-jump="3"]').onclick();
+  assert.equal(el("#price").textContent,"2");
+  assert.match(el("#explain").textContent,/toggle first.*sample 2/);
+  click(".band:last-child");
+  assert.equal(el("#price").textContent,"0");
+  assert.equal(el("#deadline").value,"4");
+  assert.ok(el("#more").disabled);
+  assert.match(el("#explain").textContent,/status first.*sample 4/);
+  assert.match(el("#witnessNote").textContent,/additional legal sample/);
+  assert.equal(document.querySelectorAll(".trace.used").length,0);
+  click("#less");
+  assert.equal(el("#price").textContent,"2");
+});
+
+test("changing designs resets the requested delay and identifies a repeating obstruction",{skip},async()=>{
+  const {el,choose,click}=await view();
+  choose(1);
+  assert.equal(el("#price").textContent,"4");
+  click("#more");
+  assert.equal(el("#price").textContent,"2");
+  assert.match(el("#purchase").textContent,/s_axis_tready/);
+  assert.match(el("#explain").textContent,/sample 3/);
+  choose(2);
+  assert.equal(el("#deadline").value,"0");
+  assert.equal(el("#price").textContent,"Hidden");
+  assert.match(el("#explain").textContent,/can repeat/);
+  assert.equal(el("#hardware").hidden,true);
+  choose(3);
+  assert.equal(el("#price").textContent,"1");
+  assert.match(el("#explain").textContent,/Earlier readings matter/);
+  assert.match(el("#hardware").textContent,/Impossible readings/);
+  click("#prev");
+  assert.ok(el("#prev").disabled);
+});
+
+test("downloading a bundle returns the exact checked bytes",{skip},async()=>{
+  const {click,saved}=await view();
+  click('[data-file="evidence.zip"]');
+  assert.equal(saved.length,1);
+  assert.equal(digest(Buffer.from(await saved[0].arrayBuffer())),cases[0].downloads["evidence.zip"].sha256);
+});
+
+test("a directly observable design can omit counterexamples and downloads",{skip},async()=>{
+  const c=structuredClone(cases[0]);
+  c.report.witnesses=[];
+  c.report.bands=[{...c.report.bands.at(-1),start:0}];
+  c.downloads={};
+  c.report.event="<b>do not execute</b>";
+  const {el}=await view([c]);
+  assert.ok(el("#compare").hidden);
+  assert.equal(el("#event").textContent,c.report.event);
+  assert.equal(el("#event").children.length,0);
+  assert.equal(el("#price").textContent,"0");
+});

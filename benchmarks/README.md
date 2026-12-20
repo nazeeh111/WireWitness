@@ -8,6 +8,10 @@ For a waveform you can inspect directly, [boot PicoRV32 in Icarus](pico.md). Thr
 
 Each RTL observation result has a specified sampling window and entry condition. No failure in an upstream design is alleged. Prices, probe menus and events are experimental choices. All costs are additional to the observations already supplied. A plan can include a bundle of several signals bought together.
 
+## What if the decision can wait?
+
+[Compare every fixed reporting delay](horizon/README.md) on eleven profiles. The experiment independently enumerates all 50 priced menus, then compiles default and compact observers at the feasible price changes. It includes cases where a smaller price costs more logic and cases where no later sample can help.
+
 ## How long can the trace be?
 
 [The FIFO capture study](scan/README.md) follows a missing write decision through 200,015 samples, checks a separate arithmetic model, and measures how changing the observation mask affects proof size. [The AXI experiment](../integration/axis_scan/README.md) compares 74 shorter traces with every eight-edge binary input sequence. They are separate experiments from the original twelve-suite inventory below.
