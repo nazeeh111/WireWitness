@@ -1,0 +1,699 @@
+-- Fixed history and fixed delay. l is newest first, r chronological.
+-- The only input of a decoder is the chronological segment join l (w ∷ r).
+-- Its two realizations may start at independently reachable states.
+-- Supply a table of reachable rows and a mask covering their sources.
+-- A decision is required only on a full legal segment. No theorem below
+-- asserts that the plant has a segment of a prescribed length.
+from std.Bool use Bool, true, false, beq, not, cond, ◌&&◌, and-eq-true_iff, true≢false, false≢true, Bool-discrete
+from std.Logic use ◌↔◌, ◌⊎◌, inl, inr, ⊎_elim, dite
+from std.Logic.Dec use of_iff, and
+from std.Nat use ℕ, zero, suc, ◌≤◌, zero-le, suc-le-suc, le_refl, le_trans, le-suc
+from std.Nat use le_of_suc-le-suc, not-suc-le-zero, lt_of_not-le, not-le_of_lt
+from std.Path use ap, refl, sym, subst, ◌≡◌, ◌∙◌
+from horizon.History use Seq, [], ◌∷◌, size, join, Listed, Row, Mask, ExactEq, reaches
+from horizon.History use Seen, Before, Path, Target
+from horizon use Continue, empty, shorten, Walk, repeatable, observer, observer-iff
+from horizon use can, can-iff, maximum, maximum-exact, capped, canonical-descent, Closed, Seeds
+from horizon use ExactMeet, projection-meet, ExactAfter, checked-observer, check, check-iff, live, rank-bound
+
+-- Flipping the endpoints preserves both the row membership evidence and
+-- the observation. The reverse path is already in newest-first order.
+mod _ {S W : Type 0} where
+    abbrev pub flip : Row S W → Row S W
+    flip a = (a.3, a.1, a.2, a.0)
+
+    abbrev pub reverse : Seq (Row S W) → Seq (Row S W)
+    reverse [] = []
+    reverse (a ∷ rows) = flip a ∷ reverse rows
+
+    mirror : (rows : Seq (Row S W)) (a : Row S W) → Listed a rows → Listed (flip a) (reverse rows)
+    mirror [] a h = absurd h
+    mirror (b ∷ rows) a (inl e) = inl (ap flip e)
+    mirror (b ∷ rows) a (inr h) = inr (mirror rows a h)
+
+    restore : (rows : Seq (Row S W)) (a : Row S W) → Listed a (reverse rows) → Listed (flip a) rows
+    restore [] a h = absurd h
+    restore (b ∷ rows) a (inl e) = inl (ap flip e)
+    restore (b ∷ rows) a (inr h) = inr (restore rows a h)
+
+off : (b : Bool) → (b ≡ true → ⊥) → b ≡ false
+off true bad = absurd (bad refl)
+off false bad = refl
+
+mod _ {S W O : Type 0} (rows : Seq (Row S W)) (fits : O → W → Bool) (start : Mask S) where
+    -- The reachable-row convention is only needed to turn arbitrary
+    -- table collisions back into legal histories. A dead end needs no row.
+    abbrev pub Sources : Type 0
+    Sources = (a : Row S W) → Listed a rows → start a.0 ≡ true
+
+    abbrev pub Exact : ℕ → ℕ → (Seq O → Bool) → Type 0
+    Exact h d f = (l : Seq O) (w : O) (r : Seq O) → size l ≡ h → size r ≡ d →
+        (b : Bool) → Target rows fits start l w r b → f (join l (w ∷ r)) ≡ b
+
+    abbrev pub Window : ℕ → ℕ → Type 0
+    Window h d = (f : Seq O → Bool) × Exact h d f
+
+    abbrev pub Past : ℕ → S → S → Type 0
+    Past = Continue (reverse rows) fits start
+
+    abbrev pub Fork : (S → S → Type 0) → (S → S → Type 0) → Type 0
+    Fork left right = (w : O) × (a b : Row S W) × Seen rows fits w a × Seen rows fits w b ×
+        (a.2 ≡ true) × (b.2 ≡ false) × left a.0 b.0 × right a.3 b.3
+
+    abbrev pub Clash : ℕ → ℕ → Type 0
+    Clash h d = Fork (Past h) (Continue rows fits start d)
+
+    invert : (l : Seq O) (s : S) → Before rows fits start l s → Path (reverse rows) fits l s
+    invert [] s h = tt
+    invert (w ∷ l) s h =
+        (flip h.0, (mirror rows h.0 h.1.0, h.1.1), h.2, invert l h.0.0 h.3)
+
+    recover : Sources → (l : Seq O) (s : S) → start s ≡ true →
+        Path (reverse rows) fits l s → Before rows fits start l s
+    recover ok [] s first p = first
+    recover ok (w ∷ l) s first p =
+        let row = restore rows p.0 p.1.0 in
+        (flip p.0, (row, p.1.1), p.2, recover ok l p.0.3 (ok (flip p.0) row) p.3)
+
+    pub obstruct : Sources → (h d : ℕ) → Clash h d → Window h d → ⊥
+    obstruct ok h d c dec =
+        let l = c.7 in
+        let r = c.8 in
+        let f = dec.1 l.0 c.0 r.0 l.1 r.1 in
+        let p = recover ok l.0 c.1.0 (ok c.1 c.3.0) l.2 in
+        let q = recover ok l.0 c.2.0 (ok c.2 c.4.0) l.3 in
+        true≢false (sym (f true (c.1, c.3, c.5, p, r.2)) ∙ f false (c.2, c.4, c.6, q, r.3))
+
+    pub decode : (eq : S → S → Bool) → ExactEq eq → (h d : ℕ) →
+        (Clash h d → ⊥) → Exact h d (observer rows fits start eq d)
+    decode eq correct h d free l w r left right true p =
+        (observer-iff rows fits start eq correct d l w r right).1 p
+    decode eq correct h d free l w r left right false q =
+        off (observer rows fits start eq d (join l (w ∷ r))) (λ yes.
+            let p = (observer-iff rows fits start eq correct d l w r right).0 yes in
+            free (w, p.0, q.0, p.1, q.1, p.2, q.2,
+                  (l, left, invert l p.0.0 p.3, invert l q.0.0 q.3), (r, right, p.4, q.4)))
+
+    pub window-iff : Sources → (eq : S → S → Bool) → ExactEq eq → (h d : ℕ) →
+        Window h d ↔ (Clash h d → ⊥)
+    window-iff ok eq correct h d =
+        (λ f c. obstruct ok h d c f, λ free. (observer rows fits start eq d, decode eq correct h d free))
+
+-- Use the ordinary checker twice with no reset seeds. The first pass has
+-- an empty prefix region, so only the descending clauses can fire. A label
+-- in 1..h marks the complement of P. In particular h = 0 makes P universal.
+abbrev nowhere : {S : Type 0} → Mask S
+nowhere s = false
+abbrev never : {S : Type 0} → S → S → Bool
+never s t = false
+
+mod _ {S W : Type 0} (meet : W → W → Bool) (h d : ℕ)
+      (before after : S → S → ℕ) where
+    abbrev excluded : S → S → Bool
+    excluded = live nowhere meet h never before
+
+    abbrev pub region : S → S → Bool
+    region x y = not (excluded x y)
+
+    abbrev pub dual : Seq (Row S W) → Bool
+    dual rows = check nowhere meet h never before (reverse rows) &&
+                check nowhere meet d region after rows
+
+    mod _ {O : Type 0} (rows : Seq (Row S W)) (fits : O → W → Bool)
+          (start : Mask S) (common : ExactMeet fits meet) where
+        pub protected : dual rows ≡ true → (i j : ℕ) → h ≤ i → d ≤ j →
+            Clash rows fits start i j → ⊥
+        protected accepted i j older later c =
+            let both = (and-eq-true_iff (check nowhere meet h never before (reverse rows))
+                                         (check nowhere meet d region after rows)).0 accepted in
+            let pre = (check-iff nowhere meet h never before (reverse rows) fits common).0 both.0 in
+            let post = (check-iff nowhere meet d region after rows fits common).0 both.1 in
+            let back = rank-bound (reverse rows) fits nowhere h
+                (λ x y. false ≡ true) (λ x y. excluded x y ≡ true) before pre in
+            let x = c.1.0 in
+            let y = c.2.0 in
+            let missing = off (excluded x y) (λ out.
+                not-le_of_lt (back x y out i c.7) (le_trans (pre.2 x y out).1 older)) in
+            let mark = post.1 c.0 c.1 c.2 c.3 c.4 c.5 c.6 (ap not missing) in
+            let front = rank-bound rows fits nowhere d
+                (λ x y. region x y ≡ true) (λ x y. live nowhere meet d region after x y ≡ true)
+                after post in
+            not-le_of_lt (front c.1.3 c.2.3 mark j c.8)
+                (le_trans (post.2 c.1.3 c.2.3 mark).1 later)
+
+        pub checked-window : (eq : S → S → Bool) → ExactEq eq → dual rows ≡ true →
+            (i j : ℕ) → h ≤ i → d ≤ j →
+            Exact rows fits start i j (observer rows fits start eq j)
+        checked-window eq correct accepted i j older later =
+            decode rows fits start eq correct i j (protected accepted i j older later)
+
+-- Prefix truncation works in both directions because the start of a
+-- window may slide along a legal history. No extension is needed after
+-- the final observed sample.
+mod _ {S W O : Type 0} (rows : Seq (Row S W)) (fits : O → W → Bool) (start : Mask S) where
+    pub shrink : (h d : ℕ) → Clash rows fits start h d →
+        (i j : ℕ) → i ≤ h → j ≤ d → Clash rows fits start i j
+    shrink h d c i j l r =
+        (c.0, c.1, c.2, c.3, c.4, c.5, c.6,
+         shorten (reverse rows) fits start i h c.1.0 c.2.0 l c.7,
+         shorten rows fits start j d c.1.3 c.2.3 r c.8)
+
+    pub larger : Sources rows fits start → (eq : S → S → Bool) → ExactEq eq →
+        (h d : ℕ) → Window rows fits start h d → (i j : ℕ) → h ≤ i → d ≤ j →
+        Window rows fits start i j
+    larger ok eq correct h d dec i j left right =
+        (window-iff rows fits start ok eq correct i j).1 (λ c.
+            obstruct rows fits start ok h d (shrink i j c h d left right) dec)
+
+    -- One counterexample at the preceding length certifies a minimum.
+    pub least-history : Sources rows fits start → (eq : S → S → Bool) → ExactEq eq →
+        (h d : ℕ) → Window rows fits start (suc h) d → Clash rows fits start h d →
+        (i : ℕ) → Window rows fits start i d ↔ (suc h ≤ i)
+    least-history ok eq correct h d dec witness i =
+        (λ f. lt_of_not-le (λ short. obstruct rows fits start ok i d
+            (shrink h d witness i d short (le_refl d)) f),
+         λ le. larger ok eq correct (suc h) d dec i d le (le_refl d))
+
+    -- A lasso keeps the exact ordered pair across a nonempty loop.
+    -- On the left, read its stem and loop backwards from the mark.
+    abbrev pub Lasso : S → S → Type 0
+    Lasso s t = (stem : Seq O) × (x y : S) × Walk rows fits start stem s t x y ×
+        (w : O) × (r : Seq O) × Walk rows fits start (w ∷ r) x y x y
+
+    pub pump : (s t : S) → Lasso s t → (n : ℕ) → Continue rows fits start n s t
+    pump s t h = grow h.0 s t h.1 h.2 h.3 (repeatable rows fits start h.1 h.2 h.4 h.5 h.6)
+      where
+        grow : (r : Seq O) (s t x y : S) → Walk rows fits start r s t x y →
+            ((n : ℕ) → Continue rows fits start n x y) → (n : ℕ) → Continue rows fits start n s t
+        grow [] s t x y link more n =
+            let C = Continue rows fits start n in
+            subst (C s) (sym link.1) (subst (λ u. C u y) (sym link.0) (more n))
+        grow (w ∷ r) s t x y link more zero = empty rows fits start s t
+        grow (w ∷ r) s t x y link more (suc n) =
+            let k = grow r link.0.3 link.1.3 x y link.6 more n in
+            (w ∷ k.0, ap suc k.1, (link.0, link.2, link.4, k.2), (link.1, link.3, link.5, k.3))
+
+mod _ {S W O : Type 0} (rows : Seq (Row S W)) (fits : O → W → Bool) (start : Mask S) where
+    pub no-finite-history : Sources rows fits start → (d : ℕ) →
+        Fork rows fits start (Lasso (reverse rows) fits start) (Continue rows fits start d) →
+        (h j : ℕ) → j ≤ d → Window rows fits start h j → ⊥
+    no-finite-history ok d c h j le = obstruct rows fits start ok h j
+        (c.0, c.1, c.2, c.3, c.4, c.5, c.6,
+         pump (reverse rows) fits start c.1.0 c.2.0 c.7 h,
+         shorten rows fits start j d c.1.3 c.2.3 le c.8)
+
+    pub no-finite-window : Sources rows fits start →
+        Fork rows fits start (Lasso (reverse rows) fits start) (Lasso rows fits start) →
+        (h d : ℕ) → Window rows fits start h d → ⊥
+    no-finite-window ok c h d = no-finite-history ok d
+        (c.0, c.1, c.2, c.3, c.4, c.5, c.6, c.7, pump rows fits start c.1.3 c.2.3 c.8 d)
+        h d (le_refl d)
+
+-- Construct canonical tables without a solver. On each orientation
+-- the raw rank is one plus the longest path capped at k. Keep it only
+-- on the chosen side of the partition and only when it is in 1..k.
+limit : (m n : ℕ) → (reaches m n ≡ true) ↔ (m ≤ n)
+limit zero n = (λ h. zero-le, λ h. refl)
+limit (suc m) zero = (λ h. absurd (false≢true h), λ h. absurd (not-suc-le-zero h))
+limit (suc m) (suc n) =
+    (λ h. suc-le-suc ((limit m n).0 h), λ h. (limit m n).1 (le_of_suc-le-suc h))
+
+on : (b : Bool) → (b ≡ false → ⊥) → b ≡ true
+on true absent = refl
+on false absent = absurd (absent refl)
+
+abbrev keep : Bool → ℕ → ℕ
+keep g n = cond g (suc n) zero
+
+small : (g : Bool) (m k : ℕ) → (g ≡ true → suc m ≤ k) → keep g m ≤ k
+small false m k bound = zero-le
+small true m k bound = bound refl
+
+abbrev everywhere : {S : Type 0} → S → S → Bool
+everywhere x y = true
+
+mod _ {S W O : Type 0} (rows : Seq (Row S W)) (fits : O → W → Bool)
+      (eq : S → S → Bool) (meet : W → W → Bool)
+      (correct : ExactEq eq) (common : ExactMeet fits meet) (k : ℕ) where
+    abbrev depth : S → S → ℕ
+    depth = maximum rows fits nowhere eq meet k
+    abbrev short : S → S → Type 0
+    short = capped rows fits nowhere eq meet k
+
+    within : (x y : S) → short x y → suc (depth x y) ≤ k
+    within x y h = lt_of_not-le (λ long.
+        h (shorten rows fits nowhere k (depth x y) x y long
+            (maximum-exact rows fits nowhere eq meet correct common k x y).0))
+
+    mod _ (g : S → S → Bool) where
+        abbrev flag : S → S → Bool
+        flag x y = g x y && not (can rows fits nowhere eq meet k x y)
+
+        abbrev label : S → S → ℕ
+        label x y = keep (flag x y) (depth x y)
+
+        valid : (x y : S) → (flag x y ≡ true) ↔ ((g x y ≡ true) × short x y)
+        valid x y =
+            let choice = can rows fits nowhere eq meet k x y in
+            let test = can-iff rows fits nowhere eq meet correct common k x y in
+            let both = and-eq-true_iff (g x y) (not choice) in
+            (λ h. let p = both.0 h in (p.0, λ path.
+                true≢false (sym p.1 ∙ ap not (test.1 path))),
+             λ p. both.1 (p.0, ap not (off choice (λ hit. p.1 (test.0 hit)))))
+
+        bound : (x y : S) → label x y ≤ k
+        bound x y = small (flag x y) (depth x y) k (λ h. within x y ((valid x y).0 h).1)
+
+        mod _ (p : S → S → Bool) where
+            active : (x y : S) → (live nowhere meet k p label x y ≡ true) ↔ (flag x y ≡ true)
+            active x y =
+                let point = λ (b : Bool).
+                    reaches (suc zero) (keep b (depth x y)) && reaches (keep b (depth x y)) k in
+                (λ h. on (flag x y) (λ absent. true≢false (sym h ∙ ap point absent)),
+                 λ h. ap point h ∙ (limit (suc (depth x y)) k).1 (within x y ((valid x y).0 h).1))
+
+            accept : Closed rows fits nowhere (λ x y. p x y ≡ true) →
+                Closed rows fits nowhere (λ x y. g x y ≡ true) →
+                ((x y : S) → p x y ≡ true → g x y ≡ true) →
+                Seeds rows fits nowhere (λ x y. p x y ≡ true) short →
+                check nowhere meet k p label rows ≡ true
+            accept closed stable inside seeds =
+                let descend = canonical-descent rows fits nowhere eq meet correct common k in
+                let mark = λ (x y : S) (f : flag x y ≡ true).
+                    ap (λ b. keep b (depth x y)) f in
+                (check-iff nowhere meet k p label rows fits common).1
+                    (closed,
+                     λ w a b i j high low h. (active a.3 b.3).1 ((valid a.3 b.3).1
+                        (inside a.3 b.3 (closed.1 w a b i j h), seeds w a b i j high low h)),
+                     λ x y h. (subst (λ n. suc zero ≤ n)
+                        (sym (mark x y ((active x y).0 h))) (suc-le-suc zero-le), bound x y),
+                     λ w a b i j h.
+                        let src = (active a.0 b.0).0 h in
+                        let first = (valid a.0 b.0).0 src in
+                        let step = descend w a b i j first.1 in
+                        let dst = (valid a.3 b.3).1 (stable.1 w a b i j first.0, step.0) in
+                        ((active a.3 b.3).1 dst,
+                         subst (λ n. suc (label a.3 b.3) ≤ n) (sym (mark a.0 b.0 src))
+                            (subst (λ n. suc n ≤ suc (depth a.0 b.0)) (sym (mark a.3 b.3 dst)) step.1)))
+
+    enough : (x y : S) → (not (live nowhere meet k never (label everywhere) x y) ≡ true) ↔
+        Continue rows fits nowhere k x y
+    enough x y =
+        let test = can-iff rows fits nowhere eq meet correct common k x y in
+        let in-use = active everywhere never x y in
+        (λ h. test.0 (on (can rows fits nowhere eq meet k x y) (λ absent.
+            false≢true (sym (ap not (in-use.1 (ap not absent))) ∙ h))),
+         λ path. ap not (off (live nowhere meet k never (label everywhere) x y)
+            (λ h. true≢false (sym (in-use.0 h) ∙ ap not (test.1 path)))))
+
+mod _ {S W O : Type 0} (rows : Seq (Row S W)) (fits : O → W → Bool) (start : Mask S)
+      (eq : S → S → Bool) (meet : W → W → Bool)
+      (correct : ExactEq eq) (common : ExactMeet fits meet) (h d : ℕ) where
+    abbrev pub past-label : S → S → ℕ
+    past-label = label (reverse rows) fits eq meet correct common h everywhere
+    abbrev p : S → S → Bool
+    p x y = not (live nowhere meet h never past-label x y)
+    abbrev pub future-label : S → S → ℕ
+    future-label = label rows fits eq meet correct common d p
+
+    pub layout : (x y : S) → (past-label x y ≤ h) × (future-label x y ≤ d) ×
+        ((past-label x y ≡ zero) ⊎ (future-label x y ≡ zero))
+    layout x y =
+        (bound (reverse rows) fits eq meet correct common h everywhere x y,
+         bound rows fits eq meet correct common d p x y, choose (p x y) refl)
+      where
+        choose : (b : Bool) → p x y ≡ b → (past-label x y ≡ zero) ⊎ (future-label x y ≡ zero)
+        choose false e = inr (ap (λ b. keep (b && not (can rows fits nowhere eq meet d x y))
+            (maximum rows fits nowhere eq meet d x y)) e)
+        choose true e =
+            let earlier = active (reverse rows) fits eq meet correct common h everywhere never x y in
+            let none = off (flag (reverse rows) fits eq meet correct common h everywhere x y)
+                (λ h. true≢false (sym e ∙ ap not (earlier.1 h))) in
+            inl (ap (λ b. keep b (maximum (reverse rows) fits nowhere eq meet h x y)) none)
+
+    pub complete : Sources rows fits start → Window rows fits start h d →
+        dual meet h d past-label future-label rows ≡ true
+    complete ok dec =
+        let past = enough (reverse rows) fits eq meet correct common h in
+        let back = accept (reverse rows) fits eq meet correct common h everywhere never
+            (λ x y impossible. absurd (false≢true impossible),
+             λ w a b u v impossible. absurd (false≢true impossible))
+            (λ x y i j. refl, λ w a b u v h. refl) (λ x y h. refl)
+            (λ w a b u v high low impossible. absurd (false≢true impossible)) in
+        let closed : Closed rows fits nowhere (λ x y. p x y ≡ true) =
+            (λ x y impossible. absurd (false≢true impossible),
+             λ w a b u v prefix.
+               let k = (past a.0 b.0).0 prefix in
+               (past a.3 b.3).1 (shorten (reverse rows) fits nowhere h (suc h) a.3 b.3 (le-suc h)
+                   (w ∷ k.0, ap suc k.1,
+                    (flip a, (mirror rows a u.0, u.1), refl, k.2),
+                    (flip b, (mirror rows b v.0, v.1), refl, k.3)))) in
+        let front = accept rows fits eq meet correct common d p p closed closed (λ x y h. h)
+            (λ w a b u v high low prefix tail. obstruct rows fits start ok h d
+                (w, a, b, u, v, high, low, (past a.0 b.0).0 prefix, tail) dec) in
+        (and-eq-true_iff (check nowhere meet h never past-label (reverse rows))
+                         (check nowhere meet d p future-label rows)).1 (back, front)
+
+    pub canonical-iff : Sources rows fits start →
+        (dual meet h d past-label future-label rows ≡ true) ↔ Window rows fits start h d
+    canonical-iff ok =
+        (λ proof. (observer rows fits start eq d,
+            checked-window meet h d past-label future-label rows fits start common eq correct proof
+                h d (le_refl h) (le_refl d)),
+         complete ok)
+
+-- A finite cover gives a stopping rule even when h is not supplied.
+-- Consume the first source pair from the list. Any later visit can
+-- either name a remaining occurrence or return to that precise pair.
+-- Duplicates are harmless. No equality test is needed for this argument.
+pluck : {A : Type 0} (v : Seq A) (x : A) → Listed x v →
+    (u : Seq A) × (suc (size u) ≡ size v) ×
+        ((y : A) → Listed y v → ((y ≡ x) ⊎ Listed y u))
+pluck [] x h = absurd h
+pluck (a ∷ v) x (inl e) =
+    (v, refl, λ y. ⊎_elim (λ p. inl (p ∙ sym e)) inr)
+pluck (a ∷ v) x (inr h) =
+    let u = pluck v x h in
+    (a ∷ u.0, ap suc u.1, λ y. ⊎_elim (λ p. inr (inl p))
+        (λ p. ⊎_elim inl (λ m. inr (inr m)) (u.2 y p)))
+
+mod _ {S W O : Type 0} (rows : Seq (Row S W)) (fits : O → W → Bool) (start : Mask S) where
+    -- A partial search can encounter a vertex in its caller's stack.
+    abbrev Search : (S → S → Type 0) → S → S → Type 0
+    Search P x y = Lasso rows fits start x y ⊎
+        ((r : Seq O) × (s t : S) × Walk rows fits start r x y s t × P s t)
+
+    abbrev prior : (S → S → Type 0) → S → S → S → S → Type 0
+    prior P s t x y = ((x ≡ s) × (y ≡ t)) ⊎ P x y
+
+    unwind : (P : S → S → Type 0) (s t : S) (w : O) (a b : Row S W) →
+        Seen rows fits w a → Seen rows fits w b → a.0 ≡ s → b.0 ≡ t →
+        Search (prior P s t) a.3 b.3 → Search P s t
+    unwind P s t w a b i j p q (inl h) =
+        inl (w ∷ h.0, h.1, h.2, (a, b, i, j, p, q, h.3), h.4, h.5, h.6)
+    unwind P s t w a b i j p q (inr (r, x, y, walk, inr prev)) =
+        inr (w ∷ r, x, y, (a, b, i, j, p, q, walk), prev)
+    unwind P s t w a b i j p q (inr (r, x, y, walk, inl ends)) =
+        let rest = Walk rows fits start r a.3 b.3 in
+        let loop = subst (rest s) ends.1 (subst (λ u. rest u y) ends.0 walk) in
+        inl ([], s, t, (refl, refl), w, r, (a, b, i, j, p, q, loop))
+
+    abbrev Ends : (S → S → Type 0) → Type 0
+    Ends A = (w : O) (a b : Row S W) → Seen rows fits w a → Seen rows fits w b → A a.3 b.3
+
+    scan : (r : Seq O) (s t : S) → Path rows fits r s → Path rows fits r t →
+        (v : Seq (S × S)) (P : S → S → Type 0) → size v ≤ size r →
+        Ends (λ x y. P x y ⊎ Listed (x, y) v) → P s t ⊎ Listed (s, t) v → Search P s t
+    scan r s t p q v P bound covers (inl found) = inr ([], s, t, (refl, refl), found)
+    scan [] s t p q [] P bound covers (inr member) = absurd member
+    scan [] s t p q (x ∷ v) P bound covers (inr member) = absurd (not-suc-le-zero bound)
+    scan (w ∷ r) s t p q v P bound covers (inr member) =
+        let u = pluck v (s, t) member in
+        let rest = le_of_suc-le-suc (subst (λ n. n ≤ suc (size r)) (sym u.1) bound) in
+        let next : Ends (λ x y. prior P s t x y ⊎ Listed (x, y) u.0) =
+            λ z a b i j. ⊎_elim (λ h. inl (inr h))
+                (λ hit. ⊎_elim (λ e. inl (inl ((λ k. (e k).0), (λ k. (e k).1))))
+                    inr (u.2 (a.3, b.3) hit)) (covers z a b i j) in
+        unwind P s t w p.0 q.0 p.1 q.1 p.2 q.2
+            (scan r p.0.3 q.0.3 p.3 q.3 u.0 (prior P s t) rest next (next w p.0 q.0 p.1 q.1))
+
+    pub force-loop : (v : Seq (S × S)) → Ends (λ x y. Listed (x, y) v) →
+        (s t : S) → Listed (s, t) v → Continue rows fits start (size v) s t →
+        Lasso rows fits start s t
+    force-loop v covers s t member path =
+        let bound = subst (λ n. n ≤ size path.0) path.1 (le_refl (size path.0)) in
+        let search = scan path.0 s t path.2 path.3 v (λ x y. ⊥) bound
+            (λ w a b i j. inr (covers w a b i j)) (inr member) in
+        ⊎_elim (λ loop. loop) (λ h. absurd h.4) search
+
+mod _ {S W O : Type 0} (rows : Seq (Row S W)) (fits : O → W → Bool) (start : Mask S)
+      (v : Seq (S × S))
+      (covers : (a b : Row S W) → Listed a rows → Listed b rows → Listed (a.0, b.0) v) where
+    pub lasso-iff : (d : ℕ) → Clash rows fits start (size v) d ↔
+        Fork rows fits start (Lasso (reverse rows) fits start) (Continue rows fits start d)
+    lasso-iff d =
+        let long = force-loop (reverse rows) fits start v (λ w a b i j.
+            covers (flip a) (flip b) (restore rows a i.0) (restore rows b j.0)) in
+        (λ c. (c.0, c.1, c.2, c.3, c.4, c.5, c.6,
+            long c.1.0 c.2.0 (covers c.1 c.2 c.3.0 c.4.0) c.7, c.8),
+         λ c. (c.0, c.1, c.2, c.3, c.4, c.5, c.6,
+            pump (reverse rows) fits start c.1.0 c.2.0 c.7 (size v), c.8))
+
+    pub cutoff : Sources rows fits start → (eq : S → S → Bool) → ExactEq eq → (d : ℕ) →
+        ((h : ℕ) × Window rows fits start h d) ↔ Window rows fits start (size v) d
+    cutoff ok eq correct d =
+        (λ dec. (window-iff rows fits start ok eq correct (size v) d).1 (λ c.
+            no-finite-history rows fits start ok d ((lasso-iff d).0 c)
+                dec.0 d (le_refl d) dec.1),
+         λ dec. (size v, dec))
+
+-- A constructive reference search. Decide each ordered pair of rows
+-- by the observation meet and two finite path queries. No enumeration
+-- of the observation type, events outside the mark or decoders.
+mod _ {A : Type 0} where
+    abbrev Found : Seq A → (A → Type 0) → Type 0
+    Found xs p = (x : A) × Listed x xs × p x
+
+    locate : (xs : Seq A) (p : A → Type 0) → ((x : A) → Dec (p x)) → Dec (Found xs p)
+    locate [] p test = no (λ h. absurd h.1)
+    locate (x ∷ xs) p test = dite (test x) (λ hit. yes (x, inl refl, hit)) (λ miss.
+        dite (locate xs p test)
+            (λ h. yes (h.0, inr h.1, h.2))
+            (λ tail. no (λ h. ⊎_elim (λ e. miss (subst p e h.2))
+                (λ m. tail (h.0, m, h.2)) h.1)))
+
+mod _ {S W O : Type 0} (rows : Seq (Row S W)) (fits : O → W → Bool) (start : Mask S)
+      (eq : S → S → Bool) (meet : W → W → Bool)
+      (correct : ExactEq eq) (common : ExactMeet fits meet) where
+    mod _ (h d : ℕ) where
+        abbrev Pair : Row S W → Row S W → Type 0
+        Pair a b = ((w : O) × (fits w a.1 ≡ true) × (fits w b.1 ≡ true)) ×
+            ((a.2 ≡ true) × ((b.2 ≡ false) ×
+             (Past rows fits start h a.0 b.0 × Continue rows fits start d a.3 b.3)))
+
+        test : (a b : Row S W) → Dec (Pair a b)
+        test a b =
+            let path = λ (rs : Seq (Row S W)) (k : ℕ) (x y : S).
+                of_iff (can-iff rs fits start eq meet correct common k x y)
+                    (Bool-discrete (can rs fits start eq meet k x y) true) in
+            and (of_iff (common a.1 b.1) (Bool-discrete (meet a.1 b.1) true))
+                (and (Bool-discrete a.2 true) (and (Bool-discrete b.2 false)
+                    (and (path (reverse rows) h a.0 b.0) (path rows d a.3 b.3))))
+
+        pub decide-clash : Dec (Clash rows fits start h d)
+        decide-clash =
+            let convert : Found rows (λ a. Found rows (Pair a)) ↔ Clash rows fits start h d =
+                (λ hit. let b = hit.2 in let p = b.2 in
+                    (p.0.0, hit.0, b.0, (hit.1, p.0.1), (b.1, p.0.2),
+                     p.1.0, p.1.1.0, p.1.1.1.0, p.1.1.1.1),
+                 λ c. (c.1, c.3.0, (c.2, c.4.0,
+                    ((c.0, c.3.1, c.4.1), (c.5, (c.6, (c.7, c.8))))))) in
+            of_iff convert (locate rows (λ a. Found rows (Pair a)) (λ a. locate rows (Pair a) (test a)))
+
+    pub history-choice : Sources rows fits start → (v : Seq (S × S)) →
+        ((a b : Row S W) → Listed a rows → Listed b rows → Listed (a.0, b.0) v) →
+        (d : ℕ) → Exact rows fits start (size v) d (observer rows fits start eq d) ⊎
+        (Fork rows fits start (Lasso (reverse rows) fits start) (Continue rows fits start d) ×
+         ((h : ℕ) → Window rows fits start h d → ⊥))
+    history-choice ok v covers d = dite (decide-clash (size v) d)
+        (λ c. let lasso = (lasso-iff rows fits start v covers d).0 c in
+            inr (lasso, λ h. no-finite-history rows fits start ok d lasso h d (le_refl d)))
+        (λ free. inl (decode rows fits start eq correct (size v) d free))
+
+-- A default cover exists even if the ambient state type is infinite.
+-- Enumerate ordered source pairs (or destination pairs) of table rows.
+-- For an actual graph the tighter cover of distinct states is preferable.
+mod _ {S A : Type 0} (key : A → S) where
+    column : (x : S) (r : Seq A) (tail : Seq (S × S)) →
+        (v : Seq (S × S)) × ((b : A) → Listed b r → Listed (x, key b) v) ×
+        ((q : S × S) → Listed q tail → Listed q v)
+    column x [] tail = (tail, λ b hit. absurd hit, λ q h. h)
+    column x (a ∷ r) tail =
+        let t = column x r tail in
+        ((x, key a) ∷ t.0,
+         λ b. ⊎_elim (λ e. inl (λ i. (x, key (e i)))) (λ h. inr (t.1 b h)),
+         λ q h. inr (t.2 q h))
+
+    grid : (l r : Seq A) → (v : Seq (S × S)) ×
+        ((a b : A) → Listed a l → Listed b r → Listed (key a, key b) v)
+    grid [] r = ([], λ a b hit. absurd hit)
+    grid (x ∷ l) r =
+        let k = grid l r in
+        let v = column (key x) r k.0 in
+        (v.0, λ a b i j. ⊎_elim
+            (λ e. subst (λ q. Listed (key q, key b) v.0) (sym e) (v.1 b j))
+            (λ h. v.2 (key a, key b) (k.1 a b h j)) i)
+
+mod _ {S W O : Type 0} (rows : Seq (Row S W)) (fits : O → W → Bool) (start : Mask S)
+      (eq : S → S → Bool) (meet : W → W → Bool)
+      (correct : ExactEq eq) (common : ExactMeet fits meet) (ok : Sources rows fits start) where
+    -- Complete obstruction criteria. A single finite witness suffices
+    -- even when the decoder and both lengths are universally quantified.
+    pub past-iff : (d : ℕ) → ((h : ℕ) → Window rows fits start h d → ⊥) ↔
+        Fork rows fits start (Lasso (reverse rows) fits start) (Continue rows fits start d)
+    past-iff d =
+        let v = grid (λ (a : Row S W). a.0) rows rows in
+        let test = history-choice rows fits start eq meet correct common ok v.0 v.1 d in
+        (λ bad. ⊎_elim (λ good. absurd (bad (size v.0) (observer rows fits start eq d, good)))
+            (λ witness. witness.0) test,
+         λ c h. no-finite-history rows fits start ok d c h d (le_refl d))
+
+    pub both-iff : ((h d : ℕ) → Window rows fits start h d → ⊥) ↔
+        Fork rows fits start (Lasso (reverse rows) fits start) (Lasso rows fits start)
+    both-iff =
+        let v = grid (λ (a : Row S W). a.0) rows rows in
+        let u = grid (λ (a : Row S W). a.3) rows rows in
+        let test = history-choice rows fits start eq meet correct common ok v.0 v.1 (size u.0) in
+        let long = force-loop rows fits start u.0 (λ w a b i j. u.1 a b i.0 j.0) in
+        (λ bad. ⊎_elim (λ good. absurd (bad (size v.0) (size u.0)
+            (observer rows fits start eq (size u.0), good)))
+            (λ witness. let c = witness.0 in
+                (c.0, c.1, c.2, c.3, c.4, c.5, c.6, c.7,
+                 long c.1.3 c.2.3 (u.1 c.1 c.2 c.3.0 c.4.0) c.8)) test,
+         no-finite-window rows fits start ok)
+
+-- pipeline.sv with event response != request and only pending observed.
+-- State is (response, pending), i.e. the previous and current bit. The
+-- next bit is request. Neither side can be replaced by any number of
+-- readings on the other side. The two rank tables have disjoint support.
+bit-eq : ExactEq beq
+bit-eq false false = (λ h. refl, λ h. refl)
+bit-eq true true = (λ h. refl, λ h. refl)
+bit-eq false true = (λ h. absurd (false≢true h), λ h. absurd (false≢true h))
+bit-eq true false = (λ h. absurd (false≢true h), λ h. absurd (true≢false h))
+
+pub bit-meet : ExactMeet beq beq
+bit-meet = projection-meet (λ x. x) beq bit-eq
+
+abbrev all-states : {S : Type 0} → Mask S
+all-states s = true
+abbrev one : ℕ
+one = suc zero
+abbrev State : Type 0
+State = Bool × Bool
+abbrev same : State → State → Bool
+same x y = beq x.0 y.0 && beq x.1 y.1
+
+pub state-eq : ExactEq same
+state-eq x y =
+    let l = bit-eq x.0 y.0 in
+    let r = bit-eq x.1 y.1 in
+    let both = and-eq-true_iff (beq x.0 y.0) (beq x.1 y.1) in
+    (λ h. let k = both.0 h in λ i. (l.0 k.0 i, r.0 k.1 i),
+     λ h. both.1 (l.1 (λ i. (h i).0), r.1 (λ i. (h i).1)))
+
+abbrev shift : Bool → Bool → Bool → Row State Bool
+shift x y z = ((x, y), y, not (beq x z), (y, z))
+abbrev idle : Row State Bool
+idle = shift false false false
+abbrev pub change : Seq (Row State Bool)
+change = idle ∷ shift false false true ∷ shift false true false ∷ shift false true true ∷
+         shift true false false ∷ shift true false true ∷ shift true true false ∷ shift true true true ∷ []
+
+abbrev pub change-before : State → State → ℕ
+change-before x y = cond (beq x.0 y.0) zero one
+abbrev pub change-after : State → State → ℕ
+change-after x y = cond (beq x.0 y.0 && not (beq x.1 y.1)) one zero
+
+pub change-checked : dual beq one one change-before change-after change ≡ true
+change-checked = refl
+
+-- Independently reconstruct all sixteen labels in each direction.
+pub change-labels : (x y : State) →
+    (past-label change beq all-states same beq state-eq bit-meet one one x y ≡ change-before x y) ×
+    (future-label change beq all-states same beq state-eq bit-meet one one x y ≡ change-after x y)
+change-labels (false, false) (false, false) = (refl, refl)
+change-labels (false, false) (false, true) = (refl, refl)
+change-labels (false, false) (true, false) = (refl, refl)
+change-labels (false, false) (true, true) = (refl, refl)
+change-labels (false, true) (false, false) = (refl, refl)
+change-labels (false, true) (false, true) = (refl, refl)
+change-labels (false, true) (true, false) = (refl, refl)
+change-labels (false, true) (true, true) = (refl, refl)
+change-labels (true, false) (false, false) = (refl, refl)
+change-labels (true, false) (false, true) = (refl, refl)
+change-labels (true, false) (true, false) = (refl, refl)
+change-labels (true, false) (true, true) = (refl, refl)
+change-labels (true, true) (false, false) = (refl, refl)
+change-labels (true, true) (false, true) = (refl, refl)
+change-labels (true, true) (true, false) = (refl, refl)
+change-labels (true, true) (true, true) = (refl, refl)
+
+-- With no history the two successors coincide. With no delay the
+-- two sources coincide. In either case the common state can loop.
+missing-left : (d : ℕ) → Clash change beq all-states zero d
+missing-left d =
+    (false, shift true false false, idle, (inr (inr (inr (inr (inl refl)))), refl),
+     (inl refl, refl), refl, refl, ([], refl, tt, tt),
+     pump change beq all-states idle.0 idle.0
+        ([], idle.0, idle.0, (refl, refl), false, [],
+         (idle, idle, (inl refl, refl), (inl refl, refl), refl, refl, (refl, refl))) d)
+
+missing-right : Fork change beq all-states
+    (Lasso (reverse change) beq all-states) (Continue change beq all-states zero)
+missing-right =
+    (false, shift false false true, idle, (inr (inl refl), refl), (inl refl, refl), refl, refl,
+     ([], idle.0, idle.0, (refl, refl), false, [],
+      (idle, idle, (inl refl, refl), (inl refl, refl), refl, refl, (refl, refl))),
+     ([], refl, tt, tt))
+
+pub change-iff : (h d : ℕ) → Window change beq all-states h d ↔ ((one ≤ h) × (one ≤ d))
+change-iff h d =
+    (λ dec.
+        (lt_of_not-le (λ le. obstruct change beq all-states (λ a u. refl) h d
+            (shrink change beq all-states zero d (missing-left d) h d le (le_refl d)) dec),
+         lt_of_not-le (λ le. no-finite-history change beq all-states (λ a u. refl)
+            zero missing-right h d le dec)),
+     λ bounds. (observer change beq all-states same d,
+        checked-window beq one one change-before change-after change beq all-states bit-meet same state-eq
+            change-checked h d bounds.0 bounds.1))
+
+-- The physical readout can ignore the middle sample. Compare the
+-- reference observer at all eight words, then specialize its proof.
+change-xor : (x y z : Bool) →
+    observer change beq all-states same one (x ∷ y ∷ z ∷ []) ≡ not (beq x z)
+change-xor false false false = refl
+change-xor false false true = refl
+change-xor false true false = refl
+change-xor false true true = refl
+change-xor true false false = refl
+change-xor true false true = refl
+change-xor true true false = refl
+change-xor true true true = refl
+
+pub change-readout : (x y z b : Bool) →
+    Target change beq all-states (x ∷ []) y (z ∷ []) b → not (beq x z) ≡ b
+change-readout x y z b h =
+    sym (change-xor x y z) ∙
+    checked-window beq one one change-before change-after change beq all-states bit-meet same state-eq
+        change-checked one one (le_refl one) (le_refl one) (x ∷ []) y (z ∷ []) refl refl b h
+
+-- pulse.sv with event phase and only pulse_in observed. An observer from
+-- reset is exact immediately. No bounded segment of the input suffices
+-- after an unknown start, even if any finite reporting delay is allowed.
+abbrev lo : Row Bool Bool
+lo = (false, false, false, false)
+abbrev hi : Row Bool Bool
+hi = (true, false, true, true)
+abbrev up : Row Bool Bool
+up = (false, true, false, true)
+abbrev down : Row Bool Bool
+down = (true, true, true, false)
+abbrev pub toggle : Seq (Row Bool Bool)
+toggle = lo ∷ hi ∷ up ∷ down ∷ []
+
+pub toggle-reset : ExactAfter toggle beq not zero (observer toggle beq not beq zero)
+toggle-reset =
+    checked-observer not beq zero beq (λ x y. zero) toggle beq bit-meet beq bit-eq refl zero zero-le
+
+pub toggle-window : (h d : ℕ) → Window toggle beq all-states h d → ⊥
+toggle-window = no-finite-window toggle beq all-states (λ a u. refl)
+    (false, hi, lo, (inr (inl refl), refl), (inl refl, refl), refl, refl,
+     (true ∷ [], false, true,
+      (flip up, flip down, (inr (inr (inl refl)), refl), (inr (inr (inr (inl refl))), refl),
+       refl, refl, (refl, refl)), false, [],
+      (lo, hi, (inl refl, refl), (inr (inl refl), refl), refl, refl, (refl, refl))),
+     (true ∷ [], false, true,
+      (down, up, (inr (inr (inr (inl refl))), refl), (inr (inr (inl refl)), refl),
+       refl, refl, (refl, refl)), false, [],
+      (lo, hi, (inl refl, refl), (inr (inl refl), refl), refl, refl, (refl, refl))))

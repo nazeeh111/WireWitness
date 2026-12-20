@@ -199,6 +199,40 @@ JOBS = [
         ),
     ),
     (
+        "window",
+        "theory/window/Lib.antt",
+        (),
+        (
+            "obstruct",
+            "decode",
+            "window-iff",
+            "protected",
+            "checked-window",
+            "shrink",
+            "larger",
+            "least-history",
+            "pump",
+            "no-finite-history",
+            "no-finite-window",
+            "layout",
+            "complete",
+            "canonical-iff",
+            "force-loop",
+            "lasso-iff",
+            "cutoff",
+            "decide-clash",
+            "history-choice",
+            "past-iff",
+            "both-iff",
+            "change-checked",
+            "change-labels",
+            "change-iff",
+            "change-readout",
+            "toggle-reset",
+            "toggle-window",
+        ),
+    ),
+    (
         "pending",
         "theory/pending/Lib.antt",
         (),
@@ -428,9 +462,9 @@ def check(args, folder):
             mounts["native"] = str(std / "native")
             settings["native-extensions"] = list(extensions)
         imported = {}
-        if name == "pending":
-            # A fresh mounted copy keeps the rank proof and the monitor on
-            # one nominal History type, even when only this job is run.
+        if name in ("pending", "window"):
+            # Use the same nominal History type as the rank proof, even
+            # when checking only this job.
             dep = project / "horizon"
             (dep / "src").mkdir(parents=True)
             (dep / "antt-project.json").write_text(
