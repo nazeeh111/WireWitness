@@ -8,7 +8,7 @@ KIT = build/community
 export PYTHONDONTWRITEBYTECODE := 1
 export PYTHONPATH := $(CURDIR)/src
 
-.PHONY: help scan-check source bootstrap kernel community community-deps check-logic quote adaptive-proof tracking-proof channel-proof axis-proof cell-proof channels peripherals channel-map lut-proof check-tour doctor test test-all test-ui test-live test-portable stress-observer demo studio tour bench integrated scaling scope arbiter fifo wheel release
+.PHONY: help scan-proof scan-check source bootstrap kernel community community-deps check-logic quote adaptive-proof tracking-proof channel-proof axis-proof cell-proof channels peripherals channel-map lut-proof check-tour doctor test test-all test-ui test-live test-portable stress-observer demo studio tour bench integrated scaling scope arbiter fifo wheel release
 
 help:
 	@printf '%s\n' \
@@ -32,6 +32,7 @@ help:
 	  'make stress-observer  Check continuations and all three-state pair merges' \
 	  'make test-live     Exercise a real local HTTP studio from inspection to replay evidence' \
 	  'make tour          Rebuild all six recorded experiments for the offline studio' \
+	  'make scan-proof    Recheck four whole AXI timelines and reading advice with both AnTT kernels' \
 	  'make scan-check    Compare 74 captures against all 65,536 AXI control histories' \
 	  'make check-tour    Replay every downloadable gallery bundle' \
 	  'make bench         Benchmark the pinned RTL suite with synthesis and place and route' \
@@ -150,6 +151,9 @@ check-tour:
 
 SCAN_ROOT ?= build/axis-scan
 SCAN_SRC = integration/axis_scan
+scan-proof:
+	$(PYTHON) tools/check_scan_quote.py --out build/axis-scan.json
+
 scan-check:
 	$(PYTHON) $(SCAN_SRC)/axis_scan.py generate --challenge --rtl $(SCAN_SRC)/axis_register.v --out "$(SCAN_ROOT)/oracle"
 	cmp $(SCAN_SRC)/expected.csv "$(SCAN_ROOT)/oracle/expected.csv"

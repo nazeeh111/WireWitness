@@ -71,6 +71,7 @@ jobs:
       - run: make adaptive-proof
       - run: make tracking-proof
       - run: make channel-proof
+      - run: make scan-proof
       - run: make cell-proof
       - name: Compare sender support with all partitions on two finite alphabets
         run: python3 -B tests/check_support.py

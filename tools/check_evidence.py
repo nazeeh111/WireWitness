@@ -18,6 +18,8 @@ from check_antt import JOBS, sha
 from check_axis import CLAIMS as AXIS_CLAIMS
 from check_cells import source as cell_source
 from check_channel import source as channel_source
+from check_scan_quote import CASES as SCAN_CASES
+from check_scan_quote import source as scan_source
 from check_track import source as continuous_source
 from deps import REVISION, ROOT
 from quote import document
@@ -201,6 +203,24 @@ def check(compared=None):
         "Outdated skid register control proof",
     )
     receipts["axis-control"] = axis
+    scan = read(EVIDENCE / "axis_scan/antt.json")
+    text, heads, subjects = scan_source()
+    ensure(
+        scan["extensions"] == []
+        and scan["source"] == hash_bytes(text.encode())
+        and set(scan["statements"]) == set(heads)
+        and scan["inputs"] == subjects,
+        "Outdated AXI scan proof",
+    )
+    for case in SCAN_CASES:
+        folder = EVIDENCE / "axis_scan" / case
+        proof = read(folder / "proof.json")
+        ensure(
+            proof["transcript_sha256"] == sha(folder / "closed.ww")
+            and proof["kernel_sha256"] == recorded["steps"][-1]["sha256"],
+            f"Stale AXI scan transcript for {case}",
+        )
+    receipts["axis-scan"] = scan
     for receipt in receipts.values():
         ensure(
             receipt["axioms"] == [] and receipt["kernels"] == ["new", "proved"],
