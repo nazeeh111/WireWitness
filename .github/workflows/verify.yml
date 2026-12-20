@@ -58,6 +58,7 @@ jobs:
         uses: YosysHQ/setup-oss-cad-suite@c7845bc0d335c8076aa22047e85972caa8a916df # v4
         with:
           version: "2026-10-25"
+          github-token: ${{ github.token }}
       - name: Prove and compile the kernel with pinned community dependencies
         run: make community JOBS=2
       - name: Enable the pinned AnTT tools
