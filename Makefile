@@ -1,14 +1,14 @@
 PYTHON ?= python3
 BAZEL ?= bazel
 JOBS ?= 1
-UI_TESTS = tests/studio.test.mjs tests/track.test.mjs tests/channel.test.mjs
+UI_TESTS = tests/studio.test.mjs tests/track.test.mjs tests/channel.test.mjs tests/scan.test.mjs
 WW = $(PYTHON) -B ./ww
 RATTLE = build/rattle/rattle
 KIT = build/community
 export PYTHONDONTWRITEBYTECODE := 1
 export PYTHONPATH := $(CURDIR)/src
 
-.PHONY: help source bootstrap kernel community community-deps check-logic quote adaptive-proof tracking-proof channel-proof axis-proof cell-proof channels peripherals channel-map lut-proof check-tour doctor test test-all test-ui test-live test-portable stress-observer demo studio tour bench integrated scaling scope arbiter fifo wheel release
+.PHONY: help scan-check source bootstrap kernel community community-deps check-logic quote adaptive-proof tracking-proof channel-proof axis-proof cell-proof channels peripherals channel-map lut-proof check-tour doctor test test-all test-ui test-live test-portable stress-observer demo studio tour bench integrated scaling scope arbiter fifo wheel release
 
 help:
 	@printf '%s\n' \
@@ -32,6 +32,7 @@ help:
 	  'make stress-observer  Check continuations and all three-state pair merges' \
 	  'make test-live     Exercise a real local HTTP studio from inspection to replay evidence' \
 	  'make tour          Rebuild all six recorded experiments for the offline studio' \
+	  'make scan-check    Compare 74 captures against all 65,536 AXI control histories' \
 	  'make check-tour    Replay every downloadable gallery bundle' \
 	  'make bench         Benchmark the pinned RTL suite with synthesis and place and route' \
 	  'make integrated    Compare total resources of the benchmark DUTs with and without instrumentation' \
@@ -137,13 +138,25 @@ studio:
 tour:
 	$(PYTHON) tools/tour.py --build
 	$(PYTHON) tools/channel_lab.py --render
+	$(PYTHON) tools/check_scan.py --render
 	$(PYTHON) tools/identity.py
 
 check-tour:
 	$(PYTHON) tools/check_tour.py
 	$(PYTHON) tools/check_memory.py
+	$(PYTHON) tools/check_scan.py
 	$(PYTHON) tools/channel_lab.py --replay
 	$(WW) track src/wirewitness/examples/pipeline.json --replay docs/evidence/pipeline/bundle --timeout 420
+
+SCAN_ROOT ?= build/axis-scan
+SCAN_SRC = integration/axis_scan
+scan-check:
+	$(PYTHON) $(SCAN_SRC)/axis_scan.py generate --challenge --rtl $(SCAN_SRC)/axis_register.v --out "$(SCAN_ROOT)/oracle"
+	cmp $(SCAN_SRC)/expected.csv "$(SCAN_ROOT)/oracle/expected.csv"
+	$(PYTHON) $(SCAN_SRC)/single_reads.py "$(SCAN_ROOT)/oracle" --out "$(SCAN_ROOT)/readings.json"
+	cmp $(SCAN_SRC)/single_reads.json "$(SCAN_ROOT)/readings.json"
+	$(WW) track $(SCAN_SRC)/project.json --timeout 600 -o "$(SCAN_ROOT)/track"
+	$(PYTHON) $(SCAN_SRC)/check.py --oracle "$(SCAN_ROOT)/oracle" --track "$(SCAN_ROOT)/track" --out "$(SCAN_ROOT)/scans"
 
 bench:
 	$(PYTHON) benchmarks/run.py --route --repeat 3 --timeout 600

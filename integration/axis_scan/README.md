@@ -36,10 +36,12 @@ The optional [single-reading check](single_reads.py) considers every missing bit
 
 ## Reproduction
 
-Run these commands from this directory with Python 3.10+, `iverilog` and `vvp`. Set `RTL` to the path of the pinned `axis_register.v`. A previous `make channels` from the repository root places it under `build/upstream/`. Use a fresh output directory.
+From the repository root, `make scan-check` runs the entire comparison, including the native transition checks and fresh replay for every capture. It uses the [bundled MIT-licensed RTL](axis_register.v) and needs no network. To repeat the experiment with a fresh destination set `SCAN_ROOT=build/another-scan` on the make command line.
+
+To regenerate only the independent answers, run these commands from this directory with Python 3.10+, `iverilog` and `vvp`. Use a fresh output directory.
 
 ```sh
-python3 axis_scan.py generate --rtl "$RTL" --out /tmp/axis-oracle --challenge
+python3 axis_scan.py generate --rtl axis_register.v --out /tmp/axis-oracle --challenge
 cmp expected.csv /tmp/axis-oracle/expected.csv
 python3 single_reads.py /tmp/axis-oracle --out /tmp/axis-readings.json
 cmp single_reads.json /tmp/axis-readings.json
