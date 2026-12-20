@@ -50,8 +50,9 @@ CASES = {
     "narrow": (4096, 0),
     "wide65536": (65536, 0),
     "wide131072": (131072, 0),
+    "holdout": (200015, 0),
 }
-WIDE = {"wide", "wide65536", "wide131072"}
+WIDE = {"wide", "wide65536", "wide131072", "holdout"}
 TIMEOUT = 600
 
 
@@ -61,7 +62,8 @@ def requests(case, n):
     if case == "burst":
         return [0b01010 + (i % 2) for i in range(n)]
     if case in WIDE or case in ("mixed", "stress", "control", "narrow"):
-        data = shake_256(b"stream-scan-v1").digest(n - 17)
+        seed = b"stream-scan-holdout" if case == "holdout" else b"stream-scan-v1"
+        data = shake_256(seed).digest(n - 17)
         return [x & 31 for x in data] + [0b01101] * 8 + gap
     return gap + [0b01100] * (n - 10) + [0b01100 if case == "hidden" else 0b11100]
 
@@ -75,7 +77,8 @@ def simulate(case, n, wd):
     q = 0
     trace = []
     with (wd / "traffic.hex").open("w", encoding="ascii") as stream:
-        masks = shake_256(b"stream-fill-v1").digest(n) if extra else bytes(n)
+        seed = b"stream-fill-holdout" if case == "holdout" else b"stream-fill-v1"
+        masks = shake_256(seed).digest(n) if extra else bytes(n)
         for code, z in zip(requests(case, n), masks, strict=True):
             fill_mask = z & 15
             stream.write(f"{(fill_mask << 9) + (q << 5) + code:x}\n")
@@ -352,7 +355,7 @@ def one(case, host_only, wd):
                 timeout=TIMEOUT,
             )
     except Limit as exc:
-        if case != "wide131072" or "Too many distinct capture transfers" not in str(exc):
+        if case != "holdout" or "Too many distinct capture transfers" not in str(exc):
             raise
         row.update(status="unknown", reason=str(exc))
     if scan is not None:

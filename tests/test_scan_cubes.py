@@ -52,6 +52,20 @@ class ScanCubeTests(unittest.TestCase):
         self.assertEqual(t.checked("post", 1, 1, 1), (0, 0))
         self.assertEqual(len(t.problems), 2)
 
+    def test_irreducible_images_still_stop_without_a_verdict(self):
+        # Every source admits all one-hot successor words. For a known
+        # zero mask m the image is its complement. Different images
+        # cannot share a certificate with the output fully pinned.
+        n = 14
+        t = tables([(q, 1 << d, int(d == 0), d, d) for q, d in product(range(n), repeat=2)], n)
+        with self.assertRaisesRegex(Limit, "Too many distinct"):
+            for mask in range(scan_transfer.MAX_TRANSFERS + 1):
+                a, b = t.checked("post", mask, 0, 1)
+                self.assertEqual(a | b, ((1 << n) - 1) ^ mask)
+        self.assertTrue(t.compressed)
+        self.assertLessEqual(t.words, scan_transfer.MAX_WORDS)
+        self.assertLessEqual(len(t.problems), scan_transfer.MAX_TRANSFERS)
+
     def test_damaged_lookup_cannot_substitute_a_different_input_or_answer(self):
         for seed, bad in ((3, 1), (5, 2), (5, 0)):
             t = compact()

@@ -43,7 +43,7 @@ The baseline records [this source revision](https://github.com/nazeeh111/WireWit
 
 The extended study runs the same stimuli with **partially specified proof inputs**. On direct overflow, WireWitness tries covering many requests with a single universal question. For a positive state bit it pins a matching transition. For each negative bit it retains an absent source or a mismatched observation on every incoming transition. Other input bits may range freely. The proposed output mask remains fixed. The host tests membership against the stored question. Rattle has to establish that the output matches on **every completion**. The budget is unchanged.
 
-The driver counts exact calls and their hypothetical encoded sizes separately in the small wide case. It never treats an unbuilt direct certificate as successful. `wide65536` and `wide131072` use longer recordings from the same stimulus family. At the upper end only a transfer-limit result is allowed to stand as `unknown`. Unexpected timeouts and checker failures fail the study.
+The driver counts exact calls and their hypothetical encoded sizes separately in the small wide case. It never treats an unbuilt direct certificate as successful. `wide65536` and `wide131072` use longer recordings from the same stimulus family. We tuned the exclusions after seeing the 131,072-edge result. The new `holdout` case keeps the same RTL, with 200,015 edges and separate seeds `stream-scan-holdout` and `stream-fill-holdout` fixed before its first run. Only a transfer-limit result on that profile can stand as `unknown`. Unexpected timeouts and checker failures fail the study.
 
 ## Method and limits
 

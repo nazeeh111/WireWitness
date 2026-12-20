@@ -242,7 +242,10 @@ class Transfers:
                     zero |= different
             elif not mismatch:
                 states |= 1 << s
-            elif not reject & mismatch:
+            elif states >> s & 1 and not (active >> s & 1):
+                # This source has already been pinned inactive.
+                continue
+            elif not (reject & mismatch):
                 # For each other row to a zero output, preserve one
                 # known mismatch, reusing earlier exclusions if possible.
                 reject |= mismatch & -mismatch
