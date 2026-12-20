@@ -47,3 +47,42 @@ jobs:
           doc=json.loads(Path("build/native/build.json").read_bytes())
           print("::notice title=checked::" + json.dumps({"theorem":doc['steps'][-2],"executable":doc['steps'][-1],"sources":doc['sources']}))
           PY
+      - name: Contrast order, length, selected input and proof predicate
+        run: |
+          ulimit -v 8388608
+          python3 -B - <<'PY'
+          import hashlib
+          import re
+          import subprocess
+          from pathlib import Path
+          target=Path("kernel/src/main.rt")
+          raw=target.read_text()
+          start=raw.index("fn tree(words:")
+          end=raw.index("#[unconfined]\nfn emit",start)
+          piece=raw[start:end]
+          cases=[
+              ("swap","Some(Cover::Fork(i, Box::new(a), Box::new(b)))","Some(Cover::Fork(i, Box::new(b), Box::new(a)))"),
+              ("extra","return Some(Cover::Done);","proof_word(words)?;\n        return Some(Cover::Done);"),
+              ("slot","Some(Cover::Fork(i, Box::new(a), Box::new(b)))","Some(Cover::Fork(0, Box::new(a), Box::new(b)))"),
+              ("unchecked","if !certify(&proof, gates, slots, root) {","if certify(&proof, gates, slots, root) {"),
+          ]
+          missed = []
+          try:
+              for name,before,after in cases:
+                  assert piece.count(before)==1
+                  data=raw[:start]+piece.replace(before,after)+raw[end:]
+                  assert data!=raw
+                  target.write_text(data)
+                  run=subprocess.run(["python3","tools/build_kernel.py","--work","build/test-"+name,"--jobs","2"], text=True, stdout=subprocess.PIPE,stderr=subprocess.STDOUT,timeout=360)
+                  msg=re.sub(r"\x1b\[[0-9;]*m","",run.stdout).replace("/home/runner/work/WireWitness/WireWitness/","")
+                  msg=msg.split("Checking theorem witness")[-1].split("Traceback (most recent call last):")[0]
+                  note=msg[:2100].replace("%","%25").replace("\r","%0D").replace("\n","%0A")
+                  print(f"::notice title={name}::{name} rc={run.returncode} hash={hashlib.sha256(data.encode()).hexdigest()} {note}",flush=True)
+                  if not run.returncode or "Checking theorem witness" not in run.stdout or "Checking verdict witness" in run.stdout:
+                      missed.append(name)
+          finally:
+              target.write_text(raw)
+          assert not missed,missed
+          print("All four mutations stopped before a verdict")
+          PY
+          git diff --exit-code -- kernel
