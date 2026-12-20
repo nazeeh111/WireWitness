@@ -1,0 +1,84 @@
+"""Reject incomplete distributions before executing an extracted program."""
+
+import gzip
+import json
+import sys
+import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+import check_release
+import release
+
+
+class ReleaseTests(unittest.TestCase):
+    def test_notice_inventory_and_contents(self):
+        name = "LICENSE"
+        data = b"redistribution terms"
+        paths = release.digest(json.dumps([name]).encode())
+        contents = release.digest(json.dumps({name: release.digest(data)}).encode())
+        with (
+            TemporaryDirectory() as tmp,
+            patch.multiple(release, NOTICE_PATHS=paths, NOTICE_CONTENTS=contents),
+        ):
+            root = Path(tmp)
+            with self.assertRaisesRegex(SystemExit, "inventory"):
+                release.notice_files(root)
+            (root / name).write_bytes(data)
+            self.assertEqual(release.notice_files(root), {name: data})
+            (root / name).write_bytes(b"changed")
+            with self.assertRaisesRegex(SystemExit, "contents"):
+                release.notice_files(root)
+            (root / "scratch").write_bytes(b"unrelated")
+            # Stop before opening files in an unexpected directory.
+            with (
+                patch.object(Path, "read_bytes", side_effect=AssertionError),
+                self.assertRaisesRegex(SystemExit, "inventory"),
+            ):
+                release.notice_files(root)
+
+    def test_archive_reproducible_and_checked_before_smoke(self):
+        wanted = {"ww": (b"entry", 0o755), "src/main.py": (b"source", 0o644)}
+        with (
+            TemporaryDirectory() as tmp,
+            patch.object(check_release, "files", side_effect=lambda **kwargs: wanted.copy()),
+            patch.object(check_release, "smoke") as smoke,
+        ):
+            root = Path(tmp)
+            a, b = root / "one", root / "two"
+            release.pack(a, wanted)
+            release.pack(b, dict(reversed(wanted.items())))
+            self.assertEqual(a.read_bytes(), b.read_bytes())
+            changes = {
+                "missing": {"ww": wanted["ww"]},
+                "extra": {**wanted, "unrelated": (b"more", 0o644)},
+                "mode": {**wanted, "ww": (b"entry", 0o644)},
+                "changed": {**wanted, "ww": (b"ENTRY", 0o755)},
+            }
+            for name, files in changes.items():
+                with self.subTest(name=name):
+                    archive = root / name
+                    release.pack(archive, files)
+                    with self.assertRaises(SystemExit):
+                        check_release.check(archive)
+            raw = a.read_bytes()
+            tar = gzip.decompress(raw)
+            trailers = {
+                "missing": raw[:-8],
+                "checksum": raw[:-8] + bytes([raw[-8] ^ 1]) + raw[-7:],
+                "unexpected": raw + b"junk",
+                "short record": gzip.compress(tar[:-512]),
+                "nonzero padding": gzip.compress(tar[:-1] + b"x"),
+            }
+            for name, damaged in trailers.items():
+                b.write_bytes(damaged)
+                with self.subTest(trailer=name), self.assertRaisesRegex(SystemExit, "Invalid archive"):
+                    check_release.check(b)
+            smoke.assert_not_called()
+            check_release.check(a)
+            smoke.assert_called_once()
+            package, workspace = smoke.call_args.args
+            self.assertEqual(package.parent, workspace.parent)
+            self.assertNotEqual(package, workspace)

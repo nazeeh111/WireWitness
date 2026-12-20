@@ -2,91 +2,183 @@
 """Check the candidate against the versioned checkout before executing it."""
 
 import argparse
+import gzip
 import json
 import os
 import subprocess
 import tarfile
 import tempfile
+import zlib
 from pathlib import Path
 
-from release import PACKAGE, files
+from release import PACKAGE, VERSION, digest, files
 
 
 def check(path: Path, notices=None):
     expected = files(notices=notices)
     with tempfile.TemporaryDirectory(prefix="wirewitness release ") as temp:
-        root = Path(temp)
-        with tarfile.open(path, "r|gz") as archive:
-            for item in archive:
-                name = item.name.removeprefix(PACKAGE + "/")
-                if not item.isfile() or name == item.name or name not in expected:
-                    raise SystemExit(f"Unexpected archive member {item.name!r}")
-                data, mode = expected.pop(name)
+        root = Path(temp).resolve() / PACKAGE
+        try:
+            with gzip.open(path, "rb") as stream, tarfile.open(fileobj=stream, mode="r:") as archive:
+                for item in archive:
+                    name = item.name.removeprefix(PACKAGE + "/")
+                    if not item.isfile() or name == item.name or name not in expected:
+                        raise SystemExit(f"Unexpected archive member {item.name!r}")
+                    data, mode = expected.pop(name)
+                    if (
+                        item.size != len(data)
+                        or item.mode != mode
+                        or archive.extractfile(item).read() != data
+                    ):
+                        raise SystemExit(f"Changed archive member {name}")
+                    dest = root / name
+                    dest.parent.mkdir(parents=True, exist_ok=True)
+                    with dest.open("xb") as f:
+                        f.write(data)
+                    dest.chmod(mode)
+                # tarfile stops at the first zero block. Consume the second
+                # block and record padding through EOF to validate the gzip CRC.
+                tail = stream.read(tarfile.RECORDSIZE + 1)
                 if (
-                    item.size != len(data)
-                    or item.mode != mode
-                    or archive.extractfile(item).read() != data
+                    not tarfile.BLOCKSIZE <= len(tail) <= tarfile.RECORDSIZE
+                    or any(tail)
+                    or stream.tell() % tarfile.RECORDSIZE
                 ):
-                    raise SystemExit(f"Changed archive member {name}")
-                dest = root / name
-                dest.parent.mkdir(parents=True, exist_ok=True)
-                with dest.open("xb") as f:
-                    f.write(data)
-                dest.chmod(mode)
+                    raise SystemExit("Invalid archive trailer")
+        except (EOFError, OSError, tarfile.TarError, zlib.error) as exc:
+            raise SystemExit(f"Invalid archive. {exc}") from exc
         if expected:
             raise SystemExit("Missing files " + ", ".join(sorted(expected)[:5]))
-        # Ensure the source tree and another installation cannot satisfy imports.
-        env = {k: v for k, v in os.environ.items() if k not in ("PYTHONPATH", "WIREWITNESS_KERNEL")}
-        env["PYTHONDONTWRITEBYTECODE"] = "1"
-        env["PATH"] = str(root / "build") + os.pathsep + env["PATH"]
+        smoke(root, root.parent / "user workspace")
 
-        def run(*args):
-            return subprocess.run(
-                [root / "ww", *args], env=env, cwd=root, check=True, text=True, stdout=subprocess.PIPE
-            ).stdout
 
-        print(run("doctor"), flush=True)
-        run("init", "project")
-        run("build", "project/project.json", "-o", "result", "--timeout", "300")
-        result = json.loads(
-            run("verify", "project/project.json", "result", "--json", "--timeout", "300")
+def smoke(root, work):
+    """Use only the extracted CLI and checker from a fresh, unrelated working directory."""
+    work.mkdir()
+    env = os.environ.copy()
+    for key in ("PYTHONPATH", "PYTHONHOME", "WIREWITNESS_KERNEL"):
+        env.pop(key, None)
+    env["PYTHONNOUSERSITE"] = env["PYTHONDONTWRITEBYTECODE"] = "1"
+    env["PATH"] = str(root / "build") + os.pathsep + env["PATH"]
+    kernel = root / "build/wirewitness-kernel"
+    kernel_hash = digest(kernel.read_bytes())
+
+    def run(*args):
+        return subprocess.run(
+            [root / "ww", *args], env=env, cwd=work, check=True, text=True, stdout=subprocess.PIPE
+        ).stdout
+
+    def proof(bundle):
+        folder = work / bundle
+        receipt = json.loads((folder / "proof.json").read_bytes())
+        if receipt["kernel_sha256"] != kernel_hash or receipt["transcript_sha256"] != digest(
+            (folder / "closed.ww").read_bytes()
+        ):
+            raise SystemExit(f"Unexpected checker or transcript in {bundle}")
+
+    def compile_and_replay(command, example, *flags):
+        run("init", example, "--example", example)
+        args = [command, example + "/project.json", *flags, "--timeout", "300", "--json"]
+        bundle = example + "-result"
+        built = json.loads(run(*args, "--synth", "-o", bundle))
+        proof(bundle)
+        replayed = json.loads(run(*args, "--replay", bundle))
+        # Replay revalidates the RTL but does not regenerate mapping estimates.
+        mapping = built.pop("mapping")
+        if (
+            replayed.pop("mapping") is not None
+            or replayed != built
+            or built["proof"] != "rattle"
+            or not built["questions"]
+        ):
+            raise SystemExit(f"Unexpected {example} replay")
+        print(f"{command} replayed {built['questions']} native obligations", flush=True)
+        return built, mapping
+
+    if run("--version").strip() != VERSION:
+        raise SystemExit("The extracted CLI version differs from the archive")
+    doctor = run("doctor")
+    print(doctor, flush=True)
+    if str(kernel) not in doctor:
+        raise SystemExit("Doctor did not find the packaged checker")
+    run("init", "project")
+    run("build", "project/project.json", "-o", "result", "--timeout", "300")
+    proof("result")
+    result = json.loads(run("verify", "project/project.json", "result", "--json", "--timeout", "300"))
+    if result["cost"] != 2 or result["proof"] != "rattle" or not result["eda"]["monitor_replay"]:
+        raise SystemExit("Unexpected installed smoke test result")
+
+    pipe, mapping = compile_and_replay("track", "pipeline")
+    if (
+        pipe["cost"] != 0
+        or pipe["lookback"]["previous_samples"] != 2
+        or pipe["memory"]["states"] != 4
+        or not pipe["memory"]["minimal_for_pins"]
+        or pipe["eda"]["simulated_rules"] != 16
+        or pipe["eda"]["yosys_step_checks"] != 2
+        or pipe["eda"]["dut_preservation"]["state_bits"] != 2
+        or not mapping["ff"]
+    ):
+        raise SystemExit("Unexpected packaged pipeline result")
+
+    bus, mapping = compile_and_replay(
+        "encode",
+        "requests",
+        "--send",
+        "high",
+        "mem_wstrb",
+        "--also",
+        "mem_valid && !mem_instr && !mem_ready && high && write",
+        "--also",
+        "mem_valid && !mem_instr && mem_ready && high && partial",
+        "--lut4",
+    )
+    if (
+        bus["width"] != 2
+        or len(bus["raw"]) != 5
+        or bus["messages"] != 4
+        or set(bus.get("lut4", ())) != {"sender", "receiver", "raw"}
+        or bus["eda"]["simulated_rows"] != 256
+        or bus["eda"]["yosys_sat_checks"] != 4
+        or not bus["eda"]["raw_checked"]
+        or any(not mapping[block]["lut4"] for block in ("sender", "receiver", "raw"))
+    ):
+        raise SystemExit("Unexpected packaged channel result")
+
+    capture = [
+        root / "src/wirewitness/examples/router.json",
+        root / "integration/router/router.vcd",
+        "--scope",
+        "router_tb",
+        "--skip",
+        "1",
+        "--reset-net",
+        "router_tb.rst",
+        "--timeout",
+        "300",
+        "--json",
+    ]
+    if json.loads(run("diagnose", *capture))["status"] != "ambiguous":
+        raise SystemExit("Unexpected packaged capture result")
+    menu = ["lane[0]@0=1", "lane[1]@0=1", *(f"full[{i}]@1=1" for i in range(4))]
+    args = [word for key in menu for word in ("--read", key)]
+    reads = json.loads(
+        run(
+            "resolve",
+            *capture,
+            *args,
+            "--replay",
+            root / "docs/evidence/router/bundle",
+            "--answers",
+            "011",
         )
-        if result["cost"] != 2 or result["proof"] != "rattle" or not result["eda"]["monitor_replay"]:
-            raise SystemExit("Unexpected installed smoke test result")
-        capture = [
-            "src/wirewitness/examples/router.json",
-            "integration/router/router.vcd",
-            "--scope",
-            "router_tb",
-            "--skip",
-            "1",
-            "--reset-net",
-            "router_tb.rst",
-            "--timeout",
-            "300",
-            "--json",
-        ]
-        if json.loads(run("diagnose", *capture))["status"] != "ambiguous":
-            raise SystemExit("Unexpected packaged capture result")
-        menu = ["lane[0]@0=1", "lane[1]@0=1", *(f"full[{i}]@1=1" for i in range(4))]
-        args = [word for key in menu for word in ("--read", key)]
-        reads = json.loads(
-            run(
-                "resolve",
-                *capture,
-                *args,
-                "--replay",
-                "docs/evidence/router/bundle",
-                "--answers",
-                "011",
-            )
-        )
-        if (reads["fixed_cost"], reads["worst_cost"], reads["status"]) != (6, 3, "failure"):
-            raise SystemExit("Unexpected packaged policy replay")
-        run("studio", "--offline", "tour.html")
-        if (root / "tour.html").read_bytes() != (root / "docs/demo.html").read_bytes():
-            raise SystemExit("The packaged demo differs from its sources")
-        print("Verified archive bytes, checker, mailbox, capture, reading policy and offline studio")
+    )
+    if (reads["fixed_cost"], reads["worst_cost"], reads["status"]) != (6, 3, "failure"):
+        raise SystemExit("Unexpected packaged policy replay")
+    run("studio", "--offline", "tour.html")
+    if (work / "tour.html").read_bytes() != (root / "docs/demo.html").read_bytes():
+        raise SystemExit("The packaged demo differs from its sources")
+    print("Verified archive members, checker, mailbox, tracking, channel, capture, policy and studio")
 
 
 if __name__ == "__main__":

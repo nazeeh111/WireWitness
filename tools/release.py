@@ -16,10 +16,32 @@ from deps import COMPILER_SHA, REVISION, ROOT
 
 VERSION = "0.1.0"
 PACKAGE = f"wirewitness-{VERSION}-linux-x86_64"
+# Sorted relative paths and their SHA-256 map in the pinned community kit
+# (tools/deps.py). Review both when updating the upstream toolchain.
+NOTICE_PATHS = "ae0a61122cc1b58c659320c9e5a2579b944f794feafba212fa82e207ac5f6eda"
+NOTICE_CONTENTS = "c9d6050f9050a975c0648e75f2fa8b782702fed183442a4a5bf1581f9c29ffc4"
 
 
 def digest(data):
     return hashlib.sha256(data).hexdigest()
+
+
+def notice_files(folder):
+    """Validate the inventory before reading files from an external directory."""
+    names = []
+    for path in folder.rglob("*"):
+        if path.is_symlink() or not (path.is_dir() or path.is_file()):
+            raise SystemExit("Linked or special file in redistribution notices")
+        if path.is_file():
+            names.append(path.relative_to(folder).as_posix())
+    names.sort()
+    if digest(json.dumps(names).encode()) != NOTICE_PATHS:
+        raise SystemExit("Redistribution notice inventory differs from the pinned kit")
+    files = {name: (folder / name).read_bytes() for name in names}
+    hashes = {name: digest(data) for name, data in files.items()}
+    if digest(json.dumps(hashes, sort_keys=True).encode()) != NOTICE_CONTENTS:
+        raise SystemExit("Redistribution notice contents differ from the pinned kit")
+    return files
 
 
 def checked_build(tree, binary, receipt):
@@ -88,9 +110,11 @@ def files(root=ROOT, notices=None):
             notices = root / "build/replay/notices"
     if not (notices / "rattle" / "LICENSE").is_file():
         raise SystemExit("Missing upstream redistribution notices")
-    for path in sorted(notices.rglob("*")):
-        if path.is_file():
-            include(path, "licenses/" + path.relative_to(notices).as_posix(), 0o644)
+    for name, data in notice_files(notices).items():
+        key = "licenses/" + name
+        if key in result:
+            raise SystemExit(f"Duplicate redistribution notice {key}")
+        result[key] = (data, 0o644)
     manifest = {
         "format": "wirewitness.release/1",
         "name": PACKAGE,
@@ -108,7 +132,7 @@ def pack(output, contents):
     output.parent.mkdir(parents=True, exist_ok=True)
     with (
         output.open("xb") as stream,
-        gzip.GzipFile(filename="", mode="wb", fileobj=stream, mtime=0) as gz,
+        gzip.GzipFile(filename="", mode="wb", fileobj=stream, mtime=0, compresslevel=9) as gz,
         tarfile.open(fileobj=gz, mode="w|", format=tarfile.PAX_FORMAT) as bundle,
     ):
         for name, (data, mode) in sorted(contents.items()):
