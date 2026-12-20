@@ -92,6 +92,48 @@ JOBS = [
         ("rail-sound", "rail-value", "nominal", "independent", "reconvergence"),
     ),
     (
+        "transfer",
+        "theory/transfer/Lib.antt",
+        ("nat",),
+        (
+            "key-iff",
+            "permits-iff",
+            "word-iff",
+            "args-iff",
+            "intersect-column",
+            "narrow-exact",
+            "column-iff",
+            "candidate-iff",
+            "hit-iff",
+            "seed-related",
+            "selected-sound",
+            "check-iff",
+            "batch-sound",
+            "direct-iff",
+            "recheck-sound",
+            "lowest-first",
+            "winner",
+            "append-candidates",
+            "append-hit",
+            "positive-row",
+            "negative-row",
+            "projection-sound",
+            "vector-iff",
+            "pattern-iff",
+            "transfer-sound",
+            "overlap-bit",
+            "overlap-projection",
+            "compact-checked",
+            "compact-sound",
+            "index-tests",
+            "projected-cubes",
+            "known-free",
+            "guard-iff",
+            "index-guard",
+            "layout-trap",
+        ),
+    ),
+    (
         "hindsight",
         "theory/hindsight/Lib.antt",
         (),
@@ -255,8 +297,9 @@ def check(args, folder):
             settings["native-extensions"] = list(extensions)
         (project / "antt-project.json").write_text(json.dumps(settings))
         bindings = {"Lib.antt": source}
-        if name in ("phase", "pulse"):
+        if name in ("phase", "pulse", "transfer"):
             bindings["Nand.antt"] = "kernel/specs/Lib.antt"
+        if name in ("phase", "pulse"):
             bindings["Observer.antt"] = "theory/src/Lib.antt"
         for module, path in bindings.items():
             shutil.copyfile(ROOT / path, src / module)

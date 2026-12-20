@@ -1,0 +1,977 @@
+pub mod Nand
+
+-- The bit positions of a candidate mask name certified questions.
+-- A word lists its bits least significant first. Separating words keeps
+-- field boundaries even when two flattened input vectors look alike.
+from std.Bool use Bool, true, false, beq, not, ◌&&◌, ◌||◌
+from std.Bool use true≢false, false≢true, and-eq-true_iff
+from std.List use List, [], ◌∷◌, ◌++◌, append_assoc, cons-eq-cons, nil≢cons, cons≢nil
+from std.Logic use ◌↔◌, ◌⊎◌, inl, inr
+from std.Path use ap, refl, sym, subst, ◌≡◌, ◌∙◌
+from Prim.Native.Nat use ℕ, zero, suc
+from native.List use get_or
+from transfer.Nand use Rail, Gate, Cover, done, pin, any, admits, R, closed, sound, value
+
+abbrev pub Bits : Type 0
+Bits = List Bool
+
+abbrev pub Fields : Type 0
+Fields = List Bits
+
+abbrev pub Pattern : Type 0
+Pattern = List (List Rail)
+
+-- A key consists of a transfer-kind token and the two output words.
+-- The lookup and graph selector share the same token. The host assigns
+-- distinct tokens to post, pre, overlap, read and decisive.
+abbrev pub Key : Type 0
+Key = Bits × Bits × Bits
+
+abbrev pub Query : Type 0
+Query = Key × Fields
+
+abbrev pub Cube : Type 0
+Cube = Key × Pattern × Cover
+
+abbrev pub Fixes : Pattern → Fields → Type 0
+Fixes [] [] = Unit {0}
+Fixes [] (b ∷ bs) = ⊥
+Fixes (r ∷ rs) [] = ⊥
+Fixes (r ∷ rs) (b ∷ bs) = R r b × Fixes rs bs
+
+abbrev pub Covers : Cube → Query → Type 0
+Covers c q = (c.0 ≡ q.0) × Fixes c.1 q.1
+
+and-iff : (a b : Bool) {P Q : Type 0} →
+    ((a ≡ true) ↔ P) → ((b ≡ true) ↔ Q) → ((a && b) ≡ true) ↔ (P × Q)
+and-iff a b x y =
+    let both = and-eq-true_iff a b in
+    (λ v. let q = both.0 v in (x.0 q.0, y.0 q.1),
+     λ q. both.1 (x.1 q.0, y.1 q.1))
+
+same-bit : (a b : Bool) → (beq a b ≡ true) ↔ (a ≡ b)
+same-bit true true = (λ h. refl, λ h. refl)
+same-bit true false = (λ h. absurd (false≢true h), λ h. absurd (true≢false h))
+same-bit false true = (λ h. absurd (false≢true h), λ h. absurd (false≢true h))
+same-bit false false = (λ h. refl, λ h. refl)
+
+abbrev pub same : Bits → Bits → Bool
+same [] [] = true
+same [] (b ∷ bs) = false
+same (a ∷ xs) [] = false
+same (a ∷ xs) (b ∷ ys) = beq a b && same xs ys
+
+same-iff : (a b : Bits) → (same a b ≡ true) ↔ (a ≡ b)
+same-iff [] [] = (λ h. refl, λ h. refl)
+same-iff [] (b ∷ ys) = (λ h. absurd (false≢true h), λ h. absurd (nil≢cons h))
+same-iff (a ∷ xs) [] = (λ h. absurd (false≢true h), λ h. absurd (cons≢nil h))
+same-iff (a ∷ xs) (b ∷ ys) =
+    let parts = and-iff (beq a b) (same xs ys) (same-bit a b) (same-iff xs ys) in
+    (λ h. let pair = parts.0 h in λ i. pair.0 i ∷ pair.1 i,
+     λ h. parts.1 (cons-eq-cons.0 h))
+
+abbrev pub key : Key → Key → Bool
+key a b = same a.0 b.0 && (same a.1 b.1 && same a.2 b.2)
+
+pub key-iff : (a b : Key) → (key a b ≡ true) ↔ (a ≡ b)
+key-iff a b =
+    let outs = and-iff (same a.1 b.1) (same a.2 b.2) (same-iff a.1 b.1) (same-iff a.2 b.2) in
+    let tag = and-iff (same a.0 b.0) (same a.1 b.1 && same a.2 b.2) (same-iff a.0 b.0) outs in
+    (λ h. let u = tag.0 h in λ i. (u.0 i, u.1.0 i, u.1.1 i),
+     λ h. tag.1 ((λ i. (h i).0), ((λ i. (h i).1), (λ i. (h i).2))))
+
+-- Each test contributes one Boolean column across all cube identifiers.
+-- Boundary tests make the fixed field layout explicit. An extra field,
+-- a missing zero-width field or a different bit width fails closed.
+abbrev pub Test : Type 0
+Test = Cube → Bool
+
+abbrev pub passes : List Test → Cube → Bool
+passes [] c = true
+passes (p ∷ ps) c = p c && passes ps c
+
+assoc : (a b c : Bool) → (a && (b && c)) ≡ ((a && b) && c)
+assoc false b c = refl
+assoc true b c = refl
+
+last : (a : Bool) → (a && true) ≡ a
+last false = refl
+last true = refl
+
+passes-join : (xs ys : List Test) (c : Cube) →
+    passes (xs ++ ys) c ≡ (passes xs c && passes ys c)
+passes-join [] ys c = refl
+passes-join (p ∷ ps) ys c =
+    ap (λ x. p c && x) (passes-join ps ys c) ∙ assoc (p c) (passes ps c) (passes ys c)
+
+mod _ {A : Type 0} where
+    abbrev vacant : List A → Bool
+    vacant [] = true
+    vacant (v ∷ vs) = false
+
+    abbrev rest : List A → List A
+    rest [] = []
+    rest (v ∷ vs) = vs
+
+-- The false column includes a seed unless it is fixed true. The true
+-- column includes it unless fixed false. A free seed enters both.
+abbrev pub permits : Rail → Bool → Bool
+permits r false = r.0
+permits r true = r.1
+
+pub permits-iff : (r : Rail) (b : Bool) → (permits r b ≡ true) ↔ admits r b
+permits-iff r false = (λ h. h, λ h. h)
+permits-iff r true = (λ h. h, λ h. h)
+
+abbrev at-bit : List Rail → Bool → Bool
+at-bit [] b = false
+at-bit (r ∷ rs) b = permits r b
+
+abbrev pub word-columns : (Cube → List Rail) → Bits → List Test
+word-columns get [] = [ λ c. vacant (get c) ]
+word-columns get (b ∷ bs) =
+    (λ c. at-bit (get c) b) ∷ word-columns (λ c. rest (get c)) bs
+
+end-word : (rs : List Rail) → ((vacant rs && true) ≡ true) ↔ R rs []
+end-word [] = (λ h. refl, λ h. refl)
+end-word (r ∷ rs) = (λ h. absurd (false≢true h), λ h. absurd h)
+
+next-bit : (rs : List Rail) (b : Bool) (bs : Bits) →
+    ((at-bit rs b ≡ true) × R (rest rs) bs) ↔ R rs (b ∷ bs)
+next-bit [] b bs = (λ h. absurd (false≢true h.0), λ h. absurd h)
+next-bit (r ∷ rs) b bs =
+    let rule = permits-iff r b in
+    (λ h. (rule.0 h.0, h.1), λ h. (rule.1 h.0, h.1))
+
+pub word-iff : (get : Cube → List Rail) (bs : Bits) (c : Cube) →
+    (passes (word-columns get bs) c ≡ true) ↔ R (get c) bs
+word-iff get [] c = end-word (get c)
+word-iff get (b ∷ bs) c =
+    let tail = λ (u : Cube). rest (get u) in
+    let head = at-bit (get c) b in
+    let step = and-iff head (passes (word-columns tail bs) c)
+        (λ h. h, λ h. h) (word-iff tail bs c) in
+    let rule = next-bit (get c) b bs in
+    (λ h. rule.0 (step.0 h), λ h. step.1 (rule.1 h))
+
+abbrev first : Pattern → List Rail
+first [] = []
+first (r ∷ rs) = r
+
+abbrev pub arg-columns : (Cube → Pattern) → Fields → List Test
+arg-columns get [] = [ λ c. vacant (get c) ]
+arg-columns get (b ∷ bs) =
+    (λ c. not (vacant (get c))) ∷
+        (word-columns (λ c. first (get c)) b ++ arg-columns (λ c. rest (get c)) bs)
+
+end-args : (rs : Pattern) → ((vacant rs && true) ≡ true) ↔ Fixes rs []
+end-args [] = (λ h. tt, λ h. refl)
+end-args (r ∷ rs) = (λ h. absurd (false≢true h), λ h. absurd h)
+
+next-arg : (rs : Pattern) (b : Bits) (bs : Fields) →
+    ((not (vacant rs) ≡ true) × (R (first rs) b × Fixes (rest rs) bs)) ↔ Fixes rs (b ∷ bs)
+next-arg [] b bs = (λ h. absurd (false≢true h.0), λ h. absurd h)
+next-arg (r ∷ rs) b bs = (λ h. h.1, λ h. (refl, h))
+
+pub args-iff : (get : Cube → Pattern) (bs : Fields) (c : Cube) →
+    (passes (arg-columns get bs) c ≡ true) ↔ Fixes (get c) bs
+args-iff get [] c = end-args (get c)
+args-iff get (b ∷ bs) c =
+    let field = λ (u : Cube). first (get u) in
+    let tail = λ (u : Cube). rest (get u) in
+    let xs = word-columns field b in
+    let ys = arg-columns tail bs in
+    let split = passes-join xs ys c in
+    let body = and-iff (passes xs c) (passes ys c) (word-iff field b c) (args-iff tail bs c) in
+    let exists = not (vacant (get c)) in
+    let pair = and-eq-true_iff exists (passes (xs ++ ys) c) in
+    let rule = next-arg (get c) b bs in
+    (λ h. let parts = pair.0 h in rule.0 (parts.0, body.0 (sym split ∙ parts.1)),
+     λ h. let parts = rule.1 h in pair.1 (parts.0, split ∙ body.1 parts.1))
+
+-- Each column has one position per cube, in insertion order. The only
+-- update to the candidate mask is pointwise intersection. Different
+-- positions can never contribute different requirements to a single hit.
+abbrev pub column : List Cube → Test → Bits
+column [] p = []
+column (c ∷ cs) p = p c ∷ column cs p
+
+abbrev pub meet : Bits → Bits → Bits
+meet [] ys = []
+meet (x ∷ xs) [] = []
+meet (x ∷ xs) (y ∷ ys) = (x && y) ∷ meet xs ys
+
+abbrev pub narrow : List Test → List Cube → Bits → Bits
+narrow [] cs pending = pending
+narrow (p ∷ ps) cs pending = narrow ps cs (meet pending (column cs p))
+
+pub intersect-column : (cs : List Cube) (f g : Test) →
+    meet (column cs f) (column cs g) ≡ column cs (λ c. f c && g c)
+intersect-column [] f g = refl
+intersect-column (c ∷ cs) f g = λ i. (f c && g c) ∷ intersect-column cs f g i
+
+pub narrow-exact : (ps : List Test) (cs : List Cube) (f : Test) →
+    narrow ps cs (column cs f) ≡ column cs (λ c. f c && passes ps c)
+narrow-exact [] cs f = λ i. column cs (λ c. sym (last (f c)) i)
+narrow-exact (p ∷ ps) cs f =
+    ap (narrow ps cs) (intersect-column cs f p) ∙
+    narrow-exact ps cs (λ c. f c && p c) ∙
+    (λ i. column cs (λ c. sym (assoc (f c) (p c) (passes ps c)) i))
+
+abbrev pub candidates : List Cube → Query → Bits
+candidates cs q = narrow (arg-columns (λ c. c.1) q.1) cs (column cs (λ c. key c.0 q.0))
+
+mod _ {A : Type 0} where
+    abbrev pub At : List A → ℕ → A → Type 0
+    At [] i a = ⊥
+    At (x ∷ xs) zero a = x ≡ a
+    At (x ∷ xs) (suc i) a = At xs i a
+
+    abbrev pub Every : List A → (A → Type 0) → Type 0
+    Every xs P = (i : ℕ) (x : A) → At xs i x → P x
+
+pub column-iff : (cs : List Cube) (p : Test) (i : ℕ) →
+    (get_or (column cs p) i false ≡ true) ↔ ((c : Cube) × At cs i c × (p c ≡ true))
+column-iff [] p i = (λ h. absurd (false≢true h), λ h. absurd h.1)
+column-iff (c ∷ cs) p zero =
+    (λ h. (c, refl, h), λ h. ap p h.1 ∙ h.2)
+column-iff (c ∷ cs) p (suc i) = column-iff cs p i
+
+-- Exact at every identifier, including out-of-range positions.
+pub candidate-iff : (cs : List Cube) (q : Query) (i : ℕ) →
+    (get_or (candidates cs q) i false ≡ true) ↔ ((c : Cube) × At cs i c × Covers c q)
+candidate-iff cs q i =
+    let inputs = λ (c : Cube). c.1 in
+    let ps = arg-columns inputs q.1 in
+    let bucket = λ (c : Cube). key c.0 q.0 in
+    let result = λ (c : Cube). bucket c && passes ps c in
+    let exact = ap (λ (vs : Bits). get_or vs i false) (narrow-exact ps cs bucket) in
+    let witness = column-iff cs result i in
+    let claim = λ (c : Cube). and-iff (bucket c) (passes ps c)
+        (key-iff c.0 q.0) (args-iff inputs q.1 c) in
+    (λ h. let x = witness.0 (sym exact ∙ h) in (x.0, x.1, (claim x.0).0 x.2),
+     λ x. exact ∙ witness.1 (x.0, x.1, (claim x.0).1 x.2))
+
+abbrev pub nonempty : Bits → Bool
+nonempty [] = false
+nonempty (x ∷ xs) = x || nonempty xs
+
+nonempty-iff : (xs : Bits) → (nonempty xs ≡ true) ↔
+    ((i : ℕ) × (get_or xs i false ≡ true))
+nonempty-iff [] = (λ h. absurd (false≢true h), λ h. absurd (false≢true h.1))
+nonempty-iff (true ∷ xs) = (λ h. (zero, refl), λ h. refl)
+nonempty-iff (false ∷ xs) =
+    let ih = nonempty-iff xs in
+    (λ h. let x = ih.0 h in (suc x.0, x.1), λ h. ih.1 (use-index h.0 h.1))
+  where
+    use-index : (i : ℕ) → get_or (false ∷ xs) i false ≡ true → (j : ℕ) × (get_or xs j false ≡ true)
+    use-index zero h = absurd (false≢true h)
+    use-index (suc i) h = (i, h)
+
+abbrev pub hit : List Cube → Query → Bool
+hit cs q = nonempty (candidates cs q)
+
+abbrev pub Supported : List Cube → Query → Type 0
+Supported cs q = (i : ℕ) × (c : Cube) × At cs i c × Covers c q
+
+pub hit-iff : (cs : List Cube) (q : Query) → (hit cs q ≡ true) ↔ Supported cs q
+hit-iff cs q =
+    let rule = nonempty-iff (candidates cs q) in
+    (λ h. let i = rule.0 h in
+          let c = (candidate-iff cs q i.0).0 i.1 in
+          (i.0, c.0, c.1, c.2),
+     λ h. rule.1 (h.0, (candidate-iff cs q h.0).1 (h.1, h.2, h.3)))
+
+-- The exact pins and the flattened concrete arguments used at the
+-- mismatch root. Only arguments can have free positions. The constants
+-- and the complete proposed output pair are pinned by construction.
+abbrev pub fixed : Bits → List Rail
+fixed [] = []
+fixed (b ∷ bs) = pin b ∷ fixed bs
+
+abbrev pack : {A : Type 0} → List (List A) → List A
+pack [] = []
+pack (w ∷ ws) = w ++ pack ws
+
+abbrev pub outputs : Key → Bits
+outputs k = k.1 ++ k.2
+
+abbrev pub rails : Cube → List Rail
+rails c = pin false ∷ pin true ∷ (pack c.1 ++ fixed (outputs c.0))
+
+abbrev pub seeds : Query → Bits
+seeds q = false ∷ true ∷ (pack q.1 ++ outputs q.0)
+
+append-R : (rs : List Rail) (bs : Bits) (ss : List Rail) (cs : Bits) →
+    R rs bs → R ss cs → R (rs ++ ss) (bs ++ cs)
+append-R [] [] ss cs a b = b
+append-R [] (x ∷ xs) ss cs a b = absurd a
+append-R (r ∷ rs) [] ss cs a b = absurd a
+append-R (r ∷ rs) (x ∷ xs) ss cs a b =
+    (a.0, append-R rs xs ss cs a.1 b)
+
+fixed-R : (bs : Bits) → R (fixed bs) bs
+fixed-R [] = refl
+fixed-R (false ∷ bs) = (refl, fixed-R bs)
+fixed-R (true ∷ bs) = (refl, fixed-R bs)
+
+pack-R : (rs : Pattern) (bs : Fields) → Fixes rs bs → R (pack rs) (pack bs)
+pack-R [] [] h = refl
+pack-R [] (x ∷ xs) h = absurd h
+pack-R (r ∷ rs) [] h = absurd h
+pack-R (r ∷ rs) (x ∷ xs) h =
+    append-R r x (pack rs) (pack xs) h.0 (pack-R rs xs h.1)
+
+pub seed-related : (c : Cube) (q : Query) → Covers c q → R (rails c) (seeds q)
+seed-related c q h =
+    let out = subst (R (fixed (outputs c.0))) (ap outputs h.0) (fixed-R (outputs c.0)) in
+    let bind = append-R (pack c.1) (pack q.1) (fixed (outputs c.0)) (outputs q.0) in
+    (refl, (refl, bind (pack-R c.1 q.1 h.1) out))
+
+mod _ {A : Type 0} where
+    abbrev pub check-all : List A → (A → Bool) → Bool
+    check-all [] f = true
+    check-all (x ∷ xs) f = f x && check-all xs f
+
+    all-iff : (xs : List A) (f : A → Bool) →
+        (check-all xs f ≡ true) ↔ Every xs (λ x. f x ≡ true)
+    all-iff [] f = (λ h i x here. absurd here, λ ok. refl)
+    all-iff (x ∷ xs) f =
+        let parts = and-eq-true_iff (f x) (check-all xs f) in
+        let tail = all-iff xs f in
+        (λ h. let t = parts.0 h in cases t.0 (tail.0 t.1),
+         λ ok. parts.1 (ok zero x refl, tail.1 (λ i. ok (suc i))))
+      where
+        cases : f x ≡ true → Every xs (λ y. f y ≡ true) → Every (x ∷ xs) (λ y. f y ≡ true)
+        cases first-ok rest-ok zero y here = sym (ap f here) ∙ first-ok
+        cases first-ok rest-ok (suc i) y here = rest-ok i y here
+
+-- One graph and root per transfer kind, shared across the batch.
+mod _ (gates : Bits → List Gate) (root : Bits → ℕ) where
+    abbrev pub accepts : Cube → Bool
+    accepts c = closed c.2 (gates c.0.0) (rails c) (root c.0.0)
+
+    abbrev pub mismatch : Query → Bool
+    mismatch q = value (gates q.0.0) (seeds q) (root q.0.0)
+
+    -- Apply the imported checker theorem to the concrete input itself.
+    -- Changing kind changes both the gate list and the root selection.
+    pub selected-sound : (c : Cube) (q : Query) →
+        accepts c ≡ true → Covers c q → mismatch q ≡ false
+    selected-sound c q ok related =
+        let at-kind = λ (k : Key). value (gates k.0) (seeds q) (root k.0) ≡ false in
+        let checked = sound c.2 (gates c.0.0) (rails c) (root c.0.0) ok
+            (seeds q) (seed-related c q related) in
+        subst at-kind related.0 checked
+
+    abbrev pub check : List Cube → List Query → Bool
+    check cs qs = check-all cs accepts && check-all qs (hit cs)
+
+    pub check-iff : (cs : List Cube) (qs : List Query) →
+        (check cs qs ≡ true) ↔
+        (Every cs (λ c. accepts c ≡ true) × Every qs (Supported cs))
+    check-iff cs qs =
+        let both = and-iff (check-all cs accepts) (check-all qs (hit cs))
+            (all-iff cs accepts) (all-iff qs (hit cs)) in
+        (λ h. let v = both.0 h in (v.0, λ i q here. (hit-iff cs q).0 (v.1 i q here)),
+         λ h. both.1 (h.0, λ i q here. (hit-iff cs q).1 (h.1 i q here)))
+
+    pub batch-sound : (cs : List Cube) (qs : List Query) → check cs qs ≡ true →
+        Every qs (λ q. mismatch q ≡ false)
+    batch-sound cs qs ok i q here =
+        let all = (check-iff cs qs).0 ok in
+        let witness = all.1 i q here in
+        selected-sound witness.1 q (all.0 witness.0 witness.1 witness.2) witness.3
+
+-- Independent linear replay of the stored rails. This check uses no
+-- column index. It rejects even a length mismatch at the last seed.
+abbrev pub direct : List Rail → Bits → Bool
+direct [] [] = true
+direct [] (b ∷ bs) = false
+direct (r ∷ rs) [] = false
+direct (r ∷ rs) (b ∷ bs) = permits r b && direct rs bs
+
+pub direct-iff : (rs : List Rail) (bs : Bits) → (direct rs bs ≡ true) ↔ R rs bs
+direct-iff [] [] = (λ h. h, λ h. h)
+direct-iff [] (b ∷ bs) = (λ h. absurd (false≢true h), λ h. absurd h)
+direct-iff (r ∷ rs) [] = (λ h. absurd (false≢true h), λ h. absurd h)
+direct-iff (r ∷ rs) (b ∷ bs) =
+    and-iff (permits r b) (direct rs bs) (permits-iff r b) (direct-iff rs bs)
+
+-- Even a faulty index cannot discharge a false query if the actual
+-- recorded problem closes and this independent check passes.
+pub recheck-sound : (gs graph : List Gate) (root target : ℕ)
+    (c : Cube) (q : Query) → closed c.2 graph (rails c) target ≡ true →
+    graph ≡ gs → target ≡ root → direct (rails c) (seeds q) ≡ true →
+    value gs (seeds q) root ≡ false
+recheck-sound gs graph root target c q accepted same-graph same-root ok =
+    let pass = sound c.2 graph (rails c) target accepted (seeds q)
+                     ((direct-iff (rails c) (seeds q)).0 ok) in
+    sym (λ i. value (same-graph i) (seeds q) (same-root i)) ∙ pass
+
+-- Index of the lowest set position. On an empty candidate mask the
+-- returned length is out of range, so get_or returns false.
+abbrev pub lowest : Bits → ℕ
+lowest [] = zero
+lowest (true ∷ xs) = zero
+lowest (false ∷ xs) = suc (lowest xs)
+
+lowest-bit : (xs : Bits) → get_or xs (lowest xs) false ≡ nonempty xs
+lowest-bit [] = refl
+lowest-bit (true ∷ xs) = refl
+lowest-bit (false ∷ xs) = lowest-bit xs
+
+abbrev pub Lower : ℕ → ℕ → Type 0
+Lower i zero = ⊥
+Lower zero (suc j) = Unit {0}
+Lower (suc i) (suc j) = Lower i j
+
+pub lowest-first : (xs : Bits) (i : ℕ) → Lower i (lowest xs) → get_or xs i false ≡ false
+lowest-first [] i h = absurd h
+lowest-first (true ∷ xs) i h = absurd h
+lowest-first (false ∷ xs) zero h = refl
+lowest-first (false ∷ xs) (suc i) h = lowest-first xs i h
+
+pub winner : (cs : List Cube) (q : Query) → hit cs q ≡ true →
+    (c : Cube) × At cs (lowest (candidates cs q)) c × Covers c q ×
+    (direct (rails c) (seeds q) ≡ true)
+winner cs q h =
+    let xs = candidates cs q in
+    let w = (candidate-iff cs q (lowest xs)).0 (lowest-bit xs ∙ h) in
+    (w.0, w.1, w.2, (direct-iff (rails w.0) (seeds q)).1 (seed-related w.0 q w.2))
+
+-- Growing the retained cube list leaves every old candidate bit intact.
+append-column : (xs ys : List Cube) (p : Test) →
+    column (xs ++ ys) p ≡ (column xs p ++ column ys p)
+append-column [] ys p = refl
+append-column (x ∷ xs) ys p = λ i. p x ∷ append-column xs ys p i
+
+pub append-candidates : (xs ys : List Cube) (q : Query) →
+    candidates (xs ++ ys) q ≡ (candidates xs q ++ candidates ys q)
+append-candidates xs ys q =
+    let ps = arg-columns (λ c. c.1) q.1 in
+    let bucket = λ (c : Cube). key c.0 q.0 in
+    let exact = λ (cs : List Cube). narrow-exact ps cs bucket in
+    exact (xs ++ ys) ∙ append-column xs ys (λ c. bucket c && passes ps c) ∙
+        sym (λ i. exact xs i ++ exact ys i)
+
+nonempty-append : (xs ys : Bits) → nonempty (xs ++ ys) ≡ (nonempty xs || nonempty ys)
+nonempty-append [] ys = refl
+nonempty-append (true ∷ xs) ys = refl
+nonempty-append (false ∷ xs) ys = nonempty-append xs ys
+
+pub append-hit : (xs ys : List Cube) (q : Query) →
+    hit (xs ++ ys) q ≡ (hit xs q || hit ys q)
+append-hit xs ys q =
+    ap nonempty (append-candidates xs ys q) ∙ nonempty-append (candidates xs q) (candidates ys q)
+
+-- The mask proposal for one post/pre result bit. Its contributors
+-- may be chosen in either direction. Each row carries the state the
+-- active mask tests and the pre-edge sample word. One positive witness
+-- suffices. A zero needs a preserved exclusion for every contributor.
+or-cases : (a b : Bool) → ((a || b) ≡ true) ↔ ((a ≡ true) ⊎ (b ≡ true))
+or-cases true b = (λ h. inl refl, λ h. refl)
+or-cases false b = (λ h. inr h, go)
+  where
+    go : ((false ≡ true) ⊎ (b ≡ true)) → b ≡ true
+    go (inl h) = absurd (false≢true h)
+    go (inr h) = h
+
+off : (b : Bool) → (b ≡ true → ⊥) → b ≡ false
+off false absent = refl
+off true absent = absurd (absent refl)
+
+mod _ {A : Type 0} where
+    abbrev pub exists-bit : List A → (A → Bool) → Bool
+    exists-bit [] f = false
+    exists-bit (x ∷ xs) f = f x || exists-bit xs f
+
+    abbrev pub Found : List A → (A → Bool) → Type 0
+    Found xs f = (i : ℕ) × (x : A) × At xs i x × (f x ≡ true)
+
+    find-bit : (xs : List A) (f : A → Bool) → exists-bit xs f ≡ true → Found xs f
+    find-bit [] f h = absurd (false≢true h)
+    find-bit (x ∷ xs) f h = pick (find-bit xs f) ((or-cases (f x) (exists-bit xs f)).0 h)
+      where
+        pick : (exists-bit xs f ≡ true → Found xs f) →
+            ((f x ≡ true) ⊎ (exists-bit xs f ≡ true)) → Found (x ∷ xs) f
+        pick descend (inl proof) = (zero, x, refl, proof)
+        pick descend (inr proof) = let p = descend proof in (suc p.0, p.1, p.2, p.3)
+
+    mark-bit : (xs : List A) (f : A → Bool) (i : ℕ) (x : A) →
+        At xs i x → f x ≡ true → exists-bit xs f ≡ true
+    mark-bit [] f i x here proof = absurd here
+    mark-bit (y ∷ ys) f zero x here proof =
+        (or-cases (f y) (exists-bit ys f)).1 (inl (ap f here ∙ proof))
+    mark-bit (y ∷ ys) f (suc i) x here proof =
+        (or-cases (f y) (exists-bit ys f)).1 (inr (mark-bit ys f i x here proof))
+
+abbrev pub Keep : Bool → Bool → Bool → Type 0
+Keep p a b = (p ≡ true) → a ≡ b
+
+-- zero marks pins that disagree on some chosen positive row.
+-- reject marks preserved known disagreements on rejected rows.
+-- When no output is positive, only rejection bits need fixed values.
+abbrev pub keep-value : Bool → Bool → Bool → Bool
+keep-value z r positive = (not z && positive) || r
+
+abbrev pub accepts-bit : Bool → Bool → Bool → Bool
+accepts-bit known obs bit = not known || beq obs bit
+
+abbrev supports : Bool → Bool → Bool → Bool → Bool
+supports true known obs bit = not known
+supports false known obs bit = beq obs bit
+
+abbrev excludes : Bool → Bool → Bool → Bool → Bool
+excludes reject known obs bit = reject && (known && not (beq obs bit))
+
+positive-bit : (z r k o k' o' w : Bool) →
+    Keep (z || r) k k' → Keep (keep-value z r true) o o' →
+    supports z k o w ≡ true → accepts-bit k' o' w ≡ true
+positive-bit true r k o k' o' w hk ho good =
+    (or-cases (not k') (beq o' w)).1 (inl (sym (ap not (hk refl)) ∙ good))
+positive-bit false r k o k' o' w hk ho good =
+    (or-cases (not k') (beq o' w)).1 (inr (sym (ap (λ x. beq x w) (ho refl)) ∙ good))
+
+negative-bit : (z r positive k o k' o' w : Bool) →
+    Keep (z || r) k k' → Keep (keep-value z r positive) o o' →
+    excludes r k o w ≡ true → accepts-bit k' o' w ≡ true → ⊥
+negative-bit z r positive k o k' o' w hk ho bad allowed =
+    let p = (and-eq-true_iff r (k && not (beq o w))).0 bad in
+    let q = (and-eq-true_iff k (not (beq o w))).0 p.1 in
+    let known = hk ((or-cases z r).1 (inr p.0)) in
+    let obs = ho ((or-cases (not z && positive) r).1 (inr p.0)) in
+    let on = sym known ∙ q.0 in
+    let agree = sym (ap (λ a. accepts-bit a o' w) on) ∙ allowed in
+    let same-word = ap (λ x. beq x w) obs ∙ agree in
+    true≢false (sym q.1 ∙ ap not same-word)
+
+-- An input is (known, observed, active). A support is
+-- (zero, reject, pinned states, any positive output).
+abbrev pub Inputs : Type 0 → Type 0 → Type 0
+Inputs I S = (I → Bool) × (I → Bool) × (S → Bool)
+
+abbrev pub Support : Type 0 → Type 0 → Type 0
+Support I S = (I → Bool) × (I → Bool) × (S → Bool) × Bool
+
+abbrev pub Source : Type 0 → Type 0 → Type 0
+Source I S = S × (I → Bool)
+
+mod _ {I S : Type 0} where
+    abbrev pub masks : Support I S → Inputs I S
+    masks m = ((λ j. m.0 j || m.1 j), (λ j. keep-value (m.0 j) (m.1 j) m.3), m.2)
+
+    abbrev pub Retains : Support I S → Inputs I S → Inputs I S → Type 0
+    Retains m x y =
+        ((j : I) → Keep ((masks m).0 j) (x.0 j) (y.0 j)) ×
+        ((j : I) → Keep ((masks m).1 j) (x.1 j) (y.1 j)) ×
+        ((s : S) → Keep (m.2 s) (x.2 s) (y.2 s))
+
+    mod _ (pins : List I) where
+        abbrev pub enabled : Inputs I S → Source I S → Bool
+        enabled x w = x.2 w.0 &&
+            check-all pins (λ j. accepts-bit (x.0 j) (x.1 j) (w.1 j))
+
+        abbrev pub image : Inputs I S → List (Source I S) → Bool
+        image x rows = exists-bit rows (enabled x)
+
+        mod _ (m : Support I S) (x : Inputs I S) where
+            abbrev pub preserved : Source I S → Bool
+            preserved w = (m.2 w.0 && x.2 w.0) &&
+                check-all pins (λ j. supports (m.0 j) (x.0 j) (x.1 j) (w.1 j))
+
+            abbrev pub blocked : Source I S → Bool
+            blocked w = (m.2 w.0 && not (x.2 w.0)) ||
+                exists-bit pins (λ j. excludes (m.1 j) (x.0 j) (x.1 j) (w.1 j))
+
+            abbrev pub protects : List (Source I S) → Bool → Bool
+            protects rows true = m.3 && exists-bit rows preserved
+            protects rows false = check-all rows blocked
+
+            mod _ (y : Inputs I S) (frozen : Retains m x y) where
+                pub positive-row : (w : Source I S) → m.3 ≡ true →
+                    preserved w ≡ true → enabled y w ≡ true
+                positive-row w nonzero hit =
+                    let ok = λ (j : I). supports (m.0 j) (x.0 j) (x.1 j) (w.1 j) in
+                    let allowed = λ (j : I). accepts-bit (y.0 j) (y.1 j) (w.1 j) in
+                    let state = m.2 w.0 && x.2 w.0 in
+                    let both = (and-eq-true_iff state (check-all pins ok)).0 hit in
+                    let active = (and-eq-true_iff (m.2 w.0) (x.2 w.0)).0 both.0 in
+                    let held = sym (frozen.2 w.0 active.0) ∙ active.1 in
+                    let bits = (all-iff pins ok).0 both.1 in
+                    let reserve = λ (j : I) (p : keep-value (m.0 j) (m.1 j) true ≡ true).
+                        frozen.1 j (ap (keep-value (m.0 j) (m.1 j)) nonzero ∙ p) in
+                    (and-eq-true_iff (y.2 w.0) (check-all pins allowed)).1
+                        (held, (all-iff pins allowed).1 (λ i j at-j.
+                            positive-bit (m.0 j) (m.1 j) (x.0 j) (x.1 j) (y.0 j) (y.1 j)
+                                (w.1 j) (frozen.0 j) (reserve j) (bits i j at-j)))
+
+                pub negative-row : (w : Source I S) → blocked w ≡ true →
+                    enabled y w ≡ true → ⊥
+                negative-row w denied live =
+                    let clash = λ (j : I). excludes (m.1 j) (x.0 j) (x.1 j) (w.1 j) in
+                    let inactive = m.2 w.0 && not (x.2 w.0) in
+                    let allowed = λ (j : I). accepts-bit (y.0 j) (y.1 j) (w.1 j) in
+                    let pair = (and-eq-true_iff (y.2 w.0) (check-all pins allowed)).0 live in
+                    let impossible = λ (h : inactive ≡ true).
+                        let p = (and-eq-true_iff (m.2 w.0) (not (x.2 w.0))).0 h in
+                        true≢false (sym p.1 ∙ ap not (frozen.2 w.0 p.0 ∙ pair.0)) in
+                    let miss = sym (ap (λ b. b || exists-bit pins clash) (off inactive impossible)) ∙ denied in
+                    let bad = find-bit pins clash miss in
+                    let j = bad.1 in
+                    negative-bit (m.0 j) (m.1 j) m.3 (x.0 j) (x.1 j) (y.0 j) (y.1 j)
+                        (w.1 j) (frozen.0 j) (frozen.1 j) bad.3
+                        ((all-iff pins allowed).0 pair.1 bad.0 j bad.2)
+
+                pub projection-sound : (rows : List (Source I S)) (answer : Bool) →
+                    protects rows answer ≡ true → image y rows ≡ answer
+                projection-sound rows true ok =
+                    let proof = (and-eq-true_iff m.3 (exists-bit rows preserved)).0 ok in
+                    let found = find-bit rows preserved proof.1 in
+                    mark-bit rows (enabled y) found.0 found.1 found.2
+                        (positive-row found.1 proof.0 found.3)
+                projection-sound rows false ok =
+                    let all = (all-iff rows blocked).0 ok in
+                    off (image y rows) (λ h.
+                        let found = find-bit rows (enabled y) h in
+                        negative-row found.1 (all found.0 found.1 found.2) found.3)
+
+-- Convert a list of mask bits to the same pinned/free rails that are
+-- passed to the checker. An omitted field cannot hide in a flattening.
+abbrev pub masked : Bool → Bool → Rail
+masked true v = pin v
+masked false v = any
+
+masked-iff : (mask base now : Bool) → (admits (masked mask base) now) ↔ Keep mask base now
+masked-iff false a false = (λ h p. absurd (false≢true p), λ h. refl)
+masked-iff false a true = (λ h p. absurd (false≢true p), λ h. refl)
+masked-iff true true true = (λ h p. refl, λ h. refl)
+masked-iff true true false =
+    (λ h p. absurd (false≢true h), λ h. absurd (true≢false (h refl)))
+masked-iff true false true =
+    (λ h p. absurd (false≢true h), λ h. absurd (false≢true (h refl)))
+masked-iff true false false = (λ h p. refl, λ h. refl)
+
+mod _ {A : Type 0} where
+    abbrev pub Complete : List A → Type 0
+    Complete xs = (x : A) → (i : ℕ) × At xs i x
+
+    abbrev pub vector : List A → (A → Bool) → Bits
+    vector [] f = []
+    vector (a ∷ xs) f = f a ∷ vector xs f
+
+    abbrev pub masked-vector : List A → (A → Bool) → (A → Bool) → List Rail
+    masked-vector [] mask f = []
+    masked-vector (a ∷ xs) mask f = masked (mask a) (f a) ∷ masked-vector xs mask f
+
+    mod _ (mask f g : A → Bool) where
+        allows : ((a : A) → Keep (mask a) (f a) (g a)) →
+            (xs : List A) → R (masked-vector xs mask f) (vector xs g)
+        allows agree [] = refl
+        allows agree (x ∷ xs) =
+            ((masked-iff (mask x) (f x) (g x)).1 (agree x), allows agree xs)
+
+        at-pin : (xs : List A) → R (masked-vector xs mask f) (vector xs g) →
+            (i : ℕ) (x : A) → At xs i x → Keep (mask x) (f x) (g x)
+        at-pin [] h i x listed = absurd listed
+        at-pin (a ∷ xs) h zero x listed =
+            subst (λ v. Keep (mask v) (f v) (g v)) listed
+                ((masked-iff (mask a) (f a) (g a)).0 h.0)
+        at-pin (a ∷ xs) h (suc i) x listed = at-pin xs h.1 i x listed
+
+        pub vector-iff : (xs : List A) → Complete xs →
+            R (masked-vector xs mask f) (vector xs g) ↔
+            ((a : A) → Keep (mask a) (f a) (g a))
+        vector-iff xs all =
+            (λ h a. let here = all a in at-pin xs h here.0 a here.1,
+             λ agree. allows agree xs)
+
+mod _ {I S : Type 0} (pins : List I) (states : List S) where
+    abbrev pub arguments : Inputs I S → Fields
+    arguments x = [ vector pins x.0, vector pins x.1, vector states x.2 ]
+
+    abbrev pub projected : Support I S → Inputs I S → Pattern
+    projected m x = [ masked-vector pins (masks m).0 x.0,
+        masked-vector pins (masks m).1 x.1, masked-vector states m.2 x.2 ]
+
+    abbrev pub result-key : Bits → (Bool → S → Bool) → Key
+    result-key tag answer = (tag, vector states (answer false), vector states (answer true))
+
+    mod _ (all-pins : Complete pins) (all-states : Complete states) where
+        pub pattern-iff : (m : Support I S) (x y : Inputs I S) →
+            Fixes (projected m x) (arguments y) ↔ Retains m x y
+        pattern-iff m x y =
+            let a = vector-iff (masks m).0 x.0 y.0 pins all-pins in
+            let b = vector-iff (masks m).1 x.1 y.1 pins all-pins in
+            let c = vector-iff m.2 x.2 y.2 states all-states in
+            (λ h. (a.0 h.0, b.0 h.1.0, c.0 h.1.1.0),
+             λ h. (a.1 h.0, (b.1 h.1, (c.1 h.2, tt))))
+
+        -- A common support must protect every bit of both event outputs.
+        -- The semantic image check and NAND closure are independent.
+        pub transfer-sound : (gates : Bits → List Gate) (root : Bits → ℕ)
+            (tag : Bits) (rows : Bool → S → List (Source I S)) (answer : Bool → S → Bool)
+            (m : Support I S) (x : Inputs I S) (tree : Cover) →
+            ((b : Bool) (s : S) → protects pins m x (rows b s) (answer b s) ≡ true) →
+            accepts gates root (result-key tag answer, projected m x, tree) ≡ true →
+            (y : Inputs I S) → Fixes (projected m x) (arguments y) →
+            (mismatch gates root (result-key tag answer, arguments y) ≡ false) ×
+            ((b : Bool) (s : S) → image pins y (rows b s) ≡ answer b s)
+        transfer-sound gates root tag rows answer m x tree plan seal y fit =
+            let k = result-key tag answer in
+            let cube : Cube = (k, projected m x, tree) in
+            let query : Query = (k, arguments y) in
+            let stable = (pattern-iff m x y).0 fit in
+            (selected-sound gates root cube query seal (refl, fit),
+             λ b s. projection-sound pins m x y stable (rows b s) (answer b s) (plan b s))
+
+-- Overlap has the same state mask on the left for two output tests.
+-- A hit can pin any common state. A miss pins the entire event mask
+-- and only needs the front fixed at the event's set positions.
+mod _ {S : Type 0} (states : List S) where
+    abbrev pub overlap : (S → Bool) → (S → Bool) → Bool
+    overlap front side = exists-bit states (λ s. front s && side s)
+
+    abbrev pub retains-overlap : (S → Bool) → (S → Bool) → (S → Bool) → Bool → Bool
+    retains-overlap front side u true =
+        exists-bit states (λ s. u s && (front s && side s))
+    retains-overlap front side u false =
+        check-all states (λ s. not (side s) || (u s && not (front s)))
+
+    pub overlap-bit : (front side u next other : S → Bool) (result : Bool) →
+        retains-overlap front side u result ≡ true →
+        ((s : S) → Keep (u s) (front s) (next s)) →
+        ((s : S) → Keep (not result || u s) (side s) (other s)) →
+        overlap next other ≡ result
+    overlap-bit front side u next other true plan left right =
+        let found = find-bit states (λ s. u s && (front s && side s)) plan in
+        let s = found.1 in
+        let pair = (and-eq-true_iff (u s) (front s && side s)).0 found.3 in
+        let same : (front s && side s) ≡ (next s && other s) =
+            λ i. left s pair.0 i && right s pair.0 i in
+        mark-bit states (λ t. next t && other t) found.0 s found.2 (sym same ∙ pair.1)
+    overlap-bit front side u next other false plan left right =
+        let keep = λ (s : S). not (side s) || (u s && not (front s)) in
+        let all = (all-iff states keep).0 plan in
+        off (overlap next other) (λ h.
+            let found = find-bit states (λ s. next s && other s) h in
+            let s = found.1 in
+            let pair = (and-eq-true_iff (next s) (other s)).0 found.3 in
+            let active = right s refl ∙ pair.1 in
+            let switch = ap (λ b. not b || (u s && not (front s))) active in
+            let test = sym switch ∙ all found.0 s found.2 in
+            let p = (and-eq-true_iff (u s) (not (front s))).0 test in
+            true≢false (sym p.1 ∙ ap not (left s p.0 ∙ pair.0)))
+
+    -- Both witnesses use the same changed front. The union of the
+    -- selected front masks keeps exactly the inputs each proof needs.
+    pub overlap-projection : (front a b u v next c d : S → Bool) (x y : Bool) →
+        retains-overlap front a u x ≡ true → retains-overlap front b v y ≡ true →
+        ((s : S) → Keep (u s || v s) (front s) (next s)) →
+        ((s : S) → Keep (not x || u s) (a s) (c s)) →
+        ((s : S) → Keep (not y || v s) (b s) (d s)) →
+        (overlap next c ≡ x) × (overlap next d ≡ y)
+    overlap-projection front a b u v next c d x y plan-a plan-b common keep-a keep-b =
+        (overlap-bit front a u next c x plan-a
+            (λ s h. common s ((or-cases (u s) (v s)).1 (inl h))) keep-a,
+         overlap-bit front b v next d y plan-b
+            (λ s h. common s ((or-cases (u s) (v s)).1 (inr h))) keep-b)
+
+-- A one-state, one-pin post transfer with the single row (0,0,0,0).
+-- The mismatch graph numbers its seeds false, true, known, observed,
+-- active, out0, out1. Its input width and gate order are checkable
+-- against the emitted template. All raw patterns are included, even
+-- when an unknown pin carries a nonzero observed bit.
+abbrev pub post-net : Bits → List Gate
+post-net kind = [
+    (2, 3), (4, 7), (8, 8), (5, 9), (5, 10), (9, 10), (11, 12),
+    (13, 13), (0, 6), (6, 15), (0, 15), (16, 17), (18, 18),
+    (14, 19), (20, 20) ]
+
+abbrev pub post-root : Bits → ℕ
+post-root kind = 20
+
+abbrev post-key : Bool → Key
+post-key y = ([ false, false, false ], [ y ], [ false ])
+
+abbrev post-cube : Rail → Rail → Rail → Bool → Cube
+post-cube k o a y = (post-key y, [ [ k ], [ o ], [ a ] ], done)
+
+abbrev pub compact : List Cube
+compact = [
+    post-cube any (pin false) (pin true) true,
+    post-cube (pin true) (pin true) any false,
+    post-cube any any (pin false) false,
+    post-cube (pin false) any (pin true) true ]
+
+abbrev raw : Bool → Bool → Bool → Bool → Query
+raw k o a y = (post-key y, [ [ k ], [ o ], [ a ] ])
+
+abbrev pub request : Bool → Bool → Bool → Query
+request k o a = raw k o a (not (k && o) && a)
+
+abbrev pub requests : List Query
+requests = [
+    request false false false, request false false true,
+    request false true false, request false true true,
+    request true false false, request true false true,
+    request true true false, request true true true ]
+
+pub compact-checked : check post-net post-root compact requests ≡ true
+compact-checked = refl
+
+pub compact-sound : Every requests (λ q. mismatch post-net post-root q ≡ false)
+compact-sound = batch-sound post-net post-root compact requests compact-checked
+
+-- Several cubes can cover one call. Conversely each bit of a wrong
+-- result can separately find support without a common cube identifier.
+pub index-tests :
+    (candidates compact (request true true false) ≡ [ false, true, true, false ]) ×
+    (lowest (candidates compact (request true true false)) ≡ 1) ×
+    (hit compact (raw true true true true) ≡ false) ×
+    (hit compact (([ true, false, false ], [ true ], [ false ]),
+                   [ [ true ], [ false ], [ true ] ]) ≡ false) ×
+    (hit compact (post-key true, [ [ true, false ], [ true ] ]) ≡ false)
+index-tests = (refl, refl, refl, refl, refl)
+
+-- The post transfer above has a single state and a single pin. Its
+-- four cube proposals respectively keep a witness, preserve a mismatch,
+-- preserve inactivity, and keep a disagreeing pin unmeasured.
+pub data One : Type 0 where
+    single : One
+
+only : Complete [ single ]
+only single = (zero, refl)
+
+abbrev stimulus : Bool → Bool → Bool → Inputs One One
+stimulus k o a = ((λ j. k), (λ j. o), (λ s. a))
+
+abbrev proposal : Bool → Bool → Bool → Bool → Support One One
+proposal z r u pos = ((λ j. z), (λ j. r), (λ s. u), pos)
+
+abbrev contributors : Bool → One → List (Source One One)
+contributors true s = []
+contributors false s = [ (single, λ j. false) ]
+
+abbrev sample-mask : Support One One → Inputs One One → Bool → Cube
+sample-mask m x y = (post-key y, projected [ single ] [ single ] m x, done)
+
+pub projected-cubes : compact ≡ [
+    sample-mask (proposal false false true true) (stimulus false false true) true,
+    sample-mask (proposal false true false false) (stimulus true true true) false,
+    sample-mask (proposal false false true false) (stimulus true false false) false,
+    sample-mask (proposal true false true true) (stimulus false true true) true ]
+projected-cubes = refl
+
+abbrev first-mask : Support One One
+first-mask = proposal false false true true
+
+abbrev first-input : Inputs One One
+first-input = stimulus false false true
+
+first-plan : (b : Bool) (s : One) →
+    protects [ single ] first-mask first-input (contributors b s) (not b) ≡ true
+first-plan false single = refl
+first-plan true single = refl
+
+first-fit : (k : Bool) → Fixes (projected [ single ] [ single ] first-mask first-input)
+    (arguments [ single ] [ single ] (stimulus k false true))
+first-fit false = ((refl, refl), ((refl, refl), ((refl, refl), tt)))
+first-fit true = ((refl, refl), ((refl, refl), ((refl, refl), tt)))
+
+-- The first certificate covers both choices of whether to measure a
+-- zero bit. It checks the gate result and the two set images together.
+pub known-free : (k : Bool) →
+    (mismatch post-net post-root (raw k false true true) ≡ false) ×
+    ((b : Bool) (s : One) →
+        image [ single ] (stimulus k false true) (contributors b s) ≡ not b)
+known-free k =
+    transfer-sound [ single ] [ single ] only only post-net post-root
+        [ false, false, false ] contributors (λ b s. not b)
+        first-mask first-input done first-plan refl (stimulus k false true) (first-fit k)
+
+-- A flattened guard recovers the very same indexed test once the
+-- transfer kind and field boundaries come from a common schema.
+abbrev Width : List Rail → Bits → Type 0
+Width [] [] = Unit {0}
+Width [] (x ∷ xs) = ⊥
+Width (r ∷ rs) [] = ⊥
+Width (r ∷ rs) (x ∷ xs) = Width rs xs
+
+abbrev Layout : Pattern → Fields → Type 0
+Layout [] [] = Unit {0}
+Layout [] (x ∷ xs) = ⊥
+Layout (r ∷ rs) [] = ⊥
+Layout (r ∷ rs) (x ∷ xs) = Width r x × Layout rs xs
+
+-- The second output word is the entire remaining suffix.
+abbrev pub SameSchema : Cube → Query → Type 0
+SameSchema c q = (c.0.0 ≡ q.0.0) × Layout c.1 q.1 × Width (fixed c.0.1) q.0.1
+
+split-R : (rs : List Rail) (bs : Bits) (ss : List Rail) (cs : Bits) →
+    Width rs bs → R (rs ++ ss) (bs ++ cs) → R rs bs × R ss cs
+split-R [] [] ss cs eq h = (refl, h)
+split-R [] (x ∷ xs) ss cs eq h = absurd eq
+split-R (r ∷ rs) [] ss cs eq h = absurd eq
+split-R (r ∷ rs) (x ∷ xs) ss cs eq h =
+    let parts = split-R rs xs ss cs eq h.1 in
+    ((h.0, parts.0), parts.1)
+
+split-fields : (rs : Pattern) (bs : Fields) (ss : List Rail) (cs : Bits) →
+    Layout rs bs → R (pack rs ++ ss) (pack bs ++ cs) → Fixes rs bs × R ss cs
+split-fields [] [] ss cs eq h = (tt, h)
+split-fields [] (x ∷ xs) ss cs eq h = absurd eq
+split-fields (r ∷ rs) [] ss cs eq h = absurd eq
+split-fields (r ∷ rs) (x ∷ xs) ss cs eq h =
+    let a = subst (λ v. R v (pack (x ∷ xs) ++ cs)) (append_assoc r (pack rs) ss) h in
+    let b = subst (R (r ++ (pack rs ++ ss))) (append_assoc x (pack xs) cs) a in
+    let parts = split-R r x (pack rs ++ ss) (pack xs ++ cs) eq.0 b in
+    let tail = split-fields rs xs ss cs eq.1 parts.1 in
+    ((parts.0, tail.0), tail.1)
+
+fixed-append : (xs ys : Bits) → fixed (xs ++ ys) ≡ (fixed xs ++ fixed ys)
+fixed-append [] ys = refl
+fixed-append (x ∷ xs) ys = λ i. pin x ∷ fixed-append xs ys i
+
+recover-fixed : (xs ys : Bits) → R (fixed xs) ys → xs ≡ ys
+recover-fixed [] [] h = refl
+recover-fixed [] (y ∷ ys) h = absurd h
+recover-fixed (x ∷ xs) [] h = absurd h
+recover-fixed (x ∷ xs) (y ∷ ys) h =
+    λ i. (masked-iff true x y).0 h.0 refl i ∷ recover-fixed xs ys h.1 i
+
+pub guard-iff : (c : Cube) (q : Query) → SameSchema c q →
+    (direct (rails c) (seeds q) ≡ true) ↔ Covers c q
+guard-iff c q shape =
+    let rel = direct-iff (rails c) (seeds q) in
+    let input = split-fields c.1 q.1 (fixed (outputs c.0)) (outputs q.0) shape.1 in
+    let output = split-R (fixed c.0.1) q.0.1 (fixed c.0.2) q.0.2 shape.2 in
+    (λ h. let parts = input (rel.0 h).1.1 in
+          let bytes = subst (λ rs. R rs (outputs q.0)) (fixed-append c.0.1 c.0.2) parts.1 in
+          let pair = output bytes in
+          let a = recover-fixed c.0.1 q.0.1 pair.0 in
+          let b = recover-fixed c.0.2 q.0.2 pair.1 in
+          ((λ i. (shape.0 i, a i, b i)), parts.0),
+     λ h. rel.1 (seed-related c q h))
+
+at-unique : (cs : List Cube) (i : ℕ) (x y : Cube) → At cs i x → At cs i y → x ≡ y
+at-unique [] i x y h k = absurd h
+at-unique (c ∷ cs) zero x y h k = sym h ∙ k
+at-unique (c ∷ cs) (suc i) x y h k = at-unique cs i x y h k
+
+pub index-guard : (cs : List Cube) (i : ℕ) (c : Cube) (q : Query) →
+    At cs i c → SameSchema c q →
+    (get_or (candidates cs q) i false ≡ true) ↔ (direct (rails c) (seeds q) ≡ true)
+index-guard cs i c q here shape =
+    let index = candidate-iff cs q i in
+    let guard = guard-iff c q shape in
+    (λ h. let x = index.0 h in
+          guard.1 (subst (λ a. Covers a q) (at-unique cs i x.0 c x.1 here) x.2),
+     λ h. index.1 (c, here, guard.0 h))
+
+-- Even the right number of flattened bits cannot recover a word boundary.
+pub layout-trap :
+    (direct (rails (post-cube any (pin false) (pin true) true))
+        (seeds (post-key true, [ [ true, false ], [ true ] ])) ≡ true) ×
+    (hit compact (post-key true, [ [ true, false ], [ true ] ]) ≡ false)
+layout-trap = (refl, refl)
