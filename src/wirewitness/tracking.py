@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from . import causal, proof, stream_traces
+from . import recurrence as arithmetic
 from .common import Budget, canonical
 from .engine import Project, read_files, read_record, verify_artifacts, write_files
 from .logic import TRUE
@@ -17,7 +18,9 @@ FORMAT = "wirewitness.track/1"
 
 
 class Tracker:
-    def __init__(self, project, record=None, *, timeout=120, async_clear=False):
+    def __init__(self, project, record=None, *, timeout=120, async_clear=False, recurrence=False):
+        require(type(recurrence) is bool, "Recurrence selection requires a boolean")
+        require(record is None or not recurrence, "Replay uses the implementation in the saved bundle")
         require(type(async_clear) is bool, "Asynchronous clear requires a boolean")
         require(record is None or not async_clear, "Replay uses the reset style in the saved bundle")
         self.project = project.fresh()
@@ -30,13 +33,15 @@ class Tracker:
             fields = {"format", "plant", "plan", "lookback", "machine", "menu"}
             require(
                 isinstance(record, dict)
-                and set(record) in (fields, fields | {"async_clear"})
+                and set(record) - {"async_clear", "recurrence"} == fields
+                and ("recurrence" not in record or isinstance(record["recurrence"], dict))
                 and record.get("async_clear", True) is True
                 and record["format"] == FORMAT,
                 "Invalid tracker certificate",
             )
             plant = Plant(self.project, record=record["plant"])
             async_clear = "async_clear" in record
+            recurrence = "recurrence" in record
         if async_clear:
             # A pulse without a rising clock must reproduce the reset
             # image used by the induction proof on every live state bit.
@@ -57,6 +62,10 @@ class Tracker:
         self.cost, lower = causal.check_plan(plant, plan)
         self.problems = plant.problems + lower
         self.monitor = None
+        self.recurrence = None
+        require(
+            not recurrence or self.cost is not None, "No exact observer to implement as a recurrence"
+        )
         machine = lookback = None
         if self.cost is not None:
             chosen, symbols = plant.project(plant.mask(plan["selected"]))
@@ -66,12 +75,30 @@ class Tracker:
             machine = (
                 causal.synthesize(plant, symbols, minimum, budget) if discover else record["machine"]
             )
+            if recurrence:
+                if discover:
+                    proposal = arithmetic.discover(machine["table"], len(chosen))
+                    require(
+                        proposal is not None,
+                        "No supported arithmetic update found. Omit --recurrence for the table implementation.",
+                    )
+                    order, self.recurrence = proposal
+                    machine = arithmetic.ordered(machine, order)
+                else:
+                    self.recurrence = record["recurrence"]
             self.problems.extend(causal.induction(plant, chosen, symbols, machine, minimum))
-            self.monitor = Monitor(w, chosen, machine, async_clear=async_clear)
+            if recurrence:
+                self.problems.append(
+                    arithmetic.problem(machine["table"], len(chosen), self.recurrence)
+                )
+            self.monitor = Monitor(
+                w, chosen, machine, async_clear=async_clear, recurrence=self.recurrence
+            )
         self.lookback = lookback
         self.record = {
             "format": FORMAT,
             **({"async_clear": True} if async_clear else {}),
+            **({"recurrence": self.recurrence} if recurrence else {}),
             "plant": plant.record,
             "menu": {
                 "signals": [t.label for t in w.all_taps],
@@ -159,6 +186,7 @@ class Tracker:
             "start": spec.start,
             "semantics": "continuous_from_reset",
             **({"async_clear": True} if self.async_clear else {}),
+            **({"recurrence": self.recurrence} if self.recurrence else {}),
             "sampling_phase": "before_rising_edge",
             "assume": list(spec.assume),
             "clock": spec.clock,
@@ -227,9 +255,12 @@ def run(args):
     if args.replay:
         require(not args.synth and not args.route, "Replay checks the machine without remapping it")
         require(not args.async_clear, "Replay uses the reset style in the saved bundle")
+        require(not args.recurrence, "Replay uses the implementation in the saved bundle")
         result = Tracker.replay(project, args.replay, timeout=args.timeout, eda=not args.no_eda)
     else:
-        result = Tracker(project, timeout=args.timeout, async_clear=args.async_clear)
+        result = Tracker(
+            project, timeout=args.timeout, async_clear=args.async_clear, recurrence=args.recurrence
+        )
         result.certify(timeout=args.timeout)
         if not args.no_eda:
             result.validate(args.timeout)
@@ -271,6 +302,9 @@ def run(args):
             print(
                 f"  No finite lookback suffices  ·  matched cycle {h['cycle_length']}, exit {h['exit_length']} samples"
             )
+        if result.recurrence:
+            shape = "wrapping" if result.recurrence["wrap"] else "bounded"
+            print(f"  Arithmetic update  ·  {shape} counter  ·  all binary codes checked")
         if result.async_clear:
             print("  Asynchronous clear  ·  all live registers share the declared reset")
         elif project.circuit.async_ff:
@@ -297,6 +331,11 @@ def add_parser(sub):
         "--async-clear",
         action="store_true",
         help="clear immediately when every live control register has the same asynchronous reset",
+    )
+    p.add_argument(
+        "--recurrence",
+        action="store_true",
+        help="recover a bounded or wrapping counter and prove it implements the selected table",
     )
     p.add_argument("--synth", action="store_true", help="map the standalone observer to iCE40")
     p.add_argument("--route", action="store_true", help="place and route the standalone observer")

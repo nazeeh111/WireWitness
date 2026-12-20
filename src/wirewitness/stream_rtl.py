@@ -6,6 +6,7 @@ from collections import deque
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from . import recurrence as arithmetic
 from . import validation
 from .attachment import check_attachment, source_attachment
 from .common import Limit, execute, tool
@@ -14,7 +15,8 @@ from .spec import require
 
 
 class Monitor:
-    def __init__(self, w, chosen, machine, *, async_clear=False):
+    def __init__(self, w, chosen, machine, *, async_clear=False, recurrence=None):
+        self.recurrence = recurrence
         self.async_clear = async_clear
         self.chosen = chosen
         self.pins = probe_map(w, self)
@@ -44,6 +46,13 @@ class Monitor:
             "    output wire valid, alarm,",
             "    output reg sticky",
             ");",
+        ]
+        if self.recurrence:
+            body = arithmetic.body(
+                self.table, len(self.pins), self.recurrence, async_clear=self.async_clear
+            )
+            return "\n".join([*code, *body, "endmodule", ""])
+        code += [
             f"    reg [{memory - 1}:0] ww_memory, next_state;",
             "    reg decision;",
             "    assign valid = !clear;",

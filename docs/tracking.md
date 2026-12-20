@@ -133,6 +133,21 @@ Run `make restart-proof` after `make filters` for the pipeline and [both OpenTit
 
 These claims assume that shared resets produce the quoted initial states and every active clock is observed. The host still binds RTL and template bytes to the model. The checker models binary values, the quoted symbols and valid memory codes. Arbitrary SystemVerilog, recurrence implementations, electrical reset timing and behavior outside that domain are beyond this quotation. Run `ww track --replay` for source and implementation checks.
 
+## Recover arithmetic from the observer
+
+```sh
+./ww track integration/stream_fifo/project.json --recurrence --synth -o build/ranked
+./ww track integration/stream_fifo/project.json --replay build/ranked
+```
+
+`--recurrence` tries an alternative implementation of the chosen monitor. It looks only at the transition table. It tries to order the states along a line from reset or a power-of-two ring, allowing a command that always returns to zero. It infers increment and decrement masks from the endpoints and tests every interior transition. On the FIFO, simultaneous requests cancel in the interior. At empty only the write succeeds, and at full only the read succeeds. One wrong boundary rule gives a different monitor.
+
+The [implementation](../src/wirewitness/recurrence.py) currently takes 1–4 binary probe bits, a complete table with 3–128 states and at most three nonzero event bands. The mask for each band names the probe words that raise an alarm within its rank interval. A failed search means the compiler found no supported expression. Omit the flag for the ordinary table. No hardware area optimum follows from a minimum-state proof. [The mapping comparison](../integration/recurrence/README.md) includes a scheduler whose table is smaller.
+
+The compiler reorders both the state relation and every successor. Rattle checks the induction again and one additional universal NAND question. That question compares the arithmetic update to the table at **all binary encodings** of the selected probes, memory, clear and sticky bit. Unused memory codes have decision zero and return to zero. A command resetting the count does not erase a previously latched alarm. Physical clear does. Replay uses the recorded masks, bands and ranked table without rerunning discovery.
+
+The SystemVerilog and NAND representations are separate translations. Yosys SAT checks the actual RTL against the table and Icarus simulates every defined rule. The `--monitor` AnTT reader currently accepts the case-table template only. The ordinary `track.json` quotation can still check the reindexed mathematical machine. Active samples must have defined binary inputs under the project assumptions.
+
 ## Where exact search stops
 
 The present limits include 64 live register bits, 128 control states, 4,096 projected moves, 128 distinct observed or offered bits, 128 observer states, 8,192 table rules and 400,000 matched move pairs for suffix analysis. Additional solver, witness, proof and quotation limits apply. A small observer can exist even if the powerset exceeds the search cap. Optional closed-cover search is bounded to 32 control states, 512 moves and at most 12 proposed memory codes. A timeout there can leave a checked machine with a gap above the state lower bound. It never raises that lower bound.

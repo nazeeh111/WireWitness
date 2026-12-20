@@ -1,0 +1,31 @@
+{
+  "antt": "d0c5009a2caf3a12c0257a93821281ee17e197efe77560d6b2658cbfbcccb6fe",
+  "antt-core": "7709d3742e266f46716e9cf932f2281bdfcc743c7c82d41d82c4ab55b2328a17",
+  "axioms": [],
+  "content": {
+    "lines": 433,
+    "sha256": "c6538a7c1ef1af631303267e9fd29568a23210bbffc13f92450ad782000e5c32"
+  },
+  "declarations": 198,
+  "extensions": [],
+  "kernels": [
+    "new",
+    "proved"
+  ],
+  "monitor_sha256": "6b46a58ae7f676f0814962583eb808201769950999c228f609f5a842326bf2da",
+  "source": "a2c0bacc20079c38afeb0bac630f19f4dbd0d676176a43c4f60ab923230bb279",
+  "statements": {
+    "case-agreement": "df72ce5be8d0ef7af6552866f1e915f02bfa89c4c7c556d4fc148a08b8596eb4",
+    "continuous-monitor": "d593a3bf18c6040de3c29ee884aeda69d412ec0c496912a9ffcb23453fc84f7a",
+    "exact-monitor": "930fd35799f8df73eaf1a26d49d2eda542380cc4ebdcacaa6dc049e0913f436a",
+    "finite-window": "5708bd9a92ac9343fb60c74f61a131019cc32b7c9952b0fbb9742d93ec615302",
+    "memory-bound": "7a2b1671293ab6be268e145d061818bf88c007d7d5b23fc456721f2fd7b221cb",
+    "monitor-restarts": "fce87912620a84484d141a76b6bb402277d417c13c2f04114883a0f7135de0d2",
+    "monitor-step": "a967fe9e70e7aca3b4de7537d40190ad37e8585cfadc0aa9d694957872ae316a",
+    "no-shorter-window": "6003898a2ea247bc84fad988b90df8b8fb930f70bbbb185faf711a0b921c503b",
+    "sampled-rearm": "44fd1592bb34b17570161ba8eb5bca2ae6c7a7ce0a5a3f70d774351ad674a932",
+    "sticky-latest": "cbc64932353db502d325cb79982556b12d7699aae4ee314a15ab93d1fa3b91f9",
+    "window-determined": "1457b34c734c126c8546590bfe6f877ad2c3a4a21a6b8f2062e97a938413a33b"
+  },
+  "track_sha256": "f2972346a601dc62c6aba1950cc469a30b380de4c6df1ee7a3cccffaf45b4871"
+}
