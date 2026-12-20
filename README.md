@@ -2,9 +2,9 @@
 
 **Find the cheapest set of FPGA probes that can detect a failure.** Give WireWitness your Verilog, a failure condition and a list of signals you can afford to expose. It generates a synthesizable trigger, or two executions that prove why your probes can’t tell failure from success.
 
-[Interactive studio](docs/demo.html) · [First capture](docs/first-capture.html) · [Bring your RTL](docs/projects.md) · [Proof boundaries](docs/verification.md) · [Measurements](benchmarks/README.md)
+[**Launch the studio**](https://nazeeh111.github.io/WireWitness/) · [First capture](https://nazeeh111.github.io/WireWitness/first-capture.html) · [Bring your RTL](docs/projects.md) · [Proof boundaries](docs/verification.md) · [Measurements](benchmarks/README.md)
 
-[![Two consecutive write requests, one acknowledgement and an alarm at tag 42. The extra cycle avoids two probes.](docs/media/trigger.svg)](docs/first-capture.html)
+[![Two consecutive write requests, one acknowledgement and an alarm at tag 42. The extra cycle avoids two probes.](docs/media/trigger.svg)](https://nazeeh111.github.io/WireWitness/first-capture.html)
 
 The waveform comes from a [32-word Wishbone readback](integration/wbscope/readback.vcd) in simulation. At tag 41, `ack` describes the **previous** request. A reader might have made room for the next write. The existing probes can’t tell. One clock later, `ack = 0` rules out every execution in which that write succeeded.
 
@@ -13,16 +13,18 @@ The waveform comes from a [32-word Wishbone readback](integration/wbscope/readba
 | Same cycle | `put`, `full`, `take` | 2 |
 | One clock later | `put` one sample ago, `ack` now | 0 |
 
-Those prices come from the [mailbox project](src/wirewitness/examples/mailbox.json). The compiler proves the minimum over the offered choices. It reports synthesized LUTs and registers separately.
+Those prices come from the [mailbox project](src/wirewitness/examples/mailbox.json). For checked results the compiler certifies the minimum over the offered choices. It reports synthesized LUTs and registers separately.
 
-## Try it locally
+## Try it in two minutes
 
-**No installation for the demo.** Download the repository and open [docs/demo.html](docs/demo.html) from disk. GitHub shows HTML as source. The page works offline and includes five checked experiments, their RTL, waveform comparisons, compiled monitors where possible, and downloadable evidence.
+[Open the studio](https://nazeeh111.github.io/WireWitness/) or download this repository and open [docs/demo.html](docs/demo.html) from disk. Both versions run in the browser. They include five precomputed experiments, their RTL, waveforms, monitors where possible and downloadable evidence. Compiling new designs requires the local tools.
 
 1. In **Traces**, move the cursor and switch pairs. White signals match. The two labeled traces separate where the executions differ.
 2. In **Probes**, remove a selected tap. Find the pair it stops separating.
 3. In **Capture**, switch from same-cycle to one-cycle detection. Both views use the same WBScope recording. See which two readings force the answer.
 4. Open **RTL** for the pin map or **Proof** for the actual obligations. **Project** lets you edit the inputs and save a portable `.wwproj`.
+
+## Compile a monitor
 
 For new hardware, use Python 3.10+, Yosys, Z3, Icarus Verilog and a [built Rattle checker](docs/install.md). The host has no third-party Python runtime dependencies. A source build can start with `make bootstrap` and `make kernel` on x86-64 Linux. There is also an [explicit community bootstrap option](docs/install.md#community-bootstrap).
 
@@ -63,7 +65,7 @@ The checker, studio and CLI all run locally. [How it works](docs/architecture.md
 - The compiled and hand-written delayed triggers returned the same 32 words in the [WBScope integration](integration/wbscope/README.md). Both complete designs mapped to 190 LUT4s and 206 flip-flops in the [recorded iCE40 run](benchmarks/results/wbscope.json).
 - [AnTT receipts](docs/evidence/antt.json) record two core checkers, the statement hashes and the native arithmetic extension used by the executable model. [Compiler receipt](docs/evidence/rattle.json) records the pinned source and cached dependencies.
 
-**Research preview.** The model is synchronous, single-clock and two-state. A claim covers a specified window, start state and assumptions. A resource limit is inconclusive. The formal boundary includes a trusted RTL translation and host construction of questions. SAT, simulation and place-and-route checks complement the native proofs. No board measurements are claimed. Read [the exact scope](docs/verification.md) before relying on a result.
+**Research preview.** [Check CI](https://github.com/nazeeh111/WireWitness/actions/workflows/verify.yml) for build and replay results. The model is synchronous, single-clock and two-state. A claim covers a specified window, start state and assumptions. A resource limit is inconclusive. The formal boundary includes a trusted RTL translation and host construction of questions. SAT, simulation and place-and-route checks complement the native proofs. No board measurements are claimed. Read [the exact scope](docs/verification.md) before relying on a result.
 
 ## Develop and contribute
 
