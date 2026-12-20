@@ -1,0 +1,152 @@
+-- The two masks are proposed independently. Lane i contains exactly
+-- one Rail, even for an empty or completely unmeasured source.
+abbrev pub Column : Type 0
+Column = ℕ × ℕ
+
+abbrev pub Tape : Type 0
+Tape = ℕ → Column
+
+abbrev digit : ℕ → ℕ → Bool
+digit x i = eqb (x / 2 ^ i % 2) 1
+
+abbrev pub point : Column → ℕ → Rail
+point x i = (digit x.0 i, digit x.1 i)
+
+abbrev pub operation : Column → Column → Column
+operation x y = (bit_and x.1 y.1, bit_or x.0 y.0)
+
+pub operation-sound : (x y : Column) (i : ℕ) →
+    point (operation x y) i ≡ nand (point x i) (point y i)
+operation-sound x y i =
+    let on = sym (test_bit_def (bit_and x.1 y.1) i) ∙ test_bit-bit_and x.1 y.1 i ∙
+        (λ j. test_bit_def x.1 i j && test_bit_def y.1 i j) in
+    let off = sym (test_bit_def (bit_or x.0 y.0) i) ∙ test_bit-bit_or x.0 y.0 i ∙
+        (λ j. test_bit_def x.0 i j || test_bit_def y.0 i j) in
+    λ j. (on j, off j)
+
+abbrev col-eq : Column → Column → Bool
+col-eq x y = eqb x.0 y.0 && eqb x.1 y.1
+
+col-match : (x y : Column) → col-eq x y ≡ true → x ≡ y
+col-match x y h =
+    let p = (and-eq-true_iff (eqb x.0 y.0) (eqb x.1 y.1)).0 h in
+    λ i. ((eqb-eq-true_iff x.0 y.0).0 p.0 i, (eqb-eq-true_iff x.1 y.1).0 p.1 i)
+
+-- The tape is untrusted. Every gate checks its exact two references
+-- against earlier wires. A loose or incorrectly sized table cannot
+-- justify a claim about an unbound wire.
+mod _ (t : Tape) where
+    abbrev pub correct : ℕ → Gate → Bool
+    correct n g = ltb g.0 n && (ltb g.1 n &&
+        col-eq (t n) (operation (t g.0) (t g.1)))
+
+    abbrev pub checked : ℕ → List Gate → Bool
+    checked n [] = true
+    checked n (g ∷ gs) = correct n g && checked (suc n) gs
+
+    mod _ (i : ℕ) where
+        abbrev pub agrees : ℕ → List Rail → Type 0
+        agrees n rs = (length rs ≡ n) ×
+            ((j : ℕ) → j < n → probe rs j ≡ point (t j) i)
+
+        next-correct : (n : ℕ) (g : Gate) (rs : List Rail) →
+            correct n g ≡ true → agrees n rs → transfer rs g ≡ point (t n) i
+        next-correct n g rs ok same =
+            let x = operation (t g.0) (t g.1) in
+            let a = (and-eq-true_iff (ltb g.0 n) (ltb g.1 n && col-eq (t n) x)).0 ok in
+            let b = (and-eq-true_iff (ltb g.1 n) (col-eq (t n) x)).0 a.1 in
+            let l = same.1 g.0 ((ltb-eq-true_iff g.0 n).0 a.0) in
+            let r = same.1 g.1 ((ltb-eq-true_iff g.1 n).0 b.0) in
+            (λ j. nand (l j) (r j)) ∙ sym (operation-sound (t g.0) (t g.1) i) ∙
+                ap (λ z. point z i) (sym (col-match (t n) x b.1))
+
+        next-agrees : (n : ℕ) (rs : List Rail) (r : Rail) →
+            agrees n rs → r ≡ point (t n) i → agrees (suc n) (rs ++ [ r ])
+        next-agrees n rs r same eq =
+            (length-append rs [ r ] ∙ omega (same.0), λ j h. keep j h (dec_lt j n))
+          where
+            keep : (j : ℕ) → j < suc n → Dec (j < n) →
+                probe (rs ++ [ r ]) j ≡ point (t j) i
+            keep j h (yes before) =
+                get_or-append rs [ r ] any j (omega (same.0)) ∙ same.1 j before
+            keep j h (no now) =
+                let equal : j ≡ n = omega (lt_of_not-le {n = suc j} {m = n} now) in
+                let dist : j - length rs ≡ zero = omega (same.0) in
+                get_or-append_right rs [ r ] any j (omega (same.0)) ∙
+                    ap (λ k. get_or [ r ] k any) dist ∙ eq ∙ ap (λ k. point (t k) i) (sym equal)
+
+        pub checked-replay : (n : ℕ) (gs : List Gate) (rs : List Rail) →
+            checked n gs ≡ true → agrees n rs → agrees (n + length gs) (replay gs rs)
+        checked-replay n [] rs ok same =
+            subst (λ k. agrees k rs) (sym (add-zero n)) same
+        checked-replay n (g ∷ gs) rs ok same =
+            let both = (and-eq-true_iff (correct n g) (checked (suc n) gs)).0 ok in
+            let next = next-agrees n rs (transfer rs g) same (next-correct n g rs both.0 same) in
+            let rest = checked-replay (suc n) gs (rs ++ [ transfer rs g ]) both.1 next in
+            subst (λ k. agrees k (replay (g ∷ gs) rs))
+                (suc-add n (length gs) ∙ sym (add-suc n (length gs))) rest
+
+        abbrev pub inputs : ℕ → ℕ → List Rail
+        inputs zero k = []
+        inputs (suc n) k = point (t k) i ∷ inputs n (suc k)
+
+        input-count : (n k : ℕ) → length (inputs n k) ≡ n
+        input-count zero k = refl
+        input-count (suc n) k = ap suc (input-count n (suc k))
+
+        input-read : (n k j : ℕ) → j < n →
+            probe (inputs n k) j ≡ point (t (k + j)) i
+        input-read zero k j h = absurd omega
+        input-read (suc n) k zero h = ap (λ z. point (t z) i) (sym (add-zero k))
+        input-read (suc n) k (suc j) h =
+            input-read n (suc k) j omega ∙
+                ap (λ z. point (t z) i) (suc-add k j ∙ sym (add-suc k j))
+
+        pub input-agrees : (n : ℕ) → agrees n (inputs n zero)
+        input-agrees n =
+            (input-count n zero, λ j h. input-read n zero j h ∙ ap (λ z. point (t z) i) (zero-add j))
+
+-- Count leaves in left-to-right order. The tree is the original
+-- native tree. Redundant tests and repeated leaves are permitted.
+abbrev pub leaves : Cover → ℕ
+leaves done = 1
+leaves (fork x l r) = leaves l + leaves r
+
+mod _ (t : Tape) (n : ℕ) where
+    abbrev pub binding : Cover → ℕ → List Rail → Type 0
+    binding done i rs = inputs t i n 0 ≡ rs
+    binding (fork x l r) i rs =
+        binding l i (set rs x (pin false)) ×
+        binding r (i + leaves l) (set rs x (pin true))
+
+    mod _ (gs : List Gate) (root : ℕ) (ok : checked t n gs ≡ true)
+          (within : ltb root (n + length gs) ≡ true) (mask : (t root).1 ≡ 0) where
+        pub tape-closed : (tree : Cover) (i : ℕ) (rs : List Rail) →
+            binding tree i rs → closed tree gs rs root ≡ true
+        tape-closed done i rs h =
+            let same = subst (agrees t i n) h (input-agrees t i n) in
+            let read-out = (checked-replay t i n gs rs ok same).1 root
+                ((ltb-eq-true_iff root (n + length gs)).0 within) in
+            let output = ap (λ (r : Rail). r.1) read-out ∙
+                ap (λ z. digit z i) mask ∙ sym (test_bit_def 0 i) ∙ zero-test_bit i in
+            ap not output
+        tape-closed (fork x l r) i rs h =
+            (and-eq-true_iff (closed l gs (set rs x (pin false)) root)
+                (closed r gs (set rs x (pin true)) root)).1
+                    (tape-closed l i (set rs x (pin false)) h.0,
+                     tape-closed r (i + leaves l) (set rs x (pin true)) h.1)
+
+
+-- A page result is reusable only at its exact starting wire index.
+mod _ (t : Tape) where
+    pub checked-join : (n : ℕ) (left right : List Gate) →
+        checked t n left ≡ true → checked t (n + length left) right ≡ true →
+        checked t n (left ++ right) ≡ true
+    checked-join n [] right a b =
+        subst (λ k. checked t k right ≡ true) (add-zero n) b
+    checked-join n (g ∷ gs) right a b =
+        let pair = (and-eq-true_iff (correct t n g) (checked t (suc n) gs)).0 a in
+        let dist = add-suc n (length gs) ∙ sym (suc-add n (length gs)) in
+        let tail = checked-join (suc n) gs right pair.1
+            (subst (λ k. checked t k right ≡ true) dist b) in
+        (and-eq-true_iff (correct t n g) (checked t (suc n) (gs ++ right))).1 (pair.0, tail)
