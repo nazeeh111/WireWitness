@@ -80,7 +80,9 @@ jobs:
       - run: make channel-proof
       - run: make scan-proof
       - name: Replay delay downloads and prove the AXI price curve and diagnostic reading
-        run: make horizon-proof
+        run: |
+          make horizon-proof
+          diff -u docs/evidence/axi-horizon.json build/horizon-proof/axi.json
       - name: Compare both delayed AXI implementations to hand logic and a short reversing loop
         run: |
           python3 -B tests/check_delayed_axis.py --keep build/delay-axi
@@ -101,6 +103,8 @@ jobs:
         run: |
           python3 -B integration/axil_write/check.py --ww ./ww --out build/axil-write
           python3 -B integration/dispatch/check.py --out build/packed-dispatch
+          python3 -m json.tool --sort-keys --indent 2 build/axil-write/results.json | diff -u integration/axil_write/results.json -
+          diff -u integration/dispatch/results.json build/packed-dispatch/summary.json
       - run: python3 benchmarks/reject.py build/wirewitness-kernel
       - run: make check-tour
       - name: Compare masked scans with all paths through small automata

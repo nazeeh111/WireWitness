@@ -1,0 +1,71 @@
+{
+  "antt": "d0c5009a2caf3a12c0257a93821281ee17e197efe77560d6b2658cbfbcccb6fe",
+  "antt-core": "7709d3742e266f46716e9cf932f2281bdfcc743c7c82d41d82c4ab55b2328a17",
+  "axioms": [],
+  "content": {
+    "lines": 1367,
+    "sha256": "7d5b18a2cd6ae9f760ad95b1d54614d74d7d8ee58cbbf8651465fac3dfb3307d"
+  },
+  "declarations": 195,
+  "extensions": [],
+  "imports": {
+    "theory/hindsight/Lib.antt": "f9a726ffecc34b7f55b6380e7755702ddfce182d38aa73a67aca8bf7bd8c1359",
+    "theory/horizon/Lib.antt": "7bc9f246306e7303d5e6f139e3157d6e8b13298ec2f3364b3942d0e98edb3e8a"
+  },
+  "inputs": {
+    "attachment": "8be9a8aad63585c02b88f9fededbeec82f92dc4b4954a9923bdf9d25e4e084f9",
+    "binding": {
+      "netlist": "2b38ccacfbcb791c867dfb64b4d1ffcb590ee06c173c4ab4080972b3f15a6203",
+      "project": "c6d1ec80dcf023dca74827f26d89a3dd6d792c292df921e04fd1f442f2aa5829",
+      "sources": {
+        "axis_register.v": "599fde2d6c2d806643bbffb7c444297e69a71871f962d4b741ec1914342e0d39"
+      }
+    },
+    "horizon": "58e98fc329ee29dce81cef94b1b7ee94814f3fd204a44d06354b562491e81dcb",
+    "manifest": "9a9f094d55c53078f04a8f628cbc952403999a8856d86ff64d22bf4d6d356e1c",
+    "monitor": "35b8ebaa1577c27c89219e680cc8d9ed5337222d13f1b9fa75e7e70e62250159",
+    "report": "5d9e2cf6922434492c40a086b420cdc3c76691b9362fe011b7b1c6621593f286",
+    "scan_manifests": {
+      "empty": "a77f960b98aaf3973898a0d0373fe72cd27abde8487515175b1f7ca0b0b243e4",
+      "refill": "86fcf4977d6b2885833c4c88c11679c21e986175247b0b185e00e0b97ee32995",
+      "unresolved": "2940051d89e775c1b5c8ff73631a73cbe07470984be58d28e028f46123bfe612"
+    }
+  },
+  "kernels": [
+    "new",
+    "proved"
+  ],
+  "source": "dd6c082a58d4162fb02f8aac938ae90fc21c827095a7e3998194f92a170cd5c4",
+  "statements": {
+    "budget-iff": "d6717d6551880b1752a6a93b5d4589710be113a0638a54878a571184d5693f31",
+    "compact-exact": "0bfaa8949a4009db6352e58170fcbe1b5421e7207f232ea01eaee1cf385a9ccb",
+    "conflict": "5a3ebd36b656b8cbb0c4e7887c899b95202b1dfc04b974cfd0ebac58c415d803",
+    "covered-captures": "54766afc9f154afe037640c3035a42e173f5892f91f60f0cd850d4cf4afcd22d",
+    "different-data": "9d895c066619f60fb63b940d7425f28c40013392d9b92fd39ce9d237f8d262cc",
+    "exact-observer": "affc1d6ef9a9e584cb065e9ba5c58ce873cf271591556f55ab5ca0cc4a91e350",
+    "first-differences": "1a28948292bd5b3bb4a9d98d4db781259a5fce8869a29113cfb14c12eefa9779",
+    "forever": "b32be1ae02382a2a0b1f8692fb0cb19ef7073f03580723616dc54e86768d4613",
+    "free-never": "d93108051372587393507067b9ae0383a1b61a9d503cf50f1d043dbb0cc972e4",
+    "history-needed": "8be97872db57de8e48d487004296c72e14302080948a9551ff8596d4e3e8f3ae",
+    "history-register-needed": "fb20d36375fc6035f6d05a04a7389fe867c8393068818624d67c4612ca247845",
+    "missing-answer": "382d6c789d8826fbb7b719b1045284374832b09b8c096c5abe3f46c7b848a62b",
+    "missing-reading": "8a4b09836816c065d807b75f063d2c4a1f1e610ee9159d755b5b640e3cf70113",
+    "power-counterexample": "46a0e9ddcb01e5bf5b96a1534327631171350a6a5fd6aa63a8b83ad82e08bc46",
+    "pre-edge": "48f9356e3be5dbdf5fc50fc78101e5102560d8e7778c430acb3ff89799a9c55a",
+    "prior-spill": "840f52e45d88b5f2bea01c3db49115e991564bc775b50649747d89ac4e7c6fc7",
+    "rank-accepted": "f21d7a7dc2917c7006b9d4b3f28fb92cf16385961e58444494db861a57b378b6",
+    "rank-domain": "7a0d7da8d6cb58dbbc70385bca25eefd0ce8fe00b4413347d1ba7d44adb516c0",
+    "ready-iff": "6daea3d88beac86e9d292da0f4d2b8d9fd9d3302b519e63f8c59a866bba7bc18",
+    "ready-needs-clock": "7fc1e0dd8dd925d831ae590fbb0f56ecb5fb9b0b484d9cffa3f407cef7e63925",
+    "rtl-equations": "dc66f9c8ea97ae53b02e30876b6cc3a20449704c5f0861ffe98c1d3f16bc9829",
+    "rtl-exact": "e99e46e3528e39b78cffea8c263b425577c9046e5888c106047d66ef3342d393",
+    "rtl-target": "1216aa5100c2e9e34237c512c002116dd3e3c2af942e00d24387c18267bca6cb",
+    "sampled-reset": "4ba92ea42c7cb3a0448fbec54dbe5439487dfab3cedcbd16150b295199049bd0",
+    "separates-next": "726a973281aa3786de6951ce368ec1f1bfe80dea688c1a1c151712ed856d3545",
+    "skid-optimum": "05637cb387af421cdb17909c555a006d168772149035b681f3ae8108a40ce4cf",
+    "skid-prices": "462a739a96e481a878843dff3d8d30d87476f56110c2ab21bbc693e323f9172c",
+    "sticky-exact": "7945ff2b918a2fb8a303b9d91b2b9cc3aba1c5d469efc2daf73b7564babc85a2",
+    "warmup": "e7e9dadf131799c224e552d1486f721449a284e6ecbb9d57144710867d35c4b7"
+  },
+  "upstream": "3237c1496bb7566637d2bacf51c67d8c984d4e56"
+}

@@ -1,0 +1,38 @@
+{
+  "ascending": {
+    "decision": 1,
+    "mapping": {
+      "offer": "tb.ascending[1]",
+      "sent": "tb.ascending[0]"
+    },
+    "questions": 200,
+    "verdict": "failure"
+  },
+  "dut.ww_taps": {
+    "decision": 1,
+    "mapping": {
+      "offer": "tb.dut.ww_taps[0]",
+      "sent": "tb.dut.ww_taps[1]"
+    },
+    "questions": 200,
+    "verdict": "failure"
+  },
+  "obscured": {
+    "decision": null,
+    "mapping": {
+      "offer": "tb.obscured[0]",
+      "sent": "tb.obscured[1]"
+    },
+    "questions": 235,
+    "verdict": "ambiguous"
+  },
+  "shifted": {
+    "decision": 1,
+    "mapping": {
+      "offer": "tb.shifted[5]",
+      "sent": "tb.shifted[6]"
+    },
+    "questions": 200,
+    "verdict": "failure"
+  }
+}

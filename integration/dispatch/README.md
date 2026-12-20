@@ -24,6 +24,8 @@ Try `tb.obscured` instead of `tb.dut.ww_taps` and use a fresh output directory. 
 
 The harness compares every DUT output with the uninstrumented source, checks alarm timing and sticky at each active sample, and compares the decoded timeline against the actual offers. A second exercise connects the same packed bus to `[0:1]` and `[6:5]` aliases. Both must yield the exact original CSV. The example uses binary logic for the actual hardware and introduces X only in the copy for offline diagnosis.
 
+In the [recorded run](results.json), all three complete recordings established failure after one clock. The obscured recording remained ambiguous. [CI](https://github.com/nazeeh111/WireWitness/actions/runs/50694381971) replayed the native questions for each mapping.
+
 ## Mapping rules
 
 Pass the absolute name of the VCD vector with `--tap-bus`. The source bundle must be specified by `--from-horizon` or `--from-track` and include hardware. The scanner replays the native certificate and regenerates the monitor before reading the physical pin order. It checks the width and maps pin zero to the vector’s rightmost bit. This is how a packed assignment works even if the destination range is ascending or offset. Do not use this shortcut for a reordered, cropped or concatenated capture. Use explicit `--probe NET=PATH` entries for those recordings.

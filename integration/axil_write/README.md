@@ -23,6 +23,8 @@ python3 check.py --reference-only --out reference-run
 python3 check.py --out comparison
 ```
 
+Compare `comparison/results.json` with the [recorded results](results.json). The [reference run](https://github.com/nazeeh111/WireWitness/actions/runs/50694381971) covered 64 probe subsets, 1,673 simulated samples and 265 native questions on the continuous curve.
+
 Open `comparison/proof/report.json` and inspect the `pair-*.vcd` traces. After a completed transfer leaves a response pending, change just one input at the marked sample. The three conflicts rule out every two-pin plan for an immediate decision.
 
 | Input changed at the target | Pins that distinguish that pair at D0 | Pins that can distinguish it after waiting |
