@@ -8,7 +8,7 @@ import re
 import tempfile
 from pathlib import Path
 
-from check_antt import content_receipt, resolve, run, sha
+from check_antt import claims_in, content_receipt, resolve, run, sha
 from deps import ROOT, check_source
 from quote import document, settings
 
@@ -56,21 +56,12 @@ def recheck(project, cache, antt, core, runner, claims, *, extensions=("nat",)):
         cmd.extend(["--show", "certificate." + claim])
     print("Running both core checkers", flush=True)
     output = run([*cmd, cache], env, project)
-    if (
-        "kernel: new" not in output
-        or "kernel: proved" not in output
-        or not output.strip().endswith("passed")
-    ):
-        raise SystemExit(output[-1600:])
-    hashes = dict(
-        re.findall(
-            r'content hash of the statement of "certificate\.([A-Za-z0-9-]+)": ([a-f0-9]{64})', output
-        )
-    )
     if sha(src) != before:
         raise SystemExit("Proof source changed during checking")
-    if set(hashes) != set(claims) or output.count("axioms: none") < len(claims):
-        raise SystemExit(output[-1600:])
+    reports = claims_in(output, ["certificate." + name for name in claims])
+    if not reports or (not extensions and any(x["native_items"] for x in reports.values())):
+        raise SystemExit("Missing or unexpected native dependencies in a quotation")
+    hashes = {name.removeprefix("certificate."): r["statement"] for name, r in reports.items()}
     return {
         "source": sha(src),
         "declarations": int(count[1]),

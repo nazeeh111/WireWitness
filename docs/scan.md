@@ -67,6 +67,25 @@ For each suffix start, the reverse pass tracks the states able to reach each pos
 
 For the chosen ambiguous prefix, condition the two passes on each target value in turn. A single legal pair agreeing on a complete word rules out every one-bit reading at that clock. A differing word only identifies candidates. For each remaining clock, find all pin values occurring on clear paths and on event paths. A missing pin decides exactly when these two nonempty sets are disjoint. The exhibited difference alone gives no sufficiency guarantee.
 
+## Prove a short capture in AnTT
+
+Run two checks on a small capture. First replay it with `ww scan --replay` against the original RTL and VCD. Next use the same saved directory as an argument to [the quotation tool](../tools/check_scan_quote.py). This second check takes the projected transition table, sampled words and reported answers as the mathematical problem.
+
+```sh
+# Readable source only. No checker is invoked.
+python3 tools/check_scan_quote.py docs/evidence/axis_scan/refill --emit build/refill.antt
+
+# Check both kernels with the pinned Linux AnTT tools and standard library.
+python3 tools/check_scan_quote.py docs/evidence/axis_scan/refill \
+  --keep build/refill-objects --out build/refill-proof.json
+```
+
+For your own scan substitute `build/spill` or another bundle path for `docs/evidence/axis_scan/refill`. Keep proof outputs outside that directory. Use fresh paths. [Installation](install.md#community-bootstrap) covers the pinned tools. The proof scripts and library sources ship in the checkout and Linux archive.
+
+The generated statements bind the online and final answers, both exclusive ends, the first deciding index, the focus and the boundary of the compatible prefix. On a compatible capture with an initially ambiguous focus the additional claims cite the actual rows of the opposing histories and check the entire matrix of missing readings, including positions beyond the nearest 32 displayed. An omitted unknown bit must have a value shared by opposing histories. A recommendation must determine the event in **both** directions. The final statement checks the reported sample, pin index and polarity against a traversal of this matrix in increasing distance from the focus, stopping after 32 entries.
+
+The exporter accepts up to 16 states, 64 moves, 128 tap bits and 32 samples. The product of those four sizes must be at most 150,000. Each of `scan.json`, `report.json` and `timeline.csv` may occupy up to 2 MiB, with a 1 MiB manifest. Larger captures can still use native replay. The proof covers sample indices. Physical times, parser behavior, the mapping of bits to wires and the translation from the RTL remain separate obligations.
+
 ## What you can check
 
 - [Rattle](../kernel/src/main.rt) checks the plant witnesses and coverage, plus the [local Boolean transfer questions](../src/wirewitness/scan_transfer.py). Repeated requests with identical inputs reuse the same checked result. If a direct transcript would exceed the transfer limits, the host tries to cover groups of requests with one checked question whose inputs can vary. All answers stay fixed. The [FIFO study](../benchmarks/scan/README.md) describes this fallback. The transcript alone does not bind a VCD to RTL. Replay regenerates the requests and reports.

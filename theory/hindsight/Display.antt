@@ -1,0 +1,33 @@
+
+-- The nearest 32 entries of the complete recommendation matrix. Clock
+-- and pin indices are zero-based, with the earlier clock first on a tie.
+abbrev pub Suggestion : Type 0
+Suggestion = ℕ × ℕ × Bool
+
+abbrev pick-row : Plan → ℕ → Seq Decision
+pick-row [] t = []
+pick-row (cs ∷ rs) zero = cs
+pick-row (cs ∷ rs) (suc t) = pick-row rs t
+
+abbrev gather : ℕ → ℕ → Seq Decision → Seq Suggestion → Seq Suggestion
+gather t j [] more = more
+gather t j (omit ∷ cs) more = gather t (suc j) cs more
+gather t j (request d ∷ cs) more = (t, j, d) ∷ gather t (suc j) cs more
+
+mod _ (plan : Plan) where
+    abbrev visit : ℕ → Seq Suggestion → Seq Suggestion
+    visit t = gather t zero (pick-row plan t)
+
+    -- When the radius exceeds the target index, the left clock is absent.
+    abbrev earlier : ℕ → ℕ → Seq Suggestion → Seq Suggestion
+    earlier t zero more = visit t more
+    earlier zero (suc k) more = more
+    earlier (suc t) (suc k) more = earlier t k more
+
+    abbrev outward : ℕ → ℕ → ℕ → Seq Suggestion
+    outward zero t k = []
+    outward (suc fuel) t k =
+        earlier t k (visit (offset t k) (outward fuel t (suc k)))
+
+    abbrev pub nearest : ℕ → ℕ → Seq Suggestion
+    nearest t limit = take limit (visit t (outward (size plan) t (suc zero)))

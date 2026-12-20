@@ -153,6 +153,7 @@ SCAN_ROOT ?= build/axis-scan
 SCAN_SRC = integration/axis_scan
 scan-proof:
 	$(PYTHON) tools/check_scan_quote.py --out build/axis-scan.json
+	$(PYTHON) tools/check_scan_quote.py docs/evidence/axis_scan/refill --out build/scan-export.json
 
 scan-check:
 	$(PYTHON) $(SCAN_SRC)/axis_scan.py generate --challenge --rtl $(SCAN_SRC)/axis_register.v --out "$(SCAN_ROOT)/oracle"

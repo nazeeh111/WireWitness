@@ -1,0 +1,51 @@
+-- Declarations appended to the general hindsight theory.
+-- Four states and four measured bits. Bit tuples are least significant first.
+abbrev pub Control : Type 0
+Control = Bool × Bool
+
+abbrev pub Bus : Type 0
+Bus = Bool × Bool × Bool × Bool
+
+abbrev pub Sample : Type 0
+Sample = Bus × Bus
+
+abbrev agrees-bit : Bool → Bool → Bool → Bool
+agrees-bit mask value actual = not mask || beq value actual
+
+abbrev pub masked : Sample → Bus → Bool
+masked o w =
+    agrees-bit o.0.0 o.1.0 w.0 && agrees-bit o.0.1 o.1.1 w.1 &&
+    agrees-bit o.0.2 o.1.2 w.2 && agrees-bit o.0.3 o.1.3 w.3
+
+abbrev pub state-eq : Control → Control → Bool
+state-eq s t = beq s.0 t.0 && beq s.1 t.1
+
+state-correct : ExactEq state-eq
+state-correct s t =
+    let a = bool-eq s.0 t.0 in let b = bool-eq s.1 t.1 in
+    let both = and-eq-true_iff (beq s.0 t.0) (beq s.1 t.1) in
+    (λ eq. let p = both.0 eq in λ i. (a.0 p.0 i, b.0 p.1 i),
+     λ eq. both.1 (a.1 (λ i. (eq i).0), b.1 (λ i. (eq i).1)))
+
+abbrev at-state : {A : Type 0} → A → A → A → A → Bool → Bool → A
+at-state a b c d false false = a
+at-state a b c d true false = b
+at-state a b c d false true = c
+at-state a b c d true true = d
+
+abbrev pub four : {A : Type 0} → A → A → A → A → Control → A
+four a b c d q = at-state a b c d q.0 q.1
+
+mod _ {A : Type 0} (u v : Control → A) where
+    abbrev Points : Type 0
+    Points = (u (false, false) ≡ v (false, false)) × (u (true, false) ≡ v (true, false)) ×
+             (u (false, true) ≡ v (false, true)) × (u (true, true) ≡ v (true, true))
+
+    point : Points → (a b : Bool) → u (a, b) ≡ v (a, b)
+    point h false false = h.0
+    point h true false = h.1
+    point h false true = h.2
+    point h true true = h.3
+
+    by-points : Points → u ≡ v
+    by-points h = λ i q. point h q.0 q.1 i

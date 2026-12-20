@@ -72,6 +72,8 @@ jobs:
       - run: make tracking-proof
       - run: make channel-proof
       - run: make scan-proof
+      - name: Reject rehashed false clocks, paths, advice and contradictions in AnTT
+        run: python3 -B tests/check_scan_rejections.py
       - run: make cell-proof
       - name: Compare sender support with all partitions on two finite alphabets
         run: python3 -B tests/check_support.py

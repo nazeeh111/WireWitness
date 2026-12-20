@@ -1,0 +1,148 @@
+
+-- A plan contains one row per clock in the longest ambiguous prefix
+-- and one decision per tap, least significant first.
+pub data Decision : Type 0 where
+    omit : Decision
+    request : Bool → Decision
+
+abbrev pub Plan : Type 0
+Plan = Seq (Seq Decision)
+
+abbrev add-requests : Seq Decision → ℕ → ℕ
+add-requests [] n = n
+add-requests (omit ∷ ds) n = add-requests ds n
+add-requests (request b ∷ ds) n = suc (add-requests ds n)
+
+abbrev pub requests : Plan → ℕ
+requests [] = zero
+requests (ds ∷ rows) = add-requests ds (requests rows)
+
+abbrev pub tap : ℕ → Bus → Bool
+tap j [] = false
+tap zero (x ∷ xs) = x
+tap (suc j) (x ∷ xs) = tap j xs
+
+abbrev mask-of : Slot Sample → Bus
+mask-of (plain x) = x.0
+mask-of (target x) = x.0
+
+abbrev justified : Bool → (Bool → Bool → Bool) → Decision → Bool
+justified known p omit = known || shared p
+justified known p (request d) = verified known p d
+
+-- Omitting an unrecorded reading requires an actual overlapping value.
+-- A recommended reading requires both witnesses and both exclusions.
+mod _ (known : Bool) (J : Bool → Bool → Type 0) where
+    abbrev pub Cell : Decision → Type 0
+    Cell omit = known ≡ false →
+        ((x : Bool) × J false x × J true x) × ((f : Bool → Bool) → Decodes J f → ⊥)
+    Cell (request d) = (known ≡ false) × Oriented J d × Decodes J (λ x. beq x d)
+
+    mod _ (p : Bool → Bool → Bool) (reflect : (b x : Bool) → (p b x ≡ true) ↔ J b x) where
+        justify : (c : Decision) → justified known p c ≡ true → Cell c
+        justify omit test = λ missing.
+            let live : shared p ≡ true = sym (ap (λ v. v || shared p) missing) ∙ test in
+            let pair = (shared-iff J p reflect).0 live in
+            (pair, λ f dec. rejects-overlap J f dec pair.0 pair.1 pair.2)
+        justify (request d) test =
+            let q = (gate-iff J p reflect known d).0 test in
+            (q.0, q.1, oriented-decoder J d q.1)
+
+abbrev Side : Type 0
+Side = Bool → Mask Control
+
+abbrev sides : Mask Control → Mask Control → Side
+sides z o false = z
+sides z o true = o
+
+mod _ (m n : Side) where
+    abbrev Paired : Type 0
+    Paired = Points (m false) (n false) × Points (m true) (n true)
+
+    each-side : Paired → (b : Bool) → m b ≡ n b
+    each-side h false = by-points (m false) (n false) h.0
+    each-side h true = by-points (m true) (n true) h.1
+
+    paired : Paired → m ≡ n
+    paired h = λ i b. each-side h b i
+
+abbrev Slots : Type 0
+Slots = Seq (Slot Sample)
+
+abbrev unrestricted : Side
+unrestricted b s = true
+
+mod _ (plant : Seq (Row Control Bus)) (start : Mask Control) where
+    abbrev prefix-mask : Slots → Side
+    prefix-mask l b = past plant state-eq start (tests masked b l)
+
+    abbrev suffix-mask : Slots → Side
+    suffix-mask r b = future plant state-eq (tests masked b r)
+
+    abbrev advance : Side → Slot Sample → Side
+    advance m w b s = check-row plant (permit masked b w) (λ a. state-eq a.3 s) (λ a. m b a.0)
+
+    abbrev retreat : Slot Sample → Side → Side
+    retreat w n b s = check-row plant (permit masked b w) (λ a. state-eq a.0 s) (λ a. n b a.3)
+
+    abbrev entries : Side → Slot Sample → Side → ℕ → Bool → Bool → Bool
+    entries m w n j b x =
+        crossing plant (m b) (with-bit (tap j) x (permit masked b w)) (n b)
+
+    abbrev check-bits : Side → Slot Sample → Side → ℕ → Bus → Seq Decision → Bool
+    check-bits m w n j [] [] = true
+    check-bits m w n j [] (c ∷ cs) = false
+    check-bits m w n j (v ∷ vs) [] = false
+    check-bits m w n j (v ∷ vs) (c ∷ cs) =
+        justified v (entries m w n j) c && check-bits m w n (suc j) vs cs
+
+    mod _ (l : Slots) (w : Slot Sample) (r : Slots) where
+        abbrev pub Claims : ℕ → Bus → Seq Decision → Type 0
+        Claims j [] [] = Unit {0}
+        Claims j [] (c ∷ cs) = ⊥
+        Claims j (v ∷ vs) [] = ⊥
+        Claims j (v ∷ vs) (c ∷ cs) =
+            Cell v (Joint masked plant start (tap j) l w r) c × Claims (suc j) vs cs
+
+        row-correct : (j : ℕ) (vs : Bus) (cs : Seq Decision) →
+            check-bits (prefix-mask l) w (suffix-mask r) j vs cs ≡ true → Claims j vs cs
+        row-correct j [] [] h = tt
+        row-correct j [] (c ∷ cs) h = absurd (false≢true h)
+        row-correct j (v ∷ vs) [] h = absurd (false≢true h)
+        row-correct j (v ∷ vs) (c ∷ cs) h =
+            let p = entries (prefix-mask l) w (suffix-mask r) j in
+            let test = check-bits (prefix-mask l) w (suffix-mask r) (suc j) vs cs in
+            let both = (and-eq-true_iff (justified v p c) test).0 h in
+            let rel = Joint masked plant start (tap j) l w r in
+            let reflect = read-exact masked plant start (tap j) l w r state-eq state-correct in
+            (justify v rel p reflect c both.0, row-correct (suc j) vs cs both.1)
+
+    abbrev pub Advice : Slots → Slots → Plan → Type 0
+    Advice l [] [] = Unit {0}
+    Advice l [] (cs ∷ picks) = ⊥
+    Advice l (w ∷ r) [] = ⊥
+    Advice l (w ∷ r) (cs ∷ picks) =
+        Claims l w r zero (mask-of w) cs × Advice (w ∷ l) r picks
+
+    -- Check one forward and reverse equation for each event polarity.
+    -- The entire witness set at every cut follows by substitution.
+    abbrev Agreed : Side → Slots → Side → Plan → Type 0
+    Agreed m xs k picks = (suffix-mask xs ≡ k) ×
+        ((l : Slots) → prefix-mask l ≡ m → Advice l xs picks)
+
+    terminal : (m : Side) → Agreed m [] unrestricted []
+    terminal m = (refl, λ l h. tt)
+
+    extend : (m n : Side) (w : Slot Sample) (r : Slots)
+        (k t : Side) (cs : Seq Decision) (picks : Plan) →
+        Paired (advance m w) n → Paired (retreat w t) k →
+        check-bits m w t zero (mask-of w) cs ≡ true →
+        Agreed n r t picks → Agreed m (w ∷ r) k (cs ∷ picks)
+    extend m n w r k t cs picks f g test more =
+        let fst = paired (advance m w) n f in
+        let snd = paired (retreat w t) k g in
+        (ap (retreat w) more.0 ∙ snd,
+         λ l h.
+            (row-correct l w r zero (mask-of w) cs
+                ((λ i. check-bits (h i) w (more.0 i) zero (mask-of w) cs) ∙ test),
+             more.1 (w ∷ l) (ap (λ mask. advance mask w) h ∙ fst)))

@@ -1,0 +1,46 @@
+-- Words and masks are little-endian bit lists. A malformed length
+-- mismatch cannot satisfy the observation predicate.
+abbrev pub Bus : Type 0
+Bus = Seq Bool
+
+abbrev pub Sample : Type 0
+Sample = Bus × Bus
+
+abbrev cover : Bus → Bus → Bus → Bool
+cover [] [] [] = true
+cover [] [] (x ∷ xs) = false
+cover [] (v ∷ vs) w = false
+cover (m ∷ ms) [] w = false
+cover (m ∷ ms) (v ∷ vs) [] = false
+cover (m ∷ ms) (v ∷ vs) (x ∷ xs) =
+    (not m || beq v x) && cover ms vs xs
+
+abbrev pub masked : Sample → Bus → Bool
+masked obs w = cover obs.0 obs.1 w
+
+abbrev same-index : ℕ → ℕ → Bool
+same-index zero zero = true
+same-index zero (suc n) = false
+same-index (suc m) zero = false
+same-index (suc m) (suc n) = same-index m n
+
+same-refl : (n : ℕ) → same-index n n ≡ true
+same-refl zero = refl
+same-refl (suc n) = same-refl n
+
+same-index-sound : (m n : ℕ) → same-index m n ≡ true → m ≡ n
+same-index-sound zero zero p = refl
+same-index-sound zero (suc n) p = absurd (false≢true p)
+same-index-sound (suc m) zero p = absurd (false≢true p)
+same-index-sound (suc m) (suc n) p = ap suc (same-index-sound m n p)
+
+abbrev pub state-eq : Control → Control → Bool
+state-eq s t = same-index (index-of s) (index-of t)
+
+state-correct : ExactEq state-eq
+state-correct s t =
+    (λ h. sym (round-trip s) ∙ ap state-at (same-index-sound (index-of s) (index-of t) h) ∙ round-trip t,
+     λ h. sym (ap (state-eq s) h) ∙ same-refl (index-of s))
+
+-- The next block is shared with the original four-state AXI example.
+-- Here, Points covers every constructor of this scan's own Control type.

@@ -1,0 +1,72 @@
+-- The mathematical horizons and delays are relative to their event.
+-- The CSV contains absolute, zero-based sample numbers or blank fields.
+pub data Stamp : Type 0 where
+    blank : Stamp
+    at-clock : ℕ → Stamp
+
+abbrev offset : ℕ → ℕ → ℕ
+offset i zero = i
+offset i (suc d) = suc (offset i d)
+
+abbrev decided : ℕ → Verdict → Stamp
+decided i contradiction = blank
+decided i ambiguous = blank
+decided i (certain b d) = at-clock (offset i d)
+
+abbrev stopped : ℕ → Verdict → ℕ → Stamp
+stopped i contradiction h = blank
+stopped i ambiguous h = at-clock (offset i h)
+stopped i (certain b d) h = at-clock (offset i h)
+
+-- Sample index, decided_at, clear_end and failure_end.
+abbrev pub Dates : Type 0
+Dates = ℕ × Stamp × Stamp × Stamp
+
+abbrev pub absolute : ℕ → Seq Answer → Seq Dates
+absolute i [] = []
+absolute i (a ∷ ys) =
+    (i, decided i a.1, stopped i a.1 a.2, stopped i a.1 a.3) ∷ absolute (suc i) ys
+
+-- Move identifiers refer to the exact zero-based edge table.
+abbrev AtRow : Seq (Row Control Bus) → ℕ → Row Control Bus → Type 0
+AtRow [] j a = ⊥
+AtRow (h ∷ t) zero a = a ≡ h
+AtRow (h ∷ t) (suc j) a = AtRow t j a
+
+member-at : (plant : Seq (Row Control Bus)) (i : ℕ) (a : Row Control Bus) →
+    AtRow plant i a → Listed a plant
+member-at [] i a h = absurd h
+member-at (x ∷ xs) zero a h = inl h
+member-at (x ∷ xs) (suc i) a h = inr (member-at xs i a h)
+
+-- A row sequence split at the chosen event, with the past newest first.
+abbrev pub Citation : Type 0
+Citation = Seq ℕ × ℕ × Seq ℕ
+
+mod _ (plant : Seq (Row Control Bus)) (start : Mask Control) where
+    abbrev cited-before : (xs : Seq Sample) (s : Control) →
+        Before plant masked start xs s → Seq ℕ → Type 0
+    cited-before [] s p [] = Unit {0}
+    cited-before [] s p (i ∷ is) = ⊥
+    cited-before (w ∷ xs) s p [] = ⊥
+    cited-before (w ∷ xs) s p (i ∷ is) =
+        AtRow plant i p.0 × cited-before xs p.0.0 p.3 is
+
+    abbrev cited-after : (xs : Seq Sample) (s : Control) →
+        Path plant masked xs s → Seq ℕ → Type 0
+    cited-after [] s p [] = Unit {0}
+    cited-after [] s p (i ∷ is) = ⊥
+    cited-after (w ∷ xs) s p [] = ⊥
+    cited-after (w ∷ xs) s p (i ∷ is) =
+        AtRow plant i p.0 × cited-after xs p.0.3 p.3 is
+
+    mod _ (l : Seq Sample) (w : Sample) (r : Seq Sample) (k : ℕ) where
+        abbrev pub Cited : Bool → Citation → Type 0
+        Cited b ids = (p : possible plant masked start l w r b k) ×
+            cited-before l p.0.0 p.3 ids.0 × AtRow plant ids.1 p.0 ×
+            cited-after (take k r) p.0.3 p.4 ids.2
+
+        abbrev pub Opposition : Citation → Citation → Type 0
+        Opposition left right =
+            (k ≤ size r) × Cited false left × Cited true right ×
+            ((d : ℕ) → k < d → d ≤ size r → Both (possible plant masked start l w r) d → ⊥)

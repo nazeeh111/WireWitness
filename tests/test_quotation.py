@@ -9,6 +9,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 
+from check_antt import claims_in
 from check_quote import check_binding
 from quote import document, settings
 
@@ -16,6 +17,29 @@ from wirewitness import proof
 from wirewitness.common import Error
 from wirewitness.model_claim import ModelClaim
 from wirewitness.packing import Payment
+
+
+class ClaimTests(unittest.TestCase):
+    def test_every_requested_statement_needs_both_complete_checks(self):
+        key = "certificate.checked-focus"
+        ok = "not checked: 0 files with statements alone, 0 second files with the same items"
+        statement = f'-- content hash of the statement of "{key}": {"a" * 64};'
+        assurance = (
+            "-- it rests on 4 other items; items that took an answer from native code: 0; axioms: none"
+        )
+        raw = f"kernel: new\n{ok}\nkernel: proved\n{ok}\n{statement}\n{assurance}\npassed"
+        self.assertEqual(claims_in(raw, [key])[key]["dependencies"], 4)
+        for changed in (
+            raw.replace(ok, "not checked: 1", 1),
+            raw.replace("kernel: proved", "kernel: new"),
+            raw.replace(statement, statement + "\n" + statement),
+            raw.replace(assurance, assurance + "\n" + assurance),
+            raw.replace("axioms: none", "axioms: 1"),
+            raw.replace(key, "certificate.other"),
+            raw.replace("passed", "failed"),
+        ):
+            with self.subTest(log=changed), self.assertRaises(SystemExit):
+                claims_in(changed, [key])
 
 
 class ModelProofTests(unittest.TestCase):

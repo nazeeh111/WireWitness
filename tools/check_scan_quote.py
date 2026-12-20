@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Recheck the four published AXI timelines against a quoted finite table in AnTT."""
+"""Check a ww scan bundle in AnTT. Without a bundle, check the four published AXI captures."""
 
 from __future__ import annotations
 
@@ -16,13 +16,12 @@ from deps import ROOT, check_source
 from scan_terms import advice, expect, machine, opposition, quote
 
 sys.path.insert(0, str(ROOT / "src"))
-from wirewitness.common import canonical, digest, parse_json
+from wirewitness.common import Error, canonical, digest, parse_json
 from wirewitness.engine import read_files, read_record
 
 DIR = ROOT / "integration/axis_scan"
 BUNDLES = ROOT / "docs/evidence/axis_scan"
 sys.path.insert(0, str(DIR))
-from axis_scan import COLUMNS, PROJECT, sample
 
 THEORY = Path(__file__).resolve().parents[1] / "theory/hindsight"
 CASES = {"refill": "refill", "empty": "empty", "unresolved": "unresolved", "bad_refill": "conflict"}
@@ -37,6 +36,8 @@ SETTINGS = {
 
 def timeline(raw, capture, report):
     """Independently sample the bench VCD in the scan table's bit order."""
+    from axis_scan import COLUMNS, sample
+
     samples = sample(capture, LABELS)
     reader = csv.DictReader(io.StringIO(raw.decode("ascii")), strict=True)
     expect(reader.fieldnames == [*COLUMNS, "known_mask", "observed_word"], "Wrong timeline header")
@@ -86,11 +87,16 @@ def timeline(raw, capture, report):
 
 
 def source(bundles=BUNDLES, directory=DIR):
+    from axis_scan import PROJECT
+
     project = (directory / "project.json").read_bytes()
     expect(digest(project) == PROJECT, "Different AXI experiment")
     spec = parse_json(project.decode())
     rtl = digest((directory / "axis_register.v").read_bytes())
-    parts = [(THEORY / file).read_text() for file in ("Lib.antt", "Quote.antt")]
+    # These pieces preserve the published AXI source byte for byte.
+    base = (ROOT / "theory/hindsight/Lib.antt").read_text()
+    axis = "\n".join((THEORY / file).read_text() for file in ("Axis.antt", "Steps.antt", "Quote.antt"))
+    parts = [base, axis]
     claims = []
     inputs = {}
     table = None
@@ -155,10 +161,21 @@ def source(bundles=BUNDLES, directory=DIR):
     return "\n\n".join(parts) + "\n", claims, inputs
 
 
+def selected(path):
+    if path is None:
+        return source()
+    from scan_bundle import source as bundle_source
+
+    try:
+        return bundle_source(path)
+    except (Error, ValueError, OSError, RecursionError) as exc:
+        raise SystemExit(f"Cannot quote scan bundle. {exc}") from exc
+
+
 def check(args, folder):
     upstream = args.upstream.resolve()
+    text, claims, inputs = selected(args.bundle)
     check_source(upstream)
-    text, claims, inputs = source()
     project = folder / "scan"
     (project / "src").mkdir(parents=True)
     (project / "src/Lib.antt").write_text(text)
@@ -167,13 +184,17 @@ def check(args, folder):
     cache = folder / "cache"
     cache.mkdir()
     receipt = recheck(project, cache, args.antt, args.core, args.runner, claims, extensions=())
-    if source() != (text, claims, inputs):
+    if selected(args.bundle) != (text, claims, inputs):
         raise SystemExit("Changed inputs during scan replay")
     return {**receipt, "inputs": inputs}
 
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("bundle", type=Path, nargs="?", help="directory produced by ww scan -o")
+    p.add_argument(
+        "--emit", type=Path, help="write just the AnTT source to a new file without checking"
+    )
     p.add_argument("--upstream", type=Path, default=ROOT / "build/rattle")
     p.add_argument("--antt", default="antt")
     p.add_argument("--core", default="antt-core")
@@ -181,6 +202,22 @@ def main():
     p.add_argument("--out", type=Path, help="save a fresh two-kernel receipt")
     p.add_argument("--keep", type=Path, help="new directory for inspecting proof source")
     args = p.parse_args()
+    for path in (args.out, args.keep, args.emit):
+        if path is None:
+            continue
+        if args.bundle and path.resolve().is_relative_to(args.bundle.resolve()):
+            p.error("Write outside the scan bundle to preserve its file manifest")
+        if path.exists() or path.is_symlink():
+            p.error(f"Choose a fresh output path. {path} already exists")
+    if args.emit:
+        if args.out or args.keep:
+            p.error("--emit writes source alone and cannot accompany --out or --keep")
+        text, claims, _ = selected(args.bundle)
+        args.emit.parent.mkdir(parents=True, exist_ok=True)
+        with args.emit.open("x", encoding="utf-8") as stream:
+            stream.write(text)
+        print(f"Wrote {len(claims)} unchecked AnTT claims to {args.emit}")
+        return
     if args.keep:
         args.keep.mkdir(exist_ok=False, parents=True)
         result = check(args, args.keep.resolve())
@@ -193,9 +230,8 @@ def main():
         with args.out.open("x", encoding="utf-8") as file:
             file.write(text + "\n")
     print(text)
-    print(
-        "AnTT checks the quoted edges, masks and answers. Use tools/check_scan.py for native replay."
-    )
+    replay = "ww scan --replay" if args.bundle else "tools/check_scan.py"
+    print(f"AnTT checks the quoted edges, masks and answers. Use {replay} for native replay.")
 
 
 if __name__ == "__main__":
