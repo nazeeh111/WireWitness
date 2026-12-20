@@ -8,7 +8,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from wirewitness import proof
-from wirewitness.common import Error
+from wirewitness.common import Error, execute, tool
 from wirewitness.engine import Project
 from wirewitness.tracking import Tracker
 
@@ -42,6 +42,53 @@ def make(mode):
 
 @unittest.skipUnless(shutil.which("yosys") and shutil.which("z3"), "requires Yosys and Z3")
 class AsyncClearTests(unittest.TestCase):
+    @unittest.skipUnless(shutil.which("iverilog") and shutil.which("vvp"), "requires Icarus")
+    def test_both_attachments_over_all_six_step_commands_and_single_restart_positions(self):
+        path = Path(__file__).with_name("restart.sv")
+        source = path.read_text().split("`ifdef TESTBENCH")[0]
+        p = Project(
+            {
+                "top": "pending",
+                "clock": "clk",
+                "reset": {"signal": "rst", "active": 1},
+                "sources": ["pending.sv"],
+                "observed": ["send", "ack"],
+                "event": "send && !free",
+                "candidates": [{"name": "state", "cost": 3, "signals": ["free"]}],
+                "start": "reachable",
+            },
+            {"pending.sv": source},
+            seconds=TIME,
+        )
+        t = Tracker(p, async_clear=True, timeout=TIME)
+        self.assertEqual(t.report()["memory"]["states"], 2)
+        files = t.hardware()
+        with tempfile.TemporaryDirectory() as tmp:
+            wd = Path(tmp)
+            (wd / "monitor.sv").write_text(files["monitor.sv"])
+            for name in ("attached", "instrumented"):
+                with self.subTest(wrapper=name):
+                    (wd / "dut.sv").write_text(files[name + ".sv"])
+                    execute(
+                        [
+                            tool("iverilog"),
+                            "-g2012",
+                            "-DTESTBENCH",
+                            "-DTOP=ww_" + name,
+                            "-s",
+                            "tb",
+                            "-o",
+                            "bench",
+                            path,
+                            "monitor.sv",
+                            "dut.sv",
+                        ],
+                        cwd=wd,
+                        timeout=TIME,
+                    )
+                    out = execute([tool("vvp"), "bench"], cwd=wd, timeout=TIME)
+                    self.assertIn("PASS histories=28672 edges=172032 between-clock resets=24576", out)
+
     def test_sync_or_mixed_live_state_is_ineligible_including_on_replay(self):
         for mode in ("sync", "mixed"):
             p = make(mode)

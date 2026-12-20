@@ -2,6 +2,10 @@
 
 This is an index of decisions that affect interpretation of evidence. For commands, start at [installation](install.md) and [replay](verification.md). Each receipt describes one run. Build locally to check it again.
 
+## 2026-12-20 · Display bit significance from the netlist
+
+On a `[0:1]` counter the old memory selector displayed the event at level two. The original RTL and the actual monitor both detected level one. The [viewer](../src/wirewitness/track_viewer.py) now follows the imported bit order for ascending or offset ranges. A partial or signed bus cannot stand in for a state number. The same review added reset-specific wiring advice and a [wrapper test](../tests/restart.sv) for both forms of attachment.
+
 ## 2026-12-20 · Keep reset evidence across skipped edges
 
 Independent review found a [mixed-reset counterexample](../tests/test_capture_entry.py). Both bits are set together. A pulse between edges clears just one bit. After one or several skipped clocks the old reader allowed a reachable-state claim that the bits must still agree. Seventeen native obligations checked the selected domain, while the recording disproved that domain's premise. Require a new measured reset edge after such a pulse for reset or reachable entry, including replay. The reader cannot detect an unmeasured pulse or certify prehistory outside the VCD.

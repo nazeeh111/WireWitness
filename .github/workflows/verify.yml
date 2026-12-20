@@ -34,6 +34,7 @@ jobs:
       - run: wirewitness --version
       - run: python3 benchmarks/audit
       - run: python3 benchmarks/scan/check.py
+      - run: python3 integration/filters/audit.py
       - run: python3 integration/channel/summarize.py --check
       - run: python3 benchmarks/model_proofs/report.py | diff -u benchmarks/model_proofs/report.md -
       - run: python3 -m unittest discover -s tests -p test_logic.py -v
@@ -98,7 +99,9 @@ jobs:
       - name: Compare two OpenTitan filters, both reset styles and 20 scans with the RTL
         run: make filters
       - name: Check the two memory lower bounds and two user captures with both AnTT kernels
-        run: make filter-proof
+        run: |
+          make filter-proof
+          python3 integration/filters/audit.py --compare build
       - name: Rebuild the long FIFO study and check a 14-way limit control
         run: make scan-study
       - name: Replay the round-robin arbiter across its full reachable transition table

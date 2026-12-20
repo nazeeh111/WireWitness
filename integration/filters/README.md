@@ -49,12 +49,28 @@ Every state is reachable. Feed zero to three ones after reset to obtain the four
 
 Even an arbitrarily long fixed input window can fail. Start one path with four lows and the other with four highs. Append the same `01` pair as many times as needed, followed by `111`. Only the first path accepts a rising change on the final edge. The monitor must see every clock since reset.
 
+## Results from the original RTL
+
+[Two clean Linux runs](https://github.com/nazeeh111/WireWitness/actions/runs/50666705412) produced the same [measurement and proof fingerprints](results.json). The [second run](https://github.com/nazeeh111/WireWitness/actions/runs/50667915034) also checked the skipped-reset counterexample. The raw record includes the tool identities, each scan's timeline and native transcript hashes, all 16 fault frames, cell counts and four dual-kernel AnTT receipts. The local protocol predates the first filter import. The public record dates from after development and includes the follow-up projections.
+
+| Original input filter | States | Projected moves | Tracker questions | Questions over ten scans |
+|---|---:|---:|---:|---:|
+| Vector | 16 | 64 | 130 | 1,532 |
+| Counter | 14 | 56 | 114 | 1,389 |
+
+All twenty scans matched the reference. The counts include repeated obligations. The two control models produced identical monitor bytes within each reset style. Either style mapped to **7 LUT4s and 4 flip-flops** in the standalone iCE40 synthesis. One flip-flop stores the sticky alarm. This gives no timing or placement result.
+
+The AnTT checks cover the two projected tables and the `accepted` and `extra_io` examples named below. Both kernels checked all 18 statements with no reported axioms or native extensions. They do not prove Verilog source equivalence. The [holdout](protocol.json) fixes the thresholds and controller sizes. Neither source is a large datapath.
+
 ## Reproduce the comparison
 
 ```sh
 make filters
 make filter-proof
+python3 integration/filters/audit.py --compare build
 ```
+
+[The audit](audit.py) compares the full measurement and theorem records. It excludes only the outer hash of each newly generated scan manifest from the receipt comparison. That manifest also binds the local checker identity and the HTML. Native replay separately regenerates the bundle and verifies its manifest. To check the recorded hashes without EDA dependencies, run `python3 integration/filters/audit.py`.
 
 The [protocol](protocol.json) fixes seven cases, sample phase, controls and predictions. These were chosen locally before running WireWitness on the filters. [The independent reference](filter_ref.py) needs only Python and Icarus. It enumerates all 65,536 input and enable trajectories of length eight. The [bench](filter_tb.sv) compares both stored levels before and after each rising edge. The reference event comes from the actual change across the edge. A separate run-length model checks all 524,288 samples.
 
@@ -72,7 +88,7 @@ With [`--async-clear`](../../docs/tracking.md#reset-between-rising-edges) the al
 
 With `--pdr`, the [Yosys and ABC driver](prove.py) checks each generated `ww_attached` against its original RTL. The [miter](miter.sv) compares the two filters with bypass disabled, then checks the bypass mux, unchanged output, valid, alarm and sticky bits with arbitrary input and enable sequences. It aligns the saved alarm with the actual rise between consecutive stored levels. One common reset edge precedes an arbitrary number of active clocks. Yosys uses `async2sync` for this edge model. Reset pulses between edges are outside the PDR property.
 
-The required result is equivalence for both filters and both reset styles at clock edges. For each filter, it produced a counterexample at frame 4 when the comparison counter used a threshold of 2 and at frame 5 for a silent alarm. Tying the wrapper enable to either constant failed at frame 1. The driver keeps the generated circuits, AIGs, port maps and ABC logs. The AIG backend may report the top-level inputs `i` and `e` as unconstrained. Both range freely at every step. This is an external sequential equivalence check.
+ABC PDR proved the four comparisons at clock edges. For each filter and reset style it produced a counterexample at frame 4 when the comparison counter used a threshold of 2 and at frame 5 for a silent alarm. Tying the wrapper enable to either constant failed at frame 1. The driver keeps the generated circuits, AIGs, port maps and ABC logs. The AIG backend may report the top-level inputs `i` and `e` as unconstrained. Both range freely at every step. This is an external sequential equivalence check.
 
 ### Check the projected models in AnTT
 

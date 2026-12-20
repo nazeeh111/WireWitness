@@ -35,7 +35,7 @@ function stateField(){
       buses.get(m[1])[+m[2]]=k;
     }
   });
-  for(const [name,idx] of buses){
+  for(const [name,idx] of /*state-order*/buses){
     if(idx.filter(Number.isInteger).length!==idx.length)continue;
     const nums=D.states.map(row=>idx.reduce((total,k,j)=>total+(+row[k])*2**j,0));
     if(new Set(nums).size===D.states.length && Math.max(...nums)===nums.length-1 && nums.length<=17)
@@ -305,7 +305,7 @@ function files(){
     <p>${C.register_bits} of ${C.total_register_bits} register bits in the control model · ${fmt(C.transitions)} moves · ${fmt(R.questions)} Rattle obligations</p></div></div>
     <div class="hardware"><pre tabindex="0" aria-label="${target}"></pre><div class="files">
     ${names.map((key,j)=>`<button id="save${j}" ${D.downloads[key].data?"":"disabled"}><code>${esc(key)}</code><small>${D.downloads[key].data?fmt(D.downloads[key].bytes)+" B ↓":"In bundle"}</small></button>`).join("")}
-    <p>Assert ${code(R.reset.signal)} ${R.reset.active?"high":"low"} across a rising edge. Use every clock thereafter.${limits}</p>
+    <p>Assert ${code(R.reset.signal)} ${R.reset.active?"high":"low"} /*clear-style*/ Use every clock thereafter.${limits}</p>
     <p>Rattle checks the circuit obligations. The host connects them to the HDL and checks the graph evidence. Run <code>ww track PROJECT --replay BUNDLE</code> on the full bundle to reproduce the checks.</p>
     <div class="eyebrow">TRACK.JSON · SHA256</div><code class="hash">${esc(D.downloads["track.json"].sha)}</code>
     </div></div>`;
