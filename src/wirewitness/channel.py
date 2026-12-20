@@ -33,6 +33,7 @@ class Channel:
 
     def __init__(self, project, send, also=(), *, record=None, timeout=120):
         self.binding = binding(project, send, also)
+        self.send = tuple(send)
         # The existing probe menu can be large. The sender boundary here
         # is explicit and every raw wire costs exactly one.
         self.project = Project(
@@ -175,15 +176,22 @@ class Channel:
             **proof.artifacts(self.problems, self.trees),
         }
 
+    def render(self, files):
+        from .channel_viewer import case, render
+
+        return render([case(files, self.send)])
+
     def save(self, path):
         require(self.trees, "Publishing a channel requires native certification")
-        write_files(path, self.binding, self.files())
+        files = self.files()
+        files["report.html"] = self.render(files)
+        write_files(path, self.binding, files)
 
     @classmethod
     def replay(cls, project, send, also, path, *, timeout=120, eda=True):
         data = read_files(path, binding(project, send, also))
         out = cls(project, send, also, record=read_record(data, "channel.json"), timeout=timeout)
-        verify_artifacts(out, data, timeout, measurements=True)
+        verify_artifacts(out, data, timeout, measurements=True, viewer=True)
         if eda:
             out.validate(timeout)
         return out

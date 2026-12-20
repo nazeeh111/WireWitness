@@ -110,7 +110,7 @@ For a **finite** window, the [rank theorem and constructive search](../theory/fi
 
 [Channel replay](channels.md#evidence) establishes sample realization and coverage, a direct circuit claim for each received answer bit, and separate Boolean exclusions of a cheaper raw subset and a narrower code. The host binds the sender-only expressions and the received words, constructs the graph and validates the clique used for color renaming. In an impossible case, two verified realizations and a shared circuit conflict are sufficient. Their scope is marked `conflicting_pair`.
 
-`make channel-proof` checks [AnTT proofs](../theory/channel/Lib.antt) on all three published channel tables. The algebraic result excludes any smaller fixed-width alphabet on the supplied rows. The host still connects those rows to the hardware. [The integration experiment](../integration/channel/README.md) separately compares the actual hardware with the upstream RTL and a hand implementation.
+`make channel-proof` checks [AnTT proofs](../theory/channel/Lib.antt) on three published feasible channel tables and the [conflicting CPU pair](evidence/channel/hidden/bundle/channel.json). The algebraic result excludes any smaller fixed-width alphabet on the supplied rows. The host still connects those rows to the hardware. [The integration experiment](../integration/channel/README.md) separately compares the actual hardware with the upstream RTL and a hand implementation.
 
 ## Concrete AnTT replay
 

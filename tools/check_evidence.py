@@ -124,7 +124,7 @@ def check(compared=None):
         },
         "Unexpected channel integration inputs",
     )
-    for case in ("axis", "any", "requests"):
+    for case in ("axis", "any", "requests", "hidden"):
         channel = EVIDENCE / "channel" / case
         folder = channel / "bundle"
         receipt = read(channel / "antt.json")
@@ -141,18 +141,27 @@ def check(compared=None):
             and proof["kernel_sha256"] == recorded["steps"][-1]["sha256"],
             f"Outdated channel proof for {case}",
         )
-        measured = experiments["experiments"][case]
-        ensure(
-            measured["inputs"] == sha(table)
-            and measured["channel_sv"] == sha(folder / "channel.sv")
-            and measured["raw_sv"] == sha(folder / "raw.sv")
-            and measured["rows"] == report["projected_rows"]
-            and measured["raw_bits"] == len(report["raw"])
-            and measured["encoded_bits"] == report["width"],
-            f"Channel measurements and checked bundle differ for {case}",
-        )
+        if case == "hidden":
+            ensure(
+                report["status"] == "hidden"
+                and report["projected_rows"] == 2
+                and report["width"] is None
+                and not (folder / "channel.sv").exists(),
+                "Expected hidden CPU pair",
+            )
+        else:
+            measured = experiments["experiments"][case]
+            ensure(
+                measured["inputs"] == sha(table)
+                and measured["channel_sv"] == sha(folder / "channel.sv")
+                and measured["raw_sv"] == sha(folder / "raw.sv")
+                and measured["rows"] == report["projected_rows"]
+                and measured["raw_bits"] == len(report["raw"])
+                and measured["encoded_bits"] == report["width"],
+                f"Channel measurements and checked bundle differ for {case}",
+            )
         sources = report["binding"]["sources"]
-        if case == "requests":
+        if case in ("requests", "hidden"):
             ensure(
                 sources == {"requests.sv": sha(ROOT / "src/wirewitness/examples/requests.sv")},
                 "Changed request-interface source",

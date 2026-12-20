@@ -81,7 +81,7 @@ def render(items, *, key=None, native=False):
     )
 
 
-def document(name, css, js, config, *, live=False):
+def document(name, css, js, config, *, live=False, channel=False):
     for font in ("public-sans", "plex-mono"):
         css = css.replace("@" + font + "@", encoded((STATIC / (font + ".woff2")).read_bytes()))
     license_text = "\n".join(
@@ -96,6 +96,41 @@ def document(name, css, js, config, *, live=False):
         .replace("&", "\\u0026")
     )
     template = (STATIC / name).read_text(encoding="utf-8")
+    if name == "index.html":
+        links = ""
+        if len(config["designs"]) > 1:
+            links = (
+                '\n  <footer class="small muted" style="margin-top:24px">More experiments · '
+                '<a href="https://nazeeh111.github.io/WireWitness/channel.html" rel="noreferrer">'
+                "Watch a CPU transfer ↗</a> · "
+                '<a href="https://nazeeh111.github.io/WireWitness/memory.html" rel="noreferrer">'
+                "Explore FIFO history ↗</a></footer>"
+            )
+        template = template.replace("@labs@", links)
+    if name == "track.html":
+        # The two inspector pages share the header, keyboard skip target,
+        # font licenses and script policy. These substitutions are static.
+        title, guide, subject, description = (
+            (
+                "Shared observation bus",
+                "channels",
+                "channel",
+                "See how a sender transmits several event bits over a narrower debug bus.",
+            )
+            if channel
+            else (
+                "Continuous observation",
+                "tracking",
+                "transitions",
+                "Compare two executions sample by sample. See when a continuous FPGA monitor can decide what a fixed window cannot.",
+            )
+        )
+        template = (
+            template.replace("@activity@", title)
+            .replace("@guide@", guide)
+            .replace("@contents@", subject)
+            .replace("@description@", description)
+        )
     csp = "default-src 'none'; font-src data:; style-src 'unsafe-inline'; "
     csp += f"script-src 'sha256-{encoded(sha256(js.encode()).digest())}'; "
     csp += (

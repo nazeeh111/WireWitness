@@ -1,6 +1,7 @@
 PYTHON ?= python3
 BAZEL ?= bazel
 JOBS ?= 1
+UI_TESTS = tests/studio.test.mjs tests/track.test.mjs tests/channel.test.mjs
 WW = $(PYTHON) -B ./ww
 RATTLE = build/rattle/rattle
 KIT = build/community
@@ -20,7 +21,7 @@ help:
 	  'make quote         Re-check a concrete six-question transcript in AnTT' \
 	  'make adaptive-proof Prove the router reading policy and its optimal cost in AnTT' \
 	  'make tracking-proof Check the FIFO and the shortest sufficient pipeline history' \
-	  'make channel-proof  Prove the width of three observation channels in AnTT' \
+	  'make channel-proof  Prove the width of three widths and one hidden pair in AnTT' \
 	  'make channels       Simulate the encoder with a CPU and an AXI register' \
 	  'make test-all      Require native and EDA tools and run the Python and DOM tests' \
 	  'make stress-observer  Check continuations and all three-state pair merges' \
@@ -70,7 +71,7 @@ tracking-proof:
 	$(PYTHON) tools/check_track.py docs/evidence/pipeline/bundle/track.json --out build/pipeline.json
 
 channel-proof:
-	@set -e; for name in axis any requests; do \
+	@set -e; for name in axis any requests hidden; do \
 	  $(PYTHON) tools/check_channel.py docs/evidence/channel/$$name/bundle/channel.json --out build/channel-$$name.json; \
 	done
 
@@ -82,11 +83,11 @@ doctor:
 
 test:
 	$(PYTHON) -B -m unittest discover -s tests -v
-	node --test tests/studio.test.mjs tests/track.test.mjs
+	node --test $(UI_TESTS)
 
 test-ui:
 	$(PYTHON) tools/dom_fixture.py
-	node --test tests/studio.test.mjs tests/track.test.mjs
+	node --test $(UI_TESTS)
 
 test-all: doctor
 	$(PYTHON) -B -m unittest discover -s tests -v
@@ -100,7 +101,7 @@ test-live:
 
 test-portable:
 	$(PYTHON) -B -m unittest discover -s tests -p test_logic.py -v
-	node --test tests/studio.test.mjs tests/track.test.mjs
+	node --test $(UI_TESTS)
 
 demo:
 	$(WW) demo mailbox --out build/example --synth
@@ -110,11 +111,13 @@ studio:
 
 tour:
 	$(PYTHON) tools/tour.py --build
+	$(PYTHON) tools/channel_lab.py --render
 	$(PYTHON) tools/identity.py
 
 check-tour:
 	$(PYTHON) tools/check_tour.py
 	$(PYTHON) tools/check_memory.py
+	$(PYTHON) tools/channel_lab.py --replay
 	$(WW) track src/wirewitness/examples/pipeline.json --replay docs/evidence/pipeline/bundle --timeout 420
 
 bench:

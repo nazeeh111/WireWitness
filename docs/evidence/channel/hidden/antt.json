@@ -1,0 +1,20 @@
+{
+  "antt": "d0c5009a2caf3a12c0257a93821281ee17e197efe77560d6b2658cbfbcccb6fe",
+  "antt-core": "7709d3742e266f46716e9cf932f2281bdfcc743c7c82d41d82c4ab55b2328a17",
+  "axioms": [],
+  "channel_sha256": "6c7324c9d9b6288f3fe7b021d5ed1f64f654167e7db87d08609be313ddae6f96",
+  "content": {
+    "lines": 12,
+    "sha256": "258573752f7cd16c1afd8af84c2bbc92c88db7423f23aa858f78eb76dc034c52"
+  },
+  "declarations": 32,
+  "extensions": [],
+  "kernels": [
+    "new",
+    "proved"
+  ],
+  "source": "f1bb4c3519ac2b27ebe556fc47a148e2f9d4e3ec5c74535b86f4cc513f1731df",
+  "statements": {
+    "no-channel": "4a392335148dacc9907702f4979af0a3aeb54c2ee3bbae9361b475aaf7b9e3f9"
+  }
+}

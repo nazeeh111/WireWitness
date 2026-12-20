@@ -2,7 +2,7 @@
 
 **Find the cheapest set of FPGA probes that can detect a failure.** Give WireWitness your Verilog, a failure condition and a list of signals you can afford to expose. It generates a synthesizable trigger, or two executions that prove why your probes can’t tell failure from success.
 
-[**Launch the studio**](https://nazeeh111.github.io/WireWitness/) · [FIFO memory lab](https://nazeeh111.github.io/WireWitness/memory.html) · [First capture](https://nazeeh111.github.io/WireWitness/first-capture.html) · [Bring your RTL](docs/projects.md) · [Proof boundaries](docs/verification.md) · [Measurements](benchmarks/README.md)
+[**Launch the studio**](https://nazeeh111.github.io/WireWitness/) · [CPU bus lab](https://nazeeh111.github.io/WireWitness/channel.html) · [FIFO memory lab](https://nazeeh111.github.io/WireWitness/memory.html) · [First capture](https://nazeeh111.github.io/WireWitness/first-capture.html) · [Bring your RTL](docs/projects.md) · [Proof boundaries](docs/verification.md) · [Measurements](benchmarks/README.md)
 
 [![Two consecutive write requests, one acknowledgement and an alarm at tag 42. The extra cycle avoids two probes.](docs/media/trigger.svg)](https://nazeeh111.github.io/WireWitness/first-capture.html)
 
@@ -24,6 +24,14 @@ Those prices come from the [mailbox project](src/wirewitness/examples/mailbox.js
 3. In **Capture**, switch from same-cycle to one-cycle detection. Both views use the same WBScope recording. See which two readings force the answer.
 4. Open **RTL** for the pin map or **Proof** for the actual obligations. **Project** lets you edit the inputs and save a portable `.wwproj`.
 5. [Investigate a lost reply](https://nazeeh111.github.io/WireWitness/demo.html#router/capture). Reading both route bits tells you which of four occupancy flags matters. The worst case drops from six fixed reads to three adaptive reads. [Replay the policy and its AnTT proof](docs/readings.md).
+
+## Three events over two wires
+
+[Step through a PicoRV32 simulation](https://nazeeh111.github.io/WireWitness/channel.html). Compare clocks 33 and 34. A byte store waits, then completes. The sender transmits `10` on both clocks. The receiver knows when the bus is ready, so it can tell a stall from an accepted write.
+
+Hide `code[0]` on each clock. On the first, a full store and a byte store would both raise the stall bit. On the second, only the byte store raises the partial-write bit. The lab shows the alternative answer and the fewest wires needed to settle the selected sample.
+
+[Compile this channel](docs/channels.md) with `ww encode`. Across the full interface, every raw solution needs all five pins. The generated two-wire circuit matches all 256 legal rows. It costs extra logic at the sender.
 
 ## When another million samples won’t help
 

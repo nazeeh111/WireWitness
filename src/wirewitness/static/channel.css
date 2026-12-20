@@ -1,0 +1,119 @@
+#cases{font:500 15px "Public Sans",system-ui,sans-serif;max-width:100%;padding:4px 30px 4px 11px}
+.topline,.unithead,.restore,.rowSelect,.pin,.verdict{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.topline{margin-bottom:17px;flex-wrap:wrap}
+.topline p,.support p,.separate p,.compare p,.verdict p{font-size:14px;margin-top:5px}
+.topline p{max-width:90ch}
+.jump{gap:0;flex-wrap:nowrap}
+.jump button{font:18px var(--mono);padding:0;width:38px}
+.jump output{text-align:center;min-width:99px;color:var(--gold);font-size:14px}
+.scope,#scope{display:flex}
+.scope,.rowSelect{background:var(--field);border:1px solid var(--line);border-radius:7px;overflow:hidden}
+#scope{min-width:0;overflow-x:auto;scrollbar-width:thin;flex:1;scrollbar-color:#50505a var(--field)}
+#scope:focus-visible{outline-offset:-2px}
+.pulse,.ruler{display:grid;grid-template-rows:24px 20px 22px 24px;align-items:center;font:13px var(--mono);padding:8px 0}
+.ruler{padding:8px 18px;color:var(--dim);border-right:1px solid #414146}
+.pulse{border:0;border-radius:0;flex:1 0 43px;min-width:0;text-align:center;box-shadow:inset -1px 0 0 #232328;color:#cdccd2}
+.pulse span:first-child{color:var(--dim)}
+.pulse i{border-bottom:2px solid #9a9aa5;display:block;height:14px}
+.pulse i.high{border-top:2px solid var(--b);border-left:2px solid var(--b);border-bottom:0}
+.pulse.active{background:#32291f;box-shadow:inset 0 0 0 1px var(--gold)}
+.pulse.active span:first-child{color:var(--gold)}
+.pulse:focus-visible{outline-offset:-3px}
+.rowSelect{padding:12px 19px;flex-wrap:wrap}
+.rowSelect label{min-width:127px;color:var(--gold);font:14px var(--mono)}
+.rowSelect input{flex:1 0 142px}
+.rowSelect span{color:var(--dim);font-size:13px}
+.bus,.bound-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,.91fr) minmax(0,1fr);gap:0;margin:18px 0}
+.bus{border:1px solid var(--line);border-radius:7px;background:var(--field)}
+.unit{padding:15px 20px 16px;min-width:0}
+.link{background:#1c1c20;border-inline:1px solid var(--line);display:flex;flex-direction:column}
+.unithead{min-height:37px;flex-wrap:wrap;margin-bottom:11px}
+.unithead>code{color:var(--mint);letter-spacing:1px}
+.pin,.wire{min-height:27px;align-items:center;font-size:14px;overflow-wrap:anywhere}
+.pin b,.wire b{font:400 15px var(--mono);color:var(--ink)}
+.pin code{color:#d7d7de}
+.pin.answer{font-size:14px}
+.pin.answer b{color:inherit}
+.outputs{border-top:1px solid var(--line);margin-top:8px;padding-top:7px}
+.outputs .b{font-weight:610}
+.link .pinstack{flex:1;display:flex;flex-direction:column;justify-content:center;gap:6px}
+.wire,.wire[aria-pressed=true]{display:flex;gap:12px;min-height:35px;width:100%;border-color:transparent;padding:0 5px;font:14px var(--mono);color:var(--mint);text-align:left}
+.wire span:first-child{max-width:58%}
+.wire .run{flex:1;display:flex;align-items:center;gap:5px}
+.wire i{height:2px;background:currentColor;flex:1}
+.wire b{font-size:17px;color:inherit;padding:0 4px}
+.wire.off{color:var(--gold)}
+.wire.off i{border-top:2px dashed currentColor;background:transparent}
+.restore{min-height:33px;font-size:13px;color:var(--dim);margin-top:7px}
+.restore button{flex-shrink:0;padding:0 8px;min-height:32px}
+.verdict{justify-content:flex-start;padding:15px 20px;background:#1e1e22;border-radius:7px}
+.verdict h3{font-weight:650;font-size:17px}
+.verdict p{max-width:95ch}
+.verdict .number{order:-1;min-width:105px;padding-right:20px;text-align:center;border-right:1px solid #414146;margin-right:8px}
+.number span{color:var(--dim);font-size:13px}
+.number strong{display:block;font:25px var(--mono);letter-spacing:.08em}
+#repair{margin:12px 11px 0 0;font-size:14px;overflow-wrap:anywhere}
+.note{margin-top:10px;max-width:none}
+.bound-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;align-items:start}
+.separate,.compare,.support{background:var(--field);border:1px solid var(--line);border-radius:7px;padding:20px}
+.compare+.support,.support+.support{margin-top:15px}
+.tablebox{overflow:auto;max-height:450px}
+.grid{margin-top:12px;text-align:center}
+.grid button{width:100%;padding:0 5px;border-color:transparent;color:var(--mint);font-weight:400}
+.grid button:focus-visible{outline-offset:-2px}
+.grid button[aria-pressed=true]{background:#32291f;border-color:var(--gold);color:var(--gold)}
+.grid th,.grid td{padding:5px}
+.grid td{color:#777783}
+.compare th,.compare td{padding:12px 10px}
+.compare select{font-size:14px}
+.compare p{margin-top:18px}
+.predicates{margin-top:15px}
+.predicates>div{margin-top:11px}
+.predicates dd,.files code{font:13px/1.6 var(--mono);overflow-wrap:anywhere}
+.tabs{margin-bottom:14px}
+.tabs button{font-weight:400}
+.files p{overflow-wrap:anywhere}
+.files code{background:var(--field);border-radius:4px;padding:10px}
+@media(max-width:940px){
+  .bus{grid-template-columns:minmax(0,1fr) minmax(260px,1fr)}
+  .unit{padding:13px 16px}
+  .link{border-right:0}
+  .sink{grid-column:1/-1;border-top:1px solid var(--line);display:grid;grid-template-columns:1fr 1fr;gap:0 24px}
+  .sink .unithead{grid-column:1/-1}
+  .outputs{border:0;padding-top:0;margin:0}
+  .bound-grid{grid-template-columns:minmax(0,1fr);gap:13px}
+}
+@media(max-width:680px){
+  .top{height:auto;display:grid;grid-template-columns:auto 1fr;gap:9px;padding:13px 0}
+  .github{grid-row:1;grid-column:2}
+  #project{grid-column:1/-1;padding:0;border:0}
+  #cases{width:100%;height:40px}
+  #intro{padding:18px 0 12px;gap:13px}
+  .topline{gap:11px;margin-bottom:13px}
+  .topline>.controls{justify-content:space-between;width:100%}
+  .jump output{min-width:80px;font-size:13px}
+  .jump button{width:34px}
+  .pulse,.ruler{font-size:12px}
+  .ruler{padding:8px 10px}
+  .rowSelect{padding:9px 12px;gap:5px}
+  .rowSelect span{display:none}
+  .rowSelect label{font-size:13px;min-width:119px}
+  .bus{display:block;margin:13px 0}
+  .unit,.separate,.compare,.support{padding:13px}
+  .unithead{min-height:27px;margin-bottom:9px}
+  .pin{min-height:25px}
+  .link{border:0;border-top:1px solid var(--line)}
+  .link .pinstack{gap:2px}
+  .wire{min-height:41px}
+  .sink{display:block}
+  .outputs{border-top:1px solid var(--line);margin-top:8px;padding-top:7px}
+  .verdict{align-items:flex-start;padding:13px;gap:6px;flex-direction:column}
+  .verdict .number{border:0;display:flex;gap:11px;align-items:center;padding:0}
+  .number strong{font-size:22px}
+  .grid th,.grid td,.compare th,.compare td{padding:10px 3px}
+  .grid button{min-height:40px}
+  #repair{margin-bottom:6px}
+  .files{min-width:0}
+  .tabs button{font-size:13px;padding:0 8px}
+  .compare select{max-width:33vw}
+}

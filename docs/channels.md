@@ -4,6 +4,8 @@ Suppose five signals are easy to reach next to a CPU but expensive to route acro
 
 **Yes, on the [memory interface](../src/wirewitness/examples/requests.sv) below.** WireWitness found a two-bit message that preserves every required answer. Any choice of four raw bits loses information. The sender computes a function of only the five nearby signals. The distant trigger uses the message and its own three inputs.
 
+[Open the CPU bus lab](https://nazeeh111.github.io/WireWitness/channel.html) or open [the complete page](channel.html) from disk. Compare clocks 33 and 34. Hide `code[0]`, then try the same comparison with **Raw pins**. **Minimum width** lets you choose a pair of sender words and see a receiver input that distinguishes them. **Evidence & RTL** includes the circuit, the table and the replay files.
+
 ## Try a real interface
 
 [Install the tools](install.md), then run from the repository root. The first event is part of [the project](../src/wirewitness/examples/requests.json). The other two share its observation channel.
@@ -20,6 +22,8 @@ Suppose five signals are easy to reach next to a CPU but expensive to route acro
   --also 'mem_valid && !mem_instr && mem_ready && high && partial' \
   --replay build/bus
 ```
+
+Open `build/bus/report.html` for the interactive signal path on your own result. The timeline in the published lab comes from a separate CPU simulation. Local reports expose the legal rows directly. When a wire is hidden, the display compares the visible pins against **all** legal rows. A suggested repair restores the smallest number of hidden positions that determines this particular sample, with the existing code fixed. This is an interactive calculation outside the proof. It does not change the certified design.
 
 The sender sees `high` (address bit 31) and the four write strobes. The receiver sees `mem_valid`, `mem_instr` and `mem_ready`. The events describe data transfers in the high address region. Bit 2 flags a stalled load, bit 1 a stalled store, and bit 0 an accepted partial store. A partial store writes some but not all byte lanes.
 
@@ -40,7 +44,7 @@ A raw design cannot drop the address bit. It also cannot drop any one strobe. On
 
 ### What if one pin is unavailable?
 
-Remove `high` from `--send` and choose a new output path. A low and a high load can have identical sender and receiver pins while only one triggers. The compiler returns two concrete inputs, a checked `hidden` result and no channel RTL. No deterministic stateless code of any width can repair that pair. The compiler can find such a pair before it constructs a full table, even with a 16-bit sender bus.
+Remove `high` from `--send` and choose a new output path. A low and a high load can have identical sender and receiver pins while only one triggers. The compiler returns two concrete inputs, a checked `hidden` result and no channel RTL. No deterministic stateless code of any width can repair that pair. The compiler can find such a pair before it constructs a full table, even with a 16-bit sender bus. In the lab, choose **Missing address bit** to see the two assignments. The [recorded conflict](evidence/channel/hidden/bundle/channel.json) changes only `high`. [Both AnTT kernels](evidence/channel/hidden/antt.json) check that no deterministic one-way channel can work on these rows.
 
 ## Compare three checked contracts
 
