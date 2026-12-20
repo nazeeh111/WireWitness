@@ -2,6 +2,12 @@
 
 This is an index of decisions that affect interpretation of evidence. For commands, start at [installation](install.md) and [replay](verification.md). Each receipt describes one run. Build locally to check it again.
 
+## 2026-12-20 · Explain a whole capture
+
+[Scan](scan.md) reuses the transition certificate from continuous tracking. Finite paths can terminate, including at a dead end. A contradictory suffix invalidates every full-capture verdict. We retained shorter online answers for alignment diagnosis. The two displayed histories end at the same last ambiguous prefix. One shared word rules out all individual readings at that clock. Every positive recommendation still requires separation of all histories.
+
+Real Icarus traces exposed two VCD mistakes. A named event can be printed as repeated ones without being a persistent high level. A VCD identifier can have more than one name, so copying it to two distinct RTL wires can manufacture certainty. Both selections now fail. An omitted reset binding leaves an explicit assumption on reachable entry. Reset entry always needs a measured assertion on the previous edge. [The regressions](../tests/test_scan.py) exercise native rejection, rehashed evidence and the sampling phase.
+
 ## 2026-12-20 · Preserve the failed UART prediction
 
 On a nonzero bit count with ready high the upstream UART TX retains ready. The first formula missed that hold. Two channel implementations answered the original question correctly, then failed on the same 120 RTL rows. The [amendment](../integration/channel/peripherals/amendment.json) records the changed question. Treat the corrected result as a post hoc control. The original experiment and the [rows](../integration/channel/peripherals/rows/) remain available.

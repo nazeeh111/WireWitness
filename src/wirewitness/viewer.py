@@ -101,6 +101,8 @@ def document(name, css, js, config, *, live=False, channel=False):
         if len(config["designs"]) > 1:
             links = (
                 '\n  <footer class="small muted" style="margin-top:24px">More experiments · '
+                '<a href="https://nazeeh111.github.io/WireWitness/scan.html" rel="noreferrer">'
+                "Find a missing beat ↗</a> · "
                 '<a href="https://nazeeh111.github.io/WireWitness/channel.html" rel="noreferrer">'
                 "Watch a CPU transfer ↗</a> · "
                 '<a href="https://nazeeh111.github.io/WireWitness/memory.html" rel="noreferrer">'

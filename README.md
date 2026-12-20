@@ -7,7 +7,7 @@
 
 **Find the cheapest set of FPGA probes that can detect a failure.** Give WireWitness your Verilog, a failure condition and a list of signals you can afford to expose. It generates a synthesizable trigger, or two executions that prove why your probes cannot tell failure from success.
 
-[**Download the Linux compiler**](docs/install.md#linux-download-with-native-checker) · [Open the interactive studio](https://nazeeh111.github.io/WireWitness/) · [Read the proof boundaries](docs/verification.md)
+[**Find a missing beat**](https://nazeeh111.github.io/WireWitness/scan.html) · [**Download the Linux compiler**](docs/install.md#linux-download-with-native-checker) · [Open the interactive studio](https://nazeeh111.github.io/WireWitness/) · [Read the proof boundaries](docs/verification.md)
 
 On the recorded UART receiver, the cheapest immediate detector costs **20**, above a budget of 6. Wait one clock and the existing status signals suffice at extra cost **0**. Both contracts ask about the same internal condition. Compare the [immediate](benchmarks/cases/uart_now.json) and [delayed](benchmarks/cases/uart_rx.json) contracts with the [recorded measurements](benchmarks/results/placement.json).
 
@@ -20,6 +20,12 @@ python3 ww studio --offline studio.html
 ```
 
 Open `studio.html` in a browser. The file is self-contained and needs no compiler build. You can also open [docs/demo.html](docs/demo.html) from a downloaded checkout, or use the [hosted studio](https://nazeeh111.github.io/WireWitness/).
+
+## Did the buffer accept the beat?
+
+[Try the eight-clock recording](https://nazeeh111.github.io/WireWitness/scan.html). At sample 2 the scope loses input valid. Choose **Stop at 5** and compare **Two histories**. Only one puts a beat into the skid buffer. Return to **Capture** and reveal sample 6. A single downstream bit settles what happened four clocks earlier. Hide it to see five different measurements that would each resolve the ambiguity.
+
+[`ww scan`](docs/scan.md) does this for a complete VCD. It gives the first decisive clock for every event, two opposing histories for the selected ambiguity and a list of decisive readings. The [AXI study](integration/axis_scan/README.md) checked 74 captures against all 65,536 eight-edge input histories in the original RTL simulation. [Both AnTT checkers](docs/evidence/axis_scan/antt.json) verified the four displayed timelines on the quoted transition table.
 
 ## Why WireWitness vs ad-hoc ILA / manual probe selection
 
@@ -100,6 +106,7 @@ Open `result/report.html` or run `./ww studio lab/project.json` for a local comp
 | --- | --- |
 | Can several events share a narrow debug bus? | [`ww encode`](docs/channels.md) synthesizes an encoder and receiver, then rules out narrower stateless codes |
 | Which nets survived elaboration? | `./ww inspect lab/project.json` |
+| When did this waveform settle the answer? | [`ww scan`](docs/scan.md) finds the first conclusive sample for every target and flags a contradictory capture |
 | Does this trace prove the write was lost? | [Read the actual capture](integration/wbscope/README.md) with `ww diagnose` |
 | What if I can’t route another probe? | Compare delays with `ww sweep` or generate a [partial observer](docs/guards.md) with `ww guard` |
 | Which missing sample should I fetch next? | Use [`ww resolve`](docs/readings.md) to find a minimum worst-case reading policy for the same execution |
@@ -136,4 +143,4 @@ The checker, studio and CLI all run locally. [How it works](docs/architecture.md
 
 [Install](docs/install.md) · [Project format](docs/projects.md) · [Engineering record](docs/decisions.md) · [Contribute](CONTRIBUTING.md) · [Security](SECURITY.md) · [Apache-2.0](LICENSE) · [Third-party notices](NOTICE)
 
-Use `make test-all` for native, EDA and browser-logic tests. `make check-tour` replays every gallery download. `make quote`, `make adaptive-proof`, `make tracking-proof` and `make channel-proof` recheck the concrete examples in AnTT. Run `make channels` followed by `make axis-proof` for the AXI control proof. `make bench` reproduces the RTL suite. [Small reproductions](CONTRIBUTING.md) of slow proofs, missed optimizations and unsupported cells are especially useful.
+Use `make test-all` for native, EDA and browser-logic tests. `make check-tour` replays every gallery download. `make quote`, `make adaptive-proof`, `make tracking-proof`, `make scan-proof` and `make channel-proof` recheck the concrete examples in AnTT. Run `make channels` followed by `make axis-proof` for the AXI control proof. `make bench` reproduces the RTL suite. [Small reproductions](CONTRIBUTING.md) of slow proofs, missed optimizations and unsupported cells are especially useful.

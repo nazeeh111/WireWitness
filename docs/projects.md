@@ -123,6 +123,8 @@ A changed netlist fingerprint invalidates replay. Regenerate from the original p
 
 ## Diagnosing a failure
 
+For an entire contiguous VCD, [`ww scan`](scan.md) asks about the current event on every clock and identifies the earliest sample that resolved each answer. Use `ww diagnose` for a single bounded window with a fixed target, history and delay.
+
 The [WBScope walkthrough](../integration/wbscope/README.md) includes a real simulated capture. For your own VCD, specify an absolute clock path and a scope for the current channels.
 
 ```sh
@@ -132,7 +134,7 @@ The [WBScope walkthrough](../integration/wbscope/README.md) includes a real simu
 
 `--probe put=bench.command --probe ack=bench.answer` replaces the observed list with explicit bindings. `--reset-net bench.rst` checks reset at measured edges. For a design with asynchronous reset the reader also rejects active or unknown reset pulses inside the selected window. Without this argument the project’s reset conditions are assumptions. Only the selected input channels are evidence. An alarm or hidden internal state present elsewhere in the file is ignored.
 
-If a VCD declaration named `data[2]` and bit 2 of `data` have different identifiers, requesting `data[2]` is ambiguous. Map the whole vector or choose a unique VCD alias. Repeated declarations of the same stored bit are allowed. WireWitness exports a complete vector once when a trace includes both a bus and a selected bit. Older evidence bundles with redundant bit declarations still replay if their generated files match exactly. When using such a VCD as a new capture, select the whole bus or regenerate the trace.
+If a VCD declaration named `data[2]` and bit 2 of `data` have different identifiers, requesting `data[2]` is ambiguous. Map the whole vector or choose a unique VCD alias. Repeated declarations of the same stored bit are allowed. A VCD bit may not supply two electrically distinct DUT wires. Selected named events are rejected even if the same identifier also has a wire alias. WireWitness exports a complete vector once when a trace includes both a bus and a selected bit. Older evidence bundles with redundant bit declarations still replay if their generated files match exactly. When using such a VCD as a new capture, select the whole bus or regenerate the trace.
 
 The reader uses the values before all updates sharing a rising-edge timestamp. X and Z data bits are wildcards. Unknown clocks, dump gaps and conflicting clock values at one timestamp cause an error. One contiguous window is analyzed. Reports contain example completions, possibly with arbitrary choices for unknowns. The evidence for an inconsistent capture may identify misaligned samples, a bad mapping or a violated design assumption.
 
