@@ -1,5 +1,5 @@
 [build-system]
-requires = ["uv_build>=0.11.0,<0.12"]
+requires = ["uv_build==0.11.20"]
 build-backend = "uv_build"
 
 [project]
@@ -9,6 +9,7 @@ description = "Find and certify low-cost FPGA triggers for hard-to-observe failu
 readme = "README.md"
 requires-python = ">=3.10"
 license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Topic :: Scientific/Engineering :: Electronic Design Automation (EDA)",
@@ -17,6 +18,13 @@ classifiers = [
 
 [project.scripts]
 wirewitness = "wirewitness.cli:main"
+
+[project.urls]
+Homepage = "https://nazeeh111.github.io/WireWitness/"
+Documentation = "https://github.com/nazeeh111/WireWitness/tree/main/docs"
+Repository = "https://github.com/nazeeh111/WireWitness"
+Issues = "https://github.com/nazeeh111/WireWitness/issues"
+Releases = "https://github.com/nazeeh111/WireWitness/releases"
 
 [tool.uv.build-backend]
 source-include = ["kernel/**", "theory/**", "tools/**", "MODULE.bazel", ".bazelversion", ".bazelrc"]

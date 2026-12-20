@@ -125,3 +125,127 @@ mod _ {Run Word : Type 0} (event : Run → Bool) (observe : Run → Word) where
       (x : Run) → clear (observe x) ≡ false → event x ≡ true
   certain clear forward x absent = clear-case clear forward x absent (event x) refl
 
+
+-- A finite prefix has one reset transition and any number of subsequent
+-- clock edges. Reset ranges over arbitrary prior states and input values.
+pub data Prefix (S U : Type 0) : Type 0 where
+  reset-edge : S → U → Prefix S U
+  clock-edge : Prefix S U → U → Prefix S U
+
+abbrev pub Listed : {S : Type 0} → S → List S → Type 0
+Listed s [] = ⊥
+Listed s (t ∷ ts) = (s ≡ t) ⊎ Listed s ts
+
+mod _ {S U : Type 0} (reset next : S → U → S) (allow : S → U → Bool) where
+  abbrev pub entry : Prefix S U → S
+  entry (reset-edge s u) = reset s u
+  entry (clock-edge p u) = next (entry p) u
+
+  abbrev pub Enabled : Prefix S U → Type 0
+  Enabled (reset-edge s u) = Unit {0}
+  Enabled (clock-edge p u) = Enabled p × (allow (entry p) u ≡ true)
+
+  abbrev pub Reachable : S → Type 0
+  Reachable s = (p : Prefix S U) × Enabled p × (entry p ≡ s)
+
+  pub initial-path : (s : S) (u : U) → Reachable (reset s u)
+  initial-path s u = (reset-edge s u, tt, refl)
+
+  -- The two universal obligations establish an inductive overapproximation.
+  abbrev pub Closed : List S → Type 0
+  Closed states =
+      ((s : S) (u : U) → Listed (reset s u) states) ×
+      ((s : S) (u : U) → Listed s states → allow s u ≡ true → Listed (next s u) states)
+
+  -- The checker supplies one reset obligation and one successor
+  -- obligation for each row. Lookup turns those into universal closure.
+  abbrev pub AllSteps : List S → List S → Type 0
+  AllSteps states [] = Unit {0}
+  AllSteps states (s ∷ rows) =
+      ((u : U) → allow s u ≡ true → Listed (next s u) states) × AllSteps states rows
+
+  row-step : (states rows : List S) → AllSteps states rows →
+      (s : S) → Listed s rows → (u : U) → allow s u ≡ true → Listed (next s u) states
+  row-step states [] checked s found = absurd found
+  row-step states (t ∷ rows) checked s (inl eq) = rw eq checked.0
+  row-step states (t ∷ rows) checked s (inr later) = row-step states rows checked.1 s later
+
+  pub close-table : (states : List S) →
+      ((s : S) (u : U) → Listed (reset s u) states) → AllSteps states states → Closed states
+  close-table states initial steps =
+      (initial, λ s u found. row-step states states steps s found u)
+
+  pub nonempty-start : (s : S) (u : U) (states : List S) → Closed states →
+      (t : S) × Listed t states × Reachable t
+  nonempty-start s u states closed =
+      (reset s u, closed.0 s u, initial-path s u)
+
+  covered : (states : List S) → Closed states → (p : Prefix S U) →
+      Enabled p → Listed (entry p) states
+  covered states closed (reset-edge s u) valid = closed.0 s u
+  covered states closed (clock-edge p u) valid =
+      closed.1 (entry p) u (covered states closed p valid.0) valid.1
+
+  pub covers : (states : List S) → Closed states → (s : S) →
+      Reachable s → Listed s states
+  covers states closed s path =
+      rw (sym path.2) (covered states closed path.0 path.1)
+
+  -- Store states newest first. Every non-initial entry points strictly
+  -- into its older tail. A cycle without a reset witness cannot qualify.
+  abbrev pub Origin : S → List S → Type 0
+  Origin s older =
+      ((prior : S) × (u : U) × (reset prior u ≡ s)) ⊎
+      ((t : S) × Listed t older × (u : U) × (allow t u ≡ true) × (next t u ≡ s))
+
+  abbrev pub Origins : List S → Type 0
+  Origins [] = Unit {0}
+  Origins (s ∷ older) = Origin s older × Origins older
+
+  realize : (s : S) (older : List S) → Origin s older →
+      ((t : S) → Listed t older → Reachable t) → Reachable s
+  realize s older (inl seed) previous = (reset-edge seed.0 seed.1, tt, seed.2)
+  realize s older (inr edge) previous =
+      let path = previous edge.0 edge.1 in
+      (clock-edge path.0 edge.2,
+       (path.1, ap (λ t. allow t edge.2) path.2 ∙ edge.3),
+       ap (λ t. next t edge.2) path.2 ∙ edge.4)
+
+  pub reaches : (states : List S) → Origins states → (s : S) →
+      Listed s states → Reachable s
+  reaches [] origins s listed = absurd listed
+  reaches (t ∷ older) origins s (inl eq) =
+      rw eq (realize t older origins.0 (reaches older origins.1))
+  reaches (t ∷ older) origins s (inr rest) = reaches older origins.1 s rest
+
+  pub reachable-iff : (states : List S) → Closed states → Origins states →
+      (s : S) → (Listed s states → Reachable s) × (Reachable s → Listed s states)
+  reachable-iff states closed origins s =
+      (reaches states origins s, covers states closed s)
+
+-- A window contains its own input history and legal-step evidence. Its
+-- event and observation see only that window. The finite prefix serves
+-- solely as evidence that this particular entry state can occur.
+mod _ {S Run Word : Type 0} (start : Run → S) (legal : Run → Type 0)
+      (event : Run → Bool) (observe : Run → Word) where
+  abbrev pub Window : (S → Type 0) → Type 0
+  Window P = (x : Run) × legal x × P (start x)
+
+  abbrev pub ExactOn : (S → Type 0) → (Word → Bool) → Type 0
+  ExactOn P = Exact {Run = Window P} (λ w. event w.0) (λ w. observe w.0)
+
+  -- Closure alone transfers a positive detector from listed to reachable.
+  pub transfer-exact : (P R : S → Type 0) → ((s : S) → R s → P s) →
+      (alarm : Word → Bool) → ExactOn P alarm → ExactOn R alarm
+  transfer-exact P R include alarm works w =
+      works (w.0, w.1, include (start w.0) w.2)
+
+  -- The other inclusion is essential for a negative result. It supplies
+  -- an actual legal prefix for each of the two opposing windows.
+  pub transfer-collision : (P R : S → Type 0) → ((s : S) → P s → R s) →
+      (x y : Window P) → event x.0 ≡ true → event y.0 ≡ false →
+      observe x.0 ≡ observe y.0 → (alarm : Word → Bool) → ExactOn R alarm → ⊥
+  transfer-collision P R include x y bad clear same =
+      impossible {Run = Window R} (λ w. event w.0) (λ w. observe w.0)
+          (x.0, x.1, include (start x.0) x.2)
+          (y.0, y.1, include (start y.0) y.2) bad clear same

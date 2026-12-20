@@ -3,8 +3,8 @@ from std.Path use refl, ◌≡◌
 from Prim.Native.Nat use ℕ, zero, suc, ◌+◌, ◌-◌, ◌≤◌
 from std.List use List, [], ◌∷◌, ◌++◌
 from std.Bool use true≢false, and-eq-true_iff
-from std.Path use sym, ◌∙◌
-from native.List use get_or, set
+from std.Path use ap, sym, ◌∙◌
+from native.List use get_or, length, set
 
 -- A pair records possibility of 0 and of 1 respectively. The empty pair
 -- denotes an infeasible branch. Even there, a transfer must not drop a model.
@@ -226,3 +226,142 @@ dual-sound row settled claim accepts plan all = omega
 dual-sound row (debit d after more) claim accepts plan all =
     omega only (accepts.0, funds-one row after d plan accepts.1 all.0,
         dual-sound after more (claim - d) accepts.2 plan all.1)
+
+-- Bind the price theorem to actual executions of a single NAND circuit.
+-- Every input list starts with the fixed wires 0 and 1. The gate indices,
+-- legal/event endpoints, free observations and action groups are shared by
+-- every charged pair, and by every detector quantified over below.
+
+pub data Groups : Type 0 where
+    empty : Groups
+    group : List ℕ → Groups → Groups
+
+pub data Trials : Type 0 where
+    finished : Trials
+    trial : List Bool → List Bool → Trials → Trials
+
+abbrev pub group-count : Groups → ℕ
+group-count empty = 0
+group-count (group wires rest) = suc (group-count rest)
+
+abbrev pub trial-count : Trials → ℕ
+trial-count finished = 0
+trial-count (trial x y rest) = suc (trial-count rest)
+
+abbrev pub Inputs : ℕ → List Bool → Type 0
+Inputs n bs = (length bs ≡ n) × (get_or bs 0 false ≡ false) × (get_or bs 1 false ≡ true)
+
+abbrev pub reads : List Bool → List ℕ → List Bool
+reads bs [] = []
+reads bs (i ∷ indices) = get_or bs i false ∷ reads bs indices
+
+abbrev pub Word : Type 0
+Word = List (List Bool)
+
+abbrev pub bought : List Bool → Groups → List Bool → Word
+bought bs empty plan = []
+bought bs (group ports rest) [] = []
+bought bs (group ports rest) (false ∷ plan) = bought bs rest plan
+bought bs (group ports rest) (true ∷ plan) = reads bs ports ∷ bought bs rest plan
+
+abbrev pub observe : List Bool → List ℕ → Groups → List Bool → Word
+observe bs free groups plan = reads bs free ∷ bought bs groups plan
+
+abbrev pub Exact : ℕ → List Gate → ℕ → ℕ → List ℕ → Groups →
+    List Bool → (Word → Bool) → Type 0
+Exact n gs legal event free groups plan alarm =
+    (bs : List Bool) → Inputs n bs → value gs bs legal ≡ true →
+    alarm (observe (run gs bs) free groups plan) ≡ value gs bs event
+
+-- It is enough to check equality on every unmarked group. Extra marks
+-- can only weaken this certificate, since every marked action is charged.
+abbrev pub Unmarked : Bool → List ℕ → List Bool → List Bool → Type 0
+Unmarked true ports a b = true ≡ true
+Unmarked false ports a b = reads a ports ≡ reads b ports
+
+abbrev pub Aligned : Row → Groups → List Bool → List Bool → Type 0
+Aligned end empty a b = true ≡ true
+Aligned end (group ports rest) a b = ⊥
+Aligned (slot p marked xs) empty a b = ⊥
+Aligned (slot p marked xs) (group ports rest) a b =
+    Unmarked marked ports a b × Aligned xs rest a b
+
+abbrev pub Collision : ℕ → List Gate → ℕ → ℕ → List ℕ → Groups →
+    Row → List Bool → List Bool → Type 0
+Collision n gs legal event free groups row x y =
+    Inputs n x × Inputs n y ×
+    (value gs x legal ≡ true) × (value gs y legal ≡ true) ×
+    (value gs x event ≡ true) × (value gs y event ≡ false) ×
+    (reads (run gs x) free ≡ reads (run gs y) free) ×
+    Aligned row groups (run gs x) (run gs y)
+
+abbrev pub Witnessed : ℕ → List Gate → ℕ → ℕ → List ℕ → Groups →
+    Row → Ledger → Trials → Type 0
+Witnessed n gs legal event free groups row settled finished = true ≡ true
+Witnessed n gs legal event free groups row settled (trial x y ts) = ⊥
+Witnessed n gs legal event free groups row (debit d after more) finished = ⊥
+Witnessed n gs legal event free groups row (debit d after more) (trial x y ts) =
+    Collision n gs legal event free groups row x y ×
+    Witnessed n gs legal event free groups after more ts
+
+-- A detector distinguishes two runs only through a selected group.
+-- Peel off absent, unpurchased or equal groups without deciding equality
+-- of functions. The first selected mark suffices.
+distinguished : (a b : List Bool) (row : Row) (groups : Groups) (plan : List Bool) →
+    Aligned row groups a b →
+    (bought a groups plan ≡ bought b groups plan → ⊥) → splits row plan
+distinguished a b end empty plan aligned differ = absurd (differ refl)
+distinguished a b end (group ports rest) plan aligned differ = absurd aligned
+distinguished a b (slot p f xs) empty plan aligned differ = absurd aligned
+distinguished a b (slot p f xs) (group ports rest) [] aligned differ = absurd (differ refl)
+distinguished a b (slot p f xs) (group ports rest) (false ∷ plan) aligned differ =
+    distinguished a b xs rest plan aligned.1 differ
+distinguished a b (slot p true xs) (group ports rest) (true ∷ plan) aligned differ = refl
+distinguished a b (slot p false xs) (group ports rest) (true ∷ plan) aligned differ =
+    distinguished a b xs rest plan aligned.1 (λ eq. differ (λ i. aligned.0 i ∷ eq i))
+
+pub collision-hit : (n : ℕ) (gs : List Gate) (legal event : ℕ) (free : List ℕ)
+    (groups : Groups) (row : Row) (x y : List Bool) →
+    Collision n gs legal event free groups row x y →
+    (plan : List Bool) (alarm : Word → Bool) →
+    Exact n gs legal event free groups plan alarm → splits row plan
+collision-hit n gs legal event free groups row x y pair plan alarm exact =
+    let bad = exact x pair.0 pair.2 ∙ pair.4 in
+    let clear = exact y pair.1 pair.3 ∙ pair.5 in
+    distinguished (run gs x) (run gs y) row groups plan pair.7
+        (λ same. true≢false (sym bad ∙ ap alarm (λ i. pair.6 i ∷ same i) ∙ clear))
+
+witnessed-hits : (n : ℕ) (gs : List Gate) (legal event : ℕ) (free : List ℕ)
+    (groups : Groups) (row : Row) (ledger : Ledger) (trials : Trials) →
+    Witnessed n gs legal event free groups row ledger trials →
+    (plan : List Bool) (alarm : Word → Bool) →
+    Exact n gs legal event free groups plan alarm → hits row ledger plan
+witnessed-hits n gs legal event free groups row settled ts checked plan alarm exact = refl
+witnessed-hits n gs legal event free groups row (debit d after more) finished checked plan alarm exact =
+    absurd checked
+witnessed-hits n gs legal event free groups row (debit d after more) (trial x y ts) checked plan alarm exact =
+    (collision-hit n gs legal event free groups row x y checked.0 plan alarm exact,
+     witnessed-hits n gs legal event free groups after more ts checked.1 plan alarm exact)
+
+pub bound-sound : (n : ℕ) (gs : List Gate) (legal event : ℕ) (free : List ℕ)
+    (groups : Groups) (row : Row) (ledger : Ledger) (trials : Trials) (claim : ℕ) →
+    funded row ledger claim → Witnessed n gs legal event free groups row ledger trials →
+    (plan : List Bool) (alarm : Word → Bool) →
+    Exact n gs legal event free groups plan alarm → claim ≤ price row plan
+bound-sound n gs legal event free groups row ledger trials claim paid checked plan alarm exact =
+    dual-sound row ledger claim paid plan
+        (witnessed-hits n gs legal event free groups row ledger trials checked plan alarm exact)
+
+-- The hidden frame includes every available observation in the free word.
+-- No selected group is left that could split the collision.
+abbrev pub Visible : ℕ → List Gate → ℕ → ℕ → List ℕ → (List Bool → Bool) → Type 0
+Visible n gs legal event free alarm =
+    (bs : List Bool) → Inputs n bs → value gs bs legal ≡ true →
+    alarm (reads (run gs bs) free) ≡ value gs bs event
+
+pub hidden-sound : (n : ℕ) (gs : List Gate) (legal event : ℕ) (free : List ℕ)
+    (x y : List Bool) → Collision n gs legal event free empty end x y →
+    (alarm : List Bool → Bool) → Visible n gs legal event free alarm → ⊥
+hidden-sound n gs legal event free x y pair alarm exact =
+    collision-hit n gs legal event free empty end x y pair []
+        (λ word. alarm (get_or word 0 [])) exact

@@ -8,7 +8,22 @@ import re
 import tempfile
 from pathlib import Path
 
-from check_antt import resolve, run, sha
+from check_antt import content_receipt, resolve, run, sha
+from deps import ROOT, check_source
+from quote import document, settings
+
+
+def check_binding(project, transcript, questions, upstream):
+    """Refuse any change in the proof term, goal set or library configuration."""
+    raw = transcript.read_bytes()
+    selected = sorted(set(questions)) if questions else list(range(raw.count(b"\n") - 1))
+    expected = document(raw, selected)
+    actual = (project / "src" / "Lib.antt").read_bytes()
+    if actual != expected:
+        raise SystemExit("Quotation differs from the selected transcript and questions")
+    if json.loads((project / "antt-project.json").read_text()) != settings(upstream):
+        raise SystemExit("Quotation uses a different AnTT project or library mount")
+    return selected
 
 
 def audit(project, cache, antt, core, runner):
@@ -18,6 +33,14 @@ def audit(project, cache, antt, core, runner):
     stamp = re.search(r"^-- Transcript SHA256 ([a-f0-9]{64})$", text, re.MULTILINE)
     if not claims or not stamp:
         raise SystemExit("Expected tools/quote.py output")
+    result = recheck(project, cache, antt, core, runner, claims)
+    return {**result, "transcript": stamp[1]}
+
+
+def recheck(project, cache, antt, core, runner, claims):
+    """Elaborate from source, then demand both kernels for all selected statements."""
+    src = project / "src" / "Lib.antt"
+    before = sha(src)
     prefix = [resolve(runner)] if runner else []
     core = resolve(core)
     antt = resolve(antt)
@@ -40,16 +63,18 @@ def audit(project, cache, antt, core, runner):
         raise SystemExit(output[-1600:])
     hashes = dict(
         re.findall(
-            r'content hash of the statement of "certificate\.(question\d+)": ([a-f0-9]{64})', output
+            r'content hash of the statement of "certificate\.([A-Za-z0-9-]+)": ([a-f0-9]{64})', output
         )
     )
+    if sha(src) != before:
+        raise SystemExit("Proof source changed during checking")
     if set(hashes) != set(claims) or output.count("axioms: none") < len(claims):
         raise SystemExit(output[-1600:])
     return {
         "source": sha(src),
-        "transcript": stamp[1],
         "declarations": int(count[1]),
         "statements": hashes,
+        "content": content_receipt(output),
         "antt": sha(antt),
         "antt-core": sha(core),
         "kernels": ["new", "proved"],
@@ -61,13 +86,21 @@ def audit(project, cache, antt, core, runner):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("project", type=Path)
+    p.add_argument("--transcript", type=Path, required=True, help="original closed.ww")
+    p.add_argument("--questions", nargs="+", type=int, help="indices, default all questions")
+    p.add_argument("--upstream", type=Path, default=ROOT / "build" / "rattle")
     p.add_argument("--antt", default="antt")
     p.add_argument("--core", default="antt-core")
     p.add_argument("--runner", help="optional local Linux launcher that passes ANTT_CACHE_DIR")
     p.add_argument("--out", type=Path)
     args = p.parse_args()
+    check_source(args.upstream.resolve())
+    selected = check_binding(args.project, args.transcript, args.questions, args.upstream)
     with tempfile.TemporaryDirectory(prefix="ww-quote-") as folder:
         result = audit(args.project.resolve(), Path(folder), args.antt, args.core, args.runner)
+    check_binding(args.project, args.transcript, selected, args.upstream)
+    if set(result["statements"]) != {f"question{i}" for i in selected}:
+        raise SystemExit("Wrong set of checked questions")
     text = json.dumps(result, indent=2, sort_keys=True)
     if args.out:
         with args.out.open("x", encoding="utf-8") as f:

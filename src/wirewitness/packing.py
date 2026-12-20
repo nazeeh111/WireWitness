@@ -86,25 +86,35 @@ class Payment:
             last = j
         return cls([a.cost for a in w.actions], cost, rows)
 
-    def header(self):
+    def header(self, model=None, trials=None):
+        """Attach both execution vectors to each debit for a model claim."""
         size = len(self.prices)
         current = self.prices.copy()
         parts = []
+        if model is not None:
+            require(len(trials) == len(self.rows), "Each debit needs two executions")
 
         def row(hits):
             return [v for i in reversed(range(size)) for v in (current[i], int(i in hits))]
 
         for _, charge, hits in self.rows:
-            parts.append([charge, *row(hits)])
+            part = [charge, *row(hits)]
+            if model is not None:
+                bad, clear = trials[len(parts)]
+                part.extend(bad)
+                part.extend(clear)
+            parts.append(part)
             for i in hits:
                 # Natural subtraction. The Rattle predicate separately
                 # requires the full charge to fit before the subtraction.
                 current[i] = max(0, current[i] - charge)
         return [
             0,
+            *([0] if model is not None else []),
             size,
             len(self.rows),
             self.claim,
+            *(model or []),
             *row(set()),
             *(x for part in reversed(parts) for x in part),
         ]

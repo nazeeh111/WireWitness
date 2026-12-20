@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+from copy import deepcopy
 from pathlib import Path
 
-from . import __version__, proof
+from . import __version__, proof, reach
+from .attachment import source_attachment
 from .common import Error, canonical, digest, parse_json
 from .hardware import hardware_miter, instrumented, monitor, probe_map
+from .model_claim import ModelClaim
 from .obligations import materialize, prepare
 from .packing import Payment
 from .rtl import Circuit, lower
@@ -31,6 +34,10 @@ class Project:
             "sources": {k: digest(v.encode()) for k, v in self.sources.items()},
             "netlist": digest(canonical(self.design)),
         }
+
+    def fresh(self):
+        """Rebuild just the lazy graph. Source elaboration can be safely reused."""
+        return Project(deepcopy(self.cfg), self.sources, design=self.design)
 
     def search(self, budget, shrink=True):
         w = self.window
@@ -77,6 +84,8 @@ class Result:
             if self.detector:
                 files["monitor.sv"] = monitor(self.w, self.detector)
                 files["instrumented.sv"] = instrumented(self.w, self.detector)
+                if wrapper := source_attachment(self.w.circuit, probe_map(self.w, self.detector)):
+                    files["attached.sv"] = wrapper
                 files["replay_tb.sv"] = monitor_tb(self.w, self.detector, self.traces)
                 files.update(hardware_miter(self.w, self.detector))
             tb = source_tb(self.w, self.traces, integration=bool(self.detector))
@@ -86,7 +95,14 @@ class Result:
         return self._hardware
 
     def validate(self, timeout=120):
-        self.eda = check_eda(self.hardware(), self.project.sources, timeout)
+        self.eda = check_eda(
+            self.hardware(),
+            self.project.sources,
+            timeout,
+            circuit=self.project.circuit,
+            observer=self.record,
+            pins=probe_map(self.w, self.detector) if self.detector else None,
+        )
         return self.eda
 
     def synth(self, route=False, timeout=180):
@@ -104,6 +120,7 @@ class Result:
             "event": s.event,
             "clock": s.clock,
             "reset": self.project.cfg.get("reset"),
+            **reach.summary(w),
             "start": s.start,
             "assume": list(s.assume),
             "history": s.history,
@@ -112,8 +129,13 @@ class Result:
             "status": self.status,
             "proof": "rattle" if self.proofs else "unchecked",
             "proof_questions": [
-                {"name": p.label, "gates": None, "free": None, "leaves": None}
-                if isinstance(p, Payment)
+                {
+                    "name": p.label,
+                    "gates": len(p.gates) if isinstance(p, ModelClaim) else None,
+                    "free": None,
+                    "leaves": None,
+                }
+                if isinstance(p, (Payment, ModelClaim))
                 else {
                     "name": p.label,
                     "gates": len(p.gates),
@@ -150,11 +172,7 @@ class Result:
             "witnesses.vcd": vcd(self.w, self.traces).encode(),
             **{name: data.encode() for name, data in self.hardware().items()},
         }
-        if self.proofs:
-            files["closed.ww"] = proof.frame(self.problems, self.proofs)
-            files["proof.json"] = canonical(proof.receipt(self.problems, self.proofs))
-        else:
-            files["queries.ww"] = proof.frame(self.problems)
+        files.update(proof.artifacts(self.problems, self.proofs))
         return files
 
 
@@ -207,7 +225,7 @@ def read_files(out: Path, binding):
     doc = parse_json(read("manifest.json").decode())
     require(
         isinstance(doc, dict) and doc.get("binding") == binding,
-        "Project, sources or Yosys netlist changed",
+        "Project, inputs, sampling options or Yosys netlist changed",
     )
     names = {p.name for p in out.iterdir() if p.name != "manifest.json"}
     require(
@@ -221,19 +239,26 @@ def read_files(out: Path, binding):
     return data
 
 
-def verify_bundle(project, out: Path, *, eda=True, timeout=120):
-    """Rebuild the questions and hardware. Never run producer-provided code."""
-    data = read_files(out, project.binding)
-    names = set(data)
+def read_record(files, name):
+    """A malformed replay must never invoke proposal generation."""
+    require(name in files, f"Missing {name}")
+    record = parse_json(files[name].decode())
+    require(isinstance(record, dict), f"Expected an object in {name}")
+    return record
+
+
+def verify_artifacts(result, data, timeout, *, measurements=False, viewer=False):
+    """One native replay path for all experiments. Historical metadata has no authority."""
     require(
-        {"proof.json", "closed.ww", "experiment.json", "report.json"} <= names,
+        {"proof.json", "closed.ww", "report.json"} <= data.keys(),
         "This bundle has no complete native proof. Build without --explore.",
     )
-    result = project.reconstruct(parse_json(data["experiment.json"].decode()))
     archive = parse_json(data["proof.json"].decode())
     require(
-        isinstance(archive, dict) and archive.get("format") == "wirewitness.proof/1",
-        "Unsupported proof format",
+        isinstance(archive, dict)
+        and archive.get("format") == "wirewitness.proof/1"
+        and isinstance(archive.get("trees"), list),
+        "Unsupported proof format or missing proof trees",
     )
     require(
         canonical(archive.get("questions")) == canonical([p.summary() for p in result.problems]),
@@ -246,31 +271,33 @@ def verify_bundle(project, out: Path, *, eda=True, timeout=120):
         and all(c in "0123456789abcdef" for c in kernel_id),
         "Invalid kernel digest",
     )
-    result.certify(archive.get("trees", []), timeout)
-    checks = result.files()
-    require(names - set(checks) <= {"report.html"}, "Unexpected files in bundle")
-    for k, content in checks.items():
-        if k == "proof.json":
-            # Rechecking with an independently built binary is encouraged.
-            claim = parse_json(content.decode())
-            claim["kernel_sha256"] = archive.get("kernel_sha256")
-            content = canonical(claim)
-        elif k == "report.json":
-            # Historical tool measurements are not authenticated by a proof.
-            claim = parse_json(content.decode())
-            saved = parse_json(data[k].decode())
-            require(isinstance(saved, dict), "Malformed report")
-            for field in ("eda", "mapping"):
-                claim[field] = saved.get(field)
-            content = canonical(claim)
-        require(k in data and content == data[k], f"Regenerated {k} does not match the bundle")
-    if "report.html" in names:
+    result.certify(trees=archive["trees"], timeout=timeout)
+    expected = result.files()
+    # The producer may have built the same checker independently. Only
+    # substitute this metadata field when comparing regenerated questions.
+    record = parse_json(expected["proof.json"].decode())
+    expected["proof.json"] = canonical({**record, "kernel_sha256": kernel_id})
+    if measurements:
+        saved = parse_json(data["report.json"].decode())
+        require(isinstance(saved, dict), "Malformed report")
+        expected["report.json"] = canonical(
+            {**result.report(), "eda": saved.get("eda"), "mapping": saved.get("mapping")}
+        )
+    if viewer and "report.html" in data:
         from .viewer import offline
 
-        require(
-            offline(project.cfg, data) == data["report.html"],
-            "Offline viewer differs from the regenerated report",
-        )
+        expected["report.html"] = offline(result.project.cfg, expected)
+    require(set(data) == set(expected), "Missing or unexpected files in bundle")
+    for name, content in expected.items():
+        require(data[name] == content, f"Regenerated {name} does not match the bundle")
+
+
+def verify_bundle(project, out: Path, *, eda=True, timeout=120):
+    """Rebuild the questions and hardware. Never run producer-provided code."""
+    data = read_files(out, project.binding)
+    require("experiment.json" in data, "Missing experiment record")
+    result = project.reconstruct(parse_json(data["experiment.json"].decode()))
+    verify_artifacts(result, data, timeout, measurements=True, viewer=True)
     if eda:
         result.validate(timeout)
     return result

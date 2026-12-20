@@ -12,12 +12,22 @@ from .common import Budget, Error, canonical, parse_json
 from .engine import Project
 from .rtl import Circuit, lower
 from .spec import Spec, load_project, require
-from .viewer import STATIC, capture_case, case, entry, render
+from .viewer import STATIC, capture_case, case, entry, reading_case, render
 
 MAX_REQUEST = 2 * 1024 * 1024
 
 
-def analyze(cfg, sources, *, inspect=False, checked=True, map_ice=False, seconds=120, capture=None):
+def analyze(
+    cfg,
+    sources,
+    *,
+    inspect=False,
+    checked=True,
+    map_ice=False,
+    seconds=120,
+    capture=None,
+    readings=None,
+):
     spec = Spec.parse(cfg)
     require(
         isinstance(sources, dict) and set(sources) == set(spec.sources),
@@ -35,6 +45,13 @@ def analyze(cfg, sources, *, inspect=False, checked=True, map_ice=False, seconds
             "Load a digital VCD file before diagnosing",
         )
         raw = capture["vcd"].encode("utf-8")
+        if readings is not None:
+            from .resolution import Resolution
+
+            policy = Resolution(project, raw, capture.get("settings"), readings, timeout=seconds)
+            if checked:
+                policy.certify(timeout=seconds)
+            return reading_case(policy)
         diag = Diagnosis(project, raw, capture.get("settings"), timeout=seconds)
         if checked:
             diag.certify(timeout=seconds)
@@ -85,7 +102,7 @@ class Handler(BaseHTTPRequestHandler):
             and self.headers.get_content_type() == "application/json"
         ):
             return self.error(403, "Open the studio from its local address and try again.")
-        if self.path not in ("/inspect", "/compile", "/diagnose"):
+        if self.path not in ("/inspect", "/compile", "/diagnose", "/resolve"):
             return self.error(404, "Unknown operation")
         length = self.headers.get("Content-Length", "")
         if not length.isdigit() or len(length) > 9 or not 0 < int(length) <= MAX_REQUEST:
@@ -103,7 +120,10 @@ class Handler(BaseHTTPRequestHandler):
                 checked=data.get("checked") is not False,
                 map_ice=data.get("map") is True,
                 seconds=self.server.seconds,
-                capture=data.get("capture") or {} if self.path == "/diagnose" else None,
+                capture=(data.get("capture") or {})
+                if self.path in ("/diagnose", "/resolve")
+                else None,
+                readings=(data.get("readings") or []) if self.path == "/resolve" else None,
             )
             self.reply(200, canonical(result))
         except (ValueError, KeyError, TypeError, RecursionError, Error, OSError) as exc:

@@ -7,10 +7,10 @@ a separate legal execution demonstrates necessity in that subset.
 
 from __future__ import annotations
 
-from . import cuts, proof
+from . import cuts, proof, reach
 from .capture import sample
-from .common import Budget, Error, Limit, canonical, digest, parse_json
-from .engine import read_files, write_files
+from .common import Budget, Error, Limit, canonical, digest
+from .engine import read_files, read_record, verify_artifacts, write_files
 from .logic import Graph
 from .obligations import Network, boundary, concrete
 from .solver import Oracle
@@ -93,6 +93,7 @@ def choose_boundary(w, terms, budget):
 
 
 def propose(w, capture, budget):
+    reach.discover(w, budget)
     samples = {}
     facts = [f.literal() for f in capture.facts]
     with Oracle(w.graph, budget) as sat:
@@ -115,6 +116,7 @@ def propose(w, capture, budget):
             if raw.seeds.count(2) > 8:
                 rewrites = cuts.suggest(raw)
     return {
+        **reach.evidence(w),
         "format": FORMAT,
         "settings": capture.settings,
         "samples": samples,
@@ -128,7 +130,8 @@ def propose(w, capture, budget):
 def reconstruct(w, capture, record):
     require(
         isinstance(record, dict)
-        and set(record) == {"format", "settings", "samples", "reason", "without", "cut", "rewrites"}
+        and set(record) - {reach.FIELD}
+        == {"format", "settings", "samples", "reason", "without", "cut", "rewrites"}
         and record["format"] == FORMAT,
         "Invalid capture evidence",
     )
@@ -149,7 +152,7 @@ def reconstruct(w, capture, record):
         and len(without) == len(core),
         "Invalid capture explanation",
     )
-    problems = []
+    problems = reach.bind(w, record)
     for name in sorted(samples):
         terms = [w.legal, w.event if name == "bad" else -w.event, *facts]
         problems.append(witness(w, terms, samples[name], f"Capture permits {NAMES[name]}"))
@@ -172,7 +175,7 @@ def reconstruct(w, capture, record):
 
 class Diagnosis:
     def __init__(self, project, data, settings, *, timeout=120, record=None):
-        self.project = project
+        self.project = project = project.fresh()
         self.binding = {**project.binding, "capture": digest(data)}
         w = project.window
         self.capture = sample(w, data, settings)
@@ -191,6 +194,7 @@ class Diagnosis:
         c = self.capture
         return {
             "format": FORMAT,
+            **reach.summary(self.project.window),
             "binding": self.binding,
             "status": self.status,
             "settings": c.settings,
@@ -211,11 +215,7 @@ class Diagnosis:
         data = {"diagnosis.json": canonical(self.record), "report.json": canonical(self.report())}
         if self.record["samples"]:
             data["compatible.vcd"] = vcd(self.project.window, self.traces).encode()
-        if self.trees:
-            data["proof.json"] = canonical(proof.receipt(self.problems, self.trees))
-            data["closed.ww"] = proof.frame(self.problems, self.trees)
-        else:
-            data["queries.ww"] = proof.frame(self.problems)
+        data.update(proof.artifacts(self.problems, self.trees))
         return data
 
     def save(self, path):
@@ -227,18 +227,6 @@ class Diagnosis:
         require(
             {"diagnosis.json", "proof.json", "closed.ww"} <= files.keys(), "Missing diagnosis proof"
         )
-        out = cls(project, data, settings, record=parse_json(files["diagnosis.json"].decode()))
-        doc = parse_json(files["proof.json"].decode())
-        require(isinstance(doc, dict) and isinstance(doc.get("trees"), list), "Missing capture trees")
-        out.certify(timeout, doc["trees"])
-        expected = out.files()
-        receipt = parse_json(expected["proof.json"].decode())
-        key = doc.get("kernel_sha256")
-        require(
-            isinstance(key, str) and len(key) == 64 and all(c in "0123456789abcdef" for c in key),
-            "Invalid kernel digest",
-        )
-        receipt["kernel_sha256"] = key
-        expected["proof.json"] = canonical(receipt)
-        require(expected == files, "Regenerated capture evidence differs")
+        out = cls(project, data, settings, record=read_record(files, "diagnosis.json"))
+        verify_artifacts(out, files, timeout)
         return out

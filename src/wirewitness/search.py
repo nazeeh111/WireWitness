@@ -271,6 +271,9 @@ def sensitivities(w, samples, budget, width=256):
 
 
 def find_plan(window, budget, *, shrink=True, cover=weighted_cover, seed_conflicts=True):
+    from .reach import discover
+
+    discover(window, budget)
     costs = [a.cost for a in window.actions]
     samples = {}
     with Oracle(window.graph, budget) as sat:

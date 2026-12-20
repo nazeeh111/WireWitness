@@ -5,9 +5,10 @@ from __future__ import annotations
 import itertools
 import random
 
-from . import images, proof
-from .common import Budget, canonical, parse_json
-from .engine import read_files, write_files
+from . import images, proof, reach
+from .attachment import source_attachment
+from .common import Budget, canonical
+from .engine import read_files, read_record, verify_artifacts, write_files
 from .hardware import hardware_miter, instrumented, monitor, probe_map
 from .logic import bit
 from .spec import require
@@ -100,12 +101,21 @@ class Guard:
                 "replay_tb.sv": replay_tb(w, d, self.traces),
                 **hardware_miter(w, d, guard=True),
             }
+            if wrapper := source_attachment(w.circuit, probe_map(w, d), guard=True):
+                self._hardware["attached.sv"] = wrapper
             if source := source_tb(w, self.traces):
                 self._hardware["source_tb.sv"] = source
         return self._hardware
 
     def validate(self, timeout=120):
-        self.eda = check_eda(self.hardware(), self.project.sources, timeout)
+        self.eda = check_eda(
+            self.hardware(),
+            self.project.sources,
+            timeout,
+            circuit=self.project.circuit,
+            observer=self.record,
+            pins=probe_map(self.w, self.detector),
+        )
 
     def synth(self, route=False, timeout=180):
         self.mapping = ice40(self.hardware()["guard.sv"], top="ww_guard", route=route, timeout=timeout)
@@ -120,6 +130,7 @@ class Guard:
             "assume": list(s.assume),
             "history": s.history,
             "delay": s.delay,
+            **reach.summary(self.w),
             "start": s.start,
             "observed": list(s.observed),
             "selected": self.record["selected"],
@@ -143,11 +154,7 @@ class Guard:
             "samples.vcd": vcd(self.w, self.traces).encode(),
             **{k: v.encode() for k, v in self.hardware().items()},
         }
-        if self.trees:
-            files["proof.json"] = canonical(proof.receipt(self.problems, self.trees))
-            files["closed.ww"] = proof.frame(self.problems, self.trees)
-        else:
-            files["queries.ww"] = proof.frame(self.problems)
+        files.update(proof.artifacts(self.problems, self.trees))
         return files
 
     def save(self, out):
@@ -160,29 +167,9 @@ class Guard:
             {"proof.json", "guard.json", "closed.ww", "report.json"} <= data.keys(),
             "Missing guard proof",
         )
-        record = parse_json(data["guard.json"].decode())
+        record = read_record(data, "guard.json")
         result = cls(project, record=record)
-        receipt = parse_json(data["proof.json"].decode())
-        require(
-            isinstance(receipt, dict) and isinstance(receipt.get("trees"), list),
-            "Invalid guard replay",
-        )
-        result.certify(timeout, receipt["trees"])
-        expected = result.files()
-        generated = parse_json(expected["proof.json"].decode())
-        key = receipt.get("kernel_sha256")
-        require(
-            isinstance(key, str) and len(key) == 64 and all(c in "0123456789abcdef" for c in key),
-            "Invalid kernel digest",
-        )
-        generated["kernel_sha256"] = key
-        expected["proof.json"] = canonical(generated)
-        saved = parse_json(data["report.json"].decode())
-        require(isinstance(saved, dict), "Invalid guard report")
-        expected["report.json"] = canonical(
-            {**result.report(), "eda": saved.get("eda"), "mapping": saved.get("mapping")}
-        )
-        require(expected == data, "Regenerated guard differs from the supplied evidence")
+        verify_artifacts(result, data, timeout, measurements=True)
         if eda:
             result.validate(timeout)
         return result

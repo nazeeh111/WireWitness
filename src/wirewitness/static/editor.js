@@ -89,7 +89,7 @@ const WWEditor=(()=>{
        <h2>Observation contract</h2>
        <div class="two">${field("edTop","Top module","")}${field("edClk","Clock","")}</div>
        <div class="two">${field("edReset","Reset signal","")}<label>Polarity<select id="edActive"><option value="1">Active high</option><option value="0">Active low</option></select></label></div>
-       <label>Start state<select id="edStart"><option value="any">Sliding · arbitrary state</option><option value="reset">First window after reset</option></select></label>
+       <label>Start state<select id="edStart"><option value="any">Sliding · arbitrary state</option><option value="reset">First window after reset</option><option value="reachable">Sliding · reachable after reset</option></select></label>
        ${field("edEvent","Failure expression","","text",'list="netNames" spellcheck="false"')}<datalist id="netNames"></datalist>
        <div class="three">${field("edHistory","History",0,"number",'min="0" max="64"')}${field("edDelay","Delay",0,"number",'min="0" max="64"')}${field("edBudget","Budget","","number",'min="0" placeholder="No limit"')}</div>
        ${field("edObserved","Current probes","","text",'placeholder="valid, ready"')}

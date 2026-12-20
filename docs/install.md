@@ -9,7 +9,7 @@
 | Map or route a monitor | Yosys `synth_ice40` for mapping. Add `nextpnr-ice40` for routing. |
 | Recheck proof sources | The pinned AnTT libraries, `antt` and `antt-core` on x86-64 Linux |
 
-The measured EDA environment was [OSS CAD Suite 2026-10-25](https://github.com/YosysHQ/oss-cad-suite-build/releases/tag/2026-10-25). Use the release matching your OS and put its `bin` directory on `PATH`. An equivalent toolchain is fine for new builds. A bundle binds the exact imported netlist, including the Yosys producer version. Use the same EDA release to reproduce it.
+The measured EDA environment was [OSS CAD Suite 2026-10-25](https://github.com/YosysHQ/oss-cad-suite-build/releases/tag/2026-10-25). Use the release matching your OS and put its `bin` directory on `PATH`. An equivalent toolchain is fine for new builds. A bundle binds the exact imported netlist, including the Yosys producer version and commit. The importer removes the compiler banner and canonicalizes paths to Yosys's own technology files. Use the same EDA release to reproduce it.
 
 Run `./ww` directly from this checkout. The host uses the Python standard library. A wheel or `python3 -m pip install .` gives the `wirewitness` command. The wheel contains the host, offline studio, fonts and examples. Install the native checker separately.
 
@@ -28,6 +28,10 @@ Open `studio.html` locally. To try your own trusted sources before building the 
 ```
 
 The result is explicitly unchecked. The generated files include pending native questions. A checked bundle requires a fresh build with the checker.
+
+## Check the published examples
+
+With the checker and EDA tools on your path, `make check-tour` unpacks and replays the studio downloads, including both diagnosis and adaptive policy data. `make test-live` starts the HTTP server on loopback, checks origin rejection, compiles RTL and exercises both capture operations. [The router guide](readings.md) lets you replay one policy directly. [The arbiter exercise](../integration/arbiter/README.md) checks original and wrapped third-party RTL.
 
 ## Build from source
 

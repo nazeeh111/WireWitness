@@ -110,6 +110,44 @@ class StudioTests(unittest.TestCase):
         self.assertTrue(profile["report"]["eda"]["source_replay"])
         self.assertIn("module ww_monitor", profile["monitor"])
 
+    @unittest.skipUnless(shutil.which("yosys") and shutil.which("z3"), "requires Yosys and Z3")
+    def test_real_diagnosis_and_resolution(self):
+        import base64
+        from zipfile import ZipFile
+
+        cfg, src = load_project(EXAMPLES / "router.json")
+        input_vcd = (EXAMPLES.parents[2] / "integration/router/router.vcd").read_text()
+        data = {
+            "config": cfg,
+            "sources": src,
+            "checked": bool(proof.executable()),
+            "capture": {
+                "vcd": input_vcd,
+                "settings": {
+                    "clock": "router_tb.clk",
+                    "map": {"issue": "router_tb.issue", "reply": "router_tb.reply"},
+                    "reset": "router_tb.rst",
+                    "skip": 1,
+                },
+            },
+        }
+        status, response = self.request("/diagnose", canonical(data))
+        self.assertEqual(status, 200, response[:400])
+        self.assertEqual(json.loads(response)["report"]["status"], "ambiguous")
+        self.assertEqual(self.request("/resolve", canonical(data))[0], 422)
+        data["readings"] = ["lost@1=1"]
+        status, response = self.request("/resolve", canonical(data))
+        self.assertEqual(status, 200, response[:400])
+        result = json.loads(response)
+        report = result["report"]
+        self.assertEqual(report["worst_cost"], 1)
+        self.assertEqual(report["tree"], [0, False, True])
+        self.assertEqual(report["sampling_phase"], "before_rising_edge")
+        with ZipFile(io.BytesIO(base64.b64decode(result["bundle"]))) as z:
+            self.assertEqual(json.loads(z.read("report.json")), report)
+            self.assertIn("adversary.json", z.namelist())
+            self.assertEqual("closed.ww" in z.namelist(), data["checked"])
+
     def test_embedded_data_cannot_close_a_script(self):
         inject = "</script><script>throw 'unsafe'</script><!--"
         text = render([{"evil": inject}]).decode()

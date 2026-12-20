@@ -25,9 +25,32 @@ JOBS = [
         "observability",
         "theory/src/Lib.antt",
         (),
-        ("necessary", "impossible", "sufficient", "lower-bound", "tight", "ambiguity", "certain"),
+        (
+            "necessary",
+            "impossible",
+            "sufficient",
+            "lower-bound",
+            "tight",
+            "ambiguity",
+            "certain",
+            "close-table",
+            "reachable-iff",
+            "transfer-exact",
+            "transfer-collision",
+        ),
     ),
-    ("ww", "kernel/specs/Lib.antt", ("nat",), ("sound", "dual-sound")),
+    (
+        "ww",
+        "kernel/specs/Lib.antt",
+        ("nat",),
+        ("sound", "dual-sound", "collision-hit", "bound-sound", "hidden-sound"),
+    ),
+    (
+        "phase",
+        "theory/phase/Lib.antt",
+        ("nat",),
+        ("exact-states", "exact-monitor", "unrestricted-impossible", "missing-request"),
+    ),
 ]
 
 
@@ -40,6 +63,17 @@ def resolve(name):
 
 def sha(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def content_receipt(report):
+    """AnTT statements use references by name. Bind every emitted hash line."""
+    lines = [line for line in report.splitlines() if line.startswith("-- content hash of ")]
+    if not lines:
+        raise SystemExit("No AnTT content hashes")
+    return {
+        "lines": len(lines),
+        "sha256": hashlib.sha256(("\n".join(lines) + "\n").encode()).hexdigest(),
+    }
 
 
 def run(cmd, env, folder):
@@ -60,9 +94,10 @@ def run(cmd, env, folder):
 
 def check(args, folder):
     upstream = args.upstream.resolve()
-    revision = subprocess.check_output(["git", "-C", upstream, "rev-parse", "HEAD"], text=True).strip()
-    if revision != REVISION:
-        raise SystemExit(f"Check out anthropics/rattle at {REVISION}")
+    from deps import check_source
+
+    check_source(upstream)
+    revision = REVISION
     antt = resolve(args.antt)
     core = resolve(args.core)
     prefix = [resolve(args.runner)] if args.runner else []
@@ -84,23 +119,32 @@ def check(args, folder):
             mounts["native"] = str(std / "native")
             settings["native-extensions"] = list(extensions)
         (project / "antt-project.json").write_text(json.dumps(settings))
-        shutil.copyfile(ROOT / source, src / "Lib.antt")
+        bindings = {"Lib.antt": source}
+        if name == "phase":
+            bindings["Nand.antt"] = "kernel/specs/Lib.antt"
+            bindings["Observer.antt"] = "theory/src/Lib.antt"
+        for module, path in bindings.items():
+            shutil.copyfile(ROOT / path, src / module)
         env = {**os.environ, "ANTT_CACHE_DIR": str(cache)}
         print("Checking", source, flush=True)
         output = run(
             [*prefix, antt, "check", "--arena-nodes", "4194304", "-j", "1", "src"], env, project
         )
         print(output, flush=True)
-        count = re.search(r"(\d+) declaration\(s\) admitted, 0 rejected, 0 with holes", output)
-        if not count:
+        counts = re.findall(r"(\d+) declaration\(s\) admitted, 0 rejected, 0 with holes", output)
+        if len(counts) != len(bindings):
             raise SystemExit("No complete elaboration receipt")
         entry = {
             "source": source,
             "sha256": sha(src / "Lib.antt"),
             "extensions": list(extensions),
-            "declarations": int(count[1]),
+            "declarations": sum(map(int, counts)),
             "claims": {},
         }
+        if len(bindings) > 1:
+            entry["imports"] = {
+                path: sha(src / mod) for mod, path in bindings.items() if mod != "Lib.antt"
+            }
         summary["libraries"][name] = entry
         allow = [word for ext in extensions for word in ("--allow-native-ext", ext)]
         for claim in claims:
@@ -130,12 +174,16 @@ def check(args, folder):
                 raise SystemExit("Expected both checkers, no axioms and a statement hash")
             entry["claims"][claim] = {
                 "statement": key[1],
+                "content": content_receipt(report),
                 "dependencies": int(status[1]),
                 "native_items": int(status[2]),
                 "axioms": [],
                 "kernels": ["new", "proved"],
             }
             print("Accepted", key[1], flush=True)
+        for module, path in bindings.items():
+            if (src / module).read_bytes() != (ROOT / path).read_bytes():
+                raise SystemExit(f"{path} changed during AnTT replay")
     return summary
 
 

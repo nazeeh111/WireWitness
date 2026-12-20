@@ -10,7 +10,8 @@ import os
 import shutil
 from pathlib import Path
 
-from .common import Error, Limit, digest, execute
+from .common import Error, Limit, canonical, digest, execute
+from .model_claim import ModelClaim
 from .packing import Payment
 from .spec import require
 
@@ -32,12 +33,12 @@ def executable():
 
 
 def inputs(problem):
-    return 0 if isinstance(problem, Payment) else len(problem.seeds)
+    return 0 if isinstance(problem, (Payment, ModelClaim)) else len(problem.seeds)
 
 
 def words(problem, tree=None, limit=100000):
-    if isinstance(problem, Payment):
-        require(tree is None or tree == [0], "Payment response must be a single leaf")
+    if isinstance(problem, (Payment, ModelClaim)):
+        require(tree is None or tree == [0], "Model or payment response must be a single leaf")
         return problem.header()
     if tree is None:
         if problem.seeds.count(2) > 512:
@@ -73,6 +74,15 @@ def shape(tokens, num_seeds):
     return out
 
 
+class Checked(list):
+    """Keep the checker identity and exact accepted questions with its response."""
+
+    def __init__(self, trees, kernel_hash, transcript_hash):
+        super().__init__(trees)
+        self.kernel_hash = kernel_hash
+        self.transcript_hash = transcript_hash
+
+
 def check(problems, trees=None, timeout=90, limit=100000):
     path = executable()
     if path is None:
@@ -89,6 +99,7 @@ def check(problems, trees=None, timeout=90, limit=100000):
                     "Malformed proof tree",
                 )
         data = frame(problems, trees, limit)
+        kernel_hash = digest(path.read_bytes())
         command = [path]
         if runner := os.environ.get("WIREWITNESS_RUNNER"):
             command = [Path(runner).resolve(), path]
@@ -107,17 +118,27 @@ def check(problems, trees=None, timeout=90, limit=100000):
         proofs = [shape(tokens, inputs(p)) for p in problems]
         require(next(tokens, None) is None, "Extra proof data in kernel output")
         require(trees is None or trees == proofs, "Kernel output differs from submitted proof")
-        return proofs
+        require(digest(path.read_bytes()) == kernel_hash, "Rattle checker changed during execution")
+        return Checked(proofs, kernel_hash, digest(frame(problems, proofs)))
     except (StopIteration, ValueError) as exc:
         raise Error("Malformed or truncated proof stream") from exc
 
 
 def receipt(problems, trees):
-    path = executable()
+    require(
+        isinstance(trees, Checked) and trees.transcript_hash == digest(frame(problems, trees)),
+        "Question or proof changed since native checking",
+    )
     return {
         "format": "wirewitness.proof/1",
-        "kernel_sha256": digest(path.read_bytes()),
+        "kernel_sha256": trees.kernel_hash,
         "questions": [p.summary() for p in problems],
         "trees": trees,
-        "transcript_sha256": digest(frame(problems, trees)),
+        "transcript_sha256": trees.transcript_hash,
     }
+
+
+def artifacts(problems, trees):
+    if trees is None:
+        return {"queries.ww": frame(problems)}
+    return {"closed.ww": frame(problems, trees), "proof.json": canonical(receipt(problems, trees))}

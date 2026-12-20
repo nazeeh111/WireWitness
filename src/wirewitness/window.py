@@ -35,6 +35,7 @@ class Window:
         self.circuit = circuit
         self.spec = s = circuit.spec
         self.graph = g = circuit.graph
+        self.domain = None
         self.preferences = {}
         for name, wave in s.prefer.items():
             ids = circuit.wires(name)

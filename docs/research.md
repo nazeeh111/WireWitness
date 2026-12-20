@@ -35,6 +35,10 @@ WireWitness seeds the search with parallel bit perturbations on larger menus, sh
 
 **Evidence from a capture.** [Zhu et al. (HLDVT 2011)](https://www.georg.weissenbacher.science/papers/hldvt11.pdf) recover signals fixed across all solutions of a trace-constrained circuit, called the SAT backbone. A conclusive event is a fixed bit of this kind. [Diagnosis](../src/wirewitness/diagnosis.py) also tests which readings suffice to exclude the competing outcome. A deletion-minimal reason can be longer than the shortest reason. [Gamba, Bogaerts and Guns (IJCAI 2021)](https://arxiv.org/abs/2105.11763) discuss optimal explanations by implicit hitting sets.
 
+## Acquiring extra evidence
+
+The [complexity of static sensor selection](https://inl.elsevierpure.com/en/publications/np-completeness-of-sensor-selection-problems-arising-in-partially/) and [dynamic sensor activation for event diagnosis](https://www.sciencedirect.com/science/article/pii/S0005109810001615) are both established topics. [Cost-sensitive decision tree optimization](https://proceedings.mlr.press/v32/cicalese14.html) also predates this work. WireWitness's [read policy](readings.md) concerns a **fixed execution**, including earlier sample times. It can be used with a trace archive that supports selective reads. It cannot retroactively instrument an unrecorded run. The circuit oracle discovers only some compatible executions. Those executions can witness a minimax lower bound even without covering the entire model. A universal miter must still justify the final policy.
+
 ## Where it fits in the FPGA workflow
 
 | Engineering task | Relevant work | How to compare |

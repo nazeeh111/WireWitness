@@ -81,7 +81,63 @@ write_json design.json
                 raise Error(line.strip())
         design = json.loads((wd / "design.json").read_text())
         require(spec.top in design["modules"], f"Top {spec.top!r} did not survive lowering")
-        return design
+        # Yosys removes the escape from a keyword such as \always. Ask
+        # its own parser whether a suspect public name is legal in a bare
+        # declaration. An escaped spelling elsewhere (or a comment in the
+        # source) must not cause rejection of an ordinary port like clk.
+        public = {spec.top, *spec.parameters, *design["modules"][spec.top]["ports"]}
+        escaped = {name for text in sources.values() for name in re.findall(rf"\\({ID})(?=\s)", text)}
+        if suspect := sorted(public & escaped):
+            names = ", ".join(suspect)
+            (wd / "names.sv").write_text(f"module ww_names; wire {names}; endmodule\n")
+            try:
+                execute(
+                    [tool("yosys"), "-q", "-p", "read_verilog -sv names.sv"], cwd=wd, timeout=timeout
+                )
+            except Limit:
+                raise
+            except Error as exc:
+                raise Error(
+                    f"Escaped public identifier among {names}. Use simple unescaped names."
+                ) from exc
+        return portable_design(design)
+
+
+def portable_design(design):
+    """Drop host details from Yosys provenance without editing the circuit.
+
+    The same OSS CAD release puts the build machine in its creator field
+    and the installation directory in both source metadata and private
+    techmap identifiers. Preserve version, commit and relative locations.
+    A collision after canonicalizing an internal name is an error.
+    """
+    creator = design.get("creator", "")
+    match = re.match(r"^(Yosys \S+ \(git sha1 [A-Fa-f0-9]+)(?:,|\))", creator)
+    if match:
+        design["creator"] = match[1] + ")"
+
+    def relative(name):
+        return re.sub(r"(^|\$)(?:[A-Za-z]:)?/[^|]*?/share/yosys/", r"\1+/", name)
+
+    def locations(item):
+        attrs = item.get("attributes", {})
+        if isinstance(attrs.get("src"), str):
+            attrs["src"] = "|".join(relative(part) for part in attrs["src"].split("|"))
+
+    for module in design["modules"].values():
+        locations(module)
+        for section in ("cells", "netnames"):
+            if section not in module:
+                continue
+            clean = {}
+            for name, item in module[section].items():
+                locations(item)
+                if item.get("hide_name"):
+                    name = relative(name)
+                require(name not in clean, "Yosys internal name collision after path normalization")
+                clean[name] = item
+            module[section] = clean
+    return design
 
 
 def port_labels(name, net):
@@ -93,6 +149,10 @@ def port_labels(name, net):
     if net.get("upto"):
         indices = reversed(indices)
     return [f"{name}[{i}]" for i in indices]
+
+
+class _Unknown(Error):
+    """An unresolved literal, possibly on a contradictory path through muxes."""
 
 
 class Circuit:
@@ -160,6 +220,7 @@ class Circuit:
                 )
         self.graph = Graph()
         self.cache = {}
+        self._mux_visits = 0
 
     def control(self, name):
         p = self.ports.get(name)
@@ -201,7 +262,7 @@ class Circuit:
         if type(wire) is str:
             if wire in ("0", "1"):
                 return TRUE if wire == "1" else FALSE
-            raise Error(f"Unknown or high-impedance constant {wire!r} reaches the selected cone")
+            raise _Unknown(f"Unknown or high-impedance constant {wire!r} reaches the selected cone")
         if wire == self.clk:
             raise Error("The clock cannot be sampled as data")
         if wire == self.rst:
@@ -228,7 +289,12 @@ class Circuit:
                         if op != "$_MUX_" or inner[2] != args[2]:
                             break
                         signal = inner[high]
-                    return self.read(signal, t)
+                    try:
+                        return self.read(signal, t)
+                    except _Unknown:
+                        # proc also builds don't-care arms behind intervening
+                        # muxes. Retry with this exact selector constrained.
+                        return self._mux_path(signal, t, {args[2]: high})
 
                 if abs(s) == 1:
                     value = arm(int(s == TRUE))
@@ -243,6 +309,32 @@ class Circuit:
             raise Error(f"No driver for {self.labels.get(wire, wire)}")
         self.cache[key] = value
         return value
+
+    def _mux_path(self, wire, t, path):
+        """Cofactor a mux tree only along identical select wires at this time.
+
+        A path-specific value must never enter the ordinary (wire, t) cache.
+        Drop all conditions at data gates and registers. An X still visited
+        after this syntactic reduction is an error, even under assumptions.
+        """
+        cell = self.gates.get(wire)
+        if (wire, t) in self.cache or cell is None or cell[0] not in ("$_MUX_", "$_NMUX_"):
+            return self.read(wire, t)
+        self._mux_visits += 1
+        if self._mux_visits > 100000:
+            raise Limit("Mux paths exceed the unknown-value reduction limit")
+        kind, args = cell
+        select = args[2]
+        if select in path:
+            value = self._mux_path(args[path[select]], t, path)
+        else:
+            s = self.read(select, t)
+
+            def branch(high):
+                return self._mux_path(args[high], t, {**path, select: high})
+
+            value = branch(int(s == TRUE)) if abs(s) == 1 else self.graph.mux(s, branch(1), branch(0))
+        return -value if kind == "$_NMUX_" else value
 
     def gate(self, kind, a, b=None):
         g = self.graph

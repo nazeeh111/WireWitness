@@ -1,0 +1,11 @@
+{
+  "top": "phase",
+  "sources": ["phase.sv"],
+  "clock": "clk",
+  "reset": {"signal": "rst", "active": 1},
+  "start": "reachable",
+  "event": "late_request",
+  "observed": ["request", "early"],
+  "candidates": [{"name": "Last slot", "signals": ["slot[3]"], "cost": 1}],
+  "budget": 0
+}

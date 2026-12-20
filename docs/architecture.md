@@ -6,6 +6,8 @@ The compiler asks whether the failure bit is a function of the samples a monitor
 flowchart TD
     A["RTL + experiment"] --> B["Yosys → clocked Boolean model"]
     B --> C["Legal windows and target event"]
+    B --> R["Optional reset closure and prefix witnesses"]
+    R --> C
     C --> D["Two runs with equal probes"]
     D -->|collision| E["Minimum-cost cover of known pairs"]
     E -->|test these probes| D
@@ -18,6 +20,8 @@ flowchart TD
     G --> J
     H --> J
     I --> J
+    I --> Q["Adaptive same-run queries"]
+    Q --> J
     J --> K["Rattle checker with AnTT contracts"]
     F --> L["SystemVerilog"]
     H --> L
@@ -47,6 +51,12 @@ The weighted cover search discards redundant constraints, splits independent com
 [Obligation construction](../src/wirewitness/obligations.py) reduces disagreement to a Boolean root. If an upstream cone is expensive, replace its boundary wires with independent variables, preserving shared occurrences. Every real execution induces a valuation there. A proof over that larger space is sufficient. A counterexample to the relaxation can be spurious.
 
 [Local rewriting](../src/wirewitness/cuts.py) proposes equalities, then emits separate universal questions for each substitution. The [native checker](../kernel/src/main.rt) evaluates sets of possible bits on NAND gates and splits uncertain inputs until each branch has a definitely false root. A separate arithmetic checker handles weighted charges. See [theorems, assumptions and replay](verification.md) for the exact division of responsibility.
+
+## Trade time and extra measurements
+
+[Reachable windows](reachability.md) separate the possibly long execution before a capture from the finite history needed for the event. An inductive state table and concrete paths let the compiler rule out impossible starting states in both positive and negative answers. [Minimum-price alternatives](variants.md) can have very different area after synthesis. The compiler can report several without changing the price model.
+
+For a particular capture, the missing data may exist elsewhere in the same run. [Adaptive readback](readings.md) first asks for the cheapest fixed set and then finds a policy whose next bit can depend on earlier answers. The adversary uses real compatible executions to rule out cheaper policies.
 
 ## Reuse the evidence
 

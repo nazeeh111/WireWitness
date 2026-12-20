@@ -1,0 +1,555 @@
+$timescale 1 ns $end
+$scope module WireWitness $end
+$var wire 1 c clk $end
+$var wire 1 t target $end
+$var wire 1 d decision $end
+$scope module pair_1_bad $end
+$var wire 1 n0 \ww_event $end
+$var wire 1 n1 \issue $end
+$var wire 1 n2 \reply $end
+$var wire 1 n3 \lane[0] $end
+$var wire 1 n4 \lane[1] $end
+$var wire 1 n5 \full[0] $end
+$var wire 1 n6 \full[1] $end
+$var wire 1 n7 \full[2] $end
+$var wire 1 n8 \full[3] $end
+$var wire 2 n9 \lane $end
+$var wire 4 n10 \full $end
+$var wire 1 n11 \lost $end
+$upscope $end
+$scope module pair_1_clear $end
+$var wire 1 n12 \ww_event $end
+$var wire 1 n13 \issue $end
+$var wire 1 n14 \reply $end
+$var wire 1 n15 \lane[0] $end
+$var wire 1 n16 \lane[1] $end
+$var wire 1 n17 \full[0] $end
+$var wire 1 n18 \full[1] $end
+$var wire 1 n19 \full[2] $end
+$var wire 1 n20 \full[3] $end
+$var wire 2 n21 \lane $end
+$var wire 4 n22 \full $end
+$var wire 1 n23 \lost $end
+$upscope $end
+$scope module pair_2_bad $end
+$var wire 1 n24 \ww_event $end
+$var wire 1 n25 \issue $end
+$var wire 1 n26 \reply $end
+$var wire 1 n27 \lane[0] $end
+$var wire 1 n28 \lane[1] $end
+$var wire 1 n29 \full[0] $end
+$var wire 1 n30 \full[1] $end
+$var wire 1 n31 \full[2] $end
+$var wire 1 n32 \full[3] $end
+$var wire 2 n33 \lane $end
+$var wire 4 n34 \full $end
+$var wire 1 n35 \lost $end
+$upscope $end
+$scope module pair_2_clear $end
+$var wire 1 n36 \ww_event $end
+$var wire 1 n37 \issue $end
+$var wire 1 n38 \reply $end
+$var wire 1 n39 \lane[0] $end
+$var wire 1 n40 \lane[1] $end
+$var wire 1 n41 \full[0] $end
+$var wire 1 n42 \full[1] $end
+$var wire 1 n43 \full[2] $end
+$var wire 1 n44 \full[3] $end
+$var wire 2 n45 \lane $end
+$var wire 4 n46 \full $end
+$var wire 1 n47 \lost $end
+$upscope $end
+$scope module pair_3_bad $end
+$var wire 1 n48 \ww_event $end
+$var wire 1 n49 \issue $end
+$var wire 1 n50 \reply $end
+$var wire 1 n51 \lane[0] $end
+$var wire 1 n52 \lane[1] $end
+$var wire 1 n53 \full[0] $end
+$var wire 1 n54 \full[1] $end
+$var wire 1 n55 \full[2] $end
+$var wire 1 n56 \full[3] $end
+$var wire 2 n57 \lane $end
+$var wire 4 n58 \full $end
+$var wire 1 n59 \lost $end
+$upscope $end
+$scope module pair_3_clear $end
+$var wire 1 n60 \ww_event $end
+$var wire 1 n61 \issue $end
+$var wire 1 n62 \reply $end
+$var wire 1 n63 \lane[0] $end
+$var wire 1 n64 \lane[1] $end
+$var wire 1 n65 \full[0] $end
+$var wire 1 n66 \full[1] $end
+$var wire 1 n67 \full[2] $end
+$var wire 1 n68 \full[3] $end
+$var wire 2 n69 \lane $end
+$var wire 4 n70 \full $end
+$var wire 1 n71 \lost $end
+$upscope $end
+$scope module pair_4_bad $end
+$var wire 1 n72 \ww_event $end
+$var wire 1 n73 \issue $end
+$var wire 1 n74 \reply $end
+$var wire 1 n75 \lane[0] $end
+$var wire 1 n76 \lane[1] $end
+$var wire 1 n77 \full[0] $end
+$var wire 1 n78 \full[1] $end
+$var wire 1 n79 \full[2] $end
+$var wire 1 n80 \full[3] $end
+$var wire 2 n81 \lane $end
+$var wire 4 n82 \full $end
+$var wire 1 n83 \lost $end
+$upscope $end
+$scope module pair_4_clear $end
+$var wire 1 n84 \ww_event $end
+$var wire 1 n85 \issue $end
+$var wire 1 n86 \reply $end
+$var wire 1 n87 \lane[0] $end
+$var wire 1 n88 \lane[1] $end
+$var wire 1 n89 \full[0] $end
+$var wire 1 n90 \full[1] $end
+$var wire 1 n91 \full[2] $end
+$var wire 1 n92 \full[3] $end
+$var wire 2 n93 \lane $end
+$var wire 4 n94 \full $end
+$var wire 1 n95 \lost $end
+$upscope $end
+$scope module pair_5_bad $end
+$var wire 1 n96 \ww_event $end
+$var wire 1 n97 \issue $end
+$var wire 1 n98 \reply $end
+$var wire 1 n99 \lane[0] $end
+$var wire 1 n100 \lane[1] $end
+$var wire 1 n101 \full[0] $end
+$var wire 1 n102 \full[1] $end
+$var wire 1 n103 \full[2] $end
+$var wire 1 n104 \full[3] $end
+$var wire 2 n105 \lane $end
+$var wire 4 n106 \full $end
+$var wire 1 n107 \lost $end
+$upscope $end
+$scope module pair_5_clear $end
+$var wire 1 n108 \ww_event $end
+$var wire 1 n109 \issue $end
+$var wire 1 n110 \reply $end
+$var wire 1 n111 \lane[0] $end
+$var wire 1 n112 \lane[1] $end
+$var wire 1 n113 \full[0] $end
+$var wire 1 n114 \full[1] $end
+$var wire 1 n115 \full[2] $end
+$var wire 1 n116 \full[3] $end
+$var wire 2 n117 \lane $end
+$var wire 4 n118 \full $end
+$var wire 1 n119 \lost $end
+$upscope $end
+$scope module pair_6_bad $end
+$var wire 1 n120 \ww_event $end
+$var wire 1 n121 \issue $end
+$var wire 1 n122 \reply $end
+$var wire 1 n123 \lane[0] $end
+$var wire 1 n124 \lane[1] $end
+$var wire 1 n125 \full[0] $end
+$var wire 1 n126 \full[1] $end
+$var wire 1 n127 \full[2] $end
+$var wire 1 n128 \full[3] $end
+$var wire 2 n129 \lane $end
+$var wire 4 n130 \full $end
+$var wire 1 n131 \lost $end
+$upscope $end
+$scope module pair_6_clear $end
+$var wire 1 n132 \ww_event $end
+$var wire 1 n133 \issue $end
+$var wire 1 n134 \reply $end
+$var wire 1 n135 \lane[0] $end
+$var wire 1 n136 \lane[1] $end
+$var wire 1 n137 \full[0] $end
+$var wire 1 n138 \full[1] $end
+$var wire 1 n139 \full[2] $end
+$var wire 1 n140 \full[3] $end
+$var wire 2 n141 \lane $end
+$var wire 4 n142 \full $end
+$var wire 1 n143 \lost $end
+$upscope $end
+$scope module sample_bad $end
+$var wire 1 n144 \ww_event $end
+$var wire 1 n145 \issue $end
+$var wire 1 n146 \reply $end
+$var wire 1 n147 \lane[0] $end
+$var wire 1 n148 \lane[1] $end
+$var wire 1 n149 \full[0] $end
+$var wire 1 n150 \full[1] $end
+$var wire 1 n151 \full[2] $end
+$var wire 1 n152 \full[3] $end
+$var wire 2 n153 \lane $end
+$var wire 4 n154 \full $end
+$var wire 1 n155 \lost $end
+$upscope $end
+$scope module sample_clear $end
+$var wire 1 n156 \ww_event $end
+$var wire 1 n157 \issue $end
+$var wire 1 n158 \reply $end
+$var wire 1 n159 \lane[0] $end
+$var wire 1 n160 \lane[1] $end
+$var wire 1 n161 \full[0] $end
+$var wire 1 n162 \full[1] $end
+$var wire 1 n163 \full[2] $end
+$var wire 1 n164 \full[3] $end
+$var wire 2 n165 \lane $end
+$var wire 4 n166 \full $end
+$var wire 1 n167 \lost $end
+$upscope $end
+$upscope $end
+$enddefinitions $end
+#0
+0c
+0t
+0d
+0n0
+1n1
+0n2
+1n3
+1n4
+0n5
+0n6
+0n7
+0n8
+b11 n9
+b0000 n10
+0n11
+0n12
+1n13
+0n14
+1n15
+1n16
+0n17
+0n18
+0n19
+0n20
+b11 n21
+b0000 n22
+0n23
+0n24
+1n25
+0n26
+1n27
+1n28
+0n29
+0n30
+0n31
+0n32
+b11 n33
+b0000 n34
+0n35
+0n36
+1n37
+0n38
+1n39
+0n40
+0n41
+0n42
+0n43
+0n44
+b01 n45
+b0000 n46
+0n47
+0n48
+1n49
+0n50
+0n51
+0n52
+0n53
+0n54
+0n55
+0n56
+b00 n57
+b0000 n58
+0n59
+0n60
+1n61
+0n62
+0n63
+0n64
+0n65
+0n66
+0n67
+0n68
+b00 n69
+b0000 n70
+0n71
+0n72
+1n73
+0n74
+0n75
+1n76
+0n77
+0n78
+0n79
+0n80
+b10 n81
+b0000 n82
+0n83
+0n84
+1n85
+0n86
+0n87
+1n88
+0n89
+0n90
+0n91
+0n92
+b10 n93
+b0000 n94
+0n95
+0n96
+1n97
+0n98
+1n99
+1n100
+0n101
+0n102
+0n103
+0n104
+b11 n105
+b0000 n106
+0n107
+0n108
+1n109
+0n110
+0n111
+1n112
+0n113
+0n114
+0n115
+0n116
+b10 n117
+b0000 n118
+0n119
+0n120
+1n121
+0n122
+1n123
+0n124
+0n125
+0n126
+0n127
+0n128
+b01 n129
+b0000 n130
+0n131
+0n132
+1n133
+0n134
+1n135
+0n136
+0n137
+0n138
+0n139
+0n140
+b01 n141
+b0000 n142
+0n143
+0n144
+1n145
+0n146
+1n147
+0n148
+0n149
+0n150
+0n151
+0n152
+b01 n153
+b0000 n154
+0n155
+0n156
+1n157
+0n158
+1n159
+1n160
+0n161
+0n162
+0n163
+0n164
+b11 n165
+b0000 n166
+0n167
+#5
+1c
+#10
+0c
+1t
+1d
+1n0
+0n1
+1n2
+0n3
+0n4
+1n5
+0n6
+0n7
+1n8
+b00 n9
+b1001 n10
+1n11
+0n12
+0n13
+1n14
+0n15
+0n16
+1n17
+0n18
+0n19
+0n20
+b00 n21
+b0001 n22
+0n23
+1n24
+0n25
+1n26
+0n27
+0n28
+1n29
+0n30
+0n31
+1n32
+b00 n33
+b1001 n34
+1n35
+0n36
+0n37
+1n38
+0n39
+0n40
+1n41
+0n42
+0n43
+1n44
+b00 n45
+b1001 n46
+0n47
+1n48
+0n49
+1n50
+0n51
+0n52
+1n53
+0n54
+1n55
+1n56
+b00 n57
+b1101 n58
+1n59
+0n60
+0n61
+1n62
+0n63
+0n64
+0n65
+0n66
+1n67
+1n68
+b00 n69
+b1100 n70
+0n71
+1n72
+0n73
+1n74
+0n75
+0n76
+1n77
+0n78
+1n79
+1n80
+b00 n81
+b1101 n82
+1n83
+0n84
+0n85
+1n86
+0n87
+0n88
+1n89
+0n90
+0n91
+1n92
+b00 n93
+b1001 n94
+0n95
+1n96
+0n97
+1n98
+0n99
+0n100
+0n101
+1n102
+0n103
+1n104
+b00 n105
+b1010 n106
+1n107
+0n108
+0n109
+1n110
+0n111
+0n112
+0n113
+1n114
+0n115
+1n116
+b00 n117
+b1010 n118
+0n119
+1n120
+0n121
+1n122
+0n123
+0n124
+0n125
+1n126
+0n127
+0n128
+b00 n129
+b0010 n130
+1n131
+0n132
+0n133
+1n134
+0n135
+0n136
+0n137
+0n138
+0n139
+0n140
+b00 n141
+b0000 n142
+0n143
+1n144
+0n145
+1n146
+0n147
+0n148
+0n149
+1n150
+0n151
+0n152
+b00 n153
+b0010 n154
+1n155
+0n156
+0n157
+1n158
+0n159
+0n160
+0n161
+1n162
+0n163
+0n164
+b00 n165
+b0010 n166
+0n167
+#15
+1c
+#20
+0c
+0t
+0d

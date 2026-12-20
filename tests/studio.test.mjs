@@ -24,8 +24,8 @@ test("only the packaged script is authorized offline",()=>{
   assert.equal(payload.key,null);
   assert.equal(html.match(/<script\b/g).length,2);
   assert.ok(!html.includes('src="http'));
-  assert.equal(payload.designs.length,3);
-  assert.equal(payload.designs.flatMap(d=>d.profiles).length,5);
+  assert.equal(payload.designs.length,4);
+  assert.equal(payload.designs.flatMap(d=>d.profiles).length,6);
 });
 test("plot geometry and labels across every demo, lane mode, pair and cycle",()=>{
   for(const {profiles} of payload.designs)for(const {report:r} of profiles) {
@@ -51,7 +51,7 @@ test("plot geometry and labels across every demo, lane mode, pair and cycle",()=
   assert.ok(!plot.render(r,{}).svg.includes("<img"));
 });
 
-async function load(live=false) {
+async function load(live=false,hash='') {
   assert.equal(createHash("sha256").update(readFileSync(library)).digest("hex"),
     "0f4d0c736eac11c98c1d7b7a041a0c36c8d5aa706dfeae64d84747d8b333f3d3");
   const {parseHTML}=await import(pathToFileURL(library));
@@ -71,7 +71,7 @@ async function load(live=false) {
   dialog.close=()=>{dialog.open=false;};
   const saved=[],posts=[];
   const context=vm.createContext({
-    document,window:{scrollTo(){}},Blob,Uint8Array,atob,
+    document,window:{scrollTo(){},location:{hash}},Blob,Uint8Array,atob,
     URL:{createObjectURL(blob){saved.push(blob);return "blob:test";},revokeObjectURL(){}},
     setTimeout(){return 1;},clearTimeout(){},console,
     async fetch(path,options){
@@ -179,4 +179,47 @@ test("capture explains the extra edge using the same VCD and exposes replayable 
   click('#dialog [data-act="capZip"]');
   assert.equal(await saved[0].text(),await saved[1].text());
   assert.equal(Buffer.from(await saved[2].arrayBuffer()).subarray(0,2).toString(),"PK");
+});
+
+test("same-run reads follow the recorded router and keep what-if paths separate",{skip},async()=>{
+  const {el,click,change,document,saved}=await load();
+  change("#projects","3");
+  click('[data-page="capture"]');
+  assert.match(el("#heading").textContent,/missing readings/);
+  assert.equal(el(".readTotals .metric").textContent,"3");
+  assert.equal(document.querySelectorAll(".lane.possible").length,4);
+  assert.match(el(".readNext").textContent,/lane\[0\]/);
+  assert.match(el(".readNext").textContent,/Before the rising edge at VCD time 15000/);
+  click('[data-act="readRecorded"]');
+  assert.equal(document.querySelectorAll(".lane.possible").length,2);
+  click('[data-act="readRecorded"]');
+  assert.equal(document.querySelectorAll(".lane.possible").length,1);
+  assert.match(el(".readNext").textContent,/full\[2\]/);
+  click('[data-act="readRecorded"]');
+  assert.match(el("#readPlan").textContent,/Failure confirmed/);
+  assert.match(el(".readConclusion").textContent,/lost = 1/);
+  click('[data-act="readBack"]');
+  click('[data-act="read0"]');
+  assert.match(el("#readPlan").textContent,/What-if path/);
+  assert.match(el(".readConclusion").textContent,/lost = 0/);
+  click('[data-act="readReset"]');
+  assert.match(el("#readPlan").textContent,/Recorded VCD/);
+  assert.match(el(".readProof pre").textContent,/\.\/ww resolve.*--read 'full\[2\]@1=1'.*--replay policy/);
+  click('[data-act="readSave"]');
+  assert.equal(Buffer.from(await saved[0].arrayBuffer()).subarray(0,2).toString(),"PK");
+  click('[data-page="rtl"]');click('[data-save="attachment"]');
+  assert.match(await saved[1].text(),/module ww_attached/);
+  change("#projects","0");
+  click('[data-page="capture"]');
+  assert.equal(document.querySelector("#readPlan"),null);
+  click('.jumpDelay');assert.match(el("#heading").textContent,/Failure confirmed/);
+});
+
+test("public example permalinks choose a precomputed capture, ignoring unknown names",{skip},async()=>{
+  const router=await load(false,"#router/capture");
+  assert.match(router.el("#readPlan").textContent,/Which bit/);
+  const late=await load(false,"#mailbox/capture/1");
+  assert.match(late.el("#heading").textContent,/Failure confirmed/);
+  const unknown=await load(false,"#external/capture");
+  assert.match(unknown.el("#heading").textContent,/Hidden/);
 });

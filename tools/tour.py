@@ -9,16 +9,18 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from wirewitness.capture import options
+from wirewitness.capture import options, sample
 from wirewitness.cli import EXAMPLES
 from wirewitness.common import Budget, canonical
 from wirewitness.diagnosis import Diagnosis
 from wirewitness.engine import Project, verify_bundle, write_bundle
+from wirewitness.resolution import Resolution
 from wirewitness.spec import load_project
-from wirewitness.viewer import STATIC, capture_case, case, entry, render
+from wirewitness.viewer import STATIC, capture_case, case, entry, reading_case, render
 
 TIMEOUT = 300
-CASES = (("mailbox", (0, 1, 2)), ("stream", (0,)), ("hidden", (1,)))
+CASES = (("mailbox", (0, 1, 2)), ("stream", (0,)), ("hidden", (1,)), ("router", (0,)))
+READS = ["lane[0]@0=1", "lane[1]@0=1", *(f"full[{k}]@1=1" for k in range(4))]
 
 
 def scope_rows(raw):
@@ -60,6 +62,8 @@ def make(folder):
         is_scope = name == "mailbox"
         if is_scope:
             raw = (ROOT / "integration" / "wbscope" / "readback.vcd").read_bytes()
+        elif name == "router":
+            raw = (ROOT / "integration" / "router" / "router.vcd").read_bytes()
         else:
             raw = (folder / (name + str(max(delays))) / "witnesses.vcd").read_bytes()
         for delay in delays:
@@ -74,6 +78,8 @@ def make(folder):
                 if is_scope
                 else options(p.spec, "WireWitness.sample_bad", "WireWitness.clk")
             )
+            if name == "router":
+                settings = options(p.spec, "router_tb", skip=1, reset="router_tb.rst")
             where = folder / "diagnoses" / path.name
             if not where.exists():
                 diagnosis = Diagnosis(p, raw, settings, timeout=TIMEOUT)
@@ -85,6 +91,33 @@ def make(folder):
             if is_scope:
                 profile["capture"]["source"] = "WBScope simulation · 32 words read over Wishbone"
                 profile["capture"]["recording"] = scope_rows(raw)
+            if name == "router":
+                location = folder / "resolution"
+                if not location.exists():
+                    policy = Resolution(p, raw, settings, READS, timeout=TIMEOUT)
+                    policy.certify(TIMEOUT)
+                    policy.save(location)
+                replay = Resolution.replay(p, raw, settings, READS, location, TIMEOUT)
+                profile["capture"]["source"] = "Icarus simulation · four reply lanes"
+                plan = reading_case(replay)
+                # Retrieve an independent answer key *after* planning, including
+                # only the two extra recorded buses. Neither is in the VCD map.
+                extra = options(
+                    p.spec,
+                    "router_tb",
+                    skip=1,
+                    reset="router_tb.rst",
+                    mapping={"full": "router_tb.full", "lane": "router_tb.lane"},
+                )
+                facts = sample(p.fresh().window, raw, extra).facts
+                answers = {(f.signal, f.cycle): int(f.value) for f in facts}
+                plan["recorded"] = [answers[name_, t] for name_, t, _ in replay.menu]
+                if (replay.fixed, replay.worst) != (6, 3) or replay.follow("011")[
+                    "status"
+                ] != "failure":
+                    raise ValueError("Unexpected router result")
+                profile["capture"]["resolution"] = plan
+                print("  Same-run policy", replay.fixed, replay.worst, plan["recorded"], flush=True)
             profiles.append(profile)
         items.append(entry(cfg, profiles, sources, inventory))
     (STATIC / "tour.json").write_bytes(canonical(items))

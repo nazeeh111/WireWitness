@@ -53,12 +53,40 @@ def check(path: Path, notices=None):
         )
         if result["cost"] != 2 or result["proof"] != "rattle" or not result["eda"]["monitor_replay"]:
             raise SystemExit("Unexpected installed smoke test result")
+        capture = [
+            "src/wirewitness/examples/router.json",
+            "integration/router/router.vcd",
+            "--scope",
+            "router_tb",
+            "--skip",
+            "1",
+            "--reset-net",
+            "router_tb.rst",
+            "--timeout",
+            "300",
+            "--json",
+        ]
+        if json.loads(run("diagnose", *capture))["status"] != "ambiguous":
+            raise SystemExit("Unexpected packaged capture result")
+        menu = ["lane[0]@0=1", "lane[1]@0=1", *(f"full[{i}]@1=1" for i in range(4))]
+        args = [word for key in menu for word in ("--read", key)]
+        reads = json.loads(
+            run(
+                "resolve",
+                *capture,
+                *args,
+                "--replay",
+                "docs/evidence/router/bundle",
+                "--answers",
+                "011",
+            )
+        )
+        if (reads["fixed_cost"], reads["worst_cost"], reads["status"]) != (6, 3, "failure"):
+            raise SystemExit("Unexpected packaged policy replay")
         run("studio", "--offline", "tour.html")
         if (root / "tour.html").read_bytes() != (root / "docs/demo.html").read_bytes():
             raise SystemExit("The packaged demo differs from its sources")
-        print(
-            "Verified archive bytes, native checker, real mailbox build, independent replay and offline studio"
-        )
+        print("Verified archive bytes, checker, mailbox, capture, reading policy and offline studio")
 
 
 if __name__ == "__main__":

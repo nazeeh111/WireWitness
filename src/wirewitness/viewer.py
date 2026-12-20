@@ -40,6 +40,7 @@ def case(files):
     return {
         "report": json.loads(files["report.json"]),
         "monitor": files.get("monitor.sv", b"").decode(),
+        "attachment": files.get("attached.sv", b"").decode(),
         "vcd": files["witnesses.vcd"].decode(),
         "plan": json.loads(files["experiment.json"])["detector"],
         "bundle": encoded(archive(files)),
@@ -60,6 +61,11 @@ def capture_case(diagnosis, data):
     }
 
 
+def reading_case(resolution):
+    """Offer the same-run strategy independently of the original diagnosis."""
+    return {"report": resolution.report(), "bundle": encoded(archive(resolution.files()))}
+
+
 def entry(cfg, profiles, sources=None, inventory=None):
     return {"config": cfg, "sources": sources, "profiles": profiles, "nets": inventory or []}
 
@@ -67,7 +73,7 @@ def entry(cfg, profiles, sources=None, inventory=None):
 def render(items, *, key=None, native=False):
     js = "\n".join(
         (STATIC / f).read_text(encoding="utf-8")
-        for f in ("wave.js", "editor.js", "capture.js", "app.js")
+        for f in ("wave.js", "editor.js", "readings.js", "capture.js", "app.js")
     )
     css = (STATIC / "app.css").read_text(encoding="utf-8")
     for font in ("public-sans", "plex-mono"):

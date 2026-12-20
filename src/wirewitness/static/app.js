@@ -63,6 +63,7 @@ function exportsPanel() {
     ["image","Timing diagram","SVG · Current pair, cursor and display mode"],
     ["json","Analysis report","JSON · Signals, costs, pairs and checks"]
   ];
+  if(active().attachment)files.splice(1,0,["attachment","Source wrapper","Connect the original RTL without flattening"]);
   if(active().monitor)files.splice(1,0,["monitor","Standalone monitor","SystemVerilog · Compiled probe plan"]);
   if(item().sources)files.push(["project","Portable project","Active project and RTL sources · .wwproj"]);
   modal("Export "+r.top,`<p>${r.status==="over_budget"?"The compiled repair exceeds the budget. ":""}${checked(r)?"The native checker accepted this result.":"This result has no checked proof."} Exports use the compiled plan. The bundle can contain internal signals and logic.</p>
@@ -76,6 +77,7 @@ function download(key) {
   const data=active(), r=report(), basename=r.top+"-d"+r.delay;
   if(key==="bundle")save(basename+".zip",Uint8Array.from(atob(data.bundle),c=>c.charCodeAt(0)),"application/zip");
   if(key==="waves")save(basename+".vcd",data.vcd);
+  if(key==="attachment"&&data.attachment)save("attached.sv",data.attachment);
   if(key==="monitor"&&data.monitor)save("monitor.sv",data.monitor);
   if(key==="image")save(basename+".svg",WWPlot.render(r,{cycle,index:pair,width:1080,filter,split}).svg,"image/svg+xml");
   if(key==="json")save("report.json",JSON.stringify(r,null,2),"application/json");
@@ -102,6 +104,13 @@ function explain(r) {
   if(r.status==="over_budget")return `The cheapest repair costs ${num(r.cost)} units. The current budget is ${num(r.budget)}.`;
   return `The probes match across ${plural(n,"sample")}, but only run A fails at cycle ${r.history}.`;
 }
+function delayAction() {
+  const profiles=item().profiles;
+  if(profiles.length<2)return "";
+  const next=profile===0?1:0;
+  const label=profile===0?"Wait "+plural(profiles[next].report.delay,"clock"):"Compare same cycle";
+  return `<button class="outlined jumpDelay" data-profile="${next}">${icon("clock")}${label}</button>`;
+}
 function heading(title,subtitle,actions="") {
   $("#heading").innerHTML=`<div><h1>${esc(title)}</h1><p>${esc(subtitle)}</p></div>${actions?'<div class="links">'+actions+"</div>":""}`;
 }
@@ -122,7 +131,7 @@ function render() {
   if(page==="rtl")return hardware(r);
   if(page==="plan")return placement(r);
   heading(statusTitle[r.status],explain(r),
-    `<button class="flat" data-page="capture">${icon("capture")}Analyze VCD</button><button class="flat" data-page="proof">${icon("proof")}${checked(r)?"Inspect proof":"Inspect checks"}${icon("right")}</button>`);
+    delayAction()+`<button class="flat" data-page="capture">${icon("capture")}${active().capture?.resolution?"Try adaptive reads":"Analyze VCD"}${icon("right")}</button>`);
   $("#screen").innerHTML=`<div class="grid">
     <div class="stack">${timingPanel(r)}${facts(r)}</div>
     <div class="stack" id="side">${plan(r)}${delays(r)}</div></div>`;
@@ -191,6 +200,7 @@ function facts(r) {
     <p class="faint footnote">${scope(r)}${r.assume.length?" Assumptions are listed under Evidence.":""}</p></article>`;
 }
 function scope(r) {
+  if(r.start==="reachable")return "Sliding windows after reset · "+num(r.reachability.reachable_states)+" reachable states.";
   return r.start==="reset"?"First complete window following one reset edge.":"Sliding window. Initial register values are unconstrained.";
 }
 function plan(r) {
@@ -255,7 +265,9 @@ function hardware(r) {
   $("#screen").innerHTML=`<div class="grid"><article class="panel">
    <div class="panel-h"><h2>monitor.sv</h2><button data-save="monitor" class="outlined">${icon("export")}Save RTL</button></div>
    <pre class="source" tabindex="0">${esc(active().monitor)}</pre>
-   <p class="body small muted">For a complete integration, export the bundle and compile monitor.sv and instrumented.sv with ww_instrumented as the top.</p></article>
+   <div class="body block"><p class="small muted">${active().attachment?"Compile your original RTL with monitor.sv and attached.sv. Use ww_attached as the top to preserve the source hierarchy.":"Internal taps require a flattened integration. Compile monitor.sv and instrumented.sv with ww_instrumented as the top."}</p>
+   ${active().attachment?'<div><button class="outlined" data-save="attachment">'+icon("export")+'Save source wrapper</button></div>':""}
+   </div></article>
    <div class="stack"><article class="panel body block"><h2>Probe connections</h2>
    ${pins.length?pairs(pins.map(p=>["probe["+p.index+"]",p.net])):"No data inputs. Tie probe[0] low."}
    <p class="muted">Sample alarm before the rising edge. Read sticky after it. ${scope(r)}</p></article>
@@ -265,7 +277,7 @@ function hardware(r) {
 }
 function evidence(r) {
   const tests=r.proof_questions;
-  heading("Evidence",checked(r)?"The Rattle checker accepted "+plural(tests.length,"obligation")+". Each row asks whether a counterexample can exist.":"The native checker did not run. These are pending obligations.");
+  heading("Evidence",checked(r)?"The Rattle checker accepted "+plural(tests.length,"obligation")+". The questions and replay transcript are in the bundle.":"The native checker did not run. These are pending obligations.");
   $("#screen").innerHTML=`<div class="grid"><div class="stack">
    <article class="panel"><div class="panel-h"><h2>Proof obligations</h2><button class="outlined" data-save="bundle">${icon("export")}Bundle</button></div>
    <div class="matrix proofTable"><table><thead><tr><th>Question</th><th>Gates</th><th>Free bits</th><th>Leaves</th></tr></thead><tbody>
@@ -278,6 +290,7 @@ function evidence(r) {
    <div class="stack"><article class="panel body block"><h2>Independent checks</h2>
    ${pairs([["Rattle",checked(r)?"Accepted":"Skipped"],["Yosys SAT",r.eda.yosys_sat_checks?plural(r.eda.yosys_sat_checks,"check"):"—"],
    ["Source simulation",r.eda.source_replay?"Passed":"—"],["Monitor simulation",r.eda.monitor_replay?"Passed":"—"],
+   ["All probe words",r.eda.observer_equivalence?"Passed":"—"],["DUT transitions",r.eda.dut_preservation?"Passed":"—"],["Source wrapper",r.eda.attachment?"Passed":"—"],
    ["Wrapper build",r.eda.integration_elaborated?"Passed":"—"],["Wrapper simulation",r.eda.integration_replay?"Passed":"—"]])}<p class="small muted">A dash marks a check that was skipped or did not apply.</p></article>
    <article class="panel body block"><h2>Design identity</h2>${pairs([["Top",r.top],["State bits",num(r.rtl.state_bits)],["Logic gates",num(r.rtl.gates)],["Compiler",r.version]])}
    <span class="muted small">Netlist SHA-256</span><code class="digest">${esc(r.binding.netlist)}</code></article></div></div>`;
@@ -326,7 +339,10 @@ function start() {
     if(d.page)view(d.page);
     else if(d.act)action(d.act);
     else if(d.save)download(d.save);
-    else if(d.profile!=null)initProject(selected,Number(d.profile));
+    else if(d.profile!=null){
+      initProject(selected,Number(d.profile));window.scrollTo(0,0);
+      $("#main").focus({preventScroll:true});
+    }
     else if(d.pair!=null){pair=Number(d.pair);view("trace");}
   });
   document.addEventListener("change",e=>{
@@ -350,6 +366,16 @@ function start() {
     else if(page==="trace"&&e.key==="]")action("next");
     else if(page==="trace"&&e.key==="[")action("prev");
   });
-  initProject(0);
+  // A public permalink selects only examples already embedded in this page.
+  function fromLink(){
+    const [,design,section,delay]=/^#([A-Za-z_][A-Za-z0-9_$]*)\/(trace|capture|proof|plan|rtl|project)(?:\/(\d+))?$/.exec(window.location?.hash||"")||[];
+    const i=app.designs.findIndex(x=>x.config.top===design);
+    if(i<0)return false;
+    const j=delay==null?0:app.designs[i].profiles.findIndex(c=>c.report.delay===Number(delay));
+    if(j<0)return false;
+    page=section;initProject(i,j);return true;
+  }
+  if(!fromLink())initProject(0);
+  window.addEventListener?.("hashchange",fromLink);
 }
 start();

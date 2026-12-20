@@ -63,7 +63,13 @@ jobs:
         run: echo "$GITHUB_WORKSPACE/build/community" >> "$GITHUB_PATH"
       - run: make check-logic
       - run: make quote
+      - run: make adaptive-proof
+      - run: python3 tools/check_evidence.py --compare build
       - run: make test-all
+      - run: make test-live
+      - run: make check-tour
+      - name: Replay the round-robin arbiter across its full reachable transition table
+        run: make arbiter
       - name: Prove the UART trigger and exercise Wishbone readback
         run: |
           python3 benchmarks/run.py --repeat 1 --route uart_rx

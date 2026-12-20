@@ -12,6 +12,8 @@ A WireWitness result is relative to a specific project, a two-state interpretati
 | `hidden` | One legal failing execution and one legal clear execution agree on every available observation, including every offered action. |
 | `constant` | At least one legal execution exists. All legal executions give the same answer. Check the assumptions, reachability model and target time. |
 | `diagnose` | The declared probe readings permit exactly the reported set of outcomes. A supplied decisive subset is irredundant under deletion. |
+| `resolve` | A fixed set and a branching policy each decide the event at their minimum respective costs. Costs are measured over the supplied same-run reading menu. [Read the exact proof split](readings.md). |
+| `variants` | Replays each minimum-price plan. A complete listing adds a separate exclusion for any other optimum. A capped list can be partial. [See the comparison contract](variants.md). |
 | `guard` | Two predicates describe exactly the observations compatible with failure and with clear behavior. The claim is for one fixed selection. |
 
 All universal claims above require the translation and runtime assumptions below. `--explore` withholds the checked designation. An error, interrupted job or exhausted proof budget gives no new certified conclusion.
@@ -25,15 +27,16 @@ Let `X` be the legal runs and `E(x)` the event at sample `H`. For a choice of pr
 - `necessary` and `impossible` give the obstruction. A pair with equal observations and different event values rules out **every** such detector.
 - Both `factor` and `sufficient` assume uniformity, meaning all legal runs with the same observations agree on the event. The first uses representatives. The second constructs a table from a complete finite enumeration and a sound equality decision on words. The compiler can synthesize other circuits without enumerating the domain.
 - `must-hit` and `lower-bound` transfer a family of real collisions to a necessary covering problem. The latter is conditional on excluding cheaper covers.
+- `reachable-iff` derives equality with all legal prefix endpoints from universal closure and well-founded predecessor evidence. `transfer-exact` and `transfer-collision` explain why the two directions have different roles. [The scheduler instance](reachability.md) connects the proofs to a concrete NAND transition.
 - `tight`, `ambiguity` and `certain` connect constructive images of observations to the capabilities of any detector using those observations.
 
-Assumptions apply at every sample from 0 through H + D, including delay samples. They do not constrain the preceding reset edge. Reset stays inactive during the window. For designs with asynchronous reset, this condition applies continuously between the sampled edges as well. A measured reset line is checked when supplied to `diagnose`. An omitted reset line is a user assumption.
+Assumptions apply at every sample from 0 through H + D, including delay samples. They do not constrain the preceding reset edge. Reset stays inactive during the window. For designs with asynchronous reset, this condition applies continuously between the sampled edges as well. A measured reset line is checked when supplied to `diagnose`. An omitted reset line is a user assumption. With `reachable` entry, the constraints also apply on every ordinary edge before the window. The observed evidence can begin after any finite such prefix.
 
 These theorems abstract over a type of runs. The host supplies its finite interpretation. A proof over all arbitrary-entry windows applies at each full window satisfying the assumptions. An arbitrary-entry counterexample can start in an unreachable state. A reset experiment addresses only the first full window after the specified reset edge. It does not establish that later windows are safe.
 
 ## Native checking
 
-[The executable](../kernel/src/main.rt) has two proof procedures. Their mathematical definitions and inductive proofs live in [Lib.antt](../kernel/specs/Lib.antt). The Rattle compiler checks the procedure contracts using the supplied [invariants](../kernel/proofs/Invariants.antt) and [proof rules](../kernel/proofs/Lib.antt), then checks the linked program in its `verdict` step.
+[The executable](../kernel/src/main.rt) checks Boolean trees, payment ledgers and claims about a concrete observation network. Their mathematical definitions and inductive proofs live in [Lib.antt](../kernel/specs/Lib.antt). The Rattle compiler checks the procedure contracts using the supplied [invariants](../kernel/proofs/Invariants.antt) and [proof rules](../kernel/proofs/Lib.antt), then checks the linked program in its `verdict` step.
 
 ### Boolean claims
 
@@ -44,6 +47,10 @@ A leaf closes if the root cannot be 1. A split supplies the two subtrees obtaine
 ### Weighted minimum
 
 Each row holds the residual price of every action and its bit in one witnessed difference set. A charge of `d` subtracts `d` from every action marked in that row. `charge` checks affordability and each next price. `funded` also requires the remaining claim to be exhausted exactly. `minimum` has a universally quantified postcondition over selections. Every selection hitting all charged rows costs at least the claim, even if it pays for more than one separator in a row. The inductive proof `dual-sound` uses natural numbers. The executable checks machine-word subtraction before performing it.
+
+A numeric ledger alone assumes that every effective selection must hit its rows. The [model-bound format](frame.md) passes **one NAND graph**, the legal and event wires, free and purchasable groups, trial input vectors and payments to the native checker. It evaluates both sides of each trial on this graph. It requires pinned constants, legality, opposite events, agreement on free observations and agreement on every unmarked group. `collision-hit` then proves that every exact deterministic classifier must hit the marks. `bound-sound` connects this fact to `dual-sound`. The Rattle function `bound` establishes the combined claim for the supplied network. A separate `hidden` question and `hidden-sound` rule out any exact classifier of the complete observation word. These lower and impossibility claims do not depend on a particular detector family.
+
+The [independent two-bit reference](../tests/test_model_bound.py) enumerates 1,440 truth-table, menu and price cases. Of these, 324 need no purchase, 288 are impossible with every offered group and 820 have a tight integral payment bound. In the remaining eight, even optimal integral packing leaves a gap. A weak lower bound must never be promoted to a minimum.
 
 The integer charges are sufficient evidence, and some optima have no such integer certificate. In that case, the translator builds a Boolean problem for the conjunction of a cover and a strictly lower price. A closed tree excludes that conjunction. The host is responsible for the weighted threshold encoding on this path.
 
@@ -58,6 +65,9 @@ The [replayer](../src/wirewitness/engine.py) takes the original trusted project 
 5. [Guards](../src/wirewitness/images.py) check both directions for each outcome. The forward check rules out a missed real execution. The inverse check evaluates a proposed hidden-input function for every accepted word and requires a legal execution of the right class reproducing that word.
 6. [Capture analysis](../src/wirewitness/diagnosis.py) checks a witness for every reported possible class. For an exclusion, a universal problem rules out the other class under a subset of readings. One additional execution per retained reading establishes that the remaining subset alone cannot force the conclusion. A contradictory capture excludes all legal executions under its reason. The base model must be feasible.
 
+7. [Reachable windows](../src/wirewitness/reach.py) have reset-image, origin and closure obligations. The general theorem is separate from the host binding between those premises, the transition model and the bit-vector decision diagram.
+8. [Read policies](../src/wirewitness/resolution.py) have their own circuit miter, concrete witness rows, a host-checked adversary graph and [optional direct AnTT proof](readings.md). The ordinary runtime does not invoke AnTT separately on that graph.
+
 The runtime proof does not depend on the SAT solver finding a particular answer. Native replay skips placement, Z3 and projection synthesis. Yosys is still required to reconstruct the model and generated integration.
 
 ## Concrete AnTT replay
@@ -68,7 +78,7 @@ The [one-cycle mailbox example](evidence/mailbox/report.json) binds the bundled 
 ./ww build src/wirewitness/examples/mailbox.json --history 0 -o build/mailbox
 ./ww verify src/wirewitness/examples/mailbox.json build/mailbox --history 0
 python3 tools/quote.py docs/evidence/mailbox/closed.ww 0 1 2 3 4 5 --out build/quoted
-python3 tools/check_quote.py build/quoted
+python3 tools/check_quote.py build/quoted --transcript docs/evidence/mailbox/closed.ww
 ```
 
 The last two commands require the pinned upstream checkout and the two AnTT tools. [quote.py](../tools/quote.py) imports no compiler modules. It writes the mathematical checker definitions plus concrete gates, rails, tree terms and charges to `build/quoted/src/Lib.antt`. Read the theorem statements alongside [the frame](evidence/mailbox/closed.ww). The two sample proofs, two pair proofs, price claim and detector miter can be checked without executing WireWitness. Large questions can exceed reduction or elaboration limits. Quotation has explicit size caps and accepts selected zero-based question numbers.
@@ -91,6 +101,6 @@ The host regenerates the HDL and test files before comparing their bytes. Where 
 
 ## Validation environment
 
-The recorded development run used an Apple Silicon host with an x86-64 Linux compatibility layer. The Rattle compiler, AnTT tools, upstream revision and dependency provenance matter. [The direct build record](evidence/rattle.json) includes the source digests and the theorem and verdict outputs. A fresh run of [the driver](../tools/build_kernel.py) with the pinned community kit reproduced the executable byte for byte on this host. Rattle reported that the guest address space could not fit the O3 library tables, so it used an unoptimized library. Other hosts can legitimately produce different binaries.
+The recorded development run used an Apple Silicon host with an x86-64 Linux compatibility layer. The Rattle compiler, AnTT tools, upstream revision and dependency provenance matter. [The direct build record](evidence/rattle.json) includes the source digests and the theorem and verdict outputs. [The direct build driver](../tools/build_kernel.py) uses the pinned community kit for its theorem and verdict steps. Rattle reported that the guest address space could not fit the O3 library tables, so it used an unoptimized library. Other hosts can legitimately produce different binaries.
 
-The build used cached upstream logic and standard-library theorems. An independent elaboration of the base logic produced 1,554 module files byte-identical to the supplied cache. The host denied a directory rename while packaging the result, including on retry. The executable was therefore built against the declared dependency cache. Full compiler bootstrap and independent backend rechecking remain outside the recorded result.
+The build used cached upstream logic and standard-library theorems. Content checks on inputs and matching file digests establish identity for the files compared. They cannot replace the independent derivation of those upstream theorems. Full compiler bootstrap and independent backend rechecking remain outside the recorded result.

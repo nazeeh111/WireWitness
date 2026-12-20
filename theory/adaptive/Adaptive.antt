@@ -1,0 +1,260 @@
+
+-- Decision trees for one fixed execution. A read at a node follows the
+-- high child on true and the low child on false. Queries may repeat.
+
+pub data Policy (Q : Type 0) : Type 0 where
+    report : Bool → Policy Q
+    ask : Q → Policy Q → Policy Q → Policy Q
+
+mod _ {A : Type 0} where
+    abbrev pub Among : A → List A → Type 0
+    Among x [] = ⊥
+    Among x (y ∷ ys) = (x ≡ y) ⊎ Among x ys
+
+    abbrev pub Each : (A → Type 0) → List A → Type 0
+    Each P [] = Unit {0}
+    Each P (x ∷ xs) = P x × Each P xs
+
+    pub each : (P : A → Type 0) (xs : List A) →
+        Each P xs → (x : A) → Among x xs → P x
+    each P [] proof x h = absurd h
+    each P (y ∷ ys) proof x (inl same) = subst P (sym same) proof.0
+    each P (y ∷ ys) proof x (inr rest) = each P ys proof.1 x rest
+
+mod _ {X Q : Type 0} (event : X → Bool) (bit : Q → X → Bool) (fee : Q → ℕ) where
+    abbrev pub predict : Policy Q → X → Bool
+    predict (report b) x = b
+    predict (ask q h l) x = cond (bit q x) (predict h x) (predict l x)
+
+    abbrev pub spend : Policy Q → X → ℕ
+    spend (report b) x = 0
+    spend (ask q h l) x = fee q + cond (bit q x) (spend h x) (spend l x)
+
+    abbrev pub Correct : List X → Policy Q → Type 0
+    Correct xs t = (x : X) → Among x xs → predict t x ≡ event x
+
+    abbrev pub Costly : List X → ℕ → Policy Q → Type 0
+    Costly xs c t = (x : X) × Among x xs × (c ≤ spend t x)
+
+    abbrev pub Lower : List X → ℕ → Type 0
+    Lower xs c = (t : Policy Q) → Correct xs t → Costly xs c t
+
+    abbrev pub Opposed : List X → Type 0
+    Opposed xs = (x : X) × (y : X) × Among x xs × Among y xs ×
+        (event x ≡ true) × (event y ≡ false)
+
+    -- Either the query spends the whole budget, it has a constant answer
+    -- on these rows, or a child supplies a lower bound on one answer.
+    -- Only a subset of the corresponding rows is needed in that child.
+    abbrev pub Reply : List X → ℕ → ℕ → (X → Bool) → Type 0
+    Reply xs c p f = (c ≤ p) ⊎ ((b : Bool) ×
+        (Each (λ x. f x ≡ b) xs ⊎
+         ((ys : List X) × (d : ℕ) × (c ≤ p + d) ×
+          Each (λ x. Among x xs × (f x ≡ b)) ys × Lower ys d)))
+
+    next-prediction : (q : Q) (h l : Policy Q) (x : X) (b : Bool) →
+        bit q x ≡ b → predict (ask q h l) x ≡ predict (cond b h l) x
+    next-prediction q h l x true eq = rw eq refl
+    next-prediction q h l x false eq = rw eq refl
+
+    next-spend : (q : Q) (h l : Policy Q) (x : X) (b : Bool) →
+        bit q x ≡ b → spend (ask q h l) x ≡ fee q + spend (cond b h l) x
+    next-spend q h l x true eq = rw eq refl
+    next-spend q h l x false eq = rw eq refl
+
+    offload : (xs : List X) (c : ℕ) (q : Q) (h l : Policy Q) →
+        Correct xs (ask q h l) → (b : Bool) (ys : List X) (d : ℕ) → c ≤ fee q + d →
+        ((x : X) → Among x ys → Among x xs × (bit q x ≡ b)) →
+        (Correct ys (cond b h l) → Costly ys d (cond b h l)) → Costly xs c (ask q h l)
+    offload xs c q h l exact b ys d funds lift child =
+        let w = child (λ x i. sym (next-prediction q h l x b (lift x i).1) ∙ exact x (lift x i).0) in
+        let answer = lift w.0 w.1 in
+        (w.0, answer.0, omega only (funds, w.2, next-spend q h l w.0 b answer.1))
+
+    select : (h l : Policy Q) (P : Policy Q → Type 0) → P h → P l →
+        (b : Bool) → P (cond b h l)
+    select h l P high low true = high
+    select h l P high low false = low
+
+    follow : (xs : List X) (c : ℕ) (q : Q) (h l : Policy Q) →
+        Correct xs (ask q h l) → Opposed xs → Reply xs c (fee q) (bit q) →
+        (Correct xs h → Costly xs c h) → (Correct xs l → Costly xs c l) →
+        Costly xs c (ask q h l)
+    follow xs c q h l exact pair (inl full) high low =
+        (pair.0, pair.2, omega only full)
+    follow xs c q h l exact pair (inr response) high low =
+        let b = response.0 in
+        elim response.1 [
+          | inl flat ↦ offload xs c q h l exact b xs c omega
+                (λ x i. (i, each (λ y. bit q y ≡ b) xs flat x i))
+                (select h l (λ t. Correct xs t → Costly xs c t) high low b)
+          | inr branch ↦ offload xs c q h l exact b branch.0 branch.1 branch.2
+                (each (λ x. Among x xs × (bit q x ≡ b)) branch.0 branch.3)
+                (branch.4 (cond b h l))
+        ]
+
+    -- Induction on the candidate policy handles repeats, constant queries,
+    -- and arbitrary depth. The result identifies one expensive execution.
+    pub adversary : (xs : List X) (c : ℕ) → Opposed xs →
+        ((q : Q) → Reply xs c (fee q) (bit q)) → Lower xs c
+    adversary xs c pair replies (report b) exact =
+        absurd (true≢false (sym pair.4 ∙ sym (exact pair.0 pair.2) ∙ exact pair.1 pair.3 ∙ pair.5))
+    adversary xs c pair replies (ask q h l) exact =
+        follow xs c q h l exact pair (replies q)
+            (adversary xs c pair replies h) (adversary xs c pair replies l)
+
+-- Instantiate the adversary with rows of actual sampled NAND runs.
+-- A menu consists of (wire, price) pairs. Numbering it makes every
+-- admissible question a (column, price) pair with a membership proof.
+-- A policy sees only the bit at a chosen column, never the event column.
+abbrev pub Menu : Type 0
+Menu = List (ℕ × ℕ)
+
+abbrev pub columns : ℕ → Menu → Menu
+columns i [] = []
+columns i (a ∷ rest) = (i, a.1) ∷ columns (suc i) rest
+
+abbrev pub wires : Menu → List ℕ
+wires [] = []
+wires (a ∷ rest) = a.0 ∷ wires rest
+
+abbrev pub Sample : Type 0
+Sample = Bool × List Bool
+
+abbrev pub label : Sample → Bool
+label x = x.0
+
+abbrev pub column : ℕ × ℕ → Sample → Bool
+column a x = get_or x.1 a.0 false
+
+mod _ (qs : Menu) where
+    abbrev pub Query : Type 0
+    Query = (a : ℕ × ℕ) × Among a (columns 0 qs)
+
+    abbrev pub query-bit : Query → Sample → Bool
+    query-bit q = column q.0
+
+    abbrev pub query-cost : Query → ℕ
+    query-cost q = q.0.1
+
+    abbrev pub SampleBound : List Sample → ℕ → Type 0
+    SampleBound = Lower label query-bit query-cost
+
+    abbrev pub Responses : List Sample → ℕ → Type 0
+    Responses xs c = Each (λ a. Reply label query-bit query-cost xs c a.1 (column a)) (columns 0 qs)
+
+    pub sample-bound : (xs : List Sample) (c : ℕ) →
+        Opposed label query-bit query-cost xs → Responses xs c → SampleBound xs c
+    sample-bound xs c pair replies =
+        adversary label query-bit query-cost xs c pair
+            (λ q. each (λ a. Reply label query-bit query-cost xs c a.1 (column a))
+                (columns 0 qs) replies q.0 q.1)
+
+mod _ (n : ℕ) (gs : List Gate) (legal event : ℕ) (qs : Menu) where
+    abbrev pub snapshot : List Bool → Sample
+    snapshot bs = (value gs bs event, reads (run gs bs) (wires qs))
+
+    abbrev pub Realized : Sample → Type 0
+    Realized x = (bs : List Bool) × Inputs n bs ×
+        (value gs bs legal ≡ true) × (snapshot bs ≡ x)
+
+    abbrev pub AdaptiveExact : Policy (Query qs) → Type 0
+    AdaptiveExact t = (bs : List Bool) → Inputs n bs → value gs bs legal ≡ true →
+        predict label (query-bit qs) (query-cost qs) t (snapshot bs) ≡ value gs bs event
+
+    abbrev pub AdaptiveLimit : Policy (Query qs) → ℕ → Type 0
+    AdaptiveLimit t k = (bs : List Bool) → Inputs n bs → value gs bs legal ≡ true →
+        spend label (query-bit qs) (query-cost qs) t (snapshot bs) ≤ k
+
+    abbrev pub AdaptiveWitness : Policy (Query qs) → ℕ → Type 0
+    AdaptiveWitness t c = (bs : List Bool) × Inputs n bs ×
+        (value gs bs legal ≡ true) × (c ≤ spend label (query-bit qs) (query-cost qs) t (snapshot bs))
+
+    -- Substitution across the snapshot equality preserves the entire
+    -- adaptive path on one and the same input. Completeness of the
+    -- sampled rows is not a premise of this theorem.
+    pub adaptive-sound : (xs : List Sample) (c : ℕ) → Each Realized xs →
+        SampleBound qs xs c → (t : Policy (Query qs)) → AdaptiveExact t → AdaptiveWitness t c
+    adaptive-sound xs c valid bound t exact =
+        let witness = bound t
+              (λ x i. let row = each Realized xs valid x i in
+                  subst (λ y. predict label (query-bit qs) (query-cost qs) t y ≡ label y)
+                      row.3 (exact row.0 row.1 row.2)) in
+        let row = each Realized xs valid witness.0 witness.1 in
+        (row.0, row.1, row.2,
+          subst (λ y. c ≤ spend label (query-bit qs) (query-cost qs) t y)
+              (sym row.3) witness.2)
+
+    pub witness-limit : (t : Policy (Query qs)) (c k : ℕ) →
+        AdaptiveWitness t c → AdaptiveLimit t k → c ≤ k
+    witness-limit t c k w limit = omega only (w.3, limit w.0 w.1 w.2)
+
+-- Cost upper bound for a supplied policy. This stronger structural check
+-- bounds even syntactic paths that are infeasible on the NAND model.
+pick-limit : (b : Bool) (x y k : ℕ) → x ≤ k → y ≤ k → cond b x y ≤ k
+pick-limit true x y k left right = left
+pick-limit false x y k left right = right
+
+mod _ (qs : Menu) where
+    abbrev pub Fits : Policy (Query qs) → ℕ → Type 0
+    Fits (report b) c = Unit {0}
+    Fits (ask q h l) c = (query-cost qs q ≤ c) ×
+        Fits h (c - query-cost qs q) × Fits l (c - query-cost qs q)
+
+    pub fits-sound : (t : Policy (Query qs)) (c : ℕ) → Fits t c → (x : Sample) →
+        spend label (query-bit qs) (query-cost qs) t x ≤ c
+    fits-sound (report b) c proof x = omega
+    fits-sound (ask q h l) c proof x =
+        let cap = pick-limit (query-bit qs q x)
+              (spend label (query-bit qs) (query-cost qs) h x)
+              (spend label (query-bit qs) (query-cost qs) l x)
+              (c - query-cost qs q)
+              (fits-sound h (c - query-cost qs q) proof.1 x)
+              (fits-sound l (c - query-cost qs q) proof.2 x) in
+        omega only (proof.0, cap)
+
+-- Exhaustive direct reduction for small cones. The generated proof has
+-- one leaf per input vector with the two fixed pins removed. A missing
+-- input is a type error, including for vectors failing the legal guard.
+abbrev pub AllSuffixes : ℕ → (List Bool → Type 0) → Type 0
+AllSuffixes zero P = P []
+AllSuffixes (suc m) P =
+    AllSuffixes m (λ xs. P (false ∷ xs)) × AllSuffixes m (λ xs. P (true ∷ xs))
+
+all-suffixes : (m : ℕ) (P : List Bool → Type 0) → AllSuffixes m P →
+    (bs : List Bool) → length bs ≡ m → P bs
+all-suffixes zero P proof [] eq = proof
+all-suffixes zero P proof (b ∷ bs) eq = absurd omega
+all-suffixes (suc m) P proof [] eq = absurd omega
+all-suffixes (suc m) P proof (false ∷ bs) eq =
+    all-suffixes m (λ xs. P (false ∷ xs)) proof.0 bs omega
+all-suffixes (suc m) P proof (true ∷ bs) eq =
+    all-suffixes m (λ xs. P (true ∷ xs)) proof.1 bs omega
+
+with-pins : (m : ℕ) (P : List Bool → Type 0) →
+    AllSuffixes m (λ xs. P (false ∷ true ∷ xs)) →
+    (bs : List Bool) → Inputs (suc (suc m)) bs → P bs
+with-pins m P proof [] ok = absurd (true≢false (sym ok.2))
+with-pins m P proof (b ∷ []) ok = absurd (true≢false (sym ok.2))
+with-pins m P proof (true ∷ b ∷ bs) ok = absurd (true≢false ok.1)
+with-pins m P proof (false ∷ false ∷ bs) ok = absurd (true≢false (sym ok.2))
+with-pins m P proof (false ∷ true ∷ bs) ok =
+    all-suffixes m (λ xs. P (false ∷ true ∷ xs)) proof bs (omega only ok.0)
+
+mod _ (m : ℕ) (gs : List Gate) (legal event : ℕ) (qs : Menu) (t : Policy (Query qs)) where
+    abbrev pub Guarded : List Bool → Type 0
+    Guarded bs = cond (value gs bs legal)
+        (predict label (query-bit qs) (query-cost qs) t
+            (snapshot (suc (suc m)) gs legal event qs bs))
+        (value gs bs event) ≡ value gs bs event
+
+    pub guarded-exact : AllSuffixes m (λ xs. Guarded (false ∷ true ∷ xs)) →
+        AdaptiveExact (suc (suc m)) gs legal event qs t
+    guarded-exact proof bs ok valid =
+        let check = with-pins m Guarded proof bs ok in
+        rw valid at check
+
+    pub guarded-limit : (c : ℕ) → Fits qs t c →
+        AdaptiveLimit (suc (suc m)) gs legal event qs t c
+    guarded-limit c proof bs ok valid =
+        fits-sound qs t c proof (snapshot (suc (suc m)) gs legal event qs bs)

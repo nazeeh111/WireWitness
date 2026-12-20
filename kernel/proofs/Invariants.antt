@@ -1,14 +1,16 @@
 from RattleGenerated.Prelude use ThisTarget
 mod invariants ⦃this_target : ThisTarget⦄ where
 
-from Rattle.witness.crate.given use duplicate-given, replay-given
-from Rattle.witness.specs use Cover, Gate, Ledger, Row, Rail, height, width, replay as evaluate, size
+from Rattle.witness.crate.given use duplicate-given, evaluate-given, replay-given, same-given
+from Rattle.witness.specs use
+    Cover, Gate, Groups, Ledger, Row, Rail, Trials, group-count, height, reads,
+    replay as transfer-all, run, size, trial-count, width
 from RattleOwnership.References use RefValue
-from RattleGenerated.Prelude use ℕ, List, ◌≡◌, ◌++◌
+from RattleGenerated.Prelude use Bool, ℕ, List, ◌≡◌, ◌++◌
 
 abbrev pub replay {𝓁} : replay-given {𝓁, _}
 replay = record {
-  loop-g = λ now. evaluate now.g-iterator now.slots ≡ evaluate now.args.gates.now now.args.slots;
+  loop-g = λ now. transfer-all now.g-iterator now.slots ≡ transfer-all now.args.gates.now now.args.slots;
 }
 
 abbrev pub duplicate {𝓁} : duplicate-given {𝓁, _}
@@ -33,3 +35,29 @@ charge-size row after amount = width row.now
 
 abbrev pub funded-size : RefValue Row → RefValue Ledger → ℕ → ℕ
 funded-size row ledger claim = height ledger.now
+
+abbrev pub Groups-impl-Drop-drop-size : Groups → ℕ
+Groups-impl-Drop-drop-size = group-count
+
+abbrev pub Trials-impl-Drop-drop-size : Trials → ℕ
+Trials-impl-Drop-drop-size = trial-count
+
+abbrev pub evaluate {𝓁} : evaluate-given {𝓁, _}
+evaluate = record {
+  loop-x = λ now. now.values ++ now.x-iterator ≡ now.args.input.now;
+  loop-g = λ now. run now.g-iterator now.values ≡ run now.args.gates.now now.args.input.now;
+}
+
+abbrev pub same {𝓁} : same-given {𝓁, _}
+same = record {
+  loop-i = λ now. reads now.a.now now.i-iterator ≡ reads now.b.now now.i-iterator →
+      reads now.a.now now.args.ports.now ≡ reads now.b.now now.args.ports.now;
+}
+
+abbrev pub aligned-size : RefValue Row → RefValue Groups →
+    RefValue (List Bool) → RefValue (List Bool) → ℕ
+aligned-size row groups a b = width row.now
+
+abbrev pub witnessed-size : ℕ → RefValue (List Gate) → ℕ → ℕ → RefValue (List ℕ) →
+    RefValue Groups → RefValue Row → RefValue Ledger → RefValue Trials → ℕ
+witnessed-size n gs legal event free groups row ledger trials = height ledger.now

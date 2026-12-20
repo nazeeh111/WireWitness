@@ -1,0 +1,125 @@
+#!/usr/bin/env python3
+"""Check published evidence against sources and fresh AnTT receipts.
+
+Digests identify bytes, not the origin of a compiler. Regenerate each
+receipt independently before using --compare. Never execute the files
+supplied by a third party as proof of the original sources.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+from pathlib import Path
+
+from check_adaptive import source
+from check_antt import JOBS, sha
+from deps import REVISION, ROOT
+from quote import document
+from release import checked_build
+
+EVIDENCE = ROOT / "docs/evidence"
+
+
+def read(file):
+    return json.loads(file.read_bytes())
+
+
+def ensure(condition, issue):
+    if not condition:
+        raise SystemExit(issue)
+
+
+def hash_bytes(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def check(compared=None):
+    recorded = read(EVIDENCE / "rattle.json")
+    tree = {
+        p.relative_to(ROOT).as_posix(): (p.read_bytes(), 0)
+        for p in (ROOT / "kernel").rglob("*")
+        if p.is_file() and p.suffix in (".rt", ".antt")
+    }
+    expected = {name: hash_bytes(data) for name, (data, _) in tree.items()}
+    ensure(
+        recorded["upstream"] == REVISION and recorded["sources"] == expected,
+        "Outdated Rattle source digests",
+    )
+    theory = read(EVIDENCE / "antt.json")
+    ensure(
+        theory["upstream"] == REVISION and set(theory["libraries"]) == {j[0] for j in JOBS},
+        "Unexpected set of libraries or upstream revision",
+    )
+    for name, file, extensions, claims in JOBS:
+        entry = theory["libraries"][name]
+        ensure(
+            entry["source"] == file
+            and entry["sha256"] == sha(ROOT / file)
+            and entry["extensions"] == list(extensions)
+            and set(entry["claims"]) == set(claims),
+            f"Stale library receipt for {name}",
+        )
+        for other, expected_sha in entry.get("imports", {}).items():
+            ensure(sha(ROOT / other) == expected_sha, f"Stale library dependency for {name}")
+        for key, claim in entry["claims"].items():
+            ensure(
+                claim["kernels"] == ["new", "proved"]
+                and claim["axioms"] == []
+                and claim["content"]["lines"] > 0,
+                f"Missing two-kernel check for {name}.{key}",
+            )
+    for name in ("phase", "mailbox", "router/bundle"):
+        folder = EVIDENCE / name
+        proof = read(folder / "proof.json")
+        ensure(
+            proof["transcript_sha256"] == sha(folder / "closed.ww")
+            and proof["kernel_sha256"] == recorded["steps"][-1]["sha256"],
+            f"Stale native receipt for {name}",
+        )
+        binding = read(folder / "report.json")["binding"]
+        for key, value in binding["sources"].items():
+            ensure(
+                sha(ROOT / "src/wirewitness/examples" / key) == value, f"Changed example source {key}"
+            )
+    quoted = read(EVIDENCE / "mailbox/antt.json")
+    raw = (EVIDENCE / "mailbox/closed.ww").read_bytes()
+    ensure(
+        quoted["transcript"] == hash_bytes(raw)
+        and quoted["source"] == hash_bytes(document(raw, list(range(6)))),
+        "Outdated mailbox quotation",
+    )
+    adaptive = read(EVIDENCE / "router/antt.json")
+    model = EVIDENCE / "router/bundle/adversary.json"
+    ensure(
+        adaptive["adversary_sha256"] == sha(model)
+        and adaptive["source"] == hash_bytes(source(read(model)).encode()),
+        "Outdated read policy",
+    )
+    for receipt in (quoted, adaptive):
+        ensure(
+            receipt["axioms"] == [] and receipt["kernels"] == ["new", "proved"],
+            "Incomplete quotation receipt",
+        )
+    print("Recorded examples, proof sources and quotation digests match.")
+    if compared:
+        checked_build(
+            tree, (compared / "wirewitness-kernel").read_bytes(), read(compared / "native/build.json")
+        )
+        for name, reference in [("antt", theory), ("quoted", quoted), ("adaptive", adaptive)]:
+            actual = read(compared / (name + ".json"))
+            # Permit a different checker build but require identical statements
+            # and dependency content. Both tools are named in the new receipt.
+            strip = {"antt", "antt-core", "tools"}
+            for key in strip:
+                actual.pop(key, None)
+                reference.pop(key, None)
+            ensure(actual == reference, f"Fresh {name} results differ from the published claims")
+        print("Fresh kernel build and both AnTT kernels match the published claims.")
+
+
+if __name__ == "__main__":
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--compare", type=Path, help="build directory containing fresh proof receipts")
+    check(p.parse_args().compare)

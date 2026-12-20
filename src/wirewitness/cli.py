@@ -53,13 +53,19 @@ def doctor():
         ok &= p.returncode == 0 or not required
     print(f"  {'Rattle kernel':<19} {proof.executable() or 'missing'}")
     if proof.executable():
+        from .model_claim import ModelClaim
         from .obligations import Problem
+        from .packing import Payment
 
         sample = Problem("self-test", ["x"], [2], [(0, 0), (0, 1), (2, 2)], 3)
-        accepted = proof.check([sample])
-        if not accepted:
+        inputs = ["false", "true", "x"]
+        trials = [([0, 1, 1], [0, 1, 0])]
+        price = ModelClaim(inputs, [], 1, 2, [], [[2]], trials, Payment([7], 7, [(0, 7, {0})]))
+        hidden = ModelClaim(inputs, [], 1, 2, [0], [], trials, None)
+        accepted = proof.check([sample, price, hidden])
+        if accepted != [[1, 0, 0, 0], [0], [0]]:
             raise Error("Kernel self-test failed")
-        print("  Native split-and-replay self-test passed")
+        print("  Native split tree, observation price and impossibility self-tests passed")
     else:
         print("  Build the kernel for checked results. Use --explore only for preliminary searches.")
         ok = False
@@ -103,6 +109,8 @@ def show(result, as_json=False, out=None):
         + (
             "First complete window after reset"
             if s.start == "reset"
+            else f"Sliding window from {len(result.w.domain.states)} reset-reachable states"
+            if result.w.domain
             else "Sliding window from arbitrary state"
         )
     )
@@ -243,9 +251,8 @@ def studio(args):
     serve(args.project, port=args.port, timeout=args.timeout, offline=args.offline)
 
 
-def diagnose(args):
+def capture_inputs(args):
     from .capture import options, read_bytes
-    from .diagnosis import Diagnosis
     from .spec import require
 
     if args.replay and (args.explore or args.out):
@@ -257,7 +264,67 @@ def diagnose(args):
         require(sep and key and path and key not in mapping, "Provide each --probe once as NET=PATH")
         mapping[key] = path
     settings = options(project.spec, args.scope, args.clock, args.skip, mapping, args.reset_net)
-    data = read_bytes(args.capture)
+    return project, read_bytes(args.capture), settings
+
+
+def resolve(args):
+    from .resolution import Resolution
+
+    project, data, settings = capture_inputs(args)
+    if args.replay:
+        result = Resolution.replay(project, data, settings, args.read, args.replay, args.timeout)
+    else:
+        result = Resolution(project, data, settings, args.read, timeout=args.timeout)
+    outcome = result.follow(args.answers)
+    if not args.replay and not args.explore:
+        result.certify(args.timeout)
+    if args.out:
+        result.save(args.out)
+    report = {**result.report(), **outcome}
+    if "next" not in outcome:
+        report.pop("next", None)
+    if args.json:
+        print(json.dumps(report, sort_keys=True))
+        return
+    print(
+        f"{project.spec.top}  ·  Reads of this execution" + ("" if result.trees else "  [UNCHECKED]")
+    )
+    print(
+        f"  {report['event']} at cycle {report['target_cycle']}  ·  {report['known_bits']} known bits"
+    )
+    if result.fixed is None:
+        print("  Two compatible executions disagree even with every offered reading")
+    else:
+        print(
+            f"  Minimum fixed cost {result.fixed}  ·  Minimum worst-case adaptive cost {result.worst}"
+        )
+        fixed = [args.read[q].split("=")[0] for q in report["fixed_readings"]]
+        if fixed:
+            print("  Fixed set  " + ", ".join(fixed))
+        for q, bit in report["path"]:
+            name, t, _ = result.menu[q]
+            print(f"  Read {name} at cycle {t} = {bit}")
+        if report["status"] == "ask":
+            name, t, price = result.menu[report["next"]]
+            print(
+                f"  Next  {name} at cycle {t}, immediately before the rising edge at VCD time {report['edge_times'][t]} (price {price})"
+            )
+            print(f"  Continue with --answers {args.answers}0 or --answers {args.answers}1")
+        else:
+            print(f"  Outcome  {report['status']}  ·  Spent {report['spent']}")
+    print("  Read from this same execution. A new capture may have different hidden state.")
+    if result.trees:
+        print(f"  Rattle accepted {report['questions']} circuit obligations")
+        if result.worst:
+            print(f"  Replayed {report['lower_bound_nodes']} adversary nodes in the host")
+    if args.out or args.replay:
+        print(f"  Evidence  {args.out or args.replay}")
+
+
+def diagnose(args):
+    from .diagnosis import Diagnosis
+
+    project, data, settings = capture_inputs(args)
     if args.replay:
         result = Diagnosis.replay(project, data, settings, args.replay, args.timeout)
     else:
@@ -338,6 +405,8 @@ def guard(args):
 
 
 def parser():
+    from .variants import add_parser
+
     cli = argparse.ArgumentParser(
         prog="wirewitness", description="Compile an FPGA trigger or explain why no trigger can work."
     )
@@ -359,6 +428,7 @@ def parser():
         ("demo", build, "compile a bundled experiment"),
         ("guard", guard, "compile a partial observer with possible and certain outputs"),
         ("diagnose", diagnose, "explain a VCD capture under the project and replay its evidence"),
+        ("resolve", resolve, "choose the cheapest next readings for the same captured execution"),
         ("inspect", inspect, "list retained RTL nets and widths"),
         ("verify", verify, "reconstruct and replay a bundle without placement or SAT search"),
         ("sweep", sweep, "compare instrumentation cost against allowed detection delay"),
@@ -383,7 +453,7 @@ def parser():
         )
         if name != "studio":
             c.add_argument("--json", action="store_true", help="machine-readable output")
-        if name in ("demo", "build", "sweep", "diagnose", "guard"):
+        if name in ("demo", "build", "sweep", "diagnose", "resolve", "guard"):
             c.add_argument(
                 "--explore", action="store_true", help="skip Rattle and mark results unchecked"
             )
@@ -402,7 +472,7 @@ def parser():
             c.add_argument(
                 "--no-eda", action="store_true", help="skip independent simulation and Yosys SAT"
             )
-        if name in ("build", "verify", "sweep", "diagnose", "guard"):
+        if name in ("build", "verify", "sweep", "diagnose", "resolve", "guard"):
             c.add_argument("--history", type=int)
             c.add_argument("--event")
             c.add_argument("--budget", type=int)
@@ -424,7 +494,16 @@ def parser():
             c.add_argument(
                 "--replay", type=Path, help="rebuild and verify a guard without projection search"
             )
-        if name == "diagnose":
+        if name == "resolve":
+            c.add_argument(
+                "--read",
+                action="append",
+                required=True,
+                metavar="BIT@CYCLE=PRICE",
+                help="offer one more bit from the same run, indexed from the first retained sample",
+            )
+            c.add_argument("--answers", default="", help="answer prefix in policy order, e.g. 01")
+        if name in ("diagnose", "resolve"):
             c.add_argument("capture", type=Path)
             c.add_argument("--scope", default="", help="VCD prefix for the project probes and clock")
             c.add_argument("--clock", help="absolute VCD clock path")
@@ -443,6 +522,7 @@ def parser():
             c.add_argument("bundle", type=Path)
         if name == "sweep":
             c.add_argument("--through", type=int, choices=range(65), metavar="N", default=3)
+    add_parser(sub)
     return cli
 
 

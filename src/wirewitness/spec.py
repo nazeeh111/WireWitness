@@ -135,8 +135,8 @@ class Spec:
             )
             integer(reset.get("active"), "reset.active", 0, 1)
         start = d.get("start", "any")
-        require(start in ("any", "reset"), "start must be any or reset")
-        require(start != "reset" or reset is not None, "start=reset requires a reset input")
+        require(start in ("any", "reset", "reachable"), "start must be any, reset or reachable")
+        require(start == "any" or reset is not None, f"start={start} requires a reset input")
         groups = []
         raw = d.get("candidates", [])
         require(isinstance(raw, list) and len(raw) <= 256, "candidates must list at most 256 actions")

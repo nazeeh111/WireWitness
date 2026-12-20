@@ -156,14 +156,160 @@ fn minimum(row: &Row, ledger: &Ledger, claim: usize) -> bool
     funded(row, ledger, claim)
 }
 
+// A model-bound payment quantifies over detectors of a shared graph. The
+// input slots at 0 and 1 are fixed constants. A group may expose many ports
+// such as the retained history of a multi-bit probe.
+#[derive(Drop)]
+#[total]
+enum Groups {
+    Empty,
+    Group(Vec<usize>, Box<Groups>),
+}
+
+impl Model for Groups {
+    ghost Value = { specs.Groups };
+    ghost Empty = { specs.empty };
+    ghost Group = { specs.group };
+}
+
+#[derive(Drop)]
+#[total]
+enum Trials {
+    Finished,
+    Trial(Vec<bool>, Vec<bool>, Box<Trials>),
+}
+
+impl Model for Trials {
+    ghost Value = { specs.Trials };
+    ghost Finished = { specs.finished };
+    ghost Trial = { specs.trial };
+}
+
+ghost { from native.List use get_or };
+
+#[total]
+fn bit(values: &[bool], wire: usize) -> bool
+    ensures { result ≡ get_or values.now wire false }
+{
+    if wire < values.len() { values[wire] } else { false }
+}
+
+#[total]
+fn pinned(n: usize, input: &[bool]) -> bool
+    ensures { result ≡ true → specs.Inputs n input.now }
+{
+    input.len() == n && !bit(input, 0) && bit(input, 1)
+}
+
+#[total]
+fn evaluate(input: &[bool], gates: &[Gate]) -> Vec<bool>
+    ensures { result ≡ specs.run gates.now input.now }
+{
+    let mut values = Vec::new();
+    for &x in input {
+        values.push(x);
+    }
+    for &g in gates {
+        let a = bit(&values, g.0);
+        let b = bit(&values, g.1);
+        values.push(!(a && b));
+    }
+    values
+}
+
+#[total]
+fn same(a: &[bool], b: &[bool], ports: &[usize]) -> bool
+    ensures { result ≡ true → specs.reads a.now ports.now ≡ specs.reads b.now ports.now }
+{
+    for &i in ports {
+        if bit(a, i) != bit(b, i) {
+            return false;
+        }
+    }
+    true
+}
+
+#[total]
+fn aligned(row: &Row, groups: &Groups, a: &[bool], b: &[bool]) -> bool
+    ensures { result ≡ true → specs.Aligned row.now groups.now a.now b.now }
+{
+    match (row, groups) {
+        (Row::End, Groups::Empty) => true,
+        (Row::Slot(_, marked, xs), Groups::Group(ports, rest)) => {
+            (*marked || same(a, b, ports)) && aligned(xs, rest, a, b)
+        }
+        _ => false,
+    }
+}
+
+#[total]
+fn collision(n: usize, gates: &[Gate], legal: usize, event: usize,
+             free: &[usize], groups: &Groups, row: &Row, x: &[bool], y: &[bool]) -> bool
+    ensures {
+        result ≡ true → specs.Collision n gates.now legal event free.now groups.now
+            row.now x.now y.now
+    }
+{
+    if !pinned(n, x) || !pinned(n, y) {
+        return false;
+    }
+    let a = evaluate(x, gates);
+    let b = evaluate(y, gates);
+    bit(&a, legal) && bit(&b, legal) && bit(&a, event) && !bit(&b, event)
+        && same(&a, &b, free) && aligned(row, groups, &a, &b)
+}
+
+#[total]
+fn witnessed(n: usize, gates: &[Gate], legal: usize, event: usize,
+             free: &[usize], groups: &Groups, row: &Row, ledger: &Ledger, trials: &Trials) -> bool
+    ensures {
+        result ≡ true → specs.Witnessed n gates.now legal event free.now groups.now
+            row.now ledger.now trials.now
+    }
+{
+    match (ledger, trials) {
+        (Ledger::Settled, Trials::Finished) => true,
+        (Ledger::Debit(_, after, more), Trials::Trial(x, y, rest)) => {
+            collision(n, gates, legal, event, free, groups, row, x, y)
+                && witnessed(n, gates, legal, event, free, groups, after, more, rest)
+        }
+        _ => false,
+    }
+}
+
+#[total]
+fn bound(n: usize, gates: &[Gate], legal: usize, event: usize,
+         free: &[usize], groups: &Groups, row: &Row, ledger: &Ledger,
+         trials: &Trials, claim: usize) -> bool
+    ensures {
+        result ≡ true → (plan : List Bool) (alarm : specs.Word → Bool) →
+            specs.Exact n gates.now legal event free.now groups.now plan alarm →
+            claim ≤ specs.price row.now plan
+    }
+{
+    funded(row, ledger, claim)
+        && witnessed(n, gates, legal, event, free, groups, row, ledger, trials)
+}
+
+#[total]
+fn hidden(n: usize, gates: &[Gate], legal: usize, event: usize,
+          free: &[usize], x: &[bool], y: &[bool]) -> bool
+    ensures {
+        result ≡ true → (alarm : List Bool → Bool) →
+            specs.Visible n gates.now legal event free.now alarm → ⊥
+    }
+{
+    collision(n, gates, legal, event, free, &Groups::Empty, &Row::End, x, y)
+}
+
 // Row cells arrive in reverse order, terminal row first. This keeps
 // untrusted parsing iterative and the checked recurrence forward.
-fn row(words: &mut Vec<usize>, width: usize) -> Option<Row> {
+fn row(words: &mut Vec<usize>, width: usize, terminal: bool) -> Option<Row> {
     let mut out = Row::End;
     for _ in 0..width {
         let price = words.pop()?;
         let split = words.pop()?;
-        if split > 1 {
+        if split > 1 || (terminal && split != 0) {
             return None;
         }
         out = Row::Slot(price, split == 1, Box::new(out));
@@ -171,20 +317,120 @@ fn row(words: &mut Vec<usize>, width: usize) -> Option<Row> {
     Some(out)
 }
 
+fn port_list(words: &mut Vec<usize>, end: usize) -> Option<Vec<usize>> {
+    let n = words.pop()?;
+    if n > 32768 {
+        return None;
+    }
+    let mut ports = Vec::new();
+    for _ in 0..n {
+        let wire = words.pop()?;
+        if wire >= end {
+            return None;
+        }
+        ports.push(wire);
+    }
+    Some(ports)
+}
+
+fn input_bits(words: &mut Vec<usize>, n: usize) -> Option<Vec<bool>> {
+    let mut bs = Vec::new();
+    for _ in 0..n {
+        let value = words.pop()?;
+        if value > 1 {
+            return None;
+        }
+        bs.push(value == 1);
+    }
+    Some(bs)
+}
+
+fn read_gates(words: &mut Vec<usize>, count: usize, n: usize) -> Option<Vec<Gate>> {
+    let mut gates = Vec::new();
+    for i in 0..n {
+        let a = words.pop()?;
+        let b = words.pop()?;
+        let end = count.checked_add(i)?;
+        if a >= end || b >= end {
+            return None;
+        }
+        gates.push((a, b));
+    }
+    Some(gates)
+}
+
+// The former invalid prefix 0 0 introduces a shared model. Zero width
+// checks a hidden event. Every positive-width debit needs a collision.
+#[unconfined]
+fn model_frame(words: &mut Vec<usize>) -> Option<()> {
+    let width = words.pop()?;
+    let count = if width == 0 { 0 } else { words.pop()? };
+    let claim = if width == 0 { 0 } else { words.pop()? };
+    let n = words.pop()?;
+    if width > 512 || (width > 0 && count == 0) || count > 512 || n < 2 {
+        return None;
+    }
+    let ng = words.pop()?;
+    let end = n.checked_add(ng)?;
+    let gates = read_gates(words, n, ng)?;
+    let legal = words.pop()?;
+    let event = words.pop()?;
+    if legal >= end || event >= end {
+        return None;
+    }
+    let free = port_list(words, end)?;
+    if width == 0 {
+        let x = input_bits(words, n)?;
+        let y = input_bits(words, n)?;
+        if !hidden(n, &gates, legal, event, &free, &x, &y) {
+            return None;
+        }
+        println!("0");
+        return Some(());
+    }
+    let mut forward = Vec::new();
+    for _ in 0..width {
+        forward.push(port_list(words, end)?);
+    }
+    let mut groups = Groups::Empty;
+    while let Some(ports) = forward.pop() {
+        groups = Groups::Group(ports, Box::new(groups));
+    }
+    let mut current = row(words, width, true)?;
+    let mut ledger = Ledger::Settled;
+    let mut trials = Trials::Finished;
+    for _ in 0..count {
+        let amount = words.pop()?;
+        ledger = Ledger::Debit(amount, current, Box::new(ledger));
+        current = row(words, width, false)?;
+        let x = input_bits(words, n)?;
+        let y = input_bits(words, n)?;
+        trials = Trials::Trial(x, y, Box::new(trials));
+    }
+    if !bound(n, &gates, legal, event, &free, &groups, &current, &ledger, &trials, claim) {
+        return None;
+    }
+    println!("0");
+    Some(())
+}
+
 #[unconfined]
 fn payment(words: &mut Vec<usize>) -> Option<()> {
     let width = words.pop()?;
+    if width == 0 {
+        return model_frame(words);
+    }
     let count = words.pop()?;
     let claim = words.pop()?;
-    if width == 0 || width > 512 || count == 0 || count > 512 {
+    if width > 512 || count == 0 || count > 512 {
         return None;
     }
-    let mut current = row(words, width)?;
+    let mut current = row(words, width, false)?;
     let mut ledger = Ledger::Settled;
     for _ in 0..count {
         let amount = words.pop()?;
         ledger = Ledger::Debit(amount, current, Box::new(ledger));
-        current = row(words, width)?;
+        current = row(words, width, false)?;
     }
     if !minimum(&current, &ledger, claim) {
         return None;
@@ -192,7 +438,6 @@ fn payment(words: &mut Vec<usize>) -> Option<()> {
     println!("0");
     Some(())
 }
-
 
 // Search is untrusted advice. The only path to an accepted case calls
 // certify on the original inputs, even if we built the tree ourselves.
@@ -259,16 +504,7 @@ fn one(words: &mut Vec<usize>) -> Option<()> {
         slots.push((v != 1, v != 0));
     }
     let n = words.pop()?;
-    let mut gates = Vec::new();
-    for i in 0..n {
-        let a = words.pop()?;
-        let b = words.pop()?;
-        let end = count.checked_add(i)?;
-        if a >= end || b >= end {
-            return None;
-        }
-        gates.push((a, b));
-    }
+    let gates = read_gates(words, count, n)?;
     let root = words.pop()?;
     if root >= count.checked_add(n)? {
         return None;

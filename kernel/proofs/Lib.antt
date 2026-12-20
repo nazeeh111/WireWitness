@@ -2,8 +2,32 @@ from RattleGenerated.Prelude use ThisTarget
 mod proofs ⦃this_target : ThisTarget⦄ where
 
 from Rattle.core.specs.Lemmas.Auto use auto, with_elements
-from Rattle.witness.specs use dual-sound, sound
+from Rattle.witness.crate.needs use bound-returns-goal, hidden-returns-goal
+from Rattle.witness.specs use bound-sound, hidden-sound, dual-sound, sound
+from RattleDescriptions.Reader use recursively
+from std.Bool use true≢false
 from std.List use append-nil, append_assoc
+from std.Logic use inl, inr
+from std.Path use sym, ◌∙◌
 from native.List use get_or-eq_default, length-set, elements, set_of_length-le
 
-pub ruleset default_tactic = (auto, with_elements, elements, append-nil, append_assoc, get_or-eq_default, length-set, set_of_length-le, dual-sound, sound)
+-- The short circuit matters. Only the true branch has both proofs, and
+-- both must mention exactly the same initial row and debit ledger.
+pub bound-returns {𝓁} : bound-returns-goal {𝓁}
+bound-returns known passed = elim known.after-if-funded.branch [
+  | inl way ↦ bound-sound known.args.n known.args.gates.now known.args.legal known.args.event
+    known.args.free.now known.args.groups.now known.args.row.now known.args.ledger.now
+    known.args.trials.now known.args.claim (known.funded.ensures.value way.if-funded.is)
+    (way.witnessed.ensures.value way.if-witnessed.is)
+  | inr way ↦ absurd (true≢false (sym passed ∙ way.value-is))
+]
+
+-- Expand the reader for the promoted Groups::Empty and Row::End values.
+pub hidden-returns {𝓁} : hidden-returns-goal {𝓁}
+unfolding recursively
+hidden-returns known passed =
+    hidden-sound known.args.n known.args.gates.now known.args.legal known.args.event
+        known.args.free.now known.args.x.now known.args.y.now (known.collision.ensures.value passed)
+
+pub ruleset default_tactic = (auto, with_elements, elements, append-nil, append_assoc,
+    get_or-eq_default, length-set, set_of_length-le, sound, dual-sound)

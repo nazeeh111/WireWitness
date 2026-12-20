@@ -1,0 +1,12 @@
+{
+  "top": "arbiter",
+  "clock": "clk",
+  "reset": {"signal": "rst", "active": 1},
+  "start": "reachable",
+  "parameters": {"PORTS": 4, "ARB_TYPE_ROUND_ROBIN": 1, "ARB_BLOCK": 1, "ARB_BLOCK_ACK": 1, "ARB_LSB_HIGH_PRIORITY": 1},
+  "sources": ["priority_encoder.v", "arbiter.v"],
+  "event": "grant[0] && !acknowledge[0]",
+  "observed": ["grant_valid", "grant_encoded", "acknowledge[0]"],
+  "candidates": [{"name": "Port zero grant", "signals": ["grant[0]"], "cost": 1}],
+  "budget": 0
+}

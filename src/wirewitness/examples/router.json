@@ -1,0 +1,16 @@
+{
+  "top": "router",
+  "sources": ["router.sv"],
+  "clock": "clk",
+  "reset": {"signal": "rst", "active": 1},
+  "start": "reset",
+  "event": "lost",
+  "history": 1,
+  "delay": 0,
+  "observed": ["issue", "reply"],
+  "candidates": [
+    {"name": "Route", "signals": ["lane"], "cost": 2},
+    {"name": "Full flags", "signals": ["full"], "cost": 4, "max_age": 0}
+  ],
+  "budget": 6
+}

@@ -8,14 +8,15 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from . import cuts, packing
+from . import cuts, packing, reach
 from .common import Error, canonical, digest
 from .logic import TRUE, Graph
+from .model_claim import ModelClaim
 from .solver import Oracle
 from .spec import require
 from .synthesis import Detector
 
-FORMAT = "wirewitness.experiment/1"
+FORMAT = "wirewitness.experiment/2"
 
 
 @dataclass
@@ -263,7 +264,7 @@ def materialize(w, record):
     """Reconstruct the claim and all obligations without running placement or SAT."""
     require(
         isinstance(record, dict)
-        and set(record) - {"charges"}
+        and set(record) - {"charges", reach.FIELD}
         == {"format", "selected", "samples", "pairs", "cut", "detector", "rewrites"}
         and record["format"] == FORMAT,
         "Unknown experiment format",
@@ -279,7 +280,8 @@ def materialize(w, record):
         isinstance(samples, dict) and 0 < len(samples) <= 2 and set(samples) <= {"bad", "clear"},
         "Existence witnesses are missing",
     )
-    problems = [existence(w, samples[k], k == "bad") for k in sorted(samples)]
+    problems = reach.bind(w, record)
+    problems += [existence(w, samples[k], k == "bad") for k in sorted(samples)]
     problems.extend(pair_problem(w, p, i) for i, p in enumerate(pairs))
     selected = record["selected"]
     if selected is None:
@@ -292,6 +294,7 @@ def materialize(w, record):
             and len(samples) == 2,
             "Impossibility needs a pair that survives every available probe",
         )
+        problems.append(ModelClaim.bind(w, pairs))
         return None, None, problems
     selected = indices(selected, w)
     cost = sum(w.actions[i].cost for i in selected)
@@ -302,7 +305,8 @@ def materialize(w, record):
     if cost:
         require(pairs, "Nonzero price needs a lower bound")
         if "charges" in record:
-            problems.append(packing.Payment.bind(w, pairs, cost, record["charges"]))
+            ledger = packing.Payment.bind(w, pairs, cost, record["charges"])
+            problems.append(ModelClaim.bind(w, pairs, ledger))
         else:
             problems.append(lower_bound(w, pairs, cost))
     d = Detector.restore(record["detector"], {t.key for t in w.bought(selected)})
@@ -321,6 +325,7 @@ def prepare(w, plan, detector, budget):
         for k in names:
             side.setdefault(k, False)
     record = {
+        **reach.evidence(w),
         "format": FORMAT,
         "selected": plan["selected"],
         "pairs": plan["pairs"],

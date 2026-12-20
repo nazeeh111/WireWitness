@@ -17,12 +17,13 @@ Those prices come from the [mailbox project](src/wirewitness/examples/mailbox.js
 
 ## Try it in two minutes
 
-[Open the studio](https://nazeeh111.github.io/WireWitness/) or download this repository and open [docs/demo.html](docs/demo.html) from disk. Both versions run in the browser. They include five precomputed experiments, their RTL, waveforms, monitors where possible and downloadable evidence. Compiling new designs requires the local tools.
+[Open the studio](https://nazeeh111.github.io/WireWitness/) or download this repository and open [docs/demo.html](docs/demo.html) from disk. Both versions run in the browser. They include six precomputed experiments, their RTL, waveforms, monitors where possible and downloadable evidence. Compiling new designs requires the local tools.
 
 1. In **Traces**, move the cursor and switch pairs. White signals match. The two labeled traces separate where the executions differ.
 2. In **Probes**, remove a selected tap. Find the pair it stops separating.
 3. In **Capture**, switch from same-cycle to one-cycle detection. Both views use the same WBScope recording. See which two readings force the answer.
 4. Open **RTL** for the pin map or **Proof** for the actual obligations. **Project** lets you edit the inputs and save a portable `.wwproj`.
+5. [Investigate a lost reply](https://nazeeh111.github.io/WireWitness/demo.html#router/capture). Reading both route bits tells you which of four occupancy flags matters. The worst case drops from six fixed reads to three adaptive reads. [Replay the policy and its AnTT proof](docs/readings.md).
 
 ## Compile a monitor
 
@@ -45,7 +46,10 @@ Open `result/report.html` or run `./ww studio lab/project.json` for a local comp
 | Which nets survived elaboration? | `./ww inspect lab/project.json` |
 | Does this trace prove the write was lost? | [Read the actual capture](integration/wbscope/README.md) with `ww diagnose` |
 | What if I can’t route another probe? | Compare delays with `ww sweep` or generate a [partial observer](docs/guards.md) with `ww guard` |
-| How do I connect the result? | Use [`monitor.sv` and its pin map](docs/hardware.md), or the flattened integration and generated testbenches |
+| Which missing sample should I fetch next? | Use [`ww resolve`](docs/readings.md) to find a minimum worst-case reading policy for the same execution |
+| Is a counterexample reachable after reset? | Use [`start: "reachable"`](docs/reachability.md) for small controllers. On a [four-port arbiter](integration/arbiter/README.md), eight reachable states eliminate a probe. |
+| Can two equally priced solutions use different resources? | [`ww variants`](docs/variants.md) enumerates tied optima and compares synthesized monitors |
+| How do I connect the result? | Compile [`attached.sv`](docs/hardware.md) with the original sources for port taps, or use the flattened design for internal signals |
 | Can I distrust the optimizer? | Regenerate the questions and replay the proof with `ww verify`. No placement search or Z3 is required for replay. |
 | Can I inspect a concrete theorem? | [Quote a native transcript into AnTT](docs/verification.md#concrete-antt-replay) |
 
@@ -55,7 +59,7 @@ A partial observer has four outputs. It can start a capture on **any possible fa
 
 WireWitness asks a solver for two legal executions that look the same to the observer but disagree about the event. Each such pair forces every exact solution to buy at least one of its separating probes. A new pair rules out a whole family of plans.
 
-The solver proposes. A native [Rattle](kernel/src/main.rt) program checks Boolean obligations and integer cost certificates. Its contracts use [AnTT proofs](kernel/specs/Lib.antt) of universal circuit evaluation and weighted lower bounds. The [observability theory](theory/src/Lib.antt) establishes why the conflicting pairs matter and when a finite detector exists.
+A native [Rattle](kernel/src/main.rt) program checks Boolean obligations. For a supported price certificate it re-evaluates the legal runs and observations on a shared NAND network before accepting the lower bound. Its contracts use [AnTT proofs](kernel/specs/Lib.antt) of universal circuit evaluation and weighted lower bounds. The [observability theory](theory/src/Lib.antt) establishes why the conflicting pairs matter and when a finite detector exists.
 
 The checker, studio and CLI all run locally. [How it works](docs/architecture.md) covers the compiler, certificate construction and failure modes. [Related work](docs/research.md) places the design alongside existing SAT techniques and on-chip scopes.
 
@@ -71,4 +75,4 @@ The checker, studio and CLI all run locally. [How it works](docs/architecture.md
 
 [Install](docs/install.md) · [Project format](docs/projects.md) · [Contribute](CONTRIBUTING.md) · [Security](SECURITY.md) · [Apache-2.0](LICENSE) · [Third-party notices](NOTICE)
 
-Use `make test-all` to require the native and EDA tools, `make quote` to check the compact example directly in AnTT, and `make bench` to reproduce the RTL suite. [Small reproductions](CONTRIBUTING.md) of slow proofs, missed optimizations and unsupported cells are especially useful.
+Use `make test-all` for native, EDA and browser-logic tests. `make check-tour` replays every gallery download. `make quote` and `make adaptive-proof` recheck the concrete examples in AnTT. `make bench` reproduces the RTL suite. [Small reproductions](CONTRIBUTING.md) of slow proofs, missed optimizations and unsupported cells are especially useful.

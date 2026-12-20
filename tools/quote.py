@@ -67,30 +67,116 @@ question{i} = sound tree{i} gates{i} seeds{i} {root} refl
 """
 
 
-def payment(xs, i):
-    width, count, claim = word(xs, 128), word(xs, 128), word(xs)
-    if width * count == 0 or width * count > 512:
+def decode_price(xs, *, selected=False):
+    """Parse arithmetic, model-bound price, or all-observations hidden frames."""
+    width = word(xs, 512)
+    linked = width == 0
+    if linked:
+        width = word(xs, 512)
+    count, claim = (word(xs, 512), word(xs)) if width else (0, 0)
+    if width and not count:
+        raise ValueError("Empty payment")
+    if selected and (max(width, count) > 128 or width * count > 512):
         raise ValueError("Select a smaller payment for direct AnTT reduction")
+    model = None
+    if linked:
+        n, k = word(xs), word(xs)
+        if n < 2 or (selected and (n > 400 or k > 256)):
+            raise ValueError("Invalid input count or model too large for direct AnTT reduction")
+        gates = [(word(xs, n + j - 1), word(xs, n + j - 1)) for j in range(k)]
+        legal, event = word(xs, n + k - 1), word(xs, n + k - 1)
+
+        def ports():
+            return [word(xs, n + k - 1) for _ in range(word(xs, 32768))]
+
+        model = (n, gates, legal, event, ports(), [ports() for _ in range(width)])
+
+    def vector():
+        if word(xs, 1) != 0 or word(xs, 1) != 1:
+            raise ValueError("Expected fixed false and true input pins")
+        return [0, 1, *(word(xs, 1) for _ in range(n - 2))]
 
     def row():
+        return [(word(xs), word(xs, 1)) for _ in range(width)]
+
+    if not width:
+        return model, None, (vector(), vector())
+    terminal = row()
+    if linked and any(marked for _, marked in terminal):
+        raise ValueError("Terminal marks must be zero on a linked payment")
+    debits = []
+    for _ in range(count):
+        amount, before = word(xs), row()
+        debits.append((amount, before, (vector(), vector()) if linked else None))
+    return model, (claim, terminal, debits), None
+
+
+def payment(xs, i):
+    model, bill, hidden = decode_price(xs, selected=True)
+
+    def seq(values):
+        return "(" + " ∷ ".join([*map(str, values), "[]"]) + ")"
+
+    def bits(values):
+        return seq("true" if v else "false" for v in values)
+
+    def collision(width):
+        aligned = "(refl, " * width + "refl" + ")" * width
+        return f"((refl, refl, refl), (refl, refl, refl), refl, refl, refl, refl, refl, {aligned})"
+
+    intro = ""
+    if model:
+        n, gates, legal, event, free, groups = model
+        intro = f"""
+abbrev circuit{i} : List Gate
+circuit{i} = {seq(gates)}
+
+abbrev free{i} : List ℕ
+free{i} = {seq(free)}
+"""
+        inputs = f"{n} circuit{i} {legal} {event} free{i}"
+        if hidden:
+            x, y = map(bits, hidden)
+            return (
+                intro
+                + f"""
+pub question{i} : (alarm : List Bool → Bool) → Visible {inputs} alarm → ⊥
+question{i} = hidden-sound {inputs} {x} {y} {collision(0)}
+"""
+            )
+        offers = "empty"
+        for wires in reversed(groups):
+            offers = f"(group {seq(wires)} {offers})"
+        intro += f"""
+abbrev offers{i} : Groups
+offers{i} = {offers}
+"""
+        inputs += f" offers{i}"
+
+    claim, terminal, debits = bill
+    width = len(terminal)
+
+    def row(values):
         result = "end"
-        for _ in range(width):
-            p, hit = word(xs), word(xs, 1)
+        for p, hit in values:
             result = f"(slot {p} {'true' if hit else 'false'} {result})"
         return result
 
-    follow = row()
+    follow = row(terminal)
     ledger = "settled"
-    justification = "refl"
-    for _ in range(count):
-        amount = word(xs)
+    checks = witness = "refl"
+    trials = "finished"
+    for amount, before, pair in debits:
         ledger = f"(debit {amount} {follow} {ledger})"
-        follow = row()
-        # The type checker must reduce every debit and establish every
-        # affordability inequality. These terms give it no assumptions.
+        follow = row(before)
         fees = "(omega, refl, " * width + "refl" + ")" * width
-        justification = f"(omega, {fees}, {justification})"
-    return f"""
+        checks = f"(omega, {fees}, {checks})"
+        if pair:
+            x, y = map(bits, pair)
+            trials = f"(trial {x} {y} {trials})"
+            witness = f"({collision(width)}, {witness})"
+
+    intro += f"""
 abbrev initial{i} : Row
 initial{i} = {follow}
 
@@ -98,11 +184,31 @@ abbrev ledger{i} : Ledger
 ledger{i} = {ledger}
 
 payment{i} : funded initial{i} ledger{i} {claim}
-payment{i} = {justification}
+payment{i} = {checks}
+"""
+    if model:
+        return (
+            intro
+            + f"""
+abbrev trials{i} : Trials
+trials{i} = {trials}
 
+collisions{i} : Witnessed {inputs} initial{i} ledger{i} trials{i}
+collisions{i} = {witness}
+
+pub question{i} : (plan : List Bool) (alarm : Word → Bool) →
+    Exact {inputs} plan alarm → {claim} ≤ price initial{i} plan
+question{i} = bound-sound {inputs} initial{i} ledger{i} trials{i} {claim}
+    payment{i} collisions{i}
+"""
+        )
+    return (
+        intro
+        + f"""
 pub question{i} : (plan : List Bool) → hits initial{i} ledger{i} plan → {claim} ≤ price initial{i} plan
 question{i} = dual-sound initial{i} ledger{i} {claim} payment{i}
 """
+    )
 
 
 def validate_frame(line):
@@ -135,16 +241,7 @@ def validate_frame(line):
                 word(xs, size - 1)
                 todo.extend([depth + 1, depth + 1])
     else:
-        width, count = word(xs, 512), word(xs, 512)
-        if not width or not count:
-            raise ValueError("Empty payment")
-        word(xs)
-        for j in range(count + 1):
-            if j:
-                word(xs)
-            for _ in range(width):
-                word(xs)
-                word(xs, 1)
+        decode_price(xs)
     if next(xs, None) is not None:
         raise ValueError("Trailing words in a native frame")
 
@@ -173,6 +270,17 @@ def document(data, questions):
     return "\n".join(out).encode()
 
 
+def settings(upstream):
+    std = upstream.resolve() / "antt" / "lib"
+    if not (std / "native").is_dir():
+        raise ValueError("Pass --upstream with the anthropics/rattle checkout")
+    return {
+        "name": "certificate",
+        "mounts": {"std": str(std), "native": str(std / "native")},
+        "native-extensions": ["nat"],
+    }
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("transcript", type=Path)
@@ -181,18 +289,11 @@ def main():
     p.add_argument("--upstream", type=Path, default=ROOT / "build" / "rattle")
     args = p.parse_args()
     source = document(args.transcript.read_bytes(), args.questions)
-    std = args.upstream.resolve() / "antt" / "lib"
-    if not (std / "native").is_dir():
-        p.error("Pass --upstream with the anthropics/rattle checkout")
-    settings = {
-        "name": "certificate",
-        "mounts": {"std": str(std), "native": str(std / "native")},
-        "native-extensions": ["nat"],
-    }
+    config = settings(args.upstream)
     args.out.mkdir(parents=True, exist_ok=False)
     (args.out / "src").mkdir()
     (args.out / "src" / "Lib.antt").write_bytes(source)
-    (args.out / "antt-project.json").write_text(json.dumps(settings, indent=2) + "\n")
+    (args.out / "antt-project.json").write_text(json.dumps(config, indent=2) + "\n")
     print(f"Quoted {len(set(args.questions))} question(s). Check {args.out}/src with AnTT.")
 
 

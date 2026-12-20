@@ -53,6 +53,7 @@ Both integers default to zero. `past(x)` in the event refers to the sample befor
 
 - `"start": "any"` is the default. All entry flip-flop values are free. Declared reset stays inactive, continuously for asynchronous resets. The alarm applies on every complete window. A collision can use a state the real design never reaches.
 - `"start": "reset"` models one active reset edge just before sample zero. The reset must be declared. Inputs at that edge are free and reset stays inactive throughout the retained window. Only the **first complete window** after that reset is valid. State the reset does not clear can remain unknown. Simulation can expose this.
+- `"start": "reachable"` permits any finite legal prefix after a declared reset edge. The alarm works on every complete window under this contract. The entire register vector must fit the current limits of 64 bits and 128 reachable states. Read [the reachability argument](reachability.md) before interpreting a rolling capture.
 - `assume` is an array of single-cycle predicates, each enforced at every retained sample. Temporal references that need a negative time are rejected. For example, `["!sleep || !request"]` rules out a request during sleep. Changing these assumptions can make an impossible detector appear feasible. They are environment obligations, not extra input pins.
 - `prefer` is an optional object mapping a one-bit input to a string such as `"01?11"`. The first character is sample zero and `?` leaves a position free. These preferences help select understandable examples. They never exclude a legal run.
 
@@ -78,6 +79,8 @@ The grammar is smaller than SystemVerilog. An expression must produce one bit. G
 Binary precedence from tightest to loosest is equality, bitwise AND, XOR, bitwise OR, logical AND and logical OR. For a data-dependent computation outside the grammar, express it as a named wire in your RTL and check it with `inspect`.
 
 The [stream project](../src/wirewitness/examples/stream.json) uses `past(stalled) && (!valid || changed(word))`. It catches a producer retracting valid or changing data after the receiver applied backpressure.
+
+For `reachable`, constraints also apply to every ordinary edge before the retained window, starting with the first after reset. All three entry models leave the reset edge's inputs unrestricted.
 
 ## Prices and storage
 

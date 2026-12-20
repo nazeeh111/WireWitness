@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from . import cuts
+from . import cuts, reach
 from .common import Error
 from .logic import Graph
 from .obligations import Network, boundary, existence, indices
@@ -93,6 +93,7 @@ def suggest(problem):
 
 
 def propose(w, selected, budget):
+    reach.discover(w, budget)
     taps = relevant(w, selected)
     examples = {}
     with Oracle(w.graph, budget) as sat:
@@ -111,7 +112,13 @@ def propose(w, selected, budget):
             "forward": suggest(forward(w, image, taps, side, depth)),
             "inverse": suggest(inverse(w, image, taps, side)),
         }
-    return {"format": FORMAT, "selected": selected, "classes": classes, "samples": examples}
+    return {
+        **reach.evidence(w),
+        "format": FORMAT,
+        "selected": selected,
+        "classes": classes,
+        "samples": examples,
+    }
 
 
 @dataclass
@@ -145,7 +152,7 @@ class Classifier:
 def reconstruct(w, doc):
     require(
         isinstance(doc, dict)
-        and set(doc) == {"format", "selected", "classes", "samples"}
+        and set(doc) - {reach.FIELD} == {"format", "selected", "classes", "samples"}
         and doc["format"] == FORMAT,
         "Unknown guard record",
     )
@@ -159,7 +166,8 @@ def reconstruct(w, doc):
         and set(samples) <= set(CLASSES),
         "Missing guard classes or examples",
     )
-    problems = [existence(w, samples[k], k == "bad") for k in sorted(samples)]
+    problems = reach.bind(w, doc)
+    problems += [existence(w, samples[k], k == "bad") for k in sorted(samples)]
     outputs = Graph()
     flags = []
     for side in CLASSES:

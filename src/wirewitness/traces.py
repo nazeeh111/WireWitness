@@ -59,16 +59,30 @@ def runs(w, record, extra=()):
         trace = {k: [signed_word(refs, values) for refs in frames] for k, frames in base.items()}
         tap = {k: ["1" if bit(values, x) else "0" for x in refs] for k, refs in probes.items()}
         pulse = ["x" if x is None else ("1" if bit(values, x) else "0") for x in events]
-        before = {}
-        if s.start == "reset":
+
+        def at(pins, t):
+            before = {}
             for name, p in c.ports.items():
                 if p["direction"] != "input" or name in (s.clock, s.reset):
                     continue
                 before[name] = "".join(
-                    "1" if model.get("in:-1:" + c.inputs[x], False) else "0"
+                    "1" if pins.get(f"in:{t}:" + c.inputs[x], False) else "0"
                     for x in reversed(p["bits"])
                 )
-        return {"signals": trace, "taps": tap, "event": pulse, "reset_inputs": before}
+            return before
+
+        run = {
+            "signals": trace,
+            "taps": tap,
+            "event": pulse,
+            "reset_inputs": at(model, -1) if s.start == "reset" else {},
+        }
+        if w.domain:
+            path = w.domain.path(model)
+            run["state_path"] = path
+            run["reset_inputs"] = at(w.domain.rows[path[0]]["model"], -1)
+            run["prefix"] = [at(w.domain.rows[k]["model"], 0) for k in path[1:]]
+        return run
 
     samples = {k: evaluate(v) for k, v in record["samples"].items()}
     pairs = [
@@ -103,9 +117,12 @@ def vcd(w, traces):
     signals = []
     for title, _, run in executions(traces):
         code.append(f"$scope module {title} $end")
-        for name, values in chain([("ww_event", run["event"])], run["signals"].items()):
+        event = "ww_event"
+        while event in run["signals"]:
+            event += "_"
+        for name, values in chain([(event, run["event"])], run["signals"].items()):
             key = f"n{len(signals)}"
-            meta = w.circuit.module["netnames"].get(name)
+            meta = None if name == event else w.circuit.module["netnames"].get(name)
             span = ""
             if (
                 meta
@@ -167,7 +184,8 @@ def monitor_tb(w, d, traces):
 def source_tb(w, traces, integration=False):
     """For a reset experiment, drive the original RTL and compare named nets."""
     s = w.spec
-    if s.start != "reset":
+    if s.start != "reset" and not (w.domain and w.domain.reset_independent):
+        # Four-state simulation cannot generally realize arbitrary pre-reset bits.
         return None
     code = ["`timescale 1ns/1ps", "module ww_source_replay;"]
     inputs = [(name, p) for name, p in w.circuit.ports.items() if p["direction"] == "input"]
@@ -197,6 +215,10 @@ def source_tb(w, traces, integration=False):
         for key, value in run["reset_inputs"].items():
             code.append(f"        {key} = {literal(value)};")
         code += [tick, f"        {s.reset} = 1'b{1 - s.active};"]
+        for earlier in run.get("prefix", ()):
+            for key, value in earlier.items():
+                code.append(f"        {key} = {literal(value)};")
+            code.append(tick)
         for t in range(s.last + 1):
             for key in run["reset_inputs"]:
                 code.append(f"        {key} = {literal(run['signals'][key][t])};")
@@ -212,14 +234,15 @@ def source_tb(w, traces, integration=False):
                     f'            $fatal(1, "{name} sample {t} net {key}");',
                 ]
             if integration:
-                live = t == s.last
                 code += compare
+            if integration and (not w.domain or t == s.last):
+                live = t == s.last
                 code += [
                     f"        if (ww_valid !== 1'b{int(live)} || ww_alarm !== 1'b{int(live and bad)})",
                     f'            $fatal(1, "Integrated alarm {name} sample {t}");',
                 ]
             code.append(f"        #1 {s.clock} = 1; #5 {s.clock} = 0;")
-        if integration:
+        if integration and not w.domain:
             code.append(
                 f'        if (ww_sticky !== 1\'b{int(bad)}) $fatal(1, "Integrated sticky {name}");'
             )

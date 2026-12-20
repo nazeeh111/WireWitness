@@ -1,0 +1,104 @@
+{
+  "domains": {
+    "any": {
+      "cost": 1,
+      "event": "grant[0] && !acknowledge[0]",
+      "mapping": {
+        "carry": 0,
+        "cells": {
+          "SB_DFFESR": 1,
+          "SB_LUT4": 3
+        },
+        "ff": 1,
+        "lut4": 3,
+        "ram": 0
+      },
+      "pins": [
+        {
+          "index": 0,
+          "net": "acknowledge[0]",
+          "oldest": 0
+        },
+        {
+          "index": 1,
+          "net": "grant[0]",
+          "oldest": 0
+        }
+      ],
+      "proof": "rattle",
+      "status": "over_budget"
+    },
+    "reachable": {
+      "cost": 0,
+      "event": "grant[0] && !acknowledge[0]",
+      "mapping": {
+        "carry": 0,
+        "cells": {
+          "SB_DFFESR": 1,
+          "SB_LUT4": 4
+        },
+        "ff": 1,
+        "lut4": 4,
+        "ram": 0
+      },
+      "pins": [
+        {
+          "index": 0,
+          "net": "acknowledge[0]",
+          "oldest": 0
+        },
+        {
+          "index": 1,
+          "net": "grant_encoded[0]",
+          "oldest": 0
+        },
+        {
+          "index": 2,
+          "net": "grant_encoded[1]",
+          "oldest": 0
+        },
+        {
+          "index": 3,
+          "net": "grant_valid",
+          "oldest": 0
+        }
+      ],
+      "proof": "rattle",
+      "reachability": {
+        "max_witness_steps": 3,
+        "reachable_states": 8,
+        "register_bits": 11,
+        "reset_independent": true
+      },
+      "status": "observable"
+    },
+    "reset": {
+      "cost": 0,
+      "event": "grant[0] && !acknowledge[0]",
+      "mapping": {
+        "carry": 0,
+        "cells": {
+          "SB_DFFESR": 1,
+          "SB_LUT4": 3
+        },
+        "ff": 1,
+        "lut4": 3,
+        "ram": 0
+      },
+      "pins": [],
+      "proof": "rattle",
+      "status": "constant"
+    }
+  },
+  "simulation": {
+    "alarms": 128,
+    "swapped_ack_rejected": true,
+    "testbench_sha256": "5be80777d7e7a75d655dd18ac89eb1c4a9e3bfd7dff7a619b89117600aa2abf1",
+    "transitions": 2048
+  },
+  "sources": {
+    "arbiter.v": "d54d337db4812f927b2e9b5788dfa39f9bd578ad01b7846c5fa7f2610b0923fa",
+    "priority_encoder.v": "df28220d95b47df349a72803a9751aad331eb8e1435416e8686d00572a974dd5"
+  },
+  "upstream": "48ff7a7e2ef782cf778d47910cf85835c64b1bce"
+}

@@ -64,16 +64,22 @@ const WWCapture=(()=>{
   function show(r) {
     const c=content(),d=c?.report;
     const titles=d?status[d.status]:["Analyze a captured waveform","Check whether the observed values force a failure, exclude it or leave both executions possible."];
-    heading((d&&!checked(d)?"Unchecked · ":"")+titles[0],titles[1],'<button class="flat" data-page="trace">Compiled plan '+icon("right")+'</button>');
+    const policy=WWReads.has(c);
+    const title=policy?"Resolve the missing readings":titles[0];
+    const description=policy?"The original readings admit both outcomes. Find the next bit to read from the same execution.":titles[1];
+    heading((d&&!checked(d)?"Unchecked · ":"")+title,description,
+      delayAction()+ '<button class="flat" data-page="trace">Compiled plan '+icon("right")+'</button>');
     const any=d&&Object.keys(d.samples).length;
     display=any?{...r,traces:{pairs:[],signals:c.signals,samples:d.samples}}:null;
     const summary=d?`<article class="panel body block"><h2>Sampling</h2>
-      ${c.source?`<p class="muted small">${esc(c.source)}. Target tag 41. The VCD clock shows sample order.</p>`:""}
+      ${c.source?`<p class="muted small">${esc(c.source)}.${c.recording?" Target tag 41. The VCD clock shows sample order.":""}</p>`:""}
       ${pairs([["Target","Cycle "+r.history],["VCD time",d.edge_times[r.history]],["Clock",d.settings.clock],["Edges skipped",d.settings.skip],
           ["Known bits",num(d.known_bits)],["Wildcard bits",num(d.unknown_bits)],["Proof obligations",d.questions]])}
       <p class="muted small">${scope(r)} ${r.reset?(d.settings.reset?"Reset checked at sampled edges.":"Reset assumed from the project."):""} ${r.assume.length?"Conditional on "+esc(r.assume.join(", "))+".":""}</p>
       <details><summary>Mapped signals</summary>${pairs(Object.entries(d.settings.map))}</details></article>`:"";
     $("#screen").innerHTML=`<div class="grid"><div class="stack">
+      ${WWReads.panel(c,command(r,c,true))}
+      ${policy?'<p class="muted">Original capture · These reconstructions use only the initial readings.</p>':""}
       ${d?explain(c):""}
       ${any?timingPanel(display):""}
       ${history(c)}
@@ -91,6 +97,7 @@ const WWCapture=(()=>{
     modal("Capture evidence",`<p>${checked(c.report)?"Rattle accepted this analysis.":"This analysis is unchecked."} Replay requires the original capture and project.</p>
     <div class="downloads">
       <button data-act="capZip"><span>Diagnosis ZIP<small>Claim, readings and available proof</small></span>${icon("export")}</button>
+      ${WWReads.has(c)?'<button data-act="readSave"><span>Read policy ZIP<small>Fixed set, adaptive tree and evidence</small></span>'+icon("export")+'</button>':""}
       <button data-act="capInput"><span>Input VCD<small>Original trace used for this diagnosis</small></span>${icon("export")}</button>
       ${c.output?'<button data-act="capOutput"><span>Compatible VCD<small>Reconstructed sample executions</small></span>'+icon("export")+'</button>':""}
       ${item().sources?'<button data-save="project"><span>Project with RTL<small>design.wwproj</small></span>'+icon("export")+'</button>':""}
@@ -98,6 +105,7 @@ const WWCapture=(()=>{
   }
   async function action(kind) {
     const c=content();
+    if(kind.startsWith("read"))return WWReads.action(c,kind);
     if(kind==="capInput"&&c)return save("capture.vcd",c.input);
     if(kind==="capOutput"&&c)return save("compatible.vcd",c.output);
     if(kind==="capZip"&&c)return save("evidence.zip",Uint8Array.from(atob(c.bundle),ch=>ch.charCodeAt(0)),"application/zip");

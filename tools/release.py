@@ -12,7 +12,7 @@ import subprocess
 import tarfile
 from pathlib import Path
 
-from deps import REVISION, ROOT
+from deps import COMPILER_SHA, REVISION, ROOT
 
 VERSION = "0.1.0"
 PACKAGE = f"wirewitness-{VERSION}-linux-x86_64"
@@ -22,9 +22,34 @@ def digest(data):
     return hashlib.sha256(data).hexdigest()
 
 
+def checked_build(tree, binary, receipt):
+    """Tie the shipped ELF to the recorded compiler run and exact source inputs."""
+    sources = {
+        name: digest(data)
+        for name, (data, _) in tree.items()
+        if name.startswith("kernel/") and name.endswith((".rt", ".antt"))
+    }
+    steps = receipt.get("steps", [])
+    if (
+        not sources
+        or receipt.get("sources") != sources
+        or receipt.get("upstream") != REVISION
+        or receipt.get("compiler") != COMPILER_SHA
+        or len(steps) < 2
+        or [s.get("kind") for s in steps[-2:]] != ["theorem", "verdict"]
+        or any(s.get("crate") != "witness" for s in steps[-2:])
+        or steps[-1].get("sha256") != digest(binary)
+    ):
+        raise SystemExit("Checker or proof inputs differ from the recorded Rattle build")
+
+
 def files(root=ROOT, notices=None):
     """Take only versioned project material and positive allowlists of build outputs."""
-    paths = subprocess.check_output(["git", "-C", root, "ls-files", "-z"]).decode().split("\0")
+    git = ["git", "-C", root]
+    if subprocess.run([*git, "diff", "--quiet", "HEAD", "--"], check=False).returncode:
+        raise SystemExit("Build release archives from a clean tracked checkout")
+    commit = subprocess.check_output([*git, "rev-parse", "HEAD"], text=True).strip()
+    paths = subprocess.check_output([*git, "ls-files", "--stage", "-z"]).decode().split("\0")
     result = {}
 
     def include(file, name, mode):
@@ -32,12 +57,16 @@ def files(root=ROOT, notices=None):
             raise SystemExit(f"Missing, duplicate or linked file {name}")
         result[name] = (file.read_bytes(), mode)
 
-    for name in paths:
-        if not name or name.startswith((".github/", ".gitignore")):
+    for record in filter(None, paths):
+        entry, name = record.split("\t", 1)
+        mode, _, stage = entry.split()
+        if mode not in ("100644", "100755") or stage != "0":
+            raise SystemExit(f"Unexpected source entry {name}")
+        if name.startswith((".github/", ".gitignore")):
             continue
         if ".env" in Path(name).name or name.startswith((".work/", "build/", "dist/")):
             raise SystemExit(f"Private path in the source manifest {name}")
-        include(root / name, name, 0o755 if name == "ww" else 0o644)
+        include(root / name, name, int(mode, 8) & 0o777)
     for name in ("README.md", "ww", "docs/demo.html", "kernel/src/main.rt", "LICENSE", "NOTICE"):
         if name not in result:
             raise SystemExit(f"Build from the versioned checkout. Missing {name}")
@@ -46,6 +75,13 @@ def files(root=ROOT, notices=None):
     header = result["build/wirewitness-kernel"][0]
     if not (header[:6] == b"\x7fELF\x02\x01" and header[18:20] == b"\x3e\x00"):
         raise SystemExit("Expected a Linux x86-64 checker")
+    receipt = root / "build/native/build.json"
+    if not receipt.exists():
+        receipt = root / "docs/evidence/rattle.json"
+    build = json.loads(receipt.read_bytes())
+    checked_build(result, header, build)
+    for step in build["steps"]:
+        step.pop("seconds", None)
     notices = notices or root / "build/community/notices"
     if not (notices / "rattle" / "LICENSE").is_file():
         raise SystemExit("Missing upstream redistribution notices")
@@ -56,7 +92,9 @@ def files(root=ROOT, notices=None):
         "format": "wirewitness.release/1",
         "name": PACKAGE,
         "version": VERSION,
+        "source_commit": commit,
         "rattle_revision": REVISION,
+        "checker_build": build,
         "sha256": {k: digest(data) for k, (data, _) in result.items()},
     }
     result["RELEASE.json"] = ((json.dumps(manifest, indent=2, sort_keys=True) + "\n").encode(), 0o644)

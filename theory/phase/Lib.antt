@@ -1,0 +1,144 @@
+pub mod Nand
+pub mod Observer
+
+-- The phase scheduler from src/wirewitness/examples/phase.sv.
+-- Input pins 0-6 are false, true, slot[0..3], advance. Gate pairs are
+-- the shared transition prefix of the witness and closure questions.
+from std.Bool use Bool, false, true, not, ◌&&◌
+from std.List use List, [], ◌∷◌
+from std.Logic use inl, inr
+from std.Path use refl, ◌≡◌
+from phase.Nand use Gate, value
+from phase.Observer use
+    Closed, ExactOn, Listed, Origins, Reachable, close-table, covers,
+    reachable-iff, reaches, transfer-collision, transfer-exact
+
+abbrev pub State : Type 0
+State = Bool × Bool × Bool × Bool
+
+abbrev pub s1 : State
+s1 = (true, false, false, false)
+abbrev pub s2 : State
+s2 = (false, true, false, false)
+abbrev pub s4 : State
+s4 = (false, false, true, false)
+abbrev pub s8 : State
+s8 = (false, false, false, true)
+
+abbrev pub reset : State → Bool → State
+reset s a = s1
+
+abbrev pub transition : List Gate
+transition = [
+    (5, 6), (7, 7), (6, 6), (2, 9), (10, 10), (7, 10),
+    (12, 12), (2, 6), (14, 14), (3, 9), (16, 16), (14, 16),
+    (18, 18), (3, 6), (20, 20), (4, 9), (22, 22), (20, 22),
+    (24, 24), (4, 6), (26, 26), (5, 9), (28, 28), (26, 28) ]
+
+abbrev pub next : State → Bool → State
+next s a =
+    let wire = value transition [ false, true, s.0, s.1, s.2, s.3, a ] in
+    (wire 12, wire 18, wire 24, wire 30)
+
+abbrev pub allow : State → Bool → Bool
+allow s a = true
+
+abbrev pub states : List State
+states = [ s8, s4, s2, s1 ]
+
+abbrev pub recorded : State → Type 0
+recorded s = Listed s states
+
+abbrev pub possible : State → Type 0
+possible = Reachable reset next allow
+
+step8 : (a : Bool) → allow s8 a ≡ true → recorded (next s8 a)
+step8 false ok = inl refl
+step8 true ok = inr (inr (inr (inl refl)))
+
+step4 : (a : Bool) → allow s4 a ≡ true → recorded (next s4 a)
+step4 false ok = inr (inl refl)
+step4 true ok = inl refl
+
+step2 : (a : Bool) → allow s2 a ≡ true → recorded (next s2 a)
+step2 false ok = inr (inr (inl refl))
+step2 true ok = inr (inl refl)
+
+step1 : (a : Bool) → allow s1 a ≡ true → recorded (next s1 a)
+step1 false ok = inr (inr (inr (inl refl)))
+step1 true ok = inr (inr (inl refl))
+
+closed : Closed reset next allow states
+closed = close-table reset next allow states
+    (λ s u. inr (inr (inr (inl refl)))) (step8, (step4, (step2, (step1, tt))))
+
+origins : Origins reset next allow states
+origins =
+    (inr (s4, inl refl, true, refl, refl),
+    (inr (s2, inl refl, true, refl, refl),
+    (inr (s1, inl refl, true, refl, refl),
+    (inl (s1, false, refl), tt))))
+
+pub exact-states : (s : State) → (recorded s → possible s) × (possible s → recorded s)
+exact-states = reachable-iff reset next allow states closed origins
+
+-- Request does not affect the transition and advance does not affect
+-- this one-sample window. Its word is the existing debug bus plus request.
+abbrev pub Sample : Type 0
+Sample = State × Bool
+
+abbrev pub start : Sample → State
+start w = w.0
+
+abbrev pub valid : Sample → Type 0
+valid w = Unit {0}
+
+abbrev pub event : Sample → Bool
+event w = value [ (2, 3), (7, 7) ]
+    [ false, true, w.1, w.0.3, w.0.0, w.0.1, w.0.2 ] 8
+
+abbrev pub probes : Sample → Bool × Bool × Bool × Bool
+probes w = (w.0.0, w.0.1, w.0.2, w.1)
+
+-- AIG nodes 6, 7 and 8 of the recorded detector, during valid sampling.
+abbrev pub alarm : Bool × Bool × Bool × Bool → Bool
+alarm word = (not word.1 && not word.0) && (not word.2 && word.3)
+
+row8 : (r : Bool) → alarm (probes (s8, r)) ≡ event (s8, r)
+row8 false = refl
+row8 true = refl
+row4 : (r : Bool) → alarm (probes (s4, r)) ≡ event (s4, r)
+row4 false = refl
+row4 true = refl
+row2 : (r : Bool) → alarm (probes (s2, r)) ≡ event (s2, r)
+row2 false = refl
+row2 true = refl
+row1 : (r : Bool) → alarm (probes (s1, r)) ≡ event (s1, r)
+row1 false = refl
+row1 true = refl
+
+agree : (s : State) → recorded s → (r : Bool) → alarm (probes (s, r)) ≡ event (s, r)
+agree s (inl eq) = rw eq row8
+agree s (inr (inl eq)) = rw eq row4
+agree s (inr (inr (inl eq))) = rw eq row2
+agree s (inr (inr (inr (inl eq)))) = rw eq row1
+agree s (inr (inr (inr (inr bad)))) = absurd bad
+
+pub exact-monitor : ExactOn start valid event probes possible alarm
+exact-monitor = transfer-exact start valid event probes recorded possible
+    (covers reset next allow states closed) alarm (λ w. agree w.0.0 w.2 w.0.1)
+
+pub unrestricted-impossible : (other : Bool × Bool × Bool × Bool → Bool) →
+    ExactOn start valid event probes (λ s. Unit {0}) other → ⊥
+unrestricted-impossible = transfer-collision start valid event probes
+    (λ s. Unit {0}) (λ s. Unit {0}) (λ s h. h)
+    ((s8, true), tt, tt) (((false, false, false, false), true), tt, tt) refl refl refl
+
+abbrev pub early : Sample → Bool × Bool × Bool
+early w = (w.0.0, w.0.1, w.0.2)
+
+pub missing-request : (other : Bool × Bool × Bool → Bool) →
+    ExactOn start valid event early possible other → ⊥
+missing-request = transfer-collision start valid event early recorded possible
+    (reaches reset next allow states origins)
+    ((s8, true), tt, inl refl) ((s8, false), tt, inl refl) refl refl refl
