@@ -15,12 +15,12 @@ Suppose five signals are easy to reach next to a CPU but expensive to route acro
 ./ww encode bus/project.json --send high mem_wstrb \
   --also 'mem_valid && !mem_instr && !mem_ready && high && write' \
   --also 'mem_valid && !mem_instr && mem_ready && high && partial' \
-  --synth -o build/bus
+  --lut4 --synth -o build/bus
 
 ./ww encode bus/project.json --send high mem_wstrb \
   --also 'mem_valid && !mem_instr && !mem_ready && high && write' \
   --also 'mem_valid && !mem_instr && mem_ready && high && partial' \
-  --replay build/bus
+  --lut4 --replay build/bus
 ```
 
 Open `build/bus/report.html` for the interactive signal path on your own result. The timeline in the published lab comes from a separate CPU simulation. Local reports expose the legal rows directly. When a wire is hidden, the display compares the visible pins against **all** legal rows. A suggested repair restores the smallest number of hidden positions that determines this particular sample, with the existing code fixed. This is an interactive calculation outside the proof. It does not change the certified design.
@@ -52,9 +52,9 @@ Remove `high` from `--send` and choose a new output path. A low and a high load 
 | --- | ---: | ---: | ---: | ---: | ---: |
 | [AXI stream register, from reset](evidence/channel/axis/bundle/report.json) | 2 | 1 | 1 | 2 | 2 |
 | [Same register, arbitrary entry](evidence/channel/any/bundle/report.json) | 3 | 2 | 1 | 2 | 2 |
-| [Memory requests](evidence/channel/requests/bundle/report.json) | 5 | 2 | 4 | 5 | 7 |
+| [Memory requests](evidence/channel/requests/bundle/report.json) | 5 | 2 | 3 | 4 | 5 |
 
-The logic counts come from three separate Yosys `synth_ice40` runs per contract. The generated solutions match the widths of hand-packed codes. The proposed memory interface spends four LUTs at the sender and saves two at the receiver, for a net cost of two LUTs under independent mapping. A synthesis tool can merge logic across a flattened boundary. Place and preserve the two blocks separately if their physical location matters.
+The logic counts come from three separate Yosys `synth_ice40` runs per contract. The generated solutions match the widths of hand-packed codes. Factoring shared predicates in the memory design costs three LUTs at the sender and saves one at the receiver, for a net cost of two. The [placement study](../integration/channel/MAPPING.md) pairs registered endpoints across the FPGA and measures the routes. A synthesis tool can merge logic across a flattened boundary. Place and preserve the two blocks separately if their physical location matters.
 
 For the [skid register](../integration/channel/README.md#skid-insertion-and-refill) the receiver knows two ready bits. One event reports a valid input placed in the temporary register. The other reports a valid word moved out of it. Constraining the control state to the reset-reachable set saves one wire. The minimum encoded width depends on the reset contract.
 
@@ -64,6 +64,16 @@ make channel-proof
 ```
 
 The first command downloads the pinned upstream RTL when absent. It replays all three bundles and compares the original logic, hand design and generated circuits in simulation. The second uses both AnTT kernels on [the exact sample tables](evidence/channel). Use `python3 integration/channel/run.py --cache DIR --out NEW_DIR` with a local source cache for an offline repeat.
+
+## How the compiler finds shared logic
+
+`--lut4` uses the same information problem again **inside** each block. Suppose a predicate can read four pins, and downstream logic keeps only some of the available inputs. Can one bit from that predicate replace the discarded pins for every output? The [factoring pass](../src/wirewitness/channel_lut.py) joins predicate words that need different answers with the same retained inputs. Two-coloring this graph finds a bit that works. Some retained inputs may also feed the predicate.
+
+For the memory sender, the compiler discovers a test for **uniform byte strobes**. Its first truth mask, `0x8001`, is true on only `0000` and `1111`. Keeping one strobe then distinguishes a load from a full store. The outputs also use the region bit. This costs one shared LUT and two output LUTs. The remote receiver shares a different test, `mem_valid && !mem_instr`.
+
+Omit `--lut4` for the default multiplexer implementation, or repeat the flag on both compilation and replay. The search greedily favors replacing more pins, then less overlap. It can fall back to conditional splits on individual outputs. It currently accepts at most eight available input bits in each block, including receiver inputs in the raw control. The `--min-inputs` option can reduce the local set before factoring.
+
+The report lists a proposed size and depth with zero cost for wires and constants. `--synth` separately counts mapped cells. For this particular memory table, [a native obstruction check and a gate-count argument](../integration/channel/LUT_PROOF.md) give matching lower bounds for the three circuits over single-output four-input LUTs. **The compiler makes no general LUT optimality claim.** Check the actual toolchain before using the result. The exported predicates use ordinary Verilog and the [Yosys hierarchy attribute](https://yosyshq.readthedocs.io/projects/yosys/en/v0.53/cmd/flatten.html). A different mapper may restructure them.
 
 ## How many pins must the encoder read?
 

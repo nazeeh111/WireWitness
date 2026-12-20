@@ -6,7 +6,7 @@ import json
 from copy import deepcopy
 from pathlib import Path
 
-from . import channel_graph, channel_rtl, channel_support, proof
+from . import channel_graph, channel_lut, channel_rtl, channel_support, proof
 from .channel_table import Relation
 from .common import Budget, Limit, canonical, digest
 from .engine import Project, read_files, read_record, verify_artifacts, write_files
@@ -24,19 +24,25 @@ def group(w, signals):
     return [t for name in signals for t in reversed(w.taps([name], 0))]
 
 
-def binding(project, send, also, *, min_inputs=False):
+def binding(project, send, also, *, min_inputs=False, lut4=False):
     options = [list(send), list(also)]
     if min_inputs:
         options.append("min-inputs")
+    if lut4:
+        options.append("lut4")
     return {**project.binding, "channel": digest(canonical(options))}
 
 
 class Channel:
     """Separate functional width, local logic and raw pin count."""
 
-    def __init__(self, project, send, also=(), *, record=None, timeout=120, min_inputs=False):
-        self.binding = binding(project, send, also, min_inputs=min_inputs)
+    def __init__(
+        self, project, send, also=(), *, record=None, timeout=120, min_inputs=False, lut4=False
+    ):
+        self.binding = binding(project, send, also, min_inputs=min_inputs, lut4=lut4)
         fields = CHOICE | {"support"} if min_inputs else CHOICE
+        if lut4:
+            fields = fields | {"lut4"}
         self.send = tuple(send)
         # The existing probe menu can be large. The sender boundary here
         # is explicit and every raw wire costs exactly one.
@@ -92,6 +98,12 @@ class Channel:
             else:
                 self._record = channel_support.solve(self._record, budget)
         bounds = channel_support.check(self._record)
+        self.luts = None
+        if lut4:
+            if record is None:
+                self._record["lut4"] = None if self.hidden else channel_lut.solve(self._record, budget)
+            self.luts, checks = channel_lut.check(self._record)
+            bounds.extend(checks)
         self.problems = [*table.problems, *table.channel_claims(self._record), *bounds]
         self.edges = channel_graph.conflicts(table.rows)[1]
         self.trees = None
@@ -167,6 +179,7 @@ class Channel:
                 "raw": None if raw is None else [self.sender[i] for i in raw],
                 "width": r["width"],
                 **local,
+                **({"lut4": self.luts} if "lut4" in r else {}),
                 "messages": len({c for _, c in r["encoder"]}),
                 "clique": r["clique"],
                 "hidden": hidden,
@@ -202,8 +215,8 @@ class Channel:
         write_files(path, self.binding, files)
 
     @classmethod
-    def replay(cls, project, send, also, path, *, timeout=120, eda=True, min_inputs=False):
-        data = read_files(path, binding(project, send, also, min_inputs=min_inputs))
+    def replay(cls, project, send, also, path, *, timeout=120, eda=True, min_inputs=False, lut4=False):
+        data = read_files(path, binding(project, send, also, min_inputs=min_inputs, lut4=lut4))
         out = cls(
             project,
             send,
@@ -211,6 +224,7 @@ class Channel:
             record=read_record(data, "channel.json"),
             timeout=timeout,
             min_inputs=min_inputs,
+            lut4=lut4,
         )
         verify_artifacts(out, data, timeout, measurements=True, viewer=True)
         if eda:
@@ -231,10 +245,16 @@ def run(args):
             timeout=args.timeout,
             eda=not args.no_eda,
             min_inputs=args.min_inputs,
+            lut4=args.lut4,
         )
     else:
         result = Channel(
-            project, args.send, args.also, timeout=args.timeout, min_inputs=args.min_inputs
+            project,
+            args.send,
+            args.also,
+            timeout=args.timeout,
+            min_inputs=args.min_inputs,
+            lut4=args.lut4,
         )
         result.certify(timeout=args.timeout)
         if not args.no_eda:
@@ -270,6 +290,13 @@ def run(args):
         print(
             f"  {r['projected_rows']} projected samples  ·  {r['conflicts']} conflicting sender pairs"
         )
+        if result.luts:
+            print(
+                "  Proposed LUT4 network  "
+                + "  ·  ".join(
+                    f"{k} {v['lut4']} at depth {v['depth']}" for k, v in result.luts.items()
+                )
+            )
         if result.mapping:
             print(
                 "  iCE40 standalone  "
@@ -297,6 +324,11 @@ def add_parser(sub):
         "--min-inputs",
         action="store_true",
         help="also minimize local sender bits at minimum width (repeat on replay)",
+    )
+    p.add_argument(
+        "--lut4",
+        action="store_true",
+        help="factor shared four-input LUTs, with native circuit checks (repeat on replay)",
     )
     dest = p.add_mutually_exclusive_group(required=True)
     dest.add_argument("-o", "--out", type=Path, help="new hardware and evidence directory")

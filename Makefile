@@ -8,7 +8,7 @@ KIT = build/community
 export PYTHONDONTWRITEBYTECODE := 1
 export PYTHONPATH := $(CURDIR)/src
 
-.PHONY: help source bootstrap kernel community community-deps check-logic quote adaptive-proof tracking-proof channel-proof axis-proof channels check-tour doctor test test-all test-ui test-live test-portable stress-observer demo studio tour bench integrated scaling scope arbiter fifo wheel release
+.PHONY: help source bootstrap kernel community community-deps check-logic quote adaptive-proof tracking-proof channel-proof axis-proof channels channel-map lut-proof check-tour doctor test test-all test-ui test-live test-portable stress-observer demo studio tour bench integrated scaling scope arbiter fifo wheel release
 
 help:
 	@printf '%s\n' \
@@ -24,6 +24,8 @@ help:
 	  'make channel-proof  Prove three widths and one hidden pair in AnTT' \
 	  'make axis-proof     Prove one-bit AXI control on every active prefix after make channels' \
 	  'make channels       Simulate the encoder with a CPU and an AXI register' \
+	  'make lut-proof      Replay the memory interface LUT4 obstructions' \
+	  'make channel-map    Simulate and route the registered channels and controls' \
 	  'make test-all      Require native and EDA tools and run the Python and DOM tests' \
 	  'make stress-observer  Check continuations and all three-state pair merges' \
 	  'make test-live     Exercise a real local HTTP studio from inspection to replay evidence' \
@@ -81,6 +83,16 @@ axis-proof:
 
 channels:
 	$(PYTHON) integration/channel/run.py
+
+lut-proof:
+	$(PYTHON) integration/channel/lut_proof.py --replay integration/channel/requests-lut4.json
+	$(PYTHON) integration/channel/test_lut_proof.py
+	$(PYTHON) integration/channel/lut_bounds.py --mapped integration/channel/mapped.json
+
+channel-map:
+	$(PYTHON) integration/channel/map.py --out build/channel-map.json --jobs $(JOBS)
+	$(PYTHON) integration/channel/lut_bounds.py --mapped build/channel-map.json
+	$(PYTHON) integration/channel/summarize.py --input build/channel-map.json
 
 doctor:
 	$(WW) doctor

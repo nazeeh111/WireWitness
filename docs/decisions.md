@@ -2,6 +2,12 @@
 
 This is an index of decisions that affect interpretation of evidence. For commands, start at [installation](install.md) and [replay](verification.md). Each receipt describes one run. Build locally to check it again.
 
+## 2026-12-20 · LUT factoring and physical controls
+
+The [factoring pass](../src/wirewitness/channel_lut.py) reuses the one-way observation test to replace multiple inputs with one shared predicate. Preserve intermediate predicate hierarchy through mapping. A first flattened variant of the memory channel grew from three proposed sender LUTs to five mapped LUTs. A lookup with an unknown Verilog index also lost a definite zero on an inactive transfer. Use conditional merge semantics and keep the [idle-cycle test](../tests/test_channel_lut.py).
+
+The revised CPU design matches the hand logic count. The [registered trials](../integration/channel/MAPPING.md) use five new seeds after development on three. The two-wire proposal saves crossing resources on the memory channel. Its longer critical path cautions against treating width as a proxy for timing or overall area.
+
 ## 2026-12-20 · Capture identity
 
 An Icarus VCD can declare both the ascending vector `data [2:3]` and a distinct escaped scalar `\data[2]`. In a regression they held opposite values at the same sampled edge. Choosing the direct name silently reversed a diagnosis. The reader now [rejects ambiguous bindings](../src/wirewitness/capture.py) on both diagnosis and replay. Map a whole vector or use a unique alias. [Tests](../tests/test_capture.py) retain the real Icarus case. The proof checks the supplied readings, so the choice of source bit must be audited before invoking the checker.

@@ -36,30 +36,9 @@ def _mask(groups):
     return mask
 
 
-def _binary(graph):
-    """Return a two-coloring or a simple odd cycle in path order."""
-    paths, palette = {}, {}
-    for root in graph:
-        if root in paths:
-            continue
-        paths[root], palette[root] = [root], 0
-        queue = [root]
-        for x in queue:
-            for y in sorted(graph[x]):
-                if y not in paths:
-                    paths[y], palette[y] = paths[x] + [y], 1 - palette[x]
-                    queue.append(y)
-                elif palette[x] == palette[y]:
-                    a, b = paths[x], paths[y]
-                    # Same-parity neighbors of a BFS tree have equal depth.
-                    i = next(i for i in range(len(a)) if a[i] != b[i])
-                    return None, a[i - 1 :] + b[: i - 1 : -1], 2
-    return palette, [], 0
-
-
 def _trial(graph, width, budget):
     if width == 1:
-        return _binary(graph)
+        return cg.two_color(graph)
     capacity = 1 << width
     anchors = cg.clique(graph)
     palette = cg.color(graph, anchors, capacity, budget)

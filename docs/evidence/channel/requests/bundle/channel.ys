@@ -1,4 +1,5 @@
 read_verilog -sv -noautowire channel.sv raw.sv channel_miter.sv
+setattr -mod -unset keep_hierarchy
 prep -top ww_channel_miter -flatten
 check -assert
 sat -verify -enable_undef -set-def-inputs -prove sender_ok 1 */w:sender_ok %ci*

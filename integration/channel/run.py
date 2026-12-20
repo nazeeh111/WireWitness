@@ -31,7 +31,7 @@ def check_bundle(name, out, replay):
     project = out / (name + ".json")
     send, also = (["high", "mem_wstrb"], STORES) if name == "requests" else (SKID, REFILL)
     cfg = json.loads(project.read_bytes())
-    extra = ["min-inputs"] if name == "axis" else []
+    extra = {"axis": ["min-inputs"], "requests": ["lut4"]}.get(name, [])
     binding = json.loads((bundle / "manifest.json").read_bytes())["binding"]
     expected = {
         "netlist": binding["netlist"],  # Only CLI replay reimports the design.
@@ -53,6 +53,16 @@ def check_bundle(name, out, replay):
                 report["sender_minimum"] == 3 and report["sender_inputs"] == SKID,
                 "Expected all three local inputs at the minimum crossing width",
             )
+        if name == "requests":
+            require(
+                report["lut4"]
+                == {
+                    "sender": {"lut4": 3, "depth": 2},
+                    "receiver": {"lut4": 4, "depth": 2},
+                    "raw": {"lut4": 5, "depth": 2},
+                },
+                "Expected the shared-predicate implementation",
+            )
     record = json.loads(data["channel.json"])
     for file in ("channel.sv", "raw.sv"):
         (out / file).write_bytes(data[file])
@@ -69,8 +79,12 @@ def simulate(name, out):
     if name == "any":
         cmd.append("-DANY")
     subprocess.run(cmd + sources + ["channel.sv", "raw.sv", bench], cwd=out, check=True, timeout=120)
-    log = subprocess.check_output(["vvp", "sim"], cwd=out, text=True, timeout=120)
+    process = subprocess.run(
+        ["vvp", "sim"], cwd=out, text=True, timeout=120, capture_output=True, check=False
+    )
+    log = process.stdout + process.stderr
     (out / "simulation.log").write_text(log)
+    require(process.returncode == 0, f"Simulation failed for {name}\n{log[-700:]}")
     require("CHANNEL PASS" in log.splitlines(), f"Incomplete {name} simulation")
     if cpu:
         bad = subprocess.run(

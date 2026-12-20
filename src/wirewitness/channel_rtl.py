@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from . import validation
+from . import channel_lut, validation
 from .channel_support import projected_encoder
 from .common import execute, tool
 from .spec import require
@@ -75,12 +75,18 @@ def _sizes(model):
 
 def _hardware(model):
     n, m, p, w, r = _sizes(model)
+
+    def module(name, inputs, output, width, rows):
+        if "lut4" in model:
+            return channel_lut.emit("ww_" + name, inputs, output, width, model["lut4"][name])
+        return _module("ww_" + name, inputs, output, width, rows)
+
     # Keep the original port numbering but prevent the mux builder from
     # substituting a correlated input outside the certified support.
     table = projected_encoder(model, packed=False) if "support" in model else model["encoder"]
-    sender = _module("ww_sender", [("x", n)], "code", w, table)
+    sender = module("sender", [("x", n)], "code", w, table)
     decoder = (((c << m) | y, e) for c, y, e in model["decoder"])
-    receiver = _module("ww_receiver", [("code", w), ("y", m)], "events", p, decoder)
+    receiver = module("receiver", [("code", w), ("y", m)], "events", p, decoder)
     channel = f"""// Packed MSB first. Logical widths: x={n}, y={m}, code={w}, events={p}.
 // A zero-width port has one dummy bit. Only the listed Boolean rows are specified.
 {sender}
@@ -103,7 +109,7 @@ endmodule
         return raw
 
     baseline = (((project(x) << m) | y, e) for x, y, e in model["rows"])
-    raw = _module("ww_raw", [("raw", r), ("y", m)], "events", p, baseline)
+    raw = module("raw", [("raw", r), ("y", m)], "events", p, baseline)
     return {"channel.sv": channel, "raw.sv": raw}
 
 
@@ -186,6 +192,7 @@ def _checks(model):
     tb.extend(['        $display("WIREWITNESS CHANNEL PASS");', "        $finish;", "    end"])
     script = [
         "read_verilog -sv -noautowire channel.sv raw.sv channel_miter.sv",
+        *(["setattr -mod -unset keep_hierarchy"] if "lut4" in model else []),
         "prep -top ww_channel_miter -flatten",
         "check -assert",
         # Restrict each proof to the complete fan-in of its own result.

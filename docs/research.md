@@ -62,6 +62,8 @@ Suppose a distant trigger has pins Y, and the sender has pins X. A single messag
 
 [Sawada, Suyama and Nagoya (ICCAD 1995)](https://www.cs.york.ac.uk/rts/docs/SIGDA-Compendium-1994-2004/papers/1995/iccad95/pdffiles/06a_2.pdf) already use support minimization in FPGA functional decomposition. Here a [second optimization](channels.md#what-the-extra-certificate-proves) can recolor an entire shared message while minimizing the union of its input pins. It records failed quotients as necessary support clauses. The [skid example](../integration/channel/CONTROL.md) has both a replayable obstruction and a direct inductive proof that every binary sender needs a pin the minimum raw subset omits.
 
+Inside each channel block WireWitness tries [shared predicates](channels.md#how-the-compiler-finds-shared-logic) over at most four inputs. [Tempia Calvino et al.](https://si2.epfl.ch/demichel/publications/archive/2024/Practical.pdf) develop delay-oriented Ashenhurst–Curtis decomposition, and [Hien et al.](https://people.eecs.berkeley.edu/~alanmi/publications/2025/iwls25_dc.pdf) use don't-cares to improve it. WireWitness uses a small greedy search over overlapping input sets with a common message across multiple outputs. The practical result is a replayable network, with a separate Rattle question for each of the three hardware blocks and a [case-specific bound](../integration/channel/LUT_PROOF.md) that allows alternative label assignments. No priority claim is made for the decomposition algorithm.
+
 ## Where it fits in the FPGA workflow
 
 | Engineering task | Relevant work | How to compare |
@@ -79,5 +81,5 @@ The [benchmark comparisons](../benchmarks/README.md) isolate different parts of 
 
 ## Two experiments worth running next
 
-- **Physical tradeoffs.** The [shared-channel study](channels.md) exposes a cost for computing predicates near the source. Compare routing the raw bus, sending a local code and moving the whole trigger. Constrain the locations, count local fan-in and vary the boundary between sender and receiver. A single-bit predicate may still have expensive fan-in.
+- **Physical tradeoffs.** The [shared-channel study](channels.md) exposes a cost for computing predicates near the source. The [first measurements](../integration/channel/MAPPING.md) constrain the endpoints of raw and encoded channels. The next comparison should place the trigger itself and vary the partition within a congested complete design. A single-bit predicate may still have expensive fan-in.
 - **Reusable sequential summaries.** Compare rebuilding a two-copy circuit at each delay with carrying forward which boundary state pairs can still agree. Use the same legal traces and tap ages in both methods. Measure table growth as well as runtime and ask when carrying finite control-state pairs forward is cheaper than re-unrolling the datapath for each delay.

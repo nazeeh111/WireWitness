@@ -178,7 +178,9 @@ test("exports are byte-identical and readable without any network access",{skip}
   const {el,click,saved}=await view();
   click(viewTab("rtl"));
   assert.match(el("#preview").textContent,/module ww_sender/);
-  assert.match(el("#replay").textContent,/--send high mem_wstrb --also/);
+  assert.match(el("#replay").textContent,/--send high mem_wstrb --lut4 --also/);
+  assert.match(el(".logic").textContent,/Proposed LUT network/);
+  assert.deepEqual([...el(".logic").querySelectorAll("td")].map(t=>Number(t.textContent)),[3,2,4,2,5,2]);
   for(const [name,data] of Object.entries(cases[0].files)){
     if(!name.endsWith(".zip")){
       click('[data-file="'+name+'"]');

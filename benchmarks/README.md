@@ -14,6 +14,10 @@ Each RTL observation result has a specified sampling window and entry condition.
 
 The complete automatic replay grew from 84,451 to 144,336 bytes when strengthened with direct evidence. This time and size cost belongs to checking. It adds no gates to the exported trigger. [Replay the ten direct questions alone](model_proofs/forced.ww) by passing the file to the current native checker and requiring exit zero and the final `CLOSED` line.
 
+## Do fewer wires mean less logic?
+
+For [three event contracts](../integration/channel/MAPPING.md), the compiler and hand-packed codes match in crossing width and mapped LUT count. In 14 of 15 held-out paired placements the narrower bus used fewer routing switches. Across the entire registered path that happened only five times. The [raw routes](../integration/channel/mapped.json), [independent enumeration](../integration/channel/lut_bounds.py) and [native evidence](../integration/channel/LUT_PROOF.md) distinguish physical estimates, finite checks and cost assumptions.
+
 ## Reproduce
 
 [Raw measurements](results/) · [Source manifest](sources.json) · [Contracts](cases/) · [Recorded inputs and checksums](results/provenance.json)

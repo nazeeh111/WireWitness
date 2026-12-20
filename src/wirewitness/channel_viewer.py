@@ -49,6 +49,9 @@ def case(files, sender, *, label=None, event_names=None, samples=()):
     if "support" in model:
         options.append("--min-inputs")
         visible.update({k: report[k] for k in ("sender_minimum", "sender_inputs")})
+    if "lut4" in model:
+        options.append("--lut4")
+        visible["lut4"] = report["lut4"]
     for event in model["events"][1:]:
         options.extend(["--also", event])
     return {

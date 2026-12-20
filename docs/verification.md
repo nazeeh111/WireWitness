@@ -119,6 +119,14 @@ make channels
 make axis-proof
 ```
 
+### Factored hardware
+
+With `encode --lut4` the [record](evidence/channel/requests/bundle/channel.json) includes the ordered LUT input indices, integer masks and output indices for the sender, decoder and raw alternative. Number input pins from the least significant bit, then gates in topological order. The first gate input selects bit zero of the mask address. Output indices start with the least significant output.
+
+The [translator](../src/wirewitness/channel_lut.py) rejects forward references and dependencies on unselected inputs. It interprets each mask as a NAND multiplexer tree. Rattle checks all three translated blocks on their required input rows and uses the sender and receiver networks directly in the per-event circuit obligations. The two-wire message and unmodified side bits are the only data reaching the receiver. [Mutations](../tests/test_channel_lut.py) independently change each of the three masks while preserving valid shape and width.
+
+The host still supplies index, table and HDL translation. The [memory example](../integration/channel/LUT_PROOF.md) also checks necessary conditions against all permutations of its four message labels. The final count argument uses the stated single-output LUT model. AnTT's general message theorem concerns the rows and encoder table. Gate mapping, four-state simulation, area and routed timing have their own evidence.
+
 ## Concrete AnTT replay
 
 The [one-cycle mailbox example](evidence/mailbox/report.json) binds the bundled mailbox sources with `history = 0` and `delay = 0`. This directory is a compact proof example. To regenerate a complete checked bundle, use the first two commands below.

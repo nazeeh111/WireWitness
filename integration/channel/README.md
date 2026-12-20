@@ -8,6 +8,8 @@ The [skid-buffer bench](axis_tb.sv) and [CPU bench](requests_tb.sv) connect the 
 | [Skid buffer at arbitrary entry](any.json) | 32 | 3 | 2 | 2 |
 | [Memory interface](../../src/wirewitness/examples/requests.json) | 256 | 5 | 2 | 2 |
 
+The [registered experiment](MAPPING.md) compares the code against hand implementations and the default multiplexer path after place and route. The [LUT count study](LUT_PROOF.md) gives the scope of the hardware bounds.
+
 ## Run
 
 With [the replay tools](../../docs/install.md) installed, run from the repository root.
@@ -35,5 +37,7 @@ Run `make axis-proof` after `make channels` to check the [reset and uniqueness p
 First the bench exercises every Boolean assignment on the [interface](../../src/wirewitness/examples/requests.sv). X carries address bit 31 and four byte enables. Y carries valid, instruction and ready. The receiver identifies a stalled high load, a stalled high store and an accepted high partial store, all on data requests. Pack low addresses, high reads, high partial writes and high full writes as four cases.
 
 Then the [default PicoRV32 core](../../benchmarks/pico_bus.sv) runs with two active-low reset edges and one wait per data request. Its program stores 42, loads it, writes the four byte lanes, loads the assembled word and stores `0x2a2a2a2a` for inspection. The 18 data samples alone witness both lower bounds. Edges 15 and 21 isolate the region bit. Edge 27 versus each of 33, 39, 45 and 51 isolates one byte enable. Edges 33 and 34 share X but need different event vectors.
+
+The first active cycle in this simulation has invalid data and unknown address, instruction and strobe values. A variable index into a constant LUT produced unknown events even though `mem_valid` was low. The exporter now emits conditional expressions so agreeing branches preserve a definite result. The [regression](../../tests/test_channel_lut.py) also checks that a genuinely unknown address remains unknown on a valid load. The formal model is two-state.
 
 A second run forces the encoder's region input low. The runner requires the specific disagreement on the first high store and saves `requests/wrong_region.log`. The formal replay covers the memory interface. The processor execution demonstrates one reachable trace.

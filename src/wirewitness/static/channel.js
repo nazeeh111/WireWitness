@@ -242,7 +242,16 @@ function rtl(){
   const choices=keys.filter(k=>!k.endsWith(".zip"));
   if(!choices.includes(file))file=choices[0];
   const cmd="./ww encode PROJECT "+C.options+" --replay BUNDLE";
-  const rules=C.events.map((e,k)=>`<div><dt>events[${C.events.length-k-1}] · ${esc(C.names[k])}</dt><dd>${esc(e)}</dd></div>`).join("");
+  const rules=C.events.map((e,k)=>{
+    const label="events["+(C.events.length-k-1)+"]";
+    return `<div><dt>${label}${C.names[k]===label?"":" · "+esc(C.names[k])}</dt><dd>${esc(e)}</dd></div>`;
+  }).join("");
+  const resources=C.lut4?`<section class="logic">
+    <h3>Proposed LUT network</h3><p>Logic nodes before synthesis. Wires and constants cost zero.</p>
+    <table><thead><tr><th>Block</th><th>LUT4</th><th>Depth</th></tr></thead>
+    <tbody>${[["Sender",C.lut4.sender],["Receiver",C.lut4.receiver],["Raw receiver",C.lut4.raw]].map(([name,item])=>
+       `<tr><th>${name}</th><td>${item.lut4}</td><td>${item.depth}</td></tr>`).join("")}</tbody></table>
+    </section>`:"";
   const conditions=[
     "Sample "+C.top+" immediately before the rising edge of "+C.clock+".",
     "Entry mode "+C.start+".",
@@ -260,10 +269,10 @@ function rtl(){
       <div>${buttons?`<div class="controls tabs">${buttons}</div><pre id="preview" tabindex="0"></pre>`:""}
         <dl class="predicates">${rules}</dl></div>
       <div class="files">
-        <h3>Download evidence</h3>${listed}
+        ${resources}<h3>Download evidence</h3>${listed}
         <p>${replay}</p><code id="replay">${esc(cmd)}</code>
         <p>SHA-256 of channel.json</p><code class="hash">${C.sha}</code>
-        <p>Replay checks the circuit questions and certificates. Verilog export has separate simulation and SAT checks. The display itself is outside the proof.</p>
+        <p>Replay checks the circuit questions and certificates.${C.hidden?" This conflict has no RTL.":" Verilog export has separate simulation and SAT checks."} The display itself is outside the proof.</p>
       </div>
     </div>`;
   if(file)$("#preview").textContent=new TextDecoder().decode(decode(file));

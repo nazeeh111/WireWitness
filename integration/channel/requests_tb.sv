@@ -82,7 +82,8 @@ module channel_tb;
         if (resetn) begin
             if (trap !== 0 || mem_valid === 1'bx || (^expected) === 1'bx ||
                 raw_events !== expected || hand !== expected)
-                $fatal(1, "Reference mismatch at cycle %0d", cycle);
+                $fatal(1, "Reference mismatch at cycle %0d x=%b y=%b expected=%b raw=%b hand=%b",
+                    cycle, x, y, expected, raw_events, hand);
             if (events !== expected) $fatal(1, "Encoded mismatch at CPU phase %0d", phase);
             if (waiting && active !== 1) $fatal(1, "Dropped data request");
             if (active) begin

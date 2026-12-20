@@ -56,6 +56,31 @@ def clique(graph):
     return sorted(best)
 
 
+def two_color(graph, *, sparse=False):
+    """Return a two-coloring or a simple odd cycle in path order."""
+    paths, palette = {}, {}
+    for root in graph:
+        if root in paths:
+            continue
+        paths[root], palette[root] = [root], 0
+        queue = [root]
+        for x in queue:
+            for y in sorted(graph[x]):
+                if y not in paths:
+                    paths[y], palette[y] = paths[x] + [y], 1 - palette[x]
+                    queue.append(y)
+                elif palette[x] == palette[y]:
+                    a, b = paths[x], paths[y]
+                    # Same-parity neighbors of a BFS tree have equal depth.
+                    i = next(i for i in range(len(a)) if a[i] != b[i])
+                    return None, a[i - 1 :] + b[: i - 1 : -1], 2
+        # Each connected component may swap labels independently.
+        if sparse and sum(palette[x] for x in queue) * 2 > len(queue):
+            for x in queue:
+                palette[x] ^= 1
+    return palette, [], 0
+
+
 def color(graph, anchors, capacity, budget):
     """Bounded DSATUR backtracking with one representative per color permutation."""
     palette = {x: i for i, x in enumerate(anchors)}

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from . import proposal, reach
+from . import channel_lut, proposal, reach
 from .channel_graph import MAX_ROWS
 from .channel_support import projected_encoder
 from .common import Error, Limit
@@ -16,13 +16,9 @@ from .solver import Oracle
 from .spec import integer, require
 
 
-def matches(n, refs, word):
-    return n.all(t if word >> j & 1 else n.inv(t) for j, t in enumerate(reversed(refs)))
-
-
 def lookup(n, pins, table, width):
     """Sum all cared minterms. Unlisted words default to zero in this model."""
-    terms = [(matches(n, pins, x), code) for x, code in table]
+    terms = [(n.matches(pins, x), code) for x, code in table]
     return [
         n.inv(n.all(n.inv(test) for test, code in terms if code >> i & 1))
         for i in reversed(range(width))
@@ -166,9 +162,9 @@ class Relation:
             previous = row
             n, allowed, outputs = self.network(word)
             self.problems.append(
-                n.problem(f"Realize channel row {j}", n.nand(allowed, matches(n, outputs, value)))
+                n.problem(f"Realize channel row {j}", n.nand(allowed, n.matches(outputs, value)))
             )
-            covered.append(matches(full, ports, value))
+            covered.append(full.matches(ports, value))
         # A conflicting pair is decisive by itself. Coverage is essential
         # for every feasible proposal, even when the table has only two rows.
         pair = len(self.rows) == 2 and self.rows[0][:2] == self.rows[1][:2]
@@ -205,15 +201,23 @@ class Relation:
 
             pair = (trial(i), trial(j)) if left > right else (trial(j), trial(i))
             return [ModelClaim(n.inputs, n.gates, legal, events[event], x + y, [], [pair], None)]
-        encoder = record["encoder"]
-        if "support" in record:
-            x = [x[i] for i in record["support"]["pins"]]
-            encoder = projected_encoder(record)
-        code = lookup(n, x, encoder, record["width"])
+        blocks = record.get("lut4")
+        if blocks:
+            code = channel_lut.lower(n, x, blocks["sender"])
+        else:
+            encoder = record["encoder"]
+            if "support" in record:
+                x = [x[i] for i in record["support"]["pins"]]
+                encoder = projected_encoder(record)
+            code = lookup(n, x, encoder, record["width"])
         observed = code + y
         receive = Network({f"rx:{k}": 2 for k in range(len(observed))})
-        dec = [((c << ny) | side, e) for c, side, e in record["decoder"]]
-        roots = lookup(receive, list(range(2, 2 + len(observed))), dec, ne)
+        pins = list(range(2, 2 + len(observed)))
+        if blocks:
+            roots = channel_lut.lower(receive, pins, blocks["receiver"])
+        else:
+            dec = [((c << ny) | side, e) for c, side, e in record["decoder"]]
+            roots = lookup(receive, pins, dec, ne)
         claims = []
         for event, root in zip(events, roots, strict=True):
             model = ModelClaim(n.inputs, n.gates, legal, event, observed, [], [], Payment([], 0, []))

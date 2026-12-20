@@ -33,6 +33,7 @@ jobs:
       - run: python3 -m pip install .
       - run: wirewitness --version
       - run: python3 benchmarks/audit
+      - run: python3 integration/channel/summarize.py --check
       - run: python3 benchmarks/model_proofs/report.py | diff -u benchmarks/model_proofs/report.md -
       - run: python3 -m unittest discover -s tests -p test_logic.py -v
       - run: make test-ui
@@ -87,6 +88,9 @@ jobs:
           diff -u integration/channel/results.json build/channel-integration/results.json
       - name: Check the skid control recurrence, implementation and support lower bound
         run: make axis-proof
+      - run: make lut-proof
+      - name: Map and route the memory and skid channels with their paired controls
+        run: make channel-map JOBS=2
       - run: python3 tools/check_evidence.py --compare build
       - name: Compare FIFO data, flags, alarms and instrumentation faults
         run: python3 integration/stream_fifo/run.py --pdr --out build/fifo-ci

@@ -90,6 +90,10 @@ class Network:
             )
         return row[0]
 
+    def matches(self, refs, word):
+        """Equality with an MSB-first Boolean word."""
+        return self.all(t if word >> j & 1 else self.inv(t) for j, t in enumerate(reversed(refs)))
+
     def lower(self, graph, refs, map_in):
         mapping = {TRUE: 1, **map_in}
 
