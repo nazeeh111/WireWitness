@@ -511,7 +511,10 @@ def check_suffix(p, symbols, record):
         # agreement by disjointness, independently of the proposed table.
         zero = {symbol for symbol, move in zip(symbols, p.moves, strict=True) if not move[2]}
         one = {symbol for symbol, move in zip(symbols, p.moves, strict=True) if move[2]}
-        require(zero.isdisjoint(one), "Zero history cannot distinguish the event")
+        require(
+            zero.isdisjoint(one),
+            "Ranks fail to cover all indistinguishable suffixes. This event needs more than the current sample.",
+        )
         return
     if length is not None:
         groups = defaultdict(list)
