@@ -14,7 +14,90 @@ MAX_TRANSFERS = 8192
 MAX_WORDS = 5_000_000
 
 
-def template(moves, states, pins, kind):
+def _product_plan(rows, pins):
+    """Minimize distinct subproducts for a common binary tree over tap and state factors."""
+    # Bit j selects the predicate on tap j. The high dimension selects
+    # the active state literal. Every distinct projection of the rows
+    # onto an internal subset needs one AND node, shared by all its uses.
+    state = 1 << pins
+    values = {w | (q << pins) for q, w in rows}
+    cost = {}
+    tree = {}
+    for mask in range(1, 2 * state):
+        rest = mask & (mask - 1)
+        if not rest:
+            cost[mask] = 0
+            tree[mask] = mask.bit_length() - 1
+            continue
+        # Only one side of a split contains the least significant bit.
+        part = rest
+        options = []
+        while part:
+            options.append((cost[part] + cost[mask ^ part], part))
+            part = (part - 1) & rest
+        subtotal, left = min(options)
+        # A state dimension retains all bits of q, including above the
+        # mask's high bit. States 0 and 2 must remain distinct.
+        projection = mask | -state if mask & state else mask
+        cost[mask] = subtotal + len({v & projection for v in values})
+        tree[mask] = tree[left], tree[mask ^ left]
+    return tree[2 * state - 1]
+
+
+def _product(g, tree, factors):
+    if isinstance(tree, int):
+        return factors[tree]
+    left, right = tree
+    return g.land(_product(g, left, factors), _product(g, right, factors))
+
+
+def _disjunction(g, wires):
+    return g.inv(g.all(g.inv(wire) for wire in wires))
+
+
+def _products(g, vectors, moves, states, pins, kind):
+    """Try plain products and distributing either shared factor across rows."""
+    source, target = (0, 3) if kind == "post" else (3, 0)
+    active = vectors["from" if kind == "post" else "to"]
+    m, v = vectors["known"], vectors["observed"]
+    left, right = _product_plan(((row[source], row[1]) for row in moves), pins)
+    groups = [[] for _ in range(2 * states)]
+    for row in moves:
+        w, event = row[1:3]
+        bits = [g.nand(m[j], g.inv(v[j]) if w >> j & 1 else v[j]) for j in range(pins)]
+        bits.append(active[row[source]])
+        groups[event * states + row[target]].append(
+            (_product(g, left, bits), _product(g, right, bits))
+        )
+    yield [[g.land(a, b) for a, b in terms] for terms in groups]
+    for side in (0, 1):
+        # (a & b) | (a & c) becomes a & (b | c).
+        folded = []
+        for terms in groups:
+            parts = {}
+            for pair in terms:
+                parts.setdefault(pair[side], []).append(pair[1 - side])
+            folded.append([g.land(a, _disjunction(g, bs)) for a, bs in parts.items()])
+        yield folded
+
+
+def _live(net):
+    """Drop unused inversions, keeping seed numbers and topological order."""
+    n = len(net.seeds)
+    used = {net.root}
+    for i in reversed(range(len(net.gates))):
+        if n + i in used:
+            used.update(net.gates[i])
+    wire = {i: i for i in range(n)}
+    gates = []
+    for i, (a, b) in enumerate(net.gates, n):
+        if i in used:
+            wire[i] = n + len(gates)
+            gates.append((wire[a], wire[b]))
+    return Problem(net.label, net.inputs, net.seeds, gates, wire[net.root])
+
+
+def template(moves, states, pins, kind, *, compact=False):
     """Create a NAND graph once, independently of the discovery shortcuts."""
     layout = {
         "post": (("known", pins), ("observed", pins), ("from", states)),
@@ -59,6 +142,12 @@ def template(moves, states, pins, kind):
                         ]
                     )
                 )
+    elif compact and kind in ("pre", "post") and 0 < pins <= 10:
+        # The exponential search is bounded to eleven dimensions.
+        # Keep the smallest live NAND graph across the three variants.
+        variants = _products(g, vectors, moves, states, pins, kind)
+        checked = (_outputs(g, vectors, parts, kind, True) for parts in variants)
+        return min(checked, key=lambda net: len(net.gates)), [n for _, n in layout]
     else:
         m, v = vectors["known"], vectors["observed"]
         match = {}
@@ -77,13 +166,22 @@ def template(moves, states, pins, kind):
                 )
                 for j in range(pins):
                     groups[((w >> j) & 1) * pins + j].append(eligible)
+    return _outputs(g, vectors, groups, kind, compact), [n for _, n in layout]
+
+
+def _outputs(g, vectors, groups, kind, compact):
     outputs = (*vectors["out0"], *vectors["out1"])
     equal = []
     for expected, contributors in zip(outputs, groups, strict=True):
-        computed = g.inv(g.all(g.inv(wire) for wire in contributors))
+        if compact and not contributors:
+            # An empty OR is false. Check the proposed zero bit as well.
+            equal.append(g.inv(expected))
+            continue
+        computed = _disjunction(g, contributors)
         equal.append(g.inv(g.xor(expected, computed)))
     mismatch = g.inv(g.all(equal))
-    return g.problem(kind, mismatch), [n for _, n in layout]
+    graph = g.problem(kind, mismatch)
+    return _live(graph) if compact else graph
 
 
 def covers(seeds, args, result, layout):
@@ -102,7 +200,8 @@ def covers(seeds, args, result, layout):
 class Transfers:
     """Bitset evaluation and the native questions that must justify it."""
 
-    def __init__(self, plant, budget=None):
+    def __init__(self, plant, budget=None, *, factor=True):
+        self.factor = factor
         self.plant = plant
         self.budget = budget
         self.requests = 0
@@ -121,6 +220,27 @@ class Transfers:
     def compressed(self):
         return self._cubes is not None
 
+    def _compile(self, kind):
+        """Keep direct transcripts unchanged. Factor only after the first overflow."""
+        if kind != "overlap" and self.pins * len(self.plant.moves) > 65536:
+            raise Limit("Too many tap and move combinations to certify a capture transfer")
+        direct = self._schemas.get(kind)
+        if direct is None:
+            net, layout = template(self.plant.moves, self.states, self.pins, kind)
+        else:
+            net, layout, _ = direct
+        if self.factor and self.compressed and kind in ("pre", "post"):
+            proposal, fields = template(self.plant.moves, self.states, self.pins, kind, compact=True)
+            require(
+                fields == layout and proposal.inputs == net.inputs,
+                "Factoring changed the meaning of a transfer input",
+            )
+            # The cost minimizes subproducts in one restricted family.
+            # Compare actual graphs too. The original can be smaller.
+            if len(proposal.gates) < len(net.gates):
+                net = proposal
+        self._schemas[kind] = net, layout, 2 * len(net.gates) + len(net.seeds) + 5
+
     def checked(self, kind, *args):
         self.requests += 1
         if self.budget is not None and self.requests % 1024 == 0:
@@ -129,10 +249,7 @@ class Transfers:
         if key in self._cache:
             return self._cache[key]
         if kind not in self._schemas:
-            if kind != "overlap" and self.pins * len(self.plant.moves) > 65536:
-                raise Limit("Too many tap and move combinations to certify a capture transfer")
-            net, layout = template(self.plant.moves, self.states, self.pins, kind)
-            self._schemas[kind] = net, layout, 2 * len(net.gates) + len(net.seeds) + 5
+            self._compile(kind)
         result = self.evaluate(kind, *args)
         if self._cubes is None and (
             self.words + self._schemas[kind][2] > MAX_WORDS or len(self.problems) >= MAX_TRANSFERS
@@ -140,6 +257,9 @@ class Transfers:
             # Every direct question is still in the exact cache. Replace
             # them all with universal questions before trying the new one.
             self._cubes = {}
+            for direction in ("pre", "post"):
+                if self.factor and direction in self._schemas:
+                    self._compile(direction)
             self.problems.clear()
             self.words = 0
             for (old, *values), answer in self._cache.items():

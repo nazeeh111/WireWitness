@@ -51,8 +51,9 @@ CASES = {
     "wide65536": (65536, 0),
     "wide131072": (131072, 0),
     "holdout": (200015, 0),
+    "blockloss": (240000, 120011),
 }
-WIDE = {"wide", "wide65536", "wide131072", "holdout"}
+WIDE = {"wide", "wide65536", "wide131072", "holdout", "blockloss"}
 TIMEOUT = 600
 
 
@@ -61,6 +62,12 @@ def requests(case, n):
     gap = [0b01110] * 6 + [0b01011] * 2 + [0b01110]
     if case == "burst":
         return [0b01010 + (i % 2) for i in range(n)]
+    if case == "blockloss":
+        # The decoder loses the same subset of three trace lines for a
+        # whole 8-clock block. Traffic is independent of those losses.
+        traffic = shake_256(b"fifo-traffic-blocks-1").digest(n)
+        masks = shake_256(b"pin-select-blocks-1").digest((n + 7) // 8)
+        return [(d & 3) | (masks[i // 8] & 28) for i, d in enumerate(traffic)]
     if case in WIDE or case in ("mixed", "stress", "control", "narrow"):
         seed = b"stream-scan-holdout" if case == "holdout" else b"stream-scan-v1"
         data = shake_256(seed).digest(n - 17)
@@ -79,6 +86,10 @@ def simulate(case, n, wd):
     with (wd / "traffic.hex").open("w", encoding="ascii") as stream:
         seed = b"stream-fill-holdout" if case == "holdout" else b"stream-fill-v1"
         masks = shake_256(seed).digest(n) if extra else bytes(n)
+        if case == "blockloss":
+            # Fill pins share a separate 13-clock sampling schedule.
+            blocks = shake_256(b"fill-select-blocks-1").digest((n + 12) // 13)
+            masks = bytes(blocks[i // 13] for i in range(n))
         for code, z in zip(requests(case, n), masks, strict=True):
             fill_mask = z & 15
             stream.write(f"{(fill_mask << 9) + (q << 5) + code:x}\n")
@@ -355,7 +366,9 @@ def one(case, host_only, wd):
                 timeout=TIMEOUT,
             )
     except Limit as exc:
-        if case != "holdout" or "Too many distinct capture transfers" not in str(exc):
+        if case not in ("holdout", "blockloss") or "Too many distinct capture transfers" not in str(
+            exc
+        ):
             raise
         row.update(status="unknown", reason=str(exc))
     if scan is not None:
@@ -527,7 +540,12 @@ def main():
             "Changing explanation target changed the timeline",
         )
     with args.out.open("x") as f:
-        json.dump({"format": "wirewitness.scan-study/1", "tools": meta, "rows": records}, f, indent=2)
+        json.dump(
+            {"format": "wirewitness.scan-study/1", "tools": meta, "rows": records},
+            f,
+            indent=2,
+            sort_keys=True,
+        )
         f.write("\n")
 
 

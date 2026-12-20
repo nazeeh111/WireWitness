@@ -114,7 +114,10 @@ class Scan:
         budget.remaining()
         self.plant = plant
         self.signals = [t.label for t in w.all_taps]
-        self.tables = Transfers(plant, budget)
+        # Older compressed bundles use literal row products. Match their
+        # exact NAND frame on replay without weakening any obligation.
+        factor = record is None or record.get("products") == "shared/1"
+        self.tables = Transfers(plant, budget, factor=factor)
         initial = sum(1 << i for i in plant.initial) if anchor == "reset" else self.tables.all_states
         self.sweep = sweep = Sweep(self.tables, patterns, initial)
         budget.remaining()
@@ -123,6 +126,7 @@ class Scan:
         budget.remaining()
         self.record = {
             "format": FORMAT,
+            **({"products": "shared/1"} if self.tables.compressed and factor else {}),
             "plant": plant.record,
             "signals": self.signals,
             "initial": initial,

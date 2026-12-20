@@ -11,6 +11,12 @@ python3 -B benchmarks/scan/run.py --out build/scan-study.json
 
 Add `--host-only` to skip Rattle. Successful results are then marked `unchecked`. The [driver](run.py) keeps measurements and digests, removing temporary waveforms and simulator files.
 
+## Additional comparison after the seven-pin limit
+
+The original [seven-pin holdout](compression.json) exposed a size limit. The proposed compiler reuses intermediate products across transition rows when building the compressed certificate. The same inputs now count as regression tests. The compiler may fall back to a smaller original graph. Both resource limits stay fixed.
+
+Before testing the change on a fresh trace we specified `blockloss` in [the driver](run.py). Observe 240,000 active edges of the same RTL. Keep or mask each read request, write request and full flag for an entire block of eight clocks. Use independent blocks of thirteen for the four fill pins. The requests themselves still vary on every clock. The clocks share a common origin and block boundaries realign every 104 samples. Focus on index 120,011. We expect the masks to recur more often than in the independent-loss case, but carry less information in some intervals. This is a synthetic recording pattern. Require every CSV row to agree with occupancy arithmetic for a successful native run and retain any budget failure.
+
 ## Three ways to explain the same write
 
 The [testbench](fifo_scan_tb.sv) clocks the [pinned ZipCPU FIFO](../../integration/stream_fifo/sfifo.v) in its [tracking configuration](../../integration/stream_fifo/project.json). It checks fill, full and empty before every active rising edge. The DUT sees binary requests. Only the recording sees X.

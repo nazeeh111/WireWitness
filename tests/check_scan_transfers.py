@@ -106,8 +106,8 @@ def overlap(bits, moves):
     ]
 
 
-def check(kind, moves, expected):
-    graph, layout = template(moves, 4, 4, kind)
+def check(kind, moves, expected, *, compact=False):
+    graph, layout = template(moves, 4, 4, kind, compact=compact)
     width, out = sum(layout[:-2]), sum(layout[-2:])
     batch = min(width, WIDTH)
     assert len(graph.seeds) == 2 + width + out
@@ -123,7 +123,14 @@ def check(kind, moves, expected):
             for ref, value in zip(oracle, proposal, strict=True):
                 wrong |= ref ^ value
             assert circuit[graph.root] == wrong, (kind, high, answer)
-    print(kind, len(graph.gates), "gates,", 1 << (width + out), "NAND seed assignments")
+    print(
+        kind,
+        "factored" if compact else "direct",
+        len(graph.gates),
+        "gates,",
+        1 << (width + out),
+        "NAND seed assignments",
+    )
 
 
 def host(moves):
@@ -157,6 +164,8 @@ if __name__ == "__main__":
         assert json.loads((docs / case / "scan.json").read_bytes())["plant"]["moves"] == moves
     check("post", moves, states(False))
     check("pre", moves, states(True))
+    check("post", moves, states(False), compact=True)
+    check("pre", moves, states(True), compact=True)
     check("overlap", moves, overlap)
     check("read", moves, read)
     check("decisive", moves, decide)

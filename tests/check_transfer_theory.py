@@ -26,7 +26,8 @@ def digest(path):
 
 def tiny(module):
     plant = SimpleNamespace(ports=(0,), states=(0,), moves=[(0, 0, 0, 0, 0)])
-    tables = module.Transfers(plant)
+    # The first quotation covers the original universal layout.
+    tables = module.Transfers(plant, factor=False)
     tables._cubes = {}
     for k, o, a in ((0, 0, 1), (1, 0, 1), (1, 1, 1), (1, 0, 0), (0, 1, 1)):
         assert tables.checked("post", k, o, a) == (int(a and not (k and o)), 0)

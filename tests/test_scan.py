@@ -75,6 +75,38 @@ class ScanTests(unittest.TestCase):
         cls.bound = binding(cls.project, cls.raw, cls.settings, "reset", 2)
         cls.files = read_files(BUNDLE, cls.bound)
 
+    @unittest.skipUnless(proof.executable(), "requires the Rattle checker")
+    def test_historical_and_factored_frames_replay_and_cannot_be_swapped(self):
+        record = json.loads(self.files["scan.json"])
+        direct = Scan(self.project, self.raw, self.settings, record=record, **self.config)
+        prefix = json.loads(self.files["proof.json"])["trees"][: len(direct.plant.problems)]
+        sizes = []
+        # Trigger substitution on a small real capture, keeping the legal
+        # paths, observer alphabet and native transition evidence unchanged.
+        with patch("wirewitness.scan_transfer.MAX_WORDS", direct.tables.words - 1):
+            for source in (record, {**record, "products": "shared/1"}):
+                s = Scan(self.project, self.raw, self.settings, record=source, **self.config)
+                self.assertTrue(s.tables.compressed)
+                sizes.append(s.tables.words)
+                self.assertEqual(s.timeline(), direct.timeline())
+                s.certify(trees=[*prefix, *([0] for _ in s.tables.problems)], timeout=TIME)
+                with tempfile.TemporaryDirectory() as td:
+                    out = Path(td) / "scan"
+                    s.save(out)
+                    fresh = Scan.replay(self.project, self.raw, self.settings, out, **self.config)
+                    self.assertEqual(fresh.record, source)
+                    data = read_files(out, self.bound)
+                    data["scan.json"] = canonical(
+                        record if "products" in source else {**record, "products": "shared/1"}
+                    )
+                    bad = Path(td) / "bad"
+                    write_files(bad, self.bound, data)
+                    with self.assertRaisesRegex(Error, "Proof obligations differ"):
+                        Scan.replay(self.project, self.raw, self.settings, bad, **self.config)
+        self.assertLess(sizes[1], sizes[0])
+        with self.assertRaisesRegex(Error, "transition evidence changed"):
+            Scan(self.project, self.raw, self.settings, record=source, **self.config)
+
     def test_sample_before_the_timestamp_and_missing_bits(self):
         def word(data):
             times, readings, width = sample_words(self.project.window, data, self.settings, "reset")
