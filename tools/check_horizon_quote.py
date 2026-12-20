@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Check the fixed-delay AXI skid frontier from a WireWitness horizon bundle.
 
-This is a table proof. Use ww horizon --replay separately for the native
-checks against the RTL. Checking these claims never runs candidate search.
+Optionally quote the compact monitor's synchronous one-bit equations.
+Use ww horizon --replay separately for the native checks against the RTL.
+Checking these claims never runs candidate search.
 """
 
 from __future__ import annotations
@@ -182,7 +183,7 @@ def render(model, report, prefix):
     return text
 
 
-def source(bundle):
+def source(bundle, *, rtl=False):
     manifest = bundle / "manifest.json"
     expect(
         not manifest.is_symlink() and manifest.is_file() and manifest.stat().st_size <= 65536,
@@ -202,7 +203,16 @@ def source(bundle):
         "horizon": digest(files["horizon.json"]),
         "report": digest(files["report.json"]),
     }
-    return render(model, report, prefix), CLAIMS, inputs
+    text = render(model, report, prefix)
+    if not rtl:
+        return text, CLAIMS, inputs
+    import horizon_rtl_terms as hardware
+
+    expect({"monitor.sv", "attached.sv"} <= files.keys(), "Missing compact monitor or attachment")
+    extra = hardware.extension(model, report, files, match)
+    inputs["monitor"] = digest(files["monitor.sv"])
+    inputs["attachment"] = digest(files["attached.sv"])
+    return text + "\n" + extra, [*CLAIMS, *hardware.CLAIMS], inputs
 
 
 def stage(folder, upstream, text):
@@ -228,12 +238,12 @@ def stage(folder, upstream, text):
 def check(args, folder):
     upstream = args.upstream.resolve()
     check_source(upstream)
-    text, claims, inputs = source(args.bundle)
+    text, claims, inputs = source(args.bundle, rtl=args.rtl)
     project, contents = stage(folder, upstream, text)
     cache = folder / "cache"
     cache.mkdir()
     receipt = recheck(project, cache, args.antt, args.core, args.runner, claims, extensions=())
-    expect(source(args.bundle) == (text, claims, inputs), "Changed quotation inputs")
+    expect(source(args.bundle, rtl=args.rtl) == (text, claims, inputs), "Changed quotation inputs")
     expect(all(path.read_bytes() == body for path, body in contents.items()), "Changed AnTT sources")
     imports = {
         path: digest(contents[folder / "horizon/src" / name]) for name, path in LIBRARIES.items()
@@ -248,6 +258,11 @@ def check(args, folder):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("bundle", type=Path)
+    p.add_argument(
+        "--rtl",
+        action="store_true",
+        help="also require and check the one-bit --compact --implement 1 AXI monitor",
+    )
     p.add_argument("--upstream", type=Path, default=ROOT / "build/rattle")
     p.add_argument("--antt", default="antt")
     p.add_argument("--core", default="antt-core")
@@ -264,7 +279,7 @@ def main():
         p.error("Choose a fresh output outside the bundle")
     try:
         if args.emit:
-            text, claims, _ = source(args.bundle)
+            text, claims, _ = source(args.bundle, rtl=args.rtl)
             args.emit.mkdir(parents=True)
             project, _ = stage(args.emit.resolve(), args.upstream.resolve(), text)
             print(f"Staged {len(claims)} unchecked AnTT claims in {project}")

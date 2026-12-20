@@ -168,7 +168,7 @@
       text=hit.name+" first separates A and B at sample "+hit.first+".";
       if (hit.first<focus) text+=" Earlier readings matter here.";
       if (!hit.seen && next) text+=" Wait until sample "+next.first+" and "+next.name+" would also separate them.";
-    } else if (b.cost===null && row.loop!==null) {
+    } else if (b.cost===null && b.end===null && row.loop!==null) {
       text="Both histories can repeat from sample "+row.loop+". Every offered reading stays identical while the marked events disagree.";
     } else if (b.cost===null) {
       text="Even the full menu agrees through sample "+Math.min(n-1,due)+".";
@@ -240,7 +240,7 @@
   function choose(index) {
     item=cases[index]; r=item.report;
     max=Math.max(r.bands[r.bands.length-1].start,r.implement||0,4);
-    if (r.last_possible_sample!==null) max=Math.min(max,r.last_possible_sample);
+    if (r.last_possible_sample!==null) max=r.last_possible_sample;
     $("deadline").max=String(max);
     $("deadline").disabled=max===0;
     $("event").textContent=r.event;

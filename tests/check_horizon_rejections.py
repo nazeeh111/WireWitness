@@ -17,6 +17,40 @@ from deps import check_source
 from wirewitness.common import canonical, digest
 from wirewitness.engine import read_files, read_record, write_files
 
+# Keep the structural grammar valid. Only AnTT should reject these edits.
+RTL_EDITS = {
+    "fill": (b"fill <= !clear", b"fill <= clear"),
+    "valid": (b"fill >= 1'd1", b"fill >= 1'd0"),
+    "data": (b"past_0 <= probe", b"past_0 <= ~probe"),
+    "gate": (b"~probe[0] &", b"probe[0] &"),
+    "alarm": (b"valid && gate_4", b"valid || gate_4"),
+    "sticky-clear": (b"if (clear) sticky <= 1'b0", b"if (clear) sticky <= 1'b1"),
+    "sticky-set": (b"if (alarm) sticky <= 1'b1", b"if (alarm) sticky <= 1'b0"),
+}
+
+
+def layout(files):
+    from horizon_rtl_terms import check_attachment, equations
+
+    monitor, wrapper = files["monitor.sv"], files["attached.sv"]
+    cases = [
+        (equations, monitor, b"posedge clk", b"negedge clk"),
+        (equations, monitor, b"posedge clk", b"posedge clk or posedge clear"),
+        (equations, monitor, b"[0:0] probe", b"[1:0] probe"),
+        (equations, monitor, b"fill <=", b"fill ="),
+        (equations, monitor, b"    end\n", b"        else sticky <= 0;\n    end\n"),
+        (equations, monitor, b"endmodule", b"assign alarm = 0;\nendmodule"),
+        (check_attachment, wrapper, b".clear(rst)", b".clear(!rst)"),
+        (check_attachment, wrapper, b".probe({s_axis_tready})", b".probe({s_axis_tvalid})"),
+    ]
+    for parse, raw, old, new in cases:
+        try:
+            parse(raw.replace(old, new, 1))
+        except ValueError:
+            continue
+        raise SystemExit(f"Unsupported layout accepted for {new!r}")
+    print(len(cases), "unsupported layouts rejected by reader", flush=True)
+
 
 def altered(bundle, folder, change, original, binding):
     if change == "deadline":
@@ -32,6 +66,11 @@ def altered(bundle, folder, change, original, binding):
             "sample-3.0.1, true, sample-3.0.3", "sample-3.0.1, false, sample-3.0.3"
         )
     files = read_files(bundle, binding)
+    if change in RTL_EDITS:
+        old, new = RTL_EDITS[change]
+        files["monitor.sv"] = files["monitor.sv"].replace(old, new, 1)
+        write_files(folder / change, binding, files)
+        return source(folder / change, rtl=True)[0]
     model = read_record(files, "horizon.json")
     report = read_record(files, "report.json")
     frontier = model["frontier"]
@@ -59,9 +98,9 @@ def altered(bundle, folder, change, original, binding):
     return source(folder / change)[0]
 
 
-def test(bundle, upstream, antt, keep):
+def test(bundle, upstream, antt, keep, rtl=False):
     check_source(upstream)
-    original, _, inputs = source(bundle)
+    original, _, inputs = source(bundle, rtl=rtl)
     cases = {
         "original": None,
         "rank": "rank-accepted",
@@ -73,6 +112,9 @@ def test(bundle, upstream, antt, keep):
         "missing": "decodes",
         "memory": "all-gates",
     }
+    if rtl:
+        layout(read_files(bundle, inputs["binding"]))
+        cases = {"original": None, **dict.fromkeys(RTL_EDITS, "rtl-equations")}
     if keep:
         keep = keep.resolve()
         if keep.is_relative_to(bundle):
@@ -106,7 +148,9 @@ def test(bundle, upstream, antt, keep):
             if claim is None:
                 if result.returncode or "0 rejected, 0 with holes" not in log:
                     raise SystemExit("Unchanged AXI quotation failed\n" + log[-1200:])
-            elif result.returncode != 1 or f"TypeMismatch: in `{claim}`" not in log:
+            elif result.returncode != 1 or not any(
+                f"{error}: in `{claim}`" in log for error in ("TypeMismatch", "BoundaryMismatch")
+            ):
                 raise SystemExit(f"Wrong outcome for {change} (expected {claim})\n" + log[:1200])
             print(
                 change,
@@ -124,5 +168,10 @@ if __name__ == "__main__":
     parser.add_argument(
         "--keep", type=Path, help="new directory for retained mutations and diagnostics"
     )
+    parser.add_argument(
+        "--rtl",
+        action="store_true",
+        help="exercise compact monitor and attachment mutations instead of frontier mutations",
+    )
     args = parser.parse_args()
-    test(args.bundle.resolve(), args.upstream.resolve(), args.antt, args.keep)
+    test(args.bundle.resolve(), args.upstream.resolve(), args.antt, args.keep, args.rtl)

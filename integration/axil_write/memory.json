@@ -1,0 +1,11 @@
+{
+  "scope": "Additional construction after the first compiler prediction and the suffix test. This observer is independent of compiler-generated hardware.",
+  "question": "How much memory does the three-pin immediate observer actually need?",
+  "relation": "If AWREADY is high, armed means that BVALID and WREADY are both high. Otherwise either memory value is allowed. Reset initializes armed to zero.",
+  "equations": [
+    "now = armed && AWREADY && AWVALID && WVALID && !BREADY",
+    "armed_next = !AWREADY || (armed && !WVALID && !BREADY)",
+    "one_clock_later = previous(AWREADY && WREADY) && !AWREADY && !WREADY && !reg_wr_en"
+  ],
+  "hypothesis": "One bit suffices at D0. Any controller without memory on those pins is ruled out by the suffix test. Test the relation before and after every independent model edge, and both formulas on the actual Icarus stimulus."
+}

@@ -547,6 +547,11 @@ def parser():
                 default="reachable",
                 help="start at any reachable state or immediately after a measured reset",
             )
+            c.add_argument(
+                "--tap-bus",
+                metavar="PATH",
+                help="read one packed VCD bus in the verified monitor pin order",
+            )
             source = c.add_mutually_exclusive_group()
             for kind in ("track", "horizon"):
                 source.add_argument(

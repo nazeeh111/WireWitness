@@ -167,8 +167,9 @@ horizon-study:
 
 horizon-proof:
 	$(PYTHON) tools/check_horizon.py --extract "$(HORIZON_PROOF)"
-	$(PYTHON) tools/check_horizon_quote.py "$(HORIZON_PROOF)/skid" --out "$(HORIZON_PROOF)/axi.json"
+	$(PYTHON) tools/check_horizon_quote.py "$(HORIZON_PROOF)/skid" --rtl --out "$(HORIZON_PROOF)/axi.json"
 	$(PYTHON) tests/check_horizon_rejections.py "$(HORIZON_PROOF)/skid"
+	$(PYTHON) tests/check_horizon_rejections.py "$(HORIZON_PROOF)/skid" --rtl
 
 tape-proof:
 	$(PYTHON) tools/check_tape.py docs/evidence/recurrence/closed.ww 75 --out build/tape.json

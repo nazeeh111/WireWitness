@@ -1,0 +1,179 @@
+-- One-bit SystemVerilog equations, sampled just before each rising edge.
+-- The state tuple is (fill, past_0[0], sticky). All right-hand sides
+-- see the same pre-edge state. clear is synchronous and active high.
+abbrev pub Registers : Type 0
+Registers = Bool × Bool × Bool
+
+-- Unsigned comparison on two one-bit vectors.
+abbrev ge-bit : Bool → Bool → Bool
+ge-bit x false = true
+ge-bit x true = x
+
+abbrev choose-bit : Bool → Bool → Bool → Bool
+choose-bit true x y = x
+choose-bit false x y = y
+
+-- @equations
+
+latch : (p q : Bool) → choose-bit p true q ≡ (p || q)
+latch false q = refl
+latch true q = refl
+
+-- A symbolic check for all eight incoming states and all inputs.
+-- No reachable-state restriction or assumptions about power-up.
+pub rtl-equations : (q : Registers) (c w : Bool) →
+    (wire-valid q c ≡ (not c && q.0)) ×
+    (wire-gate q w ≡ falling q.1 w) ×
+    (wire-alarm q c w ≡ ((not c && q.0) && falling q.1 w)) ×
+    (wire-step q c w ≡ (not c, w, choose-bit c false (wire-alarm q c w || q.2)))
+rtl-equations q c w =
+    (refl, refl, refl, λ i. (not c, w, choose-bit c false (latch (wire-alarm q c w) q.2 i)))
+
+-- clear suppresses the combinational outputs. At the edge the delay
+-- register still samples its pin. A prior sticky alarm clears only then.
+pub sampled-reset : (q : Registers) (w : Bool) →
+    (wire-valid q true ≡ false) × (wire-alarm q true w ≡ false) ×
+    (wire-step q true w ≡ (false, w, false))
+sampled-reset q w = (refl, refl, refl)
+
+pub power-counterexample : wire-alarm (true, true, false) false false ≡ true
+power-counterexample = refl
+
+pub warmup : (q : Registers) (r w : Bool) →
+    (wire-valid (wire-step q true r) false ≡ false) ×
+    (wire-alarm (wire-step q true r) false w ≡ false) ×
+    (wire-step (wire-step q true r) false w ≡ (true, w, false))
+warmup q r w = (refl, refl, refl)
+
+-- Each constructor adds the newest sampled input to the front. A reset
+-- restarts the DUT in start-axi. Its monitor input may be either bit.
+pub data Schedule : Type 0 where
+    power : Schedule
+    reset-edge active-edge : Bool → Schedule → Schedule
+
+abbrev pub state : Registers → Schedule → Registers
+state q power = q
+state q (reset-edge r t) = wire-step (state q t) true r
+state q (active-edge w t) = wire-step (state q t) false w
+
+abbrev pub Armed : Schedule → Type 0
+Armed power = ⊥
+Armed (reset-edge r t) = Unit {0}
+Armed (active-edge w t) = Armed t
+
+abbrev pub segment : Schedule → Seq Bool
+segment power = []
+segment (reset-edge r t) = []
+segment (active-edge w t) = w ∷ segment t
+
+abbrev warm : Seq Bool → Bool
+warm [] = false
+warm (w ∷ xs) = true
+
+-- Before every active edge following a sampled clear, valid marks a
+-- full delay slot and alarm implements the exact abstract readout.
+pub pre-edge : (q : Registers) (t : Schedule) → Armed t → (p : Bool) →
+    (wire-valid (state q t) false ≡ warm (segment t)) ×
+    (wire-alarm (state q t) false p ≡ finish previous falling (p ∷ segment t))
+pre-edge q power h p = absurd h
+pre-edge q (reset-edge r t) h false = (refl, refl)
+pre-edge q (reset-edge r t) h true = (refl, refl)
+pre-edge q (active-edge w t) h p = (refl, refl)
+
+event-at : (l : Seq Bool) (w p b : Bool) →
+    Target axi ready-wire start-axi l w (p ∷ []) b → falling w p ≡ b
+event-at l w p b h =
+    sym (ap (finish previous falling) (reverse l (w ∷ p ∷ []))) ∙
+    compact-exact l w (p ∷ []) refl b h
+
+pub rtl-target : (q : Registers) (t : Schedule) → Armed t →
+    (l : Seq Bool) (w p b : Bool) → segment t ≡ w ∷ l →
+    Target axi ready-wire start-axi l w (p ∷ []) b →
+    (wire-valid (state q t) false ≡ true) × (wire-alarm (state q t) false p ≡ b)
+rtl-target q t ready l w p b split h =
+    let out = pre-edge q t ready p in
+    (out.0 ∙ ap warm split,
+     out.1 ∙ ap (λ xs. finish previous falling (p ∷ xs)) split ∙ event-at l w p b h)
+
+-- A run is a concrete sequence of rows, from the DUT reset image to s.
+-- Evaluate the OR of its raw event fields independently of the monitor.
+abbrev pub Run : Seq Bool → Control → Type 0
+Run = Before axi ready-wire start-axi
+
+abbrev pub latest-event : (xs : Seq Bool) (s : Control) → Run xs s → Bool
+latest-event [] s path = false
+latest-event (w ∷ xs) s path = path.0.2
+
+abbrev pub events : (xs : Seq Bool) (s : Control) → Run xs s → Bool
+events [] s path = false
+events (w ∷ xs) s path = path.0.2 || events xs path.0.0 path.3
+
+-- The newest event is still waiting for its reporting edge.
+abbrev pub due : (xs : Seq Bool) (s : Control) → Run xs s → Bool
+due [] s path = false
+due (w ∷ xs) s path = events xs path.0.0 path.3
+
+events-step : (xs : Seq Bool) (s : Control) (path : Run xs s) →
+    (latest-event xs s path || due xs s path) ≡ events xs s path
+events-step [] s path = refl
+events-step (w ∷ xs) s path = refl
+
+last-answer : (xs : Seq Bool) (p : Bool) (s : Control) (path : Run (p ∷ xs) s) →
+    finish previous falling (p ∷ xs) ≡ latest-event xs path.0.0 path.3
+last-answer [] false s path = refl
+last-answer [] true s path = refl
+last-answer (w ∷ l) p s path =
+    let mark = path.3 in
+    event-at l w p mark.0.2
+        (mark.0, mark.1, refl, mark.3, (path.0, path.1, sym mark.2, tt))
+
+-- Sticky is read after the edges in t. Every sampled clear starts a new
+-- epoch. The new pin value captured on that clear may be arbitrary.
+pub sticky-exact : (q : Registers) (t : Schedule) → Armed t →
+    (s : Control) (path : Run (segment t) s) →
+    (state q t).2 ≡ due (segment t) s path
+sticky-exact q power h s path = absurd h
+sticky-exact q (reset-edge r t) h s path = refl
+sticky-exact q (active-edge p t) h s path =
+    let old = sticky-exact q t h path.0.0 path.3 in
+    let bit = (pre-edge q t h p).1 ∙ last-answer (segment t) p s path in
+    let step = ap (λ x. x.2) (rtl-equations (state q t) false p).3 in
+    step ∙ (λ i. bit i || old i) ∙ events-step (segment t) path.0.0 path.3
+
+-- Memory after a run of active samples, given newest first. The input
+-- carrier may be the one-bit probe or the unprojected four-bit bus.
+abbrev pub save : {A : Type 0} → (A → Bool) → Registers → Seq A → Registers
+save pin q [] = q
+save pin q (w ∷ xs) = wire-step (save pin q xs) false (pin w)
+
+-- Even an arbitrary entry state cannot influence a valid report after
+-- the complete two-sample window. Startup and sticky still require clear.
+pub rtl-exact : (q : Registers) → ExactAfter axi ready-wire start-axi (suc zero)
+    (readout (save (λ p. p) q) (λ r p. wire-alarm r false p))
+rtl-exact q l w [] len b h = absurd (suc-ne-zero zero (sym len))
+rtl-exact q l w (v ∷ u ∷ r) len b h = absurd (suc-ne-zero (size r) (suc_inj len))
+rtl-exact q l w (v ∷ []) len b h =
+    let read = finish (save (λ (p : Bool). p) q) (λ r p. wire-alarm r false p) in
+    ap read (reverse l (w ∷ v ∷ [])) ∙ event-at l w v b h
+
+abbrev from-bus : Registers → Seq Bus → Registers
+from-bus = save (λ w. w.2)
+
+-- The two equal-age histories in history-needed leave both status bits
+-- high. Only the measured data bit differs. This holds at every entry.
+pub different-data : (q : Registers) →
+    (from-bus q (axi-10.1 ∷ late) ≡ (true, true, true)) ×
+    (from-bus q (axi-12.1 ∷ early) ≡ (true, false, true))
+different-data q = (refl, refl)
+
+abbrev flags : Registers → Bool × Bool
+flags q = (q.0, q.2)
+
+-- Keeping fill and sticky with their actual update rules, no alternative
+-- Boolean function of those two flags and all current wires can suffice.
+pub history-register-needed : (q : Registers) (output : Bool × Bool → Bus → Bool) →
+    ExactAfter axi bus-eq start-axi (suc zero)
+        (readout (λ xs. flags (from-bus q xs)) output) → ⊥
+history-register-needed q output exact =
+    history-needed (λ xs. flags (from-bus q xs)) output exact
+        (ap flags (different-data q).0 ∙ sym (ap flags (different-data q).1))

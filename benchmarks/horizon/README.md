@@ -54,3 +54,21 @@ The reference was faster on several small designs. For the job engine it carried
 The initial run exposed a one-clock fill counter that cost an extra LUT against the hand AXI decoder. The updated compact template stores the inverse of clear in a single register. This leaves the older window templates unchanged for replay. The original run is retained as a control.
 
 [The 24-state chain](chain/README.md) is an additional post hoc stress test. Long matched suffixes and long repeatable loops exercise a different cost from a large number of possible observation histories. The full run also checks [both AXI observers](../../tests/check_delayed_axis.py) against hand-written monitors and negative controls. Keep the run directory for raw Verilog, Icarus transcripts, AIGs, PDR logs, proof trees, native frames and generated HTML.
+
+## Hardware and long matched runs
+
+The [second Linux run](https://github.com/nazeeh111/WireWitness/actions/runs/50692740988) at [1745bbf](https://github.com/nazeeh111/WireWitness/commit/1745bbf663d484c21b12a56f03e922d661c0dc2e) reproduced all 50 reference results and all 32 exports with the one-clock change. [Raw results](results.json) include both controller implementations, the oracle and the long cases. The next table concerns a **separate ready-only AXI configuration**. Its only free input is `s_axis_tready`. The earlier priced study instead starts with two downstream observations.
+
+| Required behavior at delay 1 | Implementation | LUT4 | FF |
+| --- | --- | ---: | ---: |
+| Suppress impossible histories | Generated support tracker | 9 | 7 |
+| Suppress impossible histories | Hand state machine, default mapping | 9 | 6 |
+| Suppress impossible histories | Hand state machine, binary encoding | 10 | 4 |
+| Legal streams | Generated direct decoder | 4 | 3 |
+| Legal streams | Hand falling-edge detector | 4 | 3 |
+
+Icarus drove 65,536 eight-clock control histories and a final clock to flush the answer. Both generated variants detected all 49,152 spills across 524,288 targets. Original outputs and both wrappers were compared. ABC PDR separately proved the synchronous wrapper properties under arbitrary binary drives, checked the hand falling-edge implementation, and compared the strict observer to [an independent controller](../../tests/ready_reference.sv) on arbitrary ready words, including impossible prefixes. All 11 faulty variants gave counterexamples.
+
+The [arithmetic pair chain](chain/README.md) has 24 states. The finite chain is hidden at D0, needs one more pin at D1 through D275 and is free at D276. The reversing chain stays at price one forever after D0. Its 553-sample witness exceeded an early 512-sample construction guard. A marked run is evaluated on fixed concrete vectors, so it does not require one Boolean split per clock. Bounding real vector, gate and port counts let Rattle replay both full certificates, with 630 and 631 obligations respectively. Each mode had 49,152 independent Icarus drive checks. These deliberate stress cases say little about typical delays.
+
+The separate [AXI-Lite write holdout](../../integration/axil_write/README.md) tests the weakness of single-pair examples. Several simultaneous price constraints are necessary there.

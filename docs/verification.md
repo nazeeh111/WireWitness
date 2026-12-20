@@ -136,6 +136,21 @@ On a real project the [translator](../src/wirewitness/horizon_claims.py) reconst
 
 For default hardware, the host checks the sparse grouping, reset and coefficient structure. Rattle compares every distinct emitted input predicate with its exact word set. At up to twelve live support and probe bits combined, an extra Rattle query checks the full related update. Yosys separately checks the emitted update against arbitrary related supports. The optional compact window uses the bounded detector and price proof on the same reachable control domain. Its direct implementation assumes legal inputs and only checks warm-up for validity. The project reader, assignment of physical bits, extraction of the relevant rows, binding to the AnTT conditions, HDL emission and external tools remain outside a complete compiler-correctness theorem.
 
+### A price proof on the actual AXI download
+
+`make horizon-proof` extracts the four [interactive examples](https://nazeeh111.github.io/WireWitness/horizon.html), checks their archived native frames and generated hardware and then quotes the one-clock AXI example into AnTT. Run in a clean build directory or choose a fresh `HORIZON_PROOF=build/another-delay-proof`. For the default location the following commands inspect the generated input and the receipt.
+
+```sh
+python3 tools/check_horizon_quote.py build/horizon-proof/skid --rtl --emit build/skid-source
+cat build/horizon-proof/axi.json
+```
+
+`--emit` only writes terms. The make target uses both kernels. The [reader](../tools/check_horizon_quote.py) binds the raw sixteen-row transition relation, reset image, two purchased masks, ranks and opposed paths in the downloaded bundle. [The concrete proof](../theory/horizon/Skid.antt) checks the two rank tables and the linked histories. With downstream ready and valid free, let v be the price of upstream valid and r that of upstream ready. `budget-iff` states that a budget b suffices at delay d exactly if **v ≤ b or (d ≥ 1 and r ≤ b)**. It ranges over nonnegative integer prices, every subset and every deterministic decoder. At the example prices the optimum drops from 4 to 2. The loop rules out downstream-only detection at every finite delay.
+
+The same rows interpret the first four samples of three [recorded AXI traces](scan.md). For the disputed sample 2, filling the missing upstream-ready reading at sample 3 decides the event. The theorem is about that prefix and those masks. The independent VCD reader supplies the bits and timestamps.
+
+With `--rtl` a [narrow reader](../tools/horizon_rtl_terms.py) checks the attachment and decodes the one-bit monitor from `monitor.sv`. [The RTL terms](../theory/horizon/SkidRTL.antt) compare all binary combinations of the three current register bits, clear and probe, then relate the output to arbitrary legal command histories. After a sampled clear the first active edge cannot fire. Later alarms report the preceding edge. Sticky collects the reported events and clears at restart. Two equal-age histories reach the same final input and the same warm-up and sticky flags but demand different alarms. `history-register-needed` proves that those flags and even the entire current word cannot replace the data distinction. The grammar, attachment comparison and interpretation as two-state sampled logic are trusted. Timing, unknown values, asynchronous pulses and arbitrary SystemVerilog fall outside this quotation.
+
 ## Whole-capture diagnosis
 
 [`ww scan`](scan.md) uses the same closed control relation as `ww track`. Starting states are either the exact reset image or the entire reachable domain. Each VCD sample supplies a mask and the values at its known positions. Missing bits impose no restriction. A history must fit every sample in the selected prefix, with adjacent state labels equal. A legal finite history needs no outgoing transition after its last edge.

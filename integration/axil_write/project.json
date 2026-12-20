@@ -1,0 +1,18 @@
+{
+  "top": "axil_reg_if_wr",
+  "sources": ["axil_reg_if_wr.v"],
+  "clock": "clk",
+  "reset": {"signal": "rst", "active": 1},
+  "start": "reachable",
+  "event": "s_axil_awready && s_axil_awvalid && s_axil_wready && s_axil_wvalid && s_axil_bvalid && !s_axil_bready",
+  "observed": ["s_axil_awready"],
+  "candidates": [
+    {"name": "Data ready", "signals": ["s_axil_wready"], "cost": 1},
+    {"name": "Register write", "signals": ["reg_wr_en"], "cost": 1},
+    {"name": "Response pending", "signals": ["s_axil_bvalid"], "cost": 1},
+    {"name": "Address valid", "signals": ["s_axil_awvalid"], "cost": 1},
+    {"name": "Data valid", "signals": ["s_axil_wvalid"], "cost": 1},
+    {"name": "Response ready", "signals": ["s_axil_bready"], "cost": 1}
+  ],
+  "budget": 2
+}

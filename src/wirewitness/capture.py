@@ -167,6 +167,30 @@ def resolve(names, name):
     raise Error(f"No VCD signal {name!r}. Check --scope or supply --probe NET=PATH.")
 
 
+def tap_bus(data, path, pins):
+    """Expand a packed copy of the monitor input in HDL significance order."""
+    require(pins, "This monitor has no data pins. Its placeholder wire supplies no readings.")
+    require(0 < len(data) <= MAX_BYTES, "Use a nonempty VCD of at most 32 MiB")
+    names, _ = header(m.group() for m in re.finditer(r"\S+", data.decode("utf-8")))
+    require(path in names, f"Expected a complete VCD bus declaration at {path!r}")
+    bus = names[path]
+    require(
+        bus.width == len(pins) and bus.nonlevel is None,
+        f"Expected a {len(pins)}-bit logic bus at {path!r}",
+    )
+    # The vector's right bound is the LSB even for ascending and offset
+    # ranges. A scalar declaration needs no artificial [0] suffix.
+    step = 1 if bus.left > bus.right else -1
+    whole = resolve(names, path)
+    mapping = {}
+    for i, pin in enumerate(pins):
+        require(i == pin["index"] and pin["net"] not in mapping, "Invalid monitor pin order")
+        part = path if bus.width == 1 else f"{path}[{bus.right + step * i}]"
+        require(resolve(names, part) == [whole[i]], "Ambiguous monitor bus bit")
+        mapping[pin["net"]] = part
+    return mapping
+
+
 def changes(tokens, widths, needed):
     """Yield each timestamp exactly once, even when the dump repeats #N."""
     time = 0

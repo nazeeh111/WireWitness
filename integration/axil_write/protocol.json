@@ -1,0 +1,52 @@
+{
+  "design": {
+    "file": "axil_reg_if_wr.v",
+    "upstream": "https://github.com/alexforencich/verilog-axi/blob/516bd5dadc3365b7f9e225d2af8fe0b8d804fe53/rtl/axil_reg_if_wr.v",
+    "raw": "https://raw.githubusercontent.com/alexforencich/verilog-axi/516bd5dadc3365b7f9e225d2af8fe0b8d804fe53/rtl/axil_reg_if_wr.v",
+    "git_blob": "4ffc0672a06cc7c71de513307769f3ffbd424ecc",
+    "sha256": "ec2f3d3d97b694dd4ff046d791fc7a0f95856c41049a107eac1aa3b3daab7412",
+    "license": "MIT, copyright 2021 Alex Forencich, notice retained in unmodified source",
+    "scope": "New module and repository in the inspected WireWitness examples and benchmarks. Other modules from this author were already used. Chosen for separate address, data and response handshakes after reading the source."
+  },
+  "question": "Did the slave accept both halves of a fresh write while the previous response remained blocked? This is a normal queueing event, not a claim of a bus error.",
+  "contract": {
+    "configuration": "Unmodified defaults DATA_WIDTH=32, ADDR_WIDTH=32, STRB_WIDTH=4 and TIMEOUT=4. Control only.",
+    "entry": "Common active-high synchronous reset sampled once, then reset inactive. Sample before every rising edge from reset. No fixed history limit.",
+    "assumptions": "All binary inputs at every clock. No AXI compliance, bounded wait, response progress, fairness or ack versus wait exclusion imposed. The directed lower bounds use held stalls.",
+    "state": "Address-full A, data-full W, response-pending B, register enable R, countdown T. Immediately after reset A=W=B=R=0. T is not cleared. Test all four possible countdown values.",
+    "inputs_lsb_first": ["s_axil_awvalid", "s_axil_wvalid", "s_axil_bready", "reg_wr_wait", "reg_wr_ack"],
+    "simulation": "Set AWADDR=0, AWPROT=0, WDATA=0, WSTRB=15. Reach every post-reset timer via an earlier transfer and reassert reset with WAIT high. For each reachable state replay a canonical shortest prefix and each 5-bit drive. Check pre-edge state, handshakes, event and post-edge state.",
+    "cost": "Every additional bit costs one unit, observed every clock, no storage cost. Bit j of a mask selects candidate j from project.json. AWREADY is free."
+  },
+  "predictions": {
+    "reset_images": 4,
+    "states": 17,
+    "legal_state_drives": 544,
+    "moves": 208,
+    "minimum_price_steps": [[0, 3], [1, 2]],
+    "earliest_within_budget": 1,
+    "optimal_masks_now": [56],
+    "optimal_masks_later": [3, 5, 18, 20, 33, 48],
+    "first_delay_counts": {"0": 8, "1": 34, "never": 22},
+    "minimum_simultaneous_witnesses": [3, 2],
+    "mask_rule": "Immediate iff mask contains 56. Finite iff mask intersects both 17 and 38. All finite non-immediate masks work at D1."
+  },
+  "reason": {
+    "past": "A rising AWREADY means that a register transaction completed on the preceding edge. Starting empty, the W slot fills on WVALID and clears on this completion. B becomes set at completion and otherwise persists until BREADY. This reconstructs W and B with their inputs plus AWREADY.",
+    "now": "Immediately after a completed write has raised BVALID and emptied both slots, independently perturb AWVALID, WVALID and BREADY at the target. Each flip alone changes the event without changing the free channel or any other offered pin.",
+    "later": "A falling AWREADY reveals address acceptance. W can be recognized either from WREADY falling or WVALID with reconstructed fullness. Given both fresh accepts, a still blocked B is equivalent to next BVALID, or to low next reg_wr_en, or can be reconstructed from BREADY and history.",
+    "forever": "One pair differs only in data arrival and future data ready. Another differs only in response acceptance, future response status and register enable. Hold BREADY=ACK=0 and WAIT=1 forever to keep the buffers from clearing. Both conflicts persist at every finite delay."
+  },
+  "directed": {
+    "timer_after_reset": 3,
+    "prefix_drives": [3, 16],
+    "target_bad": 3,
+    "target_clear": [2, 1, 7],
+    "separators_at_zero": [[3], [4], [5]],
+    "tail_drive": 8,
+    "tail_opponents": [1, 7],
+    "separators_after_one": [[0, 4], [1, 2, 5]],
+    "negative_control": "Flip the tail WAIT low on the consumed-response path. After countdown the address slot empties. This breaks the common observation and invalidates that loop."
+  },
+  "checks": "Freeze before running Icarus, Yosys or WireWitness. Implement independent occupancy recurrences. Verify Icarus rows and directed cases. Exhaustively check all 64 masks via observer subsets. Compare projected system, first delays and price bands. Count witness supports per band independently of discovery order. Run no local native checker. Keep and explain failures."
+}

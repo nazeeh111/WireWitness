@@ -115,3 +115,35 @@ test("a directly observable design can omit counterexamples and downloads",{skip
   assert.equal(el("#event").children.length,0);
   assert.equal(el("#price").textContent,"0");
 });
+
+test("a later paid reading can split histories before a repeatable tail",{skip},async()=>{
+  const c=structuredClone(cases[2]);
+  c.report.control.signals=["status"];
+  c.free="0";
+  c.groups=["1"];
+  c.words=["00","10","01"];
+  c.report.actions=[{name:"status",cost:2}];
+  c.report.witnesses=[{target:0,loop:2,paths:[{moves:[1,2,0]},{moves:[0,0,0]}]}];
+  c.report.bands=[
+    {start:0,end:0,cost:null,selected:null,proof_pairs:[0]},
+    {start:1,end:null,cost:2,selected:[0],proof_pairs:[0],rank_rows:4},
+  ];
+  const {el,click}=await view([c]);
+  assert.match(el("#explain").textContent,/agrees through sample 0/);
+  assert.match(el("#explain").textContent,/status at sample 1/);
+  assert.doesNotMatch(el("#explain").textContent,/stays identical/);
+  click("#more");
+  assert.match(el("#explain").textContent,/status first separates.*sample 1/);
+});
+
+test("the last legal deadline is selectable even if the price stopped changing",{skip},async()=>{
+  const c=structuredClone(cases[0]);
+  c.report.last_possible_sample=6;
+  c.report.bands.at(-1).end=6;
+  const {el,click}=await view([c]);
+  assert.equal(Number(el("#deadline").max),6);
+  for (let i=0;i<6;i++) click("#more");
+  assert.match(el("#wait").textContent,/6 clocks/);
+  assert.ok(el("#more").disabled);
+  assert.match(el("#bounds").textContent,/beyond 6/);
+});

@@ -97,6 +97,10 @@ jobs:
       - run: make test-all
       - run: make stress-observer
       - run: make test-live
+      - name: Recheck the AXI-Lite holdout and capture a generated monitor bus
+        run: |
+          python3 -B integration/axil_write/check.py --ww ./ww --out build/axil-write
+          python3 -B integration/dispatch/check.py --out build/packed-dispatch
       - run: python3 benchmarks/reject.py build/wirewitness-kernel
       - run: make check-tour
       - name: Compare masked scans with all paths through small automata

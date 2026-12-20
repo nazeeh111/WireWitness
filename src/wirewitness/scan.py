@@ -287,10 +287,24 @@ def run(args):
 
     require(proof.executable(), "Scan requires a native checker. Run ww doctor.")
     require(
-        not (args.replay and (args.from_track or args.from_horizon)),
-        "Replay uses the scan bundle alone",
+        args.tap_bus is not None or not (args.replay and (args.from_track or args.from_horizon)),
+        "Replay uses the scan bundle alone unless --tap-bus needs the exported pin order",
     )
     project, data, settings = capture_inputs(args)
+    if args.tap_bus is not None:
+        from .capture import tap_bus
+        from .horizon import Horizon
+        from .tracking import Tracker
+
+        require(not args.probe, "Use either --tap-bus or explicit --probe mappings")
+        source = args.from_track or args.from_horizon
+        require(source is not None, "--tap-bus needs --from-track or --from-horizon")
+        # Never take a pin order straight from a saved report. Reconstruct
+        # the monitor, check its evidence and compare the actual HDL bytes.
+        owner = Tracker if args.from_track else Horizon
+        export = owner.replay(project, source, timeout=args.timeout, eda=False)
+        require(export.monitor is not None, "The selected bundle does not contain a monitor")
+        settings["map"] = tap_bus(data, args.tap_bus, export.monitor.pins)
     options = {"anchor": args.anchor, "target": args.at, "timeout": args.timeout}
     if args.replay:
         result = Scan.replay(project, data, settings, args.replay, **options)

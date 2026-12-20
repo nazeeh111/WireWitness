@@ -39,6 +39,11 @@ is copyright (c) 2014-2018 Alex Forencich. The MIT permission notice and
 disclaimer are included at the top of that source file.
 https://github.com/alexforencich/verilog-axis/blob/48ff7a7e2ef782cf778d47910cf85835c64b1bce/rtl/axis_register.v
 
+The unmodified AXI-Lite write interface in integration/axil_write/axil_reg_if_wr.v
+is copyright (c) 2021 Alex Forencich. The original MIT permission notice
+and disclaimer accompany the source file.
+https://github.com/alexforencich/verilog-axi/blob/516bd5dadc3365b7f9e225d2af8fe0b8d804fe53/rtl/axil_reg_if_wr.v
+
 Unmodified lowRISC OpenTitan RTL in integration/filters/prim_filter.sv
 and integration/filters/prim_filter_ctr.sv.
 Copyright lowRISC contributors (OpenTitan project).

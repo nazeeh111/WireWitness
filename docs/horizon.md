@@ -64,6 +64,8 @@ On the dispatch example at delay four, the compact monitor reads `status` and de
 - `ww scan ... --from-horizon DIR` uses the same transition model to interpret a capture. The VCD may have missing readings. A global fixed-delay guarantee assumes the selected readings are all present. A particular event may resolve sooner or stay unknown on a partial capture.
 - `--replay DIR` checks the saved frontier and exact exported implementation from the bound sources. No Z3 search, shortest-path search or price optimization runs. Deterministic translation and independent hardware checks still run. Use `--no-eda` to skip external hardware checks. Rattle replay is mandatory.
 
+The [packed-bus example](../integration/dispatch/README.md) compiles an observer and passes its actual VCD vector to `ww scan --tap-bus`. One unknown receipt changes just one decision.
+
 The bundle contains the original evidence in `horizon.json`, readable results in `report.json` and `report.html`, and the native proof inputs in `closed.ww`. A pair's VCD starts with post-reset sample zero. `target` marks the opposing event and `loop_start` marks the first step of a repeatable suffix. For more than eight pairs open `pairs.zip`. Look in `report.json` for the reset witnesses, control bit order and packed input names. Treat the bundle like source code when sharing. It can include signal names, counterexamples and a generated version of your design.
 
 ## Why two endpoint proofs cover infinitely many delays
@@ -79,6 +81,10 @@ Discovery computes the longest continuation by removing sinks. Give a sink rank 
 The solver chooses a cheapest set hitting the active conditions, adds a new pair if that choice fails, and jumps to the next breakpoint where the relaxed price could fall. It retains the cuts across deadlines. A band needs only the lower bound from its **last** delay, since earlier prefixes offer fewer ways to separate the same runs. An unbounded band uses repeatable witnesses alone. These arguments apply to a fixed, nonadaptive menu. A price is not a count of readings to request from a particular previously recorded waveform.
 
 **Independent checking.** Rattle checks the realized transitions and coverage, then a NAND question encoding the sorted projection classes and local rank conditions. For the lower bound it executes the original reset and step logic with explicit target, continuation and loop markers. A loop must restore each execution’s live state. A joint debit check certifies the price when the integer charges fit. Otherwise each pair is checked separately and a Boolean query excludes all cheaper purchases. An interval marked hidden needs an all-menu collision. [AnTT proofs](verification.md#fixed-delay-observation) develop the general rank and monitor results and distinguish them from the obligations generated for any one project.
+
+## Inspect a concrete proof
+
+[Follow the AXI price proof](verification.md#a-price-proof-on-the-actual-axi-download) from the two rank tables and a repeating pair through the generated `monitor.sv`. The independent reader targets that specific module template. The general libraries do not assume that any emitted RTL implements the supplied table.
 
 ## Practical limits
 

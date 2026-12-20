@@ -68,6 +68,8 @@ Those prices come from the [mailbox project](src/wirewitness/examples/mailbox.js
 
 ## Find the price of every deadline
 
+The commands in this section use the current checkout. The 0.2.0 release supplies a compatible checker and predates the `horizon` command.
+
 [Move the deadline](https://nazeeh111.github.io/WireWitness/horizon.html) from zero to four clocks. An offer is rejected in one execution and succeeds in another. The price of observing that event falls from **8 → 5 → 2 → 0**. One pair of histories explains all three positive prices. At four clocks, two consecutive status readings suffice.
 
 ```sh
@@ -125,6 +127,8 @@ Two [OpenTitan input filters](integration/filters/README.md) illustrate a differ
 | Can I inspect a concrete theorem? | [Quote a native transcript into AnTT](docs/verification.md#concrete-antt-replay) |
 
 A partial observer has four outputs. It can start a capture on **any possible failure**, stop on **certainty**, flag **ambiguity**, or report that the readings contradict the model. Each accepted class comes with a circuit that reconstructs a matching hidden execution.
+
+The [packed-bus walkthrough](integration/dispatch/README.md) runs a generated monitor in Icarus and reads the resulting VCD with `ww scan --tap-bus`. The [AXI-Lite write example](integration/axil_write/README.md) asks what a continuously running observer can know that a fixed suffix can never retain.
 
 ## What makes the result checkable
 

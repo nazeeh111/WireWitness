@@ -1,0 +1,11 @@
+{
+  "scope": "Follow-up question after inspecting the first compiler prediction on this same profile. The original preregistered profile remains unchanged.",
+  "question": "At D0, does any fixed suffix of ordinary samples replace history from reset at the optimum three-pin price?",
+  "prefixes": [[3, 16, 0], [3, 16, 2], [0, 0, 0]],
+  "initial_timer": 3,
+  "idle_drive": 0,
+  "idle_repetitions_in_simulation": 16,
+  "target_drive": 3,
+  "omitted_pins": [0, 2],
+  "hypothesis": "The first prefix leaves an empty address and data slot with a pending response. In the second the data slot is full. In the third there is no pending response. All three reach self-loops under the idle drive. Omitting WREADY or BVALID lets the opposing branch hide through any fixed suffix, then change the target. Together with the three immediate singleton pairs, five added pins are necessary and sufficient for any fixed suffix. Continuous observation from reset needs only three. With D1, WREADY and reg_wr_en suffice using two successive samples."
+}
