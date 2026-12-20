@@ -158,6 +158,8 @@ check-tour:
 tape-proof:
 	$(PYTHON) tools/check_tape.py docs/evidence/recurrence/closed.ww 75 --out build/tape.json
 	$(PYTHON) tools/check_track.py docs/evidence/recurrence/track.json --out build/ranked-table.json
+	$(PYTHON) tools/check_track.py docs/evidence/recurrence/track.json \
+	  --monitor docs/evidence/recurrence/monitor.sv --out build/fifo-arithmetic.json
 
 recurrence:
 	$(PYTHON) integration/recurrence/compare.py --ibex --route --pdr --out build/recurrence.json

@@ -334,7 +334,7 @@ def verify_artifacts(result, data, timeout, *, measurements=False, viewer=False)
         # The producer version is historical metadata. Keep the recorded
         # tag only for a known compatible report format. Never change the
         # import, binding, checked questions or regenerated files for it.
-        if "version" in regenerated and saved.get("version") in ("0.1.0",):
+        if "version" in regenerated and saved.get("version") in ("0.1.0", "0.1.1"):
             regenerated["version"] = saved["version"]
         expected["report.json"] = canonical(
             {**regenerated, "eda": saved.get("eda"), "mapping": saved.get("mapping")}

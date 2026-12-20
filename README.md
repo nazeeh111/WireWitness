@@ -31,7 +31,7 @@ Open `studio.html` or [docs/demo.html](docs/demo.html) in a browser. The file co
 
 ## Compile a monitor
 
-For new hardware, use Python 3.10+, Yosys, Z3, Icarus Verilog and the [native Rattle checker](docs/install.md#linux-download-with-native-checker). The host has no third-party Python runtime dependencies. The [Linux download](https://github.com/nazeeh111/WireWitness/releases/tag/v0.1.1) includes the checker and its build receipt. A source build starts with `make source`, `make bootstrap` and `make kernel` on x86-64 Linux. There is also an [explicit community bootstrap option](docs/install.md#community-bootstrap).
+For new hardware, use Python 3.10+, Yosys, Z3, Icarus Verilog and the [native Rattle checker](docs/install.md#linux-download-with-native-checker). The host has no third-party Python runtime dependencies. The [Linux download](https://github.com/nazeeh111/WireWitness/releases/tag/v0.2.0) includes the checker and its build receipt. A source build starts with `make source`, `make bootstrap` and `make kernel` on x86-64 Linux. There is also an [explicit community bootstrap option](docs/install.md#community-bootstrap).
 
 ```sh
 ./ww doctor
@@ -119,7 +119,7 @@ WireWitness asks a solver for two legal executions that look the same to the obs
 
 A native [Rattle program](kernel/src/main.rt) checks Boolean obligations. After search, WireWitness replays the exact proof bytes it will export. With [`--full-model`](docs/verification.md#one-theorem-for-the-detector-and-its-price), one checked question ties a detector to its observations, proves the price paid, and excludes every cheaper exact classifier on the same network. An impossible case instead supplies a pair that matches on the entire menu. Its contracts use [AnTT proofs](kernel/specs/Lib.antt) of universal circuit evaluation and weighted lower bounds. The [observability theory](theory/src/Lib.antt) establishes why the conflicting pairs matter and when a finite detector exists.
 
-For the recovered FIFO counter, [`make tape-proof`](docs/verification.md#check-the-recovered-fifos-actual-proof-tree) checks all 152 leaves of the exported 380-gate comparison in AnTT. It also checks the reindexed observer table. For the OpenTitan filters, [`make restart-proof`](docs/tracking.md#check-the-exported-monitor-and-later-resets) connects the generated case items to alarm and sticky behavior on legal command streams.
+For the recovered FIFO counter, [`make tape-proof`](docs/verification.md#check-the-recovered-fifos-actual-proof-tree) checks all 152 leaves of the exported 380-gate comparison in AnTT. It also checks the reindexed observer table and a separate [arithmetic model of the generated SystemVerilog](docs/evidence/fifo-arithmetic.json) on all 256 binary input and register combinations. For the OpenTitan filters, [`make restart-proof`](docs/tracking.md#check-the-exported-monitor-and-later-resets) connects the generated case items to alarm and sticky behavior on legal command streams.
 
 WireWitness uses [Anthropic’s Rattle and AnTT](https://github.com/anthropics/rattle) at a [pinned revision](docs/install.md#build-from-source). The checker, studio and CLI run locally. [How it works](docs/architecture.md) covers the compiler, certificate construction and failure modes. [Related work](docs/research.md) places the design alongside existing SAT techniques and on-chip scopes.
 

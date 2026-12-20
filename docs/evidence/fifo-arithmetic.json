@@ -1,0 +1,32 @@
+{
+  "antt": "d0c5009a2caf3a12c0257a93821281ee17e197efe77560d6b2658cbfbcccb6fe",
+  "antt-core": "7709d3742e266f46716e9cf932f2281bdfcc743c7c82d41d82c4ab55b2328a17",
+  "axioms": [],
+  "content": {
+    "lines": 422,
+    "sha256": "94b4807e7581df9d4172bd0906e164583f9c18b6341282881bf07618495b9f55"
+  },
+  "declarations": 173,
+  "extensions": [],
+  "kernels": [
+    "new",
+    "proved"
+  ],
+  "monitor_sha256": "a6e58581c09700fd9230c96a1021f3c9d549d46d006957d1c88335f49e4b1143",
+  "source": "edb56f9ca12d4326d5d6fe910aa418c90fccc37d0b7ebd3247da1fdbad5b7687",
+  "statements": {
+    "all-codes": "e7026a75546966415792dc79ba0fd991f844f03fc6a7cdfa4c8f37531afc3f1b",
+    "all-edges": "410b285b0c26dcc02326da6dd9b89a04e20dbaeb41da603f57a986f9a4ab9994",
+    "case-agreement": "9701270387ddc5850ed65024d06ce6900b1d8568f17364e796fb5e5e6d6090c4",
+    "continuous-monitor": "f5d15d7f12cccd791a4a679e605111d16e654dc5354db56c7c6527c98ae7b1bc",
+    "exact-monitor": "930fd35799f8df73eaf1a26d49d2eda542380cc4ebdcacaa6dc049e0913f436a",
+    "free-history-impossible": "0add79c96ce6c080054100ad7ae65b7b04a070581536a21d8d74d0c28a5c68c7",
+    "memory-bound": "7a2b1671293ab6be268e145d061818bf88c007d7d5b23fc456721f2fd7b221cb",
+    "monitor-restarts": "4b2844ee50b1f3fb7b12fbf49e76a0087b5924520e2a64b3826e8f6c1847959b",
+    "monitor-step": "3d4accbdc015570ca4cc44e4da8db8702bf1e74239ded643df5af7fdc68dbde0",
+    "no-finite-window": "fac82b542857eea512c9efbfee1460ca25c9df2a55c424b75ae47f774542e43d",
+    "sampled-rearm": "66539990b81f1b1f722a678cc433bd2325bdcb908ba5c16d45012976d6349ac8",
+    "sticky-latest": "761a0bf7b38f00ced8878bbbc14cb5424a48a4ebf737a4a7f53084ca6a3ad0c1"
+  },
+  "track_sha256": "d46551015820e7e31e171e9eb7e107886828f700d3a053bd0b711d77004d72dc"
+}

@@ -116,7 +116,13 @@ class ReplayTests(unittest.TestCase):
             self.assertEqual(verify_bundle(self.project, tmp, eda=False, timeout=TIME).cost, 2)
 
     def test_replay_historical_report_still_requires_the_same_price(self):
-        for version, cost, accept in (("0.1.0", 2, True), ("0.1.0", 0, False), ("other", 2, False)):
+        for version, cost, accept in (
+            ("0.1.0", 2, True),
+            ("0.1.1", 2, True),
+            ("0.1.0", 0, False),
+            ("0.1.1", 0, False),
+            ("other", 2, False),
+        ):
             with self.subTest(version=version, cost=cost), tempfile.TemporaryDirectory() as tmp:
                 files = dict(self.files)
                 report = json.loads(files["report.json"])

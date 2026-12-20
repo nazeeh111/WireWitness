@@ -143,6 +143,20 @@ def check(compared=None):
         "Changed recurrence table quotation",
     )
     receipts["ranked-table"] = table
+    hw = read(EVIDENCE / "fifo-arithmetic.json")
+    monitor = ranked / "monitor.sv"
+    text, names = continuous_source(model.read_bytes(), monitor.read_bytes())
+    ensure(
+        hw["source"] == hash_bytes(text.encode())
+        and hw["track_sha256"] == sha(model)
+        and hw["monitor_sha256"] == sha(monitor)
+        and hw["extensions"] == []
+        and set(hw["statements"]) == set(names)
+        and {"all-codes", "all-edges", "continuous-monitor"} <= set(names)
+        and all(hw["statements"][k] == v for k, v in table["statements"].items()),
+        "Stale arithmetic implementation or conflicting table proof",
+    )
+    receipts["fifo-arithmetic"] = hw
     proof = read(ranked / "proof.json")
     packed = read(EVIDENCE / "tape.json")
     text, names, meta = packed_source((ranked / "closed.ww").read_bytes(), 75)

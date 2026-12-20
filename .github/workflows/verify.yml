@@ -110,7 +110,7 @@ jobs:
         run: |
           make filter-proof
           python3 integration/filters/audit.py --compare build
-      - name: Check exported case rows, sticky history and resets and reject seven false claims
+      - name: Reject a wrong counter boundary and seven invalid case and reset claims
         run: |
           make restart-proof
           python3 -B tests/check_restart_rejections.py build/filter-study/vector/async-track
