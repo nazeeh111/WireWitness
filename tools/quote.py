@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Reify selected questions of a closed.ww file as standalone AnTT proofs.
 
-No WireWitness imports and no solver. The output quotes the mathematical
-claim, including all seeds, gates, root or the initial price row. Inspect
-it against the intended question. AnTT is the only judge of the term.
+No WireWitness imports and no solver. Inspect the quoted inputs, gates,
+observations, prices and any selected detector against the intended
+question. AnTT is the only judge of the term.
 """
 
 from __future__ import annotations
@@ -28,36 +28,50 @@ def word(xs, limit=MAX_WORD):
     return n
 
 
+def read_gates(xs, n, *, selected):
+    count = word(xs, MAX_WORD - n)
+    if selected and (n > 400 or count > 256):
+        raise ValueError("Select a smaller cone for direct AnTT reduction")
+    return [(word(xs, n + j - 1), word(xs, n + j - 1)) for j in range(count)]
+
+
+def replay_tree(xs, n, *, selected):
+    """Read a preorder cover over DUT inputs, rendering only selected trees."""
+    if word(xs) != 0:
+        raise ValueError("Expected replay mode")
+    pending = [0]
+    parts = []
+    while pending:
+        depth = pending.pop()
+        if depth is None:
+            parts.append(")")
+        elif word(xs, 1):
+            if depth >= 512 or (selected and depth >= 128):
+                raise ValueError("Tree is too deep")
+            split = word(xs, n - 1)
+            if selected:
+                parts.append(f" (fork {split}")
+                pending.append(None)  # close this fork after both children
+            pending.extend([depth + 1, depth + 1])
+        elif selected:
+            parts.append(" done")
+    return "".join(parts).lstrip()
+
+
 def boolean(xs, n, i):
     if n > 400:
         raise ValueError("Select a smaller cone for direct AnTT reduction")
     rails = ["(true, false)", "(false, true)", "(true, true)"]
     inputs = [rails[word(xs, 2)] for _ in range(n)]
-    gates = []
-    for j in range(word(xs, 256)):
-        a, b = word(xs, n + j - 1), word(xs, n + j - 1)
-        gates.append(f"({a}, {b})")
+    gates = read_gates(xs, n, selected=True)
     root = word(xs, n + len(gates) - 1)
-    if word(xs) != 0:
-        raise ValueError("Expected replay mode")
-
-    def quote(depth):
-        if not word(xs, 1):
-            return "done"
-        if not depth:
-            raise ValueError("Tree is too deep")
-        split = word(xs, n - 1)
-        left = quote(depth - 1)
-        right = quote(depth - 1)
-        return f"(fork {split} {left} {right})"
-
-    tree = quote(128)
+    tree = replay_tree(xs, n, selected=True)
     return f"""
 abbrev seeds{i} : List Rail
 seeds{i} = {" ∷ ".join([*inputs, "[]"])}
 
 abbrev gates{i} : List Gate
-gates{i} = {" ∷ ".join([*gates, "[]"])}
+gates{i} = {" ∷ ".join([*map(str, gates), "[]"])}
 
 abbrev tree{i} : Cover
 tree{i} = {tree}
@@ -68,28 +82,35 @@ question{i} = sound tree{i} gates{i} seeds{i} {root} refl
 
 
 def decode_price(xs, *, selected=False):
-    """Parse arithmetic, model-bound price, or all-observations hidden frames."""
+    """Return the model, bill and optional hidden pair or optimum detector."""
     width = word(xs, 512)
     linked = width == 0
-    if linked:
-        width = word(xs, 512)
-    count, claim = (word(xs, 512), word(xs)) if width else (0, 0)
-    if width and not count:
+    tag = word(xs, 513) if linked else width
+    direct = tag == 513
+    width = word(xs, 512) if direct else tag
+    count, claim = (word(xs, 512), word(xs)) if tag else (0, 0)
+    if direct:
+        if bool(count) != bool(claim) or (count and not width):
+            raise ValueError("Inconsistent optimum price and ledger dimensions")
+    elif width and not count:
         raise ValueError("Empty payment")
     if selected and (max(width, count) > 128 or width * count > 512):
         raise ValueError("Select a smaller payment for direct AnTT reduction")
     model = None
     if linked:
-        n, k = word(xs), word(xs)
-        if n < 2 or (selected and (n > 400 or k > 256)):
-            raise ValueError("Invalid input count or model too large for direct AnTT reduction")
-        gates = [(word(xs, n + j - 1), word(xs, n + j - 1)) for j in range(k)]
-        legal, event = word(xs, n + k - 1), word(xs, n + k - 1)
+        n = word(xs, 65536 if direct else MAX_WORD)
+        if n < 2:
+            raise ValueError("Missing fixed input pins")
+        gates = read_gates(xs, n, selected=selected)
+        last = n + len(gates) - 1
+        legal, event = word(xs, last), word(xs, last)
 
         def ports():
-            return [word(xs, n + k - 1) for _ in range(word(xs, 32768))]
+            return [word(xs, last) for _ in range(word(xs, 32768))]
 
-        model = (n, gates, legal, event, ports(), [ports() for _ in range(width)])
+        free = ports()
+        groups = [ports() for _ in range(width)]
+        model = (n, gates, legal, event, free, groups)
 
     def vector():
         if word(xs, 1) != 0 or word(xs, 1) != 1:
@@ -99,7 +120,7 @@ def decode_price(xs, *, selected=False):
     def row():
         return [(word(xs), word(xs, 1)) for _ in range(width)]
 
-    if not width:
+    if not tag:
         return model, None, (vector(), vector())
     terminal = row()
     if linked and any(marked for _, marked in terminal):
@@ -108,11 +129,19 @@ def decode_price(xs, *, selected=False):
     for _ in range(count):
         amount, before = word(xs), row()
         debits.append((amount, before, (vector(), vector()) if linked else None))
-    return model, (claim, terminal, debits), None
+    detector = None
+    if direct:
+        # Selection and ports are already in natural order. Keep repeated taps.
+        plan = [word(xs, 1) for _ in groups]
+        arity = 2 + len(free) + sum(len(g) for g, take in zip(groups, plan) if take)
+        monitor = read_gates(xs, arity, selected=selected)
+        root = word(xs, arity + len(monitor) - 1)
+        detector = (plan, monitor, root, replay_tree(xs, n, selected=selected))
+    return model, (claim, terminal, debits), detector
 
 
 def payment(xs, i):
-    model, bill, hidden = decode_price(xs, selected=True)
+    model, bill, extra = decode_price(xs, selected=True)
 
     def seq(values):
         return "(" + " ∷ ".join([*map(str, values), "[]"]) + ")"
@@ -135,8 +164,8 @@ abbrev free{i} : List ℕ
 free{i} = {seq(free)}
 """
         inputs = f"{n} circuit{i} {legal} {event} free{i}"
-        if hidden:
-            x, y = map(bits, hidden)
+        if bill is None:
+            x, y = map(bits, extra)
             return (
                 intro
                 + f"""
@@ -187,15 +216,35 @@ payment{i} : funded initial{i} ledger{i} {claim}
 payment{i} = {checks}
 """
     if model:
-        return (
-            intro
-            + f"""
+        intro += f"""
 abbrev trials{i} : Trials
 trials{i} = {trials}
 
 collisions{i} : Witnessed {inputs} initial{i} ledger{i} trials{i}
 collisions{i} = {witness}
+"""
+        if extra is not None:
+            plan, detector, root, tree = extra
+            return (
+                intro
+                + f"""
+abbrev plan{i} : List Bool
+plan{i} = {bits(plan)}
 
+abbrev detector{i} : List Gate
+detector{i} = {seq(detector)}
+
+abbrev tree{i} : Cover
+tree{i} = {tree}
+
+pub question{i} : Optimum {inputs} initial{i} plan{i} detector{i} {root} {claim}
+question{i} = optimal-sound {inputs} initial{i} ledger{i} trials{i} {claim}
+    plan{i} detector{i} {root} tree{i} payment{i} collisions{i} refl refl
+"""
+            )
+        return (
+            intro
+            + f"""
 pub question{i} : (plan : List Bool) (alarm : Word → Bool) →
     Exact {inputs} plan alarm → {claim} ≤ price initial{i} plan
 question{i} = bound-sound {inputs} initial{i} ledger{i} trials{i} {claim}
@@ -226,20 +275,12 @@ def validate_frame(line):
     if size:
         for _ in range(size):
             word(xs, 2)
-        count = word(xs)
+        count = word(xs, MAX_WORD - size)
         for j in range(count):
             word(xs, size + j - 1)
             word(xs, size + j - 1)
         word(xs, size + count - 1)
-        word(xs, 0)
-        todo = [0]
-        while todo:
-            depth = todo.pop()
-            if word(xs, 1):
-                if depth >= 512:
-                    raise ValueError("Split tree exceeds native depth")
-                word(xs, size - 1)
-                todo.extend([depth + 1, depth + 1])
+        replay_tree(xs, size, selected=False)
     else:
         decode_price(xs)
     if next(xs, None) is not None:

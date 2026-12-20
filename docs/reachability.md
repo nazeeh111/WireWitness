@@ -31,6 +31,8 @@ The [discovery algorithm](../src/wirewitness/reach.py) enumerates the reset imag
 
 Replay rebuilds all `2n + 1` obligations for `n` listed states and sends the corresponding NAND questions to the native checker. The closure queries compare with every table entry. An independent decision diagram restricts the window. The host checks row order and binds the state bits and all of these queries to the RTL. Waveform witnesses retain the path to their starting state in the report. The prefix can differ between the two runs.
 
+The [recorded phase transcript](evidence/phase/closed.ww) contains twelve Boolean checks and one joint proof of the zero-cost detector. [The independent enumerator](../tools/check_phase.py) checks every possible combination of the four phase bits and the request, including the legal-domain test in the joint question.
+
 The [general AnTT theorem](../theory/src/Lib.antt) `reachable-iff` proves equality from those two premises. `transfer-exact` uses the first inclusion. `transfer-collision` needs the second. [The concrete phase proof](../theory/phase/Lib.antt) instantiates the scheduler transition, event and valid-cycle alarm, proves exactness at all reachable states, exhibits a false ambiguity under arbitrary entry, and proves that removing `request` makes exact detection impossible even after reset. Run `make check-logic` with the pinned proof tools. [The comparison script](../tools/check_phase.py) separately checks the quoted NAND prefixes against [the native transcript](evidence/phase/closed.ww), all 32 hold or advance transitions and the concrete detector. This last comparison is a test. The theorem's inputs do not include a SystemVerilog parser.
 
 ## Limits and contract

@@ -4,7 +4,7 @@ from Prim.Native.Nat use ℕ, zero, suc, ◌+◌, ◌-◌, ◌≤◌
 from std.List use List, [], ◌∷◌, ◌++◌
 from std.Bool use true≢false, and-eq-true_iff
 from std.Path use ap, sym, ◌∙◌
-from native.List use get_or, length, set
+from native.List use get_or, length, replicate, set
 
 -- A pair records possibility of 0 and of 1 respectively. The empty pair
 -- denotes an infeasible branch. Even there, a transfer must not drop a model.
@@ -365,3 +365,187 @@ pub hidden-sound : (n : ℕ) (gs : List Gate) (legal event : ℕ) (free : List �
 hidden-sound n gs legal event free x y pair alarm exact =
     collision-hit n gs legal event free empty end x y pair []
         (λ word. alarm (get_or word 0 [])) exact
+
+-- A concrete detector over the exact same grouped observation word as
+-- the lower bound. The two circuits have distinct wire spaces. Only the
+-- purchased observations and public constants initialize the detector.
+abbrev pub flatten : Word → List Bool
+flatten [] = []
+flatten (w ∷ ws) = w ++ flatten ws
+
+abbrev pub monitor : List Gate → ℕ → Word → Bool
+monitor ds root word = value ds (false ∷ true ∷ flatten word) root
+
+-- Construct the input rails inside the decision procedure. In particular
+-- no advice can silently pin an unrelated input to one preferred value.
+abbrev pub unrestricted : ℕ → List Rail
+unrestricted zero = []
+unrestricted (suc n) = any ∷ unrestricted n
+
+pub repeated-any : (n : ℕ) → replicate n any ≡ unrestricted n
+unfolding replicate
+repeated-any zero = refl
+repeated-any (suc n) = ap (λ rest. any ∷ rest) (repeated-any n)
+
+abbrev pub initial : ℕ → List Rail
+initial n = force (force (unrestricted n) 0 false) 1 true
+
+unrestricted-sound : (bs : List Bool) → R (unrestricted (length bs)) bs
+unrestricted-sound [] = refl
+unrestricted-sound (false ∷ rest) = (refl, unrestricted-sound rest)
+unrestricted-sound (true ∷ rest) = (refl, unrestricted-sound rest)
+
+restore-pin : (rs : List Rail) (bs : List Bool) (i : ℕ) (b : Bool) →
+    R rs bs → get_or bs i false ≡ b → R (force rs i b) bs
+restore-pin rs bs i b related fixed = rw (← fixed) (split-sound rs bs i related)
+
+pub initial-sound : (n : ℕ) (bs : List Bool) → Inputs n bs → R (initial n) bs
+initial-sound n bs pins =
+    let free : R (unrestricted n) bs = rw (← pins.0) (unrestricted-sound bs) in
+    let first = restore-pin (unrestricted n) bs 0 false free pins.1 in
+    restore-pin (force (unrestricted n) 0 false) bs 1 true first pins.2
+
+-- Abstract projection is pointwise, even with repeated ports, overlapping
+-- bundles, empty groups and unused portions of the observation history.
+abbrev pub taps : List Rail → List ℕ → List Rail
+taps rs [] = []
+taps rs (i ∷ rest) = probe rs i ∷ taps rs rest
+
+abbrev pub selected : List Rail → Groups → List Bool → List Rail
+selected rs empty plan = []
+selected rs (group ports rest) [] = []
+selected rs (group ports rest) (false ∷ plan) = selected rs rest plan
+selected rs (group ports rest) (true ∷ plan) = taps rs ports ++ selected rs rest plan
+
+abbrev pub project : List Rail → List ℕ → Groups → List Bool → List Rail
+project rs free groups plan =
+    pin false ∷ pin true ∷ (taps rs free ++ selected rs groups plan)
+
+append-related : (rs : List Rail) (bs : List Bool) (ss : List Rail) (cs : List Bool) →
+    R rs bs → R ss cs → R (rs ++ ss) (bs ++ cs)
+append-related [] [] ss cs left right = right
+append-related [] (b ∷ bs) ss cs left right = absurd left
+append-related (r ∷ rs) [] ss cs left right = absurd left
+append-related (r ∷ rs) (b ∷ bs) ss cs left right =
+    (left.0, append-related rs bs ss cs left.1 right)
+
+taps-sound : (rs : List Rail) (bs : List Bool) (ports : List ℕ) →
+    R rs bs → R (taps rs ports) (reads bs ports)
+taps-sound rs bs [] h = refl
+taps-sound rs bs (i ∷ rest) h = (read-sound rs bs i h, taps-sound rs bs rest h)
+
+selected-sound : (rs : List Rail) (bs : List Bool) (groups : Groups) (plan : List Bool) →
+    R rs bs → R (selected rs groups plan) (flatten (bought bs groups plan))
+selected-sound rs bs empty plan h = refl
+selected-sound rs bs (group ports rest) [] h = refl
+selected-sound rs bs (group ports rest) (false ∷ plan) h = selected-sound rs bs rest plan h
+selected-sound rs bs (group ports rest) (true ∷ plan) h =
+    append-related (taps rs ports) (reads bs ports)
+        (selected rs rest plan) (flatten (bought bs rest plan))
+        (taps-sound rs bs ports h) (selected-sound rs bs rest plan h)
+
+pub project-sound : (rs : List Rail) (bs : List Bool) (free : List ℕ) (groups : Groups)
+    (plan : List Bool) → R rs bs →
+    R (project rs free groups plan) (false ∷ true ∷ flatten (observe bs free groups plan))
+project-sound rs bs free groups plan h =
+    (pin-admits false, (pin-admits true,
+      append-related (taps rs free) (reads bs free)
+        (selected rs groups plan) (flatten (bought bs groups plan))
+        (taps-sound rs bs free h) (selected-sound rs bs groups plan h)))
+
+-- A leaf closes if the legal endpoint cannot hold, or if neither possible
+-- polarity of disagreement remains. Loss of correlation can only cost
+-- further splits. It never lets the checker ignore an actual disagreement.
+abbrev pub safe : Rail → Rail → Rail → Bool
+safe legal event alarm =
+    not (legal.1 && ((event.1 && alarm.0) || (event.0 && alarm.1)))
+
+safe-sound : (l e a : Rail) (event alarm : Bool) →
+    admits l true → admits e event → admits a alarm → safe l e a ≡ true → alarm ≡ event
+safe-sound l e a false false hl he ha ok = refl
+safe-sound l e a true true hl he ha ok = refl
+safe-sound l e a false true hl he ha ok =
+    let mismatch : ((e.1 && a.0) || (e.0 && a.1)) ≡ true =
+        rw (he, ha) (or-true (e.1 && a.0)) in
+    absurd (true≢false (sym (rw (hl, mismatch) at ok)))
+safe-sound l e a true false hl he ha ok =
+    absurd (true≢false (sym (rw (hl, he, ha) at ok)))
+
+abbrev pub leaf : List Rail → ℕ → ℕ → List ℕ → Groups → List Bool → List Gate → ℕ → Bool
+leaf rs legal event free groups plan ds root =
+    safe (probe rs legal) (probe rs event)
+        (probe (replay ds (project rs free groups plan)) root)
+
+leaf-sound : (rs : List Rail) (bs : List Bool) (legal event : ℕ) (free : List ℕ)
+    (groups : Groups) (plan : List Bool) (ds : List Gate) (root : ℕ) →
+    R rs bs → get_or bs legal false ≡ true →
+    leaf rs legal event free groups plan ds root ≡ true →
+    monitor ds root (observe bs free groups plan) ≡ get_or bs event false
+leaf-sound rs bs legal event free groups plan ds root related allowed ok =
+    let slots = project rs free groups plan in
+    let input = false ∷ true ∷ flatten (observe bs free groups plan) in
+    let alarm = probe (replay ds slots) root in
+    let wires = replay-sound ds slots input (project-sound rs bs free groups plan related) in
+    safe-sound (probe rs legal) (probe rs event) alarm
+        (get_or bs event false) (value ds input root)
+        (rw allowed at (read-sound rs bs legal related))
+        (read-sound rs bs event related)
+        (read-sound (replay ds slots) (run ds input) root wires) ok
+
+abbrev pub covered : Cover → List Rail → List Gate → ℕ → ℕ → List ℕ → Groups →
+    List Bool → List Gate → ℕ → Bool
+covered done rs gs legal event free groups plan ds root =
+    leaf (replay gs rs) legal event free groups plan ds root
+covered (fork i left right) rs gs legal event free groups plan ds root =
+    covered left (force rs i false) gs legal event free groups plan ds root &&
+    covered right (force rs i true) gs legal event free groups plan ds root
+
+covered-sound : (tree : Cover) (rs : List Rail) (gs : List Gate) (legal event : ℕ)
+    (free : List ℕ) (groups : Groups) (plan : List Bool) (ds : List Gate) (root : ℕ) →
+    covered tree rs gs legal event free groups plan ds root ≡ true →
+    (bs : List Bool) → R rs bs → value gs bs legal ≡ true →
+    monitor ds root (observe (run gs bs) free groups plan) ≡ value gs bs event
+covered-sound done rs gs legal event free groups plan ds root pass bs related allowed =
+    leaf-sound (replay gs rs) (run gs bs) legal event free groups plan ds root
+        (replay-sound gs rs bs related) allowed pass
+covered-sound (fork i left right) rs gs legal event free groups plan ds root pass bs related allowed =
+    let both = (and-eq-true_iff
+        (covered left (force rs i false) gs legal event free groups plan ds root)
+        (covered right (force rs i true) gs legal event free groups plan ds root)).0 pass in
+    choose rs bs i (monitor ds root (observe (run gs bs) free groups plan) ≡ value gs bs event)
+        (get_or bs i false)
+        (λ lows. covered-sound left (force rs i false) gs legal event free groups plan ds root
+            both.0 bs lows allowed)
+        (λ highs. covered-sound right (force rs i true) gs legal event free groups plan ds root
+            both.1 bs highs allowed)
+        (split-sound rs bs i related)
+
+pub exact-sound : (n : ℕ) (gs : List Gate) (legal event : ℕ) (free : List ℕ)
+    (groups : Groups) (plan : List Bool) (ds : List Gate) (root : ℕ) (tree : Cover) →
+    covered tree (initial n) gs legal event free groups plan ds root ≡ true →
+    Exact n gs legal event free groups plan (monitor ds root)
+exact-sound n gs legal event free groups plan ds root tree pass bs pins allowed =
+    covered-sound tree (initial n) gs legal event free groups plan ds root pass bs
+        (initial-sound n bs pins) allowed
+
+-- A single model, an actual detector and a price lower bound against
+-- every deterministic classifier on every competing purchase plan.
+abbrev pub Optimum : ℕ → List Gate → ℕ → ℕ → List ℕ → Groups →
+    Row → List Bool → List Gate → ℕ → ℕ → Type 0
+Optimum n gs legal event free groups row chosen ds root claim =
+    (price row chosen ≡ claim) ×
+    Exact n gs legal event free groups chosen (monitor ds root) ×
+    ((plan : List Bool) (alarm : Word → Bool) →
+        Exact n gs legal event free groups plan alarm → claim ≤ price row plan)
+
+pub optimal-sound : (n : ℕ) (gs : List Gate) (legal event : ℕ) (free : List ℕ)
+    (groups : Groups) (row : Row) (ledger : Ledger) (trials : Trials) (claim : ℕ)
+    (chosen : List Bool) (ds : List Gate) (root : ℕ) (tree : Cover) →
+    funded row ledger claim → Witnessed n gs legal event free groups row ledger trials →
+    price row chosen ≡ claim →
+    covered tree (initial n) gs legal event free groups chosen ds root ≡ true →
+    Optimum n gs legal event free groups row chosen ds root claim
+optimal-sound n gs legal event free groups row ledger trials claim chosen ds root tree
+    paid checked price-ok passes =
+    (price-ok, exact-sound n gs legal event free groups chosen ds root tree passes,
+     bound-sound n gs legal event free groups row ledger trials claim paid checked)

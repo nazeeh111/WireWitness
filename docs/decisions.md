@@ -2,6 +2,12 @@
 
 This is an index of decisions that affect interpretation of evidence. For commands, start at [installation](install.md) and [replay](verification.md). Each receipt describes one run. Build locally to check it again.
 
+## 2026-12-20 · Joint detector and price evidence
+
+The [joint Rattle question](frame.md#single-model-optimum) gives the detector its own wire indices. Direct checking now verifies the selected price, the exact implementation on every legal input and a lower bound against all deterministic classifiers on the same offered words. A separate cut-based check remains as a translation cross-check. Cost zero is supported. The theorem concerns the quoted network, with a trusted link to the supplied HDL. The host records the proof path and never retries a rejected verdict with weaker obligations.
+
+[A split proposal](../src/wirewitness/proposal.py) ranks the remaining circuit inputs after each assignment. The interface also supports native static search. Exhausting the node budget emits `FUEL` and gives no verdict. Malformed evidence remains a separate error.
+
 ## 2026-12-20 · Continuous observation
 
 **A scope and a live trigger have different information.** A scope may forget a full queue during a long idle period. A live trigger can maintain the count. The [eight-entry FIFO](tracking.md) separates finite windows from continuous observation, and it also separates minimum pin price from minimum memory.

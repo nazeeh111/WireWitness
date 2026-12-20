@@ -55,6 +55,30 @@ The [independent two-bit reference](../tests/test_model_bound.py) enumerates 1,4
 
 The integer charges are sufficient evidence, and some optima have no such integer certificate. In that case, the translator builds a Boolean problem for the conjunction of a cover and a strictly lower price. A closed tree excludes that conjunction. The host is responsible for the weighted threshold encoding on this path.
 
+### One theorem for the detector and its price
+
+The [native `optimal` procedure](../kernel/src/main.rt) checks a concrete detector against the very same network that supplies the price witnesses. It has a total contract for the mathematical procedure. Parsing, search, selecting the circuit and binding that circuit to RTL remain separate. Three conclusions follow when the procedure returns true.
+
+1. The selected groups have the claimed total price.
+2. On **every** input with the two fixed constants and a true legal endpoint, the supplied detector returns the event. Detector inputs are constants, free readings and the selected groups in order. The detector cannot address an arbitrary internal DUT wire.
+3. No cheaper selection admits **any** exact deterministic function of its own observations. This part does not restrict alternative implementations to the supplied gate vocabulary.
+
+[`project-sound` and `exact-sound`](../kernel/specs/Lib.antt) transfer the projected rails and the successful split tree to concrete inputs. `optimal-sound` combines that implication with the witnessed payment. A zero-cost question checks the price and detector with an empty ledger. Separate sample witnesses ensure a nonempty domain and distinguish a constant event from a nonconstant one.
+
+Use `--full-model` on `build`, `demo`, `sweep` or `verify` to require a joint result or a checked hidden pair. `--explore` only builds a proposed set of questions. On a checked build, inspect `certificate_path` in `report.json` or the JSON output.
+
+| Path | Evidence |
+| --- | --- |
+| `optimum` | Joint question plus an independently translated disagreement check |
+| `hidden` | A conflicting pair for the complete word on one circuit |
+| `bound_and_miter` | A model-bound price and a separate equivalence check |
+| `cover_and_miter` | Boolean exclusion of every cheaper hitting set and a separate equivalence check |
+| `miter` | A zero-cost detector with a separate equivalence check |
+
+The last three are useful when full-cone splitting is costly or a tight integral payment is unavailable. They rely on additional host correspondence between separate questions. Direct mode refuses these paths. Replay of an older version 2 experiment reconstructs its original questions. Version 3 records when the direct question is required. A failed native check never triggers an automatic downgrade. Exit 3 denotes an identified resource limit, including native search fuel. Exit 2 denotes an error such as invalid evidence. Neither is an impossibility certificate.
+
+[The finite reference set](../tests/test_optimum.py) includes all 1,144 tight or free cases from the two-bit population. It independently synthesizes a sum of minterms, including repeated tap occurrences. Tests change gate polarity, the proposed price, selected actions, witnesses and split advice. Correct payment alone must never rescue an incorrect detector.
+
 ## How the questions bind to the problem
 
 The [replayer](../src/wirewitness/engine.py) takes the original trusted project separately. It imports RTL again, checks file and netlist identities and reconstructs every question. The supplied question list, optimizer results and stored logs cannot establish a verdict on their own.
@@ -86,13 +110,13 @@ For a **finite** window, the [rank theorem and constructive search](../theory/fi
 The [one-cycle mailbox example](evidence/mailbox/report.json) binds the bundled mailbox sources with `history = 0` and `delay = 0`. This directory is a compact proof example. To regenerate a complete checked bundle, use the first two commands below.
 
 ```sh
-./ww build src/wirewitness/examples/mailbox.json --history 0 -o build/mailbox
-./ww verify src/wirewitness/examples/mailbox.json build/mailbox --history 0
+./ww build src/wirewitness/examples/mailbox.json --history 0 --full-model -o build/mailbox
+./ww verify src/wirewitness/examples/mailbox.json build/mailbox --history 0 --full-model
 python3 tools/quote.py docs/evidence/mailbox/closed.ww 0 1 2 3 4 5 --out build/quoted
 python3 tools/check_quote.py build/quoted --transcript docs/evidence/mailbox/closed.ww
 ```
 
-The last two commands require the pinned upstream checkout and the two AnTT tools. [quote.py](../tools/quote.py) imports no compiler modules. It writes the mathematical checker definitions plus concrete gates, rails, tree terms and charges to `build/quoted/src/Lib.antt`. Read the theorem statements alongside [the frame](evidence/mailbox/closed.ww). The two sample proofs, two pair proofs, price claim and detector miter can be checked without executing WireWitness. Large questions can exceed reduction or elaboration limits. Quotation has explicit size caps and accepts selected zero-based question numbers.
+The last two commands require the pinned upstream checkout and the two AnTT tools. [quote.py](../tools/quote.py) imports no compiler modules. It writes the mathematical checker definitions plus concrete gates, rails, tree terms and charges to `build/quoted/src/Lib.antt`. Read the theorem statements alongside [the frame](evidence/mailbox/closed.ww). The two sample proofs, two pair proofs, joint optimum and independent detector miter can be checked without executing WireWitness. The [receipt](evidence/mailbox/antt.json) covers six concrete claims, including `question4` for the selected plan, price and detector. Both kernels checked this source with 115 admitted declarations, the `nat` extension and no reported axioms. Large questions can exceed reduction or elaboration limits. Quotation has explicit size caps and accepts selected zero-based question numbers.
 
 For a quick native audit, feed `closed.ww` to `wirewitness-kernel`. Require exit status zero and the final `CLOSED` line. The kernel echoes the checked trees. This checks precisely the supplied mathematical questions. Use full project replay to test their correspondence to the source and exported artifacts.
 
@@ -101,7 +125,7 @@ For a quick native audit, feed `closed.ww` to `wirewitness-kernel`. Require exit
 | Boundary | Status |
 | --- | --- |
 | Generic observability facts and checker lemmas | Machine checked in AnTT. [The receipt](evidence/antt.json) lists the statements checked with both kernels. No axioms were reported for these statements. The checker specs use the native `nat` extension. |
-| Executable Boolean and price procedures | Rattle checked the procedure contracts. Protocol parsing, result printing, input ordering and correspondence to those calls are separate review obligations. |
+| Executable Boolean, price and detector procedures | Rattle checked the procedure contracts. Protocol parsing, result printing, input ordering and correspondence to those calls are separate review obligations. |
 | Search | Z3, weighted cover, local fingerprints, cube growth, parity fitting and projection propose advice. Their optimality or completeness is never the sole basis of a positive claim. |
 | Execution environment | The resolved local checker and any `WIREWITNESS_RUNNER` launcher are trusted. `WIREWITNESS_KERNEL` can override PATH or the checkout. A substituted launcher can produce arbitrary responses. A digest inside an untrusted bundle does not authenticate those processes. |
 | Translation | Trusted Python and Yosys. This includes the expression grammar, cell semantics, unrolling, graph simplification, correspondence of pairs and prices, question construction and certificate framing. |

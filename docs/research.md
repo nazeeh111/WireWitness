@@ -15,7 +15,7 @@ Take the [mailbox](../src/wirewitness/examples/mailbox.sv) with arbitrary entry 
 
 Every correct detector must separate both pairs. Charge one unit to each row. Occupancy and Reader each incur one unit. Admission incurs two against its price of four. No action incurs more than its price, so **every solution costs at least two**. Buying Occupancy and Reader meets the bound, and the expression above works for every legal input. The pairs alone establish only the lower bound.
 
-The [native transcript](evidence/mailbox/closed.ww) contains two feasibility checks, both pairs, the price bound and a check for disagreement between the detector and event. [Replay the six questions in AnTT](verification.md#concrete-antt-replay) or [inspect the generated monitor](evidence/mailbox/monitor.sv). If the decision can wait a clock, `ack[t+1] = put[t] && (!full[t] || take[t])` with reset inactive. The same event is now `put[t] && !ack[t+1]` and the original channels suffice.
+The [native transcript](evidence/mailbox/closed.ww) contains two feasibility checks, both pairs, a joint detector and price proof and a separate check for disagreement between the detector and event. [Replay the six questions in AnTT](verification.md#concrete-antt-replay) or [inspect the generated monitor](evidence/mailbox/monitor.sv). If the decision can wait a clock, `ack[t+1] = put[t] && (!full[t] || take[t])` with reset inactive. The same event is now `put[t] && !ack[t+1]` and the original channels suffice.
 
 ## Where the algorithms come from
 

@@ -8,6 +8,12 @@ For a waveform you can inspect directly, [boot PicoRV32 in Icarus](pico.md). Thr
 
 Each RTL observation result has a specified sampling window and entry condition. No failure in an upstream design is alleged. Prices, probe menus and events are experimental choices. All costs are additional to the observations already supplied. A plan can include a bundle of several signals bought together.
 
+## Does the proof work on the full circuit?
+
+[The joint certificate study](model_proofs/README.md) uses the same ten RTL contracts, with a later checker and the same selected costs. The [recorded comparisons](model_proofs/report.md) separate discovery from replay. Under the stated budgets, changing the split variable by branch closed ten direct questions. The fixed-order controls closed eight or nine. On the delayed UART a fixed order extracted from the completed tree achieves exactly the same 26 leaves. On the AXI FIFO even that control exhausted its allowance. This experiment cannot exclude better fixed orders.
+
+The complete automatic replay grew from 84,451 to 144,336 bytes when strengthened with direct evidence. This time and size cost belongs to checking. It adds no gates to the exported trigger. [Replay the ten direct questions alone](model_proofs/forced.ww) by passing the file to the current native checker and requiring exit zero and the final `CLOSED` line.
+
 ## Reproduce
 
 [Raw measurements](results/) · [Source manifest](sources.json) · [Contracts](cases/) · [Recorded inputs and checksums](results/provenance.json)

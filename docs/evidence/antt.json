@@ -277,12 +277,12 @@
           "statement": "c5c3d2b2095e018341991a3bbde80e222913eb56b4dd5e8f0dac292fe9df1917"
         }
       },
-      "declarations": 168,
+      "declarations": 192,
       "extensions": [
         "nat"
       ],
       "imports": {
-        "kernel/specs/Lib.antt": "e6298543d6737943eef65f505c1ca9d40488062db0308b61bd605f9776eab404",
+        "kernel/specs/Lib.antt": "58dc1f1762379d01585ed017e3ee22edbbab67f7c8c7356e428c1a6e044331e2",
         "theory/src/Lib.antt": "f704a9997f980b4172c52142f7b52dd103c5adc01055f49d82b9e517ea200042"
       },
       "sha256": "34ecab7c2634438ee4a5012e1c7325b2de5ae4009ed17bc9a361cfa77edb8e96",
@@ -333,12 +333,12 @@
           "statement": "ecf68ec363f68fb82c8222f347912748c5062d15169d00f80268889c69b829da"
         }
       },
-      "declarations": 152,
+      "declarations": 176,
       "extensions": [
         "nat"
       ],
       "imports": {
-        "kernel/specs/Lib.antt": "e6298543d6737943eef65f505c1ca9d40488062db0308b61bd605f9776eab404",
+        "kernel/specs/Lib.antt": "58dc1f1762379d01585ed017e3ee22edbbab67f7c8c7356e428c1a6e044331e2",
         "theory/src/Lib.antt": "f704a9997f980b4172c52142f7b52dd103c5adc01055f49d82b9e517ea200042"
       },
       "sha256": "e8f185bc8e9ec81e47e7c85a7bf3c8cc5356cf872b927dfa05b659a3c003a6e8",
@@ -388,6 +388,20 @@
           "native_items": 16,
           "statement": "fe236a9bf9b8b5472af9ab85c6918fcead9815566ddea3de29c0e5cc6294952f"
         },
+        "exact-sound": {
+          "axioms": [],
+          "content": {
+            "lines": 42,
+            "sha256": "4534bfac315c2d05632bfdb5813f53d9e31f739bae282ff8a67e18fa00f86977"
+          },
+          "dependencies": 117,
+          "kernels": [
+            "new",
+            "proved"
+          ],
+          "native_items": 44,
+          "statement": "f737297c61b34434c489339999d13e3946e1b3d2ef38fffcd3461604d22ff030"
+        },
         "hidden-sound": {
           "axioms": [],
           "content": {
@@ -401,6 +415,48 @@
           ],
           "native_items": 19,
           "statement": "6806f6e02a1a575e549db53570487e0da69d093c444c5d3ae8acb0e836f7c2a1"
+        },
+        "initial-sound": {
+          "axioms": [],
+          "content": {
+            "lines": 19,
+            "sha256": "503e5e7faf8482faa98a695bb0d81fecdb6471dacdedb87e4f4b04ef257ea7fa"
+          },
+          "dependencies": 35,
+          "kernels": [
+            "new",
+            "proved"
+          ],
+          "native_items": 15,
+          "statement": "bcfcc1265834954125f9a3ae2bb08f059c129895d95c9cee7b1f68504851a439"
+        },
+        "optimal-sound": {
+          "axioms": [],
+          "content": {
+            "lines": 62,
+            "sha256": "f34fe54f6c261fd7744a00bc6132e956bc9b36b716a10c1d39b62da4aaa1262b"
+          },
+          "dependencies": 302,
+          "kernels": [
+            "new",
+            "proved"
+          ],
+          "native_items": 73,
+          "statement": "4399e1867dd00070ee01b87b8208157d894c4f307906a50be6370092bff2bfb1"
+        },
+        "project-sound": {
+          "axioms": [],
+          "content": {
+            "lines": 24,
+            "sha256": "bd2cfcd3b62150a0caba45ebf6d9978a926018fcee0da969d60ef7eda95f1ea7"
+          },
+          "dependencies": 42,
+          "kernels": [
+            "new",
+            "proved"
+          ],
+          "native_items": 13,
+          "statement": "ec5864b2955ba0691f5fc4dcad1a40bee41cace340d6b322e9a72054295a1e72"
         },
         "sound": {
           "axioms": [],
@@ -417,11 +473,11 @@
           "statement": "230e44f93324dffa28899e3246b97ec13bde9ee55d6ebb819a4bf7bf2d16fdac"
         }
       },
-      "declarations": 59,
+      "declarations": 83,
       "extensions": [
         "nat"
       ],
-      "sha256": "e6298543d6737943eef65f505c1ca9d40488062db0308b61bd605f9776eab404",
+      "sha256": "58dc1f1762379d01585ed017e3ee22edbbab67f7c8c7356e428c1a6e044331e2",
       "source": "kernel/specs/Lib.antt"
     }
   },

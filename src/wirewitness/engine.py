@@ -10,7 +10,8 @@ from .attachment import source_attachment
 from .common import Error, canonical, digest, parse_json
 from .hardware import hardware_miter, instrumented, monitor, probe_map
 from .model_claim import ModelClaim
-from .obligations import materialize, prepare
+from .obligations import FORMAT, materialize, prepare
+from .optimum import Optimum
 from .packing import Payment
 from .rtl import Circuit, lower
 from .search import find_plan
@@ -39,11 +40,11 @@ class Project:
         """Rebuild just the lazy graph. Source elaboration can be safely reused."""
         return Project(deepcopy(self.cfg), self.sources, design=self.design)
 
-    def search(self, budget, shrink=True):
+    def search(self, budget, shrink=True, *, full_model=False):
         w = self.window
         plan = find_plan(w, budget, shrink=shrink)
         candidate = synthesize(w, plan, budget)
-        record, d, cost, problems = prepare(w, plan, candidate, budget)
+        record, d, cost, problems = prepare(w, plan, candidate, budget, full_model=full_model)
         return Result(self, record, d, cost, problems)
 
     def reconstruct(self, record):
@@ -110,6 +111,16 @@ class Result:
             self.mapping = ice40(self.hardware()["monitor.sv"], route=route, timeout=timeout)
         return self.mapping
 
+    @property
+    def certificate_path(self):
+        if self.cost is None:
+            return "hidden"
+        if any(isinstance(p, Optimum) for p in self.problems):
+            return "optimum"
+        if not self.cost:
+            return "miter"
+        return "bound_and_miter" if "charges" in self.record else "cover_and_miter"
+
     def report(self):
         w = self.w
         s = w.spec
@@ -128,6 +139,7 @@ class Result:
             "budget": s.budget,
             "status": self.status,
             "proof": "rattle" if self.proofs else "unchecked",
+            **({"certificate_path": self.certificate_path} if self.record["format"] == FORMAT else {}),
             "proof_questions": [
                 {
                     "name": p.label,
@@ -138,8 +150,10 @@ class Result:
                 if isinstance(p, (Payment, ModelClaim))
                 else {
                     "name": p.label,
-                    "gates": len(p.gates),
-                    "free": p.seeds.count(2),
+                    "gates": len(p.model.gates) + len(p.detector)
+                    if isinstance(p, Optimum)
+                    else len(p.gates),
+                    "free": len(p.model.inputs) - 2 if isinstance(p, Optimum) else p.seeds.count(2),
                     "leaves": ((len(self.proofs[i]) + 2) // 3 if self.proofs else None),
                 }
                 for i, p in enumerate(self.problems)

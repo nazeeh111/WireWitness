@@ -9,14 +9,16 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from . import cuts, packing, reach
-from .common import Error, canonical, digest
+from .common import Error, Limit, canonical, digest
 from .logic import TRUE, Graph
 from .model_claim import ModelClaim
+from .optimum import Optimum, joint, zero_prices
 from .solver import Oracle
 from .spec import require
 from .synthesis import Detector
 
-FORMAT = "wirewitness.experiment/2"
+LEGACY = "wirewitness.experiment/2"
+FORMAT = "wirewitness.experiment/3"
 
 
 @dataclass
@@ -260,14 +262,19 @@ def indices(xs, w):
     return xs
 
 
-def materialize(w, record):
-    """Reconstruct the claim and all obligations without running placement or SAT."""
+def materialize(w, record, *, search=None):
+    """Reconstruct all obligations. Only initial preparation can request split advice."""
     require(
         isinstance(record, dict)
-        and set(record) - {"charges", reach.FIELD}
+        and set(record) - {"charges", reach.FIELD, "full_model"}
         == {"format", "selected", "samples", "pairs", "cut", "detector", "rewrites"}
-        and record["format"] == FORMAT,
+        and record["format"] in (LEGACY, FORMAT),
         "Unknown experiment format",
+    )
+    direct = record["format"] == FORMAT
+    required = record.get("full_model", False)
+    require(
+        "full_model" not in record or (direct and required is True), "Invalid full-model requirement"
     )
     pairs, samples = record["pairs"], record["samples"]
     if "charges" in record:
@@ -302,14 +309,26 @@ def materialize(w, record):
         all(set(selected).intersection(p["different"]) for p in pairs),
         "The proposed repair does not split every collision",
     )
+    d = Detector.restore(record["detector"], {t.key for t in w.bought(selected)})
+    ledger = None
     if cost:
         require(pairs, "Nonzero price needs a lower bound")
         if "charges" in record:
             ledger = packing.Payment.bind(w, pairs, cost, record["charges"])
-            problems.append(ModelClaim.bind(w, pairs, ledger))
         else:
+            if required:
+                raise Limit("No tight payment certificate found for the full-model claim. No verdict.")
             problems.append(lower_bound(w, pairs, cost))
-    d = Detector.restore(record["detector"], {t.key for t in w.bought(selected)})
+    elif direct:
+        ledger = zero_prices(w)
+    if ledger is not None:
+        claim = (
+            joint(w, pairs, selected, d, ledger, required=required, search=search)
+            if direct
+            else ModelClaim.bind(w, pairs, ledger)
+        )
+        if claim is not None:
+            problems.append(claim)
     if len(samples) == 1:
         require(
             d.root == (1 if "bad" in samples else -1), "Missing class witness for nonconstant detector"
@@ -318,7 +337,7 @@ def materialize(w, record):
     return d, cost, problems
 
 
-def prepare(w, plan, detector, budget):
+def prepare(w, plan, detector, budget, *, full_model=False):
     # A cone may simplify away one input entirely. Complete its value for replay.
     names = w.graph.names.values()
     for side in [*plan["samples"].values(), *(p[k] for p in plan["pairs"] for k in ("bad", "clear"))]:
@@ -327,6 +346,7 @@ def prepare(w, plan, detector, budget):
     record = {
         **reach.evidence(w),
         "format": FORMAT,
+        **({"full_model": True} if full_model else {}),
         "selected": plan["selected"],
         "pairs": plan["pairs"],
         "samples": plan["samples"],
@@ -348,6 +368,10 @@ def prepare(w, plan, detector, budget):
         )
         if raw.seeds.count(2) > 8:
             record["rewrites"] = cuts.suggest(raw)
-    d, cost, problems = materialize(w, record)
+    d, cost, problems = materialize(w, record, search=budget)
+    # Retain the proof path, never the heuristic. Replay consumes the stored
+    # split tree directly and must work when untrusted search is unavailable.
+    if any(isinstance(p, Optimum) and p.advice is not None for p in problems):
+        record["full_model"] = True
     require(cost == plan["cost"], "Inconsistent placement cost")
     return record, d, cost, problems

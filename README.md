@@ -75,12 +75,13 @@ A partial observer has four outputs. It can start a capture on **any possible fa
 
 WireWitness asks a solver for two legal executions that look the same to the observer but disagree about the event. Each such pair forces every exact solution to buy at least one of its separating probes. A new pair rules out a whole family of plans.
 
-A native [Rattle](kernel/src/main.rt) program checks Boolean obligations. For a supported price certificate it re-evaluates the legal runs and observations on a shared NAND network before accepting the lower bound. Its contracts use [AnTT proofs](kernel/specs/Lib.antt) of universal circuit evaluation and weighted lower bounds. The [observability theory](theory/src/Lib.antt) establishes why the conflicting pairs matter and when a finite detector exists.
+A native [Rattle](kernel/src/main.rt) program checks Boolean obligations. With [`--full-model`](docs/verification.md#one-theorem-for-the-detector-and-its-price), one checked question ties a detector to its observations, proves the price paid, and excludes every cheaper exact classifier on the same network. An impossible case instead supplies a pair that matches on the entire menu. Its contracts use [AnTT proofs](kernel/specs/Lib.antt) of universal circuit evaluation and weighted lower bounds. The [observability theory](theory/src/Lib.antt) establishes why the conflicting pairs matter and when a finite detector exists.
 
 The checker, studio and CLI all run locally. [How it works](docs/architecture.md) covers the compiler, certificate construction and failure modes. [Related work](docs/research.md) places the design alongside existing SAT techniques and on-chip scopes.
 
 ## Evidence and limits
 
+- [All ten RTL contracts](benchmarks/model_proofs/report.md) produced a joint detector and price proof. On the AXI FIFO, the adaptive split search found a 6,557-leaf proof. Three fixed orders exhausted their 32,767-node budgets. Other orders may work.
 - [Twelve recorded benchmark suites](benchmarks/README.md) include AXI, UART, Ibex and PicoRV32. Run `python3 benchmarks/audit` without the hardware tools to check the inventory and cross-references. Each measurement names the compiler revision and configuration it used.
 - [An extra clock on a UART](benchmarks/uart.md) cuts the probe price from 20 to zero. A serial simulation shows why a hardware overrun flag can still coincide with two successful deliveries. [A FIFO with different admission rules](benchmarks/fifo.md) shows that waiting can also increase cost.
 - [Boot PicoRV32](benchmarks/pico.md) and inspect three stalls that look identical on the original probes. A generated trigger singles out the monitored transfer. No upstream bug is implied.

@@ -6,6 +6,8 @@ import json
 import re
 from pathlib import Path
 
+from quote import decode_price, validate_frame
+
 if not __debug__:
     raise SystemExit("Check the phase example without Python optimization flags")
 
@@ -45,7 +47,16 @@ def run(pins, gates):
 
 
 head, *lines = transcript.decode("ascii").splitlines()
-assert head == "771 12" and len(lines) == 12
+assert head == "771 13" and len(lines) == 13
+assert len(receipt["questions"]) == len(lines)
+for line in lines:
+    validate_frame(line)
+assert receipt["questions"][11]["kind"] == "optimum"
+assert receipt["questions"][11]["inputs"] == receipt["questions"][9]["inputs"]
+shared, ledger, observer = decode_price(iter(map(int, lines.pop(11).split()[1:])), selected=True)
+n, graph, legal, target_bit, available, offers = shared
+assert (n, available, offers) == (7, [2, 4, 5, 6], [[3]])
+assert ledger == (0, [(1, 0)], []) and observer[0] == [0]
 frames = [parse_frame(line) for line in lines]
 transition = pairs(antt.split("transition = [")[1].split("]")[0])
 event = pairs(antt.split("event w = value [")[1].split("]")[0])
@@ -98,7 +109,11 @@ for state, request in itertools.product(range(16), [0, 1]):
     a, b, c, d = [(state >> j) & 1 for j in range(4)]
     value = run([0, 1, request, d, a, b, c], event)[8]
     assert value == request * d
+    wires = run([0, 1, request, d, a, b, c], graph)
+    assert wires[legal] == (state in (1, 2, 4, 8)) and wires[target_bit] == value
+    output = run([0, 1, *(wires[i] for i in available)], observer[1])[observer[2]]
     alarm = (not b and not a) and (not c and request)
     if state in (1, 2, 4, 8):
-        assert value == alarm
+        assert value == alarm == output
+print("Checked the joint question's legal domain, event, ordered observations and detector")
 print("Confirmed the event on all 32 samples and the detector on all 8 reachable samples")

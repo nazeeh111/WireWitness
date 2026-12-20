@@ -15,6 +15,15 @@ class Error(Exception):
     """Actionable diagnostic at the command line or in the studio."""
 
 
+class ProcessFailure(Error):
+    """Nonzero exit, retaining the final stdout record separately from diagnostics."""
+
+    def __init__(self, message, code, final):
+        super().__init__(message)
+        self.code = code
+        self.final = final
+
+
 class Limit(Error):
     """Finite resources ran out. This never means observable or impossible."""
 
@@ -79,7 +88,11 @@ def execute(args, *, cwd=None, data=None, timeout=90, log: Path | None = None) -
         detail = (stderr or stdout).strip()
         if len(detail) > 2400:
             detail = detail[:800] + "\n…\n" + detail[-1500:]
-        raise Error(f"{Path(args[0]).name} exited {process.returncode}.\n{detail}")
+        raise ProcessFailure(
+            f"{Path(args[0]).name} exited {process.returncode}.\n{detail}",
+            process.returncode,
+            stdout.rstrip().rsplit("\n", 1)[-1],
+        )
     return stdout
 
 

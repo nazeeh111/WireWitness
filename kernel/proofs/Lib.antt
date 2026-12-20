@@ -2,8 +2,8 @@ from RattleGenerated.Prelude use ThisTarget
 mod proofs ⦃this_target : ThisTarget⦄ where
 
 from Rattle.core.specs.Lemmas.Auto use auto, with_elements
-from Rattle.witness.crate.needs use bound-returns-goal, hidden-returns-goal
-from Rattle.witness.specs use bound-sound, hidden-sound, dual-sound, sound
+from Rattle.witness.crate.needs use bound-returns-goal, hidden-returns-goal, optimal-returns-goal
+from Rattle.witness.specs use bound-sound, hidden-sound, dual-sound, optimal-sound, repeated-any, sound
 from RattleDescriptions.Reader use recursively
 from std.Bool use true≢false
 from std.List use append-nil, append_assoc
@@ -29,5 +29,16 @@ hidden-returns known passed =
     hidden-sound known.args.n known.args.gates.now known.args.legal known.args.event
         known.args.free.now known.args.x.now known.args.y.now (known.collision.ensures.value passed)
 
+-- Receipt, price and detector each refer to the same model and offer list.
+pub optimal-returns {𝓁} : optimal-returns-goal {𝓁}
+optimal-returns known passed =
+    let evidence = known.checks.ensures.value passed in
+    optimal-sound known.args.n known.args.gates.now known.args.legal known.args.event
+        known.args.free.now known.args.groups.now known.args.row.now known.args.ledger.now
+        known.args.trials.now known.args.claim known.args.plan.now known.args.detector.now
+        known.args.root known.args.tree.now
+        (known.funded.ensures.value evidence.0) (known.witnessed.ensures.value evidence.1)
+        (known.priced.ensures.value evidence.2) (known.exact.ensures.value evidence.3)
+
 pub ruleset default_tactic = (auto, with_elements, elements, append-nil, append_assoc,
-    get_or-eq_default, length-set, set_of_length-le, sound, dual-sound)
+    get_or-eq_default, length-set, set_of_length-le, repeated-any, sound, dual-sound)

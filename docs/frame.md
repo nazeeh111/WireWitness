@@ -64,6 +64,38 @@ prints one zero. An example hides wire 2 behind constant wire 0.
     771 1
     0 0 0 3 0 1 2 1 0 0 1 1 0 1 0
 
+## Single-model optimum
+
+The reserved marker 513 is larger than the maximum width in a price frame. This question checks an actual selected detector and the price lower bound on the same model. Read [the theorem](../kernel/specs/Lib.antt) and [what it guarantees](verification.md#one-theorem-for-the-detector-and-its-price) before interpreting a transcript.
+
+    0 0 513 width count claim
+    n ng (a b)*ng legal event
+    free_taps group_taps*width
+    terminal_row (amount before_row bad_bits clear_bits)*count
+    selected_bit*width
+    detector_ng (a b)*detector_ng detector_root
+    mode payload
+
+Line breaks are for readability. Each real question occupies one line. The model, observations, terminal row and debits use the [price format](#model-bound-price-frame). Both the number of actions and the number of debits can range from zero to 512. The input count `n` includes the two fixed constants, and ranges from 2 to 65,536. A price of zero takes zero debits and still requires the terminal row, which supplies all offered prices. Only a width of zero makes that row empty. A positive claim requires at least one action and one debit.
+
+The selection bits occur in **natural action order**. The detector gets a new address space. Slots 0 and 1 are false and true. The free taps follow, then every occurrence of each selected group's ports in order, including duplicates. Every detector gate may read only earlier slots. The detector root can be a port, a constant or a gate. Even a numerically identical slot in the original circuit gives the detector no direct access to it.
+
+- Mode 0 carries a replay tree. A zero encodes a leaf. A one followed by an input index and two subtrees encodes a split on a source input, low branch first. Depth is at most 512.
+- Mode 1 carries `fuel order_length index*order_length`. Up to 512 priorities can name source inputs from 2 through `n−1`. Discovery skips already fixed inputs. Fuel counts visited nodes, including leaves. A missing useful index or a finite budget can prevent a proof.
+
+For example the single price-seven group from the price frame buys the event wire itself. The detector reads the first purchased bit in its own slot 2. The tree branches on source slot 2.
+
+    771 1
+    0 0 513 1 1 7 3 0 1 2 0 1 2 0 0 7 7 1 0 1 1 0 1 0 1 0 2 0 1 2 0 0
+
+The kernel emits the accepted tree, followed at the end of the batch by `CLOSED`. Both that marker and successful exit are required. A discovery request that exhausts fuel emits `FUEL` and fails. Discard partial output.
+
+## Boolean questions
+
+    n seed*n ng (a b)*ng root mode payload
+
+Here `n` is positive. Seeds 0, 1 and 2 denote false, true and unknown. Each gate appends a NAND with two earlier operands. A closed tree establishes that the root is false for every admitted seed vector. Mode 0 uses the same tree grammar as the joint question. Mode 1 takes just the fuel and uses the first unfixed seed at each split, with at most 512 free seeds.
+
 ## Proof structure
 
 `Inputs` checks the vector length and both fixed constants. `run` extends

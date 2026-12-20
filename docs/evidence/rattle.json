@@ -3,65 +3,65 @@
   "cached_logic": true,
   "compiler": "f33002fbf311d44a0c1d4df229dbcbed5bdb06e401a992fb12f615fdc35747e0",
   "sources": {
-    "kernel/proofs/Invariants.antt": "41c8d286871b322e13697de5c6d39f50aa09f34452ad6d68c9c429beb971a2a6",
-    "kernel/proofs/Lib.antt": "ee34b4f3bfb8a48bdb67795abef6ae195ab8459e0f9c04e3d6fabee7336801e2",
-    "kernel/specs/Lib.antt": "e6298543d6737943eef65f505c1ca9d40488062db0308b61bd605f9776eab404",
-    "kernel/src/main.rt": "86032aaa712305e8abd6f94674ee2aecdeef9521f3d159dda5b20cf05e0bf886"
+    "kernel/proofs/Invariants.antt": "1fe7c99f06e30b301f2ac425433d07ba7b4ef375dbc4010c0fb7c9ed85dff489",
+    "kernel/proofs/Lib.antt": "0634678772dad7b4caf909eb53c89544bd66a2e9a9c1bf060deafd005a697437",
+    "kernel/specs/Lib.antt": "58dc1f1762379d01585ed017e3ee22edbbab67f7c8c7356e428c1a6e044331e2",
+    "kernel/src/main.rt": "4a5cfe59d53ba8b765c1c5fcca7750a43078a2065abd68cc92936c88d947d155"
   },
   "steps": [
     {
       "crate": "core",
       "kind": "interface",
-      "seconds": 154.769,
+      "seconds": 153.828,
       "sha256": "92d491b809f5edd1659909b0862469c425d34cd38e239e80346180b1e60fb72f"
     },
     {
       "crate": "os",
       "kind": "interface",
-      "seconds": 30.672,
+      "seconds": 23.976,
       "sha256": "50ae54aba8a810ade5125b4b85cd0ac09496671e5d79880443ea09d1f66bd8df"
     },
     {
       "crate": "access",
       "kind": "interface",
-      "seconds": 20.977,
+      "seconds": 20.276,
       "sha256": "1584ca1c6de7de1bccef0cd4bfd41cda4051c36f8ea0ebb06565c4a0717cd6fb"
     },
     {
       "crate": "global",
       "kind": "interface",
-      "seconds": 22.779,
+      "seconds": 17.407,
       "sha256": "a5251724ccdd1a58098d25a646e088dbe7c414be1c87106e2b4edc10ae83404c"
     },
     {
       "crate": "heap",
       "kind": "interface",
-      "seconds": 28.798,
+      "seconds": 23.044,
       "sha256": "b76e0a3f2737b2da54e5cb2a00e4273663532aa46b627bc363b20930ab7e688e"
     },
     {
       "crate": "alloc",
       "kind": "interface",
-      "seconds": 43.957,
+      "seconds": 25.933,
       "sha256": "122208a6946567c6c336074bb0f53074a051e9141d88cbbf887ab2505fb882be"
     },
     {
       "crate": "std",
       "kind": "interface",
-      "seconds": 182.361,
+      "seconds": 111.224,
       "sha256": "dfafd1846edf5a681edb5b5b4666ed3dd6dc5cb6e3bacf9b1bbd2df2f352d246"
     },
     {
       "crate": "witness",
       "kind": "theorem",
-      "seconds": 1902.139,
-      "sha256": "9aa12f78111fb98e2ec30a2e830f8d379ceb086c6ca66a6573373ec2da1ae34c"
+      "seconds": 1184.848,
+      "sha256": "b9daac0115dee35fd3d1960c69014d005a6818f32c4130b5c92a62efbb95b479"
     },
     {
       "crate": "witness",
       "kind": "verdict",
-      "seconds": 1627.398,
-      "sha256": "59ff29c577acdbb32d032776ebaed30e541cc5c5159d35026e4807c6ab33acec"
+      "seconds": 1026.492,
+      "sha256": "d2b6693c34be567cb821f3f2ad9603a2462c9cd2052470744a9274003d61a014"
     }
   ],
   "upstream": "3237c1496bb7566637d2bacf51c67d8c984d4e56"

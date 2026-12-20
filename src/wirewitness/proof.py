@@ -10,8 +10,9 @@ import os
 import shutil
 from pathlib import Path
 
-from .common import Error, Limit, canonical, digest, execute
+from .common import Error, Limit, ProcessFailure, canonical, digest, execute
 from .model_claim import ModelClaim
+from .optimum import Optimum
 from .packing import Payment
 from .spec import require
 
@@ -33,10 +34,20 @@ def executable():
 
 
 def inputs(problem):
+    if isinstance(problem, Optimum):
+        return len(problem.model.inputs)
     return 0 if isinstance(problem, (Payment, ModelClaim)) else len(problem.seeds)
 
 
 def words(problem, tree=None, limit=100000):
+    if isinstance(problem, Optimum):
+        # L leaves give 2L-1 nodes and 3L-2 words. Never exceed the
+        # requested discovery budget with an existing suggestion.
+        if tree is None and problem.advice is not None and (2 * len(problem.advice) + 1) // 3 <= limit:
+            tree = problem.advice
+        if tree is None:
+            return problem.header() + [1, limit, len(problem.order), *problem.order]
+        return problem.header() + [0, *tree]
     if isinstance(problem, (Payment, ModelClaim)):
         require(tree is None or tree == [0], "Model or payment response must be a single leaf")
         return problem.header()
@@ -108,6 +119,16 @@ def check(problems, trees=None, timeout=90, limit=100000):
         except Limit:
             raise
         except Error as exc:
+            if (
+                trees is None
+                and isinstance(exc, ProcessFailure)
+                and exc.code == 1
+                and exc.final == "FUEL"
+            ):
+                raise Limit(
+                    f"Rattle exhausted the {limit:,}-node search budget for one obligation. "
+                    "No verdict."
+                ) from exc
             raise Error(
                 "Rattle did not close all obligations. A proof limit, counterexample or invalid "
                 f"input is possible. No verdict.\n{exc}"

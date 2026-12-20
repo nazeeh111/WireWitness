@@ -33,6 +33,7 @@ jobs:
       - run: python3 -m pip install .
       - run: wirewitness --version
       - run: python3 benchmarks/audit
+      - run: python3 benchmarks/model_proofs/report.py | diff -u benchmarks/model_proofs/report.md -
       - run: python3 -m unittest discover -s tests -p test_logic.py -v
       - run: make test-ui
       - name: Regenerate self-contained HTML and vector figures
@@ -68,6 +69,10 @@ jobs:
       - run: make adaptive-proof
       - run: make tracking-proof
       - run: python3 tools/check_evidence.py --compare build
+      - name: Replay the ten joint detector and price certificates
+        run: |
+          build/wirewitness-kernel < benchmarks/model_proofs/forced.ww > build/full-replay.txt
+          test "$(tail -n 1 build/full-replay.txt)" = CLOSED
       - run: make test-all
       - run: make stress-observer
       - run: make test-live

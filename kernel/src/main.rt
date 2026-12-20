@@ -302,6 +302,189 @@ fn hidden(n: usize, gates: &[Gate], legal: usize, event: usize,
     collision(n, gates, legal, event, free, &Groups::Empty, &Row::End, x, y)
 }
 
+// A circuit-level optimum is stronger than a standalone lower bound.
+// The same gates, arity and probe lists parameterize the detector replay
+// and every charged collision, even if discovery supplied a bad plan.
+#[derive(Drop)]
+#[total]
+enum Plan {
+    Stop,
+    Pick(bool, Box<Plan>),
+}
+
+impl Model for Plan {
+    ghost Value = { List Bool };
+    ghost Stop = { [] };
+    ghost Pick = { λ take rest. take ∷ rest };
+}
+
+#[total]
+fn priced(row: &Row, plan: &Plan, claim: usize) -> bool
+    ensures { result ≡ true → specs.price row.now plan.now ≡ claim }
+{
+    match (row, plan) {
+        (Row::End, Plan::Stop) => claim == 0,
+        (Row::Slot(p, _, xs), Plan::Pick(take, rest)) => {
+            if *take {
+                *p <= claim && priced(xs, rest, claim - *p)
+            } else {
+                priced(xs, rest, claim)
+            }
+        }
+        _ => false,
+    }
+}
+
+#[total]
+fn initial(n: usize) -> Vec<Rail>
+    ensures { result ≡ specs.initial n }
+{
+    let mut slots = Vec::new();
+    slots.extend_with_copies((true, true), n);
+    force(force(slots, 0, false), 1, true)
+}
+
+#[total]
+fn append_ports(mut slots: Vec<Rail>, source: &[Rail], ports: &[usize]) -> Vec<Rail>
+    ensures { result ≡ slots ++ specs.taps source.now ports.now }
+{
+    for &i in ports {
+        slots.push(at(source, i));
+    }
+    slots
+}
+
+#[total]
+fn gather(slots: Vec<Rail>, source: &[Rail], groups: &Groups, plan: &Plan) -> Vec<Rail>
+    ensures { result ≡ slots ++ specs.selected source.now groups.now plan.now }
+{
+    match (groups, plan) {
+        (Groups::Group(ports, more), Plan::Pick(take, rest)) => {
+            if *take {
+                gather(append_ports(slots, source, ports), source, more, rest)
+            } else {
+                gather(slots, source, more, rest)
+            }
+        }
+        _ => slots,
+    }
+}
+
+#[total]
+fn project(source: &[Rail], free: &[usize], groups: &Groups, plan: &Plan) -> Vec<Rail>
+    ensures { result ≡ specs.project source.now free.now groups.now plan.now }
+{
+    let mut slots = Vec::new();
+    slots.push((true, false));
+    slots.push((false, true));
+    gather(append_ports(slots, source, free), source, groups, plan)
+}
+
+// The monitor is evaluated in a separate wire space. The only connection
+// from the source is the projection above, with all free and selected ports.
+#[total]
+fn leaf(source: &[Rail], legal: usize, event: usize, free: &[usize], groups: &Groups,
+        plan: &Plan, detector: &[Gate], root: usize) -> bool
+    ensures {
+        result ≡ specs.leaf source.now legal event free.now groups.now plan.now detector.now root
+    }
+{
+    let slots = project(source, free, groups, plan);
+    let alarm = at(&replay(slots, detector), root);
+    let live = at(source, legal);
+    let failed = at(source, event);
+    !(live.1 && ((failed.1 && alarm.0) || (failed.0 && alarm.1)))
+}
+
+#[total]
+fn covers(tree: &Cover, slots: Vec<Rail>, gates: &[Gate], legal: usize, event: usize,
+          free: &[usize], groups: &Groups, plan: &Plan, detector: &[Gate], root: usize) -> bool
+    ensures {
+        result ≡ specs.covered tree.now slots gates.now legal event free.now groups.now
+            plan.now detector.now root
+    }
+{
+    match tree {
+        Cover::Done => {
+            let source = replay(slots, gates);
+            leaf(&source, legal, event, free, groups, plan, detector, root)
+        }
+        Cover::Fork(i, left, right) => {
+            let low = force(duplicate(&slots), *i, false);
+            let high = force(slots, *i, true);
+            covers(left, low, gates, legal, event, free, groups, plan, detector, root)
+                && covers(right, high, gates, legal, event, free, groups, plan, detector, root)
+        }
+    }
+}
+
+#[total]
+fn exact(tree: &Cover, n: usize, gates: &[Gate], legal: usize, event: usize, free: &[usize],
+         groups: &Groups, plan: &Plan, detector: &[Gate], root: usize) -> bool
+    ensures {
+        result ≡ true → specs.covered tree.now (specs.initial n) gates.now legal event
+            free.now groups.now plan.now detector.now root ≡ true
+    }
+{
+    covers(tree, initial(n), gates, legal, event, free, groups, plan, detector, root)
+}
+
+#[total]
+fn checks(a: bool, b: bool, c: bool, d: bool) -> bool
+    ensures {
+        result ≡ true → (a ≡ true) × (b ≡ true) × (c ≡ true) × (d ≡ true)
+    }
+{
+    a && b && c && d
+}
+
+#[total]
+fn optimal(n: usize, gates: &[Gate], legal: usize, event: usize, free: &[usize],
+           groups: &Groups, row: &Row, ledger: &Ledger, trials: &Trials, claim: usize,
+           plan: &Plan, detector: &[Gate], root: usize, tree: &Cover) -> bool
+    ensures {
+        result ≡ true → specs.Optimum n gates.now legal event free.now groups.now
+            row.now plan.now detector.now root claim
+    }
+{
+    checks(
+        funded(row, ledger, claim),
+        witnessed(n, gates, legal, event, free, groups, row, ledger, trials),
+        priced(row, plan, claim),
+        exact(tree, n, gates, legal, event, free, groups, plan, detector, root),
+    )
+}
+
+// Discovery may omit irrelevant inputs or rank important splits first.
+// The checked replay above ignores the order, fuel and all such heuristics.
+fn discover_monitor(slots: Vec<Rail>, gates: &[Gate], legal: usize, event: usize,
+                    free: &[usize], groups: &Groups, plan: &Plan, detector: &[Gate],
+                    root: usize, order: &[usize], fuel: &mut usize,
+                    exhausted: &mut bool) -> Option<Cover> {
+    if *fuel == 0 {
+        *exhausted = true;
+        return None;
+    }
+    *fuel -= 1;
+    if covers(&Cover::Done, duplicate(&slots), gates, legal, event, free, groups, plan,
+              detector, root) {
+        return Some(Cover::Done);
+    }
+    for &i in order {
+        let pair = at(&slots, i);
+        if pair.0 && pair.1 {
+            let low = force(duplicate(&slots), i, false);
+            let high = force(slots, i, true);
+            let left = discover_monitor(low, gates, legal, event, free, groups, plan,
+                                        detector, root, order, fuel, exhausted)?;
+            let right = discover_monitor(high, gates, legal, event, free, groups, plan,
+                                         detector, root, order, fuel, exhausted)?;
+            return Some(Cover::Fork(i, Box::new(left), Box::new(right)));
+        }
+    }
+    None
+}
+
 // Row cells arrive in reverse order, terminal row first. This keeps
 // untrusted parsing iterative and the checked recurrence forward.
 fn row(words: &mut Vec<usize>, width: usize, terminal: bool) -> Option<Row> {
@@ -359,15 +542,83 @@ fn read_gates(words: &mut Vec<usize>, count: usize, n: usize) -> Option<Vec<Gate
     Some(gates)
 }
 
+// The monitor graph lives in its own namespace, with one input for each
+// occurrence in the projected word. No index in it names a DUT wire.
+#[unconfined]
+fn detector_frame(words: &mut Vec<usize>, n: usize, gates: &[Gate], legal: usize, event: usize,
+                  free: &[usize], groups: &Groups, mut widths: Vec<usize>, current: &Row,
+                  ledger: &Ledger, trials: &Trials, claim: usize) -> Option<()> {
+    let mut bits = input_bits(words, widths.len())?;
+    let mut plan = Plan::Stop;
+    let mut arity = free.len().checked_add(2)?;
+    while let Some(take) = bits.pop() {
+        let count = widths.pop()?;
+        if take {
+            arity = arity.checked_add(count)?;
+        }
+        plan = Plan::Pick(take, Box::new(plan));
+    }
+    let ng = words.pop()?;
+    let end = arity.checked_add(ng)?;
+    let detector = read_gates(words, arity, ng)?;
+    let root = words.pop()?;
+    if root >= end {
+        return None;
+    }
+    let mode = words.pop()?;
+    let proof = if mode == 0 {
+        tree(words, n, 512)?
+    } else if mode == 1 {
+        let mut fuel = words.pop()?;
+        let k = words.pop()?;
+        if k > 512 {
+            return None;
+        }
+        let mut order = Vec::new();
+        for _ in 0..k {
+            let i = words.pop()?;
+            if i < 2 || i >= n {
+                return None;
+            }
+            order.push(i);
+        }
+        let mut exhausted = false;
+        let found = discover_monitor(initial(n), gates, legal, event, free, groups, &plan,
+                                     &detector, root, &order, &mut fuel, &mut exhausted);
+        if exhausted {
+            println!("FUEL");
+            return None;
+        }
+        found?
+    } else {
+        return None;
+    };
+    if !optimal(n, gates, legal, event, free, groups, current, ledger, trials, claim,
+                &plan, &detector, root, &proof) {
+        return None;
+    }
+    emit(&proof);
+    Some(())
+}
+
 // The former invalid prefix 0 0 introduces a shared model. Zero width
-// checks a hidden event. Every positive-width debit needs a collision.
+// checks a hidden event. The reserved tag 513 also validates a detector.
 #[unconfined]
 fn model_frame(words: &mut Vec<usize>) -> Option<()> {
-    let width = words.pop()?;
-    let count = if width == 0 { 0 } else { words.pop()? };
-    let claim = if width == 0 { 0 } else { words.pop()? };
+    let tag = words.pop()?;
+    let direct = tag == 513;
+    let width = if direct { words.pop()? } else { tag };
+    let count = if tag == 0 { 0 } else { words.pop()? };
+    let claim = if tag == 0 { 0 } else { words.pop()? };
     let n = words.pop()?;
-    if width > 512 || (width > 0 && count == 0) || count > 512 || n < 2 {
+    if width > 512 || count > 512 || n < 2 {
+        return None;
+    }
+    if direct {
+        if n > 65536 || (count == 0) != (claim == 0) || (width == 0 && count != 0) {
+            return None;
+        }
+    } else if width > 0 && count == 0 {
         return None;
     }
     let ng = words.pop()?;
@@ -379,7 +630,7 @@ fn model_frame(words: &mut Vec<usize>) -> Option<()> {
         return None;
     }
     let free = port_list(words, end)?;
-    if width == 0 {
+    if tag == 0 {
         let x = input_bits(words, n)?;
         let y = input_bits(words, n)?;
         if !hidden(n, &gates, legal, event, &free, &x, &y) {
@@ -388,9 +639,12 @@ fn model_frame(words: &mut Vec<usize>) -> Option<()> {
         println!("0");
         return Some(());
     }
+    let mut widths = Vec::new();
     let mut forward = Vec::new();
     for _ in 0..width {
-        forward.push(port_list(words, end)?);
+        let ports = port_list(words, end)?;
+        widths.push(ports.len());
+        forward.push(ports);
     }
     let mut groups = Groups::Empty;
     while let Some(ports) = forward.pop() {
@@ -406,6 +660,10 @@ fn model_frame(words: &mut Vec<usize>) -> Option<()> {
         let x = input_bits(words, n)?;
         let y = input_bits(words, n)?;
         trials = Trials::Trial(x, y, Box::new(trials));
+    }
+    if direct {
+        return detector_frame(words, n, &gates, legal, event, &free, &groups, widths,
+                              &current, &ledger, &trials, claim);
     }
     if !bound(n, &gates, legal, event, &free, &groups, &current, &ledger, &trials, claim) {
         return None;
@@ -441,8 +699,10 @@ fn payment(words: &mut Vec<usize>) -> Option<()> {
 
 // Search is untrusted advice. The only path to an accepted case calls
 // certify on the original inputs, even if we built the tree ourselves.
-fn discover(gates: &[Gate], slots: Vec<Rail>, root: usize, fuel: &mut usize) -> Option<Cover> {
+fn discover(gates: &[Gate], slots: Vec<Rail>, root: usize,
+            fuel: &mut usize, exhausted: &mut bool) -> Option<Cover> {
     if *fuel == 0 {
+        *exhausted = true;
         return None;
     }
     *fuel -= 1;
@@ -454,8 +714,8 @@ fn discover(gates: &[Gate], slots: Vec<Rail>, root: usize, fuel: &mut usize) -> 
         if pair.0 && pair.1 {
             let low = force(duplicate(&slots), i, false);
             let high = force(duplicate(&slots), i, true);
-            let left = discover(gates, low, root, fuel)?;
-            let right = discover(gates, high, root, fuel)?;
+            let left = discover(gates, low, root, fuel, exhausted)?;
+            let right = discover(gates, high, root, fuel, exhausted)?;
             return Some(Cover::Fork(i, Box::new(left), Box::new(right)));
         }
     }
@@ -465,8 +725,12 @@ fn discover(gates: &[Gate], slots: Vec<Rail>, root: usize, fuel: &mut usize) -> 
 // Only the integer framing is read here. The graph, input rails and root
 // are regenerated by the host from the project when replaying evidence.
 fn tree(words: &mut Vec<usize>, slots: usize, depth: usize) -> Option<Cover> {
-    if words.pop()? == 0 {
+    let tag = words.pop()?;
+    if tag == 0 {
         return Some(Cover::Done);
+    }
+    if tag != 1 {
+        return None;
     }
     let i = words.pop()?;
     if depth == 0 || i >= slots {
@@ -496,10 +760,14 @@ fn one(words: &mut Vec<usize>) -> Option<()> {
         return payment(words);
     }
     let mut slots = Vec::new();
+    let mut holes: usize = 0;
     for _ in 0..count {
         let v = words.pop()?;
         if v > 2 {
             return None;
+        }
+        if v == 2 {
+            holes = holes.checked_add(1)?;
         }
         slots.push((v != 1, v != 0));
     }
@@ -512,9 +780,17 @@ fn one(words: &mut Vec<usize>) -> Option<()> {
     let mode = words.pop()?;
     let proof = if mode == 0 {
         tree(words, count, 512)?
-    } else {
+    } else if mode == 1 && holes <= 512 {
         let mut fuel = words.pop()?;
-        discover(&gates, duplicate(&slots), root, &mut fuel)?
+        let mut exhausted = false;
+        let found = discover(&gates, duplicate(&slots), root, &mut fuel, &mut exhausted);
+        if exhausted {
+            println!("FUEL");
+            return None;
+        }
+        found?
+    } else {
+        return None;
     };
     if !certify(&proof, &gates, slots, root) {
         return None;

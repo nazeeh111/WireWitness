@@ -277,16 +277,23 @@ function hardware(r) {
 }
 function evidence(r) {
   const tests=r.proof_questions;
+  const meaning={
+    optimum:"One circuit binds the selected price, the exact detector and a lower bound against every cheaper classifier.",
+    hidden:"Two legal executions agree on the entire menu and disagree on the event. No deterministic classifier of these readings can work.",
+    miter:"The detector reads only the original probes. A disagreement check establishes its correctness at zero added price.",
+    bound_and_miter:"The shared circuit proves a price lower bound. A separate disagreement check verifies the detector.",
+    cover_and_miter:"One check rules out cheaper covers. A separate disagreement check verifies the detector."
+  };
   heading("Evidence",checked(r)?"The Rattle checker accepted "+plural(tests.length,"obligation")+". The questions and replay transcript are in the bundle.":"The native checker did not run. These are pending obligations.");
   $("#screen").innerHTML=`<div class="grid"><div class="stack">
    <article class="panel"><div class="panel-h"><h2>Proof obligations</h2><button class="outlined" data-save="bundle">${icon("export")}Bundle</button></div>
    <div class="matrix proofTable"><table><thead><tr><th>Question</th><th>Gates</th><th>Free bits</th><th>Leaves</th></tr></thead><tbody>
    ${tests.map(t=>`<tr><td>${esc(t.name)}</td><td class="num">${num(t.gates)}</td><td class="num">${num(t.free)}</td><td class="num">${num(t.leaves)}</td></tr>`).join("")}</tbody></table></div></article>
    <article class="panel body block"><h2>What is checked</h2>
-   <p class="muted">The kernel checks every allowed assignment of a Boolean problem. Payment checks prove a cost bound for every plan hitting the charged collisions. The host translates RTL, groups, costs and the monitor to these problems. Yosys and this translation are trusted separately.</p>
+   <p class="muted">${checked(r)?(meaning[r.certificate_path]||"The checker accepted the recorded mathematical questions."):"The claims below still need native verification."} The host translates RTL, observations and costs into these questions. That translation and Yosys remain trusted.</p>
    <p class="muted">${scope(r)} ${r.assume.length?"The checks depend on "+esc(r.assume.join(" and "))+".":"No additional environment assumptions."}</p>
    <p class="muted">Unzip the bundle into a fresh directory. From a checkout, use the project and the matching detector delay to replay the result.</p>
-   <pre class="cmd" tabindex="0">./ww verify ${item().sources?"design.wwproj":"project.json"} path/to/bundle</pre></article></div>
+   <pre class="cmd" tabindex="0">./ww verify ${item().sources?"design.wwproj":"project.json"} path/to/bundle${r.certificate_path==="optimum"?" --full-model":""}</pre></article></div>
    <div class="stack"><article class="panel body block"><h2>Independent checks</h2>
    ${pairs([["Rattle",checked(r)?"Accepted":"Skipped"],["Yosys SAT",r.eda.yosys_sat_checks?plural(r.eda.yosys_sat_checks,"check"):"—"],
    ["Source simulation",r.eda.source_replay?"Passed":"—"],["Monitor simulation",r.eda.monitor_replay?"Passed":"—"],

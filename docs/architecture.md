@@ -50,6 +50,14 @@ The weighted cover search discards redundant constraints, splits independent com
 
 [Detector synthesis](../src/wirewitness/synthesis.py) exploits shared logic, parity and covers of just the reachable observation words. A detector can choose either answer on an impossible word. [Guard synthesis](guards.md) has a stronger obligation on these words. It must identify impossibility as well as ambiguity and provide a way to recover a hidden execution for each accepted outcome. Search and reduction can grow exponentially. Reaching a resource limit leaves the question open.
 
+## Connect the detector and the price
+
+[The direct path](verification.md#one-theorem-for-the-detector-and-its-price) uses one source circuit, a list of observation groups and a separate detector address space. Each input to that detector is a constant or a selected observation. The Rattle contract checks correctness and a matching price lower bound together.
+
+The [split heuristic](../src/wirewitness/proposal.py) recomputes ternary values on each branch. Unresolved event, detector and legality outputs each send a fixed weight backward. A gate with one unresolved operand passes it the entire weight. Two unresolved operands split the weight. Votes accumulate at shared inputs. This can bypass whole subtrees behind a multiplexer. It can also take exponentially many splits when the signal to prove depends on many independent variables.
+
+The heuristic spends at most 32,767 nodes and a width-scaled budget of eight million input, gate and tap positions. These are work estimates. A small problem can go directly to native discovery, and forced direct mode can try native discovery with the requested fuel after the heuristic finds no proposal. Larger automatic searches can choose a separate bound before submitting any proof. All proposed trees go through the native checker. Replay consumes only the recorded tree.
+
 ## Ask a smaller proof question
 
 [Obligation construction](../src/wirewitness/obligations.py) reduces disagreement to a Boolean root. If an upstream cone is expensive, replace its boundary wires with independent variables, preserving shared occurrences. Every real execution induces a valuation there. A proof over that larger space is sufficient. A counterexample to the relaxation can be spurious.

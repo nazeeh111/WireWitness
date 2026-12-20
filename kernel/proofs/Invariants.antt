@@ -1,12 +1,13 @@
 from RattleGenerated.Prelude use ThisTarget
 mod invariants ⦃this_target : ThisTarget⦄ where
 
-from Rattle.witness.crate.given use duplicate-given, evaluate-given, replay-given, same-given
+from Rattle.witness.crate.given use
+    append_ports-given, duplicate-given, evaluate-given, replay-given, same-given
 from Rattle.witness.specs use
     Cover, Gate, Groups, Ledger, Row, Rail, Trials, group-count, height, reads,
-    replay as transfer-all, run, size, trial-count, width
+    replay as transfer-all, run, size, taps, trial-count, width
 from RattleOwnership.References use RefValue
-from RattleGenerated.Prelude use Bool, ℕ, List, ◌≡◌, ◌++◌
+from RattleGenerated.Prelude use Bool, ℕ, List, length, ◌≡◌, ◌++◌
 
 abbrev pub replay {𝓁} : replay-given {𝓁, _}
 replay = record {
@@ -61,3 +62,23 @@ aligned-size row groups a b = width row.now
 abbrev pub witnessed-size : ℕ → RefValue (List Gate) → ℕ → ℕ → RefValue (List ℕ) →
     RefValue Groups → RefValue Row → RefValue Ledger → RefValue Trials → ℕ
 witnessed-size n gs legal event free groups row ledger trials = height ledger.now
+
+abbrev pub Plan-impl-Drop-drop-size : List Bool → ℕ
+Plan-impl-Drop-drop-size = length
+
+abbrev pub priced-size : RefValue Row → RefValue (List Bool) → ℕ → ℕ
+priced-size row plan claim = width row.now
+
+abbrev pub append_ports {𝓁} : append_ports-given {𝓁, _}
+append_ports = record {
+  loop-i = λ now. now.slots ++ taps now.source.now now.i-iterator ≡
+      now.args.slots ++ taps now.source.now now.args.ports.now;
+}
+
+abbrev pub gather-size : List Rail → RefValue (List Rail) → RefValue Groups →
+    RefValue (List Bool) → ℕ
+gather-size slots source groups plan = group-count groups.now
+
+abbrev pub covers-size : RefValue Cover → List Rail → RefValue (List Gate) → ℕ → ℕ →
+    RefValue (List ℕ) → RefValue Groups → RefValue (List Bool) → RefValue (List Gate) → ℕ → ℕ
+covers-size tree slots gates legal event free groups plan detector root = size tree.now

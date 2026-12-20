@@ -47,7 +47,17 @@ JOBS = [
         "ww",
         "kernel/specs/Lib.antt",
         ("nat",),
-        ("sound", "dual-sound", "collision-hit", "bound-sound", "hidden-sound"),
+        (
+            "sound",
+            "dual-sound",
+            "collision-hit",
+            "bound-sound",
+            "hidden-sound",
+            "initial-sound",
+            "project-sound",
+            "exact-sound",
+            "optimal-sound",
+        ),
     ),
     (
         "phase",

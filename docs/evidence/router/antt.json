@@ -8,7 +8,7 @@
     "sha256": "a202492382a3dae78ff20c8dec1fe2d79d71ed673146ab6855ab6192b556fd15"
   },
   "cost": 3,
-  "declarations": 273,
+  "declarations": 297,
   "extensions": [
     "nat"
   ],
@@ -16,7 +16,7 @@
     "new",
     "proved"
   ],
-  "source": "d2b3de66d9a0e76956339bd68f6a77abe755b8ba75df9e0c3710a895953954fd",
+  "source": "04f22cabdcadd80beacbe215fc712140de74f2777f3704f85d0fc1b74ffb1de5",
   "statements": {
     "adaptive-exact": "5edbce801cf88e302f9cc31690e0775a7f4a588457305cea5919a0664be87f95",
     "adaptive-lower-bound": "86104bce22714884096f2cf4574d03c6a357b758615b572f22f5d14c72b22026",

@@ -55,6 +55,7 @@ def doctor():
     if proof.executable():
         from .model_claim import ModelClaim
         from .obligations import Problem
+        from .optimum import Optimum
         from .packing import Payment
 
         sample = Problem("self-test", ["x"], [2], [(0, 0), (0, 1), (2, 2)], 3)
@@ -62,10 +63,11 @@ def doctor():
         trials = [([0, 1, 1], [0, 1, 0])]
         price = ModelClaim(inputs, [], 1, 2, [], [[2]], trials, Payment([7], 7, [(0, 7, {0})]))
         hidden = ModelClaim(inputs, [], 1, 2, [0], [], trials, None)
-        accepted = proof.check([sample, price, hidden])
-        if accepted != [[1, 0, 0, 0], [0], [0]]:
+        optimum = Optimum(price, [1], [], 2, [2])
+        accepted = proof.check([sample, price, hidden, optimum])
+        if accepted != [[1, 0, 0, 0], [0], [0], [1, 2, 0, 0]]:
             raise Error("Kernel self-test failed")
-        print("  Native split tree, observation price and impossibility self-tests passed")
+        print("  Native split tree, price, impossibility and detector optimum self-tests passed")
     else:
         print("  Build the kernel for checked results. Use --explore only for preliminary searches.")
         ok = False
@@ -137,6 +139,16 @@ def show(result, as_json=False, out=None):
         print(f"  {len(report['traces']['pairs'])} conflicting pairs  ·  see witnesses.vcd")
     if checked:
         print(f"  Rattle accepted {len(result.problems)} obligations")
+        if result.certificate_path == "optimum":
+            print("  One NAND model binds detector correctness, price and optimality")
+        elif result.certificate_path == "bound_and_miter":
+            print("  Model-bound price and separate detector proof")
+        elif result.certificate_path == "cover_and_miter":
+            print("  Boolean cover exclusion and separate detector proof")
+        elif result.certificate_path == "miter":
+            print("  Separate equivalence proof for a zero-cost detector")
+        elif result.certificate_path == "hidden":
+            print("  One opposed pair survives every offered observation")
     else:
         print("  Exploratory result. The native proof machine did not run.")
     if report["eda"]:
@@ -154,7 +166,7 @@ def build(args):
     cfg, sources = load(args)
     project = Project(cfg, sources, seconds=args.timeout)
     budget = Budget(seconds=args.timeout, max_calls=args.calls, max_leaves=args.fuel)
-    result = project.search(budget)
+    result = project.search(budget, full_model=args.full_model)
     if not args.explore:
         result.certify(timeout=args.timeout, limit=budget.max_leaves)
     if not args.no_eda:
@@ -169,6 +181,10 @@ def build(args):
 def verify(args):
     project = Project(*load(args), seconds=args.timeout)
     result = verify_bundle(project, args.bundle, eda=not args.no_eda, timeout=args.timeout)
+    if args.full_model and result.certificate_path not in ("optimum", "hidden"):
+        raise Error(
+            "This bundle uses separate claims. Build with --full-model for a joint certificate."
+        )
     show(result, args.json, args.bundle)
 
 
@@ -179,7 +195,7 @@ def sweep(args):
     for delay in range(args.through + 1):
         project = Project({**cfg, "delay": delay}, src, design=base, seconds=args.timeout)
         base = project.design
-        results.append(project.search(Budget(seconds=args.timeout)))
+        results.append(project.search(Budget(seconds=args.timeout), full_model=args.full_model))
     if not args.explore:
         trees = iter(proof.check([p for r in results for p in r.problems], timeout=args.timeout))
         for result in results:
@@ -193,6 +209,7 @@ def sweep(args):
                 "status": result.status,
                 "cost": result.cost,
                 "proof": "rattle" if result.proofs else "unchecked",
+                "certificate_path": result.certificate_path,
                 "probes": [result.w.actions[i].name for i in result.record["selected"] or []],
                 "logic": result.detector.metrics(result.w) if result.detector else None,
             }
@@ -201,14 +218,16 @@ def sweep(args):
         print(json.dumps(rows))
     else:
         print(
-            "Rattle-checked placement frontier" if not args.explore else "UNCHECKED placement frontier"
+            "Rattle-checked placement frontier"
+            if not args.explore
+            else "UNCHECKED proposed placement and certificate paths"
         )
-        print("Delay    Cost   History FF   Additional probes")
+        print("Delay    Cost   History FF   Certificate         Additional probes")
         for r in rows:
             cost = "—" if r["cost"] is None else str(r["cost"])
             flops = str(r["logic"]["history_ff"]) if r["logic"] else "—"
             print(
-                f"{r['delay']:>5}   {cost:>5}   {flops:>10}   "
+                f"{r['delay']:>5}   {cost:>5}   {flops:>10}   {r['certificate_path']:<17}   "
                 + (", ".join(r["probes"]) or r["status"])
             )
 
@@ -456,6 +475,12 @@ def parser():
         if name in ("demo", "build", "sweep", "diagnose", "resolve", "guard"):
             c.add_argument(
                 "--explore", action="store_true", help="skip Rattle and mark results unchecked"
+            )
+        if name in ("build", "demo", "verify", "sweep"):
+            c.add_argument(
+                "--full-model",
+                action="store_true",
+                help="require one model for detector exactness and minimum price, or a hidden pair",
             )
         if name in ("build", "demo", "guard"):
             c.add_argument(
