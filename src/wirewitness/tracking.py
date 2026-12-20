@@ -7,6 +7,7 @@ from pathlib import Path
 from . import causal, proof, stream_traces
 from .common import Budget, canonical
 from .engine import Project, read_files, read_record, verify_artifacts, write_files
+from .logic import TRUE
 from .plant import Plant
 from .spec import load_project, require
 from .stream_rtl import Monitor
@@ -16,23 +17,41 @@ FORMAT = "wirewitness.track/1"
 
 
 class Tracker:
-    def __init__(self, project, record=None, *, timeout=120):
+    def __init__(self, project, record=None, *, timeout=120, async_clear=False):
+        require(type(async_clear) is bool, "Asynchronous clear requires a boolean")
+        require(record is None or not async_clear, "Replay uses the reset style in the saved bundle")
         self.project = project.fresh()
         w = self.project.window
         budget = Budget(timeout)
         discover = record is None
         if discover:
             plant = Plant(self.project, budget=budget)
-            plan = causal.discover(plant, budget)
         else:
+            fields = {"format", "plant", "plan", "lookback", "machine", "menu"}
             require(
                 isinstance(record, dict)
-                and set(record) == {"format", "plant", "plan", "lookback", "machine", "menu"}
+                and set(record) in (fields, fields | {"async_clear"})
+                and record.get("async_clear", True) is True
                 and record["format"] == FORMAT,
                 "Invalid tracker certificate",
             )
             plant = Plant(self.project, record=record["plant"])
-            plan = record["plan"]
+            async_clear = "async_clear" in record
+        if async_clear:
+            # A pulse without a rising clock must reproduce the reset
+            # image used by the induction proof on every live state bit.
+            init = w.circuit.async_init
+            require(
+                plant.registers and all(q in init for q in plant.registers),
+                "Asynchronous clear needs every live control register on the declared asynchronous reset",
+            )
+            forced = sum(int(init[q] == TRUE) << i for i, q in enumerate(plant.registers))
+            require(
+                len(plant.initial) == 1 and plant.states[plant.initial[0]] == forced,
+                "Asynchronous clear disagrees with the reset image",
+            )
+        self.async_clear = async_clear
+        plan = causal.discover(plant, budget) if discover else record["plan"]
         self.plant = plant
         self.plan = plan
         self.cost, lower = causal.check_plan(plant, plan)
@@ -48,10 +67,11 @@ class Tracker:
                 causal.synthesize(plant, symbols, minimum, budget) if discover else record["machine"]
             )
             self.problems.extend(causal.induction(plant, chosen, symbols, machine, minimum))
-            self.monitor = Monitor(w, chosen, machine)
+            self.monitor = Monitor(w, chosen, machine, async_clear=async_clear)
         self.lookback = lookback
         self.record = {
             "format": FORMAT,
+            **({"async_clear": True} if async_clear else {}),
             "plant": plant.record,
             "menu": {
                 "signals": [t.label for t in w.all_taps],
@@ -138,6 +158,7 @@ class Tracker:
             "constant": constant,
             "start": spec.start,
             "semantics": "continuous_from_reset",
+            **({"async_clear": True} if self.async_clear else {}),
             "sampling_phase": "before_rising_edge",
             "assume": list(spec.assume),
             "clock": spec.clock,
@@ -205,9 +226,10 @@ def run(args):
     project = Project(spec, src, seconds=args.timeout)
     if args.replay:
         require(not args.synth and not args.route, "Replay checks the machine without remapping it")
+        require(not args.async_clear, "Replay uses the reset style in the saved bundle")
         result = Tracker.replay(project, args.replay, timeout=args.timeout, eda=not args.no_eda)
     else:
-        result = Tracker(project, timeout=args.timeout)
+        result = Tracker(project, timeout=args.timeout, async_clear=args.async_clear)
         result.certify(timeout=args.timeout)
         if not args.no_eda:
             result.validate(args.timeout)
@@ -249,6 +271,10 @@ def run(args):
             print(
                 f"  No finite lookback suffices  ·  matched cycle {h['cycle_length']}, exit {h['exit_length']} samples"
             )
+        if result.async_clear:
+            print("  Asynchronous clear  ·  all live registers share the declared reset")
+        elif project.circuit.async_ff:
+            print("  Synchronous monitor  ·  hold reset across a rising edge, including every restart")
         if r["mapping"]:
             print(f"  Standalone iCE40  {r['mapping']['lut4']} LUT4, {r['mapping']['ff']} FF")
     if r["collisions"]:
@@ -267,6 +293,11 @@ def add_parser(sub):
     target = p.add_mutually_exclusive_group(required=True)
     target.add_argument("-o", "--out", type=Path, help="fresh tracking bundle")
     target.add_argument("--replay", type=Path, help="reconstruct and recheck without SAT search")
+    p.add_argument(
+        "--async-clear",
+        action="store_true",
+        help="clear immediately when every live control register has the same asynchronous reset",
+    )
     p.add_argument("--synth", action="store_true", help="map the standalone observer to iCE40")
     p.add_argument("--route", action="store_true", help="place and route the standalone observer")
     p.add_argument("--no-eda", action="store_true", help="skip independent simulation and Yosys SAT")

@@ -35,6 +35,8 @@ Let `X` be the legal runs and `E(x)` the event at sample `H`. For a choice of pr
 
 Assumptions apply at every sample from 0 through H + D, including delay samples. They do not constrain the preceding reset edge. Reset stays inactive during the window. For designs with asynchronous reset, this condition applies continuously between the sampled edges as well. A measured reset line is checked when supplied to `diagnose`. An omitted reset line is a user assumption. With `reachable` entry, the constraints also apply on every ordinary edge before the window. The observed evidence can begin after any finite such prefix.
 
+[Asynchronous clear for tracking](tracking.md#reset-between-rising-edges) reuses the same Rattle obligations about a sampled transition table. A host check requires a common asynchronous reset and compares its forced bit vector to the single initial state. Yosys SAT uses `async2sync` for sampled steps. Icarus also pulses clear between rising edges after every rule and checks the emitted memory, valid and sticky outputs. [The filter experiment](../integration/filters/README.md) contrasts the two reset styles on the same input sequence. The between-edge behavior depends on RTL generation and digital simulation. No theorem covers reset distribution, electrical timing or metastability.
+
 These theorems abstract over a type of runs. The host supplies its finite interpretation. A proof over all arbitrary-entry windows applies at each full window satisfying the assumptions. An arbitrary-entry counterexample can start in an unreachable state. A reset experiment addresses only the first full window after the specified reset edge. It does not establish that later windows are safe.
 
 ## Native checking

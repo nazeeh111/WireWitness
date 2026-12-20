@@ -39,6 +39,12 @@ is copyright (c) 2014-2018 Alex Forencich. The MIT permission notice and
 disclaimer are included at the top of that source file.
 https://github.com/alexforencich/verilog-axis/blob/48ff7a7e2ef782cf778d47910cf85835c64b1bce/rtl/axis_register.v
 
+Unmodified lowRISC OpenTitan RTL in integration/filters/prim_filter.sv
+and integration/filters/prim_filter_ctr.sv.
+Copyright lowRISC contributors (OpenTitan project).
+Apache License 2.0. The upstream LICENSE and NOTICE accompany these files.
+https://github.com/lowRISC/opentitan/tree/0d96011f6405bb98cdacc6a09ce9250c2307eda5/hw/ip/prim/rtl
+
 Other third-party RTL used for measurements is fetched separately.
 Its original license terms apply. See benchmarks/sources.json and the
 arbiter and WBScope integration guides for source revisions. The bundled

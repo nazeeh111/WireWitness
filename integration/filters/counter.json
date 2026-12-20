@@ -1,0 +1,39 @@
+{
+  "top": "prim_filter_ctr",
+  "sources": [
+    "prim_filter_ctr.sv"
+  ],
+  "parameters": {
+    "AsyncOn": 0,
+    "CntWidth": 2
+  },
+  "clock": "clk_i",
+  "reset": {
+    "signal": "rst_ni",
+    "active": 0
+  },
+  "start": "reachable",
+  "event": "!stored_value_q && update_stored_value && filter_i",
+  "observed": [
+    "filter_i"
+  ],
+  "candidates": [
+    {
+      "name": "Bypass control",
+      "signals": [
+        "enable_i"
+      ],
+      "cost": 1
+    },
+    {
+      "name": "Visible output",
+      "signals": [
+        "filter_o"
+      ],
+      "cost": 1
+    }
+  ],
+  "assume": [
+    "thresh_i[0] && thresh_i[1]"
+  ]
+}

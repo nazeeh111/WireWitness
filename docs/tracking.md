@@ -66,7 +66,20 @@ A continuously running observer distinguishes four memory states. From reset it 
 
 One input pulse toggles a bit. Idle clocks preserve it. The event is the current bit **before** the edge, so a pulse affects the next sample. A one-bit monitor that begins in phase at reset is sufficient, and a fixed history of the pulse input never is. [The concrete AnTT example](../theory/pulse/Lib.antt) also proves that hiding the input defeats every causal detector.
 
-Use the ordinary [project format](projects.md) with `"start": "reachable"`, a declared reset, and zero `history` and `delay`. Describe the current event and offer **live** signals without `storage` or `max_age`. Use `ww build` for priced tap histories or delayed decisions. The continuous monitor has no free elapsed-time channel. Every ordinary clock supplies a word including idle clocks. Clear the monitor and reset the DUT together for at least one rising edge. Keep reset inactive, continuously for asynchronous resets. A clock that was missed, a reset between edges or an assumption violation invalidates the guarantee. Reinitialize before relying on another answer.
+Use the ordinary [project format](projects.md) with `"start": "reachable"`, a declared reset, and zero `history` and `delay`. Describe the current event and offer **live** signals without `storage` or `max_age`. Use `ww build` for priced tap histories or delayed decisions. The continuous monitor has no free elapsed-time channel. Every ordinary clock supplies a word including idle clocks. By default, clear the monitor and reset the DUT together across a rising edge, including on every restart. Keep reset inactive between restarts. A missed clock, an unobserved reset or an assumption violation invalidates the guarantee. Reinitialize before relying on another answer.
+
+### Reset between rising edges
+
+[Two OpenTitan filters](../integration/filters/README.md) clear as soon as reset goes low. A pulse can empty the filter while the default synchronous observer still remembers a previous high. Use a shared asynchronous clear if the reset can be asserted between rising edges.
+
+```sh
+./ww track integration/filters/vector.json --async-clear --synth -o build/filter-async
+./ww track integration/filters/vector.json --replay build/filter-async
+```
+
+`--async-clear` changes the reset sensitivity of monitor memory and sticky alarm. Replay reads this choice from the bundle. Every live state bit must reset asynchronously on the declared line and the forced values must equal the unique projected reset state. A mixture of synchronous and asynchronous live registers is rejected. The emitted monitor starts at memory index zero even when a DUT bit resets to one.
+
+The sampled proof starts again from the reset image. Route a common reset to both circuits with the correct polarity. Meet pulse-width, recovery and removal requirements for the actual part. Deassert reset safely before resuming clocks. This option does not model metastability or allow `ww scan` to join two runs across a measured reset.
 
 The exported `monitor.sv` and optional `attached.sv` follow the [same wiring rules](hardware.md) as a fixed-window trigger. The decision is valid at the first active sample. The sticky output captures it on the edge. `collision.vcd` shows opposed histories from reset if search found one. `lookback.vcd` shows the matched suffix when a shorter window fails. A repeating witness contains two iterations of a repeatable path. Runs can have prefixes of different lengths. Leading X values align the final samples and indicate missing display columns.
 

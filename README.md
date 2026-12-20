@@ -84,6 +84,8 @@ A monitor running from reset can keep track. WireWitness finds **nine memory sta
 
 Open `build/fifo/report.html` to inspect each transition or download the generated hardware. [In the complete FIFO](integration/stream_fifo/README.md), the synthesized monitor added 17 LUT4s and five flip-flops. A hand-written counter used seven fewer LUT4s and two more carry cells. A [pipeline with a two-clock response](docs/tracking.md#a-case-where-two-more-samples-suffice) shows when a fixed window does suffice.
 
+Two [OpenTitan input filters](integration/filters/README.md) illustrate a different hazard. A reset pulse between rising edges can restart the DUT while a synchronous monitor keeps counting. Replay that failure, then try [`--async-clear`](docs/tracking.md#reset-between-rising-edges) on the same recording.
+
 [How continuous observation works](docs/tracking.md) covers the reset and timing contract, the memory lower bound, the AnTT proofs and the limits of state-space search.
 
 ## Compile a monitor

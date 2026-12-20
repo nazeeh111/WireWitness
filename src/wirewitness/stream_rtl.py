@@ -14,7 +14,8 @@ from .spec import require
 
 
 class Monitor:
-    def __init__(self, w, chosen, machine):
+    def __init__(self, w, chosen, machine, *, async_clear=False):
+        self.async_clear = async_clear
         self.chosen = chosen
         self.pins = probe_map(w, self)
         self.width = max(1, len(self.pins))
@@ -31,6 +32,11 @@ class Monitor:
         code = [
             "// Sample immediately before each rising edge. Assert clear with the DUT reset.",
             "// The observer needs every active clock from reset, including idle clocks.",
+            *(
+                ["// Active-high asynchronous clear. Observe recovery and removal constraints."]
+                if self.async_clear
+                else []
+            ),
             *(f"// probe[{p['index']}] = {p['net']}" for p in self.pins),
             "module ww_monitor (",
             "    input wire clk, clear,",
@@ -54,7 +60,9 @@ class Monitor:
                 "            default: {decision, next_state} = 0;",
                 "        endcase",
                 "    end",
-                "    always @(posedge clk) begin",
+                "    always @(posedge clk or posedge clear) begin"
+                if self.async_clear
+                else "    always @(posedge clk) begin",
                 "        if (clear) begin",
                 "            ww_memory <= 0;",
                 "            sticky <= 0;",
@@ -107,7 +115,9 @@ class Monitor:
                 "        delayed <= clear ? 0 : following;",
                 "        latched <= !clear && (sticky || expected);",
                 "    end",
-                "    assign state_ok = (memory == delayed) && (sticky == latched);",
+                "    assign state_ok = clear ? ((memory == 0) && !sticky) : ((memory == delayed) && (sticky == latched));"
+                if self.async_clear
+                else "    assign state_ok = (memory == delayed) && (sticky == latched);",
                 "endmodule",
                 "",
             ]
@@ -157,6 +167,15 @@ class Monitor:
             code.append("        reset_step;")
             for w, a, d in [*prefix[i], (x, y, z)]:
                 code.append(f"        sample({self.width}'d{w}, {a}, {d});")
+            if self.async_clear:
+                code.extend(
+                    [
+                        "        clear = 1; #1;",
+                        '        if (valid !== 0 || alarm !== 0 || dut.ww_memory !== 0 || sticky !== 0) $fatal(1, "Async assertion");',
+                        "        clear = 0; #1;",
+                        '        if (valid !== 1 || dut.ww_memory !== 0 || sticky !== 0) $fatal(1, "Async release");',
+                    ]
+                )
         code.extend(
             [
                 '        $display("WIREWITNESS STREAM PASS");',
@@ -175,7 +194,7 @@ class Monitor:
             **({"attached.sv": wrapper} if wrapper is not None else {}),
             "instrumented.sv": instrumented(project.window, self),
             "step.sv": self.miter(),
-            "step.ys": CHECK,
+            "step.ys": ASYNC_CHECK if self.async_clear else CHECK,
             "replay_tb.sv": self.testbench(),
         }
 
@@ -204,11 +223,14 @@ class Monitor:
                     timeout=timeout,
                 )
             log = execute([tool("yosys"), "-Q", "-s", "step.ys"], cwd=job, timeout=timeout)
+            count = 3 if self.async_clear else 2
             require(
-                log.count("SAT proof finished - no model found: SUCCESS!") == 2,
-                "Expected the output and update checks to succeed",
+                log.count("SAT proof finished - no model found: SUCCESS!") == count,
+                "Expected every output, update and requested reset check to succeed",
             )
-            result["yosys_step_checks"] = 2
+            result["yosys_step_checks"] = count
+            if self.async_clear:
+                result["simulated_reset_pulses"] = len(self.rules)
         return result
 
 
@@ -223,3 +245,9 @@ check -assert
 sat -verify -seq 1 -prove outputs_ok 1
 sat -verify -seq 2 -prove-skip 1 -prove state_ok 1
 """
+
+# Yosys SAT operates on the sampled model. Separate simulation pulses
+# clear without any intervening clock to check the actual sensitivity list.
+ASYNC_CHECK = CHECK.replace("memory_map\n", "memory_map\nasync2sync\n") + (
+    "sat -verify -seq 1 -set clear 1 -prove state_ok 1\n"
+)

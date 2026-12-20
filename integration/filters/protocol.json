@@ -1,0 +1,123 @@
+{
+  "format": "filter-holdout/1",
+  "source": {
+    "repo": "lowRISC/opentitan",
+    "revision": "0d96011f6405bb98cdacc6a09ce9250c2307eda5",
+    "files": {
+      "hw/ip/prim/rtl/prim_filter.sv": "a93454041ca882103395f8b1ce418591368de67b6e60edd395a8a158494c554a",
+      "hw/ip/prim/rtl/prim_filter_ctr.sv": "770a3ae13dc5fc389cb0ab513ab2becc9f1521ea83f55ce4eb517c77b1a7dfde",
+      "LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+      "NOTICE": "62f0dcbe98a3959e7514b48f939750491de8e3848b47831e8e560af3b8c04d62"
+    }
+  },
+  "scope": "One reset edge, active low asynchronous reset, eight ordinary rising edges, AsyncOn=0. No transitions or unknowns on the reset line after entry. Time runs left to right. Both controls can change on every edge.",
+  "question": "The stored bit changes 0 to 1 on this active edge. Observe I=filter_i, E=enable_i, O=filter_o before the edge. Bypass when E=0 does not suspend storage updates.",
+  "prediction": "Four cycle vector and CntWidth=2 with thresh_i=3 agree. The threshold-two control accepts the three-clock high pulse at 2, but both four-cycle filters reject it. Input alone suffices from reset with eight memory states. No fixed input suffix suffices.",
+  "scoring": "Enumerate all 65,536 eight-edge IE trajectories in Icarus. Check both filters against an independent stable-run rule. For each recording filter complete trajectories by each observed prefix, score all clocks, then check every decisive single reading on the last ambiguous prefix of the focus. Require an error for an asynchronous reset pulse hidden between active clocks.",
+  "cases": {
+    "accepted": {
+      "I": "11110101",
+      "E": "11110011",
+      "hide": [
+        "I3",
+        "E4",
+        "E5",
+        "E6",
+        "E7"
+      ],
+      "target": 3,
+      "expected": [
+        "failure",
+        6
+      ]
+    },
+    "rejected": {
+      "I": "11100101",
+      "E": "11110011",
+      "hide": [
+        "I3",
+        "E4",
+        "E5",
+        "E6",
+        "E7"
+      ],
+      "target": 3,
+      "expected": [
+        "clear",
+        7
+      ]
+    },
+    "bypass": {
+      "I": "11110101",
+      "E": "11110000",
+      "hide": [
+        "I3",
+        "E4",
+        "E5",
+        "E6",
+        "E7"
+      ],
+      "target": 3,
+      "expected": [
+        "ambiguous",
+        null
+      ]
+    },
+    "extra": {
+      "I": "11110101",
+      "E": "11110011",
+      "hide": [
+        "I3",
+        "O6",
+        "O7"
+      ],
+      "target": 3,
+      "expected": [
+        "ambiguous",
+        null
+      ],
+      "expected_reads": [
+        "I3",
+        "O6",
+        "O7"
+      ]
+    },
+    "echo": {
+      "I": "11110101",
+      "E": "11100000",
+      "hide": [
+        "I3",
+        "E3"
+      ],
+      "target": 3,
+      "expected": [
+        "failure",
+        3
+      ]
+    },
+    "bad": {
+      "I": "11110101",
+      "E": "11110011",
+      "hide": [],
+      "flip": [
+        "O7"
+      ],
+      "target": 3,
+      "expected": [
+        "inconsistent",
+        null
+      ],
+      "conflict": 7
+    },
+    "pulse": {
+      "I": "11100000",
+      "E": "11111111",
+      "hide": [],
+      "target": 2,
+      "expected": [
+        "clear",
+        2
+      ]
+    }
+  }
+}

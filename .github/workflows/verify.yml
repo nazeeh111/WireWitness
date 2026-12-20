@@ -95,6 +95,10 @@ jobs:
         run: python3 -B tests/check_scan_transfers.py
       - name: Replay 74 scans against 65,536 simulated AXI input histories
         run: make scan-check
+      - name: Compare two OpenTitan filters, both reset styles and 20 scans with the RTL
+        run: make filters
+      - name: Check the two memory lower bounds and two user captures with both AnTT kernels
+        run: make filter-proof
       - name: Rebuild the long FIFO study and check a 14-way limit control
         run: make scan-study
       - name: Replay the round-robin arbiter across its full reachable transition table

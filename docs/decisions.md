@@ -2,6 +2,10 @@
 
 This is an index of decisions that affect interpretation of evidence. For commands, start at [installation](install.md) and [replay](verification.md). Each receipt describes one run. Build locally to check it again.
 
+## 2026-12-20 · Treat reset as part of the measurement
+
+[OpenTitan filter playback](../integration/filters/README.md) exposed a restart hazard. A pulse between rising edges cleared both DUTs while the default monitor retained its old count. Keep synchronous clear as the default for compatibility. Offer [asynchronous clear](tracking.md#reset-between-rising-edges) only for a matching common reset image. Check the sampled obligations again on replay, and exercise the actual sensitivity list in simulation. Reject a trace that spans an asynchronous reset even when the hardware can re-arm.
+
 ## 2026-12-20 · Reuse a checked transfer across inputs
 
 The direct seven-pin FIFO scan exceeded both budgets. [The extended study](../benchmarks/scan/README.md) holds those budgets fixed. It reuses a NAND result when the operation, proposed answer and every pinned argument agree. Matching separate bits in different certificates would be unsound. The host intersects all columns at one index and independently checks the selected question's raw seed vector. The [transfer theorem](../theory/transfer/Lib.antt) links this rule to the NAND specification. A new 200,015-edge holdout still exceeded the word limit in that study.
