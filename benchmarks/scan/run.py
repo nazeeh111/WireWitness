@@ -1,0 +1,490 @@
+#!/usr/bin/env python3
+"""Measure checked per-edge VCD diagnosis against independent FIFO occupancy recurrences."""
+
+import argparse
+import json
+import os
+import platform
+import re
+import resource
+import subprocess
+import sys
+import tempfile
+import time
+from collections import Counter
+from contextlib import contextmanager
+from functools import cache
+from hashlib import shake_256
+from io import BytesIO
+from itertools import product
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+
+from wirewitness import __version__, proof
+from wirewitness.capture import options
+from wirewitness.common import Limit, canonical, digest, execute
+from wirewitness.engine import Project
+from wirewitness.scan import Scan, sample_words
+from wirewitness.scan_transfer import MAX_TRANSFERS, MAX_WORDS
+from wirewitness.spec import load_project, require
+
+FIFO = ROOT / "integration/stream_fifo"
+TRACK = ROOT / "docs/evidence/stream_fifo/bundle"
+TB = HERE / "fifo_scan_tb.sv"
+SCOPE = "fifo_scan_tb.probe"
+CASES = {
+    "late15": (15, 8),
+    "late1000": (1000, 8),
+    "late200015": (200015, 8),
+    "hidden": (200015, 8),
+    "burst": (1000, 8),
+    "mixed": (1000, 999),
+    "stress": (131072, 131071),
+    "control": (131072, 0),
+    "wide": (4096, 0),
+    "narrow": (4096, 0),
+}
+TIMEOUT = 600
+
+
+def requests(case, n):
+    """Each 5-bit code packs mask[full, wr, rd] above the actual two requests."""
+    gap = [0b01110] * 6 + [0b01011] * 2 + [0b01110]
+    if case == "burst":
+        return [0b01010 + (i % 2) for i in range(n)]
+    if case in ("mixed", "stress", "control", "wide", "narrow"):
+        data = shake_256(b"stream-scan-v1").digest(n - 17)
+        return [x & 31 for x in data] + [0b01101] * 8 + gap
+    return gap + [0b01100] * (n - 10) + [0b01100 if case == "hidden" else 0b11100]
+
+
+def simulate(case, n, wd):
+    """The expected symbols come from the stimulus, independently of the VCD parser."""
+    extra = ["-DWITH_FILL"] if case in ("wide", "narrow") else []
+    execute(
+        ["iverilog", "-g2012", *extra, "-s", "fifo_scan_tb", "-o", "sim", FIFO / "sfifo.v", TB], cwd=wd
+    )
+    q = 0
+    trace = []
+    with (wd / "traffic.hex").open("w", encoding="ascii") as stream:
+        masks = shake_256(b"stream-fill-v1").digest(n) if extra else bytes(n)
+        for code, z in zip(requests(case, n), masks, strict=True):
+            fill_mask = z & 15
+            stream.write(f"{(fill_mask << 9) + (q << 5) + code:x}\n")
+            rd, wr, full = code & 1, code >> 1 & 1, int(q == 8)
+            trace.append(
+                (rd if code & 4 else None, wr if code & 8 else None, full if code & 16 else None)
+            )
+            if case == "wide":
+                trace[-1] += tuple(q >> j & 1 if fill_mask >> j & 1 else None for j in range(4))
+            q += int(wr and not full) - int(rd and q > 0)
+    log = execute(["vvp", "sim", f"+n={n}"], cwd=wd, timeout=TIMEOUT)
+    require(f"SIMULATED {n}" in log.splitlines() and len(trace) == n, "Incomplete simulation")
+    raw = (wd / "capture.vcd").read_bytes()
+    vcd = re.sub(rb"^\$date\s+.*?\$end\n", b"", raw, count=1, flags=re.DOTALL)
+    return trace, vcd
+
+
+@cache
+def moves(symbol):
+    """Direct arithmetic on the queue length. No netlist or tracker rows are used here."""
+    rows = []
+    for q, rd, wr in product(range(9), range(2), range(2)):
+        pins = (rd, wr, q == 8) + tuple(q >> j & 1 for j in range(len(symbol) - 3))
+        if all(x is None or x == b for x, b in zip(symbol, pins, strict=True)):
+            event = int(q == 8 and wr)
+            new = q + (wr if q < 8 else 0) - (rd if q else 0)
+            rows.append((q, event, new))
+    return rows
+
+
+@cache
+def step(front, symbol):
+    return frozenset(d for q, _, d in moves(symbol) if q in front)
+
+
+def reachable(trace):
+    front = [frozenset({0})]
+    for symbol in trace:
+        front.append(step(front[-1], symbol))
+    require(front[-1], "Simulated trace contradicts the arithmetic FIFO")
+    return front
+
+
+def direct(trace):
+    """Compute a numeric latest exclusive end at every occupancy, with no mask compression."""
+    front = reachable(trace)
+    n = len(trace)
+    future = [n] * 9
+    ends = [None] * n
+    for i in reversed(range(n)):
+        now, event = [i] * 9, [i, i]
+        for q, b, d in moves(trace[i]):
+            now[q] = max(now[q], future[d])
+            if q in front[i]:
+                event[b] = max(event[b], future[d])
+        require(n in event, f"No complete run at sample {i}")
+        ends[i] = tuple(event)
+        future = now
+    return ends
+
+
+def per_target(trace):
+    """Share the prefix pass. Propagate two tagged sets until one dies or the trace ends."""
+    front = reachable(trace)
+    n = len(trace)
+    ends = []
+    for i, symbol in enumerate(trace):
+        sets = [set(), set()]
+        for q, b, d in moves(symbol):
+            if q in front[i]:
+                sets[b].add(d)
+        a, b = map(frozenset, sets)
+        j = i
+        while a and b and j + 1 < n:
+            j += 1
+            a, b = step(a, trace[j]), step(b, trace[j])
+        ends.append((n if a else j, n if b else j))
+    return ends
+
+
+def compare(trace, ends, data):
+    """Compare all ten CSV fields with the independent stimulus and occupancy model."""
+    rows = BytesIO(data)
+    header = (
+        b"sample,time,online,verdict,decided_at,delay,clear_end,failure_end,known_mask,observed_word\n"
+    )
+    require(next(rows) == header, "Unexpected timeline header")
+    n = len(trace)
+    for i, (word, (a, b), line) in enumerate(zip(trace, ends, rows, strict=True)):
+        mask = sum(1 << j for j, v in enumerate(word) if v is not None)
+        value = sum(1 << j for j, v in enumerate(word) if v)
+        online = "ambiguous" if min(a, b) > i else "clear" if b == i else "failure"
+        final = "ambiguous" if a == b else "clear" if a == n else "failure"
+        decision, delay = ("", "") if a == b else (min(a, b), min(a, b) - i)
+        expected = (i, 2 * i + 3, online, final, decision, delay, a, b, hex(mask), hex(value))
+        require(line == (",".join(map(str, expected)) + "\n").encode(), f"Wrong CSV row at {i}")
+
+
+def archived_pair(project, trace):
+    """Which completions of our first nine samples are in the tracking example?"""
+    raw = (TRACK / "collision.vcd").read_bytes()
+    pair = {}
+    for event, side in enumerate(("clear", "failure")):
+        mapping = {k: f"WireWitness.{side}.signals.{k}" for k in ("i_rd", "i_wr", "o_full")}
+        settings = options(project.spec, clock="WireWitness.clock", mapping=mapping)
+        # The archived histories start at reset by construction. They omit the reset edge.
+        times, rows, _ = sample_words(project.window, raw, settings, "reachable")
+        require(times == list(range(5, 86, 10)), "Unexpected tracker witness length")
+        q = 0
+        for i, (mask, word) in enumerate(rows):
+            pins = tuple(word >> k & 1 for k in range(3))
+            require(
+                mask == 7 and all(x is None or x == v for x, v in zip(trace[i], pins, strict=True)),
+                "A tracker witness conflicts with the opening samples",
+            )
+            choices = [(b, d) for source, b, d in moves(pins) if source == q]
+            require(len(choices) == 1, "Invalid tracker witness transition")
+            b, q = choices[0]
+        require(b == event and q == 8, "Unexpected event or terminal occupancy in tracker witness")
+        pair[side] = {"event_at_8": b, "occupancy_after": q}
+    return pair
+
+
+def histories(scan, trace, target, end):
+    detail = scan.record["detail"]
+    if target == 0:
+        require(detail is None, "A reset-empty FIFO cannot reject the first request")
+        return
+    require(
+        detail
+        and detail["single_reads"] == 1
+        and detail["nearest"] == [{"sample": target, "pin": 2, "failure_if": 1}],
+        "Expected only the target full flag to decide in both directions",
+    )
+    for event, label in enumerate(("clear", "failure")):
+        path = detail[label]
+        require(len(path) == detail["end"] == end > target, "Wrong history length")
+        q = 0
+        for i, k in enumerate(path):
+            _, pins, b, _, _ = scan.plant.moves[k]
+            rd, wr, full = pins & 1, pins >> 1 & 1, pins >> 2
+            require(
+                full == int(q == 8)
+                and b == wr * full
+                and all(x is None or x == v for x, v in zip(trace[i], (rd, wr, full), strict=True)),
+                f"Invalid {label} witness at {i}",
+            )
+            if i == target:
+                require(b == event, "Wrong event in witness")
+            q += (wr if q < 8 else 0) - (rd if q else 0)
+
+
+def all_read_cost(trace, scan):
+    """Unscreened transfer-word floor for the stress trace with the target at its last clock."""
+
+    @cache
+    def before(symbol, back, allowed):
+        return frozenset(q for q, b, d in moves(symbol) if d in back and allowed >> b & 1)
+
+    front = reachable(trace)
+    keys = set()
+    for event in (0, 1):
+        back = frozenset(range(9))
+        for i in reversed(range(len(trace))):
+            symbol = trace[i]
+            allowed = 1 << event if i == len(trace) - 1 else 3
+            if None in symbol:
+                keys.add((symbol, front[i], back, allowed))
+            back = before(symbol, back, allowed)
+    read = set()
+    other = 0
+    for p in scan.tables.problems:
+        kind = p.label.split()[1]
+        words = 2 * len(p.gates) + len(p.seeds) + 5
+        if kind == "read":
+            read.add(words)
+        elif kind != "decisive":
+            other += words
+    require(len(read) == 1, "Expected one read template")
+    words = read.pop()
+    return {
+        "distinct_reads": len(keys),
+        "per_read_words": words,
+        "other_words": other,
+        "min_words": other + words * len(keys),
+    }
+
+
+def cpu():
+    return sum(
+        v.ru_utime + v.ru_stime
+        for v in (
+            resource.getrusage(resource.RUSAGE_SELF),
+            resource.getrusage(resource.RUSAGE_CHILDREN),
+        )
+    )
+
+
+@contextmanager
+def measure(row, name):
+    start, used = time.perf_counter(), cpu()
+    try:
+        yield
+    finally:
+        row["ms"][name] = {
+            "wall": round((time.perf_counter() - start) * 1000, 2),
+            "cpu": round((cpu() - used) * 1000, 2),
+        }
+
+
+def one(case, host_only, wd):
+    n, target = CASES[case]
+    row = {"case": case, "samples": n, "target": target, "ms": {}}
+    with measure(row, "simulate"):
+        trace, vcd = simulate(case, n, wd)
+    row.update(vcd_bytes=len(vcd), vcd_sha256=digest(vcd))
+    with measure(row, "import"):
+        cfg, sources = load_project(FIFO / "project.json")
+        labels = ["i_rd", "i_wr", "o_full"]
+        if case == "wide":
+            cfg["observed"].append("o_fill")
+            labels.append("o_fill")
+        p = Project(cfg, sources, seconds=TIMEOUT)
+    settings = options(
+        p.spec,
+        SCOPE,
+        skip=1,
+        reset=SCOPE + ".i_reset",
+        mapping={k: SCOPE + "." + k for k in labels},
+    )
+    scan = None
+    try:
+        with measure(row, "scan"):
+            scan = Scan(
+                p,
+                vcd,
+                settings,
+                anchor="reset",
+                target=target,
+                track=None if case == "wide" else TRACK,
+                timeout=TIMEOUT,
+            )
+    except Limit as exc:
+        if case != "wide" or "Too many distinct capture transfers" not in str(exc):
+            raise
+        row.update(status="unknown", reason=str(exc))
+    if scan is not None:
+        if not host_only:
+            with measure(row, "native"):
+                scan.certify(timeout=TIMEOUT)
+            row.update(
+                checked_by=scan.trees.kernel_hash,
+                closed_sha256=scan.trees.transcript_hash,
+                closed_bytes=len(proof.frame(scan.problems, scan.trees)),
+            )
+        with measure(row, "export"):
+            data = scan.timeline()
+            r = scan.report()
+        order = ["i_rd", "i_wr", "o_full"]
+        if case == "wide":
+            order[2:2] = [f"o_fill[{i}]" for i in range(4)]
+        require(r["signals"] == order, "Unexpected signal order")
+        row.update(
+            status=r["proof"],
+            counts=r["counts"],
+            delayed=r["delayed"],
+            focus=r["focus"],
+            width=r["max_reverse_masks"],
+            csv_sha256=digest(data),
+            csv_bytes=len(data),
+            questions=r["questions"],
+            transfers=r["transfers"],
+            transfer_words=scan.tables.words,
+            by_kind=Counter(q.label.split()[1] for q in scan.tables.problems),
+        )
+    if sys.platform in ("linux", "darwin"):
+        scale = 1 if sys.platform == "darwin" else 1024
+        row["host_peak_rss_bytes"] = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss * scale
+        row["children_maxrss_bytes"] = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss * scale
+    if scan is not None and not host_only:
+        with measure(row, "save"):
+            scan.save(wd / "verified")
+        with measure(row, "replay"):
+            again = Scan.replay(
+                p, vcd, settings, wd / "verified", anchor="reset", target=target, timeout=TIMEOUT
+            )
+        require(
+            again.report() == r and again.trees.transcript_hash == row["closed_sha256"],
+            "Replay changed the report or closed transcript",
+        )
+        row["replayed"] = True
+        del again
+    with measure(row, "occupancy"):
+        ends = direct(trace)
+    if n <= 1000:
+        step.cache_clear()
+        moves.cache_clear()
+        with measure(row, "per_target"):
+            other = per_target(trace)
+        require(other == ends, "Single-target propagation disagrees with occupancy DP")
+    row["reference_ends"] = ends[target]
+    if case == "late15":
+        row["archived_pair"] = archived_pair(p, trace)
+    counts = Counter("ambiguous" if a == b else "clear" if a == n else "failure" for a, b in ends)
+    delayed = sum(a != b and min(a, b) > i for i, (a, b) in enumerate(ends))
+    if scan is None:
+        row.update(reference_counts=counts, reference_delayed=delayed)
+    else:
+        if case == "wide":
+            trace = [(rd, wr, *bits, full) for rd, wr, full, *bits in trace]
+        compare(trace, ends, data)
+        require(
+            counts == Counter(row["counts"]) and delayed == row["delayed"], "Incorrect report counts"
+        )
+        histories(scan, trace, target, min(ends[target]))
+        row["matched_csv_rows"] = n
+        if paths := scan.record["detail"]:
+            table = scan.plant.moves
+            row["agreement_clocks"] = sum(
+                table[a][1] == table[b][1]
+                for a, b in zip(paths["clear"], paths["failure"], strict=True)
+            )
+        if case == "stress":
+            row["unscreened_floor"] = all_read_cost(trace, scan)
+    return row
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--out", type=Path, default=ROOT / "build/scan-study.json")
+    parser.add_argument(
+        "--host-only", action="store_true", help="skip Rattle, label results unchecked"
+    )
+    parser.add_argument("--cases", choices=CASES, nargs="+", default=list(CASES))
+    parser.add_argument("--worker", choices=CASES, help=argparse.SUPPRESS)
+    args = parser.parse_args()
+    kernel = None if args.host_only else proof.executable()
+    require(args.host_only or kernel, "Build the native checker first or select --host-only")
+    args.out.parent.mkdir(exist_ok=True, parents=True)
+    if args.worker:
+        with tempfile.TemporaryDirectory(prefix="fifo-scan-") as wd:
+            print(json.dumps(one(args.worker, args.host_only, Path(wd))))
+        return
+    require(
+        not args.out.exists() and len(set(args.cases)) == len(args.cases),
+        "Choose a new output and distinct cases",
+    )
+    files = [
+        Path(__file__),
+        TB,
+        TRACK / "track.json",
+        TRACK / "collision.vcd",
+        FIFO / "sfifo.v",
+        FIFO / "project.json",
+    ]
+    host = sorted((ROOT / "src/wirewitness").glob("*.py"))
+    meta = {
+        "wirewitness": __version__,
+        "python": platform.python_version(),
+        "system": [platform.system(), platform.release(), platform.machine()],
+        "input_sha256": {f.name: digest(f.read_bytes()) for f in files},
+        "host_sha256": digest(canonical({f.name: digest(f.read_bytes()) for f in host})),
+        "kernel_sha256": digest(kernel.read_bytes()) if kernel else None,
+        "runner": bool(kernel and os.environ.get("WIREWITNESS_RUNNER")),
+        "limits": {"transfers": MAX_TRANSFERS, "words": MAX_WORDS},
+    }
+    for name in ("iverilog", "vvp", "yosys", "z3"):
+        if name == "z3" and "wide" not in args.cases:
+            continue
+        v = subprocess.run(
+            [name, "-version" if name == "z3" else "-V"],
+            capture_output=True,
+            text=True,
+            check=True,
+            timeout=30,
+        )
+        meta[name] = (v.stdout or v.stderr).strip().splitlines()[0]
+    records = []
+    for name in args.cases:
+        print(name, flush=True)
+        cmd = [sys.executable, "-B", __file__, "--worker", name, "--out", args.out]
+        if args.host_only:
+            cmd.append("--host-only")
+        data = subprocess.check_output(cmd, timeout=TIMEOUT * 4)
+        row = json.loads(data)
+        if not args.host_only and row["status"] != "unknown":
+            require(
+                row["status"] == "rattle" and row.pop("checked_by") == meta["kernel_sha256"],
+                "Native checker changed during the study",
+            )
+        print(" ", row["status"], row.get("transfers"), row["reference_ends"], flush=True)
+        records.append(row)
+    late = [r for r in records if r["case"].startswith("late")]
+    if not args.host_only and len(late) > 1:
+        require(
+            len({r["closed_sha256"] for r in late}) == 1,
+            "Idle clocks unexpectedly changed the checked frame",
+        )
+    for pair in ({"control", "stress"}, {"narrow", "wide"}):
+        if not pair.issubset(args.cases):
+            continue
+        require(
+            len({r["vcd_sha256"] for r in records if r["case"] in pair}) == 1,
+            "Paired captures differ",
+        )
+    if {"control", "stress"}.issubset(args.cases):
+        require(
+            len({r["csv_sha256"] for r in records if r["case"] in ("control", "stress")}) == 1,
+            "Changing explanation target changed the timeline",
+        )
+    with args.out.open("x") as f:
+        json.dump({"format": "wirewitness.scan-study/1", "tools": meta, "rows": records}, f, indent=2)
+        f.write("\n")
+
+
+if __name__ == "__main__":
+    main()

@@ -175,10 +175,43 @@ def smoke(root, work):
     )
     if (reads["fixed_cost"], reads["worst_cost"], reads["status"]) != (6, 3, "failure"):
         raise SystemExit("Unexpected packaged policy replay")
+    lab = root / "integration/axis_scan"
+    flags = [
+        "--scope",
+        "axis_bench.probe",
+        "--skip",
+        "1",
+        "--reset-net",
+        "axis_bench.probe.rst",
+        "--anchor",
+        "reset",
+        "--at",
+        "2",
+        "--timeout",
+        "300",
+        "--json",
+    ]
+    args = ["scan", lab / "project.json", lab / "refill.vcd", *flags]
+    sample = json.loads(run(*args, "-o", "scan-result"))
+    proof("scan-result")
+    again = json.loads(run(*args, "--replay", "scan-result"))
+    published = json.loads(run(*args, "--replay", root / "docs/evidence/axis_scan/refill"))
+    if (
+        sample != again
+        or sample != published
+        or sample["focus"]["verdict"] != "failure"
+        or sample["focus"]["decided_at"] != 6
+        or sample["focus"]["single_reads"] != 4
+        or not (work / "scan-result/report.html").is_file()
+    ):
+        raise SystemExit("Unexpected packaged capture scan")
+    print(f"scan replayed {sample['questions']} native obligations", flush=True)
     run("studio", "--offline", "tour.html")
     if (work / "tour.html").read_bytes() != (root / "docs/demo.html").read_bytes():
         raise SystemExit("The packaged demo differs from its sources")
-    print("Verified archive members, checker, mailbox, tracking, channel, capture, policy and studio")
+    print(
+        "Verified archive members, checker, mailbox, tracking, channel, capture, policy, scan and studio"
+    )
 
 
 if __name__ == "__main__":
