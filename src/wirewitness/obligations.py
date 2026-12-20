@@ -6,7 +6,7 @@ a result's own list of obligations. Rebuild it from the original project.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from . import cuts, packing, reach
 from .common import Error, Limit, canonical, digest
@@ -28,6 +28,7 @@ class Problem:
     seeds: list[int]
     gates: list[tuple[int, int]]
     root: int
+    advice: list[int] | None = field(default=None, compare=False)
 
     def header(self):
         return [

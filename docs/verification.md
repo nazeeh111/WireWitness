@@ -119,6 +119,14 @@ make channels
 make axis-proof
 ```
 
+The [general AnTT library](../theory/support/README.md) proves the quotient argument for arbitrary encoders and decoders, conditional on real conflicting endpoints, a noncolorable quotient, cover lower bounds and a working code. The register instance proves the obstruction and cover bound directly on 16 rows. The Python implementation constructs these premises for general projects. A [separate comparison](../tests/check_support.py) checks the proposed support and each recorded constraint by enumerating partitions on two small alphabets.
+
+### Unknowns inside a combinational channel
+
+The [importer](projects.md#unknowns-during-rtl-import) uses temporary symbolic drivers to prevent early optimization of X-valued controls. The guarantee starts with the resulting netlist. Yosys can leave unknown constants in inactive branches. On arbitrary-entry single-sample channels WireWitness can [prove independence from these constants](../theory/rails/README.md). For every affected bit it carries a representative value and a conservative flag that marks possible dependence on X. Native Rattle must exclude that flag across all Boolean inputs and register states with reset inactive, before applying project assumptions. A failed exclusion gives no verdict. This exception to the ordinary strict reader does not apply to Z, other commands or sequential reset reasoning.
+
+`rail-value` and `independent` [prove](../theory/rails/Lib.antt) the implication for abstract expressions. `make cell-proof` runs Icarus on the Yosys primitive library and [rebuilds 24 agreement statements](evidence/cells/antt.json) covering 52 binary rows and 264 value/flag combinations. These checks bind the measured tables to abstract primitives. They do not formalize simulation, the construction of a graph from a full netlist, signal names or Verilog four-state semantics.
+
 ### Factored hardware
 
 With `encode --lut4` the [record](evidence/channel/requests/bundle/channel.json) includes the ordered LUT input indices, integer masks and output indices for the sender, decoder and raw alternative. Number input pins from the least significant bit, then gates in topological order. The first gate input selects bit zero of the mask address. Output indices start with the least significant output.

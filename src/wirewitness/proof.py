@@ -40,11 +40,12 @@ def inputs(problem):
 
 
 def words(problem, tree=None, limit=100000):
+    # L leaves give 2L-1 nodes and 3L-2 words. Never exceed the requested
+    # discovery budget with an untrusted suggestion. Replay always takes priority.
+    advice = getattr(problem, "advice", None)
+    if tree is None and advice is not None and (2 * len(advice) + 1) // 3 <= limit:
+        tree = advice
     if isinstance(problem, Optimum):
-        # L leaves give 2L-1 nodes and 3L-2 words. Never exceed the
-        # requested discovery budget with an existing suggestion.
-        if tree is None and problem.advice is not None and (2 * len(problem.advice) + 1) // 3 <= limit:
-            tree = problem.advice
         if tree is None:
             return problem.header() + [1, limit, len(problem.order), *problem.order]
         return problem.header() + [0, *tree]

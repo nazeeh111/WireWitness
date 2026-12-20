@@ -2,6 +2,14 @@
 
 This is an index of decisions that affect interpretation of evidence. For commands, start at [installation](install.md) and [replay](verification.md). Each receipt describes one run. Build locally to check it again.
 
+## 2026-12-20 · Protect the selector before simplification
+
+Independent review found a mux whose literal X selector disappeared during Yosys optimization. Depending on the proposed sender, the old import gave either an exact or a hidden verdict. Both questions described the wrong netlist. [Import](projects.md#unknowns-during-rtl-import) now protects unknowns before expression optimization and guards partial indexed reads. The [regression](../tests/test_import.py) also tests a second, masked X that previously allowed an irrelevant independence check to succeed. Neither sender now gets a verdict. Reissuing the FIFO and AXI bundles changed only their bindings and report hashes.
+
+## 2026-12-20 · Definite outputs in the presence of X
+
+Three additional controllers exposed internal X branches through state dispatch. A repeated-selector rewrite misses paths through AND and OR gates. [The channel reader](../src/wirewitness/definedness.py) now tracks a representative value and a may-vary flag per affected gate. It requires a universal exclusion before relying on that representative. The checker sees a separate flag network retaining symbolic contradictions. The active-cone search found small closed trees for an I²C host where the original order exhausted 100,000 nodes. [AnTT](../theory/rails/README.md) proves the rule for expressions and checks the actual primitive tables under explicitly stated assumptions.
+
 ## 2026-12-20 · LUT factoring and physical controls
 
 The [factoring pass](../src/wirewitness/channel_lut.py) reuses the one-way observation test to replace multiple inputs with one shared predicate. Preserve intermediate predicate hierarchy through mapping. A first flattened variant of the memory channel grew from three proposed sender LUTs to five mapped LUTs. A lookup with an unknown Verilog index also lost a definite zero on an inactive transfer. Use conditional merge semantics and keep the [idle-cycle test](../tests/test_channel_lut.py).

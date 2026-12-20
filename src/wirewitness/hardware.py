@@ -181,6 +181,16 @@ def exposed(circuit, pins, extra=(), *, formal=False, state=()):
     """Preserve original port directions. Add explicit aliases, not hierarchical reads."""
     m = deepcopy(circuit.module)
     m["attributes"] = {}
+    # The importer keeps aliases of temporary symbolic drivers in the
+    # binding. A private name made solely of literal X bits has no fanout
+    # through its name. Omit the dead declaration from the wrapper.
+    for name, net in tuple(m["netnames"].items()):
+        if (
+            net.get("hide_name")
+            and set(net.get("attributes", {})) <= {"keep"}
+            and set(net["bits"]) == {"x"}
+        ):
+            del m["netnames"][name]
 
     def port(name, bits):
         require(name not in m["netnames"], f"{name} is reserved for instrumentation")

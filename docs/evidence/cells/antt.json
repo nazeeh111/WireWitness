@@ -1,0 +1,44 @@
+{
+  "antt": "d0c5009a2caf3a12c0257a93821281ee17e197efe77560d6b2658cbfbcccb6fe",
+  "antt-core": "7709d3742e266f46716e9cf932f2281bdfcc743c7c82d41d82c4ab55b2328a17",
+  "axioms": [],
+  "content": {
+    "lines": 410,
+    "sha256": "2c2841b63fd62f7ec184d2fb02e3db728aa5f98659d26091d8c9a8d0ca613545"
+  },
+  "declarations": 86,
+  "extensions": [],
+  "kernels": [
+    "new",
+    "proved"
+  ],
+  "observations": "9f8fc22af5f87d85bc888c8bb99472edcf15579adfaf0c2f99117f9caa981002",
+  "source": "98c2b8f95ddbab3a6575c59692a986174d27f9c23daf06bc7f513af7620e2a4f",
+  "statements": {
+    "binary-AND": "591476e58fe643a827330720904a1c4cea8b4333c30b093d4dd753629c372864",
+    "binary-ANDNOT": "e78b818bedeea6c68d7e31a63210b3327c670487c65aa25ad3fd087e8fcc6c3a",
+    "binary-BUF": "b2321a9cc2b104f403295fc31b79b8f915de47061ff998a0b2db9c6f0c2473cb",
+    "binary-MUX": "0ca7174a13797c023992ff5c0af78a47bc2e8478adca8fbe9ba7585ea16e177a",
+    "binary-NAND": "548c34450e38468cecb7b4ca8876fc6b785ad49f7cb71a28b3994a4b677837fb",
+    "binary-NMUX": "0304ffd813a39e8fab71b4110c7812b5acb60ebef8389fb9518c4e19434e4afc",
+    "binary-NOR": "7191b7a4fdc64a89e87f5f0a53449efc1fa17e56952e19bba31428b522a5d425",
+    "binary-NOT": "74fa1c1e0f84e07142c6c46b11cdba0a587b28380537de482f6c1642de0fdc9f",
+    "binary-OR": "29eae4804f851d78f53a83a0516f1b68abfc88b796946a7b03e1e7010f1e8e42",
+    "binary-ORNOT": "5aac64cbc15e1cebd0ed3ddda254641304dee0f8a4a041ff4c0b2e283980a26f",
+    "binary-XNOR": "edbdb1548f5dd298ca48ace94abddccf925a4f7a9fb28e3d918ac9eaea7cf252",
+    "binary-XOR": "294720d1aa72f1bdb51895bcb8d719f19663363eb467b611861549a4ac45d9b6",
+    "packed-AND": "4277b87bceb81c879ff8ace7e936b04c2d7518eb2bfffbf244f192464baebb5d",
+    "packed-ANDNOT": "1db165ee68ff37f9634c9f5b80e3bbc2f0607fc39d483972b19e863c9bd7f6f1",
+    "packed-BUF": "0cdade3ad1d7d8f193c992cf55b55a13fe4fae027210e741fc747f400654ed17",
+    "packed-MUX": "ce96a7d095f49a678aed27feba7d09f69cbb1c2465a1cea510c2ad651789c825",
+    "packed-NAND": "50d9a89e5dd3c9ccb38ce57705dc8e29f20e073694e88579c9df1d0a00d1a3b5",
+    "packed-NMUX": "9b82376364dfbc43f9f8faa520fefba240fb141a3ac6a41cfa5606d509d9c66b",
+    "packed-NOR": "a556dedf8f83537e0717681b003c02abb648b44bbd5d8839535ff61d657255dc",
+    "packed-NOT": "db1db6d305705b7322dea79ea6271146e04b8e3e5cf302b342e22f7b31b2b503",
+    "packed-OR": "78c7be65b7de5dd68fe8462dcb82b0844d689a6a054a090fbacc09a7133417ae",
+    "packed-ORNOT": "9e210dcd759f7c6c87e264052a381677a2e3dd1feadd2a5ba290db4e631c6b6f",
+    "packed-XNOR": "78015eaaee8c58943157c6064ee4212915b2c8b9ca1d7b6fd172043f47f69364",
+    "packed-XOR": "ee0151ea682070f25d4555fd3fb59fb52eb306cdd61f65498b0c89f8b3044938"
+  },
+  "upstream": "3237c1496bb7566637d2bacf51c67d8c984d4e56"
+}

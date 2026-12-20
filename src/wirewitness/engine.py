@@ -22,19 +22,26 @@ from .validation import check_eda, ice40
 from .window import Window
 
 
-class Project:
+class Netlist:
+    """Bind the imported source before selecting a sample or observation model."""
+
     def __init__(self, cfg, sources, *, design=None, seconds=90):
         self.cfg = cfg
         self.spec = s = Spec.parse(cfg)
         self.sources = {k: sources[k] for k in s.sources}
         self.design = design if design is not None else lower(s, sources, seconds)
-        self.circuit = Circuit(self.design, s)
-        self.window = Window(self.circuit)
         self.binding = {
             "project": digest(canonical(cfg)),
             "sources": {k: digest(v.encode()) for k, v in self.sources.items()},
             "netlist": digest(canonical(self.design)),
         }
+
+
+class Project(Netlist):
+    def __init__(self, cfg, sources, *, design=None, seconds=90):
+        super().__init__(cfg, sources, design=design, seconds=seconds)
+        self.circuit = Circuit(self.design, self.spec)
+        self.window = Window(self.circuit)
 
     def fresh(self):
         """Rebuild just the lazy graph. Source elaboration can be safely reused."""

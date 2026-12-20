@@ -1,0 +1,307 @@
+-- Minimum sender inputs at a fixed message alphabet. A row is a legal
+-- simultaneous sample. The only information available to the encoder
+-- is the ordered list of selected sender bits on that row.
+from std.Bool use Bool, true, false, true≢false, false≢true, not, beq, ◌||◌, ◌&&◌
+from std.Logic use ◌≢◌
+from std.Nat use ℕ, zero, suc, ◌≤◌, suc-le-suc, zero-le
+from std.Path use ap, refl, sym, ◌≡◌, ◌∙◌
+
+-- Finite ordered sequences model selected pins, their Boolean values and lifted edges.
+infixr 67 ◌∷◌
+pub data Seq (A : Type 0) : Type 0 where
+    [] : Seq A
+    ◌∷◌ : A → Seq A → Seq A
+
+abbrev pub length : {A : Type 0} → Seq A → ℕ
+length [] = zero
+length (a ∷ rest) = suc (length rest)
+
+abbrev pub All : {A : Type 0} → (A → Type 0) → Seq A → Type 0
+All pred [] = Unit {0}
+All pred (a ∷ rest) = pred a × All pred rest
+
+abbrev pub hit : {P : Type 0} → Seq P → (P → Bool) → Bool
+hit [] m = false
+hit (p ∷ ps) m = m p || hit ps m
+
+both-off : (a b : Bool) → (a || b) ≡ false → (a ≡ false) × (b ≡ false)
+both-off true b h = absurd (true≢false h)
+both-off false b h = (refl, h)
+
+split : {P : Type 0} (ps : Seq P) (m n : P → Bool) →
+    hit ps (λ p. m p || n p) ≡ false → (hit ps m ≡ false) × (hit ps n ≡ false)
+split [] m n miss = (refl, refl)
+split (p ∷ ps) m n miss =
+    let parts = both-off (m p || n p) (hit ps (λ q. m q || n q)) miss in
+    let head = both-off (m p) (n p) parts.0 in
+    let tail = split ps m n parts.1 in
+    ((λ i. head.0 i || tail.0 i), (λ i. head.1 i || tail.1 i))
+
+same : (a b : Bool) → not (beq a b) ≡ false → a ≡ b
+same false false h = refl
+same false true h = absurd (true≢false h)
+same true false h = absurd (true≢false h)
+same true true h = refl
+
+on : (b : Bool) → b ≢ false → b ≡ true
+on false h = absurd (h refl)
+on true h = refl
+
+submask : {P : Type 0} (small large : P → Bool) →
+    ((p : P) → large p ≡ false → small p ≡ false) →
+    (ps : Seq P) → hit ps large ≡ false → hit ps small ≡ false
+submask small large sub [] h = refl
+submask small large sub (p ∷ ps) h =
+    let pair = both-off (large p) (hit ps large) h in
+    λ i. sub p pair.0 i || submask small large sub ps pair.1 i
+
+-- Each endpoint records the quotient vertex and its own original row.
+-- Different edges incident to a vertex may use different sender words.
+abbrev pub Arc : Type 0 → Type 0 → Type 0
+Arc R V = (V × R) × (V × R)
+
+abbrev pub Proper : {R V M : Type 0} → Seq (Arc R V) → (V → M) → Type 0
+Proper es c = All (λ e. c e.0.0 ≢ c e.1.0) es
+
+abbrev pub Blocked : {R V : Type 0} → Type 0 → Seq (Arc R V) → Type 0
+Blocked {R} {V} M es = (c : V → M) → Proper es c → ⊥
+
+mod _ {R P : Type 0} (bit : R → P → Bool) where
+    abbrev pub view : Seq P → R → Seq Bool
+    view [] x = []
+    view (p ∷ ps) x = bit x p ∷ view ps x
+
+    abbrev pub delta : R → R → P → Bool
+    delta x z p = not (beq (bit x p) (bit z p))
+
+    agree : (ps : Seq P) (x z : R) → hit ps (delta x z) ≡ false → view ps x ≡ view ps z
+    agree [] x z miss = refl
+    agree (p ∷ ps) x z miss =
+        let parts = both-off (delta x z p) (hit ps (delta x z)) miss in
+        λ i. same (bit x p) (bit z p) parts.0 i ∷ agree ps x z parts.1 i
+
+    -- Collect all differences from each group's representative into ONE
+    -- mask. A hit can come from either endpoint of any lifted edge.
+    abbrev pub differences : {V : Type 0} → (V → R) → V × R → P → Bool
+    differences rep a = delta (rep a.0) a.1
+
+    abbrev pub union : {V : Type 0} → (V → R) → Seq (Arc R V) → P → Bool
+    union rep [] p = false
+    union rep (e ∷ es) p =
+        (differences rep e.0 p || differences rep e.1 p) || union rep es p
+
+mod _ {R P Y E : Type 0} (bit : R → P → Bool) (side : R → Y) (event : R → E) where
+    abbrev pub Exact : {M : Type 0} → Seq P → (Seq Bool → M) → (M → Y → E) → Type 0
+    Exact ps f g = (r : R) → g (f (view bit ps r)) (side r) ≡ event r
+
+    abbrev pub Conflict : R → R → Type 0
+    Conflict a b = (side a ≡ side b) × (event a ≢ event b)
+
+    abbrev pub Witnessed : {V : Type 0} → Seq (Arc R V) → Type 0
+    Witnessed es = All (λ e. Conflict e.0.1 e.1.1) es
+
+    abbrev pub Necessary : Type 0 → (P → Bool) → Type 0
+    Necessary M m = (ps : Seq P) (f : Seq Bool → M) (g : M → Y → E) →
+        Exact ps f g → hit ps m ≡ true
+
+    mod _ {M : Type 0} (ps : Seq P) (f : Seq Bool → M) (g : M → Y → E)
+          (ok : Exact ps f g) where
+        separate : (a b : R) → Conflict a b → f (view bit ps a) ≢ f (view bit ps b)
+        separate a b edge eq = edge.1
+            (sym (ok a) ∙ ap (λ c. g c (side a)) eq ∙ ap (g (f (view bit ps b))) edge.0 ∙ ok b)
+
+        -- If the mask is missed, the encoder's messages on representative
+        -- rows give a coloring. Each edge uses two actual conflicting rows.
+        pub quotient-coloring : {V : Type 0} (rep : V → R) (es : Seq (Arc R V)) →
+            Witnessed es → hit ps (union bit rep es) ≡ false →
+            Proper es (λ v. f (view bit ps (rep v)))
+        quotient-coloring rep [] real miss = tt
+        quotient-coloring rep (e ∷ es) real miss =
+            let l = differences bit rep e.0 in
+            let r = differences bit rep e.1 in
+            let pieces = split ps (λ p. l p || r p) (union bit rep es) miss in
+            let ends = split ps l r pieces.0 in
+            let left = agree bit ps (rep e.0.0) e.0.1 ends.0 in
+            let right = agree bit ps (rep e.1.0) e.1.1 ends.1 in
+            ((λ eq. separate e.0.1 e.1.1 real.0 (sym (ap f left) ∙ eq ∙ ap f right)),
+             quotient-coloring rep es real.1 pieces.1)
+
+    pub raw-clause : {M : Type 0} (a b : R) → Conflict a b → Necessary M (delta bit a b)
+    raw-clause a b edge ps f g ok = on (hit ps (delta bit a b))
+        (λ miss. separate ps f g ok a b edge (ap f (agree bit ps a b miss)))
+
+    pub support-clause : {V M : Type 0} (rep : V → R) (es : Seq (Arc R V)) →
+        Witnessed es → Blocked M es → Necessary M (union bit rep es)
+    support-clause rep es real impossible ps f g ok = on (hit ps (union bit rep es))
+        (λ miss. impossible (λ v. f (view bit ps (rep v)))
+            (quotient-coloring ps f g ok rep es real miss))
+
+    -- Replay may include more words in a group than the incident edges
+    -- need. Their additional differences can only enlarge the mask.
+    pub widen-clause : {M : Type 0} (small large : P → Bool) →
+        ((p : P) → large p ≡ false → small p ≡ false) →
+        Necessary M small → Necessary M large
+    widen-clause small large sub needed ps f g ok = on (hit ps large)
+        (λ miss. true≢false (sym (needed ps f g ok) ∙ submask small large sub ps miss))
+
+    -- Any family of proved clauses suffices, including a pruned family.
+    -- The cover lower bound and a working implementation are both required.
+    abbrev pub Minimum : {M : Type 0} → Seq P → (Seq Bool → M) → (M → Y → E) → Type 0
+    Minimum {M} best f g = Exact best f g ×
+        ((ps : Seq P) (u : Seq Bool → M) (v : M → Y → E) → Exact ps u v → length best ≤ length ps)
+
+    pub minimum-support : {I M : Type 0} (m : I → P → Bool) → ((i : I) → Necessary M (m i)) →
+        (best : Seq P) (f : Seq Bool → M) (g : M → Y → E) → Exact best f g →
+        ((ps : Seq P) → ((i : I) → hit ps (m i) ≡ true) → length best ≤ length ps) →
+        Minimum best f g
+    minimum-support m clauses best f g ok bound =
+        (ok, λ ps u v exact. bound ps (λ i. clauses i ps u v exact))
+
+-- AXIS instance. The 16 triples are the SVT, RD and event words in
+-- docs/evidence/channel/axis/bundle/channel.json, in the saved order.
+pub data Pin : Type 0 where
+    S V T : Pin
+
+pub data Sender : Type 0 where
+    x0 x2 x3 x4 x6 x7 : Sender
+
+pub data Pair : Type 0 where
+    b0 b1 b2 b3 : Pair
+
+pub data Row : Type 0 where
+    r0 r1 r2 r3 r4 r5 r6 r7 r8 r9 r10 r11 r12 r13 r14 r15 : Row
+
+abbrev pub table : Row → Sender × Pair × Pair
+table r0 = (x0, b0, b0)
+table r1 = (x0, b1, b0)
+table r2 = (x0, b2, b0)
+table r3 = (x0, b3, b0)
+table r4 = (x2, b2, b0)
+table r5 = (x2, b3, b0)
+table r6 = (x3, b0, b0)
+table r7 = (x3, b1, b1)
+table r8 = (x4, b0, b0)
+table r9 = (x4, b1, b0)
+table r10 = (x4, b2, b0)
+table r11 = (x4, b3, b0)
+table r12 = (x6, b2, b2)
+table r13 = (x6, b3, b0)
+table r14 = (x7, b0, b0)
+table r15 = (x7, b1, b1)
+
+abbrev pub bits : Sender → Bool × Bool × Bool
+bits x0 = (false, false, false)
+bits x2 = (false, true, false)
+bits x3 = (false, true, true)
+bits x4 = (true, false, false)
+bits x6 = (true, true, false)
+bits x7 = (true, true, true)
+
+abbrev pub pin : Row → Pin → Bool
+pin r S = (bits (table r).0).0
+pin r V = (bits (table r).0).1
+pin r T = (bits (table r).0).2
+
+abbrev pub side : Row → Pair
+side r = (table r).1
+
+abbrev pub event : Row → Pair
+event r = (table r).2
+
+abbrev idle : Pair → Bool
+idle b0 = true
+idle _ = false
+
+-- Triangle on the groups [0], [2,3], [6]. Only the first edge uses
+-- sender 3. Its endpoint belongs to the same group as sender 2.
+pub data Vertex : Type 0 where
+    A B C : Vertex
+
+abbrev pub rep : Vertex → Row
+rep A = r2
+rep B = r4
+rep C = r12
+
+abbrev pub triangle : Seq (Arc Row Vertex)
+triangle = ((A, r1), (B, r7)) ∷ ((B, r4), (C, r12)) ∷ ((A, r2), (C, r12)) ∷ []
+
+real : Witnessed pin side event triangle
+real = ((refl, λ eq. true≢false (ap idle eq)),
+       ((refl, λ eq. true≢false (ap idle eq)),
+       ((refl, λ eq. true≢false (ap idle eq)), tt)))
+
+clash : (x y z : Bool) → x ≢ y → y ≢ z → x ≢ z → ⊥
+clash false false z xy yz xz = xy refl
+clash true true z xy yz xz = xy refl
+clash false true false xy yz xz = xz refl
+clash false true true xy yz xz = yz refl
+clash true false false xy yz xz = yz refl
+clash true false true xy yz xz = xz refl
+
+blocked : Blocked Bool triangle
+blocked c ok = clash (c A) (c B) (c C) ok.0 ok.1.0 ok.1.1.0
+
+abbrev pub clause : Pin → Pin → Bool
+clause S = delta pin r4 r12
+clause V = delta pin r10 r12
+clause T = union pin rep triangle
+
+pub axis-obstruction : (clause T S ≡ false) × (clause T V ≡ false) × (clause T T ≡ true) ×
+    Necessary pin side event Bool (clause T)
+axis-obstruction = (refl, refl, refl, support-clause pin side event rep triangle real blocked)
+
+required : (p : Pin) → Necessary pin side event Bool (clause p)
+required S = raw-clause pin side event r4 r12 (refl, λ eq. true≢false (ap idle eq))
+required V = raw-clause pin side event r10 r12 (refl, λ eq. true≢false (ap idle eq))
+required T = axis-obstruction.3
+
+abbrev pub pins : Seq Pin
+pins = S ∷ V ∷ T ∷ []
+
+cover : (ps : Seq Pin) → ((p : Pin) → hit ps (clause p) ≡ true) → length pins ≤ length ps
+cover [] h = absurd (false≢true (h S))
+cover (S ∷ []) h = absurd (false≢true (h V))
+cover (V ∷ []) h = absurd (false≢true (h S))
+cover (T ∷ []) h = absurd (false≢true (h S))
+cover (S ∷ S ∷ []) h = absurd (false≢true (h V))
+cover (S ∷ V ∷ []) h = absurd (false≢true (h T))
+cover (S ∷ T ∷ []) h = absurd (false≢true (h V))
+cover (V ∷ S ∷ []) h = absurd (false≢true (h T))
+cover (V ∷ V ∷ []) h = absurd (false≢true (h S))
+cover (V ∷ T ∷ []) h = absurd (false≢true (h S))
+cover (T ∷ S ∷ []) h = absurd (false≢true (h V))
+cover (T ∷ V ∷ []) h = absurd (false≢true (h S))
+cover (T ∷ T ∷ []) h = absurd (false≢true (h S))
+cover (a ∷ b ∷ c ∷ ps) h = suc-le-suc (suc-le-suc (suc-le-suc zero-le))
+
+abbrev pub send : Seq Bool → Bool
+send (s ∷ v ∷ t ∷ []) = v && (s || t)
+send _ = false
+
+abbrev pub receive : Bool → Pair → Pair
+receive false y = b0
+receive true b0 = b0
+receive true b1 = b1
+receive true b2 = b2
+receive true b3 = b0
+
+works : Exact pin side event pins send receive
+works r0 = refl
+works r1 = refl
+works r2 = refl
+works r3 = refl
+works r4 = refl
+works r5 = refl
+works r6 = refl
+works r7 = refl
+works r8 = refl
+works r9 = refl
+works r10 = refl
+works r11 = refl
+works r12 = refl
+works r13 = refl
+works r14 = refl
+works r15 = refl
+
+pub axis-minimum : Minimum pin side event pins send receive
+axis-minimum = minimum-support pin side event clause required pins send receive works cover

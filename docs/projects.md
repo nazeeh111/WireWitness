@@ -101,8 +101,25 @@ For a four-bit payload costing four units plus one per stored bit, the options a
 - Use simple identifiers for top and ports. Reserve the `ww_` prefix. The clock and optional reset are distinct scalar input ports.
 - Copy the exact retained name from `ww inspect`. Each dot-separated identifier may have one nonnegative decimal index. In `channel[0].data[3]`, the first index picks the generate scope and the second selects HDL bit 3. Quote names with brackets in shell commands. For escaped identifiers, slices or multiple indices on one identifier, expose a simple named alias in your RTL.
 - The supported subset lowers to Boolean combinational cells and positive-edge, single-clock registers. An asynchronous reset must match the declared line and polarity. Mixed or gated clocks, latches, unresolved black boxes, inouts and unsupported cells stop import. Memories are mapped to logic and can grow quickly.
-- RTL X or Z values reaching the selected cone cause rejection. An unreachable branch behind a repeated mux selector can be removed. This is two-state reasoning on the lowered circuit. Four-state simulation, unknown power-up behavior and actual reset sequencing require separate review.
+- The ordinary reader rejects X or Z values reaching the selected cone **after lowering**. See [how the importer preserves unknowns](#unknowns-during-rtl-import). An unreachable branch behind a repeated mux selector can be removed. For `ww encode` with arbitrary entry, [additional native checks](../theory/rails/README.md) can exclude X dependence on one sample. This is two-state reasoning on the lowered circuit. Four-state simulation, unknown power-up behavior and actual reset sequencing require separate review.
 - Project files have unique keys. The portable form is a JSON object with `"format": "wirewitness.project/1"`, the same project under `config` and all source strings under `sources` keyed by filename. A portable project can contain proprietary RTL.
+
+### Unknowns during RTL import
+
+Consider an uninitialized mux selector.
+
+```verilog
+wire select_bit = 1'bx;
+assign observed = select_bit ? d : s;
+```
+
+When `d` and `s` differ, either Boolean completion of the selector is possible. If a synthesizer chooses the `s` arm early, a checker can give a perfectly valid proof for the wrong observation. This occurred with the pinned Yosys even with `opt -keepdc`.
+
+[The importer](../src/wirewitness/rtl.py) inspects the process-lowered design before expression optimization. During lowering it protects X literals on wires and non-memory cell connections with temporary symbolic drivers. It converts those drivers back to X before constructing the Boolean model. A potentially out-of-range indexed vector read gets an explicit invalid branch. If a part-select crosses the end of the vector, the **whole selection** is conservatively unknown. This can reject a use of an otherwise valid bit. Division and remainder cells must have a literal one somewhere in the divisor, independent of assumptions. Dynamic exponentiation and user-supplied formal value generators are unsupported.
+
+[Regression tests](../tests/test_import.py) compare both an exposed and a partially masked selector to Icarus and check range boundaries, negative offsets, shifts and division. These tests cover specific examples. The Verilog front end, elaboration, generation of muxes, memory mapping and optimizations remain trusted. Keep memory accesses within their declared range. Do not rely on X-sensitive control flow, tri-state logic, unspecified RAM collisions or simulation-only initialization. A Boolean completion model can disagree with four-state simulation even when every completion gives the same result, as with `x ^ x` for a single shared unknown.
+
+A changed netlist fingerprint invalidates replay. Regenerate from the original project before relying on an earlier result. A successful replay under an older compiler reproduces that version’s interpretation, including any early simplification. The [FIFO](../integration/stream_fifo/) and [AXI](../integration/channel/) examples have been regenerated. Their native transcripts and generated hardware are unchanged.
 
 ## Diagnosing a failure
 

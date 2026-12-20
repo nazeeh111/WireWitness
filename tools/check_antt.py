@@ -71,6 +71,26 @@ JOBS = [
         ("nat",),
         ("exact-monitor", "unbounded", "invisible"),
     ),
+    (
+        "support",
+        "theory/support/Lib.antt",
+        (),
+        (
+            "raw-clause",
+            "quotient-coloring",
+            "support-clause",
+            "widen-clause",
+            "minimum-support",
+            "axis-obstruction",
+            "axis-minimum",
+        ),
+    ),
+    (
+        "rails",
+        "theory/rails/Lib.antt",
+        (),
+        ("rail-sound", "rail-value", "nominal", "independent", "reconvergence"),
+    ),
 ]
 
 

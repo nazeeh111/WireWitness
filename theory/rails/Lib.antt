@@ -1,0 +1,179 @@
+-- One bit of an unrolled combinational cone. A pair stores the value
+-- with all unknowns set to zero and a conservative ambiguity flag.
+from std.Bool use Bool, true, false, not, beq, cond, ◌&&◌, ◌||◌, true≢false
+from std.Bool use or-true, and-false
+from std.Path use ap, refl, sym, ◌≡◌, ◌∙◌
+
+abbrev pub Packed : Type 0
+Packed = Bool × Bool
+
+abbrev pub decode : Packed → Bool × Bool
+decode a = (not a.0 || a.1, a.0 || a.1)
+
+abbrev pub admits : Packed → Bool → Type 0
+admits a false = (decode a).0 ≡ true
+admits a true = (decode a).1 ≡ true
+
+abbrev pub flip : Packed → Packed
+flip a = (not a.0, a.1)
+
+abbrev pub land : Packed → Packed → Packed
+land a b = (a.0 && b.0, a.1 && (b.0 || b.1) || b.1 && a.0)
+
+abbrev pub lor : Packed → Packed → Packed
+lor a b = (a.0 || b.0, a.1 && (not b.0 || b.1) || b.1 && not a.0)
+
+abbrev pub lxor : Packed → Packed → Packed
+lxor a b = (not (beq a.0 b.0), a.1 || b.1)
+
+abbrev pub lmux : Packed → Packed → Packed → Packed
+lmux a b s = (cond s.0 b.0 a.0,
+    cond s.1 (a.1 || b.1 || not (beq a.0 b.0)) (cond s.0 b.1 a.1))
+
+-- If ambiguity is false, every completion must equal the stored value.
+abbrev pub Agrees : Packed → Bool → Type 0
+Agrees r x = r.1 ≡ false → x ≡ r.0
+
+covers : (a d x : Bool) → Agrees (a, d) x → admits (a, d) x
+covers a true false h = or-true (not a)
+covers a true true h = or-true a
+covers a false false h = ap (λ z. not z || false) (sym (h refl))
+covers a false true h = ap (λ z. z || false) (sym (h refl))
+
+off : (a b : Bool) → (a || b) ≡ false → (a ≡ false) × (b ≡ false)
+off true b h = absurd (true≢false h)
+off false b h = (refl, h)
+
+same : (a b : Bool) → not (beq a b) ≡ false → a ≡ b
+same false false h = refl
+same false true h = absurd (true≢false h)
+same true false h = absurd (true≢false h)
+same true true h = refl
+
+and-ok : (a da b db x y : Bool) → Agrees (a, da) x → Agrees (b, db) y →
+    Agrees (land (a, da) (b, db)) (x && y)
+and-ok a false b false x y u v h = λ i. u refl i && v refl i
+and-ok false false b true x y u v h = ap (λ z. z && y) (u refl)
+and-ok true false b true x y u v h = absurd (true≢false h)
+and-ok a true false false x y u v h = ap (λ z. x && z) (v refl) ∙ and-false x ∙ sym (and-false a)
+and-ok a true true db x y u v h = absurd (true≢false h)
+and-ok a true false true x y u v h = absurd (true≢false h)
+
+or-ok : (a da b db x y : Bool) → Agrees (a, da) x → Agrees (b, db) y →
+    Agrees (lor (a, da) (b, db)) (x || y)
+or-ok a false b false x y u v h = λ i. u refl i || v refl i
+or-ok true false b true x y u v h = ap (λ z. z || y) (u refl)
+or-ok false false b true x y u v h = absurd (true≢false h)
+or-ok a true true false x y u v h = ap (λ z. x || z) (v refl) ∙ or-true x ∙ sym (or-true a)
+or-ok a true false db x y u v h = absurd (true≢false h)
+or-ok a true true true x y u v h = absurd (true≢false h)
+
+xor-ok : (a b : Packed) (x y : Bool) → Agrees a x → Agrees b y →
+    Agrees (lxor a b) (not (beq x y))
+xor-ok a b x y u v h = let clear = off a.1 b.1 h in
+    λ i. not (beq (u clear.0 i) (v clear.1 i))
+
+merge : (s x y a : Bool) → x ≡ a → y ≡ a → cond s y x ≡ a
+merge false x y a l r = l
+merge true x y a l r = r
+
+mux-ok : (a b : Packed) (s ds x y t : Bool) → Agrees a x → Agrees b y → Agrees (s, ds) t →
+    Agrees (lmux a b (s, ds)) (cond t y x)
+mux-ok a b false false x y t u v w h = ap (λ z. cond z y x) (w refl) ∙ u h
+mux-ok a b true false x y t u v w h = ap (λ z. cond z y x) (w refl) ∙ v h
+mux-ok a b s true x y t u v w h =
+    let both = off (a.1 || b.1) (not (beq a.0 b.0)) h in
+    let clear = off a.1 b.1 both.0 in
+    let equal = sym (same a.0 b.0 both.1) in
+    merge t x y a.0 (u clear.0) (v clear.1 ∙ equal) ∙ sym (merge s a.0 b.0 a.0 refl equal)
+
+-- P labels ordinary inputs. U labels unknown bits. Distinct occurrences
+-- may have fresh labels, or share a label to model the same source.
+pub data Expr (P U : Type 0) : Type 0 where
+    lit : Bool → Expr P U
+    input : P → Expr P U
+    unknown : U → Expr P U
+    inv : Expr P U → Expr P U
+    AND OR XOR : Expr P U → Expr P U → Expr P U
+    MUX : Expr P U → Expr P U → Expr P U → Expr P U
+
+mod _ {P U : Type 0} where
+    abbrev pub BUF : Expr P U → Expr P U
+    BUF a = a
+    abbrev pub NAND : Expr P U → Expr P U → Expr P U
+    NAND a b = inv (AND a b)
+    abbrev pub NOR : Expr P U → Expr P U → Expr P U
+    NOR a b = inv (OR a b)
+    abbrev pub XNOR : Expr P U → Expr P U → Expr P U
+    XNOR a b = inv (XOR a b)
+    abbrev pub ANDNOT : Expr P U → Expr P U → Expr P U
+    ANDNOT a b = AND a (inv b)
+    abbrev pub ORNOT : Expr P U → Expr P U → Expr P U
+    ORNOT a b = OR a (inv b)
+    abbrev pub NMUX : Expr P U → Expr P U → Expr P U → Expr P U
+    NMUX a b s = inv (MUX a b s)
+
+    mod _ (p : P → Bool) where
+        abbrev pub rails : Expr P U → Packed
+        rails (lit b) = (b, false)
+        rails (input i) = (p i, false)
+        rails (unknown j) = (false, true)
+        rails (inv a) = flip (rails a)
+        rails (AND a b) = land (rails a) (rails b)
+        rails (OR a b) = lor (rails a) (rails b)
+        rails (XOR a b) = lxor (rails a) (rails b)
+        rails (MUX a b s) = lmux (rails a) (rails b) (rails s)
+
+        mod _ (u : U → Bool) where
+            abbrev pub eval : Expr P U → Bool
+            eval (lit b) = b
+            eval (input i) = p i
+            eval (unknown j) = u j
+            eval (inv a) = not (eval a)
+            eval (AND a b) = eval a && eval b
+            eval (OR a b) = eval a || eval b
+            eval (XOR a b) = not (beq (eval a) (eval b))
+            eval (MUX a b s) = cond (eval s) (eval b) (eval a)
+
+            pub rail-value : (e : Expr P U) → Agrees (rails e) (eval e)
+            rail-value (lit b) = λ h. refl
+            rail-value (input i) = λ h. refl
+            rail-value (unknown j) = λ h. absurd (true≢false h)
+            rail-value (inv a) = λ h. ap not (rail-value a h)
+            rail-value (AND a b) = and-ok (rails a).0 (rails a).1 (rails b).0 (rails b).1
+                (eval a) (eval b) (rail-value a) (rail-value b)
+            rail-value (OR a b) = or-ok (rails a).0 (rails a).1 (rails b).0 (rails b).1
+                (eval a) (eval b) (rail-value a) (rail-value b)
+            rail-value (XOR a b) = xor-ok (rails a) (rails b) (eval a) (eval b)
+                (rail-value a) (rail-value b)
+            rail-value (MUX a b s) = mux-ok (rails a) (rails b) (rails s).0 (rails s).1
+                (eval a) (eval b) (eval s) (rail-value a) (rail-value b) (rail-value s)
+
+            pub rail-sound : (e : Expr P U) → admits (rails e) (eval e)
+            rail-sound e = covers (rails e).0 (rails e).1 (eval e) (rail-value e)
+
+        pub nominal : (e : Expr P U) → (rails e).0 ≡ eval (λ j. false) e
+        nominal (lit b) = refl
+        nominal (input i) = refl
+        nominal (unknown j) = refl
+        nominal (inv a) = ap not (nominal a)
+        nominal (AND a b) = λ i. nominal a i && nominal b i
+        nominal (OR a b) = λ i. nominal a i || nominal b i
+        nominal (XOR a b) = λ i. not (beq (nominal a i) (nominal b i))
+        nominal (MUX a b s) = λ i. cond (nominal s i) (nominal b i) (nominal a i)
+
+    pub independent : (e : Expr P U) → ((p : P → Bool) → (rails p e).1 ≡ false) →
+        (p : P → Bool) (u v : U → Bool) → eval p u e ≡ eval p v e
+    independent e pass p u v = rail-value p u e (pass p) ∙ sym (rail-value p v e (pass p))
+
+-- Equal inputs to XOR always cancel. A shared unknown still sets the flag.
+abbrev pub repeated : Expr Bool Bool
+repeated = XOR (unknown false) (unknown false)
+
+cancel : (x : Bool) → not (beq x x) ≡ false
+cancel true = refl
+cancel false = refl
+
+pub reconvergence : (p u : Bool → Bool) →
+    (eval p u repeated ≡ false) × ((rails p repeated).1 ≡ true)
+reconvergence p u = (cancel (u false), refl)

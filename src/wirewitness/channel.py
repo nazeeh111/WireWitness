@@ -9,10 +9,13 @@ from pathlib import Path
 from . import channel_graph, channel_lut, channel_rtl, channel_support, proof
 from .channel_table import Relation
 from .common import Budget, Limit, canonical, digest
-from .engine import Project, read_files, read_record, verify_artifacts, write_files
+from .definedness import CheckedInputs
+from .engine import Netlist, read_files, read_record, verify_artifacts, write_files
 from .expression import parse
-from .spec import load_project, nets, require
+from .rtl import Circuit
+from .spec import Spec, load_project, nets, require
 from .validation import ice40
+from .window import Window
 
 FORMAT = "wirewitness.channel/1"
 CHOICE = {"width", "encoder", "decoder", "clique", "hidden", "raw"}
@@ -46,12 +49,12 @@ class Channel:
         self.send = tuple(send)
         # The existing probe menu can be large. The sender boundary here
         # is explicit and every raw wire costs exactly one.
-        self.project = Project(
-            {**project.cfg, "candidates": []}, project.sources, design=project.design
-        )
-        w = self.project.window
-        s = w.spec
+        self.project = project
+        s = project.spec
         require(s.last == 0, "A combinational channel needs history and delay zero")
+        circuit = Circuit(project.design, Spec.parse({**project.cfg, "candidates": []}))
+        reader = CheckedInputs(circuit)
+        w = self.window = Window(reader)
         require(1 <= len(send) <= 16, "Specify 1 to 16 sender nets")
         self.events = [s.event, *also]
         require(
@@ -80,6 +83,9 @@ class Channel:
                 "Unexpected channel certificate",
             )
         budget = Budget(timeout) if record is None else None
+        # This list comes only from the binding above, never from the producer.
+        guards = reader.problems(budget)
+        self.defined = [circuit.labels.get(wire, str(wire)) for wire in reader.endpoints]
         table = Relation(w, refs, budget=budget, record=record)
         choice = (
             channel_graph.solve(table.rows, len(sender), budget)
@@ -104,7 +110,7 @@ class Channel:
                 self._record["lut4"] = None if self.hidden else channel_lut.solve(self._record, budget)
             self.luts, checks = channel_lut.check(self._record)
             bounds.extend(checks)
-        self.problems = [*table.problems, *table.channel_claims(self._record), *bounds]
+        self.problems = [*guards, *table.problems, *table.channel_claims(self._record), *bounds]
         self.edges = channel_graph.conflicts(table.rows)[1]
         self.trees = None
         self.eda = {}
@@ -149,7 +155,7 @@ class Channel:
 
     def report(self):
         r = self._record
-        w = self.project.window
+        w = self.window
         spec = w.spec
         raw = r["raw"]
         hidden = None
@@ -171,6 +177,7 @@ class Channel:
                 "reset": self.project.cfg.get("reset"),
                 "start": spec.start,
                 "assume": list(spec.assume),
+                **({"x_independent": self.defined} if self.defined else {}),
                 "control": w.domain.summary() if w.domain else None,
                 "status": "hidden" if self.hidden else "exact",
                 "sender": self.sender,
@@ -234,7 +241,7 @@ class Channel:
 
 def run(args):
     require(proof.executable(), "Encoding requires the native checker. Run ww doctor.")
-    project = Project(*load_project(args.project), seconds=args.timeout)
+    project = Netlist(*load_project(args.project), seconds=args.timeout)
     if args.replay:
         require(not args.synth, "Replay checks RTL without remapping it")
         result = Channel.replay(
@@ -273,6 +280,8 @@ def run(args):
         print(f"  events[{i}] = {e}")
     if r["assume"]:
         print("  Conditional on " + " and ".join(r["assume"]))
+    if r.get("x_independent"):
+        print("  Rattle ruled out X dependence on " + ", ".join(r["x_independent"]))
     if project.spec.candidates or project.spec.budget is not None:
         print("  Width counts wires. Project action prices and budget do not apply.")
     if r["hidden"]:

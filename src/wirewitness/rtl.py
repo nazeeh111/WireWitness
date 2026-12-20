@@ -10,7 +10,7 @@ import re
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from .common import Error, Limit, execute, tool
+from .common import Budget, Error, Limit, execute, tool
 from .logic import FALSE, TRUE, Graph
 from .spec import ID, Spec, require
 
@@ -28,6 +28,75 @@ PRIMS = {
     "$_MUX_": "ABS",
     "$_NMUX_": "ABS",
 }
+
+
+# Yosys maps $shiftx using don't-care padding. Preserve the out-of-range
+# arm until the endpoint reader can reject it or exclude it. An incomplete
+# part select is conservatively ambiguous across the whole selected vector.
+SELECT_MAP = r"""
+(* techmap_celltype = "$shiftx" *)
+module ww_select(A, B, Y);
+    parameter A_SIGNED = 0, B_SIGNED = 0, A_WIDTH = 1, B_WIDTH = 1, Y_WIDTH = 1;
+    input [A_WIDTH-1:0] A;
+    input [B_WIDTH-1:0] B;
+    output [Y_WIDTH-1:0] Y;
+    wire _TECHMAP_FAIL_ = !B_SIGNED && B_WIDTH < 31 &&
+        A_WIDTH >= Y_WIDTH && ((1 << B_WIDTH) - 1 <= A_WIDTH - Y_WIDTH);
+    wire negative = B_SIGNED && B[B_WIDTH-1];
+    wire valid = A_WIDTH >= Y_WIDTH && !negative && B <= A_WIDTH - Y_WIDTH;
+    assign Y = valid ? (A >> B) : {Y_WIDTH{1'bx}};
+endmodule
+"""
+
+
+def _needs_select_guard(early):
+    """Inspect process-lowered cell widths before Yosys trims address bits."""
+    needs_guard = False
+    for module in early["modules"].values():
+        for cell in module["cells"].values():
+            kind = cell["type"]
+            where = cell["attributes"].get("src", "unknown location")
+            if kind in ("$div", "$mod", "$divfloor", "$modfloor"):
+                require(
+                    "1" in cell["connections"]["B"],
+                    f"Possibly zero divisor for {kind} at {where}. Use a nonzero constant.",
+                )
+            elif kind == "$shiftx":
+                params = cell["parameters"]
+                size = int(params["A_WIDTH"], 2) - int(params["Y_WIDTH"], 2) + 1
+                bits = int(params["B_WIDTH"], 2)
+                if int(params["B_SIGNED"], 2) or size < 1 or bits >= size.bit_length():
+                    needs_guard = True
+            elif kind in ("$anyseq", "$anyconst", "$allseq", "$allconst", "$pow"):
+                raise Error(f"Unsupported cell {kind} at {where}")
+    return needs_guard
+
+
+def _restore_unknowns(design):
+    """Convert temporary symbolic drivers back to literal X before importing JSON."""
+    for module in design["modules"].values():
+        unknown = set()
+        cells = module["cells"]
+        for name, cell in list(cells.items()):
+            if cell["type"] != "$anyseq":
+                continue
+            bits = cell["connections"]["Y"]
+            require(
+                bits and all(type(b) is int and b not in unknown for b in bits),
+                "Unexpected symbolic X driver",
+            )
+            unknown.update(bits)
+            del cells[name]
+        if not unknown:
+            continue
+        for net in (*module["ports"].values(), *module["netnames"].values()):
+            net["bits"] = ["x" if b in unknown else b for b in net["bits"]]
+        for cell in cells.values():
+            for key, bits in cell["connections"].items():
+                if unknown.isdisjoint(bits):
+                    continue
+                require(cell["port_directions"][key] == "input", "Multiple drivers for X")
+                cell["connections"][key] = ["x" if b in unknown else b for b in bits]
 
 
 def lower(spec: Spec, sources: dict[str, str], timeout=60) -> dict:
@@ -48,9 +117,28 @@ def lower(spec: Spec, sources: dict[str, str], timeout=60) -> dict:
             files.append(f"input{i}.sv")
             (wd / files[-1]).write_text(code, encoding="utf-8")
         params = " ".join(f"-chparam {k} {v}" for k, v in sorted(spec.parameters.items()))
-        script = f"""read_verilog -sv -defer {" ".join(files)}
+        # Insert symbolic X drivers before proc's usual final opt_expr.
+        # Even -keepdc may otherwise fold an unknown mux select to one arm.
+        # Memory ports can have unused clocks and constant init enables.
+        # Inspect the elaborated cell parameters before any techmapping.
+        # Use identical source bytes and parameters for both invocations.
+        prelude = f"""read_verilog -sv -defer -noopt {" ".join(files)}
 hierarchy -check -top {spec.top} {params}
-proc
+proc -noopt
+"""
+        budget = Budget(timeout)
+        (wd / "inspect.ys").write_text(prelude + "write_json early.json\n")
+        yosys = [tool("yosys"), "-Q", "-s"]
+        result = execute([*yosys, "inspect.ys"], cwd=wd, timeout=budget.remaining())
+        guard = ""
+        if _needs_select_guard(json.loads((wd / "early.json").read_bytes())):
+            (wd / "select.v").write_text(SELECT_MAP)
+            guard = "techmap -map select.v t:$shiftx\n"
+        script = (
+            prelude
+            + guard
+            + """setundef -anyseq c:* w:* %u t:$mem* %d
+opt_expr -keepdc
 flatten
 setattr -set keep 1 w:*
 opt -keepdc -noff
@@ -64,8 +152,9 @@ opt_clean
 check -assert
 write_json design.json
 """
+        )
         (wd / "lower.ys").write_text(script)
-        result = execute([tool("yosys"), "-Q", "-s", "lower.ys"], cwd=wd, timeout=timeout)
+        result += execute([*yosys, "lower.ys"], cwd=wd, timeout=budget.remaining())
         for line in result.splitlines():
             if "Warning:" in line and any(
                 key in line.lower()
@@ -100,6 +189,7 @@ write_json design.json
                 raise Error(
                     f"Escaped public identifier among {names}. Use simple unescaped names."
                 ) from exc
+        _restore_unknowns(design)
         return portable_design(design)
 
 

@@ -71,6 +71,9 @@ jobs:
       - run: make adaptive-proof
       - run: make tracking-proof
       - run: make channel-proof
+      - run: make cell-proof
+      - name: Compare sender support with all partitions on two finite alphabets
+        run: python3 -B tests/check_support.py
       - name: Replay the ten joint detector and price certificates
         run: |
           build/wirewitness-kernel < benchmarks/model_proofs/forced.ww > build/full-replay.txt

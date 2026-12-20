@@ -16,6 +16,7 @@ from pathlib import Path
 from check_adaptive import source
 from check_antt import JOBS, sha
 from check_axis import CLAIMS as AXIS_CLAIMS
+from check_cells import source as cell_source
 from check_channel import source as channel_source
 from check_track import source as continuous_source
 from deps import REVISION, ROOT
@@ -101,7 +102,18 @@ def check(compared=None):
         and adaptive["source"] == hash_bytes(source(read(model)).encode()),
         "Outdated read policy",
     )
-    receipts = {"quoted": quoted, "adaptive": adaptive}
+    cells = read(EVIDENCE / "cells/antt.json")
+    log = (EVIDENCE / "cells/rows.txt").read_bytes()
+    text, claims = cell_source(log.decode())
+    ensure(
+        cells["observations"] == hash_bytes(log)
+        and cells["upstream"] == REVISION
+        and cells["source"] == hash_bytes(text.encode())
+        and set(cells["statements"]) == set(claims)
+        and cells["extensions"] == [],
+        "Changed Boolean or unknown-value gate tables",
+    )
+    receipts = {"quoted": quoted, "adaptive": adaptive, "cells": cells}
     for example, key in (("stream_fifo", "tracking"), ("pipeline", "pipeline")):
         stream = read(EVIDENCE / example / "antt.json")
         table = EVIDENCE / example / "bundle/track.json"

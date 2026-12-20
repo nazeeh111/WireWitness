@@ -1,0 +1,24 @@
+{
+  "(0, 1, 2, 5, 10)": {
+    "cuts": 93,
+    "feasible_masks": 4097,
+    "graphs": 1024,
+    "proper_submask": 0,
+    "two_or_more_groups_vary": 15,
+    "width_0": 1,
+    "width_1": 375,
+    "width_2": 647,
+    "width_3": 1
+  },
+  "(0, 2, 3, 4, 6, 7)": {
+    "cuts": 1933,
+    "feasible_masks": 51843,
+    "graphs": 32768,
+    "proper_submask": 0,
+    "two_or_more_groups_vary": 820,
+    "width_0": 1,
+    "width_1": 5176,
+    "width_2": 27419,
+    "width_3": 172
+  }
+}
