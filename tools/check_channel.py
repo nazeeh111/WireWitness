@@ -10,7 +10,7 @@ import tempfile
 from pathlib import Path
 
 from channel_terms import Quotation
-from check_quote import recheck
+from check_quote import evidence_json, recheck
 from deps import ROOT, check_source
 
 THEORY = Path(__file__).resolve().parents[1] / "theory/channel/Lib.antt"
@@ -20,7 +20,7 @@ def source(data):
     if len(data) > 4 * 1024 * 1024:
         raise ValueError("Choose a smaller channel table for direct quotation")
     try:
-        terms = Quotation(json.loads(data))
+        terms = Quotation(evidence_json(data))
     except (IndexError, TypeError, KeyError, RecursionError) as exc:
         raise ValueError("Malformed channel certificate") from exc
     return THEORY.read_text() + "\n" + "\n".join(terms.source) + "\n", terms.claims

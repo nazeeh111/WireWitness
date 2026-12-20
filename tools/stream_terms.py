@@ -74,6 +74,7 @@ class Quotation:
         indexes = plan["selected"] if plan["selected"] is not None else range(len(menu["groups"]))
         for j in indexes:
             mask |= index(menu["groups"][index(j, len(menu["groups"]))], 1 << width)
+        self.alphabet = 1 << mask.bit_count()
         self.signals = []
         self.free = []
         for flag, words in [(mask, self.signals), (free, self.free)]:
@@ -158,7 +159,7 @@ class Quotation:
         for name, ty in [("report", "Bool"), ("advance-code", "Code")]:
             self.add(f"\nabbrev pub {name} : Code → Reading → {ty}")
             for m, row in enumerate(table):
-                rules = {x: (y, z) for x, y, z in row}
+                rules = {index(x, self.alphabet): (y, z) for x, y, z in row}
                 expect(len(row) == len(rules) and set(rules) <= set(self.letters))
                 for word in self.letters:
                     y, z = rules.get(word, (0, 0))

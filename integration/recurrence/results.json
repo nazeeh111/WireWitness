@@ -1,0 +1,652 @@
+{
+  "cases": {
+    "fifo16": {
+      "assume": [],
+      "binding": {
+        "netlist": "14bb60aa9796eed08b3463b547f923e8285a135def9b537f247883cbfb2bca0d",
+        "project": "6632b5e1357c5eb77dd7cdf7974a5b2adba841d515d93827254a77bb57d894e5",
+        "sources": {
+          "sfifo.v": "76a653781f1ecca1c1da92c4e5105ecd5d0f832b13cbfd31300ec88d9947e0c1"
+        }
+      },
+      "cost": 1,
+      "event": "i_wr && o_full",
+      "machine_sha256": "afd4106ce051736281d5975619ba10fb6985287be52936079664704c928ff830",
+      "miter": {
+        "free": 9,
+        "gates": 654,
+        "inputs": [
+          "false",
+          "true",
+          "clear",
+          "sticky",
+          "probe[0]",
+          "probe[1]",
+          "rank[0]",
+          "rank[1]",
+          "rank[2]",
+          "rank[3]",
+          "rank[4]"
+        ],
+        "label": "Arithmetic recurrence agrees with every state and probe code",
+        "leaves": 284,
+        "sha256": "686deb758c6b6442cd355f32aeb9fcccd25c295e33581aad0767449dc96ef031"
+      },
+      "parameters": {
+        "BW": 8,
+        "LGFLEN": 4,
+        "OPT_WRITE_ON_FULL": 0
+      },
+      "pins": [
+        "i_rd",
+        "i_wr"
+      ],
+      "recurrence": {
+        "carry": 3,
+        "closed_sha256": "caf706ef943342f94acd50abcf48c7e9c08d831546597b24fac341a167484d46",
+        "ff": 6,
+        "lut4": 13,
+        "mapped_sha256": "f252def5a7b2a55681381393fec848b26bea804d250a001f3d2974ee96fddbb4",
+        "mapped_simulation": true,
+        "mapped_step_checks": 2,
+        "native_questions": 140,
+        "native_replayed": true,
+        "ram": 0,
+        "rtl_sha256": "039a16b54dee93394080ec3813c9a65390a22af59c184adcc1a5792b5a6d2170",
+        "source_step_checks": 2,
+        "wall_ms": {
+          "compile": 115.183,
+          "native": 18.363,
+          "replay": 96.498,
+          "save": 26.177,
+          "source_eda": 204.503
+        }
+      },
+      "rules": 68,
+      "states": 17,
+      "table": {
+        "carry": 0,
+        "closed_sha256": "75540485c99102cd356a8053a8d7dfd2ed3b0d342c28bfa9b1861ea7a1f66000",
+        "ff": 6,
+        "lut4": 24,
+        "mapped_sha256": "c036cd520dd9663ab8b014dd4b5bf8a34814c23e99b70742e46bfb2bad394541",
+        "mapped_simulation": true,
+        "mapped_step_checks": 2,
+        "native_questions": 139,
+        "native_replayed": true,
+        "ram": 0,
+        "rtl_sha256": "66ea5629adbb7093face802b18b9782b73471a007779a1dc46de34586b17a8f1",
+        "source_step_checks": 2,
+        "wall_ms": {
+          "compile": 114.357,
+          "native": 15.793,
+          "replay": 95.773,
+          "save": 26.667,
+          "source_eda": 219.461
+        }
+      },
+      "update": {
+        "bands": [
+          [
+            16,
+            16,
+            12
+          ]
+        ],
+        "down": 10,
+        "up": 12,
+        "wipe": 0,
+        "wrap": false
+      }
+    },
+    "fifo4": {
+      "assume": [],
+      "binding": {
+        "netlist": "1ea55be623d67655d306d2d6831aaf82a96cdaed51b8c64d9e03129756d82ee1",
+        "project": "d99ede0138a45fd95de73ebbdecf2752774ba27e7813819fe6b33d822301aced",
+        "sources": {
+          "sfifo.v": "76a653781f1ecca1c1da92c4e5105ecd5d0f832b13cbfd31300ec88d9947e0c1"
+        }
+      },
+      "cost": 1,
+      "event": "i_wr && o_full",
+      "machine_sha256": "d860b2ad06178d898eae5c0b363f237fe69fd51c6124d75390d40c1067eda0dc",
+      "miter": {
+        "free": 7,
+        "gates": 240,
+        "inputs": [
+          "false",
+          "true",
+          "clear",
+          "sticky",
+          "probe[0]",
+          "probe[1]",
+          "rank[0]",
+          "rank[1]",
+          "rank[2]"
+        ],
+        "label": "Arithmetic recurrence agrees with every state and probe code",
+        "leaves": 84,
+        "sha256": "7a2ae3ebb396b5f08b1c7fb0a2c783e8642834ffc68161d33527d40f4bcff756"
+      },
+      "parameters": {
+        "BW": 8,
+        "LGFLEN": 2,
+        "OPT_WRITE_ON_FULL": 0
+      },
+      "pins": [
+        "i_rd",
+        "i_wr"
+      ],
+      "recurrence": {
+        "carry": 1,
+        "closed_sha256": "e557781caa23440e735ac8c06ac1e30d6af88c6a2cb9840ea2cd89147fd57160",
+        "ff": 4,
+        "lut4": 9,
+        "mapped_sha256": "891649df345ff859ab4c3cd000ffaf28d176d153543e6d34a2f3391630f0ec1d",
+        "mapped_simulation": true,
+        "mapped_step_checks": 2,
+        "native_questions": 44,
+        "native_replayed": true,
+        "ram": 0,
+        "rtl_sha256": "8949f30d44e9937d19ed4c5449a820a04eec0375891240e66e5ceb502ba4834d",
+        "source_step_checks": 2,
+        "wall_ms": {
+          "compile": 48.976,
+          "native": 3.959,
+          "replay": 31.168,
+          "save": 6.356,
+          "source_eda": 113.142
+        }
+      },
+      "rules": 20,
+      "states": 5,
+      "table": {
+        "carry": 0,
+        "closed_sha256": "fea034d1e35bb6725d9886da809cba897f46351f4eb918c8af8694de766a70e3",
+        "ff": 4,
+        "lut4": 12,
+        "mapped_sha256": "9abd3ad454502d4765f33fde3cfafd3d9f3f1de52c3e255a339567a0ab509223",
+        "mapped_simulation": true,
+        "mapped_step_checks": 2,
+        "native_questions": 43,
+        "native_replayed": true,
+        "ram": 0,
+        "rtl_sha256": "35ecbc0f46eff3a5303b8b8f3b1b6f78c9687b775031a1f78fefa59ab5a00112",
+        "source_step_checks": 2,
+        "wall_ms": {
+          "compile": 51.78,
+          "native": 3.602,
+          "replay": 29.978,
+          "save": 6.069,
+          "source_eda": 113.445
+        }
+      },
+      "update": {
+        "bands": [
+          [
+            4,
+            4,
+            12
+          ]
+        ],
+        "down": 10,
+        "up": 12,
+        "wipe": 0,
+        "wrap": false
+      }
+    },
+    "fifo8": {
+      "assume": [],
+      "binding": {
+        "netlist": "380942eb984e61d4f75db01912fff4dfa740c703960aaea86f78b83f7bae775d",
+        "project": "3bdbcbd7d00dae76e72286282f437f436caa387260b471b6ed51f9949337f54e",
+        "sources": {
+          "sfifo.v": "76a653781f1ecca1c1da92c4e5105ecd5d0f832b13cbfd31300ec88d9947e0c1"
+        }
+      },
+      "cost": 1,
+      "event": "i_wr && o_full",
+      "fifo": {
+        "designs": {
+          "bare": {
+            "carry": 6,
+            "ff": 75,
+            "lut4": 76,
+            "mapped_sha256": "5b5be774229a2cad493c1229979928677039ddf8a0428c08599ba6dde88b5ed2",
+            "ram": 0,
+            "routes": [
+              {
+                "logic_cells": 148,
+                "mhz": 198.807,
+                "seed": 1
+              },
+              {
+                "logic_cells": 148,
+                "mhz": 207.771,
+                "seed": 2
+              },
+              {
+                "logic_cells": 148,
+                "mhz": 195.008,
+                "seed": 3
+              }
+            ],
+            "rtl_sha256": "0e457789ff0074ad7e45f614dea89bfd7549c61f8c535f72a01fd5987d400067"
+          },
+          "hand": {
+            "carry": 8,
+            "ff": 80,
+            "lut4": 86,
+            "mapped_pdr": "proved",
+            "mapped_sha256": "f01dfc5e4a11076b7f66255df41268734e1a68bc2f6ebab363ca80e432979a9c",
+            "ram": 0,
+            "routes": [
+              {
+                "logic_cells": 161,
+                "mhz": 192.901,
+                "seed": 1
+              },
+              {
+                "logic_cells": 161,
+                "mhz": 158.806,
+                "seed": 2
+              },
+              {
+                "logic_cells": 161,
+                "mhz": 167.364,
+                "seed": 3
+              }
+            ],
+            "rtl_sha256": "9b9298afbcddcf82f172499eec6070cc0e1ed07349d1339364478784df4b3adf"
+          },
+          "recurrence": {
+            "carry": 8,
+            "ff": 80,
+            "lut4": 86,
+            "mapped_pdr": "proved",
+            "mapped_sha256": "dd7d6ee7f28e9106ac3dcad9432056ee962395d89742420a701e856b1bfd8a2d",
+            "ram": 0,
+            "routes": [
+              {
+                "logic_cells": 160,
+                "mhz": 195.81,
+                "seed": 1
+              },
+              {
+                "logic_cells": 160,
+                "mhz": 189.825,
+                "seed": 2
+              },
+              {
+                "logic_cells": 160,
+                "mhz": 173.671,
+                "seed": 3
+              }
+            ],
+            "rtl_sha256": "245aa15c67f1af5a8edc4e58596180487293b5184d487821ae4515fc37446ddb"
+          },
+          "table": {
+            "carry": 6,
+            "ff": 80,
+            "lut4": 93,
+            "mapped_pdr": "proved",
+            "mapped_sha256": "57af7ef01c823e6cc4d554cabdcffc5bfb2dd7ede32225187fda6aed40bfc574",
+            "ram": 0,
+            "routes": [
+              {
+                "logic_cells": 167,
+                "mhz": 170.358,
+                "seed": 1
+              },
+              {
+                "logic_cells": 167,
+                "mhz": 168.549,
+                "seed": 2
+              },
+              {
+                "logic_cells": 167,
+                "mhz": 183.251,
+                "seed": 3
+              }
+            ],
+            "rtl_sha256": "94e6392ab80aaa395059dd4ec35e19b5658f0114ea018d3be4e077ddbf85a148"
+          }
+        },
+        "hold_on_both": {
+          "cycle": 9,
+          "detected": "Alarm disagreement",
+          "mapped_counterexample_frame": 10
+        },
+        "route_target": {
+          "part": "iCE40-HX8K-CT256",
+          "pin_constraints": false,
+          "target_mhz": 48,
+          "timing_allow_fail": true
+        },
+        "simulation": {
+          "active_cases": 18432,
+          "alarms": 10545,
+          "both_empty": 671,
+          "both_full": 631,
+          "cycles": 286547,
+          "reset_cases": 72,
+          "resets": 18602,
+          "underflows": 1367
+        }
+      },
+      "machine_sha256": "02de4b6e7328b7abe7a766cb48fc39139f02894bd25a55746ea40d8a30f23a1f",
+      "miter": {
+        "free": 8,
+        "gates": 380,
+        "inputs": [
+          "false",
+          "true",
+          "clear",
+          "sticky",
+          "probe[0]",
+          "probe[1]",
+          "rank[0]",
+          "rank[1]",
+          "rank[2]",
+          "rank[3]"
+        ],
+        "label": "Arithmetic recurrence agrees with every state and probe code",
+        "leaves": 152,
+        "sha256": "8260de93610ca2fe18e55d12360478f43429a76423a22ae8ec9d64fac2f1fca0"
+      },
+      "parameters": {
+        "BW": 8,
+        "LGFLEN": 3,
+        "OPT_WRITE_ON_FULL": 0
+      },
+      "pins": [
+        "i_rd",
+        "i_wr"
+      ],
+      "recurrence": {
+        "carry": 2,
+        "closed_sha256": "3e7d6dbebcd5ec5fdeb80b8ca57dfb0d082a7986ec18d6b9dfd1db68fddb8977",
+        "ff": 5,
+        "lut4": 10,
+        "mapped_sha256": "3ecbbb97109623b17e9e08df3325edf90ad533dc199fa8e3867ea1d6f4cfcd7a",
+        "mapped_simulation": true,
+        "mapped_step_checks": 2,
+        "native_questions": 76,
+        "native_replayed": true,
+        "ram": 0,
+        "rtl_sha256": "a6e58581c09700fd9230c96a1021f3c9d549d46d006957d1c88335f49e4b1143",
+        "source_step_checks": 2,
+        "wall_ms": {
+          "compile": 72.547,
+          "native": 8.494,
+          "replay": 51.281,
+          "save": 12.328,
+          "source_eda": 143.236
+        }
+      },
+      "rules": 36,
+      "states": 9,
+      "table": {
+        "carry": 0,
+        "closed_sha256": "e7859853467933e1f9e70f0158e5558972382d4824170d38510da9ba8a418614",
+        "ff": 5,
+        "lut4": 17,
+        "mapped_sha256": "aa7dadca7667ec3f21b5a7dad28907c11d79139bf6ada4c2dbe7029caa7261f1",
+        "mapped_simulation": true,
+        "mapped_step_checks": 2,
+        "native_questions": 75,
+        "native_replayed": true,
+        "ram": 0,
+        "rtl_sha256": "d24f67694d766b3c5b78fec240f24bc33c29461da7718a105165a0b3f8183edb",
+        "source_step_checks": 2,
+        "wall_ms": {
+          "compile": 75.307,
+          "native": 7.4,
+          "replay": 50.29,
+          "save": 16.592,
+          "source_eda": 148.414
+        }
+      },
+      "update": {
+        "bands": [
+          [
+            8,
+            8,
+            12
+          ]
+        ],
+        "down": 10,
+        "up": 12,
+        "wipe": 0,
+        "wrap": false
+      }
+    },
+    "ibex": {
+      "assume": [
+        "!we"
+      ],
+      "binding": {
+        "netlist": "b840ff15c839c028f8f3778cdfedb3e1504a4eebaf4f1635b4cf50a32cab7054",
+        "project": "2e90c75c767024615b3382f0234240eed5c1577ac845389bd0c1c5a470390b09",
+        "sources": {
+          "ibex_counter.sv": "0e953e2e05b5070833029d0f6fed6d3a48fbd3c02dc05785962fb0d451425d8e"
+        }
+      },
+      "cost": 0,
+      "event": "counter_inc_i && !we && all(counter_q)",
+      "machine_sha256": "067fa5380e8e949ab952f391b19610bb9b93d325d25d2dfc2f17356ec46e3e6c",
+      "miter": {
+        "free": 7,
+        "gates": 290,
+        "inputs": [
+          "false",
+          "true",
+          "clear",
+          "sticky",
+          "probe[0]",
+          "rank[0]",
+          "rank[1]",
+          "rank[2]",
+          "rank[3]"
+        ],
+        "label": "Arithmetic recurrence agrees with every state and probe code",
+        "leaves": 76,
+        "sha256": "720cee4ee5176e3f6e4f699892c318f6965ee5fceb958f69563ebc9148e2f367"
+      },
+      "parameters": {
+        "CounterWidth": 4
+      },
+      "pins": [
+        "counter_inc_i"
+      ],
+      "recurrence": {
+        "carry": 4,
+        "closed_sha256": "5e892df69ef5828c51325163aa3a364c79b607b0fd7cefe2ef58a89300e9c6bf",
+        "ff": 5,
+        "lut4": 7,
+        "mapped_sha256": "1a3780f22bd5981fe192c6a9bfa44be768afaf81e0381dd6dce1e0c73798c887",
+        "mapped_simulation": true,
+        "mapped_step_checks": 2,
+        "native_questions": 99,
+        "native_replayed": true,
+        "ram": 0,
+        "rtl_sha256": "5a87caa02139b95c38718f7e34e5810a67a96c2a1f3469d79cd5758548867eb2",
+        "source_step_checks": 2,
+        "wall_ms": {
+          "compile": 61.398,
+          "native": 8.72,
+          "replay": 47.042,
+          "save": 13.24,
+          "source_eda": 102.885
+        }
+      },
+      "rules": 32,
+      "simulation": [
+        "IBEX ACTIVE PASS cycles=33953 resets=676 wraps=807",
+        "IBEX EXCLUDED LOAD current=15 inc=1 gold=1 alarm=0"
+      ],
+      "states": 16,
+      "table": {
+        "carry": 0,
+        "closed_sha256": "f8fd5907232b6e200fe5235c448f7644e3b521dcb34b726a1dc813e2cd236ee2",
+        "ff": 5,
+        "lut4": 8,
+        "mapped_sha256": "9f597eefd4588cbcd3a534af064408f14512b674fd8eaf2bd9c3b037ce45a73b",
+        "mapped_simulation": true,
+        "mapped_step_checks": 2,
+        "native_questions": 98,
+        "native_replayed": true,
+        "ram": 0,
+        "rtl_sha256": "837dabf32cc3252de22ca98300e84e78e078c9cf61224c6190e16b163e71082f",
+        "source_step_checks": 2,
+        "wall_ms": {
+          "compile": 62.201,
+          "native": 8.134,
+          "replay": 46.48,
+          "save": 12.746,
+          "source_eda": 110.161
+        }
+      },
+      "update": {
+        "bands": [
+          [
+            15,
+            15,
+            2
+          ]
+        ],
+        "down": 0,
+        "up": 2,
+        "wipe": 0,
+        "wrap": true
+      }
+    },
+    "phase": {
+      "assume": [],
+      "binding": {
+        "netlist": "77ee204d0dee6e96e882e90cb34fa2ec2a28f4798945565b9b9305f6a827b3bb",
+        "project": "26893d2c141e60a7decce33ee0bd2617f400e9ff6e9f727929cb2de9d1643533",
+        "sources": {
+          "phase.sv": "f0fac708601ca1bc21a9c01e5d63bcf0f1ee8034f43525947f6b9a2ef12ca7dc"
+        }
+      },
+      "cost": 0,
+      "event": "late_request",
+      "machine_sha256": "fbf9a3a34786d9fe6bc9db3185e65bbeff1bbcd4a0523f9c0b7e5fd0e1a8c359",
+      "miter": {
+        "free": 6,
+        "gates": 163,
+        "inputs": [
+          "false",
+          "true",
+          "clear",
+          "sticky",
+          "probe[0]",
+          "probe[1]",
+          "rank[0]",
+          "rank[1]"
+        ],
+        "label": "Arithmetic recurrence agrees with every state and probe code",
+        "leaves": 48,
+        "sha256": "ea466e8e84ca9fee97bcab9f87ad2671f60ff89a5a44f6493390b06694232429"
+      },
+      "parameters": {},
+      "pins": [
+        "advance",
+        "request"
+      ],
+      "recurrence": {
+        "carry": 0,
+        "closed_sha256": "39a507f1f8629f8b722b830962806f9fe6d37944dc85e0705a07af0b7d5d0062",
+        "ff": 3,
+        "lut4": 6,
+        "mapped_sha256": "c09293804d734678e3e4c829dbde98364eff5a68c7cbd6034639a7bc338e03e7",
+        "mapped_simulation": true,
+        "mapped_step_checks": 2,
+        "native_questions": 35,
+        "native_replayed": true,
+        "ram": 0,
+        "rtl_sha256": "e071b9c1347755270dd11db6f4812216be897f0985b6b325d2f2ca7ec117955a",
+        "source_step_checks": 2,
+        "wall_ms": {
+          "compile": 42.934,
+          "native": 2.052,
+          "replay": 16.245,
+          "save": 3.307,
+          "source_eda": 77.218
+        }
+      },
+      "rules": 16,
+      "states": 4,
+      "table": {
+        "carry": 0,
+        "closed_sha256": "0632dcf974a26d8f0c26f3f72ebd637ffde037c4029acbcf3f393882e0c3866b",
+        "ff": 3,
+        "lut4": 5,
+        "mapped_sha256": "8a19cdca5bcf06c9cce9b9626e5d32620b3d134a0be0a7361cbc8c2b51f26076",
+        "mapped_simulation": true,
+        "mapped_step_checks": 2,
+        "native_questions": 34,
+        "native_replayed": true,
+        "ram": 0,
+        "rtl_sha256": "81ffcb45c3a40c70bd0d23899ccc79d739c16eb08f1b8885da3bb15e3a9a2999",
+        "source_step_checks": 2,
+        "wall_ms": {
+          "compile": 43.726,
+          "native": 1.848,
+          "replay": 15.775,
+          "save": 3.283,
+          "source_eda": 77.828
+        }
+      },
+      "update": {
+        "bands": [
+          [
+            3,
+            3,
+            12
+          ]
+        ],
+        "down": 0,
+        "up": 10,
+        "wipe": 0,
+        "wrap": true
+      }
+    }
+  },
+  "format": "wirewitness.recurrence/1",
+  "inputs": {
+    "benchmarks/cases/ibex_counter.json": "0de6f6f65dc885af67810ad11595ef863dc81d62fb12223419e5fb9479de308a",
+    "benchmarks/sources.json": "778611f77b88fcca379b066b890dd0d7d7bce8b5a65ae42f439a714b4e387578",
+    "integration/recurrence/compare.py": "726b60d9b475b86eaee0a71661d18bfb3e24213cfd3cfb17d5edc8ee7af4c8d9",
+    "integration/recurrence/ibex_live.sv": "613c5e6f1f65ec223469656b26a7c14fab372de78ea9e1da383059667887f7a7",
+    "integration/stream_fifo/baseline.sv": "1d413dec550467b71204b124ca80350d211a603c59abf3a6f39a132b067f2f55",
+    "integration/stream_fifo/fifo_tb.sv": "9c34c42578bbd4efa298ee03efc88c9e145316f8bd430c8444de4f9740260297",
+    "integration/stream_fifo/miter.sv": "e734cd77d92ee858b8d64b2b6e422d2a52bf5248e6bdfc2a8ed6d00560d3fd8c",
+    "integration/stream_fifo/project.json": "2d641fbd29aeeb79f788711c1299f5e14f55c79e3d7889218d1621a99b8994c2",
+    "integration/stream_fifo/run.py": "70199330e612dc97ec032ebfa220506ec8db50ea0fc34d979fb4de6bcd02f9f0",
+    "integration/stream_fifo/sfifo.v": "76a653781f1ecca1c1da92c4e5105ecd5d0f832b13cbfd31300ec88d9947e0c1",
+    "src/wirewitness/examples/phase.json": "2fc9faf03436776bc083d0f6d4c90dd4038229e38e7f5f3d3bb847922890c1cf",
+    "src/wirewitness/examples/phase.sv": "f0fac708601ca1bc21a9c01e5d63bcf0f1ee8034f43525947f6b9a2ef12ca7dc"
+  },
+  "tools": {
+    "abc": "UC Berkeley, ABC 1.01 (compiled Oct 24 2026 05:00:00)",
+    "benchmark_modules_sha256": "b21f0f74e68a732385ffc941b4afb7a9cae67129eb55e8e199ff8d6f61529c45",
+    "host_modules_sha256": "33d523f8a0aca309021420edf4918a885466be916f79b72f33e746ee7315ea39",
+    "iverilog": "Icarus Verilog version 14.0 (devel) (s20260301-670-g2b8d42dc0-dirty)",
+    "kernel": "5b89a272dbdd6fbf69e0e629b48b8e636358e676b5a2f6dacc9204757296f888",
+    "nextpnr": "\"nextpnr-ice40\" -- Next Generation Place and Route (Version nextpnr-0.11.1-79-g22c5adf4)",
+    "platform": [
+      "Linux",
+      "7.0.0-1018-aws",
+      "x86_64"
+    ],
+    "python": "3.13.18",
+    "runner": false,
+    "vvp": "Icarus Verilog runtime version 14.0 (devel) (s20260301-670-g2b8d42dc0-dirty)",
+    "wirewitness": "0.1.1",
+    "yosys": "Yosys 0.70+219 (git sha1 5053d0e26, Release, Clang /usr/bin/clang++ 21.1.8)",
+    "z3": "Z3 version 4.15.5 - 64 bit"
+  }
+}

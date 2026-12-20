@@ -1,0 +1,45 @@
+-- Deliberately false. These all have to fail by type mismatch.
+unknown-complement : either-rail any (swap-rail any) ≡ pin true
+unknown-complement = refl
+
+empty-complement :
+    both-rails (false, false) (swap-rail (false, false)) ≡ pin false
+empty-complement = refl
+
+wrong-side : both-rails any (either-rail (pin false) (pin true)) ≡
+    either-rail (both-rails any (pin false)) (pin true)
+wrong-side = refl
+
+lost-row : unfolded-value (pin true) (pin true) (pin false) (pin false) (pin true) ≡
+    grouped-value (pin true) (pin true) (pin false) (pin false) (pin false)
+lost-row = refl
+
+lost-active : unfolded-value (pin false) (pin true) (pin false) (pin true) (pin true) ≡
+    grouped-value (pin true) (pin true) (pin false) (pin true) (pin true)
+lost-active = refl
+
+empty-output : accepts grouped-net grouped-root (two-query true) ≡ true
+empty-output = refl
+
+unchecked-activity : accepts small-net small-root (post-cube any (pin false) any true) ≡ true
+unchecked-activity = refl
+
+wrong-order : mismatch small-net small-root (raw true true true true) ≡ false
+wrong-order = refl
+
+bad-compact-root : accepts small-net (λ kind. 15) (post-cube any (pin false) (pin true) true) ≡ true
+bad-compact-root = refl
+
+bad-group-root : accepts grouped-net (λ kind. 27) (two-query false) ≡ true
+bad-group-root = refl
+
+free-measurement :
+    accepts grouped-net grouped-root
+        (([ false, false, false ], [ true ], [ false ]),
+         [ [ any, any ], [ any, any ], [ pin true ] ], done) ≡ true
+free-measurement = refl
+
+collapsed-source :
+    read-factor (λ i. any) (λ i. any) (two (pin true) (pin false)) (from-state 0) ≡
+    read-factor (λ i. any) (λ i. any) (two (pin true) (pin false)) (from-state 2)
+collapsed-source = refl

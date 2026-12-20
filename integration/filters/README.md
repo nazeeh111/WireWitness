@@ -101,6 +101,8 @@ python3 -B tools/check_scan_quote.py build/filter-study/vector/accepted --out bu
 python3 -B tools/check_scan_quote.py build/filter-study/counter/extra_io --out build/filter-missing.json
 ```
 
+For a separate proof that reads the emitted [SystemVerilog cases](../../docs/evidence/restart/monitor.sv), use `make restart-proof`. The [two-kernel replay](https://github.com/nazeeh111/WireWitness/actions/runs/50679745668) includes a sticky alarm invariant and both actual and missed between-edge reset behavior. The [vector](../../docs/evidence/restart/vector.track.json) and [counter](../../docs/evidence/restart/counter.track.json) tables in that replay bind the same monitor. In the proof's short counterexample the first group has just one high. That differs from the three groups of four highs in the Icarus control above.
+
 These simulation checks apply to the stated configuration. The native proof checks projected transitions, memory and the requested local scan obligations. Source translation, consumption of the trace and interpretation of the event remain [separate](../../docs/verification.md). No board measurements or behavior of a synchronizer are covered.
 
 The [vector RTL](prim_filter.sv), [counter RTL](prim_filter_ctr.sv), [Apache 2.0 license](LICENSE) and [upstream notice](NOTICE) retain their original bytes. Source hashes appear in the protocol.

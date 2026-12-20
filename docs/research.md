@@ -42,6 +42,12 @@ Only legal runs constrain the Mealy machine. [MeMin](https://embedded.cs.uni-saa
 
 The practical contribution is the evidence connecting these questions on the same projected RTL model. Rattle checks move witnesses, coverage and the local induction obligations. For small tables the AnTT quotation can prove that the quoted monitor table is exact on all legal finite prefixes of the quoted plant. It can also exclude every fixed suffix using a cycle and conflicting exit, and embed the displayed clique into the memory of every exact Mealy observer. The quoted table, RTL translation and hardware export have [different trust boundaries](verification.md).
 
+### Implementing a small observer
+
+Counter implementations of state machines have a long history. [Amann and Baitinger](https://research.ibm.com/publications/optimal-state-chains-and-state-codes-in-finite-state-machines) order states to exploit counter structures. [CHAINS](https://pure.tue.nl/ws/portalfiles/portal/46970599/780019-1.pdf) uses chains for multilevel implementations. WireWitness [recovers a restricted unit-step update](tracking.md#recover-arithmetic-from-the-observer) from the inferred observer, reindexes its relation and tests the arithmetic against the table for every physical binary code. This is a separate problem from minimizing probes or reducing memory states.
+
+Sharing products in a network also has well-established precedents, including [Mishchenko, Chatterjee and Brayton's AIG rewriting](https://people.eecs.berkeley.edu/~alanmi/publications/2006/dac06_rwr.pdf). In the [capture experiment](../benchmarks/scan/README.md#reuse-products-inside-each-question) the relevant cost is the size of repeatedly serialized proof questions. A rewrite valid for every binary input can lose information under partial evaluation. That motivates a law about the actual two-rail intermediate semantics, together with a size comparison of the emitted gates.
+
 ## What a partial observation can prove
 
 **Four outcomes.** [Cimatti, Tian and Tonetta (RV 2019)](https://doi.org/10.1007/978-3-030-32079-9_10) use automata and assumptions to distinguish true, false, inconclusive and out-of-model observations. [Kallwies, Leucker and Sánchez](https://arxiv.org/abs/2207.05678) give a symbolic account of monitoring with uncertain readings. In WireWitness, each observed word has a set of compatible event values. It may contain one, both or neither. Empty means the evidence contradicts the model. A solver timeout supplies no such verdict.

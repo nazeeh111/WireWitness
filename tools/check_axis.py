@@ -11,7 +11,7 @@ import tempfile
 from pathlib import Path
 
 from channel_terms import Quotation, expect
-from check_quote import recheck
+from check_quote import evidence_json, recheck
 from deps import REVISION, ROOT, check_source
 
 HERE = Path(__file__).resolve().parents[1]
@@ -37,7 +37,7 @@ def digest(data):
 
 
 def inputs(rtl):
-    manifest = json.loads((BUNDLE / "manifest.json").read_bytes())
+    manifest = evidence_json((BUNDLE / "manifest.json").read_bytes())
     pin = json.loads((ROOT / "benchmarks/sources.json").read_bytes())["axis_register"]["sha256"]
     files = {
         "axis_register.v": rtl.read_bytes(),
@@ -132,7 +132,7 @@ def quote(name, cases, signature, theorem):
 
 
 def source(files, edge, wire):
-    rows = projected(json.loads(files["channel.json"]), wire)
+    rows = projected(evidence_json(files["channel.json"]), wire)
     controls, circuits, saved = [], [], []
     for i in range(32):
         args = " ".join(bits(i, 5))

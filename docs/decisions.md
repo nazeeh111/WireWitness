@@ -2,6 +2,16 @@
 
 This is an index of decisions that affect interpretation of evidence. For commands, start at [installation](install.md) and [replay](verification.md). Each receipt describes one run. Build locally to check it again.
 
+## 2026-12-20 · Keep the original implementation as a control
+
+[The arithmetic implementation](../integration/recurrence/README.md) reduces logic on the three FIFO depths, while the original case table remains smaller on the four-slot scheduler. Preserve table generation as the default. Reorder the simulation relation with the observer, then require a separate universal miter over the full binary code space. Mapped SAT and ABC compare the technology-specific implementation independently.
+
+Independent review found that duplicate JSON keys or noninteger words could give the same quotation as an unambiguous input. Require unique keys and integer numbers before generating terms. Check signal-word types at the term boundary and require decimal case literals to use the generated spelling. A confirmation about the mathematical statement still relies on the reader and input binding.
+
+## 2026-12-20 · Factor the certificate and check the reference
+
+Keep the [failed seven-pin holdout](../benchmarks/scan/compression.json) as a historical result. The [factored run](../benchmarks/scan/factored.json) uses the same limits. The new block-loss focus exposed an incorrect full-flag assumption in the benchmark. Keep its original stimulus and target, independently enumerate useful bits by occupancy, and verify the old and new transcripts separately on replay.
+
 ## 2026-12-20 · Display bit significance from the netlist
 
 On a `[0:1]` counter the old memory selector displayed the event at level two. The original RTL and the actual monitor both detected level one. The [viewer](../src/wirewitness/track_viewer.py) now follows the imported bit order for ascending or offset ranges. A partial or signed bus cannot stand in for a state number. The same review added reset-specific wiring advice and a [wrapper test](../tests/restart.sv) for both forms of attachment.

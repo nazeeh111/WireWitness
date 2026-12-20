@@ -175,6 +175,31 @@ def smoke(root, work):
     )
     if (reads["fixed_cost"], reads["worst_cost"], reads["status"]) != (6, 3, "failure"):
         raise SystemExit("Unexpected packaged policy replay")
+    fifo = root / "integration/stream_fifo/project.json"
+    replay = json.loads(
+        run("track", fifo, "--replay", root / "docs/evidence/recurrence", "--json", "--timeout", "420")
+    )
+    if (
+        replay["cost"] != 1
+        or replay["memory"]["states"] != 9
+        or replay["recurrence"]["bands"] != [[8, 8, 12]]
+        or replay["questions"] != 76
+        or replay["eda"]["simulated_rules"] != 36
+    ):
+        raise SystemExit("Unexpected arithmetic observer replay")
+    filt = root / "integration/filters/vector.json"
+    args = ["track", filt, "--json", "--timeout", "420"]
+    issued = json.loads(run(*args, "--async-clear", "-o", "async"))
+    proof("async")
+    if (
+        issued != json.loads(run(*args, "--replay", "async"))
+        or issued.get("async_clear") is not True
+        or issued["eda"].get("simulated_reset_pulses") != 16
+        or (work / "async/monitor.sv").read_bytes()
+        != (root / "docs/evidence/restart/monitor.sv").read_bytes()
+    ):
+        raise SystemExit("Unexpected asynchronous observer replay")
+    print("Checked counter and asynchronous restart with the packaged verifier", flush=True)
     lab = root / "integration/axis_scan"
     flags = [
         "--scope",

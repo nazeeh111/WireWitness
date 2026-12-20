@@ -92,7 +92,15 @@ def files(root=ROOT, notices=None):
         if ".env" in Path(name).name or name.startswith((".work/", "build/", "dist/")):
             raise SystemExit(f"Private path in the source manifest {name}")
         include(root / name, name, int(mode, 8) & 0o777)
-    for name in ("README.md", "ww", "docs/demo.html", "kernel/src/main.rt", "LICENSE", "NOTICE"):
+    for name in (
+        "README.md",
+        "ww",
+        "docs/demo.html",
+        "docs/scan.html",
+        "kernel/src/main.rt",
+        "LICENSE",
+        "NOTICE",
+    ):
         if name not in result:
             raise SystemExit(f"Build from the versioned checkout. Missing {name}")
     binary = root / "build/wirewitness-kernel"

@@ -1,0 +1,1297 @@
+{
+  "format": "wirewitness.scan-study/1",
+  "rows": [
+    {
+      "agreement_clocks": 6,
+      "archived_pair": {
+        "clear": {
+          "event_at_8": 0,
+          "occupancy_after": 8
+        },
+        "failure": {
+          "event_at_8": 1,
+          "occupancy_after": 8
+        }
+      },
+      "by_kind": {
+        "decisive": 3,
+        "overlap": 20,
+        "post": 12,
+        "pre": 22,
+        "read": 8
+      },
+      "case": "late15",
+      "children_maxrss_bytes": 29073408,
+      "closed_bytes": 172417,
+      "closed_sha256": "094f5a4ff3036a1d95b444fa77b650ca071a5c065bd3aea406216514a0d186e4",
+      "counts": {
+        "ambiguous": 0,
+        "clear": 15,
+        "failure": 0,
+        "inconsistent": 0
+      },
+      "csv_bytes": 618,
+      "csv_sha256": "5f0d2f418e43b28e72a64eb4538e4211393b583aef4a697995d92fad5eb86a3f",
+      "delayed": 1,
+      "focus": {
+        "decided_at": 14,
+        "delay": 6,
+        "nearest": [
+          {
+            "failure_if": 1,
+            "sample": 8,
+            "signal": "o_full"
+          }
+        ],
+        "online": "ambiguous",
+        "opposed_through": 13,
+        "sample": 8,
+        "single_reads": 1,
+        "time": 19,
+        "verdict": "clear"
+      },
+      "host_peak_rss_bytes": 27320320,
+      "matched_csv_rows": 15,
+      "ms": {
+        "export": {
+          "cpu": 0.11,
+          "wall": 0.1
+        },
+        "import": {
+          "cpu": 83.76,
+          "wall": 82.5
+        },
+        "native": {
+          "cpu": 16.18,
+          "wall": 15.46
+        },
+        "occupancy": {
+          "cpu": 0.23,
+          "wall": 0.22
+        },
+        "per_target": {
+          "cpu": 0.2,
+          "wall": 0.2
+        },
+        "replay": {
+          "cpu": 58.78,
+          "wall": 58.08
+        },
+        "save": {
+          "cpu": 24.38,
+          "wall": 24.38
+        },
+        "scan": {
+          "cpu": 14.5,
+          "wall": 14.5
+        },
+        "simulate": {
+          "cpu": 34.22,
+          "wall": 27.33
+        }
+      },
+      "questions": 130,
+      "reference_ends": [
+        15,
+        14
+      ],
+      "replayed": true,
+      "samples": 15,
+      "status": "rattle",
+      "target": 8,
+      "transfer_words": 31690,
+      "transfers": 65,
+      "vcd_bytes": 607,
+      "vcd_sha256": "57c627796bd1c8a56f1b1e6d745b2a1097cb79039fc26ba6cc9b355c88ef467d",
+      "width": 2
+    },
+    {
+      "agreement_clocks": 6,
+      "by_kind": {
+        "decisive": 3,
+        "overlap": 20,
+        "post": 12,
+        "pre": 22,
+        "read": 8
+      },
+      "case": "late1000",
+      "children_maxrss_bytes": 29200384,
+      "closed_bytes": 172417,
+      "closed_sha256": "094f5a4ff3036a1d95b444fa77b650ca071a5c065bd3aea406216514a0d186e4",
+      "counts": {
+        "ambiguous": 0,
+        "clear": 1000,
+        "failure": 0,
+        "inconsistent": 0
+      },
+      "csv_bytes": 43219,
+      "csv_sha256": "f1093abbaf7f23826a9aa7f299ab856e4d85685982fb86a1bee27d39f15aa5a0",
+      "delayed": 1,
+      "focus": {
+        "decided_at": 999,
+        "delay": 991,
+        "nearest": [
+          {
+            "failure_if": 1,
+            "sample": 8,
+            "signal": "o_full"
+          }
+        ],
+        "online": "ambiguous",
+        "opposed_through": 998,
+        "sample": 8,
+        "single_reads": 1,
+        "time": 19,
+        "verdict": "clear"
+      },
+      "host_peak_rss_bytes": 27639808,
+      "matched_csv_rows": 1000,
+      "ms": {
+        "export": {
+          "cpu": 1.75,
+          "wall": 1.75
+        },
+        "import": {
+          "cpu": 86.15,
+          "wall": 84.13
+        },
+        "native": {
+          "cpu": 16.16,
+          "wall": 15.43
+        },
+        "occupancy": {
+          "cpu": 1.49,
+          "wall": 1.49
+        },
+        "per_target": {
+          "cpu": 1.44,
+          "wall": 1.44
+        },
+        "replay": {
+          "cpu": 80.82,
+          "wall": 80.11
+        },
+        "save": {
+          "cpu": 31.65,
+          "wall": 31.64
+        },
+        "scan": {
+          "cpu": 28.18,
+          "wall": 28.19
+        },
+        "simulate": {
+          "cpu": 37.49,
+          "wall": 30.89
+        }
+      },
+      "questions": 130,
+      "reference_ends": [
+        1000,
+        999
+      ],
+      "replayed": true,
+      "samples": 1000,
+      "status": "rattle",
+      "target": 8,
+      "transfer_words": 31690,
+      "transfers": 65,
+      "vcd_bytes": 17303,
+      "vcd_sha256": "e02d5048eae7f3415d55786fab47d0bee29fc9430afe59d73ea3552b97414627",
+      "width": 2
+    },
+    {
+      "agreement_clocks": 6,
+      "by_kind": {
+        "decisive": 3,
+        "overlap": 20,
+        "post": 12,
+        "pre": 22,
+        "read": 8
+      },
+      "case": "late200015",
+      "children_maxrss_bytes": 118509568,
+      "closed_bytes": 172417,
+      "closed_sha256": "094f5a4ff3036a1d95b444fa77b650ca071a5c065bd3aea406216514a0d186e4",
+      "counts": {
+        "ambiguous": 0,
+        "clear": 200015,
+        "failure": 0,
+        "inconsistent": 0
+      },
+      "csv_bytes": 11012085,
+      "csv_sha256": "a0f21b5a6b63b28c5511edb262b0f2a65fb2d02e9a496e146da9f730bba88620",
+      "delayed": 1,
+      "focus": {
+        "decided_at": 200014,
+        "delay": 200006,
+        "nearest": [
+          {
+            "failure_if": 1,
+            "sample": 8,
+            "signal": "o_full"
+          }
+        ],
+        "online": "ambiguous",
+        "opposed_through": 200013,
+        "sample": 8,
+        "single_reads": 1,
+        "time": 19,
+        "verdict": "clear"
+      },
+      "host_peak_rss_bytes": 139292672,
+      "matched_csv_rows": 200015,
+      "ms": {
+        "export": {
+          "cpu": 366.52,
+          "wall": 366.5
+        },
+        "import": {
+          "cpu": 84.35,
+          "wall": 82.9
+        },
+        "native": {
+          "cpu": 15.81,
+          "wall": 15.09
+        },
+        "occupancy": {
+          "cpu": 259.88,
+          "wall": 259.87
+        },
+        "replay": {
+          "cpu": 3396.82,
+          "wall": 3396.28
+        },
+        "save": {
+          "cpu": 411.47,
+          "wall": 411.5
+        },
+        "scan": {
+          "cpu": 2894.76,
+          "wall": 2894.94
+        },
+        "simulate": {
+          "cpu": 806.72,
+          "wall": 798.61
+        }
+      },
+      "questions": 130,
+      "reference_ends": [
+        200015,
+        200014
+      ],
+      "replayed": true,
+      "samples": 200015,
+      "status": "rattle",
+      "target": 8,
+      "transfer_words": 31690,
+      "transfers": 65,
+      "vcd_bytes": 4289639,
+      "vcd_sha256": "2dd35d34379153228b47db4f255d62df89c0b8e6511b70c92108127c1fd10d6b",
+      "width": 2
+    },
+    {
+      "agreement_clocks": 6,
+      "by_kind": {
+        "decisive": 3,
+        "overlap": 10,
+        "post": 11,
+        "pre": 12,
+        "read": 8
+      },
+      "case": "hidden",
+      "children_maxrss_bytes": 118071296,
+      "closed_bytes": 144511,
+      "closed_sha256": "dadb187fef54a8ad3f493dbae177671a5ece7a09af5bbbadcfbf96b6a0c3a2f6",
+      "counts": {
+        "ambiguous": 1,
+        "clear": 200014,
+        "failure": 0,
+        "inconsistent": 0
+      },
+      "csv_bytes": 11012077,
+      "csv_sha256": "569af0e50b382a9ac70f588f122fc5c40a5ba38f0ae2dfb12d49eead23d80771",
+      "delayed": 0,
+      "focus": {
+        "decided_at": null,
+        "delay": null,
+        "nearest": [
+          {
+            "failure_if": 1,
+            "sample": 8,
+            "signal": "o_full"
+          }
+        ],
+        "online": "ambiguous",
+        "opposed_through": 200014,
+        "sample": 8,
+        "single_reads": 1,
+        "time": 19,
+        "verdict": "ambiguous"
+      },
+      "host_peak_rss_bytes": 139014144,
+      "matched_csv_rows": 200015,
+      "ms": {
+        "export": {
+          "cpu": 368.44,
+          "wall": 368.46
+        },
+        "import": {
+          "cpu": 84.74,
+          "wall": 83.44
+        },
+        "native": {
+          "cpu": 13.91,
+          "wall": 13.26
+        },
+        "occupancy": {
+          "cpu": 262.49,
+          "wall": 262.48
+        },
+        "replay": {
+          "cpu": 3137.94,
+          "wall": 3137.51
+        },
+        "save": {
+          "cpu": 413.56,
+          "wall": 413.58
+        },
+        "scan": {
+          "cpu": 2615.81,
+          "wall": 2616.03
+        },
+        "simulate": {
+          "cpu": 808.88,
+          "wall": 802.14
+        }
+      },
+      "questions": 109,
+      "reference_ends": [
+        200015,
+        200015
+      ],
+      "replayed": true,
+      "samples": 200015,
+      "status": "rattle",
+      "target": 8,
+      "transfer_words": 23192,
+      "transfers": 44,
+      "vcd_bytes": 4289636,
+      "vcd_sha256": "33e08c5f75d6b4dc3338473e97b4e3c84461ac47c873579295ad25aaef7fac48",
+      "width": 1
+    },
+    {
+      "agreement_clocks": 992,
+      "by_kind": {
+        "decisive": 2,
+        "overlap": 9,
+        "post": 10,
+        "pre": 10,
+        "read": 16
+      },
+      "case": "burst",
+      "children_maxrss_bytes": 29175808,
+      "closed_bytes": 161779,
+      "closed_sha256": "ad8f7d0b9760395f822a4169ee43a4c7d79b23d0bd59e97a8778d4ec9d0b9758",
+      "counts": {
+        "ambiguous": 992,
+        "clear": 8,
+        "failure": 0,
+        "inconsistent": 0
+      },
+      "csv_bytes": 48357,
+      "csv_sha256": "4128b7b220f1f3403f6613db51769dbc4244f5485f8ae099791de0d7863cf32f",
+      "delayed": 0,
+      "focus": {
+        "decided_at": null,
+        "delay": null,
+        "nearest": [
+          {
+            "failure_if": 1,
+            "sample": 8,
+            "signal": "o_full"
+          }
+        ],
+        "online": "ambiguous",
+        "opposed_through": 999,
+        "sample": 8,
+        "single_reads": 1,
+        "time": 19,
+        "verdict": "ambiguous"
+      },
+      "host_peak_rss_bytes": 27148288,
+      "matched_csv_rows": 1000,
+      "ms": {
+        "export": {
+          "cpu": 1.48,
+          "wall": 1.48
+        },
+        "import": {
+          "cpu": 88.25,
+          "wall": 86.33
+        },
+        "native": {
+          "cpu": 15.23,
+          "wall": 14.56
+        },
+        "occupancy": {
+          "cpu": 2.52,
+          "wall": 2.52
+        },
+        "per_target": {
+          "cpu": 143.44,
+          "wall": 143.43
+        },
+        "replay": {
+          "cpu": 74.44,
+          "wall": 73.81
+        },
+        "save": {
+          "cpu": 30.21,
+          "wall": 30.2
+        },
+        "scan": {
+          "cpu": 25.65,
+          "wall": 25.66
+        },
+        "simulate": {
+          "cpu": 39.9,
+          "wall": 33.0
+        }
+      },
+      "questions": 112,
+      "reference_ends": [
+        1000,
+        1000
+      ],
+      "replayed": true,
+      "samples": 1000,
+      "status": "rattle",
+      "target": 8,
+      "transfer_words": 27800,
+      "transfers": 47,
+      "vcd_bytes": 17288,
+      "vcd_sha256": "fd6f73ab4ae8905aca88c03639a162cc1bccb6963a9576bfb2e2f5c9c3872c52",
+      "width": 1
+    },
+    {
+      "agreement_clocks": 997,
+      "by_kind": {
+        "decisive": 2,
+        "overlap": 243,
+        "post": 260,
+        "pre": 193,
+        "read": 6
+      },
+      "case": "mixed",
+      "children_maxrss_bytes": 30375936,
+      "closed_bytes": 1144093,
+      "closed_sha256": "38a384dc09db7c1e24c76ba91bf25cce1d30f4f87464ebfcead38363ce1198d4",
+      "counts": {
+        "ambiguous": 190,
+        "clear": 805,
+        "failure": 5,
+        "inconsistent": 0
+      },
+      "csv_bytes": 44361,
+      "csv_sha256": "b69d38b20853b8ccf8801bf644c54b13bff5cc5532d4e8f9e64e5c5b19a8f697",
+      "delayed": 34,
+      "focus": {
+        "decided_at": null,
+        "delay": null,
+        "nearest": [
+          {
+            "failure_if": 1,
+            "sample": 999,
+            "signal": "o_full"
+          }
+        ],
+        "online": "ambiguous",
+        "opposed_through": 999,
+        "sample": 999,
+        "single_reads": 1,
+        "time": 2001,
+        "verdict": "ambiguous"
+      },
+      "host_peak_rss_bytes": 31457280,
+      "matched_csv_rows": 1000,
+      "ms": {
+        "export": {
+          "cpu": 1.87,
+          "wall": 1.86
+        },
+        "import": {
+          "cpu": 83.97,
+          "wall": 82.67
+        },
+        "native": {
+          "cpu": 94.55,
+          "wall": 91.56
+        },
+        "occupancy": {
+          "cpu": 3.81,
+          "wall": 3.81
+        },
+        "per_target": {
+          "cpu": 37.36,
+          "wall": 37.35
+        },
+        "replay": {
+          "cpu": 318.91,
+          "wall": 315.99
+        },
+        "save": {
+          "cpu": 147.88,
+          "wall": 147.86
+        },
+        "scan": {
+          "cpu": 34.93,
+          "wall": 34.92
+        },
+        "simulate": {
+          "cpu": 39.86,
+          "wall": 33.06
+        }
+      },
+      "questions": 769,
+      "reference_ends": [
+        1000,
+        1000
+      ],
+      "replayed": true,
+      "samples": 1000,
+      "status": "rattle",
+      "target": 999,
+      "transfer_words": 323336,
+      "transfers": 704,
+      "vcd_bytes": 22655,
+      "vcd_sha256": "7ea949ce037acca397d1b5b24a6bc7379c9c748d9f191e2459ab1d0f718464a4",
+      "width": 4
+    },
+    {
+      "agreement_clocks": 131069,
+      "by_kind": {
+        "decisive": 2,
+        "overlap": 955,
+        "post": 621,
+        "pre": 636,
+        "read": 6
+      },
+      "case": "stress",
+      "children_maxrss_bytes": 88084480,
+      "closed_bytes": 3177862,
+      "closed_sha256": "4deb2638c688f9fb0d96dd24112e32e971d2c25361088ba2a8f41a1235ba4c37",
+      "counts": {
+        "ambiguous": 26323,
+        "clear": 103574,
+        "failure": 1175,
+        "inconsistent": 0
+      },
+      "csv_bytes": 7175030,
+      "csv_sha256": "01eb7ac30d5a10b1534dace354a380b767f7ac93889133a78bf2f72b9af71ce4",
+      "delayed": 4293,
+      "focus": {
+        "decided_at": null,
+        "delay": null,
+        "nearest": [
+          {
+            "failure_if": 1,
+            "sample": 131071,
+            "signal": "o_full"
+          }
+        ],
+        "online": "ambiguous",
+        "opposed_through": 131071,
+        "sample": 131071,
+        "single_reads": 1,
+        "time": 262145,
+        "verdict": "ambiguous"
+      },
+      "host_peak_rss_bytes": 109600768,
+      "matched_csv_rows": 131072,
+      "ms": {
+        "export": {
+          "cpu": 262.39,
+          "wall": 262.43
+        },
+        "import": {
+          "cpu": 84.79,
+          "wall": 83.48
+        },
+        "native": {
+          "cpu": 262.29,
+          "wall": 254.16
+        },
+        "occupancy": {
+          "cpu": 397.61,
+          "wall": 397.62
+        },
+        "replay": {
+          "cpu": 2910.42,
+          "wall": 2904.24
+        },
+        "save": {
+          "cpu": 595.56,
+          "wall": 595.57
+        },
+        "scan": {
+          "cpu": 1867.98,
+          "wall": 1868.15
+        },
+        "simulate": {
+          "cpu": 768.93,
+          "wall": 762.2
+        }
+      },
+      "questions": 2285,
+      "reference_ends": [
+        131072,
+        131072
+      ],
+      "replayed": true,
+      "samples": 131072,
+      "status": "rattle",
+      "target": 131071,
+      "transfer_words": 941908,
+      "transfers": 2220,
+      "unscreened_floor": {
+        "distinct_reads": 5390,
+        "min_words": 5533992,
+        "other_words": 936322,
+        "per_read_words": 853
+      },
+      "vcd_bytes": 3474857,
+      "vcd_sha256": "d8b205faf4ced7a0820fc258f20af2223cc483388e3e0a5a98278959fded63df",
+      "width": 6
+    },
+    {
+      "by_kind": {
+        "overlap": 955,
+        "post": 621,
+        "pre": 636
+      },
+      "case": "control",
+      "children_maxrss_bytes": 80723968,
+      "closed_bytes": 3158006,
+      "closed_sha256": "8022afb713ff532cc82e42b8d919fa245fd1b832921c8bce8f6afbc8cf6f94e9",
+      "counts": {
+        "ambiguous": 26323,
+        "clear": 103574,
+        "failure": 1175,
+        "inconsistent": 0
+      },
+      "csv_bytes": 7175030,
+      "csv_sha256": "01eb7ac30d5a10b1534dace354a380b767f7ac93889133a78bf2f72b9af71ce4",
+      "delayed": 4293,
+      "focus": {
+        "decided_at": 0,
+        "delay": 0,
+        "nearest": [],
+        "online": "clear",
+        "opposed_through": null,
+        "sample": 0,
+        "single_reads": null,
+        "time": 3,
+        "verdict": "clear"
+      },
+      "host_peak_rss_bytes": 102416384,
+      "matched_csv_rows": 131072,
+      "ms": {
+        "export": {
+          "cpu": 247.58,
+          "wall": 247.63
+        },
+        "import": {
+          "cpu": 86.9,
+          "wall": 85.14
+        },
+        "native": {
+          "cpu": 268.24,
+          "wall": 256.58
+        },
+        "occupancy": {
+          "cpu": 356.38,
+          "wall": 356.41
+        },
+        "replay": {
+          "cpu": 2503.56,
+          "wall": 2495.84
+        },
+        "save": {
+          "cpu": 568.65,
+          "wall": 568.67
+        },
+        "scan": {
+          "cpu": 1516.51,
+          "wall": 1516.58
+        },
+        "simulate": {
+          "cpu": 717.67,
+          "wall": 808.37
+        }
+      },
+      "questions": 2277,
+      "reference_ends": [
+        131072,
+        0
+      ],
+      "replayed": true,
+      "samples": 131072,
+      "status": "rattle",
+      "target": 0,
+      "transfer_words": 936322,
+      "transfers": 2212,
+      "vcd_bytes": 3474857,
+      "vcd_sha256": "d8b205faf4ced7a0820fc258f20af2223cc483388e3e0a5a98278959fded63df",
+      "width": 6
+    },
+    {
+      "by_kind": {
+        "overlap": 33,
+        "post": 1009,
+        "pre": 1682
+      },
+      "case": "wide",
+      "children_maxrss_bytes": 48115712,
+      "closed_bytes": 4896766,
+      "closed_sha256": "81a807417a39f502b30231cb2bcd2c04bb4c165877d502949bf668117a11745f",
+      "compression": {
+        "free_seed_bits": 24544,
+        "transfer_words": 1421264,
+        "universal_transfers": 2724
+      },
+      "counts": {
+        "ambiguous": 163,
+        "clear": 3864,
+        "failure": 69,
+        "inconsistent": 0
+      },
+      "csv_bytes": 194455,
+      "csv_sha256": "6f1d3bdd6ea17f94ee805c482b7bb98dcead94c1d8a98be3c43cbdda3027ef36",
+      "delayed": 10,
+      "focus": {
+        "decided_at": 0,
+        "delay": 0,
+        "nearest": [],
+        "online": "clear",
+        "opposed_through": null,
+        "sample": 0,
+        "single_reads": null,
+        "time": 3,
+        "verdict": "clear"
+      },
+      "host_peak_rss_bytes": 53071872,
+      "matched_csv_rows": 4096,
+      "ms": {
+        "export": {
+          "cpu": 9.04,
+          "wall": 9.03
+        },
+        "import": {
+          "cpu": 84.27,
+          "wall": 82.92
+        },
+        "native": {
+          "cpu": 382.24,
+          "wall": 369.85
+        },
+        "occupancy": {
+          "cpu": 58.3,
+          "wall": 58.29
+        },
+        "replay": {
+          "cpu": 1431.63,
+          "wall": 1415.32
+        },
+        "save": {
+          "cpu": 508.81,
+          "wall": 508.85
+        },
+        "scan": {
+          "cpu": 419.56,
+          "wall": 421.06
+        },
+        "simulate": {
+          "cpu": 64.07,
+          "wall": 57.35
+        }
+      },
+      "questions": 2789,
+      "reference_ends": [
+        4096,
+        0
+      ],
+      "replayed": true,
+      "samples": 4096,
+      "status": "rattle",
+      "target": 0,
+      "transfer_words": 1421264,
+      "transfers": 2724,
+      "uncompressed": {
+        "exact_by_kind": {
+          "overlap": 1384,
+          "post": 3350,
+          "pre": 7149
+        },
+        "exact_calls": 11883,
+        "exact_words": 9182014,
+        "free_transfer_seeds": 24544
+      },
+      "vcd_bytes": 132308,
+      "vcd_sha256": "c56468bf9a6fb01d1563de2f224a8a70a9760a6363af40dee5b1ae5a392ebbe1",
+      "width": 5
+    },
+    {
+      "by_kind": {
+        "overlap": 436,
+        "post": 436,
+        "pre": 360
+      },
+      "case": "narrow",
+      "children_maxrss_bytes": 34009088,
+      "closed_bytes": 1930652,
+      "closed_sha256": "8adc24826e83d364c242989061a0d48365baacc52a9f22667bc3edc547742741",
+      "counts": {
+        "ambiguous": 859,
+        "clear": 3199,
+        "failure": 38,
+        "inconsistent": 0
+      },
+      "csv_bytes": 192467,
+      "csv_sha256": "f020f95782c7d8255f54f90caaff0155854b604703ba381d01fb33eda4a36656",
+      "delayed": 145,
+      "focus": {
+        "decided_at": 0,
+        "delay": 0,
+        "nearest": [],
+        "online": "clear",
+        "opposed_through": null,
+        "sample": 0,
+        "single_reads": null,
+        "time": 3,
+        "verdict": "clear"
+      },
+      "host_peak_rss_bytes": 36093952,
+      "matched_csv_rows": 4096,
+      "ms": {
+        "export": {
+          "cpu": 7.33,
+          "wall": 7.32
+        },
+        "import": {
+          "cpu": 84.75,
+          "wall": 83.46
+        },
+        "native": {
+          "cpu": 162.49,
+          "wall": 157.65
+        },
+        "occupancy": {
+          "cpu": 12.52,
+          "wall": 12.51
+        },
+        "replay": {
+          "cpu": 572.18,
+          "wall": 567.33
+        },
+        "save": {
+          "cpu": 262.79,
+          "wall": 262.81
+        },
+        "scan": {
+          "cpu": 79.01,
+          "wall": 79.01
+        },
+        "simulate": {
+          "cpu": 60.94,
+          "wall": 54.16
+        }
+      },
+      "questions": 1297,
+      "reference_ends": [
+        4096,
+        0
+      ],
+      "replayed": true,
+      "samples": 4096,
+      "status": "rattle",
+      "target": 0,
+      "transfer_words": 560024,
+      "transfers": 1232,
+      "vcd_bytes": 132308,
+      "vcd_sha256": "c56468bf9a6fb01d1563de2f224a8a70a9760a6363af40dee5b1ae5a392ebbe1",
+      "width": 4
+    },
+    {
+      "by_kind": {
+        "overlap": 56,
+        "post": 1985,
+        "pre": 3235
+      },
+      "case": "wide65536",
+      "children_maxrss_bytes": 84140032,
+      "closed_bytes": 9427643,
+      "closed_sha256": "c4e4544f27fe2a317ee74f8ec8ff9ab9675f7526789f756fe9339e57aee9b8fe",
+      "compression": {
+        "free_seed_bits": 44791,
+        "transfer_words": 2754786,
+        "universal_transfers": 5276
+      },
+      "counts": {
+        "ambiguous": 2201,
+        "clear": 62354,
+        "failure": 981,
+        "inconsistent": 0
+      },
+      "csv_bytes": 3470752,
+      "csv_sha256": "8330112d39c3e67a36412fe6e1b3123f199e1d842ca3ee1c688b71139f47b278",
+      "delayed": 103,
+      "focus": {
+        "decided_at": 0,
+        "delay": 0,
+        "nearest": [],
+        "online": "clear",
+        "opposed_through": null,
+        "sample": 0,
+        "single_reads": null,
+        "time": 3,
+        "verdict": "clear"
+      },
+      "host_peak_rss_bytes": 93622272,
+      "matched_csv_rows": 65536,
+      "ms": {
+        "export": {
+          "cpu": 145.33,
+          "wall": 145.32
+        },
+        "import": {
+          "cpu": 83.5,
+          "wall": 82.17
+        },
+        "native": {
+          "cpu": 772.69,
+          "wall": 749.17
+        },
+        "occupancy": {
+          "cpu": 217.26,
+          "wall": 217.25
+        },
+        "replay": {
+          "cpu": 5614.98,
+          "wall": 5581.91
+        },
+        "save": {
+          "cpu": 1141.95,
+          "wall": 1141.98
+        },
+        "scan": {
+          "cpu": 3438.97,
+          "wall": 3441.17
+        },
+        "simulate": {
+          "cpu": 516.64,
+          "wall": 509.95
+        }
+      },
+      "questions": 5341,
+      "reference_ends": [
+        65536,
+        0
+      ],
+      "replayed": true,
+      "samples": 65536,
+      "status": "rattle",
+      "target": 0,
+      "transfer_words": 2754786,
+      "transfers": 5276,
+      "vcd_bytes": 2286929,
+      "vcd_sha256": "88b08baa4ca64d3ee6e26d9dcd7d01e249b24882bb54b1cb567ef2b058379fbb",
+      "width": 6
+    },
+    {
+      "by_kind": {
+        "overlap": 60,
+        "post": 2176,
+        "pre": 3527
+      },
+      "case": "wide131072",
+      "children_maxrss_bytes": 111038464,
+      "closed_bytes": 10292389,
+      "closed_sha256": "ae0b865552ee8b7ebf8a3c17e8d180db9083f778a74094768cfd19af79d6903a",
+      "compression": {
+        "free_seed_bits": 48562,
+        "transfer_words": 3009290,
+        "universal_transfers": 5763
+      },
+      "counts": {
+        "ambiguous": 4394,
+        "clear": 124701,
+        "failure": 1977,
+        "inconsistent": 0
+      },
+      "csv_bytes": 7256259,
+      "csv_sha256": "663f7b64e5fa364ea7b60189102802537145964064e5dc3854b90695a9648890",
+      "delayed": 198,
+      "focus": {
+        "decided_at": 0,
+        "delay": 0,
+        "nearest": [],
+        "online": "clear",
+        "opposed_through": null,
+        "sample": 0,
+        "single_reads": null,
+        "time": 3,
+        "verdict": "clear"
+      },
+      "host_peak_rss_bytes": 121389056,
+      "matched_csv_rows": 131072,
+      "ms": {
+        "export": {
+          "cpu": 272.81,
+          "wall": 272.8
+        },
+        "import": {
+          "cpu": 85.21,
+          "wall": 83.32
+        },
+        "native": {
+          "cpu": 813.46,
+          "wall": 787.69
+        },
+        "occupancy": {
+          "cpu": 310.73,
+          "wall": 310.97
+        },
+        "replay": {
+          "cpu": 9114.31,
+          "wall": 9091.84
+        },
+        "save": {
+          "cpu": 1291.81,
+          "wall": 1291.91
+        },
+        "scan": {
+          "cpu": 6708.11,
+          "wall": 6710.43
+        },
+        "simulate": {
+          "cpu": 937.57,
+          "wall": 930.94
+        }
+      },
+      "questions": 5828,
+      "reference_ends": [
+        131072,
+        0
+      ],
+      "replayed": true,
+      "samples": 131072,
+      "status": "rattle",
+      "target": 0,
+      "transfer_words": 3009290,
+      "transfers": 5763,
+      "vcd_bytes": 4686214,
+      "vcd_sha256": "e2f2f20ddb42977f0e62a369b550afbb2e7cf6e5b48e5db9b1b95c6f25df56a6",
+      "width": 6
+    },
+    {
+      "by_kind": {
+        "overlap": 57,
+        "post": 2310,
+        "pre": 3790
+      },
+      "case": "holdout",
+      "children_maxrss_bytes": 138297344,
+      "closed_bytes": 11001484,
+      "closed_sha256": "fa3684b54b0a238fdc7d0984e878b1f86dd7d5d87d27dbdbb908db5b70b34065",
+      "compression": {
+        "free_seed_bits": 51592,
+        "transfer_words": 3217752,
+        "universal_transfers": 6157
+      },
+      "counts": {
+        "ambiguous": 6503,
+        "clear": 190629,
+        "failure": 2883,
+        "inconsistent": 0
+      },
+      "csv_bytes": 11273056,
+      "csv_sha256": "552e3057847eb8fd891dd150341d8a46107b951e9d87d3d77dffc9e872a12d22",
+      "delayed": 277,
+      "focus": {
+        "decided_at": 0,
+        "delay": 0,
+        "nearest": [],
+        "online": "clear",
+        "opposed_through": null,
+        "sample": 0,
+        "single_reads": null,
+        "time": 3,
+        "verdict": "clear"
+      },
+      "host_peak_rss_bytes": 149471232,
+      "matched_csv_rows": 200015,
+      "ms": {
+        "export": {
+          "cpu": 430.56,
+          "wall": 430.55
+        },
+        "import": {
+          "cpu": 86.04,
+          "wall": 84.37
+        },
+        "native": {
+          "cpu": 892.9,
+          "wall": 865.49
+        },
+        "occupancy": {
+          "cpu": 468.69,
+          "wall": 468.74
+        },
+        "replay": {
+          "cpu": 12802.67,
+          "wall": 12775.3
+        },
+        "save": {
+          "cpu": 1487.2,
+          "wall": 1487.28
+        },
+        "scan": {
+          "cpu": 10048.35,
+          "wall": 10050.93
+        },
+        "simulate": {
+          "cpu": 1477.25,
+          "wall": 1470.66
+        }
+      },
+      "questions": 6222,
+      "reference_ends": [
+        200015,
+        0
+      ],
+      "replayed": true,
+      "samples": 200015,
+      "status": "rattle",
+      "target": 0,
+      "transfer_words": 3217752,
+      "transfers": 6157,
+      "vcd_bytes": 7208061,
+      "vcd_sha256": "4e5a2ebbc3c6a3fa80dad561096132cd6e92eabbce10cf334523515f0ce7cd29",
+      "width": 6
+    },
+    {
+      "by_kind": {
+        "overlap": 60,
+        "post": 2480,
+        "pre": 3304
+      },
+      "case": "blockloss",
+      "children_maxrss_bytes": 149295104,
+      "closed_bytes": 10415550,
+      "closed_sha256": "056d88edf654edaf55439623f71bf6928355d6e8f7da24b31807114e236fa0d0",
+      "compression": {
+        "free_seed_bits": 48493,
+        "transfer_words": 3045856,
+        "universal_transfers": 5844
+      },
+      "counts": {
+        "ambiguous": 9483,
+        "clear": 226967,
+        "failure": 3550,
+        "inconsistent": 0
+      },
+      "csv_bytes": 13609426,
+      "csv_sha256": "e7474599d9e3e162d77dd4c0df3cef79a5a642965b9ef65cf8c8a8d0c8b4d4b9",
+      "delayed": 1418,
+      "focus": {
+        "decided_at": 120011,
+        "delay": 0,
+        "nearest": [],
+        "online": "clear",
+        "opposed_through": null,
+        "sample": 120011,
+        "single_reads": null,
+        "time": 240025,
+        "verdict": "clear"
+      },
+      "host_peak_rss_bytes": 164245504,
+      "matched_csv_rows": 240000,
+      "ms": {
+        "export": {
+          "cpu": 477.38,
+          "wall": 477.41
+        },
+        "import": {
+          "cpu": 86.04,
+          "wall": 84.67
+        },
+        "native": {
+          "cpu": 809.44,
+          "wall": 783.85
+        },
+        "occupancy": {
+          "cpu": 513.02,
+          "wall": 513.14
+        },
+        "replay": {
+          "cpu": 9965.83,
+          "wall": 9940.74
+        },
+        "save": {
+          "cpu": 1473.22,
+          "wall": 1473.37
+        },
+        "scan": {
+          "cpu": 7184.37,
+          "wall": 7188.45
+        },
+        "simulate": {
+          "cpu": 1544.61,
+          "wall": 1538.02
+        }
+      },
+      "questions": 5909,
+      "reference_ends": [
+        240000,
+        120011
+      ],
+      "replayed": true,
+      "samples": 240000,
+      "status": "rattle",
+      "target": 120011,
+      "transfer_words": 3045856,
+      "transfers": 5844,
+      "vcd_bytes": 6378501,
+      "vcd_sha256": "e00131ccf1a3a119768feba980f19b6e2678a16a56eb473b4a295b9c7a2ffe56",
+      "width": 9
+    }
+  ],
+  "tools": {
+    "host_sha256": "ef14c7f01ad19b1cfbf965ee4b0e2602f4996f08dd820c2a47acf9446fcc39d0",
+    "input_sha256": {
+      "collision.vcd": "036ec5f99d7d4cfff6f48a358d0e86a756d95f5133e0066b18b03f654ae2c502",
+      "fifo_scan_tb.sv": "60d50109961c95eb6ea890f8352fb407fbbd3bb29094064dce6579f3db5d3bf6",
+      "project.json": "2d641fbd29aeeb79f788711c1299f5e14f55c79e3d7889218d1621a99b8994c2",
+      "run.py": "e22115a17a71f4b0928a4b6464a18cdffad9a1eaee72b759caf80849a689b1a4",
+      "sfifo.v": "76a653781f1ecca1c1da92c4e5105ecd5d0f832b13cbfd31300ec88d9947e0c1",
+      "track.json": "44e42b23278d8ff49f8cb68afee2783eccb58a3835d45b6fd193819077755319"
+    },
+    "iverilog": "Icarus Verilog version 14.0 (devel) (s20260301-670-g2b8d42dc0-dirty)",
+    "kernel_sha256": "5b89a272dbdd6fbf69e0e629b48b8e636358e676b5a2f6dacc9204757296f888",
+    "limits": {
+      "transfers": 8192,
+      "words": 5000000
+    },
+    "python": "3.13.18",
+    "runner": false,
+    "system": [
+      "Linux",
+      "7.0.0-1020-azure",
+      "x86_64"
+    ],
+    "vvp": "Icarus Verilog runtime version 14.0 (devel) (s20260301-670-g2b8d42dc0-dirty)",
+    "wirewitness": "0.1.1",
+    "yosys": "Yosys 0.70+219 (git sha1 5053d0e26, Release, Clang /usr/bin/clang++ 21.1.8)",
+    "z3": "Z3 version 4.15.5 - 64 bit"
+  }
+}

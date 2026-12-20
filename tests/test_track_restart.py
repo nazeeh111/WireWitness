@@ -33,6 +33,22 @@ class RestartTests(unittest.TestCase):
         self.assertIn("StepCheck machine exported false", emitted)
         self.assertNotIn("pulse-rearm", checked)
 
+    def test_ambiguous_objects_and_noninteger_table_words(self):
+        for start, bad in (
+            (b'{"format"', b'{"menu":null,"format"'),
+            (b'{"format"', b'{"plant":null,"format"'),
+            (b'{"format"', b'{"async_clear":false,"async_clear":true,"format"'),
+            (b'"state":2', b'"state":NaN'),
+            (b'"state":2', b'"state":1e8888'),
+            (b'"table":[[[0,', b'"table":[[[0.0,'),
+            (b'"table":[[[0,', b'"table":[[[false,'),
+        ):
+            data = TRACK.replace(start, bad, 1)
+            self.assertNotEqual(data, TRACK)
+            for monitor in (None, MONITOR):
+                with self.subTest(bad=bad, cases=monitor is not None), self.assertRaises(ValueError):
+                    source(data, monitor)
+
     def test_unsupported_template_and_malformed_rules(self):
         first = b"4'd0: {decision, next_state} = 3'd0;"
         for a, b in [
@@ -41,6 +57,8 @@ class RestartTests(unittest.TestCase):
             (b"valid && decision", b"valid || decision"),
             (b"ww_memory, probe", b"probe, ww_memory"),
             (b"probe[0] = accept", b"probe[0] = request"),
+            (first, first.replace(b"4'd0", b"04'd0")),
+            (first, first.replace(b"4'd0", b"4'd00")),
             (first, first.replace(b"4'd0", b"4'd1")),
             (first, first.replace(b"4'd0", b"5'd0")),
             (first, first.replace(b"3'd0", b"3'd8")),

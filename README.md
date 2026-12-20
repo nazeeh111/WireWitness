@@ -80,9 +80,10 @@ A monitor running from reset can keep track. WireWitness finds **nine memory sta
 ```sh
 ./ww track integration/stream_fifo/project.json --replay docs/evidence/stream_fifo/bundle
 ./ww track integration/stream_fifo/project.json --synth -o build/fifo
+./ww track integration/stream_fifo/project.json --recurrence --synth -o build/counter
 ```
 
-Open `build/fifo/report.html` to inspect each transition or download the generated hardware. [In the complete FIFO](integration/stream_fifo/README.md), the synthesized monitor added 17 LUT4s and five flip-flops. A hand-written counter used seven fewer LUT4s and two more carry cells. A [pipeline with a two-clock response](docs/tracking.md#a-case-where-two-more-samples-suffice) shows when a fixed window does suffice.
+Open `build/fifo/report.html` to inspect each transition or download the generated hardware. The [arithmetic option](integration/recurrence/README.md) reconstructs a counter from the observer's transitions. On the complete FIFO, `--recurrence` reduced the added logic from **17 to 10 LUT4s** and used two carry cells. It matched the hand counter's LUT and flip-flop counts. The table still won on one timing seed and used fewer LUTs for a four-slot scheduler. A [pipeline with a two-clock response](docs/tracking.md#a-case-where-two-more-samples-suffice) shows when a fixed window does suffice.
 
 Two [OpenTitan input filters](integration/filters/README.md) illustrate a different hazard. A reset pulse between rising edges can restart the DUT while a synchronous monitor keeps counting. Replay that failure, then try [`--async-clear`](docs/tracking.md#reset-between-rising-edges) on the same recording.
 
@@ -131,7 +132,7 @@ The checker, studio and CLI all run locally. [How it works](docs/architecture.md
 
 ## Evidence and limits
 
-- [Long FIFO captures](benchmarks/scan/README.md) show why evidence diversity matters. A missing write decision became conclusive 200,006 clocks later. Its 172,417-byte native transcript matched that of a 15-sample trace. Seven changing pins needed 5,763 transfer questions for 131,072 samples. A fresh 200,015-sample seven-pin run exceeded the same budget.
+- [Long FIFO captures](benchmarks/scan/README.md) show why evidence diversity matters. A missing write decision became conclusive 200,006 clocks later. Its 172,417-byte native transcript matched that of a 15-sample trace. An earlier seven-pin run exceeded the proof budget at 200,015 clocks. Shared products made it fit. Native replay and independent arithmetic now agree on all 1,310,004 timeline rows across 14 profiles.
 - [All ten RTL contracts](benchmarks/model_proofs/report.md) produced a joint detector and price proof. On the AXI FIFO, the adaptive split search found a 6,557-leaf proof. Three fixed orders exhausted their 32,767-node budgets. Other orders may work.
 - [Four peripheral controllers](integration/channel/peripherals/) expose a tradeoff in channel design. Factoring saved one receiver LUT on two cuts and tied on two. The raw decoder grew on both I²C examples. The [original UART prediction](integration/channel/peripherals/#why-the-uart-result-is-separate) failed 120 of 256 simulation rows despite a valid code for the stated formula.
 - [Twelve recorded benchmark suites](benchmarks/README.md) include AXI, UART, Ibex and PicoRV32. Run `python3 benchmarks/audit` without the hardware tools to check the inventory and cross-references. Each measurement names the compiler revision and configuration it used.

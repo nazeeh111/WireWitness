@@ -130,6 +130,34 @@ def check(compared=None):
             f"Outdated streaming proof for {example}",
         )
         receipts[key] = stream
+    for label in ("pipeline", "vector", "counter"):
+        folder = EVIDENCE / "restart"
+        record = read(folder / f"{label}.json")
+        if label == "pipeline":
+            model = EVIDENCE / "pipeline/bundle/track.json"
+            monitor = model.with_name("monitor.sv")
+        else:
+            model = folder / f"{label}.track.json"
+            monitor = folder / "monitor.sv"
+            measured = read(ROOT / "integration/filters/results.json")["results"][label]
+            ensure(
+                measured["async_clear"]["monitor_sha256"] == sha(monitor),
+                f"Different measured monitor for {label}",
+            )
+        term, names = continuous_source(model.read_bytes(), monitor.read_bytes())
+        ensure(
+            record["track_sha256"] == sha(model)
+            and record["monitor_sha256"] == sha(monitor)
+            and record["source"] == hash_bytes(term.encode())
+            and record["extensions"] == []
+            and set(record["statements"]) == set(names)
+            and {"monitor-step", "continuous-monitor", "sticky-latest"} <= set(names)
+            and (
+                label == "pipeline" or {"spurious-alarm", "missed-event", "pulse-rearm"} <= set(names)
+            ),
+            f"Outdated monitor or reset theorem for {label}",
+        )
+        receipts["restart-" + label] = record
     experiments = read(ROOT / "integration/channel/results.json")
     ensure(experiments["native_replay"] is True, "Channel results must include native replay")
     pins = read(ROOT / "benchmarks/sources.json")

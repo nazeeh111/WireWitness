@@ -13,7 +13,7 @@ Add `--host-only` to skip Rattle. Successful results are then marked `unchecked`
 
 ## Additional comparison after the seven-pin limit
 
-The original [seven-pin holdout](compression.json) exposed a size limit. The proposed compiler reuses intermediate products across transition rows when building the compressed certificate. The same inputs now count as regression tests. The compiler may fall back to a smaller original graph. Both resource limits stay fixed.
+The original [seven-pin holdout](compression.json) exposed a size limit. The current compiler reuses intermediate products across transition rows when building the compressed certificate. The same inputs now count as regression tests. The compiler may fall back to a smaller original graph. Both resource limits stay fixed.
 
 Before testing the change on a fresh trace we specified `blockloss` in [the driver](run.py). Observe 240,000 active edges of the same RTL. Keep or mask each read request, write request and full flag for an entire block of eight clocks. Use independent blocks of thirteen for the four fill pins. The requests themselves still vary on every clock. The clocks share a common origin and block boundaries realign every 104 samples. Focus on index 120,011. We expect the masks to recur more often than in the independent-loss case, but carry less information in some intervals. This is a synthetic recording pattern. Require every CSV row to agree with occupancy arithmetic for a successful native run and retain any budget failure.
 
@@ -78,6 +78,24 @@ Scan includes parsing, construction of local questions and the selected explanat
 **What extra pins cost.** With all seven pins on 4,096 edges the uncompressed sweep would need 11,883 distinct requests totalling 9,182,014 integer words. This is an uncapped count. The direct method stopped before emitting the certificate. Compression used **2,724** local questions and **2,289,782** words. The arithmetic reference confirmed that 163 samples stayed ambiguous, compared with 859 on the same recording restricted to three pins. The 65 plant obligations are separate.
 
 **Where compression failed.** On the 200,015-edge seven-pin holdout the method returned no verdict. The arithmetic reference found 6,503 ambiguous samples. That count is a reference observation only. The length-matched idle case and the shorter, highly varied captures show why trace length alone is a poor guide to proof cost.
+
+### Reuse products inside each question
+
+The [next Linux run](https://github.com/nazeeh111/WireWitness/actions/runs/50679311731) used [commit 5ccbc94](https://github.com/nazeeh111/WireWitness/tree/5ccbc94c9dce673bb89c1cf285da8ff475bad70a). All **14** profiles completed native replay. The [new data](factored.json) cover 1,310,004 timeline rows, counting the paired runs above. All previously checked CSV files and every direct native transcript retained their exact hashes. The former seven-pin limit is now a regression pass. Of its 200,015 events, 6,503 remained ambiguous, exactly as the arithmetic reference predicted.
+
+| Seven-pin profile | Prior words | Current words | Transfers | Scan s | Native s | Replay s | Host MiB |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `wide` | 2,289,782 | 1,421,264 | 2,724 | 0.421 | 0.370 | 1.415 | 50.6 |
+| `wide65536` | 4,440,036 | 2,754,786 | 5,276 | 3.441 | 0.749 | 5.582 | 89.3 |
+| `wide131072` | 4,850,606 | 3,009,290 | 5,763 | 6.710 | 0.788 | 9.092 | 115.8 |
+| `holdout` | limit | 3,217,752 | 6,157 | 10.051 | 0.865 | 12.775 | 142.5 |
+| `blockloss` | — | 3,045,856 | 5,844 | 7.188 | 0.784 | 9.941 | 156.6 |
+
+Keeping a pin or losing it for a block of clocks leaves long intervals with missing data. The 240,000-clock `blockloss` trace required fewer questions than `holdout`. It contained 1,418 later decisions and 9,483 unresolved events. Traffic, loss pattern and length all changed. The two traces do not isolate the causal effect of correlated loss.
+
+Each matching row needs a conjunction of tap tests and an active state test. For a subset of those dimensions let `P(S)` count the distinct projected rows. The state is one categorical dimension, retaining its whole index. Choosing a common binary product tree costs zero for a singleton. Otherwise its cost is `P(S)` plus the smallest sum of the two child costs over nonempty splits. Each projected row needs one new product at this node. Disjoint children use different leaves. This minimizes distinct subproducts in **one shared tree**, before distribution.
+
+For at most ten tap bits the [compiler](../../src/wirewitness/scan_transfer.py) tries the tree as-is and with either root factor distributed within each output group. It keeps a shorter live NAND graph only if it beats the original. There is no general optimum claim for the final NAND count. This optimization changes the checker input. The implemented FIFO is unchanged. [The verification guide](../../docs/verification.md#whole-capture-diagnosis) separates the factoring law, two concrete emitted graphs and the unverified search.
 
 ## Recheck the numbers
 

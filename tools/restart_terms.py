@@ -81,6 +81,10 @@ endmodule""".splitlines()
         match = CASE.fullmatch(item)
         expect(match, "Unexpected streaming case item")
         a, address, b, packed = map(int, match.groups())
+        expect(
+            match.groups() == tuple(map(str, (a, address, b, packed))),
+            "Noncanonical streaming case item",
+        )
         code, word = divmod(address, 1 << width)
         bit, following = divmod(packed, 1 << mem)
         expect(

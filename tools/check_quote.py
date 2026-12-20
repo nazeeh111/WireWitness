@@ -13,6 +13,31 @@ from deps import ROOT, check_source
 from quote import document, settings
 
 
+def evidence_json(raw):
+    """Decode a quotation input. No ambiguous names, floats or non-finite numbers."""
+
+    def unique(pairs):
+        result = {}
+        for key, item in pairs:
+            if key in result:
+                raise ValueError("Duplicate key in quotation input")
+            result[key] = item
+        return result
+
+    def invalid(value):
+        raise ValueError("Expected integer in quotation input")
+
+    try:
+        return json.loads(
+            raw.decode("utf-8") if isinstance(raw, bytes) else raw,
+            object_pairs_hook=unique,
+            parse_float=invalid,
+            parse_constant=invalid,
+        )
+    except RecursionError as exc:
+        raise ValueError("Quotation input is too deeply nested") from exc
+
+
 def check_binding(project, transcript, questions, upstream):
     """Refuse any change in the proof term, goal set or library configuration."""
     raw = transcript.read_bytes()
@@ -21,7 +46,7 @@ def check_binding(project, transcript, questions, upstream):
     actual = (project / "src" / "Lib.antt").read_bytes()
     if actual != expected:
         raise SystemExit("Quotation differs from the selected transcript and questions")
-    if json.loads((project / "antt-project.json").read_text()) != settings(upstream):
+    if evidence_json((project / "antt-project.json").read_text()) != settings(upstream):
         raise SystemExit("Quotation uses a different AnTT project or library mount")
     return selected
 

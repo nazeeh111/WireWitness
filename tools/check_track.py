@@ -9,7 +9,7 @@ import json
 import tempfile
 from pathlib import Path
 
-from check_quote import recheck
+from check_quote import evidence_json, recheck
 from deps import ROOT, check_source
 from restart_terms import extend
 from stream_terms import Quotation
@@ -25,7 +25,7 @@ def source(data, monitor=None):
     if monitor is not None and len(monitor) > 1024 * 1024:
         raise ValueError("Use a generated table monitor no larger than 1 MiB")
     try:
-        model = json.loads(data)
+        model = evidence_json(data)
         terms = Quotation(model)
         if monitor is not None:
             extend(terms, model, monitor)

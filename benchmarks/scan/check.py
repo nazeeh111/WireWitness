@@ -12,6 +12,9 @@ BASELINE = "fb8c17150f53f77abb933e8e69c5a4aa8a9f29cfdd68b25369a26ea32668e2d3"
 COMPRESSED = "d0713106746436a3ddb8a7718621a801e7d609472ed8018ff53572ebe3c3670b"
 
 
+FACTORED = "68fa1579b9703c154e129d6251863c68ea83865585b08c725336b551fb5e0c55"
+
+
 def need(condition, message):
     if not condition:
         raise SystemExit(message)
@@ -113,14 +116,40 @@ def main():
         and cases["holdout"]["status"] == "unknown",
         "Missing seven-pin comparison or limit control",
     )
-    print("FIFO capture records agree on all shared cases. The seven-pin holdout reached its limit.")
+    updated, folded = load(HERE / "factored.json", FACTORED)
+    need(
+        tools["limits"] == updated["limits"] and set(folded) == set(cases) | {"blockloss"},
+        "Unexpected new benchmark inputs or budget",
+    )
+    compare(cases, folded)
+    for key, row in cases.items():
+        if row["status"] == "rattle":
+            if row.get("compression"):
+                need(
+                    folded[key]["transfers"] == row["transfers"]
+                    and folded[key]["transfer_words"] < row["transfer_words"],
+                    f"No reduction on {key}",
+                )
+            else:
+                need(
+                    folded[key]["closed_sha256"] == row["closed_sha256"],
+                    f"Unexpected direct transcript change on {key}",
+                )
+    need(
+        all(r["status"] == "rattle" for r in folded.values())
+        and sum(r["matched_csv_rows"] for r in folded.values()) == 1310004
+        and folded["blockloss"]["target"] == folded["blockloss"]["focus"]["decided_at"] == 120011
+        and folded["holdout"]["counts"]["ambiguous"] == 6503,
+        "Incomplete seven-pin or block-loss regression",
+    )
+    print("14 FIFO profiles replayed in the record. All 1,310,004 rows match the reference.")
     if args.compare:
         fresh, actual = load(args.compare)
         need(
-            fresh["limits"] == tools["limits"] and actual.keys() == cases.keys(),
+            fresh["limits"] == tools["limits"] and actual.keys() == folded.keys(),
             "Different experiment",
         )
-        compare(cases, actual)
+        compare(folded, actual)
         print("Every previously checked timeline reproduced and all reference counts agree.")
 
 

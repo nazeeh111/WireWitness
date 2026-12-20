@@ -7,10 +7,10 @@ The [eight-entry ZipCPU FIFO](../stream_fifo/README.md) needs nine distinguishab
 Run from a source checkout with the [Linux checker and pinned EDA tools](../../docs/install.md). Use a fresh output path for each run.
 
 ```sh
-python3 -B integration/recurrence/compare.py --route --pdr --out build/recurrence.json
+make recurrence
 ```
 
-The [driver](compare.py) writes one JSON report. It uses temporary directories for bundles, netlists and layouts. Omit `--route` and `--pdr` for a shorter run with native replay, source checks, mapped simulation, step equivalence and queue tests. Inspect a single hardware bundle with these commands.
+The Make target includes the optional Ibex run and the [audit](audit.py). To run without downloading Ibex, use `python3 integration/recurrence/compare.py --route --pdr --out build/recurrence.json`. The [driver](compare.py) writes one JSON report. It uses temporary directories for bundles, netlists and layouts. Omit `--route` and `--pdr` for a shorter run with native replay, source checks, mapped simulation, step equivalence and queue tests. Inspect a single hardware bundle with these commands.
 
 ```sh
 ./ww track integration/stream_fifo/project.json --recurrence --synth -o build/fifo-arithmetic
@@ -32,6 +32,30 @@ The standalone iCE40 synthesis comparison used the pinned toolchain. In the JSON
 The [scheduler](../../src/wirewitness/examples/phase.sv) observes advance and request. Its small table uses one fewer LUT4. Ibex saves one LUT4 at the cost of four carry cells.
 
 For the whole design, `cases.fifo8.fifo.designs` contains the bare FIFO, a [hand counter](../stream_fifo/baseline.sv), the table and the recovered update. Subtract bare counts for instrumentation overhead. Routing reuses each netlist across seeds 1–3 on an iCE40-HX8K-CT256 at a 48 MHz target. Pins are unconstrained and timing failure is allowed. Packed area and estimated frequency can favor different designs. These are tool estimates only.
+
+## What happened inside the complete FIFO?
+
+[The Linux run](https://github.com/nazeeh111/WireWitness/actions/runs/50680238720) used [commit a62b3b6](https://github.com/nazeeh111/WireWitness/tree/a62b3b6d3fee003d0fcf6003a56de981ae72db8d). [The full record](results.json) includes all five observer pairs, design hashes, the checker identity, exact closed transcript digests, implementation checks and the measured times. These development measurements precede the version bump. The cases were selected during development. The parameter variations and the scheduler regression are engineering comparisons, with no claim of a representative distribution.
+
+| Complete design | LUT4 | FF | Carry | Packed logic cells | Estimated clock MHz, seeds 1 / 2 / 3 |
+|---|---:|---:|---:|---:|---|
+| Bare | 76 | 75 | 6 | 148 | 198.807 / 207.771 / 195.008 |
+| Hand counter | 86 | 80 | 8 | 161 | 192.901 / 158.806 / 167.364 |
+| Generated table | 93 | 80 | 6 | 167 | 170.358 / 168.549 / 183.251 |
+| Generated counter | 86 | 80 | 8 | 160 | 195.810 / 189.825 / 173.671 |
+
+Relative to the bare FIFO the generated counter added 12 packed cells. Its table added 19. The table beat the counter's estimated frequency on seed 3. Each timing is a single unconstrained estimate. The [independent reference](../stream_fifo/baseline.sv) uses knowledge of the FIFO's acceptance rules. The recovery pass reads the observer transitions.
+
+### Inspect the actual 380-gate question
+
+```sh
+./ww track integration/stream_fifo/project.json --replay docs/evidence/recurrence
+build/wirewitness-kernel < docs/evidence/recurrence/closed.ww
+```
+
+[The arithmetic bundle](../../docs/evidence/recurrence) contains the same SystemVerilog and closed transcript as the Linux study. Question 75 (zero-based) compares all eight free binary inputs, including sticky, reset and four state bits. This spans 256 assignments. A 152-leaf native tree closes that comparison. An experimental direct AnTT reduction of this question exceeded a 1 GiB per-task limit. A native Rattle acceptance and an independent AnTT reduction of that frame are different results.
+
+The `wall_ms` fields separate construction, native proof, source-level EDA checks, export and replay without a second EDA run. They exclude project import. [The comparison guard](audit.py) checks the pinned bytes, then requires the same source and mapped logic hashes, proof frames, simulation outcomes, packed counts and fault frames on replay. It permits timing and tool metadata to vary.
 
 ## How failures are exposed
 

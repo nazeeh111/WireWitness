@@ -35,6 +35,7 @@ jobs:
       - run: python3 benchmarks/audit
       - run: python3 benchmarks/scan/check.py
       - run: python3 integration/filters/audit.py
+      - run: python3 integration/recurrence/audit.py
       - run: python3 integration/channel/summarize.py --check
       - run: python3 benchmarks/model_proofs/report.py | diff -u benchmarks/model_proofs/report.md -
       - run: python3 -m unittest discover -s tests -p test_logic.py -v
@@ -94,6 +95,7 @@ jobs:
         run: |
           python3 -B tests/check_transfer_theory.py
           python3 -B tests/check_factor_theory.py
+          python3 -B tests/check_factor_rejections.py
       - name: Try every proposed answer to the five AXI transfer networks
         run: python3 -B tests/check_scan_transfers.py
       - name: Replay 74 scans against 65,536 simulated AXI input histories
@@ -133,6 +135,8 @@ jobs:
       - run: python3 tools/check_evidence.py --compare build
       - name: Compare FIFO data, flags, alarms and instrumentation faults
         run: python3 integration/stream_fifo/run.py --pdr --out build/fifo-ci
+      - name: Compare recovered counters and table logic, including twelve integrated routes
+        run: make recurrence
       - name: Prove the UART trigger and exercise Wishbone readback
         run: |
           python3 benchmarks/run.py --repeat 1 --route uart_rx

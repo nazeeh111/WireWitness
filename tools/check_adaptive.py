@@ -10,7 +10,7 @@ from pathlib import Path
 
 from adaptive_terms import adaptive_document
 from check_antt import sha
-from check_quote import recheck
+from check_quote import evidence_json, recheck
 from deps import ROOT, check_source
 from quote import settings
 
@@ -42,7 +42,7 @@ def check(args, directory):
     data = args.model.read_bytes()
     if len(data) > 16 * 1024 * 1024:
         raise ValueError("Choose a smaller example for AnTT reduction")
-    model = json.loads(data)
+    model = evidence_json(data)
     text = source(model, args.lower_only)
     folder = directory / "policy"
     (folder / "src").mkdir(parents=True)
