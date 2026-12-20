@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from . import __version__, proof
 from .common import Budget, Error, Limit
@@ -40,16 +41,23 @@ def doctor():
             print(f"  {name:<19} missing" + (" (optional)" if not required else ""))
             ok &= not required
             continue
-        env = {**os.environ}
-        if name.startswith("nextpnr"):
-            import tempfile
-
-            env["HOME"] = tempfile.gettempdir()
-        p = subprocess.run(
-            [command, flag], check=False, capture_output=True, timeout=15, text=True, env=env
-        )
+        # Some OSS CAD launchers create HOME-relative files, even for
+        # --version, and may split absolute paths that contain spaces.
+        with TemporaryDirectory(prefix="ww-doctor-") as directory:
+            p = subprocess.run(
+                [os.path.abspath(command), flag],
+                cwd=directory,
+                env={**os.environ, "HOME": "."},
+                check=False,
+                capture_output=True,
+                timeout=15,
+                text=True,
+            )
         version = (p.stdout or p.stderr).strip().splitlines()
-        print(f"  {name:<19} {version[0] if version else 'version unknown'}")
+        summary = version[0] if version else "version unknown"
+        if p.returncode:
+            summary = f"version check exited {p.returncode}" + (" (optional)" if not required else "")
+        print(f"  {name:<19} {summary}")
         ok &= p.returncode == 0 or not required
     print(f"  {'Rattle kernel':<19} {proof.executable() or 'missing'}")
     if proof.executable():
