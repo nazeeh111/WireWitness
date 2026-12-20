@@ -75,6 +75,12 @@ Omit `--lut4` for the default multiplexer implementation, or repeat the flag on 
 
 The report lists a proposed size and depth with zero cost for wires and constants. `--synth` separately counts mapped cells. For this particular memory table, [a native obstruction check and a gate-count argument](../integration/channel/LUT_PROOF.md) give matching lower bounds for the three circuits over single-output four-input LUTs. **The compiler makes no general LUT optimality claim.** Check the actual toolchain before using the result. The exported predicates use ordinary Verilog and the [Yosys hierarchy attribute](https://yosyshq.readthedocs.io/projects/yosys/en/v0.53/cmd/flatten.html). A different mapper may restructure them.
 
+## Test the event against the original RTL
+
+A proof can close on the wrong specification. In the [UART TX control experiment](../integration/channel/peripherals/#why-the-uart-result-is-separate), the first event formula predicted that ready would fall whenever the bit count was nonzero. The original transmitter held it instead. Both channel implementations replayed, yet 120 of 256 rows disagreed with the unmodified RTL. Correcting that formula required no change to the source circuit.
+
+`make peripherals` runs this corrected case, two I²C controllers and a stream tap. It compares each channel against the original source and simulates the mapped iCE40 primitives. The [offline audit](../integration/channel/peripherals/#check-the-limits-offline) recomputes the raw and encoded minimum widths from the recorded answers with Python alone.
+
 ## How many pins must the encoder read?
 
 A cheap raw bus can be a poor starting point for a narrow encoder. With `--min-inputs` the compiler first minimizes the number of crossing wires. It then minimizes the number of sender inputs read at that width. Every local bit costs one, even when several message bits depend on it. The compiler can change the code assignment in the second optimization.

@@ -1,0 +1,157 @@
+{
+  "cuts_sha256": "0644d3c0c3e6f796ca2fef9e9c0cb83df7f00d32578fc2c8c8119b305249aa7c",
+  "yosys": "Yosys 0.70+219 (git sha1 5053d0e26, Release, Clang /usr/local/osxcross/target/bin/aarch64-apple-darwin25.5-clang++ 21.1.8)",
+  "iverilog": "Icarus Verilog version 14.0 (devel) (s20260301-670-g2b8d42dc0-dirty)",
+  "cuts": {
+    "i2c_master": {
+      "status": "inconclusive",
+      "import_sha256": "9c4e05759f356e9ddd91af6981a1fcc10466cad0af6e5afb6553787fe9ea0328",
+      "mux": {
+        "error": "wirewitness \u2014 Unknown or high-impedance constant 'x' reaches the selected cone\n"
+      },
+      "lut4": {
+        "error": "wirewitness \u2014 Unknown or high-impedance constant 'x' reaches the selected cone\n"
+      },
+      "error": "Incomplete pair or changed labels"
+    },
+    "i2c_slave": {
+      "status": "inconclusive",
+      "import_sha256": "f5652e79500db9662ad6077f2b7c44439bfedef45d6743dbd074877d6c10d7f4",
+      "mux": {
+        "error": "wirewitness \u2014 Unknown or high-impedance constant 'x' reaches the selected cone\n"
+      },
+      "lut4": {
+        "error": "wirewitness \u2014 Unknown or high-impedance constant 'x' reaches the selected cone\n"
+      },
+      "error": "Incomplete pair or changed labels"
+    },
+    "axis_tap": {
+      "status": "inconclusive",
+      "import_sha256": "9b659c8c99dcef1feba2f859369c8c127a1b5539c35245446e35591de9fa8106",
+      "mux": {
+        "error": "wirewitness \u2014 Unknown or high-impedance constant 'x' reaches the selected cone\n"
+      },
+      "lut4": {
+        "error": "wirewitness \u2014 Unknown or high-impedance constant 'x' reaches the selected cone\n"
+      },
+      "error": "Incomplete pair or changed labels"
+    },
+    "uart_tx": {
+      "status": "inconclusive",
+      "import_sha256": "e9559ddebf124f8fbface06bf7091296baa78c7acab95a36b40a919663349d34",
+      "mux": {
+        "questions": 262,
+        "proof": "rattle",
+        "eda": {
+          "decoder_rows": 32,
+          "encoder_words": 32,
+          "raw_checked": true,
+          "simulated_rows": 256,
+          "yosys_sat_checks": 4
+        },
+        "mapping": {
+          "raw": {
+            "carry": 0,
+            "cells": {
+              "SB_LUT4": 5
+            },
+            "ff": 0,
+            "lut4": 5,
+            "ram": 0
+          },
+          "receiver": {
+            "carry": 0,
+            "cells": {
+              "SB_LUT4": 3
+            },
+            "ff": 0,
+            "lut4": 3,
+            "ram": 0
+          },
+          "sender": {
+            "carry": 0,
+            "cells": {
+              "SB_LUT4": 3
+            },
+            "ff": 0,
+            "lut4": 3,
+            "ram": 0
+          }
+        },
+        "kernel": "d2b6693c34be567cb821f3f2ad9603a2462c9cd2052470744a9274003d61a014",
+        "proof_sha256": "f111bd4536980cac504334232146c7d828a2bd178ae3f3f3d95edbcf6d4738dd",
+        "channel_sv": "8eb1857d11e67f64555d53ec85ce9ea9da3202a583afd9463216eb0ff848bb3d",
+        "raw_sv": "ede5c1b9ff2fcc09abb32bf086ac9c6f40d13d08b9082a3973d377a5c45829a2",
+        "pair_lut4": 6
+      },
+      "lut4": {
+        "questions": 265,
+        "proof": "rattle",
+        "eda": {
+          "decoder_rows": 32,
+          "encoder_words": 32,
+          "raw_checked": true,
+          "simulated_rows": 256,
+          "yosys_sat_checks": 4
+        },
+        "mapping": {
+          "raw": {
+            "carry": 0,
+            "cells": {
+              "SB_LUT4": 6,
+              "ww_raw_predicate_0": 1,
+              "ww_raw_predicate_1": 1,
+              "ww_raw_predicate_2": 1
+            },
+            "ff": 0,
+            "lut4": 6,
+            "ram": 0
+          },
+          "receiver": {
+            "carry": 0,
+            "cells": {
+              "SB_LUT4": 3
+            },
+            "ff": 0,
+            "lut4": 3,
+            "ram": 0
+          },
+          "sender": {
+            "carry": 0,
+            "cells": {
+              "SB_LUT4": 3,
+              "ww_sender_predicate_0": 1
+            },
+            "ff": 0,
+            "lut4": 3,
+            "ram": 0
+          }
+        },
+        "kernel": "d2b6693c34be567cb821f3f2ad9603a2462c9cd2052470744a9274003d61a014",
+        "proof_sha256": "e74bed34e119673bd741150cbd6690ccbe415dc657d3e7acdbbfa78e980987ad",
+        "channel_sv": "1809b53693019b9c38a5e90cb48d3e02d6bcb4a7bb2dc6f115f5ed4cf3e2bdd8",
+        "raw_sv": "cdbd9a596dc3e35e214992c4f7182a3fad81c4d90ae8dc82d05932e49865be3f",
+        "proposal": {
+          "raw": {
+            "depth": 3,
+            "lut4": 6
+          },
+          "receiver": {
+            "depth": 1,
+            "lut4": 3
+          },
+          "sender": {
+            "depth": 2,
+            "lut4": 3
+          }
+        },
+        "pair_lut4": 6
+      },
+      "table_sha256": "20369f51377b134ce61a8ef015ecfaa77436ecf85450c1a732d8c5ceb04ed45b",
+      "raw_bits": 5,
+      "encoded_bits": 2,
+      "rows": 256,
+      "error": "Different upstream rows"
+    }
+  }
+}

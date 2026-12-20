@@ -7,7 +7,9 @@
 
 **Find the cheapest set of FPGA probes that can detect a failure.** Give WireWitness your Verilog, a failure condition and a list of signals you can afford to expose. It generates a synthesizable trigger, or two executions that prove why your probes cannot tell failure from success.
 
-On the recorded UART receiver, the cheapest immediate detector costs **20**, above a budget of 6. Wait one clock and the existing status signals suffice at extra cost **0**. Both contracts ask about the same internal condition. Sources: [benchmarks/README.md](benchmarks/README.md), [uart_now](benchmarks/cases/uart_now.json), [uart_rx](benchmarks/cases/uart_rx.json), [placement.json](benchmarks/results/placement.json).
+[**Download the Linux compiler**](docs/install.md#linux-download-with-native-checker) · [Open the interactive studio](https://nazeeh111.github.io/WireWitness/) · [Read the proof boundaries](docs/verification.md)
+
+On the recorded UART receiver, the cheapest immediate detector costs **20**, above a budget of 6. Wait one clock and the existing status signals suffice at extra cost **0**. Both contracts ask about the same internal condition. Compare the [immediate](benchmarks/cases/uart_now.json) and [delayed](benchmarks/cases/uart_rx.json) contracts with the [recorded measurements](benchmarks/results/placement.json).
 
 ![Compiler flow from RTL and a failure event to a checked trigger or a hidden pair](docs/architecture.png)
 
@@ -80,7 +82,7 @@ Open `build/fifo/report.html` to inspect each transition or download the generat
 
 ## Compile a monitor
 
-For new hardware, use Python 3.10+, Yosys, Z3, Icarus Verilog and a [built Rattle checker](docs/install.md). The host has no third-party Python runtime dependencies. A source build can start with `make bootstrap` and `make kernel` on x86-64 Linux. There is also an [explicit community bootstrap option](docs/install.md#community-bootstrap).
+For new hardware, use Python 3.10+, Yosys, Z3, Icarus Verilog and the [native Rattle checker](docs/install.md#linux-download-with-native-checker). The host has no third-party Python runtime dependencies. The [Linux download](https://github.com/nazeeh111/WireWitness/releases/tag/v0.1.1) includes the checker and its build receipt. A source build starts with `make source`, `make bootstrap` and `make kernel` on x86-64 Linux. There is also an [explicit community bootstrap option](docs/install.md#community-bootstrap).
 
 ```sh
 ./ww doctor
@@ -121,6 +123,7 @@ The checker, studio and CLI all run locally. [How it works](docs/architecture.md
 ## Evidence and limits
 
 - [All ten RTL contracts](benchmarks/model_proofs/report.md) produced a joint detector and price proof. On the AXI FIFO, the adaptive split search found a 6,557-leaf proof. Three fixed orders exhausted their 32,767-node budgets. Other orders may work.
+- [Four peripheral controllers](integration/channel/peripherals/) expose a tradeoff in channel design. Factoring saved one receiver LUT on two cuts and tied on two. The raw decoder grew on both I²C examples. The [original UART prediction](integration/channel/peripherals/#why-the-uart-result-is-separate) failed 120 of 256 simulation rows despite a valid code for the stated formula.
 - [Twelve recorded benchmark suites](benchmarks/README.md) include AXI, UART, Ibex and PicoRV32. Run `python3 benchmarks/audit` without the hardware tools to check the inventory and cross-references. Each measurement names the compiler revision and configuration it used.
 - [An extra clock on a UART](benchmarks/uart.md) cuts the probe price from 20 to zero. A serial simulation shows why a hardware overrun flag can still coincide with two successful deliveries. [A FIFO with different admission rules](benchmarks/fifo.md) shows that waiting can also increase cost.
 - [Boot PicoRV32](benchmarks/pico.md) and inspect three stalls that look identical on the original probes. A generated trigger singles out the monitored transfer. No upstream bug is implied.

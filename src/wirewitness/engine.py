@@ -312,8 +312,14 @@ def verify_artifacts(result, data, timeout, *, measurements=False, viewer=False)
     if measurements:
         saved = parse_json(data["report.json"].decode())
         require(isinstance(saved, dict), "Malformed report")
+        regenerated = result.report()
+        # The producer version is historical metadata. Keep the recorded
+        # tag only for a known compatible report format. Never change the
+        # import, binding, checked questions or regenerated files for it.
+        if "version" in regenerated and saved.get("version") in ("0.1.0",):
+            regenerated["version"] = saved["version"]
         expected["report.json"] = canonical(
-            {**result.report(), "eda": saved.get("eda"), "mapping": saved.get("mapping")}
+            {**regenerated, "eda": saved.get("eda"), "mapping": saved.get("mapping")}
         )
     if viewer and "report.html" in data:
         expected["report.html"] = result.render(expected)

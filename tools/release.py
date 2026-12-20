@@ -9,12 +9,15 @@ import hashlib
 import io
 import json
 import subprocess
+import sys
 import tarfile
 from pathlib import Path
 
 from deps import COMPILER_SHA, REVISION, ROOT
 
-VERSION = "0.1.0"
+sys.path.insert(0, str(ROOT / "src"))
+from wirewitness import __version__ as VERSION
+
 PACKAGE = f"wirewitness-{VERSION}-linux-x86_64"
 # Sorted relative paths and their SHA-256 map in the pinned community kit
 # (tools/deps.py). Review both when updating the upstream toolchain.

@@ -89,6 +89,15 @@ jobs:
         run: |
           make channels
           diff -u integration/channel/results.json build/channel-integration/results.json
+      - name: Check direct peripheral imports, encoded widths and mapped controllers
+        run: make peripherals
+      - name: Reproduce the original UART prediction failure on the same 256 inputs
+        run: |
+          if python3 integration/channel/peripherals/compare.py --only uart_tx --original-uart --out build/uart-original > build/uart-original.log; then
+            echo "Expected the original prediction to disagree with upstream UART TX."
+            exit 1
+          fi
+          grep -Fx 'Upstream differs on 120/256 rows' build/uart-original.log
       - name: Check the skid control recurrence, implementation and support lower bound
         run: make axis-proof
       - run: make lut-proof
@@ -104,4 +113,4 @@ jobs:
       - name: Assemble a private candidate and run its self-test
         run: |
           make release
-          python3 tools/check_release.py dist/wirewitness-0.1.0-linux-x86_64.tar.gz
+          python3 tools/check_release.py "dist/wirewitness-$(./ww --version)-linux-x86_64.tar.gz"

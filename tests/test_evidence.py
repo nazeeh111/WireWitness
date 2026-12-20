@@ -96,6 +96,22 @@ class ReplayTests(unittest.TestCase):
                     (tmp / f).write_bytes(z.read(f))
             self.assertEqual(verify_bundle(self.project, tmp, eda=False, timeout=TIME).cost, 2)
 
+    def test_replay_historical_report_still_requires_the_same_price(self):
+        for version, cost, accept in (("0.1.0", 2, True), ("0.1.0", 0, False), ("other", 2, False)):
+            with self.subTest(version=version, cost=cost), tempfile.TemporaryDirectory() as tmp:
+                files = dict(self.files)
+                report = json.loads(files["report.json"])
+                files["report.json"] = canonical({**report, "version": version, "cost": cost})
+                files["report.html"] = self.result.render(files)
+                path = Path(tmp)
+                rewrite(path, files, self.project.binding)
+                if accept:
+                    result = verify_bundle(self.project, path, eda=False, timeout=TIME)
+                    self.assertEqual(result.cost, 2)
+                else:
+                    with self.assertRaisesRegex(Error, "Regenerated report"):
+                        verify_bundle(self.project, path, eda=False, timeout=TIME)
+
     def test_rehashing_does_not_authenticate_code_or_price(self):
         for name in (
             "monitor.sv",

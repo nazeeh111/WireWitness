@@ -8,7 +8,7 @@ KIT = build/community
 export PYTHONDONTWRITEBYTECODE := 1
 export PYTHONPATH := $(CURDIR)/src
 
-.PHONY: help source bootstrap kernel community community-deps check-logic quote adaptive-proof tracking-proof channel-proof axis-proof cell-proof channels channel-map lut-proof check-tour doctor test test-all test-ui test-live test-portable stress-observer demo studio tour bench integrated scaling scope arbiter fifo wheel release
+.PHONY: help source bootstrap kernel community community-deps check-logic quote adaptive-proof tracking-proof channel-proof axis-proof cell-proof channels peripherals channel-map lut-proof check-tour doctor test test-all test-ui test-live test-portable stress-observer demo studio tour bench integrated scaling scope arbiter fifo wheel release
 
 help:
 	@printf '%s\n' \
@@ -24,6 +24,7 @@ help:
 	  'make channel-proof  Prove three widths and one hidden pair in AnTT' \
 	  'make axis-proof     Prove one-bit AXI control on every active prefix after make channels' \
 	  'make channels       Simulate the encoder with a CPU and an AXI register' \
+	  'make peripherals   Replay four real control interfaces and compare two channel mappings' \
 	  'make cell-proof     Compare the 12 imported cell types with AnTT and Icarus' \
 	  'make lut-proof      Replay the memory interface LUT4 obstructions' \
 	  'make channel-map    Simulate and route the registered channels and controls' \
@@ -87,6 +88,10 @@ axis-proof:
 
 channels:
 	$(PYTHON) integration/channel/run.py
+
+peripherals:
+	$(PYTHON) integration/channel/peripherals/compare.py --out build/peripherals
+	$(PYTHON) integration/channel/peripherals/audit.py build/peripherals/results.json
 
 lut-proof:
 	$(PYTHON) integration/channel/lut_proof.py --replay integration/channel/requests-lut4.json

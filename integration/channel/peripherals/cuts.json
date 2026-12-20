@@ -1,0 +1,61 @@
+{
+  "protocol": "WireWitness cut comparison 1",
+  "scope": "A single sample before a rising edge, reset inactive, arbitrary entry under listed assumptions. All binary combinations of the named X and Y bits, including invalid machine states. No reachability claim.",
+  "primary": "Compare standalone Yosys synth_ice40 SB_LUT4 sender plus receiver counts, default mux versus --lut4. Same labels, no --min-inputs. Record raw baseline separately. Retain all attempted cases and failures.",
+  "checks": "Rattle, generated hardware simulation and SAT, and comparison to original RTL for every X,Y. Any failed check leaves that pair inconclusive.",
+  "cuts": {
+    "i2c_master": {
+      "description": "Active same-address write command dispatch. Detect repeated start, stop and request for another data byte.",
+      "repo": "alexforencich/verilog-i2c",
+      "rev": "a65be4045e898a52e791c6ee71f8f79a7cd2e129",
+      "file": "rtl/i2c_master.v",
+      "sha256": "9c4e05759f356e9ddd91af6981a1fcc10466cad0af6e5afb6553787fe9ea0328",
+      "send": ["s_axis_cmd_start", "s_axis_cmd_read", "s_axis_cmd_write", "s_axis_cmd_write_multiple", "s_axis_cmd_stop"],
+      "observed": ["s_axis_cmd_valid", "s_axis_cmd_ready", "stop_on_idle"],
+      "assume": ["state_reg == 5'd1", "phy_state_reg == 5'd1", "s_axis_cmd_address == 7'h2a", "addr_reg == 7'h2a"],
+      "events": ["phy_start_bit", "phy_stop_bit", "s_axis_data_tready_next"],
+      "rows": 256
+    },
+    "i2c_slave": {
+      "description": "Write-byte handling with stable high SDA. Detect next low SCL, advance to bit sampling, pending byte and AXI valid.",
+      "repo": "alexforencich/verilog-i2c",
+      "rev": "a65be4045e898a52e791c6ee71f8f79a7cd2e129",
+      "file": "rtl/i2c_slave.v",
+      "sha256": "64dac1c393ddd30263247e7679f3c8c4b3833753aa6128a90675914bbf6460ad",
+      "import": "Explicitly declare six implicit one-bit wires for strict Yosys import. Simulate the untouched upstream RTL.",
+      "send": ["scl_i_reg", "last_scl_i_reg", "scl_o_reg", "data_valid_reg", "data_out_reg_valid_reg", "m_axis_data_tvalid"],
+      "observed": ["m_axis_data_tready", "release_bus"],
+      "assume": ["state_reg == 5'd3", "sda_i_reg", "last_sda_i_reg"],
+      "events": ["!scl_o_next", "state_next == 5'd4", "data_out_reg_valid_next", "m_axis_data_tvalid_next"],
+      "rows": 256
+    },
+    "axis_tap": {
+      "description": "Stream tap frame handling. Detect saved last word, forwarded valid and last flags and entry or stay in wait.",
+      "repo": "alexforencich/verilog-axis",
+      "rev": "48ff7a7e2ef782cf778d47910cf85835c64b1bce",
+      "file": "rtl/axis_tap.v",
+      "sha256": "9b659c8c99dcef1feba2f859369c8c127a1b5539c35245446e35591de9fa8106",
+      "send": ["state_reg", "tap_axis_tready", "tap_axis_tvalid", "tap_axis_tlast"],
+      "observed": ["m_axis_tready_int_reg", "frame_reg"],
+      "assume": [],
+      "events": ["store_last_word", "m_axis_tvalid_int", "m_axis_tlast_int", "state_next == 2'd3"],
+      "rows": 128
+    },
+    "uart_tx": {
+      "description": "At a prescale tick, predict TXD, input ready and bit count zero after the edge. Include all 16 bit counts.",
+      "repo": "alexforencich/verilog-uart",
+      "rev": "1b867e53af738e4a8bc7c839ca2f1c07f40382dc",
+      "file": "rtl/uart_tx.v",
+      "sha256": "e9559ddebf124f8fbface06bf7091296baa78c7acab95a36b40a919663349d34",
+      "send": ["bit_cnt", "data_reg[0]"],
+      "observed": ["s_axis_tvalid", "txd", "s_axis_tready"],
+      "assume": ["prescale_reg == 19'd0"],
+      "events": [
+        "bit_cnt == 4'd1 || (bit_cnt != 4'd0 && data_reg[0]) || (bit_cnt == 4'd0 && !s_axis_tvalid && txd)",
+        "bit_cnt == 4'd0 && (!s_axis_tvalid || !s_axis_tready)",
+        "bit_cnt == 4'd1 || (bit_cnt == 4'd0 && !s_axis_tvalid)"
+      ],
+      "rows": 256
+    }
+  }
+}

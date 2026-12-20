@@ -1,0 +1,507 @@
+{
+  "cuts_sha256": "0644d3c0c3e6f796ca2fef9e9c0cb83df7f00d32578fc2c8c8119b305249aa7c",
+  "direct": false,
+  "original_uart": false,
+  "amendment_sha256": "5f7d444ac8d2f44fc8999de15688fb5d71579a7d70b075ad9742267e5608005a",
+  "yosys": "Yosys 0.70+219 (git sha1 5053d0e26, Release, Clang /usr/local/osxcross/target/bin/aarch64-apple-darwin25.5-clang++ 21.1.8)",
+  "iverilog": "Icarus Verilog version 14.0 (devel) (s20260301-670-g2b8d42dc0-dirty)",
+  "cuts": {
+    "i2c_master": {
+      "status": "checked",
+      "import_sha256": "628629292c2960cdc7d3a43d786418fd9bf9f1be229f44100f2d16e91598ba1f",
+      "equiv_cells": 173,
+      "mux": {
+        "questions": 262,
+        "proof": "rattle",
+        "eda": {
+          "decoder_rows": 32,
+          "encoder_words": 32,
+          "raw_checked": true,
+          "simulated_rows": 256,
+          "yosys_sat_checks": 4
+        },
+        "mapping": {
+          "raw": {
+            "carry": 0,
+            "cells": {
+              "SB_LUT4": 7
+            },
+            "ff": 0,
+            "lut4": 7,
+            "ram": 0
+          },
+          "receiver": {
+            "carry": 0,
+            "cells": {
+              "SB_LUT4": 4
+            },
+            "ff": 0,
+            "lut4": 4,
+            "ram": 0
+          },
+          "sender": {
+            "carry": 0,
+            "cells": {
+              "SB_LUT4": 3
+            },
+            "ff": 0,
+            "lut4": 3,
+            "ram": 0
+          }
+        },
+        "kernel": "d2b6693c34be567cb821f3f2ad9603a2462c9cd2052470744a9274003d61a014",
+        "proof_sha256": "d9f7163f0315d521dc9bffd0a0d34c8e7f37206d44a7832807e1465bc9d3a5ba",
+        "channel_sv": "c31d3dd627210c5977419a419ecf5722c6c57e05bcb4ee1a3e036d3d16c9050a",
+        "raw_sv": "399a11d902bb9fc045869e1ed27f1e44efe1399caa226c9abd322865ecedbee5",
+        "pair_lut4": 7,
+        "mapped_simulated": true
+      },
+      "lut4": {
+        "questions": 265,
+        "proof": "rattle",
+        "eda": {
+          "decoder_rows": 32,
+          "encoder_words": 32,
+          "raw_checked": true,
+          "simulated_rows": 256,
+          "yosys_sat_checks": 4
+        },
+        "mapping": {
+          "raw": {
+            "carry": 0,
+            "cells": {
+              "SB_LUT4": 10,
+              "ww_raw_predicate_0": 1,
+              "ww_raw_predicate_1": 1,
+              "ww_raw_predicate_2": 1,
+              "ww_raw_predicate_5": 1,
+              "ww_raw_predicate_6": 1,
+              "ww_raw_predicate_8": 1,
+              "ww_raw_predicate_9": 1
+            },
+            "ff": 0,
+            "lut4": 10,
+            "ram": 0
+          },
+          "receiver": {
+            "carry": 0,
+            "cells": {
+              "SB_LUT4": 4,
+              "ww_receiver_predicate_0": 1
+            },
+            "ff": 0,
+            "lut4": 4,
+            "ram": 0
+          },
+          "sender": {
+            "carry": 0,
+            "cells": {
+              "SB_LUT4": 3,
+              "ww_sender_predicate_0": 1
+            },
+            "ff": 0,
+            "lut4": 3,
+            "ram": 0
+          }
+        },
+        "kernel": "d2b6693c34be567cb821f3f2ad9603a2462c9cd2052470744a9274003d61a014",
+        "proof_sha256": "dd276a71c365eeedb6f7453ee92b28a47d49b1fb5eb59c41ad1c721e49287281",
+        "channel_sv": "6a6b6929113eb02d763fe6a0fb94681dd822911512f91f1ebecea3bfe612fd72",
+        "raw_sv": "89386e0631856413ae84aca2bdc6d0cd4f2971e26cf7289cdc2e351f88b6fb95",
+        "proposal": {
+          "raw": {
+            "depth": 3,
+            "lut4": 10
+          },
+          "receiver": {
+            "depth": 2,
+            "lut4": 4
+          },
+          "sender": {
+            "depth": 2,
+            "lut4": 3
+          }
+        },
+        "pair_lut4": 7,
+        "mapped_simulated": true
+      },
+      "table_sha256": "a269042a320e23b9556158e2c9c1e8380da9c90b513b720dadb0573b85d50e73",
+      "raw_bits": 5,
+      "encoded_bits": 2,
+      "rows": 256,
+      "response_classes": 4,
+      "upstream_rows_sha256": "47d2177d80754f10d8fa2ceb9f62413f963afd337894549c852806de5ba63eb6"
+    },
+    "i2c_slave": {
+      "status": "checked",
+      "import_sha256": "c0e6f11b48e40661d2b8bb077dfe168caf55d5baa3822c1e769a76abee830819",
+      "equiv_cells": 127,
+      "mux": {
+        "questions": 263,
+        "proof": "rattle",
+        "eda": {
+          "decoder_rows": 80,
+          "encoder_words": 64,
+          "raw_checked": true,
+          "simulated_rows": 256,
+          "yosys_sat_checks": 4
+        },
+        "mapping": {
+          "raw": {
+            "carry": 0,
+            "cells": {
+              "SB_LUT4": 7
+            },
+            "ff": 0,
+            "lut4": 7,
+            "ram": 0
+          },
+          "receiver": {
+            "carry": 0,
+            "cells": {
+              "SB_LUT4": 9
+            },
+            "ff": 0,
+            "lut4": 9,
+            "ram": 0
+          },
+          "sender": {
+            "carry": 0,
+            "cells": {
+              "SB_LUT4": 3
+            },
+            "ff": 0,
+            "lut4": 3,
+            "ram": 0
+          }
+        },
+        "kernel": "d2b6693c34be567cb821f3f2ad9603a2462c9cd2052470744a9274003d61a014",
+        "proof_sha256": "6fc202debb787bd8100eb8863f18dc70a69f584251eb41108bd63e51fd02644b",
+        "channel_sv": "613b065a3bbb0e93b9ab1944018ce65db8e1d2fdc7ab347f859c07b7b25826b5",
+        "raw_sv": "a98fa1dda811cb5123b8deece1318da87dc673b02c3bab96c06db2ba72da0397",
+        "pair_lut4": 12,
+        "mapped_simulated": true
+      },
+      "lut4": {
+        "questions": 266,
+        "proof": "rattle",
+        "eda": {
+          "decoder_rows": 80,
+          "encoder_words": 64,
+          "raw_checked": true,
+          "simulated_rows": 256,
+          "yosys_sat_checks": 4
+        },
+        "mapping": {
+          "raw": {
+            "carry": 0,
+            "cells": {
+              "SB_LUT4": 8,
+              "ww_raw_predicate_0": 1,
+              "ww_raw_predicate_1": 1,
+              "ww_raw_predicate_3": 1,
+              "ww_raw_predicate_4": 1
+            },
+            "ff": 0,
+            "lut4": 8,
+            "ram": 0
+          },
+          "receiver": {
+            "carry": 0,
+            "cells": {
+              "SB_LUT4": 8,
+              "ww_receiver_predicate_0": 1,
+              "ww_receiver_predicate_1": 1,
+              "ww_receiver_predicate_3": 1,
+              "ww_receiver_predicate_4": 1
+            },
+            "ff": 0,
+            "lut4": 8,
+            "ram": 0
+          },
+          "sender": {
+            "carry": 0,
+            "cells": {
+              "SB_LUT4": 3
+            },
+            "ff": 0,
+            "lut4": 3,
+            "ram": 0
+          }
+        },
+        "kernel": "d2b6693c34be567cb821f3f2ad9603a2462c9cd2052470744a9274003d61a014",
+        "proof_sha256": "f413f4c332e90d58b7dc49eb75443856f75c9385d78610a33bc05f0f95fc027c",
+        "channel_sv": "efa04ab386306a2b9ca43cf857211cba9f86eddd34acc6d7729edc60de08f3e8",
+        "raw_sv": "b2ea183549178b520631b5a1af672eb5d8b7500edd1edb56e9eeb275fb4fd915",
+        "proposal": {
+          "raw": {
+            "depth": 3,
+            "lut4": 8
+          },
+          "receiver": {
+            "depth": 3,
+            "lut4": 8
+          },
+          "sender": {
+            "depth": 1,
+            "lut4": 3
+          }
+        },
+        "pair_lut4": 11,
+        "mapped_simulated": true
+      },
+      "table_sha256": "f759cc9ef7f9b05b1db3a0f69fac3f3088a04258fe1ef99c14bd740808261897",
+      "raw_bits": 6,
+      "encoded_bits": 5,
+      "rows": 256,
+      "response_classes": 20,
+      "upstream_rows_sha256": "5bb2c5bd1338672a9957ecc9e441a66da05b669e5193029188c1a75eed551bfd"
+    },
+    "axis_tap": {
+      "status": "checked",
+      "import_sha256": "0063144e824503fa11d45598b7e9289152a3001c611f216b256c912d2a925924",
+      "equiv_cells": 74,
+      "mux": {
+        "questions": 135,
+        "proof": "rattle",
+        "eda": {
+          "decoder_rows": 36,
+          "encoder_words": 32,
+          "raw_checked": true,
+          "simulated_rows": 128,
+          "yosys_sat_checks": 4
+        },
+        "mapping": {
+          "raw": {
+            "carry": 0,
+            "cells": {
+              "SB_LUT4": 9
+            },
+            "ff": 0,
+            "lut4": 9,
+            "ram": 0
+          },
+          "receiver": {
+            "carry": 0,
+            "cells": {
+              "SB_LUT4": 8
+            },
+            "ff": 0,
+            "lut4": 8,
+            "ram": 0
+          },
+          "sender": {
+            "carry": 0,
+            "cells": {
+              "SB_LUT4": 5
+            },
+            "ff": 0,
+            "lut4": 5,
+            "ram": 0
+          }
+        },
+        "kernel": "d2b6693c34be567cb821f3f2ad9603a2462c9cd2052470744a9274003d61a014",
+        "proof_sha256": "79288892fdf74c885103faad693dcb9214a8417b801072040f3c6e2813a89c78",
+        "channel_sv": "354daf059669ea66d7dd273cee58f61150e2f0deaa054c8ce17d4c758e2fef5d",
+        "raw_sv": "6e5c0f1a3e584d8a8cab9f7a07b9dfec2da1723c5df0f94071ffef3b265c9814",
+        "pair_lut4": 13,
+        "mapped_simulated": true
+      },
+      "lut4": {
+        "questions": 138,
+        "proof": "rattle",
+        "eda": {
+          "decoder_rows": 36,
+          "encoder_words": 32,
+          "raw_checked": true,
+          "simulated_rows": 128,
+          "yosys_sat_checks": 4
+        },
+        "mapping": {
+          "raw": {
+            "carry": 0,
+            "cells": {
+              "SB_LUT4": 9,
+              "ww_raw_predicate_0": 1,
+              "ww_raw_predicate_1": 1,
+              "ww_raw_predicate_2": 1,
+              "ww_raw_predicate_3": 1,
+              "ww_raw_predicate_5": 1,
+              "ww_raw_predicate_6": 1
+            },
+            "ff": 0,
+            "lut4": 9,
+            "ram": 0
+          },
+          "receiver": {
+            "carry": 0,
+            "cells": {
+              "SB_LUT4": 7,
+              "ww_receiver_predicate_0": 1,
+              "ww_receiver_predicate_1": 1,
+              "ww_receiver_predicate_2": 1
+            },
+            "ff": 0,
+            "lut4": 7,
+            "ram": 0
+          },
+          "sender": {
+            "carry": 0,
+            "cells": {
+              "SB_LUT4": 5,
+              "ww_sender_predicate_0": 1
+            },
+            "ff": 0,
+            "lut4": 5,
+            "ram": 0
+          }
+        },
+        "kernel": "d2b6693c34be567cb821f3f2ad9603a2462c9cd2052470744a9274003d61a014",
+        "proof_sha256": "c1d0a4d6302a91657adb748c12bd914e2b16c9dcdc512ca8e3f3df04f974edfc",
+        "channel_sv": "faf9fb11f43f64f73755f31b085596dcc10dbd5060f4213b84799df6e1d31247",
+        "raw_sv": "a89834592487b365bad5bb49c5008c22675a56f153bbd829a0498a936492ab91",
+        "proposal": {
+          "raw": {
+            "depth": 3,
+            "lut4": 9
+          },
+          "receiver": {
+            "depth": 2,
+            "lut4": 7
+          },
+          "sender": {
+            "depth": 2,
+            "lut4": 5
+          }
+        },
+        "pair_lut4": 12,
+        "mapped_simulated": true
+      },
+      "table_sha256": "0198dacbce76bb397ced63320bff2c0c94c14d3757af2b66cc62e64657f16c45",
+      "raw_bits": 5,
+      "encoded_bits": 4,
+      "rows": 128,
+      "response_classes": 9,
+      "upstream_rows_sha256": "7a9393940e701598ab1c98f976f9efbd1d8c83b195b88b86c7c33ea43b40ae1d"
+    },
+    "uart_tx": {
+      "status": "checked",
+      "import_sha256": "e9559ddebf124f8fbface06bf7091296baa78c7acab95a36b40a919663349d34",
+      "mux": {
+        "questions": 262,
+        "proof": "rattle",
+        "eda": {
+          "decoder_rows": 32,
+          "encoder_words": 32,
+          "raw_checked": true,
+          "simulated_rows": 256,
+          "yosys_sat_checks": 4
+        },
+        "mapping": {
+          "raw": {
+            "carry": 0,
+            "cells": {
+              "SB_LUT4": 5
+            },
+            "ff": 0,
+            "lut4": 5,
+            "ram": 0
+          },
+          "receiver": {
+            "carry": 0,
+            "cells": {
+              "SB_LUT4": 3
+            },
+            "ff": 0,
+            "lut4": 3,
+            "ram": 0
+          },
+          "sender": {
+            "carry": 0,
+            "cells": {
+              "SB_LUT4": 3
+            },
+            "ff": 0,
+            "lut4": 3,
+            "ram": 0
+          }
+        },
+        "kernel": "d2b6693c34be567cb821f3f2ad9603a2462c9cd2052470744a9274003d61a014",
+        "proof_sha256": "01b7aa9e2cf76729b55eadbaf7f7f845dddba7e0ac3dbc3ad17124bbc67a4815",
+        "channel_sv": "732f36bc2e91e0577a25f9448c99ec8dee882fb07ea6218b1fe4c1096ebb58bd",
+        "raw_sv": "e1a704399d627218ed2ff42ab37f0cf452310aa98dd04b142a5af22d5e49ef61",
+        "pair_lut4": 6,
+        "mapped_simulated": true
+      },
+      "lut4": {
+        "questions": 265,
+        "proof": "rattle",
+        "eda": {
+          "decoder_rows": 32,
+          "encoder_words": 32,
+          "raw_checked": true,
+          "simulated_rows": 256,
+          "yosys_sat_checks": 4
+        },
+        "mapping": {
+          "raw": {
+            "carry": 0,
+            "cells": {
+              "SB_LUT4": 5,
+              "ww_raw_predicate_0": 1,
+              "ww_raw_predicate_1": 1
+            },
+            "ff": 0,
+            "lut4": 5,
+            "ram": 0
+          },
+          "receiver": {
+            "carry": 0,
+            "cells": {
+              "SB_LUT4": 3
+            },
+            "ff": 0,
+            "lut4": 3,
+            "ram": 0
+          },
+          "sender": {
+            "carry": 0,
+            "cells": {
+              "SB_LUT4": 3,
+              "ww_sender_predicate_0": 1
+            },
+            "ff": 0,
+            "lut4": 3,
+            "ram": 0
+          }
+        },
+        "kernel": "d2b6693c34be567cb821f3f2ad9603a2462c9cd2052470744a9274003d61a014",
+        "proof_sha256": "fe4ff2dbcc464b08eefbd59b9311394c1b49bf21eac4f917f69047b76de741b5",
+        "channel_sv": "8d109d419013d6c9907abefd9a26efc0ce7697a2ec2981d0b3f14e2d6242941b",
+        "raw_sv": "9b121667fec000a739aabf9327f5324d2e6e4c6a67298d03e7476b26713ce648",
+        "proposal": {
+          "raw": {
+            "depth": 3,
+            "lut4": 5
+          },
+          "receiver": {
+            "depth": 1,
+            "lut4": 3
+          },
+          "sender": {
+            "depth": 2,
+            "lut4": 3
+          }
+        },
+        "pair_lut4": 6,
+        "mapped_simulated": true
+      },
+      "table_sha256": "76ba6f6c5a1b397c43633d09e2c7ee580b9ec4f2cbf41e72c89706686d55c0cb",
+      "raw_bits": 5,
+      "encoded_bits": 2,
+      "rows": 256,
+      "response_classes": 4,
+      "upstream_rows_sha256": "587e81b8958731e6c3d81cb9ec9fd8d0fc16603b8451396d8b1f9f24efc5620a"
+    }
+  }
+}

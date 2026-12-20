@@ -2,6 +2,10 @@
 
 This is an index of decisions that affect interpretation of evidence. For commands, start at [installation](install.md) and [replay](verification.md). Each receipt describes one run. Build locally to check it again.
 
+## 2026-12-20 · Preserve the failed UART prediction
+
+On a nonzero bit count with ready high the upstream UART TX retains ready. The first formula missed that hold. Two channel implementations answered the original question correctly, then failed on the same 120 RTL rows. The [amendment](../integration/channel/peripherals/amendment.json) records the changed question. Treat the corrected result as a post hoc control. The original experiment and the [rows](../integration/channel/peripherals/rows/) remain available.
+
 ## 2026-12-20 · Protect the selector before simplification
 
 Independent review found a mux whose literal X selector disappeared during Yosys optimization. Depending on the proposed sender, the old import gave either an exact or a hidden verdict. Both questions described the wrong netlist. [Import](projects.md#unknowns-during-rtl-import) now protects unknowns before expression optimization and guards partial indexed reads. The [regression](../tests/test_import.py) also tests a second, masked X that previously allowed an irrelevant independence check to succeed. Neither sender now gets a verdict. Reissuing the FIFO and AXI bundles changed only their bindings and report hashes.

@@ -1,0 +1,7 @@
+{
+  "protocol_sha256": "0644d3c0c3e6f796ca2fef9e9c0cb83df7f00d32578fc2c8c8119b305249aa7c",
+  "stage": "after the first direct run",
+  "uart_tx_event_2": "(bit_cnt == 4'd0 && (!s_axis_tvalid || !s_axis_tready)) || (bit_cnt != 4'd0 && s_axis_tready)",
+  "reason": "The original UART next-ready prediction omitted hold when bit_cnt is nonzero. The unmodified RTL contradicted 120 of 256 rows. Retain the original failure separately.",
+  "import": "Replace the other three designs' case (state_reg) with ordered equality tests after direct import encountered X. Prove equality with the original via Yosys equiv_make, equiv_simple and equiv_status -assert. Keep every selector, event, assumption and input row for those three designs."
+}

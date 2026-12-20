@@ -14,6 +14,12 @@ import release
 
 
 class ReleaseTests(unittest.TestCase):
+    def test_package_and_bazel_versions(self):
+        root = Path(__file__).resolve().parents[1]
+        for name in ("MODULE.bazel", "pyproject.toml"):
+            text = (root / name).read_text()
+            self.assertIn(f'version = "{release.VERSION}"', text)
+
     def test_notice_inventory_and_contents(self):
         name = "LICENSE"
         data = b"redistribution terms"
