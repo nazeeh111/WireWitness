@@ -42,7 +42,7 @@ jobs:
           python3 tools/tour.py --render
           python3 tools/channel_lab.py --render
           python3 tools/identity.py
-          git diff --exit-code -- docs
+          git diff --stat --exit-code -- docs
 
   native:
     runs-on: ubuntu-24.04
