@@ -55,7 +55,7 @@ const WWReads=(()=>{
         ${r.worst_cost===null?'<p>Two compatible executions still disagree. Try another signal or sample.</p>':
         `<div class="readTotals"><span><strong class="metric">${num(r.worst_cost)}</strong> worst-case cost</span>
           <span class="muted">Fixed set <b class="mono">${num(r.fixed_cost)}</b></span>${progress}</div>
-        <p class="muted">${example?"A reply was issued one clock ago. Read its destination, then check only that lane’s full flag.":"Use additional readings of this exact execution. Another run can have different hidden state."}</p>
+        <p class="muted">${example?"A request was issued one clock ago. Read its destination, then check whether that lane is full when the reply arrives.":"Use additional readings of this exact execution. Another run can have different hidden state."}</p>
         ${example?lanes(path):""}
         ${rows?'<ol class="readHistory">'+rows+'</ol>':""}
         ${ask?`<div class="readNext">

@@ -37,7 +37,7 @@ def audit(project, cache, antt, core, runner):
     return {**result, "transcript": stamp[1]}
 
 
-def recheck(project, cache, antt, core, runner, claims):
+def recheck(project, cache, antt, core, runner, claims, *, extensions=("nat",)):
     """Elaborate from source, then demand both kernels for all selected statements."""
     src = project / "src" / "Lib.antt"
     before = sha(src)
@@ -50,7 +50,8 @@ def recheck(project, cache, antt, core, runner, claims):
     count = re.search(r"(\d+) declaration\(s\) admitted, 0 rejected, 0 with holes", status)
     if not count:
         raise SystemExit(status[-1200:])
-    cmd = [*prefix, core, "--kernel", "both", "-j", "1", "--allow-native-ext", "nat", "--hashes"]
+    allow = [token for name in extensions for token in ("--allow-native-ext", name)]
+    cmd = [*prefix, core, "--kernel", "both", "-j", "1", *allow, "--hashes"]
     for claim in claims:
         cmd.extend(["--show", "certificate." + claim])
     print("Running both core checkers", flush=True)
@@ -78,7 +79,7 @@ def recheck(project, cache, antt, core, runner, claims):
         "antt": sha(antt),
         "antt-core": sha(core),
         "kernels": ["new", "proved"],
-        "extensions": ["nat"],
+        "extensions": list(extensions),
         "axioms": [],
     }
 

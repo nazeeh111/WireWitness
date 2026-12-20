@@ -7,7 +7,7 @@ KIT = build/community
 export PYTHONDONTWRITEBYTECODE := 1
 export PYTHONPATH := $(CURDIR)/src
 
-.PHONY: help source bootstrap kernel community community-deps check-logic quote adaptive-proof check-tour doctor test test-all test-ui test-live test-portable demo studio tour bench integrated scaling scope arbiter wheel release
+.PHONY: help source bootstrap kernel community community-deps check-logic quote adaptive-proof tracking-proof check-tour doctor test test-all test-ui test-live test-portable stress-observer demo studio tour bench integrated scaling scope arbiter wheel release
 
 help:
 	@printf '%s\n' \
@@ -19,7 +19,9 @@ help:
 	  'make check-logic   Run both AnTT core checkers against the project theorems' \
 	  'make quote         Re-check a concrete six-question transcript in AnTT' \
 	  'make adaptive-proof Prove the router reading policy and its optimal cost in AnTT' \
+	  'make tracking-proof Check unbounded observation and a memory lower bound on the FIFO' \
 	  'make test-all      Require native and EDA tools and run the Python and DOM tests' \
+	  'make stress-observer  Check continuations and all three-state pair merges' \
 	  'make test-live     Exercise a real local HTTP studio from inspection to replay evidence' \
 	  'make tour          Rebuild all six recorded experiments for the offline studio' \
 	  'make check-tour    Replay every downloadable gallery bundle' \
@@ -60,27 +62,33 @@ quote:
 adaptive-proof:
 	$(PYTHON) tools/check_adaptive.py docs/evidence/router/bundle/adversary.json --out build/adaptive.json
 
+tracking-proof:
+	$(PYTHON) tools/check_track.py docs/evidence/stream_fifo/bundle/track.json --out build/tracking.json
+
 doctor:
 	$(WW) doctor
 
 test:
 	$(PYTHON) -B -m unittest discover -s tests -v
-	node --test tests/studio.test.mjs
+	node --test tests/studio.test.mjs tests/track.test.mjs
 
 test-ui:
 	$(PYTHON) tools/dom_fixture.py
-	node --test tests/studio.test.mjs
+	node --test tests/studio.test.mjs tests/track.test.mjs
 
 test-all: doctor
 	$(PYTHON) -B -m unittest discover -s tests -v
 	$(MAKE) test-ui
+
+stress-observer:
+	$(PYTHON) -B tests/check_continuations.py
 
 test-live:
 	$(PYTHON) tools/check_studio.py
 
 test-portable:
 	$(PYTHON) -B -m unittest discover -s tests -p test_logic.py -v
-	node --test tests/studio.test.mjs
+	node --test tests/studio.test.mjs tests/track.test.mjs
 
 demo:
 	$(WW) demo mailbox --out build/example --synth
@@ -94,6 +102,7 @@ tour:
 
 check-tour:
 	$(PYTHON) tools/check_tour.py
+	$(PYTHON) tools/check_memory.py
 
 bench:
 	$(PYTHON) benchmarks/run.py --route --repeat 3 --timeout 600

@@ -15,6 +15,7 @@ from pathlib import Path
 
 from check_adaptive import source
 from check_antt import JOBS, sha
+from check_track import source as continuous_source
 from deps import REVISION, ROOT
 from quote import document
 from release import checked_build
@@ -70,7 +71,7 @@ def check(compared=None):
                 and claim["content"]["lines"] > 0,
                 f"Missing two-kernel check for {name}.{key}",
             )
-    for name in ("phase", "mailbox", "router/bundle"):
+    for name in ("phase", "mailbox", "router/bundle", "stream_fifo/bundle"):
         folder = EVIDENCE / name
         proof = read(folder / "proof.json")
         ensure(
@@ -79,10 +80,11 @@ def check(compared=None):
             f"Stale native receipt for {name}",
         )
         binding = read(folder / "report.json")["binding"]
+        inputs = ROOT / (
+            "integration/stream_fifo" if name == "stream_fifo/bundle" else "src/wirewitness/examples"
+        )
         for key, value in binding["sources"].items():
-            ensure(
-                sha(ROOT / "src/wirewitness/examples" / key) == value, f"Changed example source {key}"
-            )
+            ensure(sha(inputs / key) == value, f"Changed example source {key}")
     quoted = read(EVIDENCE / "mailbox/antt.json")
     raw = (EVIDENCE / "mailbox/closed.ww").read_bytes()
     ensure(
@@ -97,7 +99,17 @@ def check(compared=None):
         and adaptive["source"] == hash_bytes(source(read(model)).encode()),
         "Outdated read policy",
     )
-    for receipt in (quoted, adaptive):
+    stream = read(EVIDENCE / "stream_fifo/antt.json")
+    table = EVIDENCE / "stream_fifo/bundle/track.json"
+    term, claims = continuous_source(table.read_bytes())
+    ensure(
+        stream["track_sha256"] == sha(table)
+        and stream["source"] == hash_bytes(term.encode())
+        and set(stream["statements"]) == set(claims)
+        and stream["extensions"] == [],
+        "Outdated streaming proof",
+    )
+    for receipt in (quoted, adaptive, stream):
         ensure(
             receipt["axioms"] == [] and receipt["kernels"] == ["new", "proved"],
             "Incomplete quotation receipt",
@@ -107,7 +119,12 @@ def check(compared=None):
         checked_build(
             tree, (compared / "wirewitness-kernel").read_bytes(), read(compared / "native/build.json")
         )
-        for name, reference in [("antt", theory), ("quoted", quoted), ("adaptive", adaptive)]:
+        for name, reference in [
+            ("antt", theory),
+            ("quoted", quoted),
+            ("adaptive", adaptive),
+            ("tracking", stream),
+        ]:
             actual = read(compared / (name + ".json"))
             # Permit a different checker build but require identical statements
             # and dependency content. Both tools are named in the new receipt.

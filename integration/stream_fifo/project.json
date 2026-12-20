@@ -1,0 +1,38 @@
+{
+  "top": "sfifo",
+  "clock": "i_clk",
+  "reset": {
+    "signal": "i_reset",
+    "active": 1
+  },
+  "start": "reachable",
+  "sources": [
+    "sfifo.v"
+  ],
+  "parameters": {
+    "BW": 8,
+    "LGFLEN": 3,
+    "OPT_WRITE_ON_FULL": 0
+  },
+  "event": "i_wr && o_full",
+  "observed": [
+    "i_wr"
+  ],
+  "candidates": [
+    {
+      "name": "Read request",
+      "signals": [
+        "i_rd"
+      ],
+      "cost": 1
+    },
+    {
+      "name": "Direct full",
+      "signals": [
+        "o_full"
+      ],
+      "cost": 3
+    }
+  ],
+  "budget": 1
+}

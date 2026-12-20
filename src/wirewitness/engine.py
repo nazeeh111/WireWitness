@@ -175,6 +175,11 @@ class Result:
         files.update(proof.artifacts(self.problems, self.proofs))
         return files
 
+    def render(self, files):
+        from .viewer import offline
+
+        return offline(self.project.cfg, files)
+
 
 def manifest(binding, files):
     return {
@@ -188,10 +193,8 @@ def write_bundle(out: Path, result, extra=None):
     """Reserve a fresh directory. The manifest is the completion marker, written last."""
     if out.exists() or out.is_symlink():
         raise Error(f"Output already exists at {out}. Choose a fresh directory with --out.")
-    from .viewer import offline
-
     data = result.files()
-    data["report.html"] = offline(result.project.cfg, data)
+    data["report.html"] = result.render(data)
     if extra:
         data.update(extra)
     write_files(out, result.project.binding, data)
@@ -284,9 +287,7 @@ def verify_artifacts(result, data, timeout, *, measurements=False, viewer=False)
             {**result.report(), "eda": saved.get("eda"), "mapping": saved.get("mapping")}
         )
     if viewer and "report.html" in data:
-        from .viewer import offline
-
-        expected["report.html"] = offline(result.project.cfg, expected)
+        expected["report.html"] = result.render(expected)
     require(set(data) == set(expected), "Missing or unexpected files in bundle")
     for name, content in expected.items():
         require(data[name] == content, f"Regenerated {name} does not match the bundle")

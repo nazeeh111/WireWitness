@@ -1,3 +1,5 @@
+from std.List use length, take
+from std.Nat use ℕ, zero, suc
 -- Observability is relative to a domain of executions and a projection.
 -- This module has no machine integer or solver dependencies.
 from std.Bool use Bool, cond, true, false, true≢false
@@ -249,3 +251,206 @@ mod _ {S Run Word : Type 0} (start : Run → S) (legal : Run → Type 0)
       impossible {Run = Window R} (λ w. event w.0) (λ w. observe w.0)
           (x.0, x.1, include (start x.0) x.2)
           (y.0, y.1, include (start y.0) y.2) bad clear same
+
+-- Shared k xs ys records both availability and equality of the first
+-- k entries. Histories are newest first, so this describes a suffix in
+-- chronological order. Startup padding cannot create such evidence.
+mod _ {O : Type 0} where
+    abbrev pub Shared : ℕ → List O → List O → Type 0
+    Shared zero xs ys = Unit {0}
+    Shared (suc k) [] ys = ⊥
+    Shared (suc k) (x ∷ xs) [] = ⊥
+    Shared (suc k) (x ∷ xs) (y ∷ ys) = (x ≡ y) × Shared k xs ys
+
+    shorten : (k : ℕ) (xs ys : List O) → Shared (suc k) xs ys → Shared k xs ys
+    shorten zero xs ys common = tt
+    shorten (suc k) [] ys common = absurd common
+    shorten (suc k) (x ∷ xs) [] common = absurd common
+    shorten (suc k) (x ∷ xs) (y ∷ ys) common =
+        (common.0, shorten k xs ys common.1)
+
+    full-view : (k : ℕ) (xs ys : List O) → Shared k xs ys →
+        (length (take k xs) ≡ k) × (take k xs ≡ take k ys) × (length (take k ys) ≡ k)
+    full-view zero xs ys common = (refl, refl, refl)
+    full-view (suc k) [] ys common = absurd common
+    full-view (suc k) (x ∷ xs) [] common = absurd common
+    full-view (suc k) (x ∷ xs) (y ∷ ys) common =
+        let prev = full-view k xs ys common.1 in
+        (ap suc prev.0, (λ i. common.0 i ∷ prev.1 i), ap suc prev.2)
+
+-- Causal observation. A reset edge seeds the two machines, without an
+-- observation. Every enabled clock sample reports a bit using the state
+-- before that edge and the current symbol, then updates the monitor.
+pub record Mealy (M O : Type 0) : Type 0 where
+    pub initial : M
+    pub output : M → O → Bool
+    pub update : M → O → M
+
+mod _ {M O : Type 0} (d : Mealy M O) where
+    -- The newest symbol is at the head. The tail is processed first.
+    abbrev pub memory : List O → M
+    memory [] = d.initial
+    memory (a ∷ earlier) = d.update (memory earlier) a
+
+    abbrev pub decide : List O → Bool
+    decide [] = false
+    decide (a ∷ earlier) = d.output (memory earlier) a
+
+mod _ {A : Type 0} (P : A → Type 0) where
+    abbrev pub OnRows : List A → Type 0
+    OnRows [] = Unit {0}
+    OnRows (a ∷ rest) = P a × OnRows rest
+
+    checked-row : (xs : List A) → OnRows xs → (a : A) → Listed a xs → P a
+    checked-row [] checks a found = absurd found
+    checked-row (b ∷ rest) checks a (inl eq) = rw eq checks.0
+    checked-row (b ∷ rest) checks a (inr later) = checked-row rest checks.1 a later
+
+mod _ {S U O : Type 0} (reset next : S → U → S) (allow : S → U → Bool)
+      (symbol : S → U → O) (event : S → U → Bool) where
+    abbrev pub history : Prefix S U → List O
+    history (reset-edge s u) = []
+    history (clock-edge p u) = symbol (entry reset next allow p) u ∷ history p
+
+    abbrev pub Sample : Type 0
+    Sample = (p : Prefix S U) × Enabled reset next allow p ×
+        (u : U) × (allow (entry reset next allow p) u ≡ true)
+
+    abbrev pub transcript : Sample → List O
+    transcript x = symbol (entry reset next allow x.0) x.2 ∷ history x.0
+
+    abbrev pub outcome : Sample → Bool
+    outcome x = event (entry reset next allow x.0) x.2
+
+    abbrev pub StreamExact : (List O → Bool) → Type 0
+    StreamExact = Exact outcome transcript
+
+    -- Even an observer with unbounded memory must answer the same way
+    -- on identical histories of the same length from reset.
+    pub history-conflict : (x y : Sample) → outcome x ≡ true → outcome y ≡ false →
+        transcript x ≡ transcript y → (f : List O → Bool) → StreamExact f → ⊥
+    history-conflict = impossible outcome transcript
+
+    mod _ {M : Type 0} (d : Mealy M O) where
+        abbrev pub CorrectMove : (S × M → Type 0) → S × M → Type 0
+        CorrectMove related pair = (u : U) → allow pair.0 u ≡ true →
+            (d.output pair.1 (symbol pair.0 u) ≡ event pair.0 u) ×
+            related (next pair.0 u, d.update pair.1 (symbol pair.0 u))
+
+        abbrev pub Simulation : (S × M → Type 0) → Type 0
+        Simulation related =
+            ((s : S) (u : U) → related (reset s u, d.initial)) ×
+            ((pair : S × M) → related pair → CorrectMove related pair)
+
+        -- One universal reset check and a universal clock check per row.
+        -- Extra pairs are harmless when all their moves check out.
+        pub simulation-table : (rows : List (S × M)) →
+            ((s : S) (u : U) → Listed (reset s u, d.initial) rows) →
+            OnRows (CorrectMove (λ pair. Listed pair rows)) rows →
+            Simulation (λ pair. Listed pair rows)
+        simulation-table rows starts checks =
+            (starts, checked-row (CorrectMove (λ pair. Listed pair rows)) rows checks)
+
+        synchronized : (related : S × M → Type 0) → Simulation related →
+            (p : Prefix S U) → Enabled reset next allow p →
+            related (entry reset next allow p, memory d (history p))
+        synchronized related sim (reset-edge s u) ok = sim.0 s u
+        synchronized related sim (clock-edge p u) ok =
+            (sim.1 (entry reset next allow p, memory d (history p))
+                (synchronized related sim p ok.0) u ok.1).1
+
+        pub stream-sound : (related : S × M → Type 0) → Simulation related →
+            StreamExact (decide d)
+        stream-sound related sim x =
+            (sim.1 (entry reset next allow x.0, memory d (history x.0))
+                (synchronized related sim x.0 x.1) x.2 x.3).0
+
+    -- A fixed window may wait for k prior symbols. Its decision sees
+    -- exactly those k plus the current one. There is no time input.
+    abbrev pub Warm : ℕ → Type 0
+    Warm k = (x : Sample) × (length (take k (history x.0)) ≡ k)
+
+    abbrev pub Lookback : ℕ → (List O → Bool) → Type 0
+    Lookback k = Exact {Run = Warm k} (λ w. outcome w.0) (λ w. take (suc k) (transcript w.0))
+
+    -- Synchronous product edges may use different hidden inputs.
+    abbrev pub Matched : S → S → U → U → Type 0
+    Matched s t u v =
+        (allow s u ≡ true) × (allow t v ≡ true) × (symbol s u ≡ symbol t v)
+
+    abbrev pub Walk : List (U × U) → S → S → S → S → Type 0
+    Walk [] s t a b = (s ≡ a) × (t ≡ b)
+    Walk (uv ∷ rest) s t a b =
+        Matched s t uv.0 uv.1 × Walk rest (next s uv.0) (next t uv.1) a b
+
+    abbrev pub Together : ℕ → S → S → Type 0
+    Together k s t = (p : Reachable reset next allow s) ×
+        (q : Reachable reset next allow t) × Shared k (history p.0) (history q.0)
+
+    abbrev sample-at : (s : S) (u : U) → Reachable reset next allow s →
+        allow s u ≡ true → Sample
+    sample-at s u p ok =
+        (p.0, p.1, u, ap (λ a. allow a u) p.2 ∙ ok)
+
+    abbrev advance : (s : S) (u : U) → Reachable reset next allow s →
+        allow s u ≡ true → Reachable reset next allow (next s u)
+    advance s u p ok =
+        (clock-edge p.0 u, (p.1, (sample-at s u p ok).3), ap (λ a. next a u) p.2)
+
+    aligned : (k : ℕ) (s t : S) (u v : U) (pair : Together k s t) → Matched s t u v →
+        symbol (entry reset next allow pair.0.0) u ≡ symbol (entry reset next allow pair.1.0) v
+    aligned k s t u v pair edge =
+        ap (λ a. symbol a u) pair.0.2 ∙ edge.2 ∙ sym (ap (λ b. symbol b v) pair.1.2)
+
+    extend : (k : ℕ) (s t : S) (u v : U) → Together k s t → Matched s t u v →
+        Together (suc k) (next s u) (next t v)
+    extend k s t u v pair edge =
+        (advance s u pair.0 edge.0, advance t v pair.1 edge.1,
+         (aligned k s t u v pair edge, pair.2))
+
+    preserve : (k : ℕ) (s t : S) → Together (suc k) s t → Together k s t
+    preserve k s t pair =
+        (pair.0, pair.1, shorten k (history pair.0.0) (history pair.1.0) pair.2)
+
+    follow : (k : ℕ) (steps : List (U × U)) (s t a b : S) →
+        Together k s t → Walk steps s t a b → Together k a b
+    follow k [] s t a b pair walk = rw (sym walk.0, sym walk.1) pair
+    follow k (uv ∷ rest) s t a b pair walk =
+        follow k rest (next s uv.0) (next t uv.1) a b
+            (preserve k (next s uv.0) (next t uv.1)
+                (extend k s t uv.0 uv.1 pair walk.0)) walk.1
+
+    -- Each lap gains at least one matching symbol. Keeping the cycle
+    -- head separate rules out an empty cycle without any arithmetic.
+    pub repeat-cycle : (s t : S) → Reachable reset next allow s → Reachable reset next allow t →
+        (head : U × U) (rest : List (U × U)) → Walk (head ∷ rest) s t s t →
+        (k : ℕ) → Together k s t
+    repeat-cycle s t p q head rest loop zero = (p, q, tt)
+    repeat-cycle s t p q head rest loop (suc k) =
+        follow (suc k) rest (next s head.0) (next t head.1) s t
+            (extend k s t head.0 head.1 (repeat-cycle s t p q head rest loop k) loop.0)
+            loop.1
+
+    clash : (k : ℕ) (s t : S) (u v : U) → Together k s t → Matched s t u v →
+        event s u ≡ true → event t v ≡ false →
+        (alarm : List O → Bool) → Lookback k alarm → ⊥
+    clash k s t u v pair edge bad clear =
+        let views = full-view k (history pair.0.0) (history pair.1.0) pair.2 in
+        let equal = aligned k s t u v pair edge in
+        impossible {Run = Warm k} (λ w. outcome w.0) (λ w. take (suc k) (transcript w.0))
+            (sample-at s u pair.0 edge.0, views.0) (sample-at t v pair.1 edge.1, views.2)
+            (ap (λ a. event a u) pair.0.2 ∙ bad)
+            (ap (λ b. event b v) pair.1.2 ∙ clear)
+            (λ i. equal i ∷ views.1 i)
+
+    -- The two prefixes may have different lengths. An aligned cycle
+    -- and a finite aligned exit yield a genuine full window for each k.
+    pub no-lookback : (s t : S) → Reachable reset next allow s → Reachable reset next allow t →
+        (head : U × U) (rest exit : List (U × U)) (a b : S) (u v : U) →
+        Walk (head ∷ rest) s t s t → Walk exit s t a b → Matched a b u v →
+        event a u ≡ true → event b v ≡ false →
+        (k : ℕ) (alarm : List O → Bool) → Lookback k alarm → ⊥
+    no-lookback s t p q head rest exit a b u v loop path edge bad clear k =
+        clash k a b u v
+            (follow k exit s t a b (repeat-cycle s t p q head rest loop k) path)
+            edge bad clear

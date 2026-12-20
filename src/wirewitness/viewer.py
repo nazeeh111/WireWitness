@@ -76,13 +76,18 @@ def render(items, *, key=None, native=False):
         for f in ("wave.js", "editor.js", "readings.js", "capture.js", "app.js")
     )
     css = (STATIC / "app.css").read_text(encoding="utf-8")
+    return document(
+        "index.html", css, js, {"key": key, "native": native, "designs": items}, live=bool(key)
+    )
+
+
+def document(name, css, js, config, *, live=False):
     for font in ("public-sans", "plex-mono"):
         css = css.replace("@" + font + "@", encoded((STATIC / (font + ".woff2")).read_bytes()))
     license_text = "\n".join(
         (STATIC / (x + "-license.txt")).read_text(encoding="utf-8")
         for x in ("public-sans", "plex-mono")
     )
-    config = {"key": key, "native": native, "designs": items}
     payload = (
         canonical(config)
         .decode()
@@ -90,11 +95,11 @@ def render(items, *, key=None, native=False):
         .replace(">", "\\u003e")
         .replace("&", "\\u0026")
     )
-    template = (STATIC / "index.html").read_text(encoding="utf-8")
+    template = (STATIC / name).read_text(encoding="utf-8")
     csp = "default-src 'none'; font-src data:; style-src 'unsafe-inline'; "
     csp += f"script-src 'sha256-{encoded(sha256(js.encode()).digest())}'; "
     csp += (
-        "connect-src 'self'; " if key else ""
+        "connect-src 'self'; " if live else ""
     ) + "img-src data:; base-uri 'none'; form-action 'none'"
     head = template.replace("@policy@", csp).replace("@css@", css).replace("@app@", js)
     head = head.replace("@licenses@", license_text.replace("--", "- -"))

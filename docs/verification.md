@@ -1,6 +1,6 @@
 # What a checked result means
 
-A WireWitness result is relative to a specific project, a two-state interpretation of its Yosys netlist, and a bounded observation contract. **Rattle checks the concrete questions.** The host decides which questions express the project. The distinction matters when diagnosing a real failure.
+A WireWitness result is relative to a specific project, a two-state interpretation of its Yosys netlist, and an observation contract. A bounded experiment specifies a window. A continuous one specifies an initial reset and a symbol on every subsequent clock. **Rattle checks the concrete questions.** The host decides which questions express the project. The distinction matters when diagnosing a real failure.
 
 ## Claims at a glance
 
@@ -13,6 +13,7 @@ A WireWitness result is relative to a specific project, a two-state interpretati
 | `constant` | At least one legal execution exists. All legal executions give the same answer. Check the assumptions, reachability model and target time. |
 | `diagnose` | The declared probe readings permit exactly the reported set of outcomes. A supplied decisive subset is irredundant under deletion. |
 | `resolve` | A fixed set and a branching policy each decide the event at their minimum respective costs. Costs are measured over the supplied same-run reading menu. [Read the exact proof split](readings.md). |
+| `track` | A causal alarm must be exact at every legal sample after reset. A reachable opposed pair from reset refutes every such observer on the specified pins. A memory optimum requires a matching state lower bound. [See the precise contract](tracking.md). |
 | `variants` | Replays each minimum-price plan. A complete listing adds a separate exclusion for any other optimum. A capped list can be partial. [See the comparison contract](variants.md). |
 | `guard` | Two predicates describe exactly the observations compatible with failure and with clear behavior. The claim is for one fixed selection. |
 
@@ -70,6 +71,14 @@ The [replayer](../src/wirewitness/engine.py) takes the original trusted project 
 
 The runtime proof does not depend on the SAT solver finding a particular answer. Native replay skips placement, Z3 and projection synthesis. Yosys is still required to reconstruct the model and generated integration.
 
+## Continuous observation
+
+[The tracker](../src/wirewitness/tracking.py) restricts the register cone by following ordinary next-state dependencies to closure. Rattle checks a reset-reachability certificate on those bits, exact initial-state membership, concrete transition witnesses, universal coverage, and one alarm and update condition per related plant and observer state. The host must include every relevant dependency, build the same queries as the hardware model, and faithfully reassemble their premises.
+
+The [general proof](../theory/src/Lib.antt) `stream-sound` carries a simulation relation along an arbitrary legal finite prefix. `history-conflict` excludes all deterministic functions of identical histories ending in different events. `no-lookback` allows a detector to wait for any fixed number of earlier samples. Equal readings on a cycle followed by a conflicting exit give it two full windows demanding different answers.
+
+With `make tracking-proof`, [the concrete FIFO proof](evidence/stream_fifo/antt.json) establishes these claims on a projected table. It also gives an injection of nine cases into the memory of every exact Mealy observer on the selected pins. All physical input assignments that yield the same labeled transition can share an abstract drive. The quotation alone cannot establish which RTL input vectors produced those moves, the price of another plan or a finite lookback rank. [The full replay](tracking.md) checks those other obligations separately. In particular, a changed input witness can leave the abstract AnTT term unchanged while invalidating native replay.
+
 ## Concrete AnTT replay
 
 The [one-cycle mailbox example](evidence/mailbox/report.json) binds the bundled mailbox sources with `history = 0` and `delay = 0`. This directory is a compact proof example. To regenerate a complete checked bundle, use the first two commands below.
@@ -96,6 +105,8 @@ For a quick native audit, feed `closed.ww` to `wirewitness-kernel`. Require exit
 | Translation | Trusted Python and Yosys. This includes the expression grammar, cell semantics, unrolling, graph simplification, correspondence of pairs and prices, question construction and certificate framing. |
 | Compiler | Trust the pinned Rattle and AnTT toolchains, their documented assumptions and the dependency caches actually used. See the upstream [threat model](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/docs/THREAT_MODEL.md) and [backend refinement](https://github.com/anthropics/rattle/tree/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/compiler/backend/refinement). |
 | Hardware | HDL emission, Yosys equivalence checks, Icarus simulations, FPGA mapping and routing use separate tools. No theorem here establishes physical placement, metastability behavior, timing closure, or correct operation on a board. |
+
+Review [Rattle’s documented assumptions and known limitations](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/docs/THREAT_MODEL.md). The proof applies to the compiler's internal program. Upstream documents front-end miscompilations and stale-cache issues. The project uses fresh proof directories for its own elaboration and [asks for the actual statements by name](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/antt/docs/core-checker.md). The community build still trusts its pinned compiler, library and logic artifacts.
 
 The host regenerates the HDL and test files before comparing their bytes. Where applicable, verification runs EDA checks on regenerated files and trusted sources unless `--no-eda` is selected. Hidden results have no monitor, and arbitrary-entry experiments have no original-source replay. Capture evidence uses its own replay path without an EDA stage. The manifest detects file changes. It is unsigned. A stored tool version, producer binary digest, historical EDA outcome or timing measurement does not establish provenance or become a theorem. Offline HTML is active content. Rebuild reports from trusted inputs before opening third-party HTML.
 

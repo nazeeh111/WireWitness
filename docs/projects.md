@@ -38,6 +38,8 @@ For your own design, put a UTF-8 JSON file beside the sources. This shortened ma
 
 Change the top, clock and source list first. `ww inspect` only needs syntactically valid settings to inventory a retained signal. Replace `event` with `"0"` temporarily when exploring an unfamiliar module. Add real signals after inspection. `ww inspect PROJECT --actions` lists zero-based purchase options for a [guard](guards.md).
 
+To read live pins continuously from reset, follow [the tracking guide](tracking.md). The `level` and `pulse` examples are also suitable for `ww track`. For a recorded run, [the reading guide](readings.md) explains the difference between an absolute capture cycle and a detector tap age.
+
 ## Time and domain
 
 The clock has one rising edge per sample. Inputs and combinational signals are read immediately **before** that edge. A register still holds the result from the previous edge.

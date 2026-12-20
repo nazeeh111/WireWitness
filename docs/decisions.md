@@ -1,0 +1,22 @@
+# Engineering record
+
+This is an index of decisions that affect interpretation of evidence. For commands, start at [installation](install.md) and [replay](verification.md). Each receipt describes one run. Build locally to check it again.
+
+## 2026-12-20 · Continuous observation
+
+**A scope and a live trigger have different information.** A scope may forget a full queue during a long idle period. A live trigger can maintain the count. The [eight-entry FIFO](tracking.md) separates finite windows from continuous observation, and it also separates minimum pin price from minimum memory.
+
+- Search starts at the entire reset image. The host builds a finite transition table on a closed set of control registers. Separate realization and coverage questions bind this table to the circuit. The generated observer is checked as an inductive relation, including its next memory.
+- Memory supports can overlap. A partition-only algorithm misses a two-state solution on [the endpoint query](../src/wirewitness/examples/level.json). A [bounded search](../src/wirewitness/closed_cover.py) can improve the first result. Only a matching set of pairwise distinguishable states earns the minimum label.
+- A [concrete AnTT proof](evidence/stream_fifo/antt.json) binds the FIFO transition system, observer and history lower bounds. The table quotation checks every original path connection before assigning local move numbers. Replaying the [project bundle](evidence/stream_fifo/bundle) also checks the concrete inputs, price and hardware.
+- [Independent reference tests](../tests/test_causal_reference.py) group equal-length words by possible states. They compare shortest conflicts, least lookback, prices over overlapping bundles and synthesized transitions for all 15,632 reachable two-state tables with reset images in the test family. The [larger cases](../tests/check_continuations.py) also check forced merges on all 117,649 partial three-state, two-symbol deterministic tables with a binary output.
+
+**Remaining constraints.** Table construction can exceed its cap even when a compact observer exists. A gap between memory bounds is unresolved. The relation from RTL to the projected plant includes trusted translation and host code. The terminal event is evaluated before the active edge. There is no recovery after a missed clock without resynchronization.
+
+## 2026-12-20 · Scope and pricing
+
+**Price a specified observation menu.** [Paid collisions](frame.md) use a shared circuit for every charged pair. The independently checked exact detector supplies the upper bound. An integral payment need not meet the true optimum. A separate Boolean exclusion proof can cover a gap. An incomplete proof says nothing about the existence of a cheaper plan.
+
+**Preserve evidence across stages.** Reachable windows use predecessor witnesses and forward closure. An adaptive question names a particular bit at a particular pre-edge sample of the original execution. [The recorded policy](readings.md) operates on one fixed capture. Continuing on a different device run changes the problem.
+
+**Verify the actual export.** Monitor truth tables, source attachment, original outputs and live register updates have separate checks. Tests include [a pinned arbiter](../integration/arbiter/README.md) and [Wishbone scope readback](../integration/wbscope/README.md). Resource and frequency data are associated with tool versions, targets and configurations. A simulated scope is a separate experiment from a physical board.

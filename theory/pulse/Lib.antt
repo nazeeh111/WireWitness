@@ -1,0 +1,89 @@
+pub mod Nand
+pub mod Observer
+
+-- Pins are false, true, state, pulse, synchronous active-high reset.
+-- Wires 5 through 8 compute XOR. Wire 11 clears it during reset.
+from std.Bool use Bool, cond, false, not, true
+from std.List use List, [], ◌∷◌
+from std.Logic use inl, inr
+from std.Nat use ℕ
+from std.Path use refl
+from pulse.Nand use Gate, value
+from pulse.Observer use
+    CorrectMove, Listed, Lookback, Mealy, Reachable, StreamExact,
+    clock-edge, decide, history-conflict, no-lookback, reset-edge,
+    simulation-table, stream-sound
+
+abbrev pub gates : List Gate
+gates = [ (2, 3), (2, 5), (3, 5), (6, 7), (4, 4), (8, 9), (10, 10) ]
+
+abbrev pub reset : Bool → Bool → Bool
+reset s u = value gates [ false, true, s, u, true ] 11
+
+abbrev pub next : Bool → Bool → Bool
+next s u = value gates [ false, true, s, u, false ] 11
+
+abbrev pub command : Bool → Bool → Bool
+command s u = value gates [ false, true, s, u, false ] 3
+
+abbrev pub event : Bool → Bool → Bool
+event s u = value gates [ false, true, s, u, false ] 2
+
+abbrev pub allow : Bool → Bool → Bool
+allow s u = true
+
+-- Output is the monitor's old state. The current pulse affects the
+-- next sample. The monitor sees only that pulse and the reset edge.
+abbrev pub monitor : Mealy Bool Bool
+monitor = record {
+    initial = false;
+    output = λ q a. q;
+    update = λ q a. cond a (not q) q
+}
+
+abbrev rows : List (Bool × Bool)
+rows = [ (false, false), (true, true) ]
+
+abbrev paired : Bool × Bool → Type 0
+paired pair = Listed pair rows
+
+starts : (s u : Bool) → paired (reset s u, false)
+starts false false = inl refl
+starts false true = inl refl
+starts true false = inl refl
+starts true true = inl refl
+
+low : CorrectMove reset next allow command event monitor paired (false, false)
+low false ok = (refl, inl refl)
+low true ok = (refl, inr (inl refl))
+
+high : CorrectMove reset next allow command event monitor paired (true, true)
+high false ok = (refl, inr (inl refl))
+high true ok = (refl, inl refl)
+
+pub exact-monitor : StreamExact reset next allow command event (decide monitor)
+exact-monitor = stream-sound reset next allow command event monitor paired
+    (simulation-table reset next allow command event monitor rows
+        starts (low, (high, tt)))
+
+-- Two equally old prefixes are followed by as many identical idle
+-- commands as the proposed window needs, then one final idle sample.
+toggled : Reachable reset next allow true
+toggled = (clock-edge (reset-edge false false) true, (tt, refl), refl)
+held : Reachable reset next allow false
+held = (clock-edge (reset-edge false false) false, (tt, refl), refl)
+
+pub unbounded : (k : ℕ) (f : List Bool → Bool) →
+    Lookback reset next allow command event k f → ⊥
+unbounded = no-lookback reset next allow command event
+    true false toggled held (false, false) [] [] true false false false
+    ((refl, refl, refl), (refl, refl)) (refl, refl) (refl, refl, refl) refl refl
+
+abbrev pub blind : Bool → Bool → Bool
+blind s u = false
+
+pub invisible : (f : List Bool → Bool) → StreamExact reset next allow blind event f → ⊥
+invisible = history-conflict reset next allow blind event
+    (clock-edge (reset-edge false false) true, (tt, refl), false, refl)
+    (clock-edge (reset-edge false false) false, (tt, refl), false, refl)
+    refl refl refl

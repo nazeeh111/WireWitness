@@ -86,12 +86,15 @@ def exercise(url):
 
 def main():
     argparse.ArgumentParser(description=__doc__).parse_args()
-    with tempfile.TemporaryDirectory(prefix="ww-server-") as folder, subprocess.Popen(
-        [sys.executable, "-B", "-u", ROOT / "ww", "studio", "--timeout", "300"],
-        cwd=folder,
-        stdout=subprocess.PIPE,
-        text=True,
-    ) as server:
+    with (
+        tempfile.TemporaryDirectory(prefix="ww-server-") as folder,
+        subprocess.Popen(
+            [sys.executable, "-B", "-u", ROOT / "ww", "studio", "--timeout", "300"],
+            cwd=folder,
+            stdout=subprocess.PIPE,
+            text=True,
+        ) as server,
+    ):
         try:
             match = re.fullmatch(
                 r"WireWitness studio at (http://127\.0\.0\.1:\d+/)",

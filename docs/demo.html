@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; font-src data:; style-src 'unsafe-inline'; script-src 'sha256-lQbRop9AYEUX+g88xmE0p3fGMzbH0lX+N1Ph8RZPulc='; img-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; font-src data:; style-src 'unsafe-inline'; script-src 'sha256-Qo7Dd+QFabffQDqA+U0H1cGd46aDjaGPMZkogP14ppM='; img-src data:; base-uri 'none'; form-action 'none'">
 <meta name="color-scheme" content="dark">
 <meta name="description" content="Compare FPGA executions, trace a hidden failure and inspect a checked trigger in WireWitness.">
 <title>WireWitness · FPGA debugger</title>
@@ -705,7 +705,7 @@ const WWReads=(()=>{
         ${r.worst_cost===null?'<p>Two compatible executions still disagree. Try another signal or sample.</p>':
         `<div class="readTotals"><span><strong class="metric">${num(r.worst_cost)}</strong> worst-case cost</span>
           <span class="muted">Fixed set <b class="mono">${num(r.fixed_cost)}</b></span>${progress}</div>
-        <p class="muted">${example?"A reply was issued one clock ago. Read its destination, then check only that lane’s full flag.":"Use additional readings of this exact execution. Another run can have different hidden state."}</p>
+        <p class="muted">${example?"A request was issued one clock ago. Read its destination, then check whether that lane is full when the reply arrives.":"Use additional readings of this exact execution. Another run can have different hidden state."}</p>
         ${example?lanes(path):""}
         ${rows?'<ol class="readHistory">'+rows+'</ol>':""}
         ${ask?`<div class="readNext">
@@ -864,7 +864,7 @@ const WWCapture=(()=>{
     const summary=d?`<article class="panel body block"><h2>Sampling</h2>
       ${c.source?`<p class="muted small">${esc(c.source)}.${c.recording?" Target tag 41. The VCD clock shows sample order.":""}</p>`:""}
       ${pairs([["Target","Cycle "+r.history],["VCD time",d.edge_times[r.history]],["Clock",d.settings.clock],["Edges skipped",d.settings.skip],
-          ["Known bits",num(d.known_bits)],["Wildcard bits",num(d.unknown_bits)],["Proof obligations",d.questions]])}
+          ["Known bits",num(d.known_bits)],["Wildcard bits",num(d.unknown_bits)],["Diagnosis checks",d.questions]])}
       <p class="muted small">${scope(r)} ${r.reset?(d.settings.reset?"Reset checked at sampled edges.":"Reset assumed from the project."):""} ${r.assume.length?"Conditional on "+esc(r.assume.join(", "))+".":""}</p>
       <details><summary>Mapped signals</summary>${pairs(Object.entries(d.settings.map))}</details></article>`:"";
     $("#screen").innerHTML=`<div class="grid"><div class="stack">

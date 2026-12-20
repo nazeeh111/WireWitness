@@ -1,0 +1,7 @@
+{
+  "top": "level", "clock": "clk", "reset": {"signal": "rst", "active": 1},
+  "start": "reachable", "sources": ["level.sv"],
+  "event": "cmd == 2'd0 && count == 2'd2",
+  "assume": ["cmd != 2'd0 || count != 2'd1"],
+  "observed": ["cmd"], "candidates": []
+}

@@ -2,7 +2,7 @@
 
 **Find the cheapest set of FPGA probes that can detect a failure.** Give WireWitness your Verilog, a failure condition and a list of signals you can afford to expose. It generates a synthesizable trigger, or two executions that prove why your probes can’t tell failure from success.
 
-[**Launch the studio**](https://nazeeh111.github.io/WireWitness/) · [First capture](https://nazeeh111.github.io/WireWitness/first-capture.html) · [Bring your RTL](docs/projects.md) · [Proof boundaries](docs/verification.md) · [Measurements](benchmarks/README.md)
+[**Launch the studio**](https://nazeeh111.github.io/WireWitness/) · [FIFO memory lab](https://nazeeh111.github.io/WireWitness/memory.html) · [First capture](https://nazeeh111.github.io/WireWitness/first-capture.html) · [Bring your RTL](docs/projects.md) · [Proof boundaries](docs/verification.md) · [Measurements](benchmarks/README.md)
 
 [![Two consecutive write requests, one acknowledgement and an alarm at tag 42. The extra cycle avoids two probes.](docs/media/trigger.svg)](https://nazeeh111.github.io/WireWitness/first-capture.html)
 
@@ -24,6 +24,19 @@ Those prices come from the [mailbox project](src/wirewitness/examples/mailbox.js
 3. In **Capture**, switch from same-cycle to one-cycle detection. Both views use the same WBScope recording. See which two readings force the answer.
 4. Open **RTL** for the pin map or **Proof** for the actual obligations. **Project** lets you edit the inputs and save a portable `.wwproj`.
 5. [Investigate a lost reply](https://nazeeh111.github.io/WireWitness/demo.html#router/capture). Reading both route bits tells you which of four occupancy flags matters. The worst case drops from six fixed reads to three adaptive reads. [Replay the policy and its AnTT proof](docs/readings.md).
+
+## When another million samples won’t help
+
+[Try the eight-entry FIFO](https://nazeeh111.github.io/WireWitness/memory.html). Set the repeat count to a million. The read and write requests still match in both executions. One queue rejects the final write. The other has room.
+
+A monitor running from reset can keep track. WireWitness finds **nine memory states**, then gives a continuation separating every pair. With these two pins, fewer states cannot work. Buying the full flag instead costs more but needs no history. The [checked project](integration/stream_fifo/project.json), [unmodified upstream RTL](integration/stream_fifo/sfifo.v) and [evidence bundle](docs/evidence/stream_fifo/bundle) are included.
+
+```sh
+./ww track integration/stream_fifo/project.json --replay docs/evidence/stream_fifo/bundle
+./ww track integration/stream_fifo/project.json --synth -o build/fifo
+```
+
+Open `build/fifo/report.html` to inspect each transition or download the generated hardware. [How continuous observation works](docs/tracking.md) covers the reset and timing contract, the memory lower bound, the AnTT proofs and the limits of state-space search.
 
 ## Compile a monitor
 
@@ -47,6 +60,7 @@ Open `result/report.html` or run `./ww studio lab/project.json` for a local comp
 | Does this trace prove the write was lost? | [Read the actual capture](integration/wbscope/README.md) with `ww diagnose` |
 | What if I can’t route another probe? | Compare delays with `ww sweep` or generate a [partial observer](docs/guards.md) with `ww guard` |
 | Which missing sample should I fetch next? | Use [`ww resolve`](docs/readings.md) to find a minimum worst-case reading policy for the same execution |
+| Can any depth of trace buffer suffice? | [`ww track`](docs/tracking.md) finds a shortest sufficient window or a cycle defeating every fixed lookback on the chosen pins |
 | Is a counterexample reachable after reset? | Use [`start: "reachable"`](docs/reachability.md) for small controllers. On a [four-port arbiter](integration/arbiter/README.md), eight reachable states eliminate a probe. |
 | Can two equally priced solutions use different resources? | [`ww variants`](docs/variants.md) enumerates tied optima and compares synthesized monitors |
 | How do I connect the result? | Compile [`attached.sv`](docs/hardware.md) with the original sources for port taps, or use the flattened design for internal signals |
@@ -69,10 +83,10 @@ The checker, studio and CLI all run locally. [How it works](docs/architecture.md
 - The compiled and hand-written delayed triggers returned the same 32 words in the [WBScope integration](integration/wbscope/README.md). Both complete designs mapped to 190 LUT4s and 206 flip-flops in the [recorded iCE40 run](benchmarks/results/wbscope.json).
 - [AnTT receipts](docs/evidence/antt.json) record two core checkers, the statement hashes and the native arithmetic extension used by the executable model. [Compiler receipt](docs/evidence/rattle.json) records the pinned source and cached dependencies.
 
-**Research preview.** [Check CI](https://github.com/nazeeh111/WireWitness/actions/workflows/verify.yml) for build and replay results. The model is synchronous, single-clock and two-state. A claim covers a specified window, start state and assumptions. A resource limit is inconclusive. The formal boundary includes a trusted RTL translation and host construction of questions. SAT, simulation and place-and-route checks complement the native proofs. No board measurements are claimed. Read [the exact scope](docs/verification.md) before relying on a result.
+**Research preview.** [Check CI](https://github.com/nazeeh111/WireWitness/actions/workflows/verify.yml) for build and replay results. The model is synchronous, single-clock and two-state. `ww build` covers a stated window. `ww track` covers all legal finite histories from reset for a supported current event. A resource limit is inconclusive. The formal boundary includes a trusted RTL translation and host construction of questions. SAT, simulation and place-and-route checks complement the native proofs. No board measurements are claimed. Read [the exact scope](docs/verification.md) before relying on a result.
 
 ## Develop and contribute
 
-[Install](docs/install.md) · [Project format](docs/projects.md) · [Contribute](CONTRIBUTING.md) · [Security](SECURITY.md) · [Apache-2.0](LICENSE) · [Third-party notices](NOTICE)
+[Install](docs/install.md) · [Project format](docs/projects.md) · [Engineering record](docs/decisions.md) · [Contribute](CONTRIBUTING.md) · [Security](SECURITY.md) · [Apache-2.0](LICENSE) · [Third-party notices](NOTICE)
 
-Use `make test-all` for native, EDA and browser-logic tests. `make check-tour` replays every gallery download. `make quote` and `make adaptive-proof` recheck the concrete examples in AnTT. `make bench` reproduces the RTL suite. [Small reproductions](CONTRIBUTING.md) of slow proofs, missed optimizations and unsupported cells are especially useful.
+Use `make test-all` for native, EDA and browser-logic tests. `make check-tour` replays every gallery download. `make quote`, `make adaptive-proof` and `make tracking-proof` recheck the concrete examples in AnTT. `make bench` reproduces the RTL suite. [Small reproductions](CONTRIBUTING.md) of slow proofs, missed optimizations and unsupported cells are especially useful.

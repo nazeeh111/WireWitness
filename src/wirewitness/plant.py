@@ -1,0 +1,248 @@
+"""Exact one-clock interface for a finite-state observer.
+
+Project away the data plane by finding a closed set of live registers.
+A move is (source, complete signal word, event, target, input witness).
+The word includes the current values of every offered signal. Multiple
+assignments with the same effect need just one row. Rattle checks both
+existence of each row and coverage of every admissible assignment.
+"""
+
+from __future__ import annotations
+
+from collections import defaultdict
+
+from . import reach
+from .common import Limit, canonical
+from .logic import TRUE, bit
+from .model_claim import ModelClaim
+from .obligations import Network
+from .rtl import guarded_read
+from .solver import Oracle
+from .spec import integer, require
+
+MAX_MOVES = 4096
+MAX_MENU = 128
+MAX_SUPPORT = 512
+MAX_HORIZON = 512
+
+
+def live_registers(window):
+    """Follow next-state dependencies until no new current state bit appears."""
+    g = window.graph
+    done = set()
+    while True:
+        current = {int(k[2:]) for k in g.names.values() if k.startswith("q:")}
+        if len(current) > reach.MAX_BITS:
+            raise Limit("Control cone exceeds the reachable-state bit limit")
+        if done == current:
+            return sorted(current)
+        for q in sorted(current - done):
+            guarded_read(window.circuit, q, 1)
+        done = current
+
+
+def unpack(names, code):
+    return {k: bool(code & (1 << i)) for i, k in enumerate(names)}
+
+
+class Plant:
+    """Build or reconstruct a certified transition table for a trusted circuit."""
+
+    def __init__(self, project, *, budget=None, record=None):
+        w, s = project.window, project.spec
+        require(s.start == "reachable", "Tracking requires start=reachable and a declared reset")
+        require(
+            s.last == 0, "Tracking reads the current event at every edge. Set history and delay to 0."
+        )
+        require(
+            not any(g.storage or g.max_age is not None for g in s.candidates),
+            "Tracking prices live taps. Remove storage and max_age from the menu.",
+        )
+        if len(w.all_taps) > MAX_MENU:
+            raise Limit(f"Tracking supports at most {MAX_MENU} distinct signal bits")
+        require((record is None) != (budget is None), "Choose discovery or a transition certificate")
+        if record is not None:
+            require(
+                isinstance(record, dict) and set(record) == {"domain", "inputs", "moves"},
+                "Invalid transition table",
+            )
+            require(isinstance(record["domain"], dict), "Missing reset domain")
+        self.w = w
+        self.registers = live_registers(w)
+        self.domain = reach.Domain(
+            w, None if record is None else record["domain"], budget, registers=self.registers
+        )
+        self.states = self.domain.states
+        self.initial = tuple(i for i, row in enumerate(self.domain.rows) if row["parent"] is None)
+        # For a reset-synchronized observer the reset image itself must
+        # be exact. Reachability alone only needed closure into the whole table.
+        self.reset = reach.Transition(w, self.registers, True)
+        self.problems = list(self.domain.problems)
+        initial = self.reset.closure([self.states[i] for i in self.initial])
+        initial.label = "Every reset successor is an initial observer state"
+        self.problems.append(initial)
+        self.before = [guarded_read(w.circuit, q, 0) for q in self.registers]
+        self.after = [guarded_read(w.circuit, q, 1) for q in self.registers]
+        self.ports = [t.ref for t in w.all_taps]
+        self.roots = [w.legal, w.event, *self.ports, *self.after]
+        self.inputs = sorted(name for name in w.graph.names.values() if name.startswith("in:0:"))
+        if len(self.inputs) > MAX_SUPPORT:
+            raise Limit("Too many independent step inputs")
+        self.state_names = [f"q:{q}" for q in self.registers]
+        require(
+            set(w.graph.names.values()) == set(self.inputs + self.state_names),
+            "An input is outside the one-step model",
+        )
+        by_key = {t.key: i for i, t in enumerate(w.all_taps)}
+        self.free = sum(1 << by_key[t.key] for t in w.observed)
+        self.groups = [sum(1 << by_key[t.key] for t in a.taps) for a in w.actions]
+        self.costs = [a.cost for a in w.actions]
+        self.moves = self.enumerate(budget) if record is None else record["moves"]
+        self.record = {"domain": self.domain.record, "inputs": self.inputs, "moves": self.moves}
+        if record is not None:
+            require(
+                canonical(record) == canonical(self.record),
+                "Unexpected input order in transition table",
+            )
+        self.out = defaultdict(list)
+        self.validate()
+
+    def mask(self, selection):
+        mask = self.free
+        for j in selection:
+            mask |= self.groups[j]
+        return mask
+
+    def enumerate(self, budget):
+        g = self.w.graph
+        rows = []
+        index = {s: i for i, s in enumerate(self.states)}
+        with Oracle(g, budget) as sat:
+            for i, s in enumerate(self.states):
+                fresh = TRUE
+                while sat.sat([self.w.legal, fresh, *reach.signed(self.before, s)]):
+                    if len(rows) >= MAX_MOVES:
+                        raise Limit(f"More than {MAX_MOVES} distinct control transitions")
+                    data = sat.model()
+                    values = g.evaluate(data)
+                    ports = reach.code(values, self.ports)
+                    event = int(bit(values, self.w.event))
+                    successor = reach.code(values, self.after)
+                    require(successor in index, "Unlisted next state")
+                    inputs = sum(int(data[k]) << j for j, k in enumerate(self.inputs))
+                    rows.append([i, ports, event, index[successor], inputs])
+                    found = [
+                        *reach.signed(self.ports, ports),
+                        *reach.signed([self.w.event], event),
+                        *reach.signed(self.after, successor),
+                    ]
+                    fresh = g.land(fresh, -g.all(found))
+        return sorted(rows)
+
+    def circuit(self, i, stimulus=None):
+        fixed = unpack(self.state_names, self.states[i])
+        if stimulus is not None:
+            fixed.update(unpack(self.inputs, stimulus))
+        n = Network({key: int(fixed.get(key, 2)) for key in self.w.graph.names.values()})
+        args = {k: n.wire[name] for k, name in self.w.graph.names.items()}
+        outputs = n.lower(self.w.graph, self.roots, args)
+        return n, outputs[0], outputs[1:]
+
+    def matches(self, n, refs, j):
+        _, word, event, target, _ = self.moves[j]
+        bits = event | (word << 1) | (self.states[target] << (len(self.ports) + 1))
+        return reach.Transition.matches(n, refs, bits)
+
+    def validate(self):
+        require(
+            isinstance(self.moves, list) and 0 < len(self.moves) <= MAX_MOVES,
+            "No legal move after reset or invalid table length",
+        )
+        last = []
+        for j, row in enumerate(self.moves):
+            require(isinstance(row, list) and len(row) == 5, "Malformed projected transition")
+            for value, bound in zip(
+                row,
+                (len(self.states), 1 << len(self.ports), 2, len(self.states), 1 << len(self.inputs)),
+                strict=True,
+            ):
+                integer(value, "transition field", 0, bound - 1)
+            require(row[:4] > last, "Duplicate or unordered transition")
+            last = row[:4]
+            i, _, _, _, data = row
+            self.out[i].append(j)
+            n, legal, refs = self.circuit(i, data)
+            self.problems.append(
+                n.problem(f"Realize control move {j}", n.inv(n.land(legal, self.matches(n, refs, j))))
+            )
+        for i in range(len(self.states)):
+            n, legal, refs = self.circuit(i)
+            missed = n.all(n.inv(self.matches(n, refs, j)) for j in self.out[i])
+            self.problems.append(
+                n.problem(f"All legal moves from control state {i}", n.land(legal, missed))
+            )
+
+    def project(self, mask):
+        """Return port positions and compact little-endian symbols for each row."""
+        chosen = [k for k in range(len(self.ports)) if mask & (1 << k)]
+        symbols = [sum(((move[1] >> k) & 1) << j for j, k in enumerate(chosen)) for move in self.moves]
+        return chosen, symbols
+
+    def vector(self, edges, names):
+        first = self.moves[edges[0]][0]
+        seeds = self.domain.rows[first]
+        require(seeds["parent"] is None, "Collision must begin at reset")
+        inputs = dict(seeds["model"])
+        for t, edge in enumerate(edges):
+            if t:
+                inputs[f"continue:{t}"] = True
+            inputs.update({f"{t}/{k}": v for k, v in unpack(self.inputs, self.moves[edge][4]).items()})
+        return [0, 1, *(int(inputs.get(name, False)) for name in names)]
+
+    def history_claim(self, pairs, payment=None):
+        """Rebuild actual reset runs of different lengths in ONE observation model.
+
+        A freely observed continuation bit marks every live step. After
+        termination the event is held, taps are padded with zero and legality
+        stops accumulating. No clock after the conflicting sample is needed.
+        """
+        trials = [pairs[j] for j, _, _ in payment.rows] if payment else [pairs[-1]]
+        horizon = max(len(pair["bad"]) for pair in trials)
+        if horizon > MAX_HORIZON:
+            raise Limit(f"The longest required collision has more than {MAX_HORIZON} steps")
+        names = list(self.reset.graph.names.values())
+        for t in range(horizon):
+            if t:
+                names.append(f"continue:{t}")
+            names.extend(f"{t}/{k}" for k in self.inputs)
+        n = Network(dict.fromkeys(names, 2))
+        mapping = {k: n.wire[key] for k, key in self.reset.graph.names.items()}
+        state = n.lower(self.reset.graph, self.reset.after, mapping)
+        active, legal, event = 1, 1, 0
+        free = []
+        rows = []
+        for t in range(horizon):
+            if t:
+                active = n.land(active, n.wire[f"continue:{t}"])
+                free.append(active)
+            pins = dict(zip(self.state_names, state, strict=True))
+            pins.update({key: n.wire[f"{t}/{key}"] for key in self.inputs})
+            mapping = {k: pins[key] for k, key in self.w.graph.names.items()}
+            allowed, current, *values = n.lower(self.w.graph, self.roots, mapping)
+            state = values[len(self.ports) :]
+            legal = n.land(legal, n.nand(active, n.inv(allowed)))
+            event = n.nand(n.nand(active, current), n.nand(n.inv(active), event))
+            rows.append([n.land(active, p) for p in values[: len(self.ports)]])
+
+        def words(mask):
+            ports = [p for row in rows for k, p in enumerate(row) if mask & (1 << k)]
+            if len(ports) > 32768:
+                raise Limit("Observation history exceeds the native port limit")
+            return ports
+
+        groups = [] if payment is None else [words(bits) for bits in self.groups]
+        free += words(self.free if payment else (1 << len(self.ports)) - 1)
+        if len(free) > 32768:
+            raise Limit("Free word exceeds the native port limit")
+        vectors = [(self.vector(p["bad"], names), self.vector(p["clear"], names)) for p in trials]
+        return ModelClaim(n.inputs, n.gates, legal, event, free, groups, vectors, payment)

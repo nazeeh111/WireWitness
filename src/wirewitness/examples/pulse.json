@@ -1,0 +1,26 @@
+{
+  "top": "pulse",
+  "clock": "clk",
+  "reset": {
+    "signal": "rst",
+    "active": 1
+  },
+  "start": "reachable",
+  "sources": [
+    "pulse.sv"
+  ],
+  "event": "phase",
+  "observed": [
+    "pulse_in"
+  ],
+  "candidates": [
+    {
+      "name": "Phase bit",
+      "signals": [
+        "phase"
+      ],
+      "cost": 2
+    }
+  ],
+  "budget": 0
+}

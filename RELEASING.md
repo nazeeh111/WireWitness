@@ -3,7 +3,7 @@
 Build from a reviewed, clean commit in a fresh checkout. Keep failed and successful candidates in separate directories.
 
 1. Check the tag, project version, package metadata, CLI and archive name. Review tracked files, permissions, licenses, third-party notices, links, source pins and redistribution rights. Inspect the generated HTML and bundled example archives as well.
-2. Follow [Installation](docs/install.md). Record the upstream revision, dependency provenance, compiler digest and any compatibility layer. Run `make check-logic`, `make quote`, `make adaptive-proof`, `python3 tools/check_evidence.py --compare build`, `make test-all`, `make test-live`, `make check-tour`, `make arbiter` and the [benchmarks](benchmarks/README.md). Record skips, timeouts, hardware target and discrepancies.
+2. Follow [Installation](docs/install.md). Record the upstream revision, dependency provenance, compiler digest and any compatibility layer. Run `make check-logic`, `make quote`, `make adaptive-proof`, `make tracking-proof`, `python3 tools/check_evidence.py --compare build`, `make test-all`, `make test-live`, `make check-tour`, `make arbiter` and the [benchmarks](benchmarks/README.md). Record skips, timeouts, hardware target and discrepancies.
 3. Check the installed CLI in a clean environment. Replay the sample evidence. Compare the rendered studio to the packaged HTML. Test both the local and public versions with a keyboard and at a narrow width.
 4. With the pinned bootstrap kit and its notices in `build/community`, run the following in the clean checkout.
 

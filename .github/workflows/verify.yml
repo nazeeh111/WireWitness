@@ -64,8 +64,10 @@ jobs:
       - run: make check-logic
       - run: make quote
       - run: make adaptive-proof
+      - run: make tracking-proof
       - run: python3 tools/check_evidence.py --compare build
       - run: make test-all
+      - run: make stress-observer
       - run: make test-live
       - run: make check-tour
       - name: Replay the round-robin arbiter across its full reachable transition table

@@ -37,6 +37,10 @@ JOBS = [
             "reachable-iff",
             "transfer-exact",
             "transfer-collision",
+            "history-conflict",
+            "simulation-table",
+            "stream-sound",
+            "no-lookback",
         ),
     ),
     (
@@ -50,6 +54,12 @@ JOBS = [
         "theory/phase/Lib.antt",
         ("nat",),
         ("exact-states", "exact-monitor", "unrestricted-impossible", "missing-request"),
+    ),
+    (
+        "pulse",
+        "theory/pulse/Lib.antt",
+        ("nat",),
+        ("exact-monitor", "unbounded", "invisible"),
     ),
 ]
 
@@ -92,6 +102,46 @@ def run(cmd, env, folder):
     return p.stdout
 
 
+def claims_in(report, names):
+    """Separate --show reports without rechecking the same module closure N times."""
+    if (
+        not report.rstrip().endswith("passed")
+        or report.splitlines().count("kernel: new") != 1
+        or report.splitlines().count("kernel: proved") != 1
+        or report.count(
+            "not checked: 0 files with statements alone, 0 second files with the same items"
+        )
+        != 2
+    ):
+        raise SystemExit("Missing or incomplete dual-kernel verification")
+    result = {}
+    status = re.compile(
+        r"^-- it rests on (\d+) other items; items that took an answer from native code: (\d+); axioms: none$",
+        re.MULTILINE,
+    )
+    start = 0
+    for match in status.finditer(report):
+        block = report[start : match.end()]
+        start = match.end()
+        keys = re.findall(
+            r'^-- content hash of the statement of "([^"]+)": ([a-f0-9]{64});', block, re.MULTILINE
+        )
+        if len(keys) != 1 or keys[0][0] in result:
+            raise SystemExit("Expected a unique hash for each proved statement")
+        name, key = keys[0]
+        result[name] = {
+            "statement": key,
+            "content": content_receipt(block),
+            "dependencies": int(match[1]),
+            "native_items": int(match[2]),
+            "axioms": [],
+            "kernels": ["new", "proved"],
+        }
+    if list(result) != names or report.count("-- it rests on ") != len(names):
+        raise SystemExit("Missing, reordered or incomplete theorem statements")
+    return result
+
+
 def check(args, folder):
     upstream = args.upstream.resolve()
     from deps import check_source
@@ -120,7 +170,7 @@ def check(args, folder):
             settings["native-extensions"] = list(extensions)
         (project / "antt-project.json").write_text(json.dumps(settings))
         bindings = {"Lib.antt": source}
-        if name == "phase":
+        if name in ("phase", "pulse"):
             bindings["Nand.antt"] = "kernel/specs/Lib.antt"
             bindings["Observer.antt"] = "theory/src/Lib.antt"
         for module, path in bindings.items():
@@ -147,40 +197,19 @@ def check(args, folder):
             }
         summary["libraries"][name] = entry
         allow = [word for ext in extensions for word in ("--allow-native-ext", ext)]
-        for claim in claims:
-            goal = f"{name}.{claim}"
-            print("Rechecking", goal, flush=True)
-            report = run(
-                [*prefix, core, "--kernel", "both", *allow, "--show", goal, "--hashes", cache],
-                env,
-                project,
-            )
-            (project / (claim + ".txt")).write_text(report)
-            key = re.search(
-                r'content hash of the statement of "' + re.escape(goal) + r'": ([a-f0-9]{64})', report
-            )
-            status = re.search(
-                r"it rests on (\d+) other items; items that took an answer from native code: (\d+); axioms: none",
-                report,
-            )
-            if not (
-                key
-                and status
-                and report.strip().endswith("passed")
-                and "kernel: proved" in report
-                and "kernel: new" in report
-            ):
-                print(report[-1600:], file=sys.stderr)
-                raise SystemExit("Expected both checkers, no axioms and a statement hash")
-            entry["claims"][claim] = {
-                "statement": key[1],
-                "content": content_receipt(report),
-                "dependencies": int(status[1]),
-                "native_items": int(status[2]),
-                "axioms": [],
-                "kernels": ["new", "proved"],
-            }
-            print("Accepted", key[1], flush=True)
+        names = [f"{name}.{claim}" for claim in claims]
+        show = [word for goal in names for word in ("--show", goal)]
+        print(f"Running both kernels on {len(names)} statements", flush=True)
+        report = run(
+            [*prefix, core, "--kernel", "both", "-j", "1", *allow, *show, "--hashes", cache],
+            env,
+            project,
+        )
+        (project / "claims.txt").write_text(report)
+        receipts = claims_in(report, names)
+        for claim, key in zip(claims, names, strict=True):
+            entry["claims"][claim] = receipts[key]
+            print("Accepted", key, receipts[key]["statement"], flush=True)
         for module, path in bindings.items():
             if (src / module).read_bytes() != (ROOT / path).read_bytes():
                 raise SystemExit(f"{path} changed during AnTT replay")

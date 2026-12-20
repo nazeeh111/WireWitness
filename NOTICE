@@ -28,8 +28,14 @@ Copyright 2026 Anthropic PBC
 This product includes software developed at Anthropic PBC.
 https://github.com/anthropics/rattle/tree/3237c1496bb7566637d2bacf51c67d8c984d4e56
 
-The third-party RTL used for measurements is fetched separately. Its
-original license terms apply. See benchmarks/sources.json and the
+The unmodified synchronous FIFO under integration/stream_fifo/sfifo.v
+was written by Dan Gisselquist of Gisselquist Technology, LLC. The source
+grants this design to the public domain. The streaming monitor and its
+test fixtures use this particular revision.
+https://github.com/ZipCPU/wb2axip/blob/2e8d3bc2d26ddc33d1881022a2a2b9d3f0c16b9b/rtl/sfifo.v
+
+Other third-party RTL used for measurements is fetched separately.
+Its original license terms apply. See benchmarks/sources.json and the
 arbiter and WBScope integration guides for source revisions. The bundled
 examples, scope bridge and testbenches are WireWitness project material.
 WireWitness is an independent project.

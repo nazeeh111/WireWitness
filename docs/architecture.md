@@ -8,6 +8,10 @@ flowchart TD
     B --> C["Legal windows and target event"]
     B --> R["Optional reset closure and prefix witnesses"]
     R --> C
+    B --> S["Projected control transitions"]
+    S --> M1["Causal monitor and suffix witnesses"]
+    M1 --> J
+    M1 --> L
     C --> D["Two runs with equal probes"]
     D -->|collision| E["Minimum-cost cover of known pairs"]
     E -->|test these probes| D
@@ -57,6 +61,12 @@ The weighted cover search discards redundant constraints, splits independent com
 [Reachable windows](reachability.md) separate the possibly long execution before a capture from the finite history needed for the event. An inductive state table and concrete paths let the compiler rule out impossible starting states in both positive and negative answers. [Minimum-price alternatives](variants.md) can have very different area after synthesis. The compiler can report several without changing the price model.
 
 For a particular capture, the missing data may exist elsewhere in the same run. [Adaptive readback](readings.md) first asks for the cheapest fixed set and then finds a policy whose next bit can depend on earlier answers. The adversary uses real compatible executions to rule out cheaper policies.
+
+## Track every clock from reset
+
+The [continuous path](tracking.md) projects away registers outside the transitive dependency cone. Instead of a window length it needs a finite transition table. Concrete realizations and universal coverage connect that table to the clocked model. An opposing pair from reset rules out causal observation. Starting at **independently** reachable states instead answers a different question about the length of a sufficient trace suffix. A repeatable pair of paths can refute every fixed suffix even when a small causal observer exists.
+
+A state of the synthesized observer can represent several possible control states. Those sets may overlap. Discovery first tries merging compatible states of a powerset machine. Where that leaves a gap, a small SAT problem searches for sets closed under the same observations. A universal step check requires one output and one next memory code that work for the entire set on that symbol.
 
 ## Reuse the evidence
 

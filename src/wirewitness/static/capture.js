@@ -74,7 +74,7 @@ const WWCapture=(()=>{
     const summary=d?`<article class="panel body block"><h2>Sampling</h2>
       ${c.source?`<p class="muted small">${esc(c.source)}.${c.recording?" Target tag 41. The VCD clock shows sample order.":""}</p>`:""}
       ${pairs([["Target","Cycle "+r.history],["VCD time",d.edge_times[r.history]],["Clock",d.settings.clock],["Edges skipped",d.settings.skip],
-          ["Known bits",num(d.known_bits)],["Wildcard bits",num(d.unknown_bits)],["Proof obligations",d.questions]])}
+          ["Known bits",num(d.known_bits)],["Wildcard bits",num(d.unknown_bits)],["Diagnosis checks",d.questions]])}
       <p class="muted small">${scope(r)} ${r.reset?(d.settings.reset?"Reset checked at sampled edges.":"Reset assumed from the project."):""} ${r.assume.length?"Conditional on "+esc(r.assume.join(", "))+".":""}</p>
       <details><summary>Mapped signals</summary>${pairs(Object.entries(d.settings.map))}</details></article>`:"";
     $("#screen").innerHTML=`<div class="grid"><div class="stack">

@@ -120,8 +120,8 @@ class Transition:
 
 
 class Domain:
-    def __init__(self, w, record, budget):
-        self.registers = registers = sorted(w.circuit.ff)
+    def __init__(self, w, record, budget, *, registers=None):
+        self.registers = registers = sorted(w.circuit.ff if registers is None else registers)
         if len(registers) > MAX_BITS:
             raise Limit(f"Reachability supports at most {MAX_BITS} register bits. No verdict.")
         reset = Transition(w, registers, True)
