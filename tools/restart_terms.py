@@ -1,14 +1,11 @@
-"""Quote the exact streaming wrapper emitted by WireWitness.
-
-This reader accepts a fixed template. It extracts the case data independently
-of the observer's output and transition table. AnTT compares the two tables.
-"""
+"""Quote generated table or arithmetic monitor logic and shared reset behavior."""
 
 from __future__ import annotations
 
 import re
 from collections import deque
 
+import arithmetic_terms
 from stream_terms import boolean, each, expect
 
 # The streaming quotation admits at most 32 pins and 24 memory states.
@@ -17,10 +14,9 @@ CASE = re.compile(
 )
 
 
-def read_cases(model, data, terms):
-    """Decode the two concatenations in each generated case item."""
+def read_header(model, data, terms):
+    """Accept the generated module ports and common probe metadata."""
     expect(model["plan"]["selected"] is not None, "The project has no monitor")
-    expect("recurrence" not in model, "--monitor requires the table implementation")
     expect(model.get("async_clear", True) is True, "Invalid reset metadata")
     pulse = "async_clear" in model
     expect(not pulse or len(terms.initial) == 1, "Expected one asynchronous reset image")
@@ -30,11 +26,7 @@ def read_cases(model, data, terms):
         mask |= menu["groups"][group]
     names = [name for i, name in enumerate(menu["signals"]) if mask >> i & 1]
     expect(all(isinstance(n, str) and n.splitlines() == [n] for n in names), "Bad pin name")
-    table = model["machine"]["table"]
     width = max(1, len(names))
-    mem = max(1, (len(table) - 1).bit_length())
-    probe = "probe" if names else "1'b0"
-    sense = " or posedge clear" if pulse else ""
     # Keep the emitter's LF boundaries, especially at line comments.
     expect(data.endswith(b"\n"), "Incomplete monitor")
     lines = data[:-1].decode("utf-8").split("\n")
@@ -51,14 +43,24 @@ def read_cases(model, data, terms):
     input wire [{width - 1}:0] probe,
     output wire valid, alarm,
     output reg sticky
-);
-    reg [{mem - 1}:0] ww_memory, next_state;
+);""".splitlines()
+    )
+    expect(lines[: len(prefix)] == prefix, "Unexpected monitor interface or pin order")
+    return lines[len(prefix) :], len(names), pulse
+
+
+def read_cases(lines, table, pins, pulse):
+    """Decode the two concatenations in each generated case item."""
+    width = max(1, pins)
+    mem = max(1, (len(table) - 1).bit_length())
+    probe = "probe" if pins else "1'b0"
+    sense = " or posedge clear" if pulse else ""
+    prefix = f"""    reg [{mem - 1}:0] ww_memory, next_state;
     reg decision;
     assign valid = !clear;
     assign alarm = valid && decision;
     always @* begin
         case ({{ww_memory, {probe}}})""".splitlines()
-    )
     suffix = f"""            default: {{decision, next_state}} = 0;
         endcase
     end
@@ -90,7 +92,7 @@ endmodule""".splitlines()
         expect(
             (a, b) == (width + mem, 1 + mem)
             and code < len(table)
-            and word < (1 << len(names))
+            and word < (1 << pins)
             and bit <= 1
             and following < len(table)
             and (code, word) not in cells,
@@ -99,13 +101,10 @@ endmodule""".splitlines()
         cells[code, word] = bit, following
     required = {(i, word) for i, row in enumerate(table) for word, _, _ in row}
     expect(set(cells) == required, "Missing or unexpected streaming rule")
-    return pulse, cells
+    return cells
 
 
-def extend(terms, model, monitor):
-    pulse, cells = read_cases(model, monitor, terms)
-    mode = boolean(int(pulse))
-    table = model["machine"]["table"]
+def quote_cases(terms, table, cells):
     terms.add("\nabbrev pub emitted-case : Code → Reading → Bool × Code")
     proofs = []
     for i in range(len(table)):
@@ -117,26 +116,59 @@ def extend(terms, model, monitor):
 pub case-agreement : (m : Code) (w : Reading) →
     emitted-case m w ≡ (report m w, advance-code m w)""")
     terms.source.extend(proofs)
+
+
+def extend(terms, model, monitor):
+    lines, pins, pulse = read_header(model, monitor, terms)
+    table = model["machine"]["table"]
+    mode = boolean(int(pulse))
+    arithmetic = "recurrence" in model
+    if arithmetic:
+        arithmetic_terms.quote(terms, model, lines, pins, pulse)
+        # Only the witness search uses this map. Each path is proved on the
+        # register implementation, including the missing-clear mutation.
+        cells = {(i, w): (b, q) for i, row in enumerate(table) for w, b, q in row}
+    else:
+        cells = read_cases(lines, table, pins, pulse)
+        quote_cases(terms, table, cells)
     moves = sum(map(len, model["machine"]["support"]))
     checks = each([f"move{i}" for i in range(moves)])
-    args = "boot tick admit visible exported flag machine related " + mode
+    sim = f"(simulation-table boot tick admit visible flag machine rows initial-row {checks})"
+    if arithmetic:
+        memory = "Rank"
+        observer = "encoded-machine represented"
+        wrapper = "arithmetic-wrapper (encode m0) register"
+        step = "arithmetic-step (encode m0) register " + mode + " (λ q w i. (all-codes q w true i).1)"
+        interface = "encoded-machine"
+        base = "boot tick admit visible flag machine related encode"
+        terms.add(f"""
+abbrev represented : Control × Rank → Type 0
+represented = Represented {base}""")
+        sim = f"(encoded-simulation {base} encoded-machine {sim} refl case-agreement)"
+    else:
+        memory = "Code"
+        observer = "machine related"
+        wrapper = "wrapper m0 emitted-case"
+        step = f"table-step machine emitted-case {mode} case-agreement"
+        interface = "machine"
+    args = f"boot tick admit visible exported flag {observer} {mode}"
     terms.add(f"""
-abbrev pub exported : Interface (Code × Bool) Code Reading
-exported = wrapper m0 emitted-case {mode}
+abbrev pub exported : Interface ({memory} × Bool) {memory} Reading
+exported = {wrapper} {mode}
 
-pub monitor-step : StepCheck machine exported {mode}
-monitor-step = table-step machine emitted-case {mode} case-agreement
+pub monitor-step : StepCheck {interface} exported {mode}
+monitor-step = {step}
 
 pub monitor-restarts : RestartExact {args}
 monitor-restarts = restart-sound {args}
-    (simulation-table boot tick admit visible flag machine rows initial-row {checks})
+    {sim}
     monitor-step
 
-pub sampled-rearm : (p : Schedule Control Drive (Code × Bool)) (u : Drive) →
+pub sampled-rearm : (p : Schedule Control Drive ({memory} × Bool)) (u : Drive) →
     Reports {args} (reset-clock p u)
 sampled-rearm p u = monitor-restarts (reset-clock p u) (tt, tt)""")
     terms.add(f"""
-pub sticky-latest : (p : Schedule Control Drive (Code × Bool)) →
+pub sticky-latest : (p : Schedule Control Drive ({memory} × Bool)) →
     Armed boot tick admit {mode} p →
     (exported.sticky (hardware boot tick admit visible exported p) ≡ true) ↔
     ((n : ℕ) × Latest boot tick admit flag p n ×
@@ -147,8 +179,8 @@ sticky-latest p ok =
             λ j. latest-unique boot tick admit flag p x.0 j x.1),
      λ x. rule.1 (x.0, x.1))
 
-pub continuous-monitor : EveryInstant boot tick admit {mode} visible exported flag machine related
-continuous-monitor = indefinite boot tick admit {mode} visible exported flag machine related
+pub continuous-monitor : EveryInstant boot tick admit {mode} visible exported flag {observer}
+continuous-monitor = indefinite boot tick admit {mode} visible exported flag {observer}
     monitor-step monitor-restarts""")
     terms.claims.extend(
         [
@@ -162,15 +194,15 @@ continuous-monitor = indefinite boot tick admit {mode} visible exported flag mac
     )
     if pulse:
         terms.add(f"""
-pub pulse-rearm : (p : Schedule Control Drive (Code × Bool)) (u : Drive) →
+pub pulse-rearm : (p : Schedule Control Drive ({memory} × Bool)) (u : Drive) →
     Reports {args} (reset-pulse p u)
 pulse-rearm p u = monitor-restarts (reset-pulse p u) (refl, tt)""")
         terms.claims.append("pulse-rearm")
 
-        pulse_controls(terms, cells)
+        pulse_controls(terms, cells, arithmetic)
 
 
-def pulse_controls(terms, cells):
+def pulse_controls(terms, cells, arithmetic):
     """Find concrete contrasting pulses. The kernel checks every reported path."""
     start = terms.initial[0]
     queue = deque([(start, 0, (), None)])
@@ -194,11 +226,11 @@ def pulse_controls(terms, cells):
             drive = terms.drives[e]
             if cut is not None and alarm != event and event not in found:
                 found.add(event)
-                quote_control(terms, path[:cut], path[cut:], drive, event)
+                quote_control(terms, path[:cut], path[cut:], drive, event, arithmetic)
             push(dest, after, (*path, drive), cut)
 
 
-def quote_control(terms, first, second, drive, event):
+def quote_control(terms, first, second, drive, event, arithmetic):
     """Quote the pre-pulse path, the shared reset and the active suffix."""
     name = "missed-event" if event else "spurious-alarm"
 
@@ -209,18 +241,23 @@ def quote_control(terms, first, second, drive, event):
             enabled = f"({enabled}, refl)"
         return origin, enabled
 
-    launch, prior = clocks("startup s0 (m0, false) u0", first)
+    memory = "Rank" if arithmetic else "Code"
+    stale_wrapper = (
+        "arithmetic-wrapper (encode m0) register" if arithmetic else "wrapper m0 emitted-case"
+    )
+    start = "encode m0" if arithmetic else "m0"
+    launch, prior = clocks(f"startup s0 ({start}, false) u0", first)
     run, enabled = clocks(f"reset-pulse {name}-before u0", second)
     q = f"{name}-after"
     plant = f"(present-state boot tick admit {q}) u{drive}"
     edge = "sample-edge boot tick admit visible"
-    stale = f"{edge} (wrapper m0 emitted-case false) {q} u{drive}"
+    stale = f"{edge} ({stale_wrapper} false) {q} u{drive}"
     value = boolean(event)
     terms.add(f"""
-abbrev {name}-before : Schedule Control Drive (Code × Bool)
+abbrev {name}-before : Schedule Control Drive ({memory} × Bool)
 {name}-before = {launch}
 
-abbrev {q} : Schedule Control Drive (Code × Bool)
+abbrev {q} : Schedule Control Drive ({memory} × Bool)
 {q} = {run}
 
 pub {name} :

@@ -1,0 +1,92 @@
+
+-- A concrete arithmetic monitor has a whole binary register, including
+-- unused codes. Its combinational circuit returns the decision wire
+-- and the next register value for an explicit clear input.
+abbrev pub xor-bit : Bool → Bool → Bool
+xor-bit a b = cond a (not b) b
+
+abbrev pub full-adder : Bool → Bool → Bool → Bool × Bool
+full-adder a b carry = (xor-bit (xor-bit a b) carry,
+    (a && b) || ((a || b) && carry))
+
+-- Compare a new high bit, carrying a strict comparison of lower bits.
+abbrev pub high-less : Bool → Bool → Bool → Bool
+high-less a b less = cond a (b && less) (b || less)
+
+mod _ {N O : Type 0} (start : N) (circuit : N → O → Bool → Bool × N) where
+    abbrev pub register-machine : Mealy N O
+    register-machine = record {
+        initial = start;
+        output = λ q w. (circuit q w false).0;
+        update = λ q w. (circuit q w false).1
+    }
+
+    abbrev pub arithmetic-edge : N × Bool → Bool → O → Bool × Bool × (N × Bool)
+    arithmetic-edge h clear w =
+        let row = circuit h.0 w clear in
+        (not clear, not clear && row.0, (row.1, cond clear false (cond row.0 true h.1)))
+
+    abbrev pub arithmetic-wrapper : Bool → Interface (N × Bool) N O
+    arithmetic-wrapper async = record {
+        code = λ h. h.0; sticky = λ h. h.1;
+        edge = arithmetic-edge; pulse = λ h. cond async (start, false) h
+    }
+
+    pub arithmetic-step : (async : Bool) →
+        ((q : N) (w : O) → (circuit q w true).1 ≡ start) →
+        StepCheck register-machine (arithmetic-wrapper async) async
+    arithmetic-step async clear =
+        (λ h w. (refl, refl, (clear h.0 w, refl)),
+         λ h w. (refl, refl, refl, sticky-update h.1 (circuit h.0 w false).0),
+         λ armed h. let reset = ap (λ b. cond b (start, false) h) armed in
+            ((λ i. (reset i).0), (λ i. (reset i).1)))
+
+
+    -- This is the reference output and next-state bundle tested by
+    -- the all-code miter. Its table has a zero default for unused codes.
+    abbrev pub table-edge : (N → O → Bool × N) → N × Bool → Bool → O → Bool × Bool × (N × Bool)
+    table-edge lookup h clear w =
+        let row = lookup h.0 w in
+        (not clear, not clear && row.0,
+         (cond clear start row.1, not clear && (h.1 || row.0)))
+
+    pub edge-equivalence : (lookup : N → O → Bool × N) →
+        ((q : N) (w : O) (clear : Bool) →
+            circuit q w clear ≡ ((lookup q w).0, cond clear start (lookup q w).1)) →
+        (h : N × Bool) (clear : Bool) (w : O) →
+        arithmetic-edge h clear w ≡ table-edge lookup h clear w
+    edge-equivalence lookup agreement h true w =
+        let eq = agreement h.0 w true in
+        λ i. (false, false, ((eq i).1, false))
+    edge-equivalence lookup agreement h false w =
+        let eq = agreement h.0 w false in
+        let decision = (circuit h.0 w false).0 in
+        let sticky = sticky-update h.1 decision ∙ ap (λ x. h.1 || x) (λ i. (eq i).0) in
+        λ i. (true, (eq i).0, ((eq i).1, sticky i))
+
+abbrev pub reaction : {N O : Type 0} → Mealy N O → N → O → Bool × N
+reaction d q w = (d.output q w, d.update q w)
+
+-- Transport a checked simulation to a different state representation.
+-- A register value reached from reset carries a table-state witness.
+-- The statement needs no assumption about impossible register values.
+mod _ {S U O M N : Type 0} (reset next : S → U → S) (allow : S → U → Bool)
+      (symbol : S → U → O) (event : S → U → Bool) (d : Mealy M O)
+      (related : S × M → Type 0) (encoded : M → N) where
+    abbrev pub Represented : S × N → Type 0
+    Represented x = (m : M) × related (x.0, m) × (encoded m ≡ x.1)
+
+    pub encoded-simulation : (e : Mealy N O) →
+        Simulation reset next allow symbol event d related →
+        encoded d.initial ≡ e.initial →
+        ((m : M) (w : O) → reaction e (encoded m) w ≡
+            (d.output m w, encoded (d.update m w))) →
+        Simulation reset next allow symbol event e Represented
+    encoded-simulation e sim init agree =
+        (λ s u. (d.initial, sim.0 s u, init),
+         λ x h u ok.
+             let w = symbol x.0 u in
+             let base = sim.1 (x.0, h.0) h.1 u ok in
+             let step = agree h.0 w in
+             (sym (ap (λ n. e.output n w) h.2) ∙ (λ i. (step i).0) ∙ base.0,
+              (d.update h.0 w, base.1, sym (λ i. (step i).1) ∙ ap (λ n. e.update n w) h.2)))

@@ -23,7 +23,7 @@ def source(data, monitor=None):
     if len(data) > 4 * 1024 * 1024:
         raise ValueError("Choose a smaller tracking table for direct quotation")
     if monitor is not None and len(monitor) > 1024 * 1024:
-        raise ValueError("Use a generated table monitor no larger than 1 MiB")
+        raise ValueError("Use a generated monitor no larger than 1 MiB")
     try:
         model = evidence_json(data)
         terms = Quotation(model)
@@ -39,6 +39,8 @@ def source(data, monitor=None):
         theory = (
             (RESTART / "Imports.antt").read_text() + theory + (RESTART / "Suffix.antt").read_text()
         )
+        if "recurrence" in model:
+            theory += (RESTART / "Arithmetic.antt").read_text()
     return theory + "\n" + "\n".join(terms.source) + "\n", terms.claims
 
 
@@ -75,7 +77,7 @@ def main():
     p.add_argument(
         "--monitor",
         type=Path,
-        help="also quote the generated monitor.sv case items and check shared reset behavior",
+        help="also quote the generated monitor.sv logic and check shared reset behavior",
     )
     p.add_argument("--upstream", type=Path, default=ROOT / "build/rattle")
     p.add_argument("--antt", default="antt")
@@ -98,7 +100,7 @@ def main():
     print(text)
     if args.monitor:
         print(
-            "Restart results use the quoted case rows and the reset semantics of the generated wrapper."
+            "Restart results use the quoted monitor operations and the reset semantics of the generated wrapper."
         )
     print(
         "These claims cover the projected table. Use ww track --replay for the source, input witnesses and price checks."

@@ -57,6 +57,15 @@ build/wirewitness-kernel < docs/evidence/recurrence/closed.ww
 
 The `wall_ms` fields separate construction, native proof, source-level EDA checks, export and replay without a second EDA run. They exclude project import. [The comparison guard](audit.py) checks the pinned bytes, then requires the same source and mapped logic hashes, proof frames, simulation outcomes, packed counts and fault frames on replay. It permits timing and tool metadata to vary.
 
+### Check the arithmetic monitor in AnTT
+
+```sh
+python3 tools/check_track.py docs/evidence/recurrence/track.json \
+  --monitor docs/evidence/recurrence/monitor.sv --out build/fifo-arithmetic.json
+```
+
+This [quotation](../../docs/tracking.md#check-the-arithmetic-in-antt) compares the arithmetic step to the ranked table on all 256 binary input assignments and lifts the result to legal streams after reset. The reader accepts the generated syntax only. AnTT computes the Boolean full-adder stages, including the guards and the special low-bit update at the FIFO endpoints. The 380-gate NAND question remains a separate check.
+
 ## How failures are exposed
 
 Every pair must agree on the indexed transition table, simulation relation, cost and pin order. The driver certifies both with Rattle, saves and replays their evidence, and checks that the arithmetic version adds a proof obligation. These native checks depend on the supplied Boolean model and the host’s translation.

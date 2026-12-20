@@ -116,7 +116,7 @@ This quotation uses local outgoing move numbers. Its inputs are the projected ta
 
 ### Check the exported monitor and later resets
 
-Use `--monitor` to include the generated table wrapper in a separate receipt. The original table-only receipts remain reproducible.
+Use `--monitor` to include the generated table or [arithmetic wrapper](#check-the-arithmetic-in-antt) in a separate receipt. The original table-only receipts remain reproducible.
 
 ```sh
 python3 tools/check_track.py docs/evidence/pipeline/bundle/track.json \
@@ -131,7 +131,7 @@ python3 tools/check_track.py docs/evidence/pipeline/bundle/track.json \
 
 Run `make restart-proof` after `make filters` for the pipeline and [both OpenTitan filters](../integration/filters/README.md). Send one high sample, pulse reset between clocks, then send four highs. The correct observer reports `0001` on the four new samples. A synchronous-only monitor retains the first high and reports `0010`. It raises the alarm early and misses the actual event.
 
-These claims assume that shared resets produce the quoted initial states and every active clock is observed. The host still binds RTL and template bytes to the model. The checker models binary values, the quoted symbols and valid memory codes. Arbitrary SystemVerilog, recurrence implementations, electrical reset timing and behavior outside that domain are beyond this quotation. Run `ww track --replay` for source and implementation checks.
+These claims assume that shared resets produce the quoted initial states and every active clock is observed. The host still binds RTL and template bytes to the model. The checker models binary values, the quoted symbols and valid memory codes. Arbitrary SystemVerilog, electrical reset timing and behavior outside that domain are beyond this quotation. Run `ww track --replay` for source and implementation checks.
 
 ## Recover arithmetic from the observer
 
@@ -146,7 +146,20 @@ The [implementation](../src/wirewitness/recurrence.py) currently takes 1–4 bin
 
 The compiler reorders both the state relation and every successor. Rattle checks the induction again and one additional universal NAND question. That question compares the arithmetic update to the table at **all binary encodings** of the selected probes, memory, clear and sticky bit. Unused memory codes have decision zero and return to zero. A command resetting the count does not erase a previously latched alarm. Physical clear does. Replay uses the recorded masks, bands and ranked table without rerunning discovery.
 
-The SystemVerilog and NAND representations are separate translations. Yosys SAT checks the actual RTL against the table and Icarus simulates every defined rule. The `--monitor` AnTT reader currently accepts the case-table template only. The ordinary `track.json` quotation can still check the reindexed mathematical machine. Active samples must have defined binary inputs under the project assumptions.
+The SystemVerilog and NAND representations are separate translations. Yosys SAT checks the actual RTL against the table and Icarus simulates every defined rule. Active samples must have defined binary inputs under the project assumptions.
+
+### Check the arithmetic in AnTT
+
+```sh
+python3 tools/check_track.py docs/evidence/recurrence/track.json \
+  --monitor docs/evidence/recurrence/monitor.sv --out build/fifo-arithmetic.json
+```
+
+The [reader](../tools/arithmetic_terms.py) accepts the generated path and ring templates, checks their widths, masks, reset priority and guards, and constructs Boolean expressions. [AnTT](../theory/restart/Arithmetic.antt) computes the carry chain and compares the result to the ranked observer. The arithmetic proof uses the existing quotation limits, including at most 24 observer states and 24 projected plant states. It requires a complete alphabet of one to four probe bits.
+
+For the [eight-entry FIFO](../integration/recurrence/README.md), nine occupancy levels fit in four memory bits. `all-codes` checks all 16 bit patterns, including the seven unused encodings. It covers both directions requested together at empty and full. `all-edges` includes both values of sticky, both values of clear and all four probe words, for 256 assignments. It compares valid, alarm, the new sticky bit and the next register. `continuous-monitor` connects the physical register bits in this model to the observer relation at each legal clock, including restarts.
+
+The host still interprets the generated syntax, binds the inputs and selects the template. The proof checks the resulting model. It does not certify a SystemVerilog frontend or recheck the native NAND transcript. Use `ww track --replay` for the original source and the independent Rattle obligations.
 
 ## Where exact search stops
 
