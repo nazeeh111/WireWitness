@@ -2,6 +2,10 @@
 
 This is an index of decisions that affect interpretation of evidence. For commands, start at [installation](install.md) and [replay](verification.md). Each receipt describes one run. Build locally to check it again.
 
+## 2026-12-20 · Keep reset evidence across skipped edges
+
+Independent review found a [mixed-reset counterexample](../tests/test_capture_entry.py). Both bits are set together. A pulse between edges clears just one bit. After one or several skipped clocks the old reader allowed a reachable-state claim that the bits must still agree. Seventeen native obligations checked the selected domain, while the recording disproved that domain's premise. Require a new measured reset edge after such a pulse for reset or reachable entry, including replay. The reader cannot detect an unmeasured pulse or certify prehistory outside the VCD.
+
 ## 2026-12-20 · Treat reset as part of the measurement
 
 [OpenTitan filter playback](../integration/filters/README.md) exposed a restart hazard. A pulse between rising edges cleared both DUTs while the default monitor retained its old count. Keep synchronous clear as the default for compatibility. Offer [asynchronous clear](tracking.md#reset-between-rising-edges) only for a matching common reset image. Check the sampled obligations again on replay, and exercise the actual sensitivity list in simulation. Reject a trace that spans an asynchronous reset even when the hardware can re-arm.

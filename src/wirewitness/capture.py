@@ -280,6 +280,11 @@ def edges(w, data: bytes, settings, *, after_reset=False, window=False):
     started = False
     skipped = 0
     last_reset = None
+    # A short assertion can reset just the asynchronous part of a
+    # controller. Even after many ordinary edges the resulting state
+    # need not be reachable from a sampled reset.
+    guard_entry = bool(rst and w.circuit.async_ff and w.spec.start != "any")
+    unmatched = None
     for at, updates in changes(tokens, widths, needed):
         clocks = updates.get(clk, [])
         old = previous.get(clk)
@@ -299,6 +304,11 @@ def edges(w, data: bytes, settings, *, after_reset=False, window=False):
                 reset_value = previous.get(rst) if rst else None
                 if skipped < settings["skip"]:
                     skipped += 1
+                    if guard_entry:
+                        if reset_value == str(w.spec.active):
+                            unmatched = None
+                        elif reset_value not in ("0", "1"):
+                            unmatched = at
                 else:
                     if rst:
                         if not started and after_reset:
@@ -310,6 +320,11 @@ def edges(w, data: bytes, settings, *, after_reset=False, window=False):
                             reset_value == str(1 - w.spec.active),
                             "Reset is active or unknown inside the capture",
                         )
+                    if not started and unmatched is not None:
+                        raise Error(
+                            f"Asynchronous reset asserted or unknown at VCD tick {unmatched} "
+                            "before entry. Select a new interval after a measured reset edge."
+                        )
                     started = True
                     yield (
                         at,
@@ -319,6 +334,15 @@ def edges(w, data: bytes, settings, *, after_reset=False, window=False):
                         ],
                     )
                 last_reset = reset_value
+        if guard_entry and not started and rst in updates:
+            # Apply *all* same-tick changes after the sampled edge, even
+            # when a second #N block restores the inactive level. Repeating
+            # the level of a reset already seen on an edge is harmless.
+            level = previous.get(rst)
+            for value in updates[rst]:
+                if value in "xz" or (value != level and value == str(w.spec.active)):
+                    unmatched = at
+                level = value
         previous.update((key, words[-1]) for key, words in updates.items())
 
 
