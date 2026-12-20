@@ -1,0 +1,394 @@
+"""Price every reporting deadline, then optionally emit one clocked observer."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+from . import horizon_claims, horizon_graph, horizon_witness, proof, stream_traces
+from .common import Budget, Limit, canonical
+from .engine import MAX_FILE_BYTES, Project, read_files, read_record, verify_artifacts, write_files
+from .horizon_rtl import DelayedMonitor
+from .plant import Plant, reuse
+from .spec import integer, load_project, require
+from .validation import ice40
+
+FORMAT = "wirewitness.horizon/1"
+
+
+def last_sample(p):
+    """Last possible sample index on a finite domain, or None if a cycle exists."""
+    possible = set(p.initial)
+    for t in range(len(p.states)):
+        possible = {p.moves[j][3] for q in possible for j in p.out[q]}
+        if not possible:
+            return t - 1
+    return None
+
+
+def evidence(p, witnesses):
+    traces, waves = [], {}
+    total = 0
+    for i, row in enumerate(witnesses):
+        bad, clear = row["bad"], row["clear"]
+        mark, loop = row["mark"], row["loop"]
+        wave, detail = stream_traces.trace(p, bad, clear, len(bad), mark=mark, loop=loop)
+        name = f"pair-{i + 1}.vcd"
+        waves[name] = wave.encode()
+        total += len(waves[name])
+        if total > MAX_FILE_BYTES:
+            raise Limit("Waveforms exceed the evidence size limit")
+        first = {}
+        for t, (x, y) in enumerate(zip(bad, clear, strict=True)):
+            diff = p.moves[x][1] ^ p.moves[y][1]
+            for j, bits in enumerate(p.groups):
+                if diff & bits:
+                    first.setdefault(j, t)
+        traces.append(
+            {
+                "vcd": name,
+                "target": mark,
+                "loop": loop,
+                "last_delay": None if loop is not None else len(bad) - 1 - mark,
+                "first_difference": [first.get(j) for j in range(len(p.groups))],
+                "paths": detail["paths"],
+            }
+        )
+    if len(waves) > 8:
+        from .viewer import zip_files
+
+        waves = {"pairs.zip": zip_files(waves)}
+    return traces, waves
+
+
+class Horizon:
+    def __init__(
+        self,
+        project,
+        record=None,
+        *,
+        timeout=240,
+        track=None,
+        source=None,
+        implement=None,
+        compact=False,
+    ):
+        require(
+            sum(v is not None for v in (record, track, source)) <= 1, "Choose a single input bundle"
+        )
+        require(
+            type(compact) is bool and (not compact or (implement is not None and record is None)),
+            "Compact synthesis requires --implement D and a fresh output",
+        )
+        self.project = project.fresh()
+        budget = Budget(timeout)
+        previous = None
+        if record is not None:
+            require(implement is None, "Replay uses the implementation in the bundle")
+            require(
+                isinstance(record, dict)
+                and set(record) - {"compact"} == {"format", "menu", "plant", "frontier", "implement"}
+                and ("compact" not in record or isinstance(record["compact"], dict))
+                and record["format"] == FORMAT
+                and isinstance(record["plant"], dict),
+                "Invalid horizon certificate",
+            )
+            plant = Plant(self.project, record=record["plant"])
+            frontier = record["frontier"]
+            implement = record["implement"]
+            compact = "compact" in record
+        elif source is not None:
+            plant, old, previous = reuse(self.project, source, "horizon")
+            frontier = old.get("frontier")
+        else:
+            if track is not None:
+                plant, _, previous = reuse(self.project, track, "track")
+            else:
+                plant = Plant(self.project, budget=budget)
+            frontier = horizon_graph.discover(plant, budget)
+        self.plant = plant
+        self.frontier = frontier
+        self.costs, claims = horizon_claims.verify(plant, frontier, budget)
+        self.problems = [*plant.problems, *claims]
+        self.prefix = None
+        if previous is not None:
+            count = len(plant.problems) if track is not None else len(self.problems)
+            require(len(previous) >= count, "Missing prior proof trees")
+            self.prefix = previous[:count]
+        self.last = last_sample(plant)
+        self.implement = implement
+        self.monitor = None
+        self.tail = None
+        self.band = None
+        self.mapping = None
+        self.eda = {}
+        self._hardware = None
+        self.trees = None
+
+        if implement is not None:
+            integer(implement, "implementation delay")
+            bands = frontier["bands"]
+            self.band = max(i for i, b in enumerate(bands) if b["start"] <= implement)
+            selected = bands[self.band]["selected"]
+            if selected is not None and (self.last is None or implement <= self.last):
+                chosen, symbols = plant.project(plant.mask(selected))
+                if compact:
+                    from .horizon_tail import Tail
+
+                    self.tail = Tail(
+                        self.project,
+                        plant,
+                        chosen,
+                        implement,
+                        budget,
+                        None if record is None else record["compact"],
+                    )
+                    self.problems.extend(self.tail.problems)
+                    if self.tail.result.detector:
+                        self.monitor = self.tail
+                if not self.monitor:
+                    self.monitor = DelayedMonitor(plant, chosen, symbols, implement, budget=budget)
+                    self.problems.extend(self.monitor.problems)
+        self.record = {
+            "format": FORMAT,
+            **({"compact": self.tail.record} if self.tail else {}),
+            "menu": {
+                "signals": [t.label for t in plant.w.all_taps],
+                "free": plant.free,
+                "groups": plant.groups,
+                "prices": plant.costs,
+            },
+            "plant": plant.record,
+            "frontier": frontier,
+            "implement": implement,
+        }
+        if record is not None:
+            require(
+                canonical(record) == canonical(self.record), "Modified delay evidence or probe menu"
+            )
+        self.traces, self.waves = evidence(plant, frontier["witnesses"])
+        budget.remaining()
+
+    def certify(self, trees=None, timeout=240):
+        self.trees = proof.check(
+            self.problems, trees, timeout, prefix=self.prefix if trees is None else None
+        )
+
+    def hardware(self):
+        if self._hardware is None:
+            self._hardware = self.monitor.files(self.project) if self.monitor else {}
+        return self._hardware
+
+    def validate(self, timeout):
+        if self.monitor:
+            self.eda = self.monitor.validate(self.project, self.hardware(), timeout)
+
+    def intervals(self):
+        p = self.plant
+        bands = self.frontier["bands"]
+        rows = self.frontier["witnesses"]
+        for i, band in enumerate(bands):
+            start = band["start"]
+            if self.last is not None and start > self.last:
+                break
+            end = bands[i + 1]["start"] - 1 if i + 1 < len(bands) else None
+            selected = band["selected"]
+            names = None
+            if selected is not None:
+                chosen, _ = p.project(p.mask(selected))
+                names = [p.w.all_taps[j].label for j in chosen]
+            cost = self.costs[i]
+            limit = p.w.spec.budget
+            yield {
+                "start": start,
+                "end": self.last if end is None else end,
+                "cost": cost,
+                "within_budget": cost is not None and (limit is None or cost <= limit),
+                "selected": selected,
+                "pins": names,
+                "proof_pairs": band["pairs"],
+                "separators": [
+                    horizon_witness.truncate(p, rows[j], end)["different"] for j in band["pairs"]
+                ],
+                "charges": band["charges"],
+                "induction": ("direct" if band["ranks"] == "direct" else "rank")
+                if selected is not None
+                else None,
+                "rank_rows": len(band["ranks"]) if isinstance(band["ranks"], list) else 0,
+            }
+
+    def report(self):
+        p = self.plant
+        spec = p.w.spec
+        bands = list(self.intervals())
+        return {
+            "format": FORMAT,
+            "binding": self.project.binding,
+            "top": spec.top,
+            "event": spec.event,
+            "observed": list(spec.observed),
+            "actions": p.w.public_actions(),
+            "assume": list(spec.assume),
+            "clock": spec.clock,
+            "reset": {"signal": spec.reset, "active": spec.active},
+            "sampling_phase": "before_rising_edge",
+            "semantics": "fixed_delay_from_reset",
+            "budget": spec.budget,
+            "last_possible_sample": self.last,
+            "earliest_in_budget": next((b["start"] for b in bands if b["within_budget"]), None),
+            "control": {
+                "registers": [p.w.circuit.labels.get(q, f"wire {q}") for q in p.registers],
+                "inputs": p.inputs,
+                "signals": self.record["menu"]["signals"],
+                "states": len(p.states),
+                "reset_states": len(p.initial),
+                "terminal_states": sum(not p.out[q] for q in range(len(p.states))),
+                "moves": len(p.moves),
+            },
+            "bands": bands,
+            "witnesses": self.traces,
+            "compact": self.tail.report() if self.tail else None,
+            "implement": self.implement,
+            "monitor": None
+            if not self.monitor
+            else {**self.monitor.stats(), "band": self.band, "pins": self.monitor.pins},
+            "eda": self.eda,
+            "mapping": self.mapping,
+            "questions": len(self.problems),
+            "proof": "rattle" if self.trees else "unchecked",
+        }
+
+    def files(self):
+        return {
+            "horizon.json": canonical(self.record),
+            "report.json": canonical(self.report()),
+            **self.waves,
+            **(
+                {"support.json": canonical(self.monitor.certificate())}
+                if isinstance(self.monitor, DelayedMonitor)
+                else {}
+            ),
+            **{k: v.encode() for k, v in self.hardware().items()},
+            **proof.artifacts(self.problems, self.trees),
+        }
+
+    def save(self, path):
+        require(self.trees, "Horizon requires native verification")
+        write_files(path, self.project.binding, self.files())
+
+    @classmethod
+    def replay(cls, project, path, *, timeout=240, eda=True):
+        data = read_files(path, project.binding)
+        out = cls(project, read_record(data, "horizon.json"), timeout=timeout)
+        verify_artifacts(out, data, timeout, measurements=True)
+        if eda:
+            out.validate(timeout)
+        return out
+
+
+def run(args):
+    require(proof.executable(), "Horizon needs a native checker. Run ww doctor.")
+    project = Project(*load_project(args.project), seconds=args.timeout)
+    if args.replay:
+        require(
+            not (args.synth or args.route or args.from_track or args.from_horizon or args.compact)
+            and args.implement is None,
+            "Replay uses the saved delay certificate alone",
+        )
+        result = Horizon.replay(project, args.replay, timeout=args.timeout, eda=not args.no_eda)
+    else:
+        require(
+            args.implement is not None or not (args.synth or args.route),
+            "Choose --implement D to map a monitor",
+        )
+        result = Horizon(
+            project,
+            timeout=args.timeout,
+            track=args.from_track,
+            source=args.from_horizon,
+            implement=args.implement,
+            compact=args.compact,
+        )
+        result.certify(timeout=args.timeout)
+        if not args.no_eda:
+            result.validate(args.timeout)
+        if result.monitor and (args.synth or args.route):
+            result.mapping = ice40(
+                result.hardware()["monitor.sv"], route=args.route, timeout=args.timeout
+            )
+        result.save(args.out)
+    r = result.report()
+    if args.json:
+        print(json.dumps(r, sort_keys=True))
+        return
+    print(f"{r['top']}  ·  {r['event']}  ·  continuous from a sampled reset")
+    if r["assume"]:
+        print("  Conditional on " + " and ".join(r["assume"]))
+    print("  Delay (clocks)   Cost     Additional probes")
+    for b in r["bands"]:
+        lo, hi = b["start"], b["end"]
+        span = f"{lo}+" if hi is None else str(lo) if lo == hi else f"{lo}–{hi}"
+        cost = "hidden" if b["cost"] is None else str(b["cost"])
+        plan = (
+            "even with all probes"
+            if b["selected"] is None
+            else ", ".join(r["actions"][i]["name"] for i in b["selected"]) or "none"
+        )
+        print(f"  {span:<16} {cost:<8} {plan}")
+    if r["budget"] is not None:
+        d = r["earliest_in_budget"]
+        print(
+            f"  Budget {r['budget']}  ·  "
+            + ("unattainable" if d is None else f"first met after {d} clocks")
+        )
+    if result.last is not None:
+        print(f"  No eligible targets after {result.last} clocks of delay under these assumptions")
+    if result.monitor:
+        m = r["monitor"]
+        if result.tail:
+            if result.monitor is result.tail:
+                print(
+                    f"  Direct window  ·  minimum history {m['history_bits']} bit{'s' if m['history_bits'] != 1 else ''} on this plan  ·  valid indicates warm-up only"
+                )
+            else:
+                print("  Target through report is insufficient. Tracking earlier history from reset.")
+        print(
+            f"  Hardware  ·  delay {m['delay']}  ·  {m['state_bits']} register bits including sticky"
+        )
+        print("  Pins  " + (", ".join(p["net"] for p in m["pins"]) or "none"))
+        print("  Hold reset across a rising edge for every restart. Sample every active clock.")
+        if r["mapping"]:
+            print(f"  Standalone iCE40  ·  {r['mapping']['lut4']} LUT4, {r['mapping']['ff']} FF")
+    elif result.implement is not None:
+        print("  No monitor at the requested delay. See the intervals above.")
+    print(f"  Rattle accepted {r['questions']} obligations  ·  {args.out or args.replay}")
+
+
+def add_parser(sub):
+    p = sub.add_parser(
+        "horizon", help="find minimum probe prices for every reporting delay from reset"
+    )
+    p.set_defaults(run=run)
+    p.add_argument("project", type=Path)
+    target = p.add_mutually_exclusive_group(required=True)
+    target.add_argument("-o", "--out", type=Path, help="fresh delay evidence bundle")
+    target.add_argument("--replay", type=Path, help="regenerate the evidence without search")
+    source = p.add_mutually_exclusive_group()
+    source.add_argument("--from-track", type=Path, help="recheck a saved transition model")
+    source.add_argument("--from-horizon", type=Path, help="reuse and recheck a saved price curve")
+    p.add_argument(
+        "--implement",
+        type=int,
+        metavar="D",
+        help="emit a monitor reporting exactly D active clocks later",
+    )
+    p.add_argument(
+        "--compact",
+        action="store_true",
+        help="minimize history bits in a direct window on the chosen bus, assuming legal streams",
+    )
+    p.add_argument("--no-eda", action="store_true", help="skip independent simulation and Yosys SAT")
+    p.add_argument("--synth", action="store_true", help="map the standalone observer to iCE40")
+    p.add_argument("--route", action="store_true", help="place and route the standalone observer")
+    p.add_argument("--json", action="store_true", help="machine-readable report")
+    p.add_argument("--timeout", type=float, default=240, help="seconds per analysis or external check")

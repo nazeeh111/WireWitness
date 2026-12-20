@@ -31,8 +31,20 @@ def alternatives(p, path):
     return [j for j, bits in enumerate(p.groups) if bits & changed]
 
 
+def direct(p, symbols):
+    """A one-state observer exists exactly when every present symbol fixes the event."""
+    answers = {}
+    for symbol, row in zip(symbols, p.moves, strict=True):
+        if answers.setdefault(symbol, row[2]) != row[2]:
+            return None
+    return answers
+
+
 def conflict(p, mask, budget):
     """Shortest opposed histories, comparing every symbol from reset."""
+    budget.remaining()
+    if direct(p, (row[1] & mask for row in p.moves)) is not None:
+        return None
     parent = dict.fromkeys(product(p.initial, repeat=2))
     todo = deque(parent)
     while todo:
@@ -136,6 +148,9 @@ def suffix(p, symbols, budget):
     subgraph. Remaining pairs have a cycle and a finite path to disagreement.
     Retain concrete move numbers for both the pump and the exit.
     """
+    budget.remaining()
+    if direct(p, symbols) is not None:
+        return {"history": 0, "repeat": [], "exit": [], "clique": [0], "distinguishable": []}
     groups = defaultdict(list)
     for i, v in enumerate(symbols):
         groups[v].append(i)
@@ -295,6 +310,12 @@ def merge(rows, a, b):
 def synthesize(p, symbols, lower, budget):
     from .closed_cover import improve
 
+    budget.remaining()
+    if lower == 1 and (decisions := direct(p, symbols)) is not None:
+        return {
+            "support": [list(range(len(p.states)))],
+            "table": [[[word, v, 0] for word, v in sorted(decisions.items())]],
+        }
     try:
         members, rules = beliefs(p, symbols, budget)
     except Limit:
@@ -485,6 +506,13 @@ def check_suffix(p, symbols, record):
         and all((i, j) in proved for i in clique for j in clique if i != j),
         "Two claimed states lack a distinguishing continuation",
     )
+    if length == 0:
+        # No incompatibility can carry a positive rank. Check immediate
+        # agreement by disjointness, independently of the proposed table.
+        zero = {symbol for symbol, move in zip(symbols, p.moves, strict=True) if not move[2]}
+        one = {symbol for symbol, move in zip(symbols, p.moves, strict=True) if move[2]}
+        require(zero.isdisjoint(one), "Zero history cannot distinguish the event")
+        return
     if length is not None:
         groups = defaultdict(list)
         for edge, symbol in enumerate(symbols):

@@ -36,7 +36,7 @@ def paths(p, plan, lookback):
         yield "lookback", pre[p.moves[x[0]][0]] + x, pre[p.moves[y[0]][0]] + y, len(matched)
 
 
-def trace(p, bad, clear, matched):
+def trace(p, bad, clear, matched, *, mark=None, loop=None):
     """Expose the two witness paths in GTKWave, aligning their final samples."""
     size = max(len(bad), len(clear))
     labels = ["clock", "in_suffix"]
@@ -46,6 +46,8 @@ def trace(p, bad, clear, matched):
         "$var wire 1 x0 clock $end",
         "$var wire 1 x1 in_suffix $end",
     ]
+    if mark is not None:
+        text.extend(["$var wire 1 xf target $end", "$var wire 1 xl loop_start $end"])
     widths = (1, max(1, len(p.registers)), max(1, len(p.inputs)), *([1] * len(p.ports)))
     description = []
     for side, path in (("failure", bad), ("clear", clear)):
@@ -70,6 +72,8 @@ def trace(p, bad, clear, matched):
     text.extend(["$upscope $end", "$enddefinitions $end"])
     for i in range(size):
         text.extend([f"#{i * 10}", "0x0", f"{int(i >= size - matched)}x1"])
+        if mark is not None:
+            text.extend([f"{int(i == mark)}xf", f"{int(i == loop)}xl"])
         port = 2
         for path in (bad, clear):
             t = i - (size - len(path))

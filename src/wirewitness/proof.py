@@ -95,7 +95,7 @@ class Checked(list):
         self.transcript_hash = transcript_hash
 
 
-def check(problems, trees=None, timeout=90, limit=100000):
+def check(problems, trees=None, timeout=90, limit=100000, *, prefix=None):
     path = executable()
     if path is None:
         raise Error(
@@ -103,14 +103,23 @@ def check(problems, trees=None, timeout=90, limit=100000):
         )
     require(problems, "No proof obligations")
     try:
+        if prefix is not None:
+            require(
+                trees is None and isinstance(prefix, list) and len(prefix) <= len(problems),
+                "Invalid partial proof",
+            )
         if trees is not None:
             require(isinstance(trees, list) and len(trees) == len(problems), "Wrong number of proofs")
-            for p, t in zip(problems, trees):
-                require(
-                    isinstance(t, list) and len(t) <= 600000 and shape(iter(t), inputs(p)) == t,
-                    "Malformed proof tree",
-                )
-        data = frame(problems, trees, limit)
+        supplied = prefix if prefix is not None else trees
+        for p, t in zip(problems, supplied or []):
+            require(
+                isinstance(t, list) and len(t) <= 600000 and shape(iter(t), inputs(p)) == t,
+                "Malformed proof tree",
+            )
+        submitted = trees
+        if prefix is not None:
+            submitted = [*prefix, *([None] * (len(problems) - len(prefix)))]
+        data = frame(problems, submitted, limit)
         kernel_hash = digest(path.read_bytes())
         command = [path]
         if runner := os.environ.get("WIREWITNESS_RUNNER"):
@@ -141,6 +150,8 @@ def check(problems, trees=None, timeout=90, limit=100000):
         proofs = [shape(tokens, inputs(p)) for p in problems]
         require(next(tokens, None) is None, "Extra proof data in kernel output")
         require(trees is None or trees == proofs, "Kernel output differs from submitted proof")
+        if prefix is not None:
+            require(proofs[: len(prefix)] == prefix, "Kernel changed a reused proof")
         require(digest(path.read_bytes()) == kernel_hash, "Rattle checker changed during execution")
         # Discovery runs the native certifier before serializing its tree.
         # Require the original executable to accept the exact replay bytes

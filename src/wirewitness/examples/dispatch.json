@@ -1,0 +1,48 @@
+{
+  "candidates": [
+    {
+      "cost": 8,
+      "name": "ready",
+      "signals": [
+        "ready"
+      ]
+    },
+    {
+      "cost": 5,
+      "name": "sent",
+      "signals": [
+        "sent"
+      ]
+    },
+    {
+      "cost": 2,
+      "name": "toggle",
+      "signals": [
+        "toggle"
+      ]
+    },
+    {
+      "cost": 8,
+      "name": "port bundle",
+      "signals": [
+        "ready",
+        "sent"
+      ]
+    }
+  ],
+  "clock": "clk",
+  "event": "offer && !ready",
+  "observed": [
+    "offer",
+    "status"
+  ],
+  "reset": {
+    "active": 1,
+    "signal": "rst"
+  },
+  "sources": [
+    "dispatch.sv"
+  ],
+  "start": "reachable",
+  "top": "dispatch"
+}

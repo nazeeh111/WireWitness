@@ -434,7 +434,7 @@ def guard(args):
 
 
 def parser():
-    from . import channel, scan, tracking, variants
+    from . import channel, horizon, scan, tracking, variants
 
     cli = argparse.ArgumentParser(
         prog="wirewitness", description="Compile an FPGA trigger or explain why no trigger can work."
@@ -547,9 +547,11 @@ def parser():
                 default="reachable",
                 help="start at any reachable state or immediately after a measured reset",
             )
-            c.add_argument(
-                "--from-track", type=Path, help="reuse and recheck the plant in a track bundle"
-            )
+            source = c.add_mutually_exclusive_group()
+            for kind in ("track", "horizon"):
+                source.add_argument(
+                    f"--from-{kind}", type=Path, help=f"recheck the plant in a {kind} bundle"
+                )
         if name in ("diagnose", "resolve", "scan"):
             c.add_argument("capture", type=Path)
             c.add_argument("--scope", default="", help="VCD prefix for the project probes and clock")
@@ -572,6 +574,7 @@ def parser():
     variants.add_parser(sub)
     channel.add_parser(sub)
     tracking.add_parser(sub)
+    horizon.add_parser(sub)
     return cli
 
 

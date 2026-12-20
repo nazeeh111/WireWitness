@@ -1,0 +1,92 @@
+"""Find a minimum-storage direct decoder on a selected live probe bus.
+
+A contiguous window beginning at the target is available even on the first
+post-reset decision. All legal target states are covered by the same live
+control projection that was established for the continuous observer.
+"""
+
+from __future__ import annotations
+
+from . import reach
+from .common import Limit
+from .engine import Project
+from .hardware import probe_map
+from .optimum import Optimum
+from .spec import require
+
+
+class Tail:
+    def __init__(self, project, plant, chosen, delay, budget, record=None):
+        if delay > 64 or (delay + 1) * len(chosen) > 512:
+            raise Limit("Compact decoding exceeds the window or action limit. Omit --compact.")
+        pins = [plant.w.all_taps[i] for i in chosen]
+        # Every additional storage bit costs more than the entire bus.
+        # At positive prices nested purchases of one pin are dominated.
+        stride = len(pins) + 1
+        cfg = {
+            **project.cfg,
+            "delay": delay,
+            "observed": [],
+            "budget": None,
+            "candidates": [
+                {"name": f"Pin {i}", "signals": [tap.label], "cost": 1, "storage": stride}
+                for i, tap in enumerate(pins)
+            ],
+        }
+        direct = Project(cfg, project.sources, design=project.design)
+        w = direct.window
+        require(
+            [(t.label, t.wire) for t in w.all_taps if t.age == 0] == [(t.label, t.wire) for t in pins],
+            "Window projection does not match the selected observations",
+        )
+        require(
+            all(not v.startswith("q:") or v in plant.state_names for v in w.graph.names.values()),
+            "Window depends on an untracked register",
+        )
+        w.domain = reach.Domain(w, plant.domain.record, None, registers=plant.registers)
+        w.legal = w.graph.land(w.legal, w.domain.member)
+        if record is None:
+            result = direct.search(budget)
+        else:
+            require(
+                isinstance(record, dict) and reach.FIELD not in record, "Invalid compact certificate"
+            )
+            result = direct.reconstruct({**record, **reach.evidence(w)})
+        self.record = {k: v for k, v in result.record.items() if k != reach.FIELD}
+        self.result = result
+        self.delay = delay
+        shared = len(plant.domain.problems)
+        require(result.problems[:shared] == plant.domain.problems, "Changed reset domain obligations")
+        self.problems = result.problems[shared:]
+        self.pins = probe_map(w, result.detector) if result.detector else []
+        self.cells = sum(pin["oldest"] for pin in self.pins)
+        if result.detector:
+            require(
+                result.cost == self.cells * stride + len(self.pins),
+                "Decoder does not use the claimed minimum storage and pin count",
+            )
+
+    def files(self, project):
+        return self.result.hardware()
+
+    def validate(self, project, files, timeout):
+        return self.result.validate(timeout)
+
+    def stats(self):
+        return {
+            "kind": "window",
+            "valid": "warm",
+            "delay": self.delay,
+            "state_bits": self.cells + self.delay.bit_length() + 1,
+            "history_bits": self.cells,
+            "startup_bits": self.delay.bit_length(),
+            "sticky_bits": 1,
+        }
+
+    def report(self):
+        return {
+            "possible": bool(self.result.detector),
+            "history_bits": self.cells if self.result.detector else None,
+            "pin_count": len(self.pins) if self.result.detector else None,
+            "joint_certificate": any(isinstance(q, Optimum) for q in self.problems),
+        }

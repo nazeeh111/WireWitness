@@ -45,6 +45,23 @@ def unpack(names, code):
     return {k: bool(code & (1 << i)) for i, k in enumerate(names)}
 
 
+def reuse(project, path, kind):
+    """Recreate the common transition questions. Always recheck the returned proof prefix."""
+    from .engine import read_files, read_record
+
+    source = read_files(path, project.binding)
+    record = read_record(source, f"{kind}.json")
+    require(record.get("format") == f"wirewitness.{kind}/1", f"Expected a {kind} bundle")
+    require(isinstance(record.get("plant"), dict), "Missing transition certificate")
+    plant = Plant(project, record=record["plant"])
+    trees = read_record(source, "proof.json").get("trees")
+    require(
+        isinstance(trees, list) and len(trees) >= len(plant.problems),
+        f"Missing transition proofs in the {kind} bundle",
+    )
+    return plant, record, trees
+
+
 class Plant:
     """Build or reconstruct a certified transition table for a trusted circuit."""
 

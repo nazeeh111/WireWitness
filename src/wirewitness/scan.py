@@ -11,7 +11,7 @@ from .capture import edges
 from .common import Budget, Limit, canonical, digest
 from .engine import read_files, read_record, verify_artifacts, write_files
 from .hindsight import NAMES, Sweep
-from .plant import Plant
+from .plant import Plant, reuse
 from .scan_transfer import Transfers
 from .spec import integer, require
 
@@ -67,10 +67,14 @@ class Scan:
         anchor="reachable",
         target=None,
         track=None,
+        horizon=None,
         record=None,
         timeout=240,
     ):
-        require(track is None or record is None, "Replay uses only the scan bundle")
+        require(
+            sum(v is not None for v in (track, horizon, record)) <= 1,
+            "Choose a single transition source",
+        )
         self.project = project.fresh()
         self.anchor = anchor
         self.settings = settings
@@ -85,30 +89,18 @@ class Scan:
         if target is not None:
             integer(target, "sample to explain", 0, len(patterns) - 1)
         self._prefix = None
-        if record is not None or track is not None:
-            if track is not None:
-                source = read_files(track, project.binding)
-                record_in = read_record(source, "track.json")
-                require(record_in.get("format") == "wirewitness.track/1", "Expected a track bundle")
-            else:
-                record_in = record
-                require(
-                    isinstance(record_in, dict) and record_in.get("format") == FORMAT,
-                    "Expected a scan bundle",
-                )
-            require(isinstance(record_in.get("plant"), dict), "Missing transition certificate")
-            plant = Plant(self.project, record=record_in["plant"])
-            if track is not None:
-                # Use only the plant part. Neither the old plan nor its monitor
-                # plays a role in the scan. Submit the prefix to the kernel again.
-                receipt = read_record(source, "proof.json")
-                count = len(plant.problems)
-                trees = receipt.get("trees")
-                require(
-                    isinstance(trees, list) and len(trees) >= count,
-                    "Missing transition proofs in the track bundle",
-                )
-                self._prefix = trees[:count]
+        if track is not None or horizon is not None:
+            # Neither an earlier placement nor its hardware is needed.
+            plant, _, trees = reuse(
+                self.project, track or horizon, "track" if track is not None else "horizon"
+            )
+            self._prefix = trees[: len(plant.problems)]
+        elif record is not None:
+            require(
+                isinstance(record, dict) and record.get("format") == FORMAT, "Expected a scan bundle"
+            )
+            require(isinstance(record.get("plant"), dict), "Missing transition certificate")
+            plant = Plant(self.project, record=record["plant"])
         else:
             plant = Plant(self.project, budget=budget)
         budget.remaining()
@@ -294,13 +286,18 @@ def run(args):
     from .cli import capture_inputs
 
     require(proof.executable(), "Scan requires a native checker. Run ww doctor.")
-    require(not (args.replay and args.from_track), "Replay uses the scan bundle alone")
+    require(
+        not (args.replay and (args.from_track or args.from_horizon)),
+        "Replay uses the scan bundle alone",
+    )
     project, data, settings = capture_inputs(args)
     options = {"anchor": args.anchor, "target": args.at, "timeout": args.timeout}
     if args.replay:
         result = Scan.replay(project, data, settings, args.replay, **options)
     else:
-        result = Scan(project, data, settings, track=args.from_track, **options)
+        result = Scan(
+            project, data, settings, track=args.from_track, horizon=args.from_horizon, **options
+        )
         result.certify(timeout=args.timeout)
         if args.out:
             result.save(args.out)

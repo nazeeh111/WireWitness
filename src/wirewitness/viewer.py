@@ -24,6 +24,10 @@ def archive(files):
     binding = json.loads(files["report.json"])["binding"]
     items = {k: v for k, v in files.items() if k not in ("manifest.json", "report.html")}
     items["manifest.json"] = canonical(manifest(binding, items))
+    return zip_files(items)
+
+
+def zip_files(items):
     out = io.BytesIO()
     with ZipFile(out, "w") as z:
         for k, v in sorted(items.items()):
