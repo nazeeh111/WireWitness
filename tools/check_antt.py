@@ -199,6 +199,73 @@ JOBS = [
         ),
     ),
     (
+        "pending",
+        "theory/pending/Lib.antt",
+        (),
+        (
+            "dot-iff",
+            "reset-related",
+            "additive",
+            "support-step",
+            "support-forever",
+            "output-step",
+            "output-forever",
+            "trim-exact",
+            "compiled",
+            "all-histories",
+            "raw-legal",
+            "raw-last",
+            "raw-advance",
+            "raw-pending",
+            "raw-target",
+            "raw-compatible",
+            "held-age",
+            "no-early-hit",
+            "increment-or-cap",
+            "capped",
+            "full-iff",
+            "age-value",
+            "timer-ready",
+            "ready-iff",
+            "ready-end",
+            "real-history",
+            "hit-implies-legal",
+            "valid-iff",
+            "alarm-iff",
+            "impossible",
+            "impossible-forever",
+            "report-valid",
+            "report-hit",
+            "report-exact",
+            "reset-step",
+            "restart",
+            "last-sample",
+            "latched",
+            "slot-implements",
+            "every-word",
+            "slot-outputs",
+            "slot-exact",
+            "fold-iff",
+            "checked-reset",
+            "checked-future",
+            "checked-past",
+            "checked-coefficients",
+            "checked-matrix",
+            "checked-hardware",
+            "ranked-monitor",
+            "two-registers",
+            "four-words",
+            "actual-edge",
+            "actual-port",
+            "routed-cover",
+            "routed-labels",
+            "routed-rank",
+            "routed-exact",
+            "no-instant-answer",
+            "routed-samples",
+        ),
+    ),
+    (
         "hindsight",
         "theory/hindsight/Lib.antt",
         (),
@@ -360,6 +427,20 @@ def check(args, folder):
         if extensions:
             mounts["native"] = str(std / "native")
             settings["native-extensions"] = list(extensions)
+        imported = {}
+        if name == "pending":
+            # A fresh mounted copy keeps the rank proof and the monitor on
+            # one nominal History type, even when only this job is run.
+            dep = project / "horizon"
+            (dep / "src").mkdir(parents=True)
+            (dep / "antt-project.json").write_text(
+                json.dumps({"name": "horizon", "mounts": {"std": str(std)}})
+            )
+            mounts["horizon"] = str(dep.resolve())
+            imported = {
+                dep / "src/Lib.antt": "theory/horizon/Lib.antt",
+                dep / "src/History.antt": "theory/hindsight/Lib.antt",
+            }
         (project / "antt-project.json").write_text(json.dumps(settings))
         bindings = {"Lib.antt": source}
         if name in ("phase", "pulse", "transfer"):
@@ -368,8 +449,9 @@ def check(args, folder):
             bindings["Observer.antt"] = "theory/src/Lib.antt"
         if name == "horizon":
             bindings["History.antt"] = "theory/hindsight/Lib.antt"
-        for module, path in bindings.items():
-            shutil.copyfile(ROOT / path, src / module)
+        files = {src / module: path for module, path in bindings.items()} | imported
+        for target, path in files.items():
+            shutil.copyfile(ROOT / path, target)
         env = {**os.environ, "ANTT_CACHE_DIR": str(cache)}
         print("Checking", source, flush=True)
         output = run(
@@ -386,10 +468,8 @@ def check(args, folder):
             "declarations": sum(map(int, counts)),
             "claims": {},
         }
-        if len(bindings) > 1:
-            entry["imports"] = {
-                path: sha(src / mod) for mod, path in bindings.items() if mod != "Lib.antt"
-            }
+        if len(files) > 1:
+            entry["imports"] = {path: sha(target) for target, path in files.items() if path != source}
         summary["libraries"][name] = entry
         allow = [word for ext in extensions for word in ("--allow-native-ext", ext)]
         names = [f"{name}.{claim}" for claim in claims]
@@ -405,8 +485,8 @@ def check(args, folder):
         for claim, key in zip(claims, names, strict=True):
             entry["claims"][claim] = receipts[key]
             print("Accepted", key, receipts[key]["statement"], flush=True)
-        for module, path in bindings.items():
-            if (src / module).read_bytes() != (ROOT / path).read_bytes():
+        for target, path in files.items():
+            if target.read_bytes() != (ROOT / path).read_bytes():
                 raise SystemExit(f"{path} changed during AnTT replay")
     return summary
 

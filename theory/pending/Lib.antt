@@ -1,0 +1,1354 @@
+-- A positive-history monitor is a Boolean matrix action, with one matrix
+-- per observed word. The last two columns are the LEGAL and HIT outputs.
+-- Neither the support vector nor the observation needs to be reachable.
+from std.Bool use Bool, true, false, beq, not, cond, ◌&&◌, ◌||◌, and-eq-true_iff
+from std.Bool use false≢true, true≢false, or-true
+from std.Logic use ◌↔◌, ◌⊎◌, inl, inr
+from std.Nat use ℕ, zero, suc, ◌≤◌, le_refl, le_trans, le-suc, zero-le, suc-le-suc, not-le_of_lt, ◌<◌
+from std.Nat use suc_inj, suc-ne-zero, le_of_suc-le-suc, not-suc-le-zero
+from std.Path use ap, refl, sym, subst, ◌≡◌, ◌∙◌
+from horizon.History use Seq, [], ◌∷◌, Listed, any, Mask, ExactEq, Row, join, size
+from horizon use ExactMeet, check, check-iff, rank-safe, product-iff, past, live, necessary, Detectable
+from horizon.History use Seen, Before, Path, Target, Compatible, split, split-target, reaches
+
+chain : {A B C : Type 0} → (A ↔ B) → (B ↔ C) → A ↔ C
+chain p q = (λ a. q.0 (p.0 a), λ c. p.1 (q.1 c))
+
+-- Finite disjunction, with no uniqueness assumption on the slot list.
+mod _ {K : Type 0} where
+    extract : (ks : Seq K) (p : Mask K) → any ks p ≡ true → (k : K) × (p k ≡ true)
+    extract [] p h = absurd (false≢true h)
+    extract (k ∷ ks) p h = choose (p k) refl h (extract ks p)
+      where
+        choose : (v : Bool) → p k ≡ v → (v || any ks p) ≡ true →
+            (any ks p ≡ true → (x : K) × (p x ≡ true)) → (x : K) × (p x ≡ true)
+        choose true e ok f = (k, e)
+        choose false e ok f = f ok
+
+    insert : (ks : Seq K) (p : Mask K) (k : K) → Listed k ks → p k ≡ true → any ks p ≡ true
+    insert [] p k h ok = absurd h
+    insert (j ∷ ks) p k (inl e) ok = ap (λ b. b || any ks p) (sym (ap p e) ∙ ok)
+    insert (j ∷ ks) p k (inr h) ok = ap (λ b. p j || b) (insert ks p k h ok) ∙ or-true (p j)
+
+    abbrev pub Complete : Seq K → Type 0
+    Complete ks = (k : K) → Listed k ks
+
+    -- The actual OR of register × coefficient terms.
+    abbrev pub dot : Seq K → Mask K → Mask K → Bool
+    dot ks m p = any ks (λ k. m k && p k)
+
+    pub dot-iff : (ks : Seq K) → Complete ks → (m p : Mask K) →
+        (dot ks m p ≡ true) ↔ ((k : K) × (m k ≡ true) × (p k ≡ true))
+    dot-iff ks full m p =
+        let f = λ (k : K). m k && p k in
+        (λ h. let a = extract ks f h in
+            let ab = (and-eq-true_iff (m a.0) (p a.0)).0 a.1 in
+            (a.0, ab.0, ab.1),
+         λ a. insert ks f a.0 (full a.0) (λ i. a.1 i && a.2 i))
+
+-- A raw support is a proposition at each vertex. For a Boolean vector r
+-- use (λ x. r x ≡ true). This permits histories as witnesses directly.
+mod _ {X G : Type 0} (g : X → G) where
+    abbrev pub Present : (X → Type 0) → G → Type 0
+    Present r a = (x : X) × (g x ≡ a) × r x
+
+mod _ {X G K : Type 0} (g : X → G) (s : G → K) where
+    abbrev pub Related : (X → Type 0) → Mask K → Type 0
+    Related r m = (a : G) → (m (s a) ≡ true) ↔ Present g r a
+
+    abbrev pub SameReset : (X → Type 0) → Type 0
+    SameReset r = (a b : G) → s a ≡ s b → Present g r a → Present g r b
+
+    abbrev pub ResetImage : (X → Type 0) → Mask K → Type 0
+    ResetImage r m = (k : K) → (m k ≡ true) ↔ ((x : X) × (s (g x) ≡ k) × r x)
+
+    pub reset-related : (r : X → Type 0) (m : Mask K) →
+        SameReset r → ResetImage r m → Related r m
+    reset-related r m same correct a =
+        (λ h. let x = (correct (s a)).0 h in same (g x.0) a x.1 (x.0, refl, x.2),
+         λ x. (correct (s a)).1 (x.0, ap s x.1, x.2))
+
+-- A column may be another raw vertex or a special output. For special
+-- outputs the two destination maps are identities. There is no constraint
+-- that every group or every slot has a unique representative.
+mod _ {X G K Y H L O : Type 0} (g : X → G) (s : G → K)
+      (p : Y → H) (v : H → L) (A : X → O → Y → Type 0) where
+    abbrev pub Emits : X → O → H → Type 0
+    Emits x w b = (y : Y) × (p y ≡ b) × A x w y
+
+    abbrev pub Incoming : K → O → H → Type 0
+    Incoming k w b = (x : X) × (s (g x) ≡ k) × Emits x w b
+
+    -- Equal outgoing signatures per destination group. Equal incoming
+    -- signatures per predecessor slot. Swapping the two arguments gives
+    -- the opposite implication in each condition.
+    abbrev pub SameFuture : Type 0
+    SameFuture = (x z : X) → g x ≡ g z → (w : O) (b : H) → Emits x w b → Emits z w b
+
+    abbrev pub SamePast : Type 0
+    SamePast = (a b : H) → v a ≡ v b → (k : K) (w : O) → Incoming k w a → Incoming k w b
+
+    -- Projecting the sparse edge set twice, then evaluating a probe predicate.
+    abbrev pub Coefficients : (K → O → L → Bool) → Type 0
+    Coefficients B = (k : K) (w : O) (j : L) →
+        (B k w j ≡ true) ↔ ((b : H) × (v b ≡ j) × Incoming k w b)
+
+    pub additive : (B : K → O → L → Bool) (ks : Seq K) → Complete ks →
+        SameFuture → SamePast → Coefficients B →
+        (r : X → Type 0) (m : Mask K) → Related g s r m → (w : O) (b : H) →
+        (dot ks m (λ k. B k w (v b)) ≡ true) ↔
+        Present p (λ y. (x : X) × r x × A x w y) b
+    additive B ks full future past coeff r m rel w b =
+        chain (dot-iff ks full m (λ k. B k w (v b))) (forward, backward)
+      where
+        forward : ((k : K) × (m k ≡ true) × (B k w (v b) ≡ true)) →
+            Present p (λ y. (x : X) × r x × A x w y) b
+        forward h =
+            let cell = (coeff h.0 w (v b)).0 h.2 in
+            let edge = past cell.0 b cell.1 h.0 w cell.2 in
+            let live = (rel (g edge.0)).0 (ap m edge.1 ∙ h.1) in
+            let out = future edge.0 live.0 (sym live.1) w b edge.2 in
+            (out.0, out.1, (live.0, live.2, out.2))
+        backward : Present p (λ y. (x : X) × r x × A x w y) b →
+            (k : K) × (m k ≡ true) × (B k w (v b) ≡ true)
+        backward h =
+            let a = g h.2.0 in
+            (s a, (rel a).1 (h.2.0, refl, h.2.1),
+             (coeff (s a) w (v b)).1 (b, refl, (h.2.0, refl, (h.0, h.1, h.2.2))))
+
+-- The reverse chronological sequence l is the already sampled past.
+-- Dynamics are written as witnesses on raw vertices and as Boolean
+-- OR-of-AND equations on the registers actually retained in the monitor.
+mod _ {X O : Type 0} (init : X → Type 0) (A : X → O → X → Type 0) where
+    abbrev pub support : Seq O → X → Type 0
+    support [] x = init x
+    support (w ∷ l) y = (x : X) × support l x × A x w y
+
+    mod _ {F : Type 0} (port : X → O → F → Type 0) where
+        abbrev pub output : Seq O → O → F → Type 0
+        output l w f = (x : X) × support l x × port x w f
+
+mod _ {K O : Type 0} (ks : Seq K) (seed : Mask K) (B : K → O → K → Bool) where
+    abbrev pub memory : Seq O → Mask K
+    memory [] k = seed k
+    memory (w ∷ l) j = dot ks (memory l) (λ k. B k w j)
+
+    mod _ {F : Type 0} (line : K → O → F → Bool) where
+        abbrev pub wire : Seq O → O → F → Bool
+        wire l w f = dot ks (memory l) (λ k. line k w f)
+
+abbrev keep : {A : Type 0} → A → A
+keep x = x
+
+mod _ {X G K O : Type 0} (g : X → G) (s : G → K) (ks : Seq K)
+      (init : X → Type 0) (A : X → O → X → Type 0)
+      (seed : Mask K) (B : K → O → K → Bool) where
+    abbrev pub Matrix : Type 0
+    Matrix = Complete ks × SameFuture g s g s A × SamePast g s g s A ×
+        Coefficients g s g s A B
+
+    abbrev pub Certificate : Type 0
+    Certificate = SameReset g s init × ResetImage g s init seed × Matrix
+
+    pub support-step : Matrix → (r : X → Type 0) (m : Mask K) →
+        Related g s r m → (w : O) →
+        Related g s (λ y. (x : X) × r x × A x w y)
+                    (λ j. dot ks m (λ k. B k w j))
+    support-step proof =
+        additive g s g s A B ks proof.0 proof.1 proof.2 proof.3
+
+    pub support-forever : Certificate → (l : Seq O) →
+        Related g s (support init A l) (memory ks seed B l)
+    support-forever proof [] = reset-related g s init seed proof.0 proof.1
+    support-forever proof (w ∷ l) =
+        support-step proof.2 (support init A l) (memory ks seed B l) (support-forever proof l) w
+
+    mod _ {F : Type 0} (port : X → O → F → Type 0) (line : K → O → F → Bool) where
+        abbrev pub Ports : Type 0
+        Ports = SameFuture g s keep keep port × Coefficients g s keep keep port line
+
+        -- Output columns are never aliased. Equality of their destination
+        -- names already gives equality of the incoming coefficient.
+        no-alias : SamePast g s keep keep port
+        no-alias a b e k w edge = subst (Incoming g s keep keep port k w) e edge
+
+        pub output-step : Complete ks → Ports → (r : X → Type 0) (m : Mask K) →
+            Related g s r m → (w : O) (f : F) →
+            (dot ks m (λ k. line k w f) ≡ true) ↔ ((x : X) × r x × port x w f)
+        output-step full proof r m rel w f =
+            let lift = additive g s keep keep port line ks full proof.0 no-alias proof.1 r m rel w f in
+            let at = λ (b : F). (x : X) × r x × port x w b in
+            chain lift (λ h. subst at h.1 h.2, λ h. (f, refl, h))
+
+        pub output-forever : Certificate → Ports → (l : Seq O) (w : O) (f : F) →
+            (wire ks seed B line l w f ≡ true) ↔ output init A port l w f
+        output-forever proof pins l =
+            output-step proof.2.0 pins (support init A l) (memory ks seed B l) (support-forever proof l)
+
+-- The live subgraph need only cover the intersection of a forward
+-- invariant from reset and a backward invariant from both ports. An
+-- overapproximation on either side is safe. No totality or fairness.
+mod _ {X V O F : Type 0} (init : X → Type 0) (A : X → O → X → Type 0)
+      (port : X → O → F → Type 0) (e : V → X) where
+    abbrev pub root : V → Type 0
+    root q = init (e q)
+
+    abbrev pub edge : V → O → V → Type 0
+    edge q w t = A (e q) w (e t)
+
+    abbrev pub finish : V → O → F → Type 0
+    finish q w f = port (e q) w f
+
+    abbrev pub Cover : (X → Type 0) → (X → Type 0) → Type 0
+    Cover seen needed =
+        ((x : X) → init x → seen x) ×
+        ((x y : X) (w : O) → seen x → A x w y → seen y) ×
+        ((x : X) (w : O) (f : F) → port x w f → needed x) ×
+        ((x y : X) (w : O) → A x w y → needed y → needed x) ×
+        ((x : X) → seen x → needed x → (q : V) × (e q ≡ x))
+
+    forget : (l : Seq O) (q : V) → support root edge l q → support init A l (e q)
+    forget [] q h = h
+    forget (w ∷ l) q h = (e h.0, forget l h.0 h.1, h.2)
+
+    mod _ (seen needed : X → Type 0) (ok : Cover seen needed) where
+        reached : (l : Seq O) (x : X) → support init A l x → seen x
+        reached [] x h = ok.0 x h
+        reached (w ∷ l) x h = ok.1 h.0 x w (reached l h.0 h.1) h.2
+
+        retain : (l : Seq O) (q : V) → support init A l (e q) → needed (e q) →
+            support root edge l q
+        retain [] q h need = h
+        retain (w ∷ l) q h need =
+            let old = ok.3 h.0 (e q) w h.2 need in
+            let src = ok.4 h.0 (reached l h.0 h.1) old in
+            let before = subst (support init A l) (sym src.1) h.1 in
+            (src.0, retain l src.0 before (subst needed (sym src.1) old),
+             subst (λ x. A x w (e q)) (sym src.1) h.2)
+
+        pub trim-exact : (l : Seq O) (w : O) (f : F) →
+            output root edge finish l w f ↔ output init A port l w f
+        trim-exact l w f =
+            (λ h. (e h.0, forget l h.0 h.1, h.2),
+             λ h. let need = ok.2 h.0 w f h.2 in
+                  let src = ok.4 h.0 (reached l h.0 h.1) need in
+                  let before = subst (support init A l) (sym src.1) h.1 in
+                  (src.0, retain l src.0 before (subst needed (sym src.1) need),
+                   subst (λ x. port x w f) (sym src.1) h.2))
+
+    mod _ {G K : Type 0} (g : V → G) (s : G → K) (ks : Seq K)
+          (seed : Mask K) (B : K → O → K → Bool) (line : K → O → F → Bool) where
+        abbrev pub Local : Type 0
+        Local = Certificate g s ks root edge seed B × Ports g s ks root edge seed B finish line
+
+        pub compiled : (seen needed : X → Type 0) → Cover seen needed → Local →
+            (l : Seq O) (w : O) (f : F) →
+            (wire ks seed B line l w f ≡ true) ↔ output init A port l w f
+        compiled seen needed cover ok l w f =
+            chain (output-forever g s ks root edge seed B finish line ok.0 ok.1 l w f)
+                  (trim-exact seen needed cover l w f)
+
+-- Age zero carries all runs. Age k > 0 carries the runs with a hit k
+-- clocks ago. The raw graph has no incoming arcs at ages beyond d.
+abbrev pub Layer : Type 0 → Type 0
+Layer S = ℕ × S
+
+-- The transition out of age zero tests the event only when starting
+-- a positive history, or when feeding the zero-delay HIT port.
+abbrev pub Mark : ℕ → Bool → Type 0
+Mark zero b = b ≡ true
+Mark (suc k) b = Unit {0}
+
+abbrev pub Move : ℕ → ℕ → ℕ → Bool → Type 0
+Move d k zero b = k ≡ zero
+Move d k (suc j) b = (k ≡ j) × (suc j ≤ d) × Mark j b
+
+-- false denotes LEGAL and true denotes HIT. These are separate output
+-- columns. The final observed word needs a row but no successor row.
+abbrev pub Last : ℕ → Bool → ℕ → Bool → Type 0
+Last d false k b = k ≡ zero
+Last d true k b = (k ≡ d) × Mark d b
+
+mod _ {S W O : Type 0} (rows : Seq (Row S W)) (fits : O → W → Bool)
+      (start : Mask S) (d : ℕ) where
+    abbrev pub initial : Layer S → Type 0
+    initial x = (x.0 ≡ zero) × (start x.1 ≡ true)
+
+    abbrev pub arc : Layer S → O → Layer S → Type 0
+    arc x w y = (a : Row S W) × Seen rows fits w a ×
+        (a.0 ≡ x.1) × (a.3 ≡ y.1) × Move d x.0 y.0 a.2
+
+    abbrev pub tap : Layer S → O → Bool → Type 0
+    tap x w f = (a : Row S W) × Seen rows fits w a × (a.0 ≡ x.1) × Last d f x.0 a.2
+
+    abbrev pub held : Seq O → Layer S → Type 0
+    held = support initial arc
+
+    abbrev pub response : Seq O → O → Bool → Type 0
+    response = output initial arc tap
+
+    pub all-histories : (l : Seq O) (q : S) →
+        held l (zero, q) ↔ Before rows fits start l q
+    all-histories [] q = (λ h. h.1, λ h. (refl, h))
+    all-histories (w ∷ l) q =
+        (λ h. let a = h.2 in
+              let eq : h.0 ≡ (zero, a.0.0) = λ i. (a.4 i, sym a.2 i) in
+              (a.0, a.1, a.3, (all-histories l a.0.0).0 (subst (held l) eq h.1)),
+         λ h. ((zero, h.0.0), (all-histories l h.0.0).1 h.3,
+               (h.0, h.1, refl, h.2, refl)))
+
+    pub raw-legal : (l : Seq O) (w : O) →
+        response l w false ↔ Compatible rows fits start (join l (w ∷ []))
+    raw-legal l w =
+        let cut = split rows fits start l (w ∷ []) in
+        (λ h. let a = h.2 in
+              let eq : h.0 ≡ (zero, h.0.1) = λ i. (a.3 i, h.0.1) in
+              let before = (all-histories l h.0.1).0 (subst (held l) eq h.1) in
+              cut.1 (h.0.1, before, (a.0, a.1, a.2, tt)),
+         λ h. let k = cut.0 h in
+              let a = k.2 in
+              ((zero, k.0), (all-histories l k.0).1 k.1, (a.0, a.1, a.2, refl)))
+
+    -- Follow one candidate target up the positive layers. Its next row
+    -- may also be the terminal row. All prior or later events are free.
+    abbrev pub Pending : ℕ → Seq O → O → Seq O → Type 0
+    Pending k l w r = (a : Row S W) × Seen rows fits w a ×
+        held l (k, a.0) × Mark k a.2 × Path rows fits r a.3
+
+    pub raw-last : (l : Seq O) (w : O) →
+        response l w true ↔ Pending d l w []
+    raw-last l w =
+        (λ h. let a = h.2 in
+              let eq : h.0 ≡ (d, a.0.0) = λ i. (a.3.0 i, sym a.2 i) in
+              (a.0, a.1, subst (held l) eq h.1, a.3.1, tt),
+         λ h. ((d, h.0.0), h.2, (h.0, h.1, refl, (refl, h.3))))
+
+    pub raw-advance : (k : ℕ) → suc k ≤ d → (l : Seq O) (w z : O) (r : Seq O) →
+        Pending k l w (z ∷ r) ↔ Pending (suc k) (w ∷ l) z r
+    raw-advance k bound l w z r =
+        (λ h. let b = h.4 in
+              let fired : held (w ∷ l) (suc k, b.0.0) = ((k, h.0.0), h.2, (h.0, h.1, refl, sym b.2, (refl, bound, h.3))) in
+              (b.0, b.1, fired, tt, b.3),
+         λ h. let x = h.2.0 in
+              let a = h.2.2 in
+              let eq : x ≡ (k, a.0.0) = λ i. (a.4.0 i, sym a.2 i) in
+              (a.0, a.1, subst (held l) eq h.2.1, a.4.2, (h.0, h.1, sym a.3, h.4)))
+
+-- Process a chronological suffix r from the target through its last
+-- sample. Only this specification receives a cut. The register machine
+-- itself is driven by the same observation words at every sample.
+mod _ {O : Type 0} where
+    abbrev pub seek : (Seq O → O → Bool → Type 0) → Seq O → O → Seq O → Bool → Type 0
+    seek out l w [] f = out l w f
+    seek out l w (z ∷ r) f = seek out (w ∷ l) z r f
+
+    abbrev pub elapsed : Seq O → ℕ → ℕ
+    elapsed [] k = k
+    elapsed (z ∷ r) k = elapsed r (suc k)
+
+    bounded : (r : Seq O) (k : ℕ) → k ≤ elapsed r k
+    bounded [] k = le_refl k
+    bounded (z ∷ r) k = le_trans (le-suc k) (bounded r (suc k))
+
+    raise : (r : Seq O) (k : ℕ) → elapsed r (suc k) ≡ suc (elapsed r k)
+    raise [] k = refl
+    raise (z ∷ r) k = raise r (suc k)
+
+    from-zero : (r : Seq O) → elapsed r zero ≡ size r
+    from-zero [] = refl
+    from-zero (z ∷ r) = raise r zero ∙ ap suc (from-zero r)
+
+mod _ {S W O : Type 0} (rows : Seq (Row S W)) (fits : O → W → Bool)
+      (start : Mask S) (d : ℕ) where
+    abbrev pos : ℕ → Seq O → O → Seq O → Type 0
+    pos = Pending rows fits start d
+
+    abbrev decision : Seq O → O → Seq O → Bool → Type 0
+    decision = seek (response rows fits start d)
+
+    pub raw-pending : (l : Seq O) (w : O) (r : Seq O) (k : ℕ) →
+        elapsed r k ≡ d → decision l w r true ↔ pos k l w r
+    raw-pending l w [] k length =
+        chain (raw-last rows fits start d l w)
+              (subst (λ j. pos j l w []) (sym length), subst (λ j. pos j l w []) length)
+    raw-pending l w (z ∷ r) k length =
+        let bound = subst (λ n. suc k ≤ n) length (bounded r (suc k)) in
+        let step = raw-advance rows fits start d k bound l w z r in
+        chain (raw-pending (w ∷ l) z r (suc k) length) (step.1, step.0)
+
+    pub raw-target : (l : Seq O) (w : O) (r : Seq O) → size r ≡ d →
+        decision l w r true ↔ Target rows fits start l w r true
+    raw-target l w r length =
+        let reach = all-histories rows fits start d l in
+        chain (raw-pending l w r zero (from-zero r ∙ length))
+              (λ h. (h.0, h.1, h.3, (reach h.0.0).0 h.2, h.4),
+               λ h. (h.0, h.1, (reach h.0.0).1 h.3, h.2, h.4))
+
+    pub raw-compatible : (l : Seq O) (w : O) (r : Seq O) →
+        decision l w r false ↔ Compatible rows fits start (join l (w ∷ r))
+    raw-compatible l w [] = raw-legal rows fits start d l w
+    raw-compatible l w (z ∷ r) = raw-compatible (w ∷ l) z r
+
+    -- A positive layer cannot acquire a spurious hit during startup.
+    pub held-age : (l : Seq O) (k : ℕ) (q : S) → held rows fits start d l (k, q) → k ≤ size l
+    held-age [] k q h = subst (λ j. j ≤ zero) (sym h.0) zero-le
+    held-age (w ∷ l) zero q h = zero-le
+    held-age (w ∷ l) (suc k) q h =
+        let prev = held-age l h.0.0 h.0.1 h.1 in
+        suc-le-suc (subst (λ j. j ≤ size l) h.2.4.0 prev)
+
+    pub no-early-hit : (l : Seq O) (w : O) → size l < d → response rows fits start d l w true → ⊥
+    no-early-hit l w short h =
+        let age = held-age l h.0.0 h.0.1 h.1 in
+        not-le_of_lt short (subst (λ j. j ≤ size l) h.2.3.0 age)
+
+-- An explicit saturating timer. The physical register has to encode
+-- zero through d. Invalid counter encodings are outside this invariant.
+abbrev pub advance : ℕ → ℕ → ℕ
+advance zero n = zero
+advance (suc d) zero = suc zero
+advance (suc d) (suc n) = suc (advance d n)
+
+branch-suc : (b : Bool) (i j : ℕ) → suc (cond b i j) ≡ cond b (suc i) (suc j)
+branch-suc true i j = refl
+branch-suc false i j = refl
+
+pub increment-or-cap : (d n : ℕ) → advance d n ≡ cond (reaches d n) d (suc n)
+increment-or-cap zero n = refl
+increment-or-cap (suc d) zero = refl
+increment-or-cap (suc d) (suc n) =
+    ap suc (increment-or-cap d n) ∙ branch-suc (reaches d n) d (suc n)
+
+abbrev pub cap : ℕ → ℕ → ℕ
+cap zero n = zero
+cap (suc d) zero = zero
+cap (suc d) (suc n) = suc (cap d n)
+
+cap-zero : (d : ℕ) → zero ≡ cap d zero
+cap-zero zero = refl
+cap-zero (suc d) = refl
+
+cap-step : (d n : ℕ) → advance d (cap d n) ≡ cap d (suc n)
+cap-step zero n = refl
+cap-step (suc d) zero = ap suc (cap-zero d)
+cap-step (suc d) (suc n) = ap suc (cap-step d n)
+
+pub capped : (d n : ℕ) → cap d n ≤ d
+capped zero n = zero-le
+capped (suc d) zero = zero-le
+capped (suc d) (suc n) = suc-le-suc (capped d n)
+
+pub full-iff : (d n : ℕ) → (cap d n ≡ d) ↔ (d ≤ n)
+full-iff zero n = (λ h. zero-le, λ h. refl)
+full-iff (suc d) zero =
+    (λ h. subst (λ k. k ≤ zero) h zero-le, λ h. absurd (not-suc-le-zero h))
+full-iff (suc d) (suc n) =
+    (λ h. suc-le-suc ((full-iff d n).0 (suc_inj h)),
+     λ h. ap suc ((full-iff d n).1 (le_of_suc-le-suc h)))
+
+compare-cap : (d n : ℕ) → (reaches d (cap d n) ≡ true) ↔ (cap d n ≡ d)
+compare-cap zero n = (λ h. refl, λ h. refl)
+compare-cap (suc d) zero =
+    (λ h. absurd (false≢true h), λ h. absurd (not-suc-le-zero (subst (λ k. k ≤ zero) h zero-le)))
+compare-cap (suc d) (suc n) =
+    (λ h. ap suc ((compare-cap d n).0 h), λ h. (compare-cap d n).1 (suc_inj h))
+
+mod _ {O : Type 0} (d : ℕ) where
+    abbrev pub age : Seq O → ℕ
+    age [] = zero
+    age (w ∷ l) = advance d (age l)
+
+    pub age-value : (l : Seq O) → age l ≡ cap d (size l)
+    age-value [] = cap-zero d
+    age-value (w ∷ l) = ap (advance d) (age-value l) ∙ cap-step d (size l)
+
+    abbrev pub ready : Seq O → Bool
+    ready l = reaches d (age l)
+
+    pub timer-ready : (l : Seq O) → (ready l ≡ true) ↔ (age l ≡ d)
+    timer-ready l =
+        let compare = compare-cap d (size l) in
+        let eq = age-value l in
+        (λ h. eq ∙ compare.0 (ap (reaches d) (sym eq) ∙ h),
+         λ h. ap (reaches d) eq ∙ compare.1 (sym eq ∙ h))
+
+    pub ready-iff : (l : Seq O) → (ready l ≡ true) ↔ (d ≤ size l)
+    ready-iff l =
+        let eq = age-value l in
+        chain (timer-ready l)
+             (λ h. (full-iff d (size l)).0 (sym eq ∙ h),
+              λ h. eq ∙ (full-iff d (size l)).1 h)
+
+-- The last sample has elapsed through every word after the target,
+-- even when the target itself was the first active clock since reset.
+mod _ {O : Type 0} where
+    abbrev pub at-end : {T : Type 0} → (Seq O → O → T) → Seq O → O → Seq O → T
+    at-end out l w [] = out l w
+    at-end out l w (z ∷ r) = at-end out (w ∷ l) z r
+
+    ended : (r : Seq O) (k : ℕ) → size r ≤ elapsed r k
+    ended [] k = zero-le
+    ended (z ∷ r) k =
+        subst (λ n. suc (size r) ≤ n) (sym (raise r k)) (suc-le-suc (ended r k))
+
+    size-end : (l : Seq O) (w : O) (r : Seq O) →
+        at-end (λ a b. size a) l w r ≡ elapsed r (size l)
+    size-end l w [] = refl
+    size-end l w (z ∷ r) = size-end (w ∷ l) z r
+
+    pub ready-end : (d : ℕ) (l : Seq O) (w : O) (r : Seq O) → size r ≡ d →
+        at-end (λ a b. ready d a) l w r ≡ true
+    ready-end d l w r length =
+        let bound = subst (λ k. k ≤ elapsed r (size l)) length (ended r (size l)) in
+        go l w r (subst (λ k. d ≤ k) (sym (size-end l w r)) bound)
+      where
+        go : (a : Seq O) (b : O) (xs : Seq O) → d ≤ at-end (λ u v. size u) a b xs →
+            at-end (λ u v. ready d u) a b xs ≡ true
+        go a b [] h = (ready-iff d a).1 h
+        go a b (z ∷ xs) h = go (b ∷ a) z xs h
+
+bit-off : (b : Bool) → (b ≡ true → ⊥) → b ≡ false
+bit-off false contradict = refl
+bit-off true contradict = absurd (contradict refl)
+
+-- At the pre-edge interface, impossible prefixes are suppressed. The
+-- event can only be high after startup and on a legal final sample.
+mod _ {O : Type 0} (d : ℕ) (physical : Seq O → O → Bool → Bool) where
+    abbrev pub valid : Seq O → O → Bool
+    valid l w = ready d l && physical l w false
+
+    abbrev pub alarm : Seq O → O → Bool
+    alarm l w = valid l w && physical l w true
+
+mod _ {S W O : Type 0} (rows : Seq (Row S W)) (fits : O → W → Bool)
+      (start : Mask S) (d : ℕ) where
+    pub real-history : (l : Seq O) (x : Layer S) →
+        held rows fits start d l x → Before rows fits start l x.1
+    real-history [] x h = h.1
+    real-history (w ∷ l) x h =
+        let a = h.2 in
+        let before = real-history l h.0 h.1 in
+        (a.0, a.1, a.3, subst (Before rows fits start l) (sym a.2) before)
+
+    pub hit-implies-legal : (l : Seq O) (w : O) →
+        response rows fits start d l w true →
+        (d ≤ size l) × response rows fits start d l w false
+    hit-implies-legal l w h =
+        let age = held-age rows fits start d l h.0.0 h.0.1 h.1 in
+        let before = real-history l h.0 h.1 in
+        let zeroed = (all-histories rows fits start d l h.0.1).1 before in
+        (subst (λ j. j ≤ size l) h.2.3.0 age,
+         ((zero, h.0.1), zeroed, (h.2.0, h.2.1, h.2.2, refl)))
+
+    abbrev pub Implements : (Seq O → O → Bool → Bool) → Type 0
+    Implements physical = (l : Seq O) (w : O) (f : Bool) →
+        (physical l w f ≡ true) ↔ response rows fits start d l w f
+
+    mod _ (physical : Seq O → O → Bool → Bool) (ok : Implements physical) where
+        pub valid-iff : (l : Seq O) (w : O) →
+            (valid d physical l w ≡ true) ↔
+            ((d ≤ size l) × Compatible rows fits start (join l (w ∷ [])))
+        valid-iff l w =
+            let enough = ready-iff d l in
+            let legal = chain (ok l w false) (raw-legal rows fits start d l w) in
+            chain (and-eq-true_iff (ready d l) (physical l w false))
+                  (λ h. (enough.0 h.0, legal.0 h.1),
+                   λ h. (enough.1 h.0, legal.1 h.1))
+
+        pub alarm-iff : (l : Seq O) (w : O) →
+            (alarm d physical l w ≡ true) ↔ response rows fits start d l w true
+        alarm-iff l w =
+            let parts = and-eq-true_iff (valid d physical l w) (physical l w true) in
+            (λ h. (ok l w true).0 (parts.0 h).1,
+             λ h. let legal = hit-implies-legal l w h in
+                  let ready-bit = (ready-iff d l).1 legal.0 in
+                  let legal-bit = (ok l w false).1 legal.1 in
+                  parts.1 ((λ i. ready-bit i && legal-bit i), (ok l w true).1 h))
+
+        pub impossible : (l : Seq O) (w : O) →
+            (Compatible rows fits start (join l (w ∷ [])) → ⊥) →
+            (valid d physical l w ≡ false) × (alarm d physical l w ≡ false)
+        impossible l w absent =
+            let low = bit-off (valid d physical l w) (λ h. absent ((valid-iff l w).0 h).1) in
+            (low, ap (λ b. b && physical l w true) low)
+
+        no-recovery : (l : Seq O) (w z : O) → physical l w false ≡ false →
+            physical (w ∷ l) z false ≡ false
+        no-recovery l w z missing =
+            bit-off (physical (w ∷ l) z false)
+                (λ h. let next = (ok (w ∷ l) z false).0 h in
+                      let prev = next.1 in
+                      let edge = prev.2 in
+                      let before = real-history l prev.0 prev.1 in
+                      let plain = (all-histories rows fits start d l prev.0.1).1 before in
+                      let now = (ok l w false).1
+                          ((zero, prev.0.1), plain, (edge.0, edge.1, edge.2, refl)) in
+                      false≢true (sym missing ∙ now))
+
+        pub impossible-forever : (l : Seq O) (w : O) (r : Seq O) →
+            physical l w false ≡ false →
+            at-end (λ a b. physical a b false) l w r ≡ false
+        impossible-forever l w [] missing = missing
+        impossible-forever l w (z ∷ r) missing =
+            impossible-forever (w ∷ l) z r (no-recovery l w z missing)
+
+        pub report-valid : (l : Seq O) (w : O) (r : Seq O) → size r ≡ d →
+            (at-end (valid d physical) l w r ≡ true) ↔
+            Compatible rows fits start (join l (w ∷ r))
+        report-valid l w r length = go l w r (ready-end d l w r length)
+          where
+            go : (a : Seq O) (b : O) (xs : Seq O) → at-end (λ u v. ready d u) a b xs ≡ true →
+                (at-end (valid d physical) a b xs ≡ true) ↔
+                Compatible rows fits start (join a (b ∷ xs))
+            go a b [] on =
+                let spec = valid-iff a b in
+                (λ h. (spec.0 h).1, λ h. spec.1 ((ready-iff d a).0 on, h))
+            go a b (z ∷ xs) on = go (b ∷ a) z xs on
+
+        pub report-hit : (l : Seq O) (w : O) (r : Seq O) → size r ≡ d →
+            (at-end (alarm d physical) l w r ≡ true) ↔ Target rows fits start l w r true
+        report-hit l w r length = chain (go l w r) (raw-target rows fits start d l w r length)
+          where
+            go : (a : Seq O) (b : O) (xs : Seq O) →
+                (at-end (alarm d physical) a b xs ≡ true) ↔
+                seek (response rows fits start d) a b xs true
+            go a b [] = alarm-iff a b
+            go a b (z ∷ xs) = go (b ∷ a) z xs
+
+        pub report-exact : (l : Seq O) (w : O) (r : Seq O) → size r ≡ d →
+            (Target rows fits start l w r true → Target rows fits start l w r false → ⊥) →
+            (b : Bool) → Target rows fits start l w r b →
+            (at-end (valid d physical) l w r ≡ true) × (at-end (alarm d physical) l w r ≡ b)
+        report-exact l w r length clear true h =
+            ((report-valid l w r length).1 ((split-target rows fits start l w r).1 (true, h)),
+             (report-hit l w r length).1 h)
+        report-exact l w r length clear false h =
+            ((report-valid l w r length).1 ((split-target rows fits start l w r).1 (false, h)),
+             bit-off (at-end (alarm d physical) l w r)
+                (λ high. clear ((report-hit l w r length).0 high) h))
+
+-- A concrete sampled machine. A synchronous reset is a full rising
+-- edge, suppresses outputs, and discards the entire previous run.
+pub data Input (O : Type 0) : Type 0 where
+    clear : O → Input O
+    tick : O → Input O
+
+abbrev pub epoch : {O : Type 0} → Seq (Input O) → Seq O
+epoch [] = []
+epoch (clear w ∷ xs) = []
+epoch (tick w ∷ xs) = w ∷ epoch xs
+
+abbrev pub Registers : Type 0 → Type 0
+Registers K = Mask K × ℕ × Bool
+
+abbrev pub sticky : {O : Type 0} → (Seq O → O → Bool) → Seq O → Bool
+sticky event [] = false
+sticky event (w ∷ l) = sticky event l || event l w
+
+mod _ {K O : Type 0} (d : ℕ) (ks : Seq K) (seed : Mask K)
+      (B : K → O → K → Bool) (line : K → O → Bool → Bool) where
+    abbrev pub pins : Seq O → O → Bool → Bool
+    pins = wire ks seed B line
+
+    abbrev pub start-regs : Registers K
+    start-regs = (seed, zero, false)
+
+    abbrev pub sample : Registers K → Input O → Bool × Bool
+    sample q (clear w) = (false, false)
+    sample q (tick w) =
+        let good = reaches d q.1 && dot ks q.0 (λ k. line k w false) in
+        (good, good && dot ks q.0 (λ k. line k w true))
+
+    abbrev pub update : Registers K → Input O → Registers K
+    update q (clear w) = start-regs
+    update q (tick w) = (λ j. dot ks q.0 (λ k. B k w j), advance d q.1,
+                         q.2 || (sample q (tick w)).1)
+
+    pub reset-step : (q : Registers K) (w : O) →
+        (sample q (clear w) ≡ (false, false)) × (update q (clear w) ≡ start-regs)
+    reset-step q w = (refl, refl)
+
+    abbrev pub run : Seq (Input O) → Registers K
+    run [] = start-regs
+    run (a ∷ xs) = update (run xs) a
+
+    abbrev summary : Seq O → Registers K
+    summary l = (memory ks seed B l, age d l, sticky (alarm d pins) l)
+
+    pub restart : (xs : Seq (Input O)) → run xs ≡ summary (epoch xs)
+    restart [] = refl
+    restart (clear w ∷ xs) = refl
+    restart (tick w ∷ xs) = ap (λ q. update q (tick w)) (restart xs)
+
+    -- Pulses from an earlier epoch cannot affect an output. The input
+    -- suffix contains only active clocks. A reset before the due clock
+    -- cancels the pending sample and begins a different epoch.
+    abbrev pub observe : Seq (Input O) → O → Seq O → Bool × Bool
+    observe xs w [] = sample (run xs) (tick w)
+    observe xs w (z ∷ r) = observe (tick w ∷ xs) z r
+
+    pub last-sample : (xs : Seq (Input O)) (w : O) (r : Seq O) →
+        observe xs w r ≡ (at-end (valid d pins) (epoch xs) w r, at-end (alarm d pins) (epoch xs) w r)
+    last-sample xs w [] = ap (λ q. sample q (tick w)) (restart xs)
+    last-sample xs w (z ∷ r) = last-sample (tick w ∷ xs) z r
+
+sum-iff : {A B C D : Type 0} → (A ↔ C) → (B ↔ D) → (A ⊎ B) ↔ (C ⊎ D)
+sum-iff {A} {B} {C} {D} left right = (forward, backward)
+  where
+    forward : A ⊎ B → C ⊎ D
+    forward (inl a) = inl (left.0 a)
+    forward (inr b) = inr (right.0 b)
+    backward : C ⊎ D → A ⊎ B
+    backward (inl c) = inl (left.1 c)
+    backward (inr d) = inr (right.1 d)
+
+either : (a b : Bool) → ((a || b) ≡ true) ↔ ((a ≡ true) ⊎ (b ≡ true))
+either true b = (λ h. inl refl, λ h. refl)
+either false b = (λ h. inr h, pick)
+  where
+    pick : (false ≡ true) ⊎ (b ≡ true) → b ≡ true
+    pick (inl h) = absurd (false≢true h)
+    pick (inr h) = h
+
+mod _ {S W O : Type 0} (rows : Seq (Row S W)) (fits : O → W → Bool)
+      (start : Mask S) (d : ℕ) where
+    abbrev pub Delivered : Seq O → Type 0
+    Delivered [] = ⊥
+    Delivered (w ∷ l) = Delivered l ⊎ response rows fits start d l w true
+
+    pub latched : (physical : Seq O → O → Bool → Bool) →
+        Implements rows fits start d physical → (l : Seq O) →
+        (sticky (alarm d physical) l ≡ true) ↔ Delivered l
+    latched physical ok [] = (false≢true, λ h. absurd h)
+    latched physical ok (w ∷ l) =
+        chain (either (sticky (alarm d physical) l) (alarm d physical l w))
+              (sum-iff (latched physical ok l) (alarm-iff rows fits start d physical ok l w))
+
+-- End-to-end composition at the level of mathematical coefficients.
+-- The only machine hypotheses below are trim closure, exact coefficient
+-- labels, complete register enumeration and the two local partitions.
+mod _ {S W O V G K : Type 0} (rows : Seq (Row S W)) (fits : O → W → Bool)
+      (start : Mask S) (d : ℕ) (e : V → Layer S) (g : V → G) (s : G → K)
+      (ks : Seq K) (seed : Mask K) (B : K → O → K → Bool)
+      (line : K → O → Bool → Bool) (seen needed : Layer S → Type 0) where
+    abbrev initial-state : Layer S → Type 0
+    initial-state = initial rows fits start d
+
+    abbrev transition : Layer S → O → Layer S → Type 0
+    transition = arc rows fits start d
+
+    abbrev column : Layer S → O → Bool → Type 0
+    column = tap rows fits start d
+
+    abbrev pub Conditions : Type 0
+    Conditions = Cover initial-state transition column e seen needed ×
+        Local initial-state transition column e g s ks seed B line
+
+    mod _ (proof : Conditions) where
+        pub slot-implements : Implements rows fits start d (wire ks seed B line)
+        slot-implements = compiled initial-state transition column e g s ks seed B line
+            seen needed proof.0 proof.1
+
+        pub every-word : (xs : Seq (Input O)) (w : O) →
+            let q = run d ks seed B line xs in
+            let out = sample d ks seed B line q (tick w) in
+            let l = epoch xs in
+            ((out.0 ≡ true) ↔ ((d ≤ size l) × Compatible rows fits start (join l (w ∷ [])))) ×
+            ((out.1 ≡ true) ↔ response rows fits start d l w true) ×
+            ((q.2 ≡ true) ↔ Delivered rows fits start d l)
+        every-word xs w =
+            let physical = wire ks seed B line in
+            let out = last-sample d ks seed B line xs w [] in
+            let q = restart d ks seed B line xs in
+            let v : (sample d ks seed B line (run d ks seed B line xs) (tick w)).0 ≡
+                    valid d physical (epoch xs) w = λ i. (out i).0 in
+            let a : (sample d ks seed B line (run d ks seed B line xs) (tick w)).1 ≡
+                    alarm d physical (epoch xs) w = λ i. (out i).1 in
+            let b : (run d ks seed B line xs).2 ≡ sticky (alarm d physical) (epoch xs) =
+                    λ i. (q i).2 in
+            (chain (λ h. sym v ∙ h, λ h. v ∙ h)
+                   (valid-iff rows fits start d physical slot-implements (epoch xs) w),
+             chain (λ h. sym a ∙ h, λ h. a ∙ h)
+                   (alarm-iff rows fits start d physical slot-implements (epoch xs) w),
+             chain (λ h. sym b ∙ h, λ h. b ∙ h)
+                   (latched rows fits start d physical slot-implements (epoch xs)))
+
+        -- Stronger than agreement on legal inputs. With a missing run
+        -- the ready monitor still emits two zeroes. If the delay has
+        -- not separated the target, the HIT bit is existential.
+        pub slot-outputs : (xs : Seq (Input O)) (w : O) (r : Seq O) → size r ≡ d →
+            let out = observe d ks seed B line xs w r in
+            ((out.0 ≡ true) ↔ Compatible rows fits start (join (epoch xs) (w ∷ r))) ×
+            ((out.1 ≡ true) ↔ Target rows fits start (epoch xs) w r true)
+        slot-outputs xs w r length =
+            let physical = wire ks seed B line in
+            let out = last-sample d ks seed B line xs w r in
+            let v : (observe d ks seed B line xs w r).0 ≡
+                at-end (valid d physical) (epoch xs) w r = λ i. (out i).0 in
+            let a : (observe d ks seed B line xs w r).1 ≡
+                at-end (alarm d physical) (epoch xs) w r = λ i. (out i).1 in
+            (chain (λ h. sym v ∙ h, λ h. v ∙ h)
+                   (report-valid rows fits start d physical slot-implements (epoch xs) w r length),
+             chain (λ h. sym a ∙ h, λ h. a ∙ h)
+                   (report-hit rows fits start d physical slot-implements (epoch xs) w r length))
+
+        -- A separating delay converts the existential hit into equality
+        -- with the actual target. The machine is also defined off-domain.
+        pub slot-exact : (xs : Seq (Input O)) (w : O) (r : Seq O) → size r ≡ d →
+            (Target rows fits start (epoch xs) w r true →
+             Target rows fits start (epoch xs) w r false → ⊥) →
+            (b : Bool) → Target rows fits start (epoch xs) w r b →
+            observe d ks seed B line xs w r ≡ (true, b)
+        slot-exact xs w r length separate b h =
+            let spec = report-exact rows fits start d (wire ks seed B line) slot-implements
+                (epoch xs) w r length separate b h in
+            last-sample d ks seed B line xs w r ∙ (λ i. (spec.0 i, spec.1 i))
+
+-- Executable local checks. The universal inputs left outside one
+-- word's check are the probe bits alone. No register assignment occurs.
+abbrev pub every : {X : Type 0} → Seq X → Mask X → Bool
+every [] p = true
+every (x ∷ xs) p = p x && every xs p
+
+all-at : {X : Type 0} (xs : Seq X) (p : Mask X) → every xs p ≡ true →
+    (x : X) → Listed x xs → p x ≡ true
+all-at [] p h x listed = absurd listed
+all-at (y ∷ ys) p h x (inl e) =
+    ap p e ∙ ((and-eq-true_iff (p y) (every ys p)).0 h).0
+all-at (y ∷ ys) p h x (inr rest) =
+    all-at ys p ((and-eq-true_iff (p y) (every ys p)).0 h).1 x rest
+
+bit-eq : (a b : Bool) → beq a b ≡ true → a ≡ b
+bit-eq true true same = refl
+bit-eq false false same = refl
+bit-eq true false same = absurd (false≢true same)
+bit-eq false true same = absurd (false≢true same)
+
+mod _ {X G : Type 0} (xs : Seq X) (g : X → G) (eq : G → G → Bool) where
+    abbrev pub fold : Mask X → Mask G
+    fold m a = dot xs m (λ x. eq (g x) a)
+
+    pub fold-iff : Complete xs → ExactEq eq → (m : Mask X) (r : X → Type 0) →
+        ((x : X) → (m x ≡ true) ↔ r x) → (a : G) →
+        (fold m a ≡ true) ↔ Present g r a
+    fold-iff full exact m r ok a =
+        chain (dot-iff xs full m (λ x. eq (g x) a))
+              (λ h. (h.0, (exact (g h.0) a).0 h.2, (ok h.0).0 h.1),
+               λ h. (h.0, (ok h.0).1 h.2, (exact (g h.0) a).1 h.1))
+
+abbrev pub Onto : {X G : Type 0} → (X → G) → Type 0
+Onto {X} {G} g = (a : G) → (x : X) × (g x ≡ a)
+
+mod _ {X G K : Type 0} (g : X → G) (s : G → K) (xs : Seq X) (gs : Seq G)
+      (eq : G → G → Bool) (init : Mask X) (seed : Mask K) where
+    abbrev pub check-reset : Bool
+    check-reset = every gs (λ a. beq (fold xs g eq init a) (seed (s a)))
+
+    pub checked-reset : Complete xs → Complete gs → ExactEq eq → Onto s →
+        (r : X → Type 0) → ((x : X) → (init x ≡ true) ↔ r x) →
+        check-reset ≡ true → SameReset g s r × ResetImage g s r seed
+    checked-reset all-x all-g exact onto r model passed =
+        (λ a b e h. (agree b).0 (sym (ap seed e) ∙ (agree a).1 h),
+         λ k. (λ h. let a = onto k in
+                    let x = (agree a.0).0 (ap seed a.1 ∙ h) in
+                    (x.0, ap s x.1 ∙ a.1, x.2),
+               λ h. sym (ap seed h.1) ∙ (agree (g h.0)).1 (h.0, refl, h.2)))
+      where
+        agree : Related g s r seed
+        agree a =
+            let m = fold xs g eq init in
+            let check = all-at gs (λ b. beq (m b) (seed (s b))) passed a (all-g a) in
+            let e = bit-eq (m a) (seed (s a)) check in
+            chain (λ h. e ∙ h, λ h. sym e ∙ h) (fold-iff xs g eq all-x exact init r model a)
+
+-- Q may be any proposed matrix on the intermediate groups. The first
+-- test compares one vertex at a time to its group. The second gathers
+-- all contributions at one predecessor slot, before destination aliasing.
+mod _ {X G K Y H L O : Type 0} (g : X → G) (s : G → K) (p : Y → H) (v : H → L)
+      (xs : Seq X) (ks : Seq K) (ys : Seq Y) (hs : Seq H)
+      (eqH : H → H → Bool) (eqK : K → K → Bool)
+      (raw : X → O → Y → Bool) (Q : G → O → H → Bool) (B : K → O → L → Bool) where
+    abbrev outgoing : X → O → H → Bool
+    outgoing x w = fold ys p eqH (raw x w)
+
+    abbrev incoming : K → O → H → Bool
+    incoming k w h = fold xs (λ x. s (g x)) eqK (λ x. outgoing x w h) k
+
+    abbrev pub check-out : O → H → Bool
+    check-out w h = every xs (λ x. beq (outgoing x w h) (Q (g x) w h))
+
+    abbrev pub check-in : O → H → Bool
+    check-in w h = every ks (λ k. beq (incoming k w h) (B k w (v h)))
+
+    abbrev pub check-word : O → Bool
+    check-word w = every hs (λ h. check-out w h && check-in w h)
+
+    mod _ (all-x : Complete xs) (all-k : Complete ks) (all-y : Complete ys) (all-h : Complete hs)
+          (exact-h : ExactEq eqH) (exact-k : ExactEq eqK) (onto : Onto v)
+          (A : X → O → Y → Type 0)
+          (model : (x : X) (w : O) (y : Y) → (raw x w y ≡ true) ↔ A x w y)
+          (passed : (w : O) → check-word w ≡ true) where
+        checks : (w : O) (h : H) → (check-out w h ≡ true) × (check-in w h ≡ true)
+        checks w h =
+            (and-eq-true_iff (check-out w h) (check-in w h)).0
+                (all-at hs (λ b. check-out w b && check-in w b) (passed w) h (all-h h))
+
+        source : (x : X) (w : O) (h : H) → outgoing x w h ≡ Q (g x) w h
+        source x w h =
+            bit-eq (outgoing x w h) (Q (g x) w h)
+                (all-at xs (λ z. beq (outgoing z w h) (Q (g z) w h))
+                    (checks w h).0 x (all-x x))
+
+        out-ok : (x : X) (w : O) (h : H) →
+            (outgoing x w h ≡ true) ↔ Emits g s p v A x w h
+        out-ok x w = fold-iff ys p eqH all-y exact-h (raw x w) (A x w) (model x w)
+
+        pub checked-future : SameFuture g s p v A
+        checked-future x z same w h live =
+            let eq = source z w h ∙ sym (ap (λ b. Q b w h) same) ∙ sym (source x w h) in
+            (out-ok z w h).0 (eq ∙ (out-ok x w h).1 live)
+
+        in-ok : (k : K) (w : O) (h : H) →
+            (B k w (v h) ≡ true) ↔ Incoming g s p v A k w h
+        in-ok k w h =
+            let match = all-at ks (λ j. beq (incoming j w h) (B j w (v h)))
+                (checks w h).1 k (all-k k) in
+            let e = bit-eq (incoming k w h) (B k w (v h)) match in
+            chain (λ b. e ∙ b, λ b. sym e ∙ b)
+                  (fold-iff xs (λ x. s (g x)) eqK all-x exact-k (λ x. outgoing x w h)
+                    (λ x. Emits g s p v A x w h) (λ x. out-ok x w h) k)
+
+        pub checked-past : SamePast g s p v A
+        checked-past a b same k w live =
+            (in-ok k w b).0 (sym (ap (B k w) same) ∙ (in-ok k w a).1 live)
+
+        pub checked-coefficients : Coefficients g s p v A B
+        checked-coefficients k w j =
+            (λ h. let b = onto j in
+                  (b.0, b.1, (in-ok k w b.0).0 (ap (B k w) b.1 ∙ h)),
+             λ h. sym (ap (B k w) h.1) ∙ (in-ok k w h.0).1 h.2)
+
+        pub checked-matrix : SameFuture g s p v A × SamePast g s p v A × Coefficients g s p v A B
+        checked-matrix = (checked-future, checked-past, checked-coefficients)
+
+abbrev bits : Seq Bool
+bits = false ∷ true ∷ []
+
+all-bits : Complete bits
+all-bits false = inl refl
+all-bits true = inr (inl refl)
+
+bool-eq : ExactEq beq
+bool-eq false false = (λ h. refl, λ h. refl)
+bool-eq false true = (λ h. absurd (false≢true h), λ h. absurd (false≢true h))
+bool-eq true false = (λ h. absurd (false≢true h), λ h. absurd (true≢false h))
+bool-eq true true = (λ h. refl, λ h. refl)
+
+mod _ {X G K O : Type 0} (g : X → G) (s : G → K)
+      (xs : Seq X) (gs : Seq G) (ks : Seq K) (eqG : G → G → Bool) (eqK : K → K → Bool)
+      (initial-bit : Mask X) (seed : Mask K) (raw : X → O → X → Bool)
+      (quotient : G → O → G → Bool) (B : K → O → K → Bool)
+      (flag : X → O → Bool → Bool) (group-flag : G → O → Bool → Bool)
+      (line : K → O → Bool → Bool) where
+    abbrev pub check-step : O → Bool
+    check-step w =
+        check-word g s g s xs ks xs gs eqG eqK raw quotient B w &&
+        check-word g s keep keep xs ks bits bits beq eqK flag group-flag line w
+
+    pub checked-hardware : Complete xs → Complete gs → Complete ks →
+        ExactEq eqG → ExactEq eqK → Onto s →
+        (r : X → Type 0) (A : X → O → X → Type 0) (port : X → O → Bool → Type 0) →
+        ((x : X) → (initial-bit x ≡ true) ↔ r x) →
+        ((x : X) (w : O) (y : X) → (raw x w y ≡ true) ↔ A x w y) →
+        ((x : X) (w : O) (f : Bool) → (flag x w f ≡ true) ↔ port x w f) →
+        check-reset g s xs gs eqG initial-bit seed ≡ true →
+        ((w : O) → check-step w ≡ true) →
+        Certificate g s ks r A seed B × Ports g s ks r A seed B port line
+    checked-hardware full-x full-g full-k exact-g exact-k onto
+            r A port roots edges flags reset-ok steps =
+        let reset = checked-reset g s xs gs eqG initial-bit seed full-x full-g
+                    exact-g onto r roots reset-ok in
+        let states = check-word g s g s xs ks xs gs eqG eqK raw quotient B in
+        let outputs = check-word g s keep keep xs ks bits bits beq eqK flag group-flag line in
+        let step = λ (w : O). (and-eq-true_iff (states w) (outputs w)).0 (steps w) in
+        let body = checked-matrix g s g s xs ks xs gs eqG eqK raw quotient B
+                full-x full-k full-x full-g exact-g exact-k onto A edges (λ w. (step w).0) in
+        let out = checked-matrix g s keep keep xs ks bits bits beq eqK flag group-flag line
+                full-x full-k all-bits all-bits bool-eq exact-k (λ f. (f, refl))
+                port flags (λ w. (step w).1) in
+        ((reset.0, reset.1, (full-k, body.0, body.1, body.2)), (out.0, out.2))
+
+-- Combine the accepted delay-rank certificate and the compact machine
+-- on the same History rows. No observer oracle, target bit or cut index
+-- is an input to the circuit.
+mod _ {S W O V G K : Type 0} (rows : Seq (Row S W)) (fits : O → W → Bool)
+      (start : Mask S) (d : ℕ) (e : V → Layer S) (g : V → G) (s : G → K)
+      (ks : Seq K) (seed : Mask K) (B : K → O → K → Bool)
+      (line : K → O → Bool → Bool) (seen needed : Layer S → Type 0) where
+    pub ranked-monitor : Conditions rows fits start d e g s ks seed B line seen needed →
+        (meet : W → W → Bool) → ExactMeet fits meet →
+        (prefix : S → S → Bool) (rank : S → S → ℕ) →
+        check start meet d prefix rank rows ≡ true →
+        (xs : Seq (Input O)) (w : O) (r : Seq O) → size r ≡ d →
+        (b : Bool) → Target rows fits start (epoch xs) w r b →
+        observe d ks seed B line xs w r ≡ (true, b)
+    ranked-monitor local meet exact prefix rank accepted xs w r length =
+        let cert = (check-iff start meet d prefix rank rows fits exact).0 accepted in
+        let safe = rank-safe rows fits start d
+            (λ a b. past start meet d prefix rank a b ≡ true)
+            (λ a b. live start meet d prefix rank a b ≡ true) rank cert in
+        let product = product-iff rows fits start d in
+        slot-exact rows fits start d e g s ks seed B line seen needed local xs w r length
+            (λ pos neg. safe (product.0 (epoch xs, w, r, length, pos, neg)))
+
+-- Worked instance. The plant has a current visible bit and a hidden
+-- bit. Both next bits can be freely chosen. The event is the next
+-- visible bit. Each word is (value, present). On a legal sample the
+-- low bit is always one. The other two words must disable both
+-- outputs until a new reset.
+abbrev pub Pair : Type 0
+Pair = Bool × Bool
+
+abbrev p00 : Pair
+p00 = (false, false)
+abbrev p01 : Pair
+p01 = (false, true)
+abbrev p10 : Pair
+p10 = (true, false)
+abbrev p11 : Pair
+p11 = (true, true)
+
+by-bit : (P : Bool → Type 0) → P false → P true → (b : Bool) → P b
+by-bit P x y false = x
+by-bit P x y true = y
+
+by-pair : (P : Pair → Type 0) → P p00 → P p01 → P p10 → P p11 → (x : Pair) → P x
+by-pair P a b c d x =
+    by-bit (λ h. (l : Bool) → P (h, l))
+        (by-bit (λ l. P (false, l)) a b) (by-bit (λ l. P (true, l)) c d) x.0 x.1
+
+-- Of eight potential layer vertices, two are unreachable. At age
+-- one, a pending positive history already forces the visible bit high.
+pub data Class : Type 0 where
+    plain : Bool → Class
+    pending-hit : Class
+
+abbrev pub Vertex : Type 0
+Vertex = Class × Bool
+
+abbrev group : Vertex → Class
+group x = x.0
+
+abbrev slot : Class → Bool
+slot (plain b) = false
+slot pending-hit = true
+
+abbrev shown : Class → Bool
+shown (plain b) = b
+shown pending-hit = true
+
+abbrev same-class : Class → Class → Bool
+same-class (plain a) (plain b) = beq a b
+same-class (plain a) pending-hit = false
+same-class pending-hit (plain b) = false
+same-class pending-hit pending-hit = true
+
+class-eq : ExactEq same-class
+class-eq (plain a) (plain b) =
+    (λ h. ap plain (bit-eq a b h), λ h. (bool-eq a b).1 (ap shown h))
+class-eq (plain a) pending-hit =
+    (λ h. absurd (false≢true h), λ h. absurd (false≢true (ap slot h)))
+class-eq pending-hit (plain b) =
+    (λ h. absurd (false≢true h), λ h. absurd (true≢false (ap slot h)))
+class-eq pending-hit pending-hit = (λ h. refl, λ h. refl)
+
+abbrev groups : Seq Class
+groups = plain false ∷ plain true ∷ pending-hit ∷ []
+
+group-list : Complete groups
+group-list (plain false) = inl refl
+group-list (plain true) = inr (inl refl)
+group-list pending-hit = inr (inr (inl refl))
+
+slots : Onto slot
+slots false = (plain false, refl)
+slots true = (pending-hit, refl)
+
+abbrev vertices : Seq Vertex
+vertices = (plain false, false) ∷ (plain false, true) ∷
+           (plain true, false) ∷ (plain true, true) ∷
+           (pending-hit, false) ∷ (pending-hit, true) ∷ []
+
+at-class : (g : Class) (b : Bool) → Listed (g, b) vertices
+at-class (plain false) false = inl refl
+at-class (plain false) true = inr (inl refl)
+at-class (plain true) false = inr (inr (inl refl))
+at-class (plain true) true = inr (inr (inr (inl refl)))
+at-class pending-hit false = inr (inr (inr (inr (inl refl))))
+at-class pending-hit true = inr (inr (inr (inr (inr (inl refl)))))
+
+vertex-list : Complete vertices
+vertex-list x = at-class x.0 x.1
+
+abbrev accepts : Pair → Bool → Bool
+accepts w value = beq w.0 value && w.1
+
+abbrev gate : Bool → Bool → Bool → Bool
+gate k j b = not k && (not j || b)
+
+abbrev pub start-bit : Vertex → Bool
+start-bit x = not (slot x.0)
+
+abbrev pub q-edge : Class → Pair → Class → Bool
+q-edge a w b = accepts w (shown a) && gate (slot a) (slot b) (shown b)
+
+abbrev pub actual : Vertex → Pair → Vertex → Bool
+actual x w y = q-edge (group x) w (group y)
+
+abbrev pub q-port : Class → Pair → Bool → Bool
+q-port a w f = accepts w (shown a) && beq (slot a) f
+
+abbrev pub flag-bit : Vertex → Pair → Bool → Bool
+flag-bit x w f = q-port (group x) w f
+
+-- These are the equations of the two support registers. Their update
+-- expressions are equal. Their reset bits differ, so aliasing is unsafe.
+abbrev pub coefficient : Bool → Pair → Bool → Bool
+coefficient k w j = w.1 && not k
+
+abbrev pub bus : Bool → Pair → Bool → Bool
+bus k w f = w.1 && (beq k f && (not f || w.0))
+
+abbrev checked : Pair → Bool
+checked = check-step group slot vertices groups bits same-class beq
+    start-bit not actual q-edge coefficient flag-bit q-port bus
+
+pub two-registers : check-reset group slot vertices groups same-class start-bit not ≡ true
+two-registers = refl
+
+pub four-words : (w : Pair) → checked w ≡ true
+four-words = by-pair (λ w. checked w ≡ true) refl refl refl refl
+
+-- Independent event rows. The visible bit is sampled from the source,
+-- the event from the destination. Each source has four successors.
+abbrev R : Type 0
+R = Row Pair Bool
+
+abbrev row : Pair → Pair → R
+row x y = (x, x.0, y.0, y)
+
+abbrev block : Pair → Seq R → Seq R
+block x rest = row x p00 ∷ row x p01 ∷ row x p10 ∷ row x p11 ∷ rest
+
+abbrev block11 : Seq R
+block11 = block p11 []
+abbrev block10 : Seq R
+block10 = block p10 block11
+abbrev block01 : Seq R
+block01 = block p01 block10
+abbrev pub routed : Seq R
+routed = block p00 block01
+
+inside : (x y : Pair) (rest : Seq R) → Listed (row x y) (block x rest)
+inside x y rest = by-pair (λ t. Listed (row x t) (block x rest))
+    (inl refl) (inr (inl refl)) (inr (inr (inl refl))) (inr (inr (inr (inl refl)))) y
+
+behind : (x : Pair) (a : R) (rest : Seq R) → Listed a rest → Listed a (block x rest)
+behind x a rest h = inr (inr (inr (inr h)))
+
+member : (x y : Pair) → Listed (row x y) routed
+member x y = by-pair (λ a. Listed (row a y) routed)
+    (inside p00 y block01)
+    (behind p00 (row p01 y) block01 (inside p01 y block10))
+    (behind p00 (row p10 y) block01
+        (behind p01 (row p10 y) block10 (inside p10 y block11)))
+    (behind p00 (row p11 y) block01
+        (behind p01 (row p11 y) block10
+            (behind p10 (row p11 y) block11 (inside p11 y [])))) x
+
+shape : (a : R) → Listed a routed → (a.1 ≡ a.0.0) × (a.2 ≡ a.3.0)
+shape a h =
+    let regular = λ (b : R). beq b.1 b.0.0 && beq b.2 b.3.0 in
+    let ok = all-at routed regular refl a h in
+    let facts = (and-eq-true_iff (beq a.1 a.0.0) (beq a.2 a.3.0)).0 ok in
+    (bit-eq a.1 a.0.0 facts.0, bit-eq a.2 a.3.0 facts.1)
+
+abbrev one : ℕ
+one = suc zero
+
+abbrev index : Bool → ℕ
+index false = zero
+index true = one
+
+abbrev embed : Vertex → Layer Pair
+embed v = (index (slot v.0), (shown v.0, v.1))
+
+abbrev any-start : Mask Pair
+any-start x = true
+
+abbrev base : Layer Pair → Type 0
+base = initial routed accepts any-start one
+
+abbrev flow : Layer Pair → Pair → Layer Pair → Type 0
+flow = arc routed accepts any-start one
+
+abbrev terminal : Layer Pair → Pair → Bool → Type 0
+terminal = tap routed accepts any-start one
+
+abbrev small-root : Vertex → Type 0
+small-root = root base flow terminal embed
+
+abbrev small-edge : Vertex → Pair → Vertex → Type 0
+small-edge = edge base flow terminal embed
+
+abbrev small-tap : Vertex → Pair → Bool → Type 0
+small-tap = finish base flow terminal embed
+
+gate-iff : (k j b : Bool) → (gate k j b ≡ true) ↔ Move one (index k) (index j) b
+gate-iff false false b = (λ h. refl, λ h. refl)
+gate-iff false true b = (λ h. (refl, le_refl one, h), λ h. h.2)
+gate-iff true false b = (λ h. absurd (false≢true h), λ h. absurd (suc-ne-zero zero h))
+gate-iff true true b = (λ h. absurd (false≢true h), λ h. absurd (suc-ne-zero zero h.0))
+
+port-iff : (k f b : Bool) → (beq k f ≡ true) ↔ Last one f (index k) b
+port-iff false false b = (λ h. refl, λ h. refl)
+port-iff false true b = (λ h. absurd (false≢true h), λ h. absurd (suc-ne-zero zero (sym h.0)))
+port-iff true false b = (λ h. absurd (false≢true h), λ h. absurd (suc-ne-zero zero h))
+port-iff true true b = (λ h. (refl, tt), λ h. refl)
+
+initial-iff : (x : Vertex) → (start-bit x ≡ true) ↔ small-root x
+initial-iff x = (λ h. (age-zero (slot x.0) h, refl), λ h. quiet (slot x.0) h.0)
+  where
+    age-zero : (k : Bool) → not k ≡ true → index k ≡ zero
+    age-zero false h = refl
+    age-zero true h = absurd (false≢true h)
+    quiet : (k : Bool) → index k ≡ zero → not k ≡ true
+    quiet false h = refl
+    quiet true h = absurd (suc-ne-zero zero h)
+
+abbrev plant-state : Vertex → Pair
+plant-state x = (shown x.0, x.1)
+
+pub actual-edge : (x : Vertex) (w : Pair) (y : Vertex) → (actual x w y ≡ true) ↔ small-edge x w y
+actual-edge x w y =
+    let s = plant-state x in
+    let t = plant-state y in
+    let i = slot x.0 in
+    let j = slot y.0 in
+    let parts = and-eq-true_iff (accepts w s.0) (gate i j t.0) in
+    let move = gate-iff i j t.0 in
+    (λ h. let p = parts.0 h in
+          (row s t, (member s t, p.0), refl, refl, move.0 p.1),
+     λ h. let values = shape h.0 h.1.0 in
+          let source : h.0.0.0 ≡ s.0 = λ k. (h.2 k).0 in
+          let dest : h.0.3.0 ≡ t.0 = λ k. (h.3 k).0 in
+          let valid-word = subst (λ b. accepts w b ≡ true) (values.0 ∙ source) h.1.1 in
+          let event = subst (Move one (index i) (index j)) (values.1 ∙ dest) h.4 in
+          parts.1 (valid-word, move.1 event))
+
+pub actual-port : (x : Vertex) (w : Pair) (f : Bool) → (flag-bit x w f ≡ true) ↔ small-tap x w f
+actual-port x w f =
+    let s = plant-state x in
+    let i = slot x.0 in
+    let parts = and-eq-true_iff (accepts w s.0) (beq i f) in
+    (λ h. let p = parts.0 h in
+          (row s p00, (member s p00, p.0), refl, (port-iff i f false).0 p.1),
+     λ h. let values = shape h.0 h.1.0 in
+          let source : h.0.0.0 ≡ s.0 = λ k. (h.2 k).0 in
+          let valid-word = subst (λ b. accepts w b ≡ true) (values.0 ∙ source) h.1.1 in
+          parts.1 (valid-word, (port-iff i f h.0.2).1 h.3))
+
+abbrev known : ℕ → Bool → Type 0
+known zero b = Unit {0}
+known (suc zero) b = b ≡ true
+known (suc (suc n)) b = ⊥
+
+abbrev small : Layer Pair → Type 0
+small x = known x.0 x.1.0
+
+abbrev all-needed : Layer Pair → Type 0
+all-needed x = Unit {0}
+
+move-bound : (i j : ℕ) (b : Bool) → Move one i j b → known j b
+move-bound i zero b h = tt
+move-bound i (suc zero) b h = h.2
+move-bound i (suc (suc j)) b h = not-suc-le-zero (le_of_suc-le-suc h.1)
+
+represented : (k : ℕ) (z : Pair) → known k z.0 → (q : Vertex) × (embed q ≡ (k, z))
+represented zero z h = ((plain z.0, z.1), refl)
+represented (suc zero) z h = ((pending-hit, z.1), λ i. (one, (sym h i, z.1)))
+represented (suc (suc k)) z h = absurd h
+
+pub routed-cover : Cover base flow terminal embed small all-needed
+routed-cover =
+    (λ x h. subst (λ j. known j x.1.0) (sym h.0) tt,
+     λ x y w seen a.
+         let event = (shape a.0 a.1.0).1 in
+         let dest : a.0.3.0 ≡ y.1.0 = λ i. (a.3 i).0 in
+         subst (known y.0) (event ∙ dest) (move-bound x.0 y.0 a.0.2 a.4),
+     λ x w f a. tt,
+     λ x y w step needed. tt,
+     λ x seen needed. represented x.0 x.1 seen)
+
+pub routed-labels : Local base flow terminal embed group slot bits not coefficient bus
+routed-labels = checked-hardware group slot vertices groups bits same-class beq start-bit not
+    actual q-edge coefficient flag-bit q-port bus vertex-list group-list all-bits
+    class-eq bool-eq slots small-root small-edge small-tap
+    initial-iff actual-edge actual-port two-registers four-words
+
+same-word : ExactMeet accepts beq
+same-word a b =
+    (λ h. ((a, true),
+           (λ i. (bool-eq a a).1 refl i && true),
+           (λ i. h i && true)),
+     λ h. let x = ((and-eq-true_iff (beq h.0.0 a) h.0.1).0 h.1).0 in
+          let y = ((and-eq-true_iff (beq h.0.0 b) h.0.1).0 h.2).0 in
+          (bool-eq a b).1 (sym (bit-eq h.0.0 a x) ∙ bit-eq h.0.0 b y))
+
+abbrev disagreement : Pair → Pair → ℕ
+disagreement x y = cond (beq x.0 y.0) zero one
+
+pub routed-rank : check any-start beq one (λ x y. false) disagreement routed ≡ true
+routed-rank = refl
+
+pub routed-exact : (xs : Seq (Input Pair)) (w : Pair) (r : Seq Pair) → size r ≡ one →
+    (b : Bool) → Target routed accepts any-start (epoch xs) w r b →
+    observe one bits not coefficient bus xs w r ≡ (true, b)
+routed-exact =
+    ranked-monitor routed accepts any-start one embed group slot bits not coefficient bus
+        small all-needed (routed-cover, routed-labels) beq same-word (λ x y. false)
+        disagreement routed-rank
+
+-- The same first measured word leads to opposite events. Delaying
+-- this specific implementation by one sample is necessary.
+pub no-instant-answer : Detectable routed accepts any-start zero → ⊥
+no-instant-answer =
+    necessary routed accepts any-start zero
+        ([], p01, [], refl,
+         (row p00 p10, (member p00 p10, refl), refl, refl, tt),
+         (row p00 p00, (member p00 p00, refl), refl, refl, tt))
+
+-- A positive report, an impossible word, a fresh reset and the first
+-- new word. Sticky survives the impossible observation until clear.
+abbrev response-at : Seq (Input Pair) → Pair → Bool × Bool
+response-at xs w = observe one bits not coefficient bus xs w []
+
+abbrev first : Seq (Input Pair)
+first = tick p01 ∷ []
+
+abbrev delivered : Seq (Input Pair)
+delivered = tick p11 ∷ first
+
+abbrev lost : Seq (Input Pair)
+lost = tick p10 ∷ delivered
+
+pub routed-samples :
+    (response-at [] p01 ≡ (false, false)) ×
+    (response-at first p11 ≡ (true, true)) ×
+    (response-at delivered p10 ≡ (false, false)) ×
+    (response-at lost p11 ≡ (false, false)) ×
+    ((run one bits not coefficient bus lost).2 ≡ true) ×
+    ((run one bits not coefficient bus (clear p11 ∷ lost)).2 ≡ false) ×
+    (response-at (clear p11 ∷ lost) p11 ≡ (false, false)) ×
+    (response-at (tick p11 ∷ clear p11 ∷ lost) p01 ≡ (true, false))
+routed-samples = (refl, refl, refl, refl, refl, refl, refl, refl)
