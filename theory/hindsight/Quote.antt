@@ -1,0 +1,271 @@
+-- Declarations appended to the general hindsight theory.
+-- Four states and four measured bits. Bit tuples are least significant first.
+abbrev pub Control : Type 0
+Control = Bool × Bool
+
+abbrev pub Bus : Type 0
+Bus = Bool × Bool × Bool × Bool
+
+abbrev pub Sample : Type 0
+Sample = Bus × Bus
+
+abbrev agrees-bit : Bool → Bool → Bool → Bool
+agrees-bit mask value actual = not mask || beq value actual
+
+abbrev pub masked : Sample → Bus → Bool
+masked o w =
+    agrees-bit o.0.0 o.1.0 w.0 && agrees-bit o.0.1 o.1.1 w.1 &&
+    agrees-bit o.0.2 o.1.2 w.2 && agrees-bit o.0.3 o.1.3 w.3
+
+abbrev pub state-eq : Control → Control → Bool
+state-eq s t = beq s.0 t.0 && beq s.1 t.1
+
+state-correct : ExactEq state-eq
+state-correct s t =
+    let a = bool-eq s.0 t.0 in let b = bool-eq s.1 t.1 in
+    let both = and-eq-true_iff (beq s.0 t.0) (beq s.1 t.1) in
+    (λ eq. let p = both.0 eq in λ i. (a.0 p.0 i, b.0 p.1 i),
+     λ eq. both.1 (a.1 (λ i. (eq i).0), b.1 (λ i. (eq i).1)))
+
+abbrev at-state : {A : Type 0} → A → A → A → A → Bool → Bool → A
+at-state a b c d false false = a
+at-state a b c d true false = b
+at-state a b c d false true = c
+at-state a b c d true true = d
+
+abbrev pub four : {A : Type 0} → A → A → A → A → Control → A
+four a b c d q = at-state a b c d q.0 q.1
+
+mod _ {A : Type 0} (u v : Control → A) where
+    abbrev Points : Type 0
+    Points = (u (false, false) ≡ v (false, false)) × (u (true, false) ≡ v (true, false)) ×
+             (u (false, true) ≡ v (false, true)) × (u (true, true) ≡ v (true, true))
+
+    point : Points → (a b : Bool) → u (a, b) ≡ v (a, b)
+    point h false false = h.0
+    point h true false = h.1
+    point h false true = h.2
+    point h true true = h.3
+
+    by-points : Points → u ≡ v
+    by-points h = λ i q. point h q.0 q.1 i
+
+-- Online verdict, final verdict, and the two local exclusive horizons.
+abbrev pub Answer : Type 0
+Answer = Verdict × Verdict × ℕ × ℕ
+
+abbrev pub ends : Answer → Bool → ℕ
+ends a false = a.2
+ends a true = a.3
+
+ordered : (h : Bool → ℕ) (a : Answer) → h false ≡ a.2 → h true ≡ a.3 →
+    (b : Bool) → h b ≡ ends a b
+ordered h a z o false = z
+ordered h a z o true = o
+
+abbrev pub finals : Seq Answer → Seq Verdict
+finals [] = []
+finals (a ∷ ys) = a.1 ∷ finals ys
+
+abbrev empty-rank : Control → ℕ
+empty-rank s = zero
+
+mod _ (plant : Seq (Row Control Bus)) (initial : Mask Control) where
+    -- The secondary claim checks the online column at every prefix and
+    -- both horizon lengths against the uncompressed mathematical recurrence.
+    abbrev pub TraceFacts : Seq Sample → Seq Sample → Seq Answer → Type 0
+    TraceFacts l [] [] = Unit {0}
+    TraceFacts l [] (a ∷ ys) = ⊥
+    TraceFacts l (w ∷ r) [] = ⊥
+    TraceFacts l (w ∷ r) (a ∷ ys) =
+        Valid (possible plant masked initial l w []) zero a.0 ×
+        (horizon plant masked state-eq initial l w r ≡ ends a) ×
+        TraceFacts (w ∷ l) r ys
+
+    abbrev pub Timeline : Seq Sample → Seq Answer → Type 0
+    Timeline xs ys = Every plant masked initial [] xs (finals ys) × TraceFacts [] xs ys
+
+    abbrev score : Mask Control → Sample → (Control → ℕ) → Bool → ℕ
+    score m w k b = best plant (λ a. masked w a.1 && (beq a.2 b && m a.0)) (λ a. k a.3)
+
+    abbrev ranks : Sample → (Control → ℕ) → Control → ℕ
+    ranks w k s = best plant (λ a. masked w a.1 && state-eq a.0 s) (λ a. k a.3)
+
+    -- Share intermediate vectors by proving each single-clock identity
+    -- on four concrete states. No long trace is normalized recursively.
+    abbrev Checked : Mask Control → Seq Sample → (Control → ℕ) → Seq Answer → Type 0
+    Checked m xs k ys =
+        (sweep plant masked state-eq m xs ≡ (size xs, k, finals ys)) ×
+        ((l : Seq Sample) → front plant masked state-eq initial l ≡ m → TraceFacts l xs ys)
+
+    finish : (m : Mask Control) → Checked m [] empty-rank []
+    finish m = (refl, λ l e. tt)
+
+    link : (m n : Mask Control) (w : Sample) (r : Seq Sample)
+        (k t : Control → ℕ) (a : Answer) (ys : Seq Answer) →
+        Points (post plant masked state-eq m w) n → Points (ranks w t) k →
+        score m w t false ≡ a.2 → score m w t true ≡ a.3 →
+        outcome zero (score m w empty-rank) ≡ a.0 →
+        outcome (size r) (ends a) ≡ a.1 →
+        Checked n r t ys → Checked m (w ∷ r) k (a ∷ ys)
+    link m n w r k t a ys forward reverse z o now last next =
+        let post-eq = by-points (post plant masked state-eq m w) n forward in
+        let rank-eq = by-points (ranks w t) k reverse in
+        let event-eq : score m w t ≡ ends a = λ i b. ordered (score m w t) a z o b i in
+        let tail = ap (λ mask. sweep plant masked state-eq mask r) post-eq ∙ next.0 in
+        let later = ap (λ (x : Summary Control). x.1)
+            (sym (sweep-eq plant masked state-eq n [] r) ∙ next.0) in
+        let decision = ap (outcome (size r)) event-eq ∙ last in
+        (ap (step plant masked state-eq m w) tail ∙
+          (λ i. (suc (size r), rank-eq i, decision i ∷ finals ys)),
+         λ l past.
+            ((exact-verdict plant masked initial l w [] state-eq state-correct a.0).0
+                (ap (λ mask. outcome zero (score mask w empty-rank)) past ∙ now),
+             (λ i. score (past i) w (later i)) ∙ event-eq,
+             next.1 (w ∷ l) (ap (λ mask. post plant masked state-eq mask w) past ∙ post-eq)))
+
+    certify : (xs : Seq Sample) (k : Control → ℕ) (ys : Seq Answer) →
+        Checked initial xs k ys → Timeline xs ys
+    certify xs k ys proof =
+        ((all-clocks plant masked initial state-eq state-correct xs (finals ys)).0
+            (ap (λ (x : Summary Control). x.2) proof.0), proof.1 [] refl)
+
+    -- n is the longest compatible prefix. If shorter than the trace,
+    -- it is exactly the first zero-based conflict.
+    abbrev pub Boundary : Sample → Seq Sample → ℕ → Type 0
+    Boundary w r n =
+        ((k : ℕ) → k < n → Compatible plant masked initial (w ∷ take k r)) ×
+        (n ≤ size r → Compatible plant masked initial (w ∷ take n r) → ⊥)
+
+    boundary : (w : Sample) (r : Seq Sample) (a : Answer) (ys : Seq Answer) (n : ℕ) →
+        Timeline (w ∷ r) (a ∷ ys) → max a.2 a.3 ≡ n → Boundary w r n
+    boundary w r a ys n laws end =
+        let h = extent plant masked state-eq initial w r in
+        let boundary-proof : Boundary w r h =
+            (λ k live. ((prefix-exact plant masked state-eq initial w r state-correct k).0 live).1,
+             λ short. (first-conflict plant masked state-eq initial w r state-correct short).1) in
+        let same = ap (λ (f : Bool → ℕ). max (f false) (f true)) laws.1.1 ∙ end in
+        subst (Boundary w r) same boundary-proof
+
+-- The row numbers in the public explanation are part of the proposition.
+-- The target in this experiment is the third sample, numbered two.
+abbrev pub AtRow : Seq (Row Control Bus) → ℕ → Row Control Bus → Type 0
+AtRow [] j a = ⊥
+AtRow (h ∷ t) zero a = a ≡ h
+AtRow (h ∷ t) (suc j) a = AtRow t j a
+
+mod _ (plant : Seq (Row Control Bus)) where
+    abbrev aligned : (xs : Seq Sample) (s : Control) →
+        Path plant masked xs s → Seq ℕ → Type 0
+    aligned [] s p [] = Unit {0}
+    aligned [] s p (i ∷ is) = ⊥
+    aligned (w ∷ xs) s p [] = ⊥
+    aligned (w ∷ xs) s p (i ∷ is) =
+        AtRow plant i p.0 × aligned xs p.0.3 p.3 is
+
+    mod _ (initial : Mask Control) (u v w : Sample) (r : Seq Sample) where
+        abbrev ways : Bool → ℕ → Type 0
+        ways = possible plant masked initial (v ∷ u ∷ []) w r
+
+        mod _ (k : ℕ) where
+            abbrev pub Cited : Bool → Seq ℕ → Type 0
+            Cited b [] = ⊥
+            Cited b (i ∷ []) = ⊥
+            Cited b (i ∷ j ∷ []) = ⊥
+            Cited b (i ∷ j ∷ z ∷ tail) =
+                (p : ways b k) × AtRow plant i p.3.3.0 × AtRow plant j p.3.0 ×
+                AtRow plant z p.0 × aligned (take k r) p.0.3 p.4 tail
+
+            abbrev pub Opposition : Seq ℕ → Seq ℕ → Type 0
+            Opposition left right =
+                (k ≤ size r) × Cited false left × Cited true right ×
+                ((d : ℕ) → k < d → d ≤ size r → Both ways d → ⊥)
+
+-- These captures have at most one missing bit at any retained
+-- clock. A plan has one cell per clock, including fully observed ones.
+pub data Pin : Type 0 where
+    m-ready m-valid s-ready s-valid : Pin
+
+abbrev pub sense : Pin → Bus → Bool
+sense m-ready w = w.0
+sense m-valid w = w.1
+sense s-ready w = w.2
+sense s-valid w = w.3
+
+abbrev pub single-gap : Pin → Bus
+single-gap m-ready = (false, true, true, true)
+single-gap m-valid = (true, false, true, true)
+single-gap s-ready = (true, true, false, true)
+single-gap s-valid = (true, true, true, false)
+
+abbrev measured : Slot Sample → Bus
+measured (target w) = w.0
+measured (plain w) = w.0
+
+pub data Selection : Type 0 where
+    complete : Selection
+    ask : ℕ → Pin → Bool → Selection
+
+abbrev pub requested : Seq Selection → ℕ
+requested [] = zero
+requested (complete ∷ xs) = requested xs
+requested (ask i q d ∷ xs) = suc (requested xs)
+
+oriented-live : (J : Bool → Bool → Type 0) (d : Bool) → Oriented J d → Available J
+oriented-live J d proof false = (not d, proof.1)
+oriented-live J d proof true = (d, proof.0)
+
+mod _ (plant : Seq (Row Control Bus)) (initial : Mask Control) where
+    mod _ (l : Seq (Slot Sample)) (w : Slot Sample) (r : Seq (Slot Sample)) where
+        abbrev evidence : Pin → Bool → Bool → Bool
+        evidence q = readings masked plant initial (sense q) l w r state-eq
+
+        abbrev relation : Pin → Bool → Bool → Type 0
+        relation q = Joint masked plant initial (sense q) l w r
+
+        -- Exactly one gap at the named position and pin. The witnesses
+        -- for both events and their excluded cross-cases are constructive.
+        abbrev pub Cell : Selection → Type 0
+        Cell complete = measured w ≡ (true, true, true, true)
+        Cell (ask i q d) =
+            (size l ≡ i) × (measured w ≡ single-gap q) ×
+            (verified (sense q (measured w)) (evidence q) d ≡ true) ×
+            (proposed (sense q (measured w)) (evidence q) d ≡ true) ×
+            Oriented (relation q) d × Decodes (relation q) (λ x. beq x d)
+
+        abbrev request : Selection → Type 0
+        request complete = measured w ≡ (true, true, true, true)
+        request (ask i q d) =
+            (size l ≡ i) × (measured w ≡ single-gap q) ×
+            (verified (sense q (measured w)) (evidence q) d ≡ true)
+
+        grant : (x : Selection) → request x → Cell x
+        grant complete h = h
+        grant (ask i q d) h =
+            let flag = h.2 in
+            let known = sense q (measured w) in
+            let reflect = read-exact masked plant initial (sense q) l w r state-eq state-correct in
+            let orientation = ((gate-iff (relation q) (evidence q) reflect known d).0 flag).1 in
+            let live = oriented-live (relation q) d orientation in
+            let agree = proposal-agrees (relation q) (evidence q) reflect live known d in
+            (h.0, h.1, flag, agree ∙ flag, orientation, oriented-decoder (relation q) d orientation)
+
+    -- A shorter or longer plan cannot fit. An omitted unknown bit or
+    -- an extra proposed bit cannot satisfy the corresponding cell.
+    abbrev pub Aligned :
+        (Seq (Slot Sample) → Slot Sample → Seq (Slot Sample) → Selection → Type 0) →
+        Seq (Slot Sample) → Seq (Slot Sample) → Seq Selection → Type 0
+    Aligned P l [] [] = Unit {0}
+    Aligned P l [] (x ∷ xs) = ⊥
+    Aligned P l (w ∷ r) [] = ⊥
+    Aligned P l (w ∷ r) (x ∷ xs) = P l w r x × Aligned P (w ∷ l) r xs
+
+    abbrev pub Plan : Seq (Slot Sample) → Seq (Slot Sample) → Seq Selection → Type 0
+    Plan = Aligned Cell
+
+    approve : (l r : Seq (Slot Sample)) (xs : Seq Selection) →
+        Aligned request l r xs → Plan l r xs
+    approve l [] [] h = tt
+    approve l [] (x ∷ xs) h = absurd h
+    approve l (w ∷ r) [] h = absurd h
+    approve l (w ∷ r) (x ∷ xs) h = (grant l w r x h.0, approve (w ∷ l) r xs h.1)

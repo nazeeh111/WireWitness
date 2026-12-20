@@ -1,0 +1,1151 @@
+-- Finite traces. Every row is a legal edge, carrying its pre-edge word
+-- and Boolean event. No successor is required beyond the retained samples.
+from std.Bool use Bool, true, false, beq, not, ◌&&◌, ◌||◌, or-true, or-false
+from std.Bool use true≢false, false≢true, and-eq-true_iff
+from std.Logic use ◌↔◌, ◌⊎◌, inl, inr
+from std.Nat use ℕ, zero, suc, ◌≤◌, ◌<◌, zero-le, suc-le-suc, le_of_suc-le-suc
+from std.Nat use max, max-le, le_refl, le_trans, le_antisymm, not-suc-le-zero
+from std.Nat use lt_of_not-le, not-le_of_lt, le-max_left, le-max_right
+from std.Path use ap, refl, sym, subst, ◌≡◌, ◌∙◌
+
+infixr 67 ◌∷◌
+pub data Seq (A : Type 0) : Type 0 where
+    [] : Seq A
+    ◌∷◌ : A → Seq A → Seq A
+
+mod _ {A : Type 0} where
+    abbrev pub size : Seq A → ℕ
+    size [] = zero
+    size (x ∷ xs) = suc (size xs)
+
+    abbrev pub take : ℕ → Seq A → Seq A
+    take zero xs = []
+    take (suc k) [] = []
+    take (suc k) (x ∷ xs) = x ∷ take k xs
+
+    full : (xs : Seq A) → take (size xs) xs ≡ xs
+    full [] = refl
+    full (x ∷ xs) = λ i. x ∷ full xs i
+
+    -- The past is newest first. Reversing it onto a chronological
+    -- remainder reconstructs the original capture.
+    abbrev pub join : Seq A → Seq A → Seq A
+    join [] ys = ys
+    join (x ∷ xs) ys = join xs (x ∷ ys)
+
+    abbrev pub Listed : A → Seq A → Type 0
+    Listed a [] = ⊥
+    Listed a (x ∷ xs) = (a ≡ x) ⊎ Listed a xs
+
+    abbrev pub any : Seq A → (A → Bool) → Bool
+    any [] p = false
+    any (a ∷ xs) p = p a || any xs p
+
+    present : (xs : Seq A) (p : A → Bool) (a : A) →
+        Listed a xs → p a ≡ true → any xs p ≡ true
+    present [] p a member proof = absurd member
+    present (x ∷ xs) p a (inl e) proof =
+        ap (λ b. b || any xs p) (sym (ap p e) ∙ proof)
+    present (x ∷ xs) p a (inr m) proof =
+        ap (λ b. p x || b) (present xs p a m proof) ∙ or-true (p x)
+
+    find : (xs : Seq A) (p : A → Bool) → any xs p ≡ true →
+        (a : A) × Listed a xs × (p a ≡ true)
+    find [] p h = absurd (false≢true h)
+    find (x ∷ xs) p h = choose (p x) refl h (find xs p)
+      where
+        choose : (b : Bool) → p x ≡ b → (b || any xs p) ≡ true →
+            (any xs p ≡ true → (a : A) × Listed a xs × (p a ≡ true)) →
+            (a : A) × Listed a (x ∷ xs) × (p a ≡ true)
+        choose true e ok tail = (x, inl refl, e)
+        choose false e ok tail = let t = tail ok in (t.0, inr t.1, t.2)
+
+-- A zero rank represents no qualifying edge. A qualifying edge
+-- contributes one clock plus the survival length at its destination.
+abbrev edge-length : Bool → ℕ → ℕ
+edge-length false n = zero
+edge-length true n = suc n
+
+abbrev pub best : {A : Type 0} → Seq A → (A → Bool) → (A → ℕ) → ℕ
+best [] p rank = zero
+best (a ∷ xs) p rank = max (edge-length (p a) (rank a)) (best xs p rank)
+
+abbrev pub reaches : ℕ → ℕ → Bool
+reaches zero n = true
+reaches (suc k) zero = false
+reaches (suc k) (suc n) = reaches k n
+
+reaches-iff : (k n : ℕ) → (reaches k n ≡ true) ↔ (k ≤ n)
+reaches-iff zero n = (λ h. zero-le, λ h. refl)
+reaches-iff (suc k) zero = (λ h. absurd (false≢true h), λ h. absurd (not-suc-le-zero h))
+reaches-iff (suc k) (suc n) =
+    (λ h. suc-le-suc ((reaches-iff k n).0 h), λ h. (reaches-iff k n).1 (le_of_suc-le-suc h))
+
+at-max : (k a b : ℕ) → reaches k (max a b) ≡ (reaches k a || reaches k b)
+at-max zero a b = refl
+at-max (suc k) zero b = refl
+at-max (suc k) (suc a) zero = sym (or-false (reaches k a))
+at-max (suc k) (suc a) (suc b) = at-max k a b
+
+at-edge : (k n : ℕ) (b : Bool) → reaches (suc k) (edge-length b n) ≡ (b && reaches k n)
+at-edge k n false = refl
+at-edge k n true = refl
+
+edge-length-bound : (b : Bool) {m n : ℕ} → m ≤ n → edge-length b m ≤ suc n
+edge-length-bound false h = zero-le
+edge-length-bound true h = suc-le-suc h
+
+mod _ {A : Type 0} where
+    best-bound : (xs : Seq A) (p : A → Bool) (rank : A → ℕ) (n : ℕ) →
+        ((a : A) → rank a ≤ n) → best xs p rank ≤ suc n
+    best-bound [] p rank n h = zero-le
+    best-bound (a ∷ xs) p rank n h =
+        max-le (edge-length-bound (p a) (h a)) (best-bound xs p rank n h)
+
+    -- Thresholding a row maximum gives the Boolean existence test.
+    pub threshold : (xs : Seq A) (p : A → Bool) (rank : A → ℕ) (k : ℕ) →
+        reaches (suc k) (best xs p rank) ≡ any xs (λ a. p a && reaches k (rank a))
+    threshold [] p rank k = refl
+    threshold (a ∷ xs) p rank k =
+        at-max (suc k) (edge-length (p a) (rank a)) (best xs p rank) ∙
+        (λ i. at-edge k (rank a) (p a) i || threshold xs p rank k i)
+
+-- A legal table can be nondeterministic and contain duplicate rows.
+-- Row fields are source, visible word, event, destination.
+abbrev pub Row : Type 0 → Type 0 → Type 0
+Row S W = S × W × Bool × S
+
+abbrev pub Mask : Type 0 → Type 0
+Mask S = S → Bool
+
+abbrev pub ExactEq : {S : Type 0} → (S → S → Bool) → Type 0
+ExactEq {S} eq = (s t : S) → (eq s t ≡ true) ↔ (s ≡ t)
+
+bool-eq : ExactEq beq
+bool-eq false false = (λ h. refl, λ h. refl)
+bool-eq false true = (λ h. absurd (false≢true h), λ h. absurd (false≢true h))
+bool-eq true false = (λ h. absurd (false≢true h), λ h. absurd (true≢false h))
+bool-eq true true = (λ h. refl, λ h. refl)
+
+equal-bits : (x y : Bool) → (x ≡ true → y ≡ true) → (y ≡ true → x ≡ true) → x ≡ y
+equal-bits false false a b = refl
+equal-bits true true a b = refl
+equal-bits true false a b = absurd (false≢true (a refl))
+equal-bits false true a b = absurd (false≢true (b refl))
+
+mod _ {S W O : Type 0} (rows : Seq (Row S W)) (fits : O → W → Bool) where
+    -- A path contains real table rows. Its last destination can be a dead end.
+    abbrev pub Seen : O → Row S W → Type 0
+    Seen w a = Listed a rows × (fits w a.1 ≡ true)
+
+    abbrev pub Path : Seq O → S → Type 0
+    Path [] s = Unit {0}
+    Path (w ∷ r) s = (a : Row S W) × Seen w a × (a.0 ≡ s) × Path r a.3
+
+    mod _ (start : Mask S) where
+        abbrev pub Compatible : Seq O → Type 0
+        Compatible xs = (s : S) × (start s ≡ true) × Path xs s
+
+        abbrev pub Before : Seq O → S → Type 0
+        Before [] s = start s ≡ true
+        Before (w ∷ l) t = (a : Row S W) × Seen w a × (a.3 ≡ t) × Before l a.0
+
+        abbrev pub Target : Seq O → O → Seq O → Bool → Type 0
+        Target l w r b = (a : Row S W) × Seen w a × (a.2 ≡ b) × Before l a.0 × Path r a.3
+
+        -- Splice at a state, or move the splice across one and the same row.
+        abbrev Splice : Seq O → Seq O → Type 0
+        Splice l r = (s : S) × Before l s × Path r s
+
+        pub split : (l r : Seq O) → Compatible (join l r) ↔ Splice l r
+        split [] r = (λ a. a, λ a. a)
+        split (w ∷ l) r =
+            let prev = split l (w ∷ r) in
+            (λ run. let pair = prev.0 run in
+                    let e = pair.2 in
+                    (e.0.3, (e.0, e.1, refl, subst (Before l) (sym e.2) pair.1), e.3),
+             λ pair. let e = pair.1 in
+                     prev.1 (e.0.0, e.3, (e.0, e.1, refl, subst (Path r) (sym e.2) pair.2)))
+
+        pub split-target : (l : Seq O) (w : O) (r : Seq O) →
+            Compatible (join l (w ∷ r)) ↔ ((b : Bool) × Target l w r b)
+        split-target l w r =
+            let cut = split l (w ∷ r) in
+            (λ run. let pair = cut.0 run in
+                    let e = pair.2 in
+                    (e.0.2, (e.0, e.1, refl, subst (Before l) (sym e.2) pair.1, e.3)),
+             λ h. let e = h.1 in cut.1 (e.0.0, e.3, (e.0, e.1, refl, e.4)))
+
+    abbrev select : O → (Row S W → Bool) → (Row S W → Bool) → Bool
+    select w p q = any rows (λ a. (fits w a.1 && p a) && q a)
+
+    selected : (w : O) (p q : Row S W → Bool) →
+        (select w p q ≡ true) ↔ ((a : Row S W) × Seen w a × (p a ≡ true) × (q a ≡ true))
+    selected w p q =
+        let test = λ (a : Row S W). (fits w a.1 && p a) && q a in
+        (λ h. let a = find rows test h in
+              let ab = and-eq-true_iff (fits w a.0.1 && p a.0) (q a.0) in
+              let left = (and-eq-true_iff (fits w a.0.1) (p a.0)).0 (ab.0 a.2).0 in
+              (a.0, (a.1, left.0), left.1, (ab.0 a.2).1),
+         λ a. present rows test a.0 a.1.0 (λ i. (a.1.1 i && a.2 i) && a.3 i))
+
+    abbrev pub hit : Mask S → O → Bool → Mask S → Bool
+    hit m w b n = select w (λ a. beq a.2 b && m a.0) (λ a. n a.3)
+
+    mod _ (eq : S → S → Bool) where
+        abbrev pub post : Mask S → O → Mask S
+        post m w t = select w (λ a. eq a.3 t) (λ a. m a.0)
+
+        abbrev pub pre : O → Mask S → Mask S
+        pre w n s = select w (λ a. eq a.0 s) (λ a. n a.3)
+
+        abbrev pub front : Mask S → Seq O → Mask S
+        front start [] s = start s
+        front start (w ∷ l) s = post (front start l) w s
+
+        abbrev pub back : Seq O → Mask S
+        back [] s = true
+        back (w ∷ r) s = pre w (back r) s
+
+        mod _ (correct : ExactEq eq) where
+            pub forward-exact : (start : Mask S) (l : Seq O) (s : S) →
+                (front start l s ≡ true) ↔ Before start l s
+            forward-exact start [] s = (λ h. h, λ h. h)
+            forward-exact start (w ∷ l) s =
+                let step = selected w (λ a. eq a.3 s) (λ a. front start l a.0) in
+                (λ h. let a = step.0 h in
+                      (a.0, a.1, (correct a.0.3 s).0 a.2, (forward-exact start l a.0.0).0 a.3),
+                 λ a. step.1 (a.0, a.1, (correct a.0.3 s).1 a.2, (forward-exact start l a.0.0).1 a.3))
+
+            pub forward-compatible : (start : Mask S) (l : Seq O) →
+                Compatible start (join l []) ↔ ((s : S) × (front start l s ≡ true))
+            forward-compatible start l =
+                let cut = split start l [] in
+                (λ run. let e = cut.0 run in (e.0, (forward-exact start l e.0).1 e.1),
+                 λ a. cut.1 (a.0, (forward-exact start l a.0).0 a.1, tt))
+
+            pub backward-exact : (r : Seq O) (s : S) → (back r s ≡ true) ↔ Path r s
+            backward-exact [] s = (λ h. tt, λ h. refl)
+            backward-exact (w ∷ r) s =
+                let step = selected w (λ a. eq a.0 s) (λ a. back r a.3) in
+                (λ h. let a = step.0 h in
+                      (a.0, a.1, (correct a.0.0 s).0 a.2, (backward-exact r a.0.3).0 a.3),
+                 λ a. step.1 (a.0, a.1, (correct a.0.0 s).1 a.2, (backward-exact r a.0.3).1 a.3))
+
+            pub hit-exact : (start : Mask S) (l : Seq O) (w : O) (r : Seq O) (b : Bool) →
+                (hit (front start l) w b (back r) ≡ true) ↔ Target start l w r b
+            hit-exact start l w r b =
+                let m = front start l in
+                let step = selected w (λ a. beq a.2 b && m a.0) (λ a. back r a.3) in
+                (λ h. let a = step.0 h in
+                      let bs = (and-eq-true_iff (beq a.0.2 b) (m a.0.0)).0 a.2 in
+                      (a.0, a.1, (bool-eq a.0.2 b).0 bs.0,
+                       (forward-exact start l a.0.0).0 bs.1, (backward-exact r a.0.3).0 a.3),
+                 λ a. step.1 (a.0, a.1,
+                     (λ i. (bool-eq a.0.2 b).1 a.2 i && (forward-exact start l a.0.0).1 a.3 i),
+                     (backward-exact r a.0.3).1 a.4))
+
+        -- Relative endpoints count samples, saving absolute-clock arithmetic.
+        -- At target i add i to each horizon to recover its exclusive end.
+        abbrev pub survival : Seq O → S → ℕ
+        survival [] s = zero
+        survival (w ∷ r) s =
+            best rows (λ a. fits w a.1 && eq a.0 s) (λ a. survival r a.3)
+
+        abbrev pub horizon : Mask S → Seq O → O → Seq O → Bool → ℕ
+        horizon start l w r b = best rows
+            (λ a. fits w a.1 && (beq a.2 b && front start l a.0)) (λ a. survival r a.3)
+
+        survival-bound : (r : Seq O) (s : S) → survival r s ≤ size r
+        survival-bound [] s = zero-le
+        survival-bound (w ∷ r) s =
+            best-bound rows (λ a. fits w a.1 && eq a.0 s) (λ a. survival r a.3)
+                (size r) (λ a. survival-bound r a.3)
+
+        horizon-bound : (start : Mask S) (l : Seq O) (w : O) (r : Seq O) (b : Bool) →
+            horizon start l w r b ≤ suc (size r)
+        horizon-bound start l w r b =
+            best-bound rows (λ a. fits w a.1 && (beq a.2 b && front start l a.0))
+                (λ a. survival r a.3) (size r) (λ a. survival-bound r a.3)
+
+        -- The exact rank recurrence and the bit-mask recurrence agree at
+        -- every retained endpoint, including the empty suffix.
+        pub reverse-mask : (r : Seq O) (k : ℕ) → k ≤ size r → (s : S) →
+            reaches k (survival r s) ≡ back (take k r) s
+        reverse-mask r zero ok s = refl
+        reverse-mask [] (suc k) ok s = absurd (not-suc-le-zero ok)
+        reverse-mask (w ∷ r) (suc k) ok s =
+            threshold rows (λ a. fits w a.1 && eq a.0 s) (λ a. survival r a.3) k ∙
+            ap (λ mask. pre w mask s) (λ i t. reverse-mask r k (le_of_suc-le-suc ok) t i)
+
+        pub event-mask : (start : Mask S) (l : Seq O) (w : O) (r : Seq O) (b : Bool)
+            (k : ℕ) → k ≤ size r →
+            reaches (suc k) (horizon start l w r b) ≡ hit (front start l) w b (back (take k r))
+        event-mask start l w r b k ok =
+            threshold rows (λ a. fits w a.1 && (beq a.2 b && front start l a.0))
+                (λ a. survival r a.3) k ∙
+            ap (hit (front start l) w b) (λ i t. reverse-mask r k ok t i)
+
+        -- Thresholds shrink with prefix length. Equal destination masks
+        -- preserve both hit bits before combining predecessor sources.
+        pub nested : (r : Seq O) (k j : ℕ) → k ≤ j → j ≤ size r → (s : S) →
+            back (take j r) s ≡ true → back (take k r) s ≡ true
+        nested r k j smaller bound s h =
+            let n = survival r s in
+            let large = (reaches-iff j n).0 (reverse-mask r j bound s ∙ h) in
+            sym (reverse-mask r k (le_trans smaller bound) s) ∙
+                (reaches-iff k n).1 (le_trans smaller large)
+
+        -- If destination masks agree at both ends of an interval,
+        -- keeping only its greatest endpoint preserves every answer.
+        pub plateau : (r : Seq O) (lo k hi : ℕ) → lo ≤ k → k ≤ hi → hi ≤ size r →
+            ((s : S) → back (take lo r) s ≡ back (take hi r) s) → (w : O) (m : Mask S) →
+            ((s : S) → pre w (back (take k r)) s ≡ pre w (back (take hi r)) s) ×
+            ((b : Bool) → hit m w b (back (take k r)) ≡ hit m w b (back (take hi r)))
+        plateau r lo k hi x y bound ends w m =
+            let same = λ (s : S). equal-bits (back (take k r) s) (back (take hi r) s)
+                (λ h. sym (ends s) ∙ nested r lo k x (le_trans y bound) s h)
+                (nested r k hi y bound s) in
+            (λ s i. pre w (λ t. same t i) s, λ b i. hit m w b (λ t. same t i))
+
+        mod _ (correct : ExactEq eq) where
+            pub reverse-survival : (r : Seq O) (s : S) (k : ℕ) →
+                (k ≤ survival r s) ↔ ((k ≤ size r) × Path (take k r) s)
+            reverse-survival r s k =
+                let n = survival r s in
+                let step = backward-exact correct (take k r) s in
+                (λ h. let ok = le_trans h (survival-bound r s) in
+                      (ok, step.0 (sym (reverse-mask r k ok s) ∙ (reaches-iff k n).1 h)),
+                 λ a. (reaches-iff k n).0 (reverse-mask r k a.0 s ∙ step.1 a.1))
+
+            -- The target clock has been consumed even when k = 0.
+            pub event-survival : (start : Mask S) (l : Seq O) (w : O) (r : Seq O)
+                (b : Bool) (k : ℕ) → (k < horizon start l w r b) ↔
+                ((k ≤ size r) × Target start l w (take k r) b)
+            event-survival start l w r b k =
+                let n = horizon start l w r b in
+                let step = hit-exact correct start l w (take k r) b in
+                let valid = λ (h : suc k ≤ n). le_of_suc-le-suc
+                    (le_trans h (horizon-bound start l w r b)) in
+                (λ h. (valid h, step.0 (sym (event-mask start l w r b k (valid h)) ∙
+                                      (reaches-iff (suc k) n).1 h)),
+                 λ a. (reaches-iff (suc k) n).0 (event-mask start l w r b k a.0 ∙ step.1 a.1))
+
+-- The specification below mentions only feasible event histories at
+-- each delay. An earlier history need not extend to the complete trace.
+pub data Verdict : Type 0 where
+    contradiction ambiguous : Verdict
+    certain : Bool → ℕ → Verdict
+
+abbrev classify : Bool → Bool → ℕ → ℕ → Verdict
+classify false false z o = contradiction
+classify true true z o = ambiguous
+classify true false z o = certain false o
+classify false true z o = certain true z
+
+abbrev pub outcome : ℕ → (Bool → ℕ) → Verdict
+outcome n h = classify (reaches (suc n) (h false)) (reaches (suc n) (h true)) (h false) (h true)
+
+miss : (n m : ℕ) → reaches (suc n) m ≡ false → m ≤ n
+miss n m off = le_of_suc-le-suc (lt_of_not-le {n = suc n} {m = m}
+    (λ live. true≢false (sym ((reaches-iff (suc n) m).1 live) ∙ off)))
+
+mod _ (P : Bool → ℕ → Type 0) where
+    abbrev pub Both : ℕ → Type 0
+    Both k = P false k × P true k
+
+    abbrev pub Only : Bool → ℕ → Type 0
+    Only b k = P b k × (P (not b) k → ⊥)
+
+    pair : (k : ℕ) (b : Bool) → P b k → P (not b) k → Both k
+    pair k false x y = (x, y)
+    pair k true x y = (y, x)
+
+    clash : (k : ℕ) (b : Bool) → Only b k → Both k → ⊥
+    clash k false one two = one.1 two.1
+    clash k true one two = one.1 two.0
+
+    agree : (k : ℕ) (a b : Bool) → Only a k → Only b k → a ≡ b
+    agree k false false x y = refl
+    agree k true true x y = refl
+    agree k false true x y = absurd (x.1 y.0)
+    agree k true false x y = absurd (x.1 y.0)
+
+    mod _ (n : ℕ) where
+        abbrev pub Valid : Verdict → Type 0
+        Valid contradiction = (b : Bool) → P b n → ⊥
+        Valid ambiguous = (k : ℕ) → k ≤ n → Both k
+        Valid (certain b d) = (d ≤ n) × ((k : ℕ) → k < d → Both k) ×
+            ((k : ℕ) → d ≤ k → k ≤ n → Only b k)
+
+        earliest : (a b : Bool) (d e : ℕ) → Valid (certain a d) → Valid (certain b e) → d ≤ e
+        earliest a b d e x y = le_of_suc-le-suc (lt_of_not-le {n = suc e} {m = d}
+            (λ before. clash e b (y.2 e (le_refl e) y.0) (x.1 e before)))
+
+        pub unique : (v u : Verdict) → Valid v → Valid u → v ≡ u
+        unique contradiction contradiction x y = refl
+        unique contradiction ambiguous x y = absurd (x false (y n (le_refl n)).0)
+        unique contradiction (certain b e) x y = absurd (x b (y.2 n y.0 (le_refl n)).0)
+        unique ambiguous contradiction x y = absurd (y false (x n (le_refl n)).0)
+        unique ambiguous ambiguous x y = refl
+        unique ambiguous (certain b e) x y = absurd (clash e b (y.2 e (le_refl e) y.0) (x e y.0))
+        unique (certain a d) contradiction x y = absurd (y a (x.2 n x.0 (le_refl n)).0)
+        unique (certain a d) ambiguous x y = absurd (clash d a (x.2 d (le_refl d) x.0) (y d x.0))
+        unique (certain a d) (certain b e) x y =
+            let value = agree n a b (x.2 n x.0 (le_refl n)) (y.2 n y.0 (le_refl n)) in
+            let delay = le_antisymm (earliest a b d e x y) (earliest b a e d y x) in
+            λ i. certain (value i) (delay i)
+
+        mod _ (h : Bool → ℕ)
+              (support : (b : Bool) (k : ℕ) → (k < h b) ↔ ((k ≤ n) × P b k)) where
+            survives : (b : Bool) → n < h b → (k : ℕ) → k ≤ n → P b k
+            survives b live k ok = ((support b k).0 (le_trans (suc-le-suc ok) live)).1
+
+            eliminated : (b : Bool) (k : ℕ) → h b ≤ k → k ≤ n → P b k → ⊥
+            eliminated b k gone ok run = not-le_of_lt ((support b k).1 (ok, run)) gone
+
+            -- The losing horizon is exactly the first decisive delay.
+            fixed : (b : Bool) → n < h b → h (not b) ≤ n → Valid (certain b (h (not b)))
+            fixed b live gone =
+                (gone, λ k early. let other = (support (not b) k).0 early in
+                                  pair k b (survives b live k other.0) other.1,
+                 λ k late ok. (survives b live k ok, eliminated (not b) k late ok))
+
+            empty : h false ≤ n → h true ≤ n → Valid contradiction
+            empty z o false = eliminated false n z (le_refl n)
+            empty z o true = eliminated true n o (le_refl n)
+
+            cases : (z o : Bool) → reaches (suc n) (h false) ≡ z →
+                reaches (suc n) (h true) ≡ o → Valid (classify z o (h false) (h true))
+            cases false false x y = empty (miss n (h false) x) (miss n (h true) y)
+            cases true false x y = fixed false ((reaches-iff (suc n) (h false)).0 x) (miss n (h true) y)
+            cases false true x y = fixed true ((reaches-iff (suc n) (h true)).0 y) (miss n (h false) x)
+            cases true true x y =
+                let clear = (reaches-iff (suc n) (h false)).0 x in
+                let bad = (reaches-iff (suc n) (h true)).0 y in
+                λ k ok. (survives false clear k ok, survives true bad k ok)
+
+            correct-report : Valid (outcome n h)
+            correct-report = cases (reaches (suc n) (h false)) (reaches (suc n) (h true)) refl refl
+
+            report-iff : (v : Verdict) → (outcome n h ≡ v) ↔ Valid v
+            report-iff v = (λ e. subst Valid e correct-report,
+                            λ x. unique (outcome n h) v correct-report x)
+
+-- This is the capture-level interface. A position is a reversed past,
+-- one current sample, and the chronological future. Delay zero means now.
+mod _ {S W O : Type 0} (rows : Seq (Row S W)) (fits : O → W → Bool)
+      (start : Mask S) (l : Seq O) (w : O) (r : Seq O) where
+    abbrev pub possible : Bool → ℕ → Type 0
+    possible b k = Target rows fits start l w (take k r) b
+
+    abbrev pub analyze : (S → S → Bool) → Verdict
+    analyze eq = outcome (size r) (horizon rows fits eq start l w r)
+
+    pub exact-verdict : (eq : S → S → Bool) → ExactEq eq → (v : Verdict) →
+        (analyze eq ≡ v) ↔ Valid possible (size r) v
+    exact-verdict eq correct =
+        report-iff possible (size r) (horizon rows fits eq start l w r)
+            (event-survival rows fits eq correct start l w r)
+
+    full-target : (b : Bool) → possible b (size r) ↔ Target rows fits start l w r b
+    full-target b =
+        let pred = λ (t : Seq O). Target rows fits start l w t b in
+        (subst pred (full r), subst pred (sym (full r)))
+
+    pub conflict-iff : (eq : S → S → Bool) → ExactEq eq →
+        (analyze eq ≡ contradiction) ↔ (Compatible rows fits start (join l (w ∷ r)) → ⊥)
+    conflict-iff eq correct =
+        let split = split-target rows fits start l w r in
+        let none = exact-verdict eq correct contradiction in
+        (λ conflict run. let x = split.0 run in none.0 conflict x.0 ((full-target x.0).1 x.1),
+         λ impossible. none.1 (λ b p. impossible (split.1 (b, (full-target b).0 p))))
+
+    -- The competing event's exclusive length is also the delay measured
+    -- from the target. This includes an immediate decision at delay zero.
+    pub delay-iff : (eq : S → S → Bool) → ExactEq eq → (b : Bool) (d : ℕ) →
+        (analyze eq ≡ certain b d) ↔
+        (Target rows fits start l w r b × (horizon rows fits eq start l w r (not b) ≡ d) × (d ≤ size r))
+    delay-iff eq correct b d =
+        let n = size r in
+        let h = horizon rows fits eq start l w r in
+        let k = h (not b) in
+        let support = event-survival rows fits eq correct start l w r in
+        let verdict = exact-verdict eq correct (certain b d) in
+        let win = λ (a : possible b n). (support b n).1 (le_refl n, a) in
+        let ready = fixed possible n h support b in
+        (λ q. let v = verdict.0 q in
+              let end = v.2 n v.0 (le_refl n) in
+              let limit = le_of_suc-le-suc (lt_of_not-le {n = suc n} {m = k}
+                  (λ alive. end.1 ((support (not b) n).0 alive).1)) in
+              let y = ready (win end.0) limit in
+              ((full-target b).0 end.0,
+               le_antisymm (earliest possible n b b k d y v) (earliest possible n b b d k v y), v.0),
+         λ a. let limit = subst (λ t. t ≤ n) (sym a.1) a.2 in
+              let y = ready (win ((full-target b).1 a.0)) limit in
+              verdict.1 (subst (λ t. Valid possible n (certain b t)) a.1 y))
+
+    pub ambiguous-iff : (eq : S → S → Bool) → ExactEq eq →
+        (analyze eq ≡ ambiguous) ↔
+        (Target rows fits start l w r false × Target rows fits start l w r true)
+    ambiguous-iff eq correct =
+        let n = size r in
+        let h = horizon rows fits eq start l w r in
+        let support = event-survival rows fits eq correct start l w r in
+        let verdict = exact-verdict eq correct ambiguous in
+        let all = λ (b : Bool) (run : Target rows fits start l w r b).
+            survives possible n h support b ((support b n).1 (le_refl n, (full-target b).1 run)) in
+        (λ q. let two = verdict.0 q n (le_refl n) in
+              ((full-target false).0 two.0, (full-target true).0 two.1),
+         λ a. verdict.1 (λ k ok. (all false a.0 k ok, all true a.1 k ok)))
+
+-- A complete forward sweep followed by one reverse sweep. The return
+-- value contains remaining length, survival vector and chronological reports.
+abbrev pub Summary : Type 0 → Type 0
+Summary S = ℕ × (S → ℕ) × Seq Verdict
+
+mod _ {S W O : Type 0} (rows : Seq (Row S W)) (fits : O → W → Bool) where
+    mod _ (eq : S → S → Bool) where
+        abbrev step : Mask S → O → Summary S → Summary S
+        step m w tail =
+            let rank = λ (a : Row S W). tail.1 a.3 in
+            let state = λ (s : S). best rows (λ a. fits w a.1 && eq a.0 s) rank in
+            let event = λ (b : Bool). best rows (λ a. fits w a.1 && (beq a.2 b && m a.0)) rank in
+            (suc tail.0, state, outcome tail.0 event ∷ tail.2)
+
+        abbrev pub sweep : Mask S → Seq O → Summary S
+        sweep m [] = (zero, (λ s. zero), [])
+        sweep m (w ∷ r) = step m w (sweep (post rows fits eq m w) r)
+
+        mod _ (start : Mask S) where
+            abbrev labels : Seq O → Seq O → Seq Verdict
+            labels l [] = []
+            labels l (w ∷ r) = analyze rows fits start l w r eq ∷ labels (w ∷ l) r
+
+            pub sweep-eq : (l r : Seq O) →
+                sweep (front rows fits eq start l) r ≡ (size r, survival rows fits eq r, labels l r)
+            sweep-eq l [] = refl
+            sweep-eq l (w ∷ r) = ap (step (front rows fits eq start l) w) (sweep-eq (w ∷ l) r)
+
+    mod _ (start : Mask S) where
+        abbrev pub Every : Seq O → Seq O → Seq Verdict → Type 0
+        Every l [] [] = Unit {0}
+        Every l [] (v ∷ vs) = ⊥
+        Every l (w ∷ r) [] = ⊥
+        Every l (w ∷ r) (v ∷ vs) =
+            Valid (possible rows fits start l w r) (size r) v × Every (w ∷ l) r vs
+
+        mod _ (eq : S → S → Bool) (correct : ExactEq eq) where
+            checked : (l r : Seq O) → Every l r (labels eq start l r)
+            checked l [] = tt
+            checked l (w ∷ r) =
+                ((exact-verdict rows fits start l w r eq correct (analyze rows fits start l w r eq)).0 refl,
+                 checked (w ∷ l) r)
+
+            recover : (l r : Seq O) (vs : Seq Verdict) →
+                Every l r vs → labels eq start l r ≡ vs
+            recover l [] [] h = refl
+            recover l [] (v ∷ vs) h = absurd h
+            recover l (w ∷ r) [] h = absurd h
+            recover l (w ∷ r) (v ∷ vs) h =
+                λ i. (exact-verdict rows fits start l w r eq correct v).1 h.0 i ∷ recover (w ∷ l) r vs h.1 i
+
+            pub all-clocks : (xs : Seq O) (vs : Seq Verdict) →
+                ((sweep eq start xs).2 ≡ vs) ↔ Every [] xs vs
+            all-clocks xs vs =
+                let same = ap (λ (x : Summary S). x.2) (sweep-eq eq start [] xs) in
+                (λ h. subst (Every [] xs) (sym same ∙ h) (checked [] xs),
+                 λ h. same ∙ recover [] xs vs h)
+
+branch : (x y : Bool) → (x || y) ≡ true → (x ≡ true) ⊎ (y ≡ true)
+branch true y h = inl refl
+branch false y h = inr h
+
+either : (k : ℕ) (h : Bool → ℕ) → (k < max (h false) (h true)) ↔ ((b : Bool) × (k < h b))
+either k h =
+    let left = reaches (suc k) (h false) in
+    let right = reaches (suc k) (h true) in
+    let score = max (h false) (h true) in
+    (λ ok. pick (branch left right (sym (at-max (suc k) (h false) (h true)) ∙
+                                (reaches-iff (suc k) score).1 ok)),
+     λ z. extend z.0 z.1)
+  where
+    pick : (reaches (suc k) (h false) ≡ true) ⊎ (reaches (suc k) (h true) ≡ true) →
+        (b : Bool) × (k < h b)
+    pick (inl a) = (false, (reaches-iff (suc k) (h false)).0 a)
+    pick (inr a) = (true, (reaches-iff (suc k) (h true)).0 a)
+    extend : (b : Bool) → k < h b → k < max (h false) (h true)
+    extend false a = le_trans a (le-max_left (h false) (h true))
+    extend true a = le_trans a (le-max_right (h false) (h true))
+
+-- For a nonempty capture this maximum counts compatible samples.
+-- If it is short, it indexes the first incompatible clock from zero.
+mod _ {S W O : Type 0} (rows : Seq (Row S W)) (fits : O → W → Bool) (eq : S → S → Bool)
+      (start : Mask S) (w : O) (r : Seq O) where
+    abbrev pub extent : ℕ
+    extent = let h = horizon rows fits eq start [] w r in max (h false) (h true)
+
+    pub prefix-exact : ExactEq eq → (k : ℕ) →
+        (k < extent) ↔ ((k ≤ size r) × Compatible rows fits start (w ∷ take k r))
+    prefix-exact correct k =
+        let both = either k (horizon rows fits eq start [] w r) in
+        let exists = split-target rows fits start [] w (take k r) in
+        let event = event-survival rows fits eq correct start [] w r in
+        (λ h. let a = both.0 h in
+              let found = (event a.0 k).0 a.1 in (found.0, exists.1 (a.0, found.1)),
+         λ h. let a = exists.0 h.1 in both.1 (a.0, (event a.0 k).1 (h.0, a.1)))
+
+    pub first-conflict : ExactEq eq → extent ≤ size r →
+        ((k : ℕ) → k < extent → Compatible rows fits start (w ∷ take k r)) ×
+        (Compatible rows fits start (w ∷ take extent r) → ⊥)
+    first-conflict correct short =
+        (λ k early. ((prefix-exact correct k).0 early).1,
+         λ run. not-le_of_lt ((prefix-exact correct extent).1 (short, run)) (le_refl extent))
+
+    pub complete-iff : ExactEq eq → (extent ≡ suc (size r)) ↔ Compatible rows fits start (w ∷ r)
+    complete-iff correct =
+        let n = size r in
+        let end = prefix-exact correct n in
+        let valid = λ (t : Seq O). Compatible rows fits start (w ∷ t) in
+        let bound = horizon-bound rows fits eq start [] w r in
+        (λ h. subst valid (full r) (end.0 (subst (λ m. suc n ≤ m) (sym h) (le_refl (suc n)))).1,
+         λ run. le_antisymm (max-le (bound false) (bound true))
+                            (end.1 (le_refl n, subst valid (sym (full r)) run)))
+
+-- A two-state instance. At state 0, observing a low bit permits either
+-- event, which becomes the next state. State 1 emits a high bit forever.
+pub data Reading : Type 0 where
+    low high missing : Reading
+
+abbrev pub matches : Reading → Bool → Bool
+matches low x = not x
+matches high x = x
+matches missing x = true
+
+abbrev pub demo : Seq (Row Bool Bool)
+demo = (false, false, false, false) ∷ (false, false, true, true) ∷ (true, true, false, true) ∷ []
+
+abbrev pub history : Seq Reading → Seq Verdict → Type 0
+history = Every demo matches not []
+
+tested : (xs : Seq Reading) (vs : Seq Verdict) →
+    ((sweep demo matches beq not xs).2 ≡ vs) → history xs vs
+tested xs vs = (all-clocks demo matches not beq bool-eq xs vs).0
+
+-- A hidden intermediate bit postpones one decision for two clocks.
+pub delayed-clear : history (low ∷ missing ∷ low ∷ [])
+    (certain false (suc (suc zero)) ∷ certain false (suc zero) ∷ ambiguous ∷ [])
+delayed-clear = tested (low ∷ missing ∷ low ∷ [])
+    (certain false (suc (suc zero)) ∷ certain false (suc zero) ∷ ambiguous ∷ []) refl
+
+pub delayed-event : history (low ∷ high ∷ [])
+    (certain true (suc zero) ∷ certain false zero ∷ [])
+delayed-event = tested (low ∷ high ∷ []) (certain true (suc zero) ∷ certain false zero ∷ []) refl
+
+pub late-conflict : (extent demo matches beq not low (high ∷ low ∷ []) ≡ suc (suc zero)) ×
+    history (low ∷ high ∷ low ∷ []) (contradiction ∷ contradiction ∷ contradiction ∷ [])
+late-conflict = (refl, tested (low ∷ high ∷ low ∷ [])
+    (contradiction ∷ contradiction ∷ contradiction ∷ []) refl)
+
+-- Identical predecessor unions can still hide different event answers.
+abbrev pub sources : Seq Reading → Mask Bool
+sources r = pre demo matches beq low (back demo matches beq r)
+
+abbrev pub event-hit : Seq Reading → Bool
+event-hit r = hit demo matches not low true (back demo matches beq r)
+
+same-sources : (s : Bool) → sources [] s ≡ sources (low ∷ []) s
+same-sources false = refl
+same-sources true = refl
+
+pub merge-trap : ((s : Bool) → sources [] s ≡ sources (low ∷ []) s) ×
+    (event-hit [] ≡ true) × (event-hit (low ∷ []) ≡ false)
+merge-trap = (same-sources, refl, refl)
+
+-- Conditioning on one event and reading one bit. Each clock tests an
+-- actual row, so two constraints at the same clock cannot use different rows.
+abbrev pub Test : Type 0 → Type 0 → Type 0
+Test S W = Row S W → Bool
+
+mod _ {S W : Type 0} (rows : Seq (Row S W)) where
+    abbrev pub Walk : Seq (Test S W) → S → Type 0
+    Walk [] s = Unit {0}
+    Walk (p ∷ r) s = (a : Row S W) × Listed a rows × (p a ≡ true) × (a.0 ≡ s) × Walk r a.3
+
+    abbrev pub Runs : Mask S → Seq (Test S W) → Type 0
+    Runs m r = (s : S) × (m s ≡ true) × Walk r s
+
+    abbrev check-row : Test S W → Test S W → Test S W → Bool
+    check-row p q u = any rows (λ a. (p a && q a) && u a)
+
+    row-iff : (p q u : Test S W) → (check-row p q u ≡ true) ↔
+        ((a : Row S W) × Listed a rows × (p a ≡ true) × (q a ≡ true) × (u a ≡ true))
+    row-iff p q u =
+        let test = λ (a : Row S W). (p a && q a) && u a in
+        (λ h. let a = find rows test h in
+              let ends = (and-eq-true_iff (p a.0 && q a.0) (u a.0)).0 a.2 in
+              let left = (and-eq-true_iff (p a.0) (q a.0)).0 ends.0 in
+              (a.0, a.1, left.0, left.1, ends.1),
+         λ a. present rows test a.0 a.1 (λ i. (a.2 i && a.3 i) && a.4 i))
+
+    abbrev pub crossing : Mask S → Test S W → Mask S → Bool
+    crossing m p n = check-row p (λ a. m a.0) (λ a. n a.3)
+
+    mod _ (eq : S → S → Bool) where
+        abbrev pub past : Mask S → Seq (Test S W) → Mask S
+        past m [] s = m s
+        past m (p ∷ l) s = check-row p (λ a. eq a.3 s) (λ a. past m l a.0)
+
+        abbrev pub future : Seq (Test S W) → Mask S
+        future [] s = true
+        future (p ∷ r) s = check-row p (λ a. eq a.0 s) (λ a. future r a.3)
+
+        mod _ (correct : ExactEq eq) where
+            pub future-exact : (r : Seq (Test S W)) (s : S) → (future r s ≡ true) ↔ Walk r s
+            future-exact [] s = (λ h. tt, λ h. refl)
+            future-exact (p ∷ r) s =
+                let step = row-iff p (λ a. eq a.0 s) (λ a. future r a.3) in
+                (λ h. let a = step.0 h in
+                      (a.0, a.1, a.2, (correct a.0.0 s).0 a.3, (future-exact r a.0.3).0 a.4),
+                 λ a. step.1 (a.0, a.1, a.2, (correct a.0.0 s).1 a.3, (future-exact r a.0.3).1 a.4))
+
+            -- A conditioned past is interchangeable with its forward
+            -- state mask for every suffix, including the empty suffix.
+            pub past-exact : (m : Mask S) (l r : Seq (Test S W)) →
+                Runs m (join l r) ↔ Runs (past m l) r
+            past-exact m [] r = (λ x. x, λ x. x)
+            past-exact m (p ∷ l) r =
+                let rest = past-exact m l (p ∷ r) in
+                let step = λ (s : S). row-iff p (λ a. eq a.3 s) (λ a. past m l a.0) in
+                (λ h. let run = rest.0 h in
+                      let a = run.2 in
+                      let prev = ap (past m l) a.3 ∙ run.1 in
+                      (a.0.3, (step a.0.3).1 (a.0, a.1, a.2, (correct a.0.3 a.0.3).1 refl, prev), a.4),
+                 λ h. let a = (step h.0).0 h.1 in
+                      let last = (correct a.0.3 h.0).0 a.3 in
+                      rest.1 (a.0.0, a.4, (a.0, a.1, a.2, refl, subst (Walk r) (sym last) h.2)))
+
+            pub crossing-exact : (m : Mask S) (l : Seq (Test S W)) (p : Test S W) (r : Seq (Test S W)) →
+                (crossing (past m l) p (future r) ≡ true) ↔ Runs m (join l (p ∷ r))
+            crossing-exact m l p r =
+                let splice = past-exact m l (p ∷ r) in
+                let step = row-iff p (λ a. past m l a.0) (λ a. future r a.3) in
+                (λ h. let a = step.0 h in
+                      splice.1 (a.0.0, a.3, (a.0, a.1, a.2, refl, (future-exact r a.0.3).0 a.4)),
+                 λ h. let run = splice.0 h in
+                      let a = run.2 in
+                      step.1 (a.0, a.1, a.2, ap (past m l) a.3 ∙ run.1, (future-exact r a.0.3).1 a.4))
+
+-- A sample list marks the requested event. Its split below instead
+-- identifies the clock of the candidate reading, anywhere in the list.
+pub data Slot (O : Type 0) : Type 0 where
+    plain target : O → Slot O
+
+abbrev pub unmarked : {O : Type 0} → Seq O → Seq (Slot O)
+unmarked [] = []
+unmarked (o ∷ r) = plain o ∷ unmarked r
+
+abbrev pub with-bit : {S W : Type 0} → (W → Bool) → Bool → Test S W → Test S W
+with-bit pin x p a = p a && beq (pin a.1) x
+
+mod _ {S W O : Type 0} (fits : O → W → Bool) where
+    abbrev pub permit : Bool → Slot O → Test S W
+    permit b (plain o) a = fits o a.1
+    permit b (target o) a = fits o a.1 && beq a.2 b
+
+    abbrev pub tests : Bool → Seq (Slot O) → Seq (Test S W)
+    tests b [] = []
+    tests b (w ∷ r) = permit b w ∷ tests b r
+
+    map-join : (b : Bool) (l r : Seq (Slot O)) →
+        join (tests b l) (tests b r) ≡ tests b (join l r)
+    map-join b [] r = refl
+    map-join b (w ∷ l) r = map-join b l (w ∷ r)
+
+    mod _ (rows : Seq (Row S W)) (m : Mask S) (pin : W → Bool)
+          (l : Seq (Slot O)) (w : Slot O) (r : Seq (Slot O)) where
+        -- A full chronological run supports event b and shows reading x.
+        abbrev pub Joint : Bool → Bool → Type 0
+        Joint b x = Runs rows m (join (tests b l) (with-bit pin x (permit b w) ∷ tests b r))
+
+        abbrev pub readings : (S → S → Bool) → Bool → Bool → Bool
+        readings eq b x = crossing rows (past rows eq m (tests b l)) (with-bit pin x (permit b w))
+            (future rows eq (tests b r))
+
+        pub read-exact : (eq : S → S → Bool) → ExactEq eq → (b x : Bool) →
+            (readings eq b x ≡ true) ↔ Joint b x
+        read-exact eq correct b x =
+            crossing-exact rows eq correct m (tests b l) (with-bit pin x (permit b w)) (tests b r)
+
+        -- Quantifying the candidate bit recovers precisely the history
+        -- constraint before that bit was added. Use the very same row
+        -- for both the queried event and candidate input at a shared slot.
+        pub read-project : (eq : S → S → Bool) → ExactEq eq → (b : Bool) →
+            ((x : Bool) × Joint b x) ↔ Runs rows m (tests b (join l (w ∷ r)))
+        read-project eq correct b =
+            let p = permit b w in
+            let cut = past-exact rows eq correct m (tests b l) in
+            let relabel = map-join b l (w ∷ r) in
+            (λ h. let pre = cut (with-bit pin h.0 p ∷ tests b r) in
+                  let x = pre.0 h.1 in
+                  let a = x.2 in
+                  let pred = (and-eq-true_iff (p a.0) (beq (pin a.0.1) h.0)).0 a.2 in
+                  subst (Runs rows m) relabel ((cut (p ∷ tests b r)).1
+                      (x.0, x.1, (a.0, a.1, pred.0, a.3, a.4))),
+             λ h. let x = (cut (p ∷ tests b r)).0 (subst (Runs rows m) (sym relabel) h) in
+                  let a = x.2 in
+                  let v = pin a.0.1 in
+                  let pred = (and-eq-true_iff (p a.0) (beq v v)).1 (a.2, (bool-eq v v).1 refl) in
+                  (v, (cut (with-bit pin v p ∷ tests b r)).1
+                      (x.0, x.1, (a.0, a.1, pred, a.3, a.4))))
+
+-- Chronological histories marked at a single target.
+abbrev pub marked : {O : Type 0} → Seq O → O → Seq O → Seq (Slot O)
+marked l w r = join (unmarked l) (target w ∷ unmarked r)
+
+mod _ {S W O : Type 0} (rows : Seq (Row S W)) (fits : O → W → Bool)
+      (m : Mask S) (eq : S → S → Bool) where
+    plain-past : (b : Bool) (l : Seq O) →
+        past rows eq m (tests fits b (unmarked l)) ≡ front rows fits eq m l
+    plain-past b [] = refl
+    plain-past b (w ∷ l) =
+        λ i s. check-row rows (λ a. fits w a.1) (λ a. eq a.3 s) (λ a. plain-past b l i a.0)
+
+    plain-future : (b : Bool) (r : Seq O) →
+        future rows eq (tests fits b (unmarked r)) ≡ back rows fits eq r
+    plain-future b [] = refl
+    plain-future b (w ∷ r) =
+        λ i s. check-row rows (λ a. fits w a.1) (λ a. eq a.0 s) (λ a. plain-future b r i a.3)
+
+    mod _ (correct : ExactEq eq) where
+        pub marked-exact : (l : Seq O) (w : O) (r : Seq O) (b : Bool) →
+            Runs rows m (tests fits b (marked l w r)) ↔ Target rows fits m l w r b
+        marked-exact l w r b =
+            let left = tests fits b (unmarked l) in
+            let right = tests fits b (unmarked r) in
+            let splice = crossing-exact rows eq correct m left (permit fits b (target w)) right in
+            let label = map-join fits b (unmarked l) (target w ∷ unmarked r) in
+            let before = λ (s : S). forward-exact rows fits eq correct m l s in
+            let after = λ (s : S). backward-exact rows fits eq correct r s in
+            let change = ap (λ (v : Mask S). crossing rows v (permit fits b (target w))
+                                (future rows eq right)) (plain-past b l) ∙
+                         ap (crossing rows (front rows fits eq m l) (permit fits b (target w)))
+                            (plain-future b r) in
+            let witness = row-iff rows (permit fits b (target w))
+                (λ a. front rows fits eq m l a.0) (λ a. back rows fits eq r a.3) in
+            let criterion = λ (a : Row S W). and-eq-true_iff (fits w a.1) (beq a.2 b) in
+            (λ run. let a = witness.0 (sym change ∙ splice.1 (subst (Runs rows m) (sym label) run)) in
+                    let test = (criterion a.0).0 a.2 in
+                    (a.0, (a.1, test.0), (bool-eq a.0.2 b).0 test.1,
+                     (before a.0.0).0 a.3, (after a.0.3).0 a.4),
+             λ a. let test = (criterion a.0).1 (a.1.1, (bool-eq a.0.2 b).1 a.2) in
+                  let bit = witness.1 (a.0, a.1.0, test, (before a.0.0).1 a.3, (after a.0.3).1 a.4) in
+                  subst (Runs rows m) label (splice.0 (change ∙ bit)))
+
+        -- The target and reading cuts may differ. The equality identifies
+        -- their common sequence, with exactly one target mark.
+        pub read-support : (pin : W → Bool) (l : Seq (Slot O)) (w : Slot O) (r : Seq (Slot O))
+            (L : Seq O) (v : O) (R : Seq O) → join l (w ∷ r) ≡ marked L v R →
+            (b : Bool) →
+            ((x : Bool) × Joint fits rows m pin l w r b x) ↔ Target rows fits m L v R b
+        read-support pin l w r L v R same b =
+            let project = read-project fits rows m pin l w r eq correct b in
+            let change = ap (tests fits b) same in
+            let match = marked-exact L v R b in
+            (λ q. match.0 (subst (Runs rows m) change (project.0 q)),
+             λ q. project.1 (subst (Runs rows m) (sym change) (match.1 q)))
+
+-- A relation over (event, reading). Decoders must work on all histories.
+abbrev pub Separates : (Bool → Bool → Type 0) → Type 0
+Separates J = (x : Bool) → J false x → J true x → ⊥
+
+abbrev pub Decodes : (Bool → Bool → Type 0) → (Bool → Bool) → Type 0
+Decodes J f = (b x : Bool) → J b x → f x ≡ b
+
+abbrev pub Available : (Bool → Bool → Type 0) → Type 0
+Available J = (b : Bool) → (x : Bool) × J b x
+
+abbrev pub Oriented : (Bool → Bool → Type 0) → Bool → Type 0
+Oriented J d = J true d × J false (not d) ×
+    (J true (not d) → ⊥) × (J false d → ⊥)
+
+-- The host tests common values, then identifies the high-event bit.
+abbrev pub shared : (Bool → Bool → Bool) → Bool
+shared p = (p false false && p true false) || (p false true && p true true)
+
+abbrev pub proposed : Bool → (Bool → Bool → Bool) → Bool → Bool
+proposed known p d = not (known || shared p) && p true d
+
+-- The native question checks both positive and both negative entries.
+abbrev pub verified : Bool → (Bool → Bool → Bool) → Bool → Bool
+verified known p d = not known && ((p true d && p false (not d)) &&
+    (not (p true (not d)) && not (p false d)))
+
+or-cases : (a b : Bool) → ((a || b) ≡ true) ↔ ((a ≡ true) ⊎ (b ≡ true))
+or-cases true b = (λ h. inl refl, λ h. refl)
+or-cases false b = (λ h. inr h, go)
+  where
+    go : ((false ≡ true) ⊎ (b ≡ true)) → b ≡ true
+    go (inl h) = absurd (false≢true h)
+    go (inr h) = h
+
+negates : (a : Bool) {P : Type 0} → ((a ≡ true) ↔ P) → (not a ≡ true) ↔ (P → ⊥)
+negates true h = (λ e. absurd (false≢true e), λ f. absurd (f (h.0 refl)))
+negates false h = (λ e p. false≢true (h.1 p), λ f. refl)
+
+unset : (a : Bool) → (not a ≡ true) ↔ (a ≡ false)
+unset false = (λ h. refl, λ h. refl)
+unset true = (λ h. absurd (false≢true h), λ h. absurd (true≢false h))
+
+opposite : (d : Bool) → beq (not d) d ≡ false
+opposite false = refl
+opposite true = refl
+
+by-boolean : (P : Bool → Type 0) (d : Bool) → P d → P (not d) → (x : Bool) → P x
+by-boolean p false a b false = a
+by-boolean p false a b true = b
+by-boolean p true a b false = b
+by-boolean p true a b true = a
+
+other-value : (P : Bool → Type 0) (d : Bool) →
+    ((x : Bool) × P x) → (P d → ⊥) → P (not d)
+other-value p d some gone =
+    by-boolean (λ x. p x → p (not d)) d (λ x. absurd (gone x)) (λ x. x) some.0 some.1
+
+mod _ (J : Bool → Bool → Type 0) where
+    pub rejects-overlap : (f : Bool → Bool) → Decodes J f → Separates J
+    rejects-overlap f ok x c b = false≢true (sym (ok false x c) ∙ ok true x b)
+
+    pub oriented-decoder : (d : Bool) → Oriented J d → Decodes J (λ x. beq x d)
+    oriented-decoder d h true =
+        by-boolean (λ x. J true x → beq x d ≡ true) d
+            (λ a. (bool-eq d d).1 refl) (λ a. absurd (h.2 a))
+    oriented-decoder d h false =
+        by-boolean (λ x. J false x → beq x d ≡ false) d
+            (λ a. absurd (h.3 a)) (λ a. opposite d)
+
+    -- With two possible events, a separating reading has both bit values,
+    -- and the value d seen on a failure uniquely determines the decoder.
+    mod _ (live : Available J) where
+        complete-orientation : (d : Bool) → Separates J → J true d → Oriented J d
+        complete-orientation d sep fail =
+            let no = λ (c : J false d). sep d c fail in
+            let clear = other-value (J false) d (live false) no in
+            (fail, clear, sep (not d) clear, no)
+
+        pub decoder-orientation : (d : Bool) → Decodes J (λ x. beq x d) → Oriented J d
+        decoder-orientation d dec =
+            let no = λ (a : J true (not d)). false≢true (sym (opposite d) ∙ dec true (not d) a) in
+            let witness = live true in
+            let fail = by-boolean (λ x. J true x → J true d) d
+                (λ a. a) (λ a. absurd (no a)) witness.0 witness.1 in
+            complete-orientation d (rejects-overlap (λ x. beq x d) dec) fail
+
+        pub decoder-exists : ((f : Bool → Bool) × Decodes J f) ↔ Separates J
+        decoder-exists =
+            (λ d. rejects-overlap d.0 d.1,
+             λ sep. let fail = live true in
+                    ((λ x. beq x fail.0), oriented-decoder fail.0
+                        (complete-orientation fail.0 sep fail.1)))
+
+conjoins : (a b : Bool) {P Q : Type 0} →
+    ((a ≡ true) ↔ P) → ((b ≡ true) ↔ Q) → ((a && b) ≡ true) ↔ (P × Q)
+conjoins a b x y =
+    let both = and-eq-true_iff a b in
+    (λ v. let q = both.0 v in (x.0 q.0, y.0 q.1),
+     λ q. both.1 (x.1 q.0, y.1 q.1))
+
+-- A same-value collision refutes every decoder, including constant ones.
+mod _ (J : Bool → Bool → Type 0) (p : Bool → Bool → Bool)
+      (sound : (b x : Bool) → (p b x ≡ true) ↔ J b x) where
+    pub shared-iff : (shared p ≡ true) ↔ ((x : Bool) × J false x × J true x)
+    shared-iff = (λ h. forward (cases.0 h), λ c. cases.1 (reverse c.0 c.1 c.2))
+      where
+        both : (x : Bool) → ((p false x && p true x) ≡ true) ↔ (J false x × J true x)
+        both x = conjoins (p false x) (p true x) (sound false x) (sound true x)
+        Left : Bool → Type 0
+        Left x = (p false x && p true x) ≡ true
+        cases : (shared p ≡ true) ↔ (Left false ⊎ Left true)
+        cases = or-cases (p false false && p true false) (p false true && p true true)
+        forward : Left false ⊎ Left true → (x : Bool) × J false x × J true x
+        forward (inl h) = let q = (both false).0 h in (false, q.0, q.1)
+        forward (inr h) = let q = (both true).0 h in (true, q.0, q.1)
+        reverse : (x : Bool) → J false x → J true x → Left false ⊎ Left true
+        reverse false c b = inl ((both false).1 (c, b))
+        reverse true c b = inr ((both true).1 (c, b))
+
+    ready-iff : (known : Bool) →
+        (not (known || shared p) ≡ true) ↔ ((known ≡ false) × Separates J)
+    ready-iff true =
+        (λ h. absurd (false≢true h), λ q. absurd (true≢false q.0))
+    ready-iff false =
+        let none = negates (shared p) shared-iff in
+        (λ h. (refl, λ x c b. none.0 h (x, c, b)),
+         λ v. none.1 (λ pair. v.1 pair.0 pair.1 pair.2))
+
+    pub gate-iff : (known d : Bool) →
+        (verified known p d ≡ true) ↔ ((known ≡ false) × Oriented J d)
+    gate-iff known d =
+        let w = not d in
+        let pos = conjoins (p true d) (p false w) (sound true d) (sound false w) in
+        let neg = conjoins (not (p true w)) (not (p false d))
+            (negates (p true w) (sound true w)) (negates (p false d) (sound false d)) in
+        let test = conjoins (p true d && p false w) (not (p true w) && not (p false d))
+            pos neg in
+        let all = conjoins (not known)
+            ((p true d && p false w) && (not (p true w) && not (p false d)))
+            (unset known) test in
+        (λ h. let q = all.0 h in (q.0, (q.1.0.0, q.1.0.1, q.1.1.0, q.1.1.1)),
+         λ q. all.1 (q.0, ((q.1.0, q.1.1), (q.1.2, q.1.3))))
+
+    mod _ (live : Available J) where
+        pub orientation-iff : (known d : Bool) → (verified known p d ≡ true) ↔
+            ((known ≡ false) × Decodes J (λ x. beq x d))
+        orientation-iff known d =
+            let rule = gate-iff known d in
+            (λ h. let q = rule.0 h in (q.0, oriented-decoder J d q.1),
+             λ q. rule.1 (q.0, decoder-orientation J live d q.1))
+
+        pub proposal-agrees : (known d : Bool) → proposed known p d ≡ verified known p d
+        proposal-agrees known d =
+            let rule = gate-iff known d in
+            let host = conjoins (not (known || shared p)) (p true d) (ready-iff known)
+                (sound true d) in
+            equal-bits (proposed known p d) (verified known p d)
+                (λ h. let q = host.0 h in (rule.1 (q.0.0, complete-orientation J live d q.0.1 q.1)))
+                (λ h. let q = rule.0 h in
+                      let sep = rejects-overlap J (λ x. beq x d) (oriented-decoder J d q.1) in
+                      host.1 ((q.0, sep), q.1.0))
+
+        pub flags-complete : (known : Bool) →
+            ((d : Bool) × (verified known p d ≡ true)) ↔
+            ((known ≡ false) × (f : Bool → Bool) × Decodes J f)
+        flags-complete known =
+            (λ h. let q = (orientation-iff known h.0).0 h.1 in
+                  (q.0, (λ x. beq x h.0), q.1),
+             λ h. let sep = rejects-overlap J h.1 h.2 in
+                  let fail = live true in
+                  (fail.0, (gate-iff known fail.0).1
+                      (h.0, complete-orientation J live fail.0 sep fail.1)))
+
+        -- If neither orientation works, a collision is constructible,
+        -- even though J itself need not have decidable membership.
+        pub obstruction : ((x : Bool) × J false x × J true x) ↔
+            ((f : Bool → Bool) → Decodes J f → ⊥)
+        obstruction =
+            (λ pair f dec. rejects-overlap J f dec pair.0 pair.1 pair.2,
+             λ bad. shared-iff.0 (force (shared p) (λ no.
+                 let sep = λ (x : Bool) (a : J false x) (b : J true x).
+                     no (shared-iff.1 (x, a, b)) in
+                 let dec = (decoder-exists J live).1 sep in
+                 bad dec.0 dec.1)))
+          where
+            force : (b : Bool) → ((b ≡ true → ⊥) → ⊥) → b ≡ true
+            force true double = refl
+            force false double = absurd (double false≢true)
+
+
+        pub neither-iff :
+            ((verified false p false ≡ false) × (verified false p true ≡ false)) ↔
+            ((x : Bool) × J false x × J true x)
+        neither-iff =
+            (λ off. obstruction.1 (λ f dec.
+                let flag = (flags-complete false).1 (refl, f, dec) in
+                let no = by-boolean (λ d. verified false p d ≡ false)
+                    false off.0 off.1 flag.0 in
+                true≢false (sym flag.1 ∙ no)),
+             λ pair. (excluded pair false, excluded pair true))
+          where
+            excluded : ((x : Bool) × J false x × J true x) → (d : Bool) →
+                verified false p d ≡ false
+            excluded witness d =
+                let no = λ (h : verified false p d ≡ true).
+                    obstruction.0 witness (λ x. beq x d) ((orientation-iff false d).0 h).1 in
+                off (verified false p d) no
+              where
+                off : (b : Bool) → (b ≡ true → ⊥) → b ≡ false
+                off false absent = refl
+                off true absent = absurd (absent refl)
+
+-- The end of an unresolved capture is used as-is. For a resolved
+-- capture, stop just before the first deciding clock. The two cases
+-- therefore share the same precondition for recommending readings.
+mod _ {S W O : Type 0} (rows : Seq (Row S W)) (fits : O → W → Bool)
+      (m : Mask S) (eq : S → S → Bool) (correct : ExactEq eq)
+      (L : Seq O) (v : O) (R : Seq O) where
+    pub last-ambiguous : (b : Bool) (k : ℕ) →
+        analyze rows fits m L v R eq ≡ certain b (suc k) →
+        analyze rows fits m L v (take k R) eq ≡ ambiguous
+    last-ambiguous b k decided =
+        let fact = (exact-verdict rows fits m L v R eq correct (certain b (suc k))).0 decided in
+        (ambiguous-iff rows fits m L v (take k R) eq correct).1 (fact.1 k (le_refl (suc k)))
+
+    mod _ (pin : W → Bool) (l : Seq (Slot O)) (w : Slot O) (r : Seq (Slot O))
+          (same : join l (w ∷ r) ≡ marked L v R)
+          (pending : analyze rows fits m L v R eq ≡ ambiguous) where
+        pub both-readings : Available (Joint fits rows m pin l w r)
+        both-readings false =
+            let both = (ambiguous-iff rows fits m L v R eq correct).0 pending in
+            (read-support rows fits m eq correct pin l w r L v R same false).1 both.0
+        both-readings true =
+            let both = (ambiguous-iff rows fits m L v R eq correct).0 pending in
+            (read-support rows fits m eq correct pin l w r L v R same true).1 both.1
+
+        -- No ordering requirement on the two cuts. The Boolean input
+        -- known controls eligibility. The mask used by fits is external.
+        pub reads-complete : (known : Bool) →
+            ((d : Bool) → proposed known (readings fits rows m pin l w r eq) d ≡
+                          verified known (readings fits rows m pin l w r eq) d) ×
+            ((d : Bool) → (verified known (readings fits rows m pin l w r eq) d ≡ true) ↔
+                         ((known ≡ false) × Decodes (Joint fits rows m pin l w r) (λ x. beq x d))) ×
+            (((d : Bool) × (verified known (readings fits rows m pin l w r eq) d ≡ true)) ↔
+             ((known ≡ false) × (f : Bool → Bool) × Decodes (Joint fits rows m pin l w r) f))
+        reads-complete known =
+            let J = Joint fits rows m pin l w r in
+            let p = readings fits rows m pin l w r eq in
+            let reflect = read-exact fits rows m pin l w r eq correct in
+            (proposal-agrees J p reflect both-readings known,
+             orientation-iff J p reflect both-readings known,
+             flags-complete J p reflect both-readings known)
+
+-- Three legal rows. The first two histories differ on the selected
+-- bit, yet the third history invalidates every one-bit decoder.
+abbrev alias-rows : Seq (Row Bool Bool)
+alias-rows = (false, false, false, false) ∷ (false, true, true, false) ∷
+             (false, false, true, false) ∷ []
+
+abbrev alias-run : Bool → Bool → Type 0
+alias-run = Joint matches alias-rows not (λ x. x) [] (target missing) []
+
+pub pair-trap : alias-run false false × alias-run true true × alias-run true false ×
+    ((f : Bool → Bool) → Decodes alias-run f → ⊥)
+pair-trap =
+    let fact = read-exact matches alias-rows not (λ x. x) [] (target missing) [] beq bool-eq in
+    let clear = (fact false false).0 refl in
+    let fail = (fact true false).0 refl in
+    (clear, (fact true true).0 refl, fail,
+     λ f valid. rejects-overlap alias-run f valid false clear fail)
+
+-- At clock zero either event is possible. A missing sample one clock
+-- later would reveal it, directly or through an inverted pin.
+pub later-reading :
+    Decodes (Joint matches demo not (λ x. x) (target low ∷ []) (plain missing) []) (λ x. beq x true) ×
+    Decodes (Joint matches demo not not (target low ∷ []) (plain missing) []) (λ x. beq x false)
+later-reading =
+    let cut = λ (pin : Bool → Bool).
+        reads-complete demo matches not beq bool-eq [] low (missing ∷ [])
+            pin (target low ∷ []) (plain missing) [] refl refl false in
+    ((((cut (λ x. x)).1 true).0 refl).1, (((cut not).1 false).0 refl).1)
+
+-- The previous clock's input can equally well reveal a later event.
+abbrev buffered : Seq (Row Bool Bool)
+buffered = (false, false, false, false) ∷ (false, true, false, true) ∷
+           (true, false, true, false) ∷ []
+
+pub earlier-reading :
+    Decodes (Joint matches buffered not (λ x. x) [] (plain missing) (target low ∷ []))
+        (λ x. beq x true)
+earlier-reading =
+    let rule = reads-complete buffered matches not beq bool-eq (missing ∷ []) low []
+        (λ x. x) [] (plain missing) (target low ∷ []) refl refl false in
+    ((rule.1 true).0 refl).1
