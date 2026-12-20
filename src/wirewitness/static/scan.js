@@ -120,7 +120,7 @@ function useCase(i,restore) {
   picker.querySelectorAll("option")[i].selected=true;
   $("#facts").replaceChildren(
     datum("Samples",item.rows.length),
-    datum("Missing bits",report.unknown),
+    datum("Missing bits",item.rows.length*item.signals.length-report.known),
     datum("Decided later",report.delayed)
   );
   start=0;
@@ -371,10 +371,16 @@ function evidence() {
   const add=(k,v)=>d.append(tag("dt",k),tag("dd",v));
   add("Starting states",r.anchor==="reset"?"Immediately after the measured reset edge":"Any reachable state");
   add("Clock",r.settings.clock);
-  add("Reset",r.settings.reset || "No reset recording selected");
+  const warning=$("#resetAssumption"),assumed=r.reset_assumption;
+  warning.hidden=!!r.settings.reset;
+  const level=assumed?" ("+assumed.signal+"="+assumed.inactive+")":"";
+  warning.textContent=r.settings.reset?"":"Reset assumed inactive"+level+" throughout the retained capture. Use --reset-net PATH to check it.";
+  add("Reset",r.settings.reset ? r.settings.reset+" · checked at retained edges" : "Assumed inactive"+level);
   add("Skipped edges",r.settings.skip);
+  add("Mapped X or Z bits",r.unknown);
+  add("Unmapped tap samples",(item.signals.length-r.mapped_channels)*item.rows.length);
   add("Event",r.event);
-  add("Assumptions",r.assume.join(" · ") || "None");
+  add("RTL assumptions",r.assume.join(" · ") || "None");
   add("Control table",noun(r.states,"state")+" · "+noun(r.moves,"move"));
   add("Trace range",item.rows[0].time+"–"+item.rows[end()].time+" VCD ticks");
   for(const [name,path] of Object.entries(r.settings.map)) add(name,path);

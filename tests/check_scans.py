@@ -1,9 +1,13 @@
 #!/usr/bin/env python3
 """Exhaustive differential test on partial words, including terminal states."""
 
+import sys
 from collections import Counter
 from itertools import combinations, product
+from pathlib import Path
 from types import SimpleNamespace
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from wirewitness.hindsight import Sweep
 from wirewitness.scan_transfer import Transfers

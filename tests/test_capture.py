@@ -78,6 +78,27 @@ class CaptureTests(unittest.TestCase):
         self.assertTrue(sample(self.p.window, dump(), scalar).facts[0].value)
         self.assertFalse(sample(self.p.window, dump("1"), scalar).facts[0].value)
 
+    def test_vcd_sources_cannot_be_reused_for_distinct_rtl_wires(self):
+        # 'data' and 'copy' have the very same VCD identifier.
+        for duplicate in ("sim.data[2]", "sim.copy[2]"):
+            with self.subTest(duplicate=duplicate), self.assertRaisesRegex(Error, "distinct RTL"):
+                sample(
+                    self.p.window,
+                    dump(),
+                    {**self.settings, "map": {"d": "sim.data", "bad": duplicate}},
+                )
+        valid = {**self.settings, "map": {"d[2]": "sim.data[2]", "d[4]": "sim.copy[4]"}}
+        values = sample(self.p.window, dump(), valid)
+        self.assertEqual([v.value for v in values.facts], [True, False])
+
+    def test_events_are_not_levels_even_through_vcd_aliases(self):
+        raw = dump().replace(b"wire 1 f fail", b"event 1 f fail $end\n$var wire 1 f other")
+        self.assertEqual(sample(self.p.window, raw, self.settings).times, [15])
+        for event in ("sim.fail", "sim.other"):
+            for override in ({"map": {"bad": event}}, {"clock": event}, {"reset": event}):
+                with self.subTest(override=override), self.assertRaisesRegex(Error, "event"):
+                    sample(self.p.window, raw, {**self.settings, **override})
+
     def test_vcd_bit_aliases_are_compared_by_identifier_and_position(self):
         definitions = r"""$var wire 1 k flag $end
         $var wire 1 k \flag[0] $end

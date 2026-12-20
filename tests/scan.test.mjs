@@ -65,6 +65,30 @@ test("scan contains four exact VCDs and matching inline content",()=>{
   }
 });
 
+test("omitted taps and unknown mapped samples both count as missing", {skip}, async()=>{
+  const item=JSON.parse(JSON.stringify(cases[0]));
+  item.report.known=8; item.report.unknown=0; item.report.mapped_channels=1;
+  for(const row of item.rows)row.word=row.word[0]+"???";
+  const {el}=await view([item]);
+  assert.match(el("#facts").textContent,/Missing bits24/);
+  assert.match(el("#details").textContent,/Unmapped tap samples24/);
+  assert.match(el("#details").textContent,/Mapped X or Z bits0/);
+});
+
+test("a missing reset binding exposes the assumption beside the waveform", {skip}, async()=>{
+  const item=structuredClone(cases[0]);
+  item.report.anchor="reachable";
+  item.report.settings.reset=null;
+  item.report.reset_assumption={signal:"rst_n",inactive:1};
+  const {el,choose}=await view([item,cases[0]]);
+  assert.equal(el("#resetAssumption").hidden,false);
+  assert.match(el("#resetAssumption").textContent,/inactive \(rst_n=1\).*--reset-net/);
+  assert.match(el("#details").textContent,/Assumed inactive.*RTL assumptions/);
+  choose(1);
+  assert.equal(el("#resetAssumption").hidden,true);
+  assert.match(el("#details").textContent,/rst · checked at retained edges/);
+});
+
 test("one observed AXI bit decides sample 2 four clocks later",{skip},async()=>{
   const {click,el,choose,through,document}=await view();
   const result=()=>el("#answer").textContent;

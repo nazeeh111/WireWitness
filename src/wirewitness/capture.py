@@ -23,6 +23,7 @@ class Var:
     width: int
     left: int
     right: int
+    nonlevel: str | None = None
 
 
 @dataclass(frozen=True)
@@ -115,7 +116,7 @@ def header(tokens):
             scope.pop()
         elif token == "$var":
             require(len(parts) >= 4 and parts[1].isdigit(), "Malformed VCD variable")
-            _kind, size, key, name, *suffix = parts
+            kind, size, key, name, *suffix = parts
             width = integer(int(size), "VCD width", 1, 32768)
             name = name.removeprefix("\\")
             if suffix:
@@ -133,7 +134,8 @@ def header(tokens):
             full = ".".join([*scope, name])
             require(len(names) < 100000 and len(full) <= 4096, "Oversized VCD dictionary")
             require(keys.setdefault(key, width) == width, "VCD aliases have different widths")
-            ref = Var(key, width, left, right)
+            nonlevel = kind if kind in {"event", "real", "realtime", "shortreal", "string"} else None
+            ref = Var(key, width, left, right, nonlevel)
             require(names.setdefault(full, ref) == ref, f"Ambiguous VCD name {full}")
         elif token not in ("$comment", "$date", "$version", "$timescale"):
             raise Error(f"Unsupported VCD header token {token[:80]!r}")
@@ -238,6 +240,7 @@ def edges(w, data: bytes, settings, *, after_reset=False, window=False):
     )
     selected = []
     seen = set()
+    source_wires = {}
     for signal, path in sorted(settings["map"].items()):
         src = resolve(names, path)
         dest = w.circuit.expand([signal])
@@ -249,6 +252,14 @@ def edges(w, data: bytes, settings, *, after_reset=False, window=False):
                 and key not in (clk, rst),
                 "A signal is repeated or aliases a control",
             )
+            # The VCD identifier, not its path spelling, owns the data.
+            # Aliased declarations may name one source bit more than once.
+            # That cannot justify two electrically distinct DUT readings.
+            old_wire, old_label = source_wires.setdefault((key, pos), (wire, label))
+            require(
+                old_wire == wire,
+                f"One VCD bit maps to distinct RTL wires {old_label} and {label}. Check --probe.",
+            )
             seen.add(label)
             selected.append((label, wire, key, pos))
     if window:
@@ -259,6 +270,12 @@ def edges(w, data: bytes, settings, *, after_reset=False, window=False):
     needed = {clk, *[t[2] for t in selected]}
     if rst:
         needed.add(rst)
+    # Named events are occurrences. In particular, a repeated 1 in an
+    # event dump gives no level to hold between timestamps. A second
+    # declaration sharing its identifier cannot make it ordinary data.
+    for entry in names.values():
+        if entry.key in needed and entry.nonlevel:
+            raise Error(f"Cannot sample VCD {entry.nonlevel} as a digital level")
     previous = {}
     started = False
     skipped = 0

@@ -153,6 +153,16 @@ class Scan:
             "assume": list(self.project.spec.assume),
             "anchor": self.anchor,
             "settings": self.settings,
+            **(
+                {
+                    "reset_assumption": {
+                        "signal": self.project.spec.reset,
+                        "inactive": 1 - self.project.spec.active,
+                    }
+                }
+                if self.settings["reset"] is None
+                else {}
+            ),
             "status": "compatible" if scan.conflict is None else "inconsistent",
             "first_conflict": scan.conflict,
             "samples": n,
@@ -292,6 +302,13 @@ def run(args):
     print(
         f"{report['top']}  ·  {report['event']}  ·  {report['samples']} samples  ·  {report['anchor']} entry"
     )
+    if assumed := report.get("reset_assumption"):
+        print(
+            f"  Reset assumed inactive ({assumed['signal']}={assumed['inactive']}) throughout "
+            "the retained capture. Use --reset-net PATH to check it."
+        )
+    if report["assume"]:
+        print("  RTL assumptions  ·  " + "  ·  ".join(report["assume"]))
     if report["first_conflict"] is not None:
         print(
             f"  Inconsistent at sample {report['first_conflict']}. No complete execution matches the trace."
