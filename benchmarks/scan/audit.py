@@ -63,4 +63,59 @@ for i in range(10):
     else:
         raise RuntimeError(i)
 assert stats["complete_paths"] == 38578 and stats["rejected_csv_mutations"] == 10
+
+# Keep complete reading histories for short traces. Verify which lost bits
+# separate all possible runs at the focus without inspecting any plant rows.
+for index in range(128):
+    data = sha256(f"advice-{index}".encode()).digest()
+    for width in (3, 7):
+        hidden = (0, 1, None) if width == 3 else (0, 1, None, None, None, None, None)
+        trace = [hidden] * 7
+        runs = [(7, [])]
+        fill = 7
+        for i, seed in enumerate(data[:5]):
+            rd, wr = seed & 1, (seed >> 1) & 1
+            state = (
+                [rd, wr] + ([fill >> j & 1 for j in range(4)] if width == 7 else []) + [int(fill == 8)]
+            )
+            sample = tuple(v if data[5 + i] >> j & 1 else None for j, v in enumerate(state))
+            trace.append(sample)
+            fill += int(fill < 8 and wr) - int(fill > 0 and rd)
+            new = []
+            for q, word in runs:
+                for r, w in product((0, 1), repeat=2):
+                    bits = (
+                        [r, w] + ([q >> j & 1 for j in range(4)] if width == 7 else []) + [int(q == 8)]
+                    )
+                    if all(v is None or v == b for v, b in zip(sample, bits, strict=True)):
+                        nxt = q - int(r and q > 0) + int(w and q < 8)
+                        new.append((nxt, word + [bits]))
+            runs = new
+        ends = actual.direct(trace if width == 3 else [(r, w, f, *a) for r, w, *a, f in trace])
+        for t in range(7, 12):
+            # Compare advice at the *whole recorded prefix* iff both values
+            # survive. Earlier cutoffs appear as independent shorter tests.
+            by_event = [[], []]
+            for _, seq in runs:
+                row = seq[t - 7]
+                by_event[row[1] * row[-1]].append(seq)
+            if not all(by_event):
+                continue
+            assert min(ends[t]) == len(trace)
+            answers = []
+            for i in range(7, len(trace)):
+                for j in range(width):
+                    a, b = [{path[i - 7][j] for path in side} for side in by_event]
+                    if a.isdisjoint(b):
+                        answers.append((abs(i - t), i, j, b.pop()))
+            wanted = [
+                {"sample": i, "pin": j, "failure_if": value} for _, i, j, value in sorted(answers)[:32]
+            ]
+            assert actual.advice(trace, t, len(trace)) == (len(answers), wanted)
+            stats["advice_cases"] += 1
+            stats["advice_bits"] += len(answers)
+            stats["advice_empty"] += not answers
+            stats["advice_multiple"] += len(answers) > 1
+assert stats["advice_empty"] > 0 and stats["advice_multiple"] > 0
+assert actual.advice([(0, 1, None)] * 4, 2, 2) is None
 print(dict(stats))

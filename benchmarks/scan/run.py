@@ -13,7 +13,7 @@ import tempfile
 import time
 from collections import Counter
 from contextlib import contextmanager
-from functools import cache
+from functools import cache, lru_cache
 from hashlib import shake_256
 from io import BytesIO
 from itertools import product
@@ -213,33 +213,103 @@ def archived_pair(project, trace):
     return pair
 
 
+@cache
+def transitions(symbol):
+    """Enumerate completions in CSV order, retaining the bits of each reading."""
+    rows = []
+    width = len(symbol)
+    for level, rd, wr in product(range(9), range(2), range(2)):
+        full = int(level == 8)
+        word = rd | (wr << 1) | (full << (width - 1)) | ((level << 2) if width == 7 else 0)
+        if all(v is None or v == word >> j & 1 for j, v in enumerate(symbol)):
+            new = level + wr * (1 - full) - rd * (level > 0)
+            rows.append((level, wr * full, new, word))
+    return rows
+
+
+def advice(trace, target, end):
+    """Look for separating readings using all edges on complete paths of each polarity.
+
+    The compiler prunes clocks using a witness pair. This reference examines every
+    clock and every pin, using numeric occupancies and an independent path filter.
+    """
+    if end == target:
+        return None
+    width = len(trace[0])
+    all_bits = (1 << width) - 1
+
+    @lru_cache(maxsize=8192)
+    def advance(before, symbol, want):
+        return frozenset(
+            d
+            for q, event, d, _ in transitions(symbol)
+            if q in before and (want is None or want == event)
+        )
+
+    @lru_cache(maxsize=8192)
+    def retreat(before, symbol, want, after):
+        parents = set()
+        zero = one = 0
+        for q, event, d, word in transitions(symbol):
+            if q in before and d in after and (want is None or want == event):
+                parents.add(q)
+                zero |= word ^ all_bits
+                one |= word
+        require(zero | one == all_bits, "Expected a complete opposing history")
+        return frozenset(parents), zero, one
+
+    labels = []
+    for event in (0, 1):
+        front = [frozenset({0})]
+        for i in range(end):
+            front.append(advance(front[-1], trace[i], event if i == target else None))
+        back = front[-1]
+        can0, can1 = bytearray(end), bytearray(end)
+        for i in reversed(range(end)):
+            back, can0[i], can1[i] = retreat(front[i], trace[i], event if i == target else None, back)
+        require(back == {0}, "No path to the initial occupancy")
+        labels.append((can0, can1))
+    advance.cache_clear()
+    retreat.cache_clear()
+    (a0, a1), (b0, b1) = labels
+    choices = []
+    for i in range(end):
+        shared = (a0[i] & b0[i]) | (a1[i] & b1[i])
+        if shared != all_bits:
+            for j, value in enumerate(trace[i]):
+                if not (shared >> j & 1):
+                    require(value is None, "Proposed recovering a known reading")
+                    choices.append((abs(i - target), i, j, b1[i] >> j & 1))
+    choices.sort()
+    nearest = [{"sample": i, "pin": j, "failure_if": v} for _, i, j, v in choices[:32]]
+    return len(choices), nearest
+
+
 def histories(scan, trace, target, end):
     detail = scan.record["detail"]
-    if target == 0:
-        require(detail is None, "A reset-empty FIFO cannot reject the first request")
+    expected = advice(trace, target, end)
+    if expected is None:
+        require(detail is None, "An immediate verdict cannot have opposing histories")
         return
     require(
-        detail
-        and detail["single_reads"] == 1
-        and detail["nearest"] == [{"sample": target, "pin": 2, "failure_if": 1}],
-        "Expected only the target full flag to decide in both directions",
+        detail and (detail["single_reads"], detail["nearest"]) == expected,
+        "Incorrect count, order or polarity of decisive readings",
     )
     for event, label in enumerate(("clear", "failure")):
         path = detail[label]
         require(len(path) == detail["end"] == end > target, "Wrong history length")
-        q = 0
+        level = 0
         for i, k in enumerate(path):
-            _, pins, b, _, _ = scan.plant.moves[k]
-            rd, wr, full = pins & 1, pins >> 1 & 1, pins >> 2
-            require(
-                full == int(q == 8)
-                and b == wr * full
-                and all(x is None or x == v for x, v in zip(trace[i], (rd, wr, full), strict=True)),
-                f"Invalid {label} witness at {i}",
-            )
+            _, word, b, _, _ = scan.plant.moves[k]
+            successors = {
+                d
+                for q, value, d, pins in transitions(trace[i])
+                if q == level and value == b and pins == word
+            }
+            require(len(successors) == 1, f"Invalid {label} witness at {i}")
             if i == target:
                 require(b == event, "Wrong event in witness")
-            q += (wr if q < 8 else 0) - (rd if q else 0)
+            level = successors.pop()
 
 
 def all_read_cost(trace, scan):
