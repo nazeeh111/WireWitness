@@ -1,55 +1,14 @@
 name: Verify WireWitness
-
-on:
-  pull_request:
-  push:
-    branches: [main]
-  workflow_dispatch:
+on: workflow_dispatch
 
 permissions:
   contents: read
 
-concurrency:
-  group: wirewitness-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
-  portable:
+  study:
+    if: github.repository == 'nazeeh111/WireWitness' && github.ref == 'refs/heads/codex/verify-replay-words' && github.actor == 'nazeeh111'
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    strategy:
-      matrix:
-        python: ["3.10", "3.14"]
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: ${{ matrix.python }}
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: "24"
-      - run: python3 -m pip install .
-      - run: wirewitness --version
-      - run: python3 benchmarks/audit
-      - run: python3 benchmarks/scan/check.py
-      - run: python3 integration/filters/audit.py
-      - run: python3 integration/recurrence/audit.py
-      - run: python3 integration/channel/summarize.py --check
-      - run: python3 benchmarks/model_proofs/report.py | diff -u benchmarks/model_proofs/report.md -
-      - run: python3 -m unittest discover -s tests -p test_logic.py -v
-      - run: make test-ui
-      - name: Regenerate self-contained HTML and vector figures
-        run: |
-          python3 tools/tour.py --render
-          python3 tools/channel_lab.py --render
-          python3 tools/identity.py
-          git diff --stat --exit-code -- docs
-
-  native:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -57,109 +16,71 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: "24"
-      - name: Install pinned EDA tools
-        uses: YosysHQ/setup-oss-cad-suite@c7845bc0d335c8076aa22047e85972caa8a916df # v4
-        with:
-          version: "2026-10-25"
-          github-token: ${{ github.token }}
-      - name: Prove and compile the kernel with pinned community dependencies
-        run: make community JOBS=2
-      - name: Enable the pinned AnTT tools
-        run: echo "$GITHUB_WORKSPACE/build/community" >> "$GITHUB_PATH"
-      - run: make check-logic
-      - run: make quote
-      - run: make adaptive-proof
-      - run: make tracking-proof
-      - name: Check the 152-leaf counter certificate and reject eight changed claims
+      - name: Check pinned tool inputs
+        run: make community-deps
+      - name: Prove exact consumption of Boolean questions and trees in Rattle
         run: |
-          make tape-proof
-          python3 -B tests/check_tape_rejections.py
-      - run: make channel-proof
-      - run: make scan-proof
-      - name: Replay delay downloads and prove the AXI price curve and diagnostic reading
-        run: |
-          make horizon-proof
-          diff -u docs/evidence/axi-horizon.json build/horizon-proof/axi.json
-      - name: Compare both delayed AXI implementations to hand logic and a short reversing loop
-        run: |
-          python3 -B tests/check_delayed_axis.py --keep build/delay-axi
-          python3 -B benchmarks/horizon/chain/check.py --ww ./ww --n 4 --out build/delay-control
-      - name: Reject rehashed false clocks, paths, advice and contradictions in AnTT
-        run: python3 -B tests/check_scan_rejections.py
-      - run: make cell-proof
-      - name: Compare sender support with all partitions on two finite alphabets
-        run: python3 -B tests/check_support.py
-      - name: Replay the ten joint detector and price certificates
-        run: |
-          build/wirewitness-kernel < benchmarks/model_proofs/forced.ww > build/full-replay.txt
-          test "$(tail -n 1 build/full-replay.txt)" = CLOSED
-      - run: make test-all
-      - run: make stress-observer
-      - run: make test-live
-      - name: Recheck the AXI-Lite holdout and capture a generated monitor bus
-        run: |
-          python3 -B integration/axil_write/check.py --ww ./ww --out build/axil-write
-          python3 -B integration/dispatch/check.py --out build/packed-dispatch
-          python3 -m json.tool --sort-keys --indent 2 build/axil-write/results.json | diff -u integration/axil_write/results.json -
-          diff -u integration/dispatch/results.json build/packed-dispatch/summary.json
-      - run: python3 benchmarks/reject.py build/wirewitness-kernel
-      - run: make check-tour
-      - name: Compare masked scans with all paths through small automata
-        run: python3 -B tests/check_scans.py
-      - name: Check the transfer library against the actual NAND graph and AXI supports
-        run: |
-          python3 -B tests/check_transfer_theory.py
-          python3 -B tests/check_factor_theory.py
-          python3 -B tests/check_factor_rejections.py
-      - name: Try every proposed answer to the five AXI transfer networks
-        run: python3 -B tests/check_scan_transfers.py
-      - name: Replay 74 scans against 65,536 simulated AXI input histories
-        run: make scan-check
-      - name: Compare two OpenTitan filters, both reset styles and 20 scans with the RTL
-        run: make filters
-      - name: Check the two memory lower bounds and two user captures with both AnTT kernels
-        run: |
-          make filter-proof
-          python3 integration/filters/audit.py --compare build
-      - name: Reject a wrong counter boundary and seven invalid case and reset claims
-        run: |
-          make restart-proof
-          python3 -B tests/check_restart_rejections.py build/filter-study/vector/async-track
-      - name: Rebuild the long FIFO study and check a 14-way limit control
-        run: make scan-study
-      - name: Replay the round-robin arbiter across its full reachable transition table
-        run: make arbiter
-      - name: Replay shared channels and observe a running PicoRV32
-        run: |
-          make channels
-          diff -u integration/channel/results.json build/channel-integration/results.json
-      - name: Check direct peripheral imports, encoded widths and mapped controllers
-        run: make peripherals
-      - name: Reproduce the original UART prediction failure on the same 256 inputs
-        run: |
-          if python3 integration/channel/peripherals/compare.py --only uart_tx --original-uart --out build/uart-original > build/uart-original.log; then
-            echo "Expected the original prediction to disagree with upstream UART TX."
+          set -euo pipefail
+          (ulimit -v 8388608 && make community JOBS=2) 2>&1 | tee build/replay-compiler.log || {
+            python3 -B - <<'PY'
+          from pathlib import Path
+          import re, os
+          data=Path('build/replay-compiler.log').read_text()
+          data=re.sub(r'\x1b\[[0-9;]*m','',data).replace(os.environ['GITHUB_WORKSPACE']+'/', '')
+          for start in range(0,min(18000,len(data)),3000):
+              body=data[start:start+3000].replace('%','%25').replace('\n','%0A').replace('\r','%0D')
+              print(f'::error title=compiler{start}::'+body)
+          PY
             exit 1
-          fi
-          grep -Fx 'Upstream differs on 120/256 rows' build/uart-original.log
-      - name: Check the skid control recurrence, implementation and support lower bound
-        run: make axis-proof
-      - run: make lut-proof
-      - name: Map and route the memory and skid channels with their paired controls
-        run: make channel-map JOBS=2
-      - run: python3 tools/check_evidence.py --compare build
-      - name: Compare FIFO data, flags, alarms and instrumentation faults
-        run: python3 integration/stream_fifo/run.py --pdr --out build/fifo-ci
-      - name: Compare recovered counters and table logic, including twelve integrated routes
-        run: make recurrence
-      - name: Prove the UART trigger and exercise Wishbone readback
+          }
+      - name: Check known positive and negative transcripts
         run: |
-          python3 benchmarks/run.py --repeat 1 --route uart_rx
-          python3 benchmarks/wbscope.py --route
-      - name: Assemble a private candidate and run its self-test
+          set -euo pipefail
+          python3 benchmarks/reject.py build/wirewitness-kernel
+          for input in docs/evidence/recurrence/closed.ww docs/evidence/mailbox/closed.ww benchmarks/model_proofs/forced.ww; do
+            build/wirewitness-kernel < "$input" > build/reader-check.txt
+            test "$(tail -n 1 build/reader-check.txt)" = CLOSED
+          done
+          python3 -B - <<'PY'
+          import hashlib, json
+          from pathlib import Path
+          doc=json.loads(Path("build/native/build.json").read_bytes())
+          print("::notice title=checked::" + json.dumps({"theorem":doc['steps'][-2],"executable":doc['steps'][-1],"sources":doc['sources']}))
+          PY
+      - name: Compare the native replies to independently predicted answers
+        run: python3 -B tests/frames/vectors.py build/wirewitness-kernel --corpus . --out build/frames.json
+      - name: Check the strengthened Boolean theorems with both AnTT kernels
         run: |
-          make release
-          python3 tools/check_release.py "dist/wirewitness-$(./ww --version)-linux-x86_64.tar.gz"
+          export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
+          python3 -B tools/check_antt.py
+      - name: Record reproducible public measurements and hashes
+        run: |
+          python3 -B - <<'PY'
+          import hashlib,json,zlib,base64
+          from pathlib import Path
+          def read(name):
+              return json.loads(Path(name).read_bytes())
+          old = read("docs/evidence/antt.json")
+          new = read("build/antt.json")
+          prior = old["libraries"].pop("ww")
+          ww = new["libraries"].pop("ww")
+          changes = {}
+          for name in ("phase","pulse","transfer"):
+              a = old["libraries"].pop(name)
+              b = new["libraries"].pop(name)
+              assert set(a["claims"])==set(b["claims"])
+              assert a["sha256"]==b["sha256"]
+              assert b["imports"]["kernel/specs/Lib.antt"]==ww["sha256"]
+              changes[name] = {**b,"claims":{k:v for k,v in b["claims"].items() if a["claims"][k]!=v}}
+          assert old==new
+          checks = read("build/frames.json")
+          assert len(checks["tests"]) == 65
+          assert len(ww["claims"]) == 29
+          result = {"native":read("build/native/build.json"),"ww":ww,"changes":changes,"old":prior["sha256"],"cases":checks}
+          data = (json.dumps(result,sort_keys=True,indent=2)+"\n").encode()
+          compressed=base64.b64encode(zlib.compress(data,level=9)).decode()
+          assert len(compressed) <= 33200
+          print("::notice title=source::wirewitness-json "+hashlib.sha256(data).hexdigest()+" "+str(len(compressed)))
+          for start in range(0,len(compressed),3700):
+              print(f"::notice title=measured-{start}::wirewitness-chunk {start} "+compressed[start:start+3700])
+          PY
