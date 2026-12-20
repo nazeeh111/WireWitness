@@ -2,6 +2,10 @@
 
 This is an index of decisions that affect interpretation of evidence. For commands, start at [installation](install.md) and [replay](verification.md). Each receipt describes one run. Build locally to check it again.
 
+## 2026-12-20 · Reuse a checked transfer across inputs
+
+The direct seven-pin FIFO scan exceeded both budgets. [The extended study](../benchmarks/scan/README.md) holds those budgets fixed. It reuses a NAND result when the operation, proposed answer and every pinned argument agree. Matching separate bits in different certificates would be unsound. The host intersects all columns at one index and independently checks the selected question's raw seed vector. The [transfer theorem](../theory/transfer/Lib.antt) links this rule to the NAND specification. A new 200,015-edge holdout still exceeded the word limit in that study.
+
 ## 2026-12-20 · Explain a whole capture
 
 [Scan](scan.md) reuses the transition certificate from continuous tracking. Finite paths can terminate, including at a dead end. A contradictory suffix invalidates every full-capture verdict. We retained shorter online answers for alignment diagnosis. The two displayed histories end at the same last ambiguous prefix. One shared word rules out all individual readings at that clock. Every positive recommendation still requires separation of all histories.

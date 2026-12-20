@@ -1,0 +1,30 @@
+{
+  "antt": "d0c5009a2caf3a12c0257a93821281ee17e197efe77560d6b2658cbfbcccb6fe",
+  "antt-core": "7709d3742e266f46716e9cf932f2281bdfcc743c7c82d41d82c4ab55b2328a17",
+  "axioms": [],
+  "content": {
+    "lines": 499,
+    "sha256": "ed6ac14bac85d4fa4f241128e934700457f7b99e6e8f5d0a3516c88586a93b9d"
+  },
+  "declarations": 383,
+  "extensions": [],
+  "inputs": {
+    "manifest.json": "86fcf4977d6b2885833c4c88c11679c21e986175247b0b185e00e0b97ee32995",
+    "report.json": "292e9e2a9cbd2e306cde0a64d21e1f376220a66cebe896ba93a215420941ce83",
+    "scan.json": "64a5eaf8da17e0ab34682634ccd73b1bec3846339e14f859b8fe71d65c930652",
+    "timeline.csv": "949f8ac84191c36fa108e9a9171f9613d7ecdd98fe7b4f466aca97251c4e6785"
+  },
+  "kernels": [
+    "new",
+    "proved"
+  ],
+  "source": "d8a596770c421046a7be7aaf6a2652cea2cb3c324c29dc62168746c69d6e4de3",
+  "statements": {
+    "checked-advice": "1e4038ceb29c28ca2f9c364371e00f0f3fe3241771f89d658285a1f9cfd9c744",
+    "checked-display": "e80d6a78ba3e4457b3ee719712acd13b5242bb9c5db3515350064b450d5f1a1e",
+    "checked-focus": "789ab0b1a18aa95788e413e9b4d5878011282f88527c3cbe5f75cc5022f56bf4",
+    "checked-opposition": "0834b8458e754ef020462c9698982008b39a7680c1a3a7a15f8bfaf77632a81c",
+    "checked-prefix": "1568f7a974ed655e35ede3253202bdafeb8f0bf96ea57bd03adb810be77c9de8",
+    "checked-timeline": "794ad0f42616f35bc215b03b60bf828f85f707a6dae8860d42c25a439af8b3fb"
+  }
+}

@@ -24,6 +24,7 @@ from check_track import source as continuous_source
 from deps import REVISION, ROOT
 from quote import document
 from release import checked_build
+from scan_bundle import source as bundled_scan_source
 
 EVIDENCE = ROOT / "docs/evidence"
 
@@ -73,6 +74,7 @@ def check(compared=None):
             ensure(
                 claim["kernels"] == ["new", "proved"]
                 and claim["axioms"] == []
+                and (bool(extensions) or claim["native_items"] == 0)
                 and claim["content"]["lines"] > 0,
                 f"Missing two-kernel check for {name}.{key}",
             )
@@ -221,6 +223,16 @@ def check(compared=None):
             f"Stale AXI scan transcript for {case}",
         )
     receipts["axis-scan"] = scan
+    exported = read(EVIDENCE / "axis_scan/export.json")
+    text, heads, subjects = bundled_scan_source(EVIDENCE / "axis_scan/refill")
+    ensure(
+        exported["extensions"] == []
+        and exported["source"] == hash_bytes(text.encode())
+        and set(exported["statements"]) == set(heads)
+        and exported["inputs"] == subjects,
+        "Outdated scan export proof",
+    )
+    receipts["scan-export"] = exported
     for receipt in receipts.values():
         ensure(
             receipt["axioms"] == [] and receipt["kernels"] == ["new", "proved"],

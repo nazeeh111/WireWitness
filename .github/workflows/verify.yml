@@ -89,6 +89,8 @@ jobs:
       - run: make check-tour
       - name: Compare masked scans with all paths through small automata
         run: python3 -B tests/check_scans.py
+      - name: Check the transfer library against the actual NAND graph and AXI supports
+        run: python3 -B tests/check_transfer_theory.py
       - name: Try every proposed answer to the five AXI transfer networks
         run: python3 -B tests/check_scan_transfers.py
       - name: Replay 74 scans against 65,536 simulated AXI input histories
