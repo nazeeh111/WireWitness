@@ -1,0 +1,57 @@
+# How a failure becomes a trigger
+
+The compiler asks whether the failure bit is a function of the samples a monitor can see. The post-capture tool asks which values that same bit can take after fixing readings from a file. Both questions use the same circuit, time axis and native checker.
+
+```mermaid
+flowchart TD
+    A["RTL + experiment"] --> B["Yosys → clocked Boolean model"]
+    B --> C["Legal windows and target event"]
+    C --> D["Two runs with equal probes"]
+    D -->|collision| E["Minimum-cost cover of known pairs"]
+    E -->|test these probes| D
+    D -->|no collision| F["Detector synthesis"]
+    D -->|no separator| G["Indistinguishable traces"]
+    C --> H["Possible / certain guard"]
+    V["VCD readings"] --> I["Compatible runs and reasons"]
+    C --> I
+    F --> J["Regenerate NAND and cost questions"]
+    G --> J
+    H --> J
+    I --> J
+    J --> K["Rattle checker with AnTT contracts"]
+    F --> L["SystemVerilog"]
+    H --> L
+    L --> M["Yosys SAT + Icarus replay"]
+```
+
+## One circuit, two clocks to keep straight
+
+In the [mailbox](../src/wirewitness/examples/mailbox.sv), a write fails if the slot is full and nobody takes its contents. The question concerns the sample at index H. The observer responds at H + D. For D = 1 the trigger needs the request from one sample ago and the current acknowledgement. It never uses the value that will be assigned by the current edge.
+
+[RTL import](../src/wirewitness/rtl.py) elaborates trusted files, flattens the design and models supported cells as logic or state transitions. [Window construction](../src/wirewitness/window.py) shares common subexpressions and assigns each tap a wire and an age measured backwards from the response. At arbitrary entry, state bits are free. A reset experiment prepends one active edge. Read the [project contract](projects.md) before interpreting either mode as a claim about deployed hardware.
+
+## Learn from each ambiguity
+
+[Search](../src/wirewitness/search.py) first looks for a legal run of each class. An empty legal domain is an error. A single class needs a constant detector and an exclusion proof for the missing class.
+
+For two classes, the solver seeks a failure and a clear run that match on every available sample. For example, if they differ only on actions 1 and 3, every exact plan must include 1 or 3. A pair with no differing option rules out the entire menu. For larger menus a bit-parallel pass tries changing one free input at a time to seed such pairs before asking the solver.
+
+The weighted cover search discards redundant constraints, splits independent components, skips dominated choices and memoizes residual subproblems. A new pair excludes the plan just tested. A solver response alone cannot certify success. A completed exact plan needs both a lower bound and a working detector at that price. Price measures the declared menu. It can diverge sharply from routed area or timing.
+
+## Find a small implementation
+
+[Detector synthesis](../src/wirewitness/synthesis.py) exploits shared logic, parity and covers of just the reachable observation words. A detector can choose either answer on an impossible word. [Guard synthesis](guards.md) has a stronger obligation on these words. It must identify impossibility as well as ambiguity and provide a way to recover a hidden execution for each accepted outcome. Search and reduction can grow exponentially. Reaching a resource limit leaves the question open.
+
+## Ask a smaller proof question
+
+[Obligation construction](../src/wirewitness/obligations.py) reduces disagreement to a Boolean root. If an upstream cone is expensive, replace its boundary wires with independent variables, preserving shared occurrences. Every real execution induces a valuation there. A proof over that larger space is sufficient. A counterexample to the relaxation can be spurious.
+
+[Local rewriting](../src/wirewitness/cuts.py) proposes equalities, then emits separate universal questions for each substitution. The [native checker](../kernel/src/main.rt) evaluates sets of possible bits on NAND gates and splits uncertain inputs until each branch has a definitely false root. A separate arithmetic checker handles weighted charges. See [theorems, assumptions and replay](verification.md) for the exact division of responsibility.
+
+## Reuse the evidence
+
+- [Hardware](hardware.md) includes the trigger, wrapper, pin map and simulation harnesses. The EDA checks are distinct from the native mathematical results.
+- [Capture diagnosis](../src/wirewitness/diagnosis.py) intersects legal windows with known VCD bits. Both outcomes need two examples. A forced answer needs an example plus an exclusion. Dropping any reading from the reported reason must admit a counterexample. Other reasons can be smaller.
+- [Bundle replay](../src/wirewitness/engine.py) imports the trusted project afresh and reconstructs questions from the proposed experiment. It can run without the search solver. A changed program, front end or render template can invalidate exact reproduction. Keep the producer revision with the evidence.
+
+For a concrete example, follow the [Wishbone readback](../integration/wbscope/README.md) from captured samples to an explanation and a compiled trigger.

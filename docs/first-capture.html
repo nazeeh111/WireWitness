@@ -72,5 +72,5 @@ h1{font-size:clamp(24px,4vw,36px);line-height:1.15}p{max-width:68ch}a{color:#78e
 <h1>Why the first trace is ambiguous</h1>
 <p>At tag 41, <code>ack</code> describes the previous request. The mailbox could accept another item if a reader took the first one on this edge. The available probes hide that choice.</p>
 <p>At tag 42, <code>ack</code> is low. With <code>put</code> high at tag 41, every compatible execution lost the second write. The monitor can now trigger. The capture buffer keeps the clocks leading up to the failure.</p>
-<p>Open <a href="demo.html">the interactive demo</a>, choose Capture and switch between same-cycle and one-cycle detection. Each view uses the same <a href="../integration/wbscope/readback.vcd">input VCD</a>.</p>
+<p>Open <a href="demo.html">the interactive demo</a>, choose Capture and switch between same-cycle and one-cycle detection. Each view uses the same <a href="https://github.com/nazeeh111/WireWitness/blob/main/integration/wbscope/readback.vcd">input VCD</a>.</p>
 </main></body></html>

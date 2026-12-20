@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; font-src data:; style-src 'unsafe-inline'; script-src 'sha256-eVlbHSnHWpSiFvaQl1XmOZXHDBa66Qe3f7sCBdYM5bI='; img-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; font-src data:; style-src 'unsafe-inline'; script-src 'sha256-HhDcrL3rwu4Dt8GYaM9ZwoC6DXjaLUZyD8Fj9bVYNZc='; img-src data:; base-uri 'none'; form-action 'none'">
 <meta name="color-scheme" content="dark">
 <meta name="description" content="Compare FPGA executions, trace a hidden failure and inspect a checked trigger in WireWitness.">
 <title>WireWitness · FPGA debugger</title>
@@ -215,6 +215,10 @@ textarea.source{height:440px;border:0;max-height:none;outline-offset:-2px}
  .rail button span,.rail button:hover span,.rail button:focus-visible span{font-size:clamp(10px,2.7vw,12px)}
  #heading .links{flex-wrap:wrap}
 }
+.scrollSamples{max-height:320px}
+.scrollSamples td{font-family:var(--mono);text-align:right}
+.scrollSamples th{text-align:right}
+.scrollSamples .targetRow{color:var(--trace);background:#192726}
 </style>
 </head>
 <body>
@@ -627,6 +631,18 @@ const WWCapture=(()=>{
       "--skip",s.skip,...(s.reset?["--reset-net",quote(s.reset)]:[]),...Object.entries(s.map).flatMap(([k,v])=>["--probe",quote(k+"="+v)]),
       replay?"--replay evidence":"-o evidence"].join(" ");
   }
+  function history(c) {
+    if(!c?.recording)return "";
+    return `<article class="panel">
+      <div class="panel-h"><h2>Recorded values</h2><span class="small muted">Wishbone readback</span></div>
+      <p class="body muted small">These are the simulated scope samples. Only put and ack from the selected window reach the diagnosis. The executions above reconstruct other signals.</p>
+      <div class="matrix scrollSamples"><table><thead><tr><th>Tag</th><th>Put</th><th>Ack</th><th>Payload</th><th>Valid</th><th>Alarm</th><th>Sticky</th></tr></thead>
+      <tbody>${c.recording.map((r,i)=>{
+        const start=c.report.settings.skip;
+        const end=start+c.report.edge_times.length;
+        return `<tr class="${r.t===41?"targetRow":i<start||i>=end?"faint":""}"><td>${r.t}</td><td>${r.p}</td><td>${r.a}</td><td>0x${r.d.toString(16).toUpperCase().padStart(2,"0")}</td><td>${r.v}</td><td class="${r.g?"hot":""}">${r.g}</td><td>${r.s}</td></tr>`;
+      }).join("")}</tbody></table></div></article>`;
+  }
   function show(r) {
     const c=content(),d=c?.report;
     const titles=d?status[d.status]:["Analyze a captured waveform","Check whether the observed values force a failure, exclude it or leave both executions possible."];
@@ -634,13 +650,15 @@ const WWCapture=(()=>{
     const any=d&&Object.keys(d.samples).length;
     display=any?{...r,traces:{pairs:[],signals:c.signals,samples:d.samples}}:null;
     const summary=d?`<article class="panel body block"><h2>Sampling</h2>
-      ${pairs([["Target","Cycle "+r.history],["VCD time",d.edge_times[r.history]],["Clock",d.settings.clock],
+      ${c.source?`<p class="muted small">${esc(c.source)}. Target tag 41. The VCD clock shows sample order.</p>`:""}
+      ${pairs([["Target","Cycle "+r.history],["VCD time",d.edge_times[r.history]],["Clock",d.settings.clock],["Edges skipped",d.settings.skip],
           ["Known bits",num(d.known_bits)],["Wildcard bits",num(d.unknown_bits)],["Proof obligations",d.questions]])}
       <p class="muted small">${scope(r)} ${r.reset?(d.settings.reset?"Reset checked at sampled edges.":"Reset assumed from the project."):""} ${r.assume.length?"Conditional on "+esc(r.assume.join(", "))+".":""}</p>
       <details><summary>Mapped signals</summary>${pairs(Object.entries(d.settings.map))}</details></article>`:"";
     $("#screen").innerHTML=`<div class="grid"><div class="stack">
       ${d?explain(c):""}
       ${any?timingPanel(display):""}
+      ${history(c)}
       <article class="panel body block"><h2>${d?"Reproduce the diagnosis":"Read your VCD"}</h2>
       <p class="muted">Use the active project and a VCD with the mapped paths. ${d?"Download the evidence and extract it to a directory named evidence.":"Edit the signal names in this example command."}</p>
       <pre class="cmd" tabindex="0">${esc(command(r,c,!!d))}</pre>
@@ -964,11 +982,11 @@ function evidence(r) {
   const tests=r.proof_questions;
   heading("Evidence",checked(r)?"The Rattle checker accepted "+plural(tests.length,"obligation")+". Each row asks whether a counterexample can exist.":"The native checker did not run. These are pending obligations.");
   $("#screen").innerHTML=`<div class="grid"><div class="stack">
-   <article class="panel"><div class="panel-h"><h2>NAND obligations</h2><button class="outlined" data-save="bundle">${icon("export")}Bundle</button></div>
+   <article class="panel"><div class="panel-h"><h2>Proof obligations</h2><button class="outlined" data-save="bundle">${icon("export")}Bundle</button></div>
    <div class="matrix proofTable"><table><thead><tr><th>Question</th><th>Gates</th><th>Free bits</th><th>Leaves</th></tr></thead><tbody>
    ${tests.map(t=>`<tr><td>${esc(t.name)}</td><td class="num">${num(t.gates)}</td><td class="num">${num(t.free)}</td><td class="num">${num(t.leaves)}</td></tr>`).join("")}</tbody></table></div></article>
    <article class="panel body block"><h2>What is checked</h2>
-   <p class="muted">The kernel checks every Boolean assignment allowed by each problem. The host translates RTL, groups, costs and the monitor to these problems. Yosys and this translation are trusted separately.</p>
+   <p class="muted">The kernel checks every allowed assignment of a Boolean problem. Payment checks prove a cost bound for every plan hitting the charged collisions. The host translates RTL, groups, costs and the monitor to these problems. Yosys and this translation are trusted separately.</p>
    <p class="muted">${scope(r)} ${r.assume.length?"The checks depend on "+esc(r.assume.join(" and "))+".":"No additional environment assumptions."}</p>
    <p class="muted">Unzip the bundle into a fresh directory. From a checkout, use the project and the matching detector delay to replay the result.</p>
    <pre class="cmd" tabindex="0">./ww verify ${item().sources?"design.wwproj":"project.json"} path/to/bundle</pre></article></div>

@@ -1,0 +1,19 @@
+# Release checklist
+
+Build from a reviewed, clean commit in a fresh checkout. Keep failed and successful candidates in separate directories.
+
+1. Check the tag, project version, package metadata, CLI and archive name. Review tracked files, permissions, licenses, third-party notices, links, source pins and redistribution rights. Inspect the generated HTML and bundled example archives as well.
+2. Follow [Installation](docs/install.md). Record the upstream revision, dependency provenance, compiler digest and any compatibility layer. Run `make check-logic`, `make quote`, `make test-all` and the [benchmarks](benchmarks/README.md). Record skips, timeouts, hardware target and discrepancies.
+3. Check the installed CLI in a clean environment. Replay the sample evidence. Compare the rendered studio to the packaged HTML. Test both the local and public versions with a keyboard and at a narrow width.
+4. With the pinned bootstrap kit and its notices in `build/community`, run the following in the clean checkout.
+
+```sh
+make wheel
+make release
+python3 tools/check_release.py dist/wirewitness-0.1.0-linux-x86_64.tar.gz
+```
+
+The archive includes the source, evidence, license files and a Linux x86-64 Rattle checker. Python and EDA tools are external dependencies. The wheel contains the Python host and studio. Inspect the inventory and check the archive a second time against an independent build where possible.
+
+5. Check the public commit and required CI jobs, then create a tag at that commit. Publish release notes with build provenance, prerequisites, user-visible changes, evidence limits and hashes for the wheel, offline studio and Linux archive. Mark research previews as prereleases.
+6. Read back the public tag, release assets, checksums, installation links, demo and CI status. Download and exercise the actual public artifacts. Never replace published bytes silently. Issue a new version for substantive changes.
