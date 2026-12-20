@@ -11,6 +11,8 @@ This is an index of decisions that affect interpretation of evidence. For comman
 - A [concrete AnTT proof](evidence/stream_fifo/antt.json) binds the FIFO transition system, observer and history lower bounds. The table quotation checks every original path connection before assigning local move numbers. Replaying the [project bundle](evidence/stream_fifo/bundle) also checks the concrete inputs, price and hardware.
 - [Independent reference tests](../tests/test_causal_reference.py) group equal-length words by possible states. They compare shortest conflicts, least lookback, prices over overlapping bundles and synthesized transitions for all 15,632 reachable two-state tables with reset images in the test family. The [larger cases](../tests/check_continuations.py) also check forced merges on all 117,649 partial three-state, two-symbol deterministic tables with a binary output.
 
+The [pipeline](tracking.md#a-case-where-two-more-samples-suffice) exercises the finite case. Native replay covers all four control states and all sixteen moves. In AnTT a rank proves that two previous samples suffice. A concrete pair excludes every smaller depth. Both the finite search proof and the streaming machine are checked on the same table.
+
 **Remaining constraints.** Table construction can exceed its cap even when a compact observer exists. A gap between memory bounds is unresolved. The relation from RTL to the projected plant includes trusted translation and host code. The terminal event is evaluated before the active edge. There is no recovery after a missed clock without resynchronization.
 
 ## 2026-12-20 · Scope and pricing

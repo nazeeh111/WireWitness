@@ -29,11 +29,32 @@ The example uses eight entries and eight-bit data. The target is `i_wr && o_full
 | `i_wr`, `o_full` | 3 | Yes | 1 | 0 |
 | All three | 4 | Yes | 1 | 0 |
 
+The [integrated comparison](../integration/stream_fifo/README.md) checks both control and queue data with Icarus and ABC and measures four complete designs over three route seeds.
+
 The first plan cannot tell if a read made room. The next plan tracks occupancy. The last two can test fullness directly. **Minimum price and minimum circuit area are different objectives.** The selected monitor has four logical state bits plus a sticky flag. [The recorded standalone iCE40 run](evidence/stream_fifo/bundle/report.json) used 17 LUT4s and five flip-flops. It used one unconstrained HX8K placement seed. The mapping says nothing about a physical board or a routed design with other logic competing for space.
 
 ### Why nine?
 
 Take counts `i < j`. Make `8 − j` writes and no reads, then try one more write. The higher count is full and the lower one has room. Identical future inputs give opposite answers. If a deterministic monitor had the same memory at the two counts it would give the same answer, so each count requires a different memory state. Nine counts are reachable. The generated table uses exactly nine. Changing the pins changes this argument.
+
+## A case where two more samples suffice
+
+The [pipeline](../src/wirewitness/examples/pipeline.sv) produces a response two clocks after each request. A response that arrives while the consumer cannot accept it is lost. The observed pins are `request` and `accept`. The response flag costs three.
+
+| Previous samples | Cost of an exact decision | Reason |
+| ---: | ---: | --- |
+| 0 | 3 | Two histories can disagree about the outstanding request. |
+| 1 | 3 | The request that matters is still out of view. |
+| 2 | 0 | Use `request[t-2] && !accept[t]`. |
+
+```sh
+p=src/wirewitness/examples/pipeline.json
+./ww track "$p" --replay docs/evidence/pipeline/bundle
+./ww build "$p" --history 1 -o build/one-back
+./ww build "$p" --history 2 -o build/two-back
+```
+
+A continuously running observer distinguishes four memory states. From reset it can answer even on the first two active clocks. The three-sample window instead promises an answer only once it is full. [The two-kernel receipt](evidence/pipeline/antt.json) includes both statements and rules out a shorter window on the same pins.
 
 ## Bring a controller
 

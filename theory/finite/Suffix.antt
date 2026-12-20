@@ -1,0 +1,191 @@
+
+    -- Continue the streaming module from theory/src/Lib.antt.
+    -- The rank bounds the number of matched observations in any
+    -- continuation ending in disagreement, including the last observation.
+    -- At zero the current answers must agree. A positive successor
+    -- rank is strictly below the rank before the matched clock.
+    abbrev pub RankMoves : (S → S → ℕ) → S → S → Type 0
+    RankMoves rank s t = (u v : U) → Matched s t u v →
+        (rank (next s u) (next t v) ≤ Nat.pred (rank s t)) ×
+        (rank s t ≡ zero → event s u ≡ event t v)
+
+    abbrev pub RankRow : ℕ → (S → S → ℕ) → S → S → Type 0
+    RankRow k rank s t = (rank s t ≤ k) × RankMoves rank s t
+
+    abbrev pub Ranked : ℕ → (S → S → ℕ) → Type 0
+    Ranked k rank = (s t : S) →
+        Reachable reset next allow s → Reachable reset next allow t → RankRow k rank s t
+
+    -- Recover real observations from a full window. The empty-list
+    -- clauses exclude a first clock incorrectly counted as warmed up.
+    shared-view : (n : ℕ) (xs ys : List O) →
+        length (take n xs) ≡ n → length (take n ys) ≡ n →
+        take n xs ≡ take n ys → Shared n xs ys
+    shared-view zero xs ys full-x full-y same = tt
+    shared-view (suc n) [] ys full-x full-y same = absurd (Nat.suc-ne-zero n (sym full-x))
+    shared-view (suc n) (x ∷ xs) [] full-x full-y same = absurd (Nat.suc-ne-zero n (sym full-y))
+    shared-view (suc n) (x ∷ xs) (y ∷ ys) full-x full-y same =
+        (head-eq_of_cons-eq same,
+         shared-view n xs ys (Nat.suc_inj full-x) (Nat.suc_inj full-y) (tail-eq_of_cons-eq same))
+
+    abbrev pub WindowUniform : ℕ → Type 0
+    WindowUniform k = Uniform {Run = Warm k}
+        (λ w. outcome w.0) (λ w. take (suc k) (transcript w.0))
+
+    mod _ (k : ℕ) (rank : S → S → ℕ) (check : Ranked k rank) where
+        at-prefix : (p q : Prefix S U) → Enabled reset next allow p → Enabled reset next allow q →
+            RankRow k rank (entry reset next allow p) (entry reset next allow q)
+        at-prefix p q hp hq = check (entry reset next allow p) (entry reset next allow q)
+            (p, hp, refl) (q, hq, refl)
+
+        -- After n common prior symbols at most k - n rank remains.
+        remaining : (n : ℕ) (p q : Prefix S U) →
+            Enabled reset next allow p → Enabled reset next allow q →
+            Shared n (history p) (history q) →
+            rank (entry reset next allow p) (entry reset next allow q) ≤ k - n
+        remaining zero p q hp hq same = (at-prefix p q hp hq).0
+        remaining (suc n) (reset-edge s u) q hp hq same = absurd same
+        remaining (suc n) (clock-edge p u) (reset-edge t v) hp hq same = absurd same
+        remaining (suc n) (clock-edge p u) (clock-edge q v) hp hq same =
+            Nat.le_trans ((at-prefix p q hp.0 hq.0).1 u v (hp.1, hq.1, same.0)).0
+                (Nat.pred-le-pred (remaining n p q hp.0 hq.0 same.1))
+
+        pub rank-uniform : WindowUniform k
+        rank-uniform x y equal =
+            let p = x.0 in
+            let q = y.0 in
+            let same = shared-view k (history p.0) (history q.0) x.1 y.1
+                (tail-eq_of_cons-eq equal) in
+            let bound = remaining k p.0 q.0 p.1 q.1 same in
+            let spent = Nat.sub-eq-zero_of_le (Nat.le_refl k) in
+            ((at-prefix p.0 q.0 p.1 q.1).1 p.2 q.2 (p.3, q.3, head-eq_of_cons-eq equal)).1
+                (Nat.le_antisymm (rw (sym spent) bound) Nat.zero-le)
+
+    -- Consume an arbitrary matched path. The required initial agreement
+    -- is zero whenever the path itself already fills the desired history.
+    gain : (n : ℕ) (s t : S) (u v : U) → Together (Nat.pred n) s t → Matched s t u v →
+        Together n (next s u) (next t v)
+    gain zero s t u v pair edge =
+        preserve zero (next s u) (next t v) (extend zero s t u v pair edge)
+    gain (suc n) s t u v pair edge = extend n s t u v pair edge
+
+    fill : (k : ℕ) (steps : List (U × U)) (s t a b : S) →
+        Together (k - length steps) s t → Walk steps s t a b → Together k a b
+    fill k [] s t a b pair walk = rw (sym walk.0, sym walk.1) pair
+    fill k (uv ∷ rest) s t a b pair walk =
+        fill k rest (next s uv.0) (next t uv.1) a b
+            (gain (k - length rest) s t uv.0 uv.1 pair walk.0) walk.1
+
+    -- The final matched, opposed sample is separate from the earlier
+    -- steps. Even an empty list of earlier steps rules out lookback zero.
+    pub short-window-impossible : (s t : S) →
+        Reachable reset next allow s → Reachable reset next allow t →
+        (steps : List (U × U)) (a b : S) (u v : U) →
+        Walk steps s t a b → Matched a b u v → event a u ≡ true → event b v ≡ false →
+        (n : ℕ) → n < suc (length steps) → (alarm : List O → Bool) → Lookback n alarm → ⊥
+    short-window-impossible s t p q steps a b u v walk edge bad clear n short =
+        clash n a b u v
+            (fill n steps s t a b
+                (rw (Nat.sub-eq-zero_of_le (Nat.le_of_suc-le-suc short)) (p, q, tt)) walk)
+            edge bad clear
+
+    -- Search for a representative without assuming even one legal word.
+    -- A successful search returns a listed element with its evidence.
+    mod _ {A : Type 0} (P : A → Type 0) (test : (a : A) → Dec (P a)) where
+        abbrev Choice : List A → Type 0
+        Choice rows = (a : A) × Listed a rows × P a
+
+        abbrev reject : (a : A) (rest : List A) → ¬ P a → ¬ Choice rest →
+            (b : A) → Listed b (a ∷ rest) → P b → ⊥
+        reject a rest miss none b (inl eq) good = miss (rw (sym eq) good)
+        reject a rest miss none b (inr found) good = none (b, found, good)
+
+        abbrev select-first : (a : A) (rest : List A) →
+            Dec (P a) → Dec (Choice rest) → Dec (Choice (a ∷ rest))
+        select-first a rest (yes good) more = yes (a, inl refl, good)
+        select-first a rest (no miss) (yes ok) = yes (ok.0, inr ok.1, ok.2)
+        select-first a rest (no miss) (no none) =
+            no λ ok. reject a rest miss none ok.0 ok.1 ok.2
+
+        abbrev select : (rows : List A) → Dec (Choice rows)
+        select [] = no λ ok. absurd ok.1
+        select (a ∷ rest) = select-first a rest (test a) (select rest)
+
+    mod _ (states : List S) (drives : List U)
+          (exact-states : (s : S) →
+              (Listed s states → Reachable reset next allow s) ×
+              (Reachable reset next allow s → Listed s states))
+          (all-drives : (u : U) → Listed u drives) (eq : Discrete O) where
+        -- Search newest symbols first by pushing the obligations on each
+        -- step into the predicate to be checked on the preceding state.
+        abbrev Found : List O → (S → Type 0) → Type 0
+        Found xs P = (p : Prefix S U) × Enabled reset next allow p ×
+            (take (length xs) (history p) ≡ xs) × P (entry reset next allow p)
+
+        abbrev Prior : O → (S → Type 0) → S → Type 0
+        Prior a P s = (u : U) × (allow s u ≡ true) × (symbol s u ≡ a) × P (next s u)
+
+        abbrev check-prior : (a : O) (P : S → Type 0) →
+            ((s : S) → Dec (P s)) → (s : S) → Dec (Prior a P s)
+        check-prior a P test s =
+            of_iff
+                ((λ (u, listed, (ok, (letter, later))). (u, ok, letter, later)),
+                  λ (u, ok, letter, later). (u, all-drives u, (ok, (letter, later))))
+                (select (λ u. (allow s u ≡ true) × ((symbol s u ≡ a) × P (next s u)))
+                    (λ u. and (Bool-discrete (allow s u) true)
+                        (and (eq (symbol s u) a) (test (next s u)))) drives)
+
+        abbrev drop-clock : (a : O) (xs : List O) (P : S → Type 0) →
+            Found (a ∷ xs) P → Found xs (Prior a P)
+        drop-clock a xs P (reset-edge s u, hp, same, ok) = absurd (nil≢cons same)
+        drop-clock a xs P (clock-edge p u, hp, same, ok) =
+            (p, hp.0, tail-eq_of_cons-eq same, (u, hp.1, head-eq_of_cons-eq same, ok))
+
+        abbrev add-clock : (a : O) (xs : List O) (P : S → Type 0) →
+            Found xs (Prior a P) → Found (a ∷ xs) P
+        add-clock a xs P (p, hp, same, (u, ok, letter, later)) =
+            (clock-edge p u, (hp, ok), (λ i. letter i ∷ same i), later)
+
+        abbrev find : (xs : List O) (P : S → Type 0) →
+            ((s : S) → Dec (P s)) → Dec (Found xs P)
+        find [] P test =
+            of_iff
+                ((λ w. let p = (exact-states w.0).0 w.1 in
+                    (p.0, p.1, refl, rw p.2 w.2)),
+                 λ w. (entry reset next allow w.0,
+                    (exact-states (entry reset next allow w.0)).1 (w.0, w.1, refl), w.3))
+                (select P test states)
+        find (a ∷ xs) P test =
+            of_iff (add-clock a xs P, drop-clock a xs P)
+                (find xs (Prior a P) (check-prior a P test))
+
+        abbrev Last : O → S → Type 0
+        Last a = Prior a (λ _. Unit {0})
+
+        abbrev answer : (a : O) (xs : List O) → Dec (Found xs (Last a)) → Bool
+        answer a xs (no miss) = false
+        answer a xs (yes w) = event (entry reset next allow w.0) w.3.0
+
+        abbrev lookup : (a : O) (xs : List O) → Dec (Found xs (Last a))
+        lookup a xs = find xs (Last a) (check-prior a (λ _. Unit {0}) (λ _. yes tt))
+
+        -- The current symbol is the head. Absent words default to false.
+        abbrev pub window-alarm : List O → Bool
+        window-alarm [] = false
+        window-alarm (a ∷ xs) = answer a xs (lookup a xs)
+
+        answer-at : (k : ℕ) → WindowUniform k → (x : Sample) →
+            length (take k (history x.0)) ≡ k →
+            (d : Dec (Found (take k (history x.0))
+                (Last (symbol (entry reset next allow x.0) x.2)))) →
+            answer (symbol (entry reset next allow x.0) x.2) (take k (history x.0)) d ≡ outcome x
+        answer-at k uniform x full (no miss) =
+            absurd (miss (x.0, x.1, ap (λ n. take n (history x.0)) full, (x.2, x.3, refl, tt)))
+        answer-at k uniform x full (yes (p, hp, tail, (u, ok, letter, later))) =
+            let same = ap (λ n. take n (history p)) (sym full) ∙ tail in
+            uniform ((p, hp, u, ok), ap length same ∙ full) (x, full) (λ i. letter i ∷ same i)
+
+        pub finite-lookback : (k : ℕ) → WindowUniform k → Lookback k window-alarm
+        finite-lookback k uniform x =
+            let a = symbol (entry reset next allow x.0.0) x.0.2 in
+            answer-at k uniform x.0 x.1 (lookup a (take k (history x.0.0)))

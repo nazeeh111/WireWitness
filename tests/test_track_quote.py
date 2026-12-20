@@ -29,6 +29,38 @@ class TrackQuotationTests(unittest.TestCase):
         self.assertEqual(recorded["extensions"], [])
         self.assertEqual(recorded["kernels"], ["new", "proved"])
 
+    def test_finite_lower_and_upper_bounds_use_the_same_table(self):
+        example = ROOT / "docs/evidence/pipeline"
+        raw = (example / "bundle/track.json").read_bytes()
+        recorded = json.loads((example / "antt.json").read_bytes())
+        text, names = source(raw)
+        self.assertEqual(
+            set(names),
+            {
+                "exact-monitor",
+                "finite-window",
+                "memory-bound",
+                "no-shorter-window",
+                "window-determined",
+            },
+        )
+        self.assertEqual(set(names), set(recorded["statements"]))
+        self.assertEqual(hashlib.sha256(text.encode()).hexdigest(), recorded["source"])
+        self.assertEqual(hashlib.sha256(raw).hexdigest(), recorded["track_sha256"])
+        self.assertEqual(recorded["extensions"], [])
+        self.assertEqual(recorded["kernels"], ["new", "proved"])
+        # A different source state with the same local drive number
+        # cannot stand in for a genuine continuation of the previous step.
+        bad = json.loads(raw)
+        bad["lookback"]["exit"][1][0] += 4
+        with self.assertRaises(ValueError):
+            source(json.dumps(bad).encode())
+        for field, value in [("history", 1), ("repeat", [[0, 0]]), ("exit", [])]:
+            bad = json.loads(raw)
+            bad["lookback"][field] = value
+            with self.assertRaises(ValueError):
+                source(json.dumps(bad).encode())
+
     def test_local_drive_number_cannot_substitute_for_a_global_edge(self):
         data = json.loads(RAW)
         for field in ("bad", "repeat", "exit"):

@@ -7,7 +7,7 @@ KIT = build/community
 export PYTHONDONTWRITEBYTECODE := 1
 export PYTHONPATH := $(CURDIR)/src
 
-.PHONY: help source bootstrap kernel community community-deps check-logic quote adaptive-proof tracking-proof check-tour doctor test test-all test-ui test-live test-portable stress-observer demo studio tour bench integrated scaling scope arbiter wheel release
+.PHONY: help source bootstrap kernel community community-deps check-logic quote adaptive-proof tracking-proof check-tour doctor test test-all test-ui test-live test-portable stress-observer demo studio tour bench integrated scaling scope arbiter fifo wheel release
 
 help:
 	@printf '%s\n' \
@@ -19,7 +19,7 @@ help:
 	  'make check-logic   Run both AnTT core checkers against the project theorems' \
 	  'make quote         Re-check a concrete six-question transcript in AnTT' \
 	  'make adaptive-proof Prove the router reading policy and its optimal cost in AnTT' \
-	  'make tracking-proof Check unbounded observation and a memory lower bound on the FIFO' \
+	  'make tracking-proof Check the FIFO and the shortest sufficient pipeline history' \
 	  'make test-all      Require native and EDA tools and run the Python and DOM tests' \
 	  'make stress-observer  Check continuations and all three-state pair merges' \
 	  'make test-live     Exercise a real local HTTP studio from inspection to replay evidence' \
@@ -29,6 +29,7 @@ help:
 	  'make integrated    Compare total resources of the benchmark DUTs with and without instrumentation' \
 	  'make scaling       Run structured scaling cases and the UART ablation' \
 	  'make scope         Read back and diagnose the simulated WBScope via Wishbone' \
+	  'make fifo          Check queue contents, alarms and original outputs through reset' \
 	  'make arbiter       Check reset reachability against 2,048 upstream RTL transitions' \
 	  'make wheel         Build the Python host wheel offline with uv' \
 	  'make release       Assemble a local Linux distribution. No upload.'
@@ -64,6 +65,7 @@ adaptive-proof:
 
 tracking-proof:
 	$(PYTHON) tools/check_track.py docs/evidence/stream_fifo/bundle/track.json --out build/tracking.json
+	$(PYTHON) tools/check_track.py docs/evidence/pipeline/bundle/track.json --out build/pipeline.json
 
 doctor:
 	$(WW) doctor
@@ -103,6 +105,7 @@ tour:
 check-tour:
 	$(PYTHON) tools/check_tour.py
 	$(PYTHON) tools/check_memory.py
+	$(WW) track src/wirewitness/examples/pipeline.json --replay docs/evidence/pipeline/bundle --timeout 420
 
 bench:
 	$(PYTHON) benchmarks/run.py --route --repeat 3 --timeout 600
@@ -118,6 +121,9 @@ scope:
 
 arbiter:
 	$(PYTHON) integration/arbiter/run.py
+
+fifo:
+	$(PYTHON) integration/stream_fifo/run.py --pdr --route --timeout 1800
 
 wheel:
 	uv build --wheel --offline --cache-dir build/uv-cache

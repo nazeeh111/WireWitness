@@ -1,0 +1,94 @@
+$timescale 1ns $end
+$scope module WireWitness $end
+$var wire 1 x0 clock $end
+$var wire 1 x1 in_suffix $end
+$scope module failure $end
+$var wire 1 x2 event $end
+$var wire 2 x3 state $end
+$var wire 2 x4 step_inputs $end
+$scope module signals $end
+$var wire 1 x5 \accept $end
+$var wire 1 x6 \request $end
+$var wire 1 x7 \response $end
+$upscope $end
+$upscope $end
+$scope module clear $end
+$var wire 1 x8 event $end
+$var wire 2 x9 state $end
+$var wire 2 x10 step_inputs $end
+$scope module signals $end
+$var wire 1 x11 \accept $end
+$var wire 1 x12 \request $end
+$var wire 1 x13 \response $end
+$upscope $end
+$upscope $end
+$upscope $end
+$enddefinitions $end
+#0
+0x0
+0x1
+0x2
+b00 x3
+b10 x4
+0x5
+1x6
+0x7
+xx8
+bxx x9
+bxx x10
+xx11
+xx12
+xx13
+#5
+1x0
+#10
+0x0
+0x1
+0x2
+b10 x3
+b10 x4
+0x5
+1x6
+0x7
+xx8
+bxx x9
+bxx x10
+xx11
+xx12
+xx13
+#15
+1x0
+#20
+0x0
+1x1
+0x2
+b11 x3
+b01 x4
+1x5
+0x6
+1x7
+0x8
+b00 x9
+b01 x10
+1x11
+0x12
+0x13
+#25
+1x0
+#30
+0x0
+1x1
+1x2
+b01 x3
+b10 x4
+0x5
+1x6
+1x7
+0x8
+b00 x9
+b10 x10
+0x11
+1x12
+0x13
+#35
+1x0

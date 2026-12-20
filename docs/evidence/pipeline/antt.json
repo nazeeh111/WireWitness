@@ -1,0 +1,24 @@
+{
+  "antt": "d0c5009a2caf3a12c0257a93821281ee17e197efe77560d6b2658cbfbcccb6fe",
+  "antt-core": "7709d3742e266f46716e9cf932f2281bdfcc743c7c82d41d82c4ab55b2328a17",
+  "axioms": [],
+  "content": {
+    "lines": 222,
+    "sha256": "5bcefed46c76797a51d23f1210c4939781bbe2f3bdfe3a148f3069265d49dc88"
+  },
+  "declarations": 154,
+  "extensions": [],
+  "kernels": [
+    "new",
+    "proved"
+  ],
+  "source": "fc7e981aad29f4ca9a994e78915bbdd1c54589d3a49cf6d4d5e492726ecc6799",
+  "statements": {
+    "exact-monitor": "930fd35799f8df73eaf1a26d49d2eda542380cc4ebdcacaa6dc049e0913f436a",
+    "finite-window": "5708bd9a92ac9343fb60c74f61a131019cc32b7c9952b0fbb9742d93ec615302",
+    "memory-bound": "7a2b1671293ab6be268e145d061818bf88c007d7d5b23fc456721f2fd7b221cb",
+    "no-shorter-window": "6003898a2ea247bc84fad988b90df8b8fb930f70bbbb185faf711a0b921c503b",
+    "window-determined": "1457b34c734c126c8546590bfe6f877ad2c3a4a21a6b8f2062e97a938413a33b"
+  },
+  "track_sha256": "f2972346a601dc62c6aba1950cc469a30b380de4c6df1ee7a3cccffaf45b4871"
+}

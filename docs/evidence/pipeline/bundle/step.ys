@@ -1,0 +1,10 @@
+read_verilog -sv -noautowire monitor.sv
+proc
+expose ww_monitor/ww_memory
+read_verilog -sv -noautowire step.sv
+prep -top ww_step -flatten
+memory_map
+opt_clean
+check -assert
+sat -verify -seq 1 -prove outputs_ok 1
+sat -verify -seq 2 -prove-skip 1 -prove state_ok 1

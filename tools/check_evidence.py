@@ -71,7 +71,7 @@ def check(compared=None):
                 and claim["content"]["lines"] > 0,
                 f"Missing two-kernel check for {name}.{key}",
             )
-    for name in ("phase", "mailbox", "router/bundle", "stream_fifo/bundle"):
+    for name in ("phase", "mailbox", "router/bundle", "stream_fifo/bundle", "pipeline/bundle"):
         folder = EVIDENCE / name
         proof = read(folder / "proof.json")
         ensure(
@@ -99,17 +99,20 @@ def check(compared=None):
         and adaptive["source"] == hash_bytes(source(read(model)).encode()),
         "Outdated read policy",
     )
-    stream = read(EVIDENCE / "stream_fifo/antt.json")
-    table = EVIDENCE / "stream_fifo/bundle/track.json"
-    term, claims = continuous_source(table.read_bytes())
-    ensure(
-        stream["track_sha256"] == sha(table)
-        and stream["source"] == hash_bytes(term.encode())
-        and set(stream["statements"]) == set(claims)
-        and stream["extensions"] == [],
-        "Outdated streaming proof",
-    )
-    for receipt in (quoted, adaptive, stream):
+    receipts = {"quoted": quoted, "adaptive": adaptive}
+    for example, key in (("stream_fifo", "tracking"), ("pipeline", "pipeline")):
+        stream = read(EVIDENCE / example / "antt.json")
+        table = EVIDENCE / example / "bundle/track.json"
+        term, claims = continuous_source(table.read_bytes())
+        ensure(
+            stream["track_sha256"] == sha(table)
+            and stream["source"] == hash_bytes(term.encode())
+            and set(stream["statements"]) == set(claims)
+            and stream["extensions"] == [],
+            f"Outdated streaming proof for {example}",
+        )
+        receipts[key] = stream
+    for receipt in receipts.values():
         ensure(
             receipt["axioms"] == [] and receipt["kernels"] == ["new", "proved"],
             "Incomplete quotation receipt",
@@ -119,12 +122,7 @@ def check(compared=None):
         checked_build(
             tree, (compared / "wirewitness-kernel").read_bytes(), read(compared / "native/build.json")
         )
-        for name, reference in [
-            ("antt", theory),
-            ("quoted", quoted),
-            ("adaptive", adaptive),
-            ("tracking", stream),
-        ]:
+        for name, reference in {"antt": theory, **receipts}.items():
             actual = read(compared / (name + ".json"))
             # Permit a different checker build but require identical statements
             # and dependency content. Both tools are named in the new receipt.

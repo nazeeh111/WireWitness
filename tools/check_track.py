@@ -14,6 +14,7 @@ from deps import ROOT, check_source
 from stream_terms import Quotation
 
 THEORY = ROOT / "theory/src/Lib.antt"
+FINITE = ROOT / "theory/finite"
 
 
 def source(data):
@@ -23,7 +24,11 @@ def source(data):
         terms = Quotation(json.loads(data))
     except (IndexError, TypeError, KeyError) as exc:
         raise ValueError("Malformed tracking certificate") from exc
-    return THEORY.read_text() + "\n" + "\n".join(terms.source) + "\n", terms.claims
+    theory = THEORY.read_text()
+    if "finite-window" in terms.claims:
+        # Extend the final module with the rank and finite search proofs.
+        theory = (FINITE / "Imports.antt").read_text() + theory + (FINITE / "Suffix.antt").read_text()
+    return theory + "\n" + "\n".join(terms.source) + "\n", terms.claims
 
 
 def check(args, folder):

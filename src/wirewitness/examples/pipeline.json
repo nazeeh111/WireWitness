@@ -1,0 +1,27 @@
+{
+  "top": "pipeline",
+  "clock": "clk",
+  "reset": {
+    "signal": "rst",
+    "active": 1
+  },
+  "start": "reachable",
+  "sources": [
+    "pipeline.sv"
+  ],
+  "event": "response && !accept",
+  "observed": [
+    "request",
+    "accept"
+  ],
+  "candidates": [
+    {
+      "name": "Response pin",
+      "signals": [
+        "response"
+      ],
+      "cost": 3
+    }
+  ],
+  "budget": 0
+}

@@ -27,6 +27,24 @@ PY
 
 Both plans cost six. Action IDs `[2]` read the flag directly and `[0, 1]` reconstruct the loss from the route and flags. Each `plan-NNN` is an ordinary [build bundle](verification.md) with its own RTL, witnesses, detector and native price evidence. `plan-001` keeps the original placement choice. Later choices follow the search order. Distinct action IDs count separately even if their taps are equivalent.
 
+## Compare history storage with another FIFO tap
+
+For an independent comparison on a FIFO with storage pricing, run `python3 benchmarks/holdout.py normal_now`, then use the resulting project.
+
+```sh
+./ww variants build/holdout/normal_now/project.wwproj -o build/fifo-plans --route
+./ww variants build/holdout/normal_now/project.wwproj --replay build/fifo-plans
+```
+
+Check the selections against the [exhaustive simulation](../benchmarks/fifo.md). Both exact purchases cost two. Here is one standalone HX8K run using the [FIFO project](../benchmarks/cases/sfifo.json).
+
+| Purchase | Probe wires | LUT4s | Flip-flops | Placed logic cells |
+| --- | ---: | ---: | ---: | ---: |
+| Read now and one sample ago | 3 | 8 | 6 | 14 |
+| Read and empty now | 4 | 7 | 3 | 10 |
+
+The second monitor uses another input wire and saves three flip-flops. The benchmark also measures the whole FIFO with each monitor attached. The command here measures standalone monitors only.
+
 ## When the start state changes a tie
 
 In the [four-slot scheduler](../src/wirewitness/examples/phase.sv), try observing only `request`. Offer `slot[3]` and the three-bit `early` bus as separate one-unit purchases. With `"start": "reachable"`, exactly one slot is high. Both purchases work because `early == 0` identifies the last slot. With `"start": "any"`, an arbitrary entry state can have all four slots low. Now only `slot[3]` suffices. Both modified projects report `over_budget` because they retain the [original zero budget](../src/wirewitness/examples/phase.json).

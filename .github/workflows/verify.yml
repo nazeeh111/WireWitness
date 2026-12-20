@@ -75,6 +75,8 @@ jobs:
       - run: make check-tour
       - name: Replay the round-robin arbiter across its full reachable transition table
         run: make arbiter
+      - name: Compare FIFO data, flags, alarms and instrumentation faults
+        run: python3 integration/stream_fifo/run.py --pdr --out build/fifo-ci
       - name: Prove the UART trigger and exercise Wishbone readback
         run: |
           python3 benchmarks/run.py --repeat 1 --route uart_rx

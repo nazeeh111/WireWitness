@@ -10,7 +10,7 @@ from unittest.mock import patch
 
 from wirewitness import causal, proof
 from wirewitness.cli import EXAMPLES
-from wirewitness.common import Error, Limit
+from wirewitness.common import Budget, Error, Limit
 from wirewitness.engine import Project
 from wirewitness.plant import Plant
 from wirewitness.spec import load_project
@@ -55,6 +55,20 @@ class TrackingTests(unittest.TestCase):
     def certify(self, t):
         if NATIVE:
             t.certify(timeout=TIME)
+
+    def test_same_pipeline_as_a_stream_and_as_a_warmed_up_capture(self):
+        cfg, inputs = load_project(EXAMPLES / "pipeline.json")
+        p = Project(cfg, inputs, seconds=TIME)
+        observer = Tracker(p, timeout=TIME)
+        self.assertEqual(observer.lookback["history"], 2)
+        self.assertEqual(len(observer.lookback["clique"]), 4)
+        windows = [
+            Project({**cfg, "history": h}, inputs, design=p.design).search(Budget(TIME))
+            for h in range(3)
+        ]
+        self.assertEqual([r.cost for r in windows], [3, 3, 0])
+        if NATIVE:
+            proof.check([q for r in windows for q in r.problems], timeout=TIME)
 
     def test_toggle_pumping_and_minimal_memory(self):
         t = self.result

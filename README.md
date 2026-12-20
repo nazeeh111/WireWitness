@@ -36,7 +36,9 @@ A monitor running from reset can keep track. WireWitness finds **nine memory sta
 ./ww track integration/stream_fifo/project.json --synth -o build/fifo
 ```
 
-Open `build/fifo/report.html` to inspect each transition or download the generated hardware. [How continuous observation works](docs/tracking.md) covers the reset and timing contract, the memory lower bound, the AnTT proofs and the limits of state-space search.
+Open `build/fifo/report.html` to inspect each transition or download the generated hardware. [In the complete FIFO](integration/stream_fifo/README.md), the synthesized monitor added 17 LUT4s and five flip-flops. A hand-written counter used seven fewer LUT4s and two more carry cells. A [pipeline with a two-clock response](docs/tracking.md#a-case-where-two-more-samples-suffice) shows when a fixed window does suffice.
+
+[How continuous observation works](docs/tracking.md) covers the reset and timing contract, the memory lower bound, the AnTT proofs and the limits of state-space search.
 
 ## Compile a monitor
 

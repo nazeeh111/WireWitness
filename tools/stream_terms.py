@@ -108,6 +108,8 @@ class Quotation:
             proof = model["lookback"]
             if proof["history"] is None:
                 self.pump(proof)
+            else:
+                self.finite(proof)
             self.distinct(proof)
 
     def system(self):
@@ -273,6 +275,101 @@ machine = record { initial = m0; output = report; update = advance-code }
         self.add(f"    s{self.edges[x][0]} s{self.edges[y][0]} u{self.drives[x]} u{self.drives[y]}")
         self.add(f"    {walk(cycle)} {walk(final[:-1])} (refl, refl, refl) refl refl")
         self.claims.append("no-finite-window")
+
+    def finite(self, proof):
+        """Check the bound at every legal matched move and rule out all shorter windows."""
+        rows = len(self.states) * len(self.controls)
+        expect(rows <= 32, "Direct finite quotation supports at most 32 state/drive combinations")
+        k = index(proof["history"], min(64, len(self.states) ** 2) + 1)
+        exit_path = proof["exit"]
+        expect(proof["repeat"] == [] and isinstance(exit_path, list) and len(exit_path) == k)
+        levels = {}
+        for i, j, _, _, level in proof["distinguishable"]:
+            key = index(i, len(self.states)), index(j, len(self.states))
+            expect(i != j and key not in levels and index(level, k + 1) > 0)
+            levels[key] = level
+
+        def nat(n):
+            return "(suc " * n + "zero" + ")" * n
+
+        def bound(n):
+            return "Nat.suc-le-suc (" * n + "Nat.zero-le" + ")" * n
+
+        def step(i, j, u, v):
+            if u >= len(self.out[i]):
+                return "absurd (true≢false (sym e.0))"
+            if v >= len(self.out[j]):
+                return "absurd (true≢false (sym e.1))"
+            x, y = self.out[i][u], self.out[j][v]
+            if self.signals[x] != self.signals[y]:
+                return f"absurd (true≢false (ap (same-letter r{self.signals[x]}) e.2))"
+            target = self.edges[x][3], self.edges[y][3]
+            d = levels.get((i, j), 0)
+            equal = f"λ z. absurd (Nat.suc-ne-zero {nat(d - 1)} z)" if d else "λ _. refl"
+            return f"({bound(levels.get(target, 0))}, {equal})"
+
+        system = "boot tick admit visible flag"
+        self.add("\nabbrev pub depth : ℕ")
+        self.add(f"depth = {nat(k)}")
+        self.add("\nabbrev same-letter : Reading → Reading → Bool")
+        self.add("same-letter x y = ite (Reading.discrete_by_fields x y) true false")
+        self.add("\nabbrev pub level : Control → Control → ℕ")
+        for i in self.states:
+            for j in self.states:
+                self.add(f"level s{i} s{j} = {nat(levels.get((i, j), 0))}")
+        for i in self.states:
+            for j in self.states:
+                name = f"matched-{i}-{j}"
+                self.add(f"\n{name} : RankMoves {system} level s{i} s{j}")
+                for u in self.controls:
+                    for v in self.controls:
+                        self.add(f"{name} u{u} u{v} e = {step(i, j, u, v)}")
+        self.add(f"\nlevels : Ranked {system} depth level")
+        for i in self.states:
+            for j in self.states:
+                head = f"levels s{i} s{j} p q ="
+                self.add(f"{head} ({bound(levels.get((i, j), 0))}, matched-{i}-{j})")
+        self.add(f"\npub window-determined : WindowUniform {system} depth")
+        self.add(f"window-determined = rank-uniform {system} depth level levels")
+        self.claims.append("window-determined")
+
+        self.add("\nabbrev controls : List Control")
+        self.add("controls = [ " + ", ".join(f"s{i}" for i in self.states) + " ]")
+        self.add("\nabbrev drives : List Drive")
+        self.add("drives = [ " + ", ".join(f"u{u}" for u in self.controls) + " ]")
+        self.add("\nabbrev all-drives : (u : Drive) → Listed u drives")
+        for u in self.controls:
+            self.add(f"all-drives u{u} = {listed(u)}")
+        self.add("\nabbrev all-controls : (s : Control) →")
+        self.add("    (Listed s controls → Reachable boot tick admit s) ×")
+        self.add("    (Reachable boot tick admit s → Listed s controls)")
+        for i in self.states:
+            self.add(f"all-controls s{i} = ((λ _. {self.reach(i)}), λ _. {listed(i)})")
+        args = f"{system} controls drives all-controls all-drives Reading.discrete_by_fields"
+        self.add("\nabbrev pub alarm : List Reading → Bool")
+        self.add(f"alarm = window-alarm {args}")
+        self.add(f"\npub finite-window : Lookback {system} depth alarm")
+        self.add(f"finite-window = finite-lookback {args} depth window-determined")
+        self.claims.append("finite-window")
+
+        if not k:
+            return
+        expect(all(isinstance(e, list) and len(e) == 2 for e in exit_path))
+        for side in (0, 1):
+            self.connect([e[side] for e in exit_path], self.states)
+        if not self.edges[exit_path[-1][0]][2]:
+            exit_path = [(y, x) for x, y in exit_path]
+        a, b = (self.edges[e][0] for e in exit_path[0])
+        x, y = exit_path[-1]
+        steps = sequence(f"(u{self.drives[i]}, u{self.drives[j]})" for i, j in exit_path[:-1])
+        walk = each(["(refl, refl, refl)"] * (k - 1), "(refl, refl)")
+        self.add("\npub no-shorter-window : (n : ℕ) → n < depth → (f : List Reading → Bool) →")
+        self.add(f"    Lookback {system} n f → ⊥")
+        self.add(f"no-shorter-window = short-window-impossible {system}")
+        self.add(f"    s{a} s{b} {self.reach(a)} {self.reach(b)} {steps}")
+        self.add(f"    s{self.edges[x][0]} s{self.edges[y][0]} u{self.drives[x]} u{self.drives[y]}")
+        self.add(f"    {walk} (refl, refl, refl) refl refl")
+        self.claims.append("no-shorter-window")
 
     def distinct(self, proof):
         """An injection from the displayed clique into any exact observer's memory."""

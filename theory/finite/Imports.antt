@@ -1,0 +1,7 @@
+from std.Bool use Bool-discrete
+from std.HLevel use Discrete
+from std.List use head-eq_of_cons-eq, nil≢cons, tail-eq_of_cons-eq
+from std.Logic use ite
+from std.Logic.Dec use and, of_iff
+use std.Nat
+from std.Nat use ◌-◌, ◌<◌, ◌≤◌
