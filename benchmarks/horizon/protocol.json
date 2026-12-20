@@ -1,0 +1,580 @@
+{
+  "budget": "Per projection at most 50,000 distinct unsplit beliefs and 100,000 paired beliefs, or 90 seconds. Exceeded bounds mean no claim, never permanent ambiguity.",
+  "cases": {
+    "bypass": {
+      "file": "integration/filters/prim_filter.sv",
+      "inputs": [
+        "filter_i",
+        "enable_i"
+      ],
+      "pre_edge_state": "stored_value_q, stored_vector_q[2:0]",
+      "prediction": [
+        [
+          0,
+          4
+        ],
+        [
+          1,
+          2
+        ]
+      ],
+      "project": {
+        "candidates": [
+          {
+            "cost": 2,
+            "name": "stored_value_q",
+            "signals": [
+              "stored_value_q"
+            ]
+          },
+          {
+            "cost": 4,
+            "name": "filter_i",
+            "signals": [
+              "filter_i"
+            ]
+          }
+        ],
+        "clock": "clk_i",
+        "event": "!stored_value_q && update_stored_value && filter_i",
+        "observed": [
+          "filter_o",
+          "enable_i"
+        ],
+        "parameters": {
+          "AsyncOn": 0,
+          "Cycles": 4
+        },
+        "reset": {
+          "active": 0,
+          "signal": "rst_ni"
+        },
+        "sources": [
+          "prim_filter.sv"
+        ],
+        "start": "reachable",
+        "top": "prim_filter"
+      },
+      "reason": "With output showing storage on target and bypassed thereafter, the final input can remain hidden. Direct storage reveals its change one cycle later."
+    },
+    "dispatch": {
+      "file": "dispatch.sv",
+      "inputs": [
+        "offer",
+        "ready"
+      ],
+      "pre_edge_state": "queued, sent, toggle, relay, status",
+      "prediction": [
+        [
+          0,
+          8
+        ],
+        [
+          1,
+          5
+        ],
+        [
+          2,
+          2
+        ],
+        [
+          4,
+          0
+        ]
+      ],
+      "project": {
+        "candidates": [
+          {
+            "cost": 8,
+            "name": "ready",
+            "signals": [
+              "ready"
+            ]
+          },
+          {
+            "cost": 5,
+            "name": "sent",
+            "signals": [
+              "sent"
+            ]
+          },
+          {
+            "cost": 2,
+            "name": "toggle",
+            "signals": [
+              "toggle"
+            ]
+          },
+          {
+            "cost": 8,
+            "name": "port bundle",
+            "signals": [
+              "ready",
+              "sent"
+            ]
+          }
+        ],
+        "clock": "clk",
+        "event": "offer && !ready",
+        "observed": [
+          "offer",
+          "status"
+        ],
+        "reset": {
+          "active": 1,
+          "signal": "rst"
+        },
+        "sources": [
+          "dispatch.sv"
+        ],
+        "start": "reachable",
+        "top": "dispatch"
+      },
+      "reason": "Ready decides immediately. Compare the one-edge receipt against the stored offer, or read a toggle delta at delay two. The four-edge status traverses a second register pair. A bundle ties at delay zero."
+    },
+    "dispatch_hidden": {
+      "file": "dispatch.sv",
+      "inputs": [
+        "offer",
+        "ready"
+      ],
+      "pre_edge_state": "queued, sent, toggle, relay, status",
+      "prediction": [
+        [
+          0,
+          null
+        ],
+        [
+          4,
+          0
+        ]
+      ],
+      "project": {
+        "clock": "clk",
+        "event": "offer && !ready",
+        "observed": [
+          "offer",
+          "status"
+        ],
+        "reset": {
+          "active": 1,
+          "signal": "rst"
+        },
+        "sources": [
+          "dispatch.sv"
+        ],
+        "start": "reachable",
+        "top": "dispatch"
+      },
+      "reason": "The full menu is insufficient at delays 0 to 3. The earlier offer is decided by status at 4, even for consecutive rejected offers."
+    },
+    "enabled": {
+      "file": "integration/filters/prim_filter.sv",
+      "inputs": [
+        "filter_i",
+        "enable_i"
+      ],
+      "pre_edge_state": "stored_value_q, stored_vector_q[2:0]",
+      "prediction": [
+        [
+          0,
+          4
+        ],
+        [
+          1,
+          0
+        ]
+      ],
+      "project": {
+        "assume": [
+          "enable_i"
+        ],
+        "candidates": [
+          {
+            "cost": 2,
+            "name": "stored_value_q",
+            "signals": [
+              "stored_value_q"
+            ]
+          },
+          {
+            "cost": 4,
+            "name": "filter_i",
+            "signals": [
+              "filter_i"
+            ]
+          }
+        ],
+        "clock": "clk_i",
+        "event": "!stored_value_q && update_stored_value && filter_i",
+        "observed": [
+          "filter_o",
+          "enable_i"
+        ],
+        "parameters": {
+          "AsyncOn": 0,
+          "Cycles": 4
+        },
+        "reset": {
+          "active": 0,
+          "signal": "rst_ni"
+        },
+        "sources": [
+          "prim_filter.sv"
+        ],
+        "start": "reachable",
+        "top": "prim_filter"
+      },
+      "reason": "With bypass prohibited the storage is exposed continuously. The immediate event still needs this clock's input."
+    },
+    "fifo": {
+      "file": "integration/stream_fifo/sfifo.v",
+      "inputs": [
+        "i_rd",
+        "i_wr"
+      ],
+      "pre_edge_state": "o_fill, o_full, o_empty",
+      "prediction": [
+        [
+          0,
+          1
+        ]
+      ],
+      "project": {
+        "candidates": [
+          {
+            "cost": 1,
+            "name": "i_rd",
+            "signals": [
+              "i_rd"
+            ]
+          },
+          {
+            "cost": 3,
+            "name": "o_full",
+            "signals": [
+              "o_full"
+            ]
+          }
+        ],
+        "clock": "i_clk",
+        "event": "i_wr && o_full",
+        "observed": [
+          "i_wr"
+        ],
+        "parameters": {
+          "BW": 8,
+          "LGFLEN": 3,
+          "OPT_WRITE_ON_FULL": 0
+        },
+        "reset": {
+          "active": 1,
+          "signal": "i_reset"
+        },
+        "sources": [
+          "sfifo.v"
+        ],
+        "start": "reachable",
+        "top": "sfifo"
+      },
+      "reason": "Both requests reconstruct occupancy forever. A withheld read can make room for one write; idle clocks then hide the difference forever."
+    },
+    "resource10": {
+      "file": "resource.sv",
+      "inputs": [
+        "request",
+        "allocated"
+      ],
+      "pre_edge_state": "age",
+      "prediction": [
+        [
+          0,
+          1
+        ]
+      ],
+      "project": {
+        "candidates": [
+          {
+            "cost": 1,
+            "name": "allocated",
+            "signals": [
+              "allocated"
+            ]
+          },
+          {
+            "cost": 3,
+            "name": "finishing",
+            "signals": [
+              "finishing"
+            ]
+          }
+        ],
+        "clock": "clk",
+        "event": "finishing",
+        "observed": [
+          "request"
+        ],
+        "parameters": {
+          "STEPS": 10
+        },
+        "reset": {
+          "active": 1,
+          "signal": "rst"
+        },
+        "sources": [
+          "resource.sv"
+        ],
+        "start": "reachable",
+        "top": "resource"
+      },
+      "reason": "At the request-only price the belief combines idle with every subset of the last N possible launch ages. Expect 2^N beliefs, N+1 plant states and an unbounded ambiguity. Two requests suffice when the grant is recorded too."
+    },
+    "resource4": {
+      "file": "resource.sv",
+      "inputs": [
+        "request",
+        "allocated"
+      ],
+      "pre_edge_state": "age",
+      "prediction": [
+        [
+          0,
+          1
+        ]
+      ],
+      "project": {
+        "candidates": [
+          {
+            "cost": 1,
+            "name": "allocated",
+            "signals": [
+              "allocated"
+            ]
+          },
+          {
+            "cost": 3,
+            "name": "finishing",
+            "signals": [
+              "finishing"
+            ]
+          }
+        ],
+        "clock": "clk",
+        "event": "finishing",
+        "observed": [
+          "request"
+        ],
+        "parameters": {
+          "STEPS": 4
+        },
+        "reset": {
+          "active": 1,
+          "signal": "rst"
+        },
+        "sources": [
+          "resource.sv"
+        ],
+        "start": "reachable",
+        "top": "resource"
+      },
+      "reason": "At the request-only price the belief combines idle with every subset of the last N possible launch ages. Expect 2^N beliefs, N+1 plant states and an unbounded ambiguity. Two requests suffice when the grant is recorded too."
+    },
+    "resource6": {
+      "file": "resource.sv",
+      "inputs": [
+        "request",
+        "allocated"
+      ],
+      "pre_edge_state": "age",
+      "prediction": [
+        [
+          0,
+          1
+        ]
+      ],
+      "project": {
+        "candidates": [
+          {
+            "cost": 1,
+            "name": "allocated",
+            "signals": [
+              "allocated"
+            ]
+          },
+          {
+            "cost": 3,
+            "name": "finishing",
+            "signals": [
+              "finishing"
+            ]
+          }
+        ],
+        "clock": "clk",
+        "event": "finishing",
+        "observed": [
+          "request"
+        ],
+        "parameters": {
+          "STEPS": 6
+        },
+        "reset": {
+          "active": 1,
+          "signal": "rst"
+        },
+        "sources": [
+          "resource.sv"
+        ],
+        "start": "reachable",
+        "top": "resource"
+      },
+      "reason": "At the request-only price the belief combines idle with every subset of the last N possible launch ages. Expect 2^N beliefs, N+1 plant states and an unbounded ambiguity. Two requests suffice when the grant is recorded too."
+    },
+    "resource8": {
+      "file": "resource.sv",
+      "inputs": [
+        "request",
+        "allocated"
+      ],
+      "pre_edge_state": "age",
+      "prediction": [
+        [
+          0,
+          1
+        ]
+      ],
+      "project": {
+        "candidates": [
+          {
+            "cost": 1,
+            "name": "allocated",
+            "signals": [
+              "allocated"
+            ]
+          },
+          {
+            "cost": 3,
+            "name": "finishing",
+            "signals": [
+              "finishing"
+            ]
+          }
+        ],
+        "clock": "clk",
+        "event": "finishing",
+        "observed": [
+          "request"
+        ],
+        "parameters": {
+          "STEPS": 8
+        },
+        "reset": {
+          "active": 1,
+          "signal": "rst"
+        },
+        "sources": [
+          "resource.sv"
+        ],
+        "start": "reachable",
+        "top": "resource"
+      },
+      "reason": "At the request-only price the belief combines idle with every subset of the last N possible launch ages. Expect 2^N beliefs, N+1 plant states and an unbounded ambiguity. Two requests suffice when the grant is recorded too."
+    },
+    "skid": {
+      "file": "integration/axis_scan/axis_register.v",
+      "inputs": [
+        "s_axis_tvalid",
+        "m_axis_tready"
+      ],
+      "pre_edge_state": "s_axis_tready, m_axis_tvalid, genblk1.temp_m_axis_tvalid_reg",
+      "prediction": [
+        [
+          0,
+          4
+        ],
+        [
+          1,
+          2
+        ]
+      ],
+      "project": {
+        "candidates": [
+          {
+            "cost": 2,
+            "name": "s_axis_tready",
+            "signals": [
+              "s_axis_tready"
+            ]
+          },
+          {
+            "cost": 4,
+            "name": "s_axis_tvalid",
+            "signals": [
+              "s_axis_tvalid"
+            ]
+          }
+        ],
+        "clock": "clk",
+        "event": "genblk1.store_axis_input_to_temp && s_axis_tvalid",
+        "observed": [
+          "m_axis_tready",
+          "m_axis_tvalid"
+        ],
+        "parameters": {
+          "DATA_WIDTH": 32,
+          "REG_TYPE": 2
+        },
+        "reset": {
+          "active": 1,
+          "signal": "rst"
+        },
+        "sources": [
+          "axis_register.v"
+        ],
+        "start": "reachable",
+        "top": "axis_register"
+      },
+      "reason": "Stalls can hide an extra beat forever on downstream outputs. Input valid plus downstream ready reproduce control from reset. Falling upstream ready identifies a new spill one clock later."
+    },
+    "skid_hidden": {
+      "file": "integration/axis_scan/axis_register.v",
+      "inputs": [
+        "s_axis_tvalid",
+        "m_axis_tready"
+      ],
+      "pre_edge_state": "s_axis_tready, m_axis_tvalid, genblk1.temp_m_axis_tvalid_reg",
+      "prediction": [
+        [
+          0,
+          null
+        ]
+      ],
+      "project": {
+        "clock": "clk",
+        "event": "genblk1.store_axis_input_to_temp && s_axis_tvalid",
+        "observed": [
+          "m_axis_tready",
+          "m_axis_tvalid"
+        ],
+        "parameters": {
+          "DATA_WIDTH": 32,
+          "REG_TYPE": 2
+        },
+        "reset": {
+          "active": 1,
+          "signal": "rst"
+        },
+        "sources": [
+          "axis_register.v"
+        ],
+        "start": "reachable",
+        "top": "axis_register"
+      },
+      "reason": "Without the upstream probes the skid register can hold one extra beat through arbitrary downstream stalls."
+    }
+  },
+  "entry": "Reset on one common rising edge with all data zero. Thereafter inactive at all times, including asynchronous reset. Sample strictly before each rising edge. Free observations and purchased groups all read live pins. State order in oracle is independent from WireWitness.",
+  "format": "wirewitness.delay-reference-plan/1",
+  "goal": "Every prefix of every length at least D+1 since reset must determine the event exactly D clocks before its end under one fixed positive-price selection. Minimize total cost of selected groups, including any active taps forever. No storage prices. Unlimited observer history. Null means impossible at that delay, not unknown.",
+  "inputs": "For each profile enumerate every binary input assignment at every state. One Icarus sample before and after each edge reached by replaying a canonical shortest reset path. Enumerate assignment with first listed input in the least significant bit. Apply the optional enable_i constraint only at active clocks. AXI data and sidebands fixed zero. FIFO i_data fixed 0x2d. Source files unmodified. No internal Yosys or compiler call in the reference.",
+  "reference": "Enumerate all group subsets, preserving price ties. Starting from the reachable subset at reset, construct every reachable belief under the observation projection. Split legal next outputs by event. Propagate each ordered pair of nonempty successor beliefs under common observations. Ambiguity at D iff there exists a length-D walk after such a split. A reachable cycle gives every D; in a DAG finite wait equals one plus the longest surviving path, or zero for no split. Cross-check against explicit short trajectories and verify predictions for arbitrary D. Keep disagreements and timeouts."
+}
