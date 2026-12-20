@@ -1,13 +1,13 @@
 name: Verify WireWitness
 
 on:
-  pull_request:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: read
+
+env:
+  EXPECTED: dab30c6db9b2a974dfa5a638bbf560dba3ff86310589f36718c6828d2436520a
 
 concurrency:
   group: wirewitness-${{ github.workflow }}-${{ github.ref }}
@@ -24,6 +24,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          ref: c84752a2fd2b9167ec63c55209e17b3936b90384
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ matrix.python }}
@@ -51,6 +52,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          ref: c84752a2fd2b9167ec63c55209e17b3936b90384
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
@@ -114,3 +116,52 @@ jobs:
         run: |
           make release
           python3 tools/check_release.py "dist/wirewitness-$(./ww --version)-linux-x86_64.tar.gz"
+      - name: Compare a clean Linux distribution to the reviewed release files
+        run: |
+          set -eu
+          test "$(git rev-parse HEAD)" = c84752a2fd2b9167ec63c55209e17b3936b90384
+          mkdir build/verified
+          python3 -m pip wheel --no-deps --wheel-dir build/verified .
+          cp dist/wirewitness-0.1.1-linux-x86_64.tar.gz docs/{demo,channel,memory,first-capture}.html build/verified/
+          cd build/verified
+          sha256sum *.tar.gz *.whl *.html > SHA256SUMS
+          cat SHA256SUMS
+          echo "$EXPECTED  SHA256SUMS" | sha256sum --check - || {
+            echo "::error::Independent build differs. $(sha256sum *.tar.gz *.whl SHA256SUMS | tr '\n' ' ')"
+            exit 1
+          }
+      - name: Pass only verified release files to the isolated draft step
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: reviewed-0.1.1
+          path: build/verified/
+          retention-days: 1
+          if-no-files-found: error
+
+  stage:
+    name: Attach reviewed bytes to the pending 0.1.1 draft
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/codex/release-0.1.1' && github.actor == 'nazeeh111' && github.repository == 'nazeeh111/WireWitness'
+    needs: [portable, native]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - name: Check draft identity, upload without replacing files and verify readback
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: nazeeh111/WireWitness
+        run: |
+          set -euo pipefail
+          gh run download "$GITHUB_RUN_ID" --name reviewed-0.1.1 --dir verified
+          cd verified
+          echo "$EXPECTED  SHA256SUMS" | sha256sum --check -
+          sha256sum --check SHA256SUMS
+          draft=$(gh api repos/nazeeh111/WireWitness/releases/490147402)
+          jq -e '.draft and .tag_name == "v0.1.1" and .target_commitish == "c84752a2fd2b9167ec63c55209e17b3936b90384" and (.assets|length)==0' <<<"$draft" >/dev/null
+          gh release upload v0.1.1 SHA256SUMS wirewitness-0.1.1-linux-x86_64.tar.gz wirewitness-0.1.1-py3-none-any.whl demo.html channel.html memory.html first-capture.html
+          gh release download v0.1.1 --dir ../readback
+          cd ../readback
+          echo "$EXPECTED  SHA256SUMS" | sha256sum --check -
+          sha256sum --check SHA256SUMS
