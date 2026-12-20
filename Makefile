@@ -8,7 +8,7 @@ KIT = build/community
 export PYTHONDONTWRITEBYTECODE := 1
 export PYTHONPATH := $(CURDIR)/src
 
-.PHONY: help filters filter-proof scan-study scan-proof scan-check source bootstrap kernel community community-deps check-logic quote adaptive-proof tracking-proof channel-proof axis-proof cell-proof channels peripherals channel-map lut-proof check-tour doctor test test-all test-ui test-live test-portable stress-observer demo studio tour bench integrated scaling scope arbiter fifo wheel release
+.PHONY: help filters filter-proof restart-proof scan-study scan-proof scan-check source bootstrap kernel community community-deps check-logic quote adaptive-proof tracking-proof channel-proof axis-proof cell-proof channels peripherals channel-map lut-proof check-tour doctor test test-all test-ui test-live test-portable stress-observer demo studio tour bench integrated scaling scope arbiter fifo wheel release
 
 help:
 	@printf '%s\n' \
@@ -35,6 +35,7 @@ help:
 	  'make scan-proof    Recheck four whole AXI timelines and reading advice with both AnTT kernels' \
 	  'make filters       Compare both OpenTitan filters and two monitor reset styles' \
 	  'make filter-proof  Recheck memory and two capture results in AnTT after make filters' \
+	  'make restart-proof Check emitted filter monitors and between-edge reset controls' \
 	  'make scan-study    Check long FIFO captures against independent arithmetic' \
 	  'make scan-check    Compare 74 captures against all 65,536 AXI control histories' \
 	  'make check-tour    Replay every downloadable gallery bundle' \
@@ -161,6 +162,14 @@ filter-proof:
 	$(PYTHON) tools/check_track.py "$(FILTER_ROOT)/counter/track/track.json" --out build/filter-counter.json
 	$(PYTHON) tools/check_scan_quote.py "$(FILTER_ROOT)/vector/accepted" --out build/filter-late.json
 	$(PYTHON) tools/check_scan_quote.py "$(FILTER_ROOT)/counter/extra_io" --out build/filter-missing.json
+
+restart-proof:
+	$(PYTHON) tools/check_track.py docs/evidence/pipeline/bundle/track.json \
+	  --monitor docs/evidence/pipeline/bundle/monitor.sv --out build/restart-pipeline.json
+	$(PYTHON) tools/check_track.py "$(FILTER_ROOT)/vector/async-track/track.json" \
+	  --monitor "$(FILTER_ROOT)/vector/async-track/monitor.sv" --out build/restart-vector.json
+	$(PYTHON) tools/check_track.py "$(FILTER_ROOT)/counter/async-track/track.json" \
+	  --monitor "$(FILTER_ROOT)/counter/async-track/monitor.sv" --out build/restart-counter.json
 
 SCAN_ROOT ?= build/axis-scan
 SCAN_SRC = integration/axis_scan

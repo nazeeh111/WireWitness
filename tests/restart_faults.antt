@@ -1,0 +1,21 @@
+
+-- Deliberately false properties independent of the bad table row.
+pretend-reset : ((wrapper m0 emitted-case false).pulse (m1, true)).1 ≡ false
+pretend-reset = refl
+
+forget-sticky : (exported.edge (m0, true) false r0).2.1 ≡ false
+forget-sticky = refl
+
+pulse-left-sticky : (exported.pulse (m1, true)).1 ≡ true
+pulse-left-sticky = refl
+
+valid-during-clear : (exported.edge (m3, false) true r1).0 ≡ true
+valid-during-clear = refl
+
+missed-is-safe :
+    (sample-edge boot tick admit visible (wrapper m0 emitted-case false) missed-event-after u2).1 ≡ true
+missed-is-safe = refl
+
+spurious-is-safe :
+    (sample-edge boot tick admit visible (wrapper m0 emitted-case false) spurious-alarm-after u2).1 ≡ false
+spurious-is-safe = refl

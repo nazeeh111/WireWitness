@@ -114,6 +114,25 @@ The [FIFO receipt](evidence/stream_fifo/antt.json) covers the projected table. `
 
 This quotation uses local outgoing move numbers. Its inputs are the projected table and the indicated observer and witnesses. The AnTT statements do not check the imported HDL, concrete input vectors, weighted payment, finite rank certificate or hardware. The separate source replay remains essential. Its 75 native questions in this example include the explicit transition and circuit obligations. The host is responsible for binding them to the indexed table. See [the complete trust boundary](verification.md).
 
+### Check the exported monitor and later resets
+
+Use `--monitor` to include the generated table wrapper in a separate receipt. The original table-only receipts remain reproducible.
+
+```sh
+python3 tools/check_track.py docs/evidence/pipeline/bundle/track.json \
+  --monitor docs/evidence/pipeline/bundle/monitor.sv --out build/pipeline-monitor.json
+```
+
+[The reader](../tools/restart_terms.py) accepts the generated table template, checks the declared reset sensitivity and decodes the packed case items. [The proof](../theory/restart/Suffix.antt) compares their decisions and memory updates to the observer for every quoted code and reading. The receipt binds both input files.
+
+- `continuous-monitor` quantifies over arbitrary infinite command streams from a shared reset edge. At each legal active clock, valid is high and the pre-edge alarm equals the plant event. A reset clock suppresses valid and alarm and clears the monitor. For asynchronous monitors, a shared reset pulse can also clear both machines between clocks.
+- `sticky-latest` proves that sticky is set exactly when a unique most recent event exists after the last shared reset. It measures distance in active samples. An event on the current edge becomes visible in sticky after that edge.
+- `sampled-rearm` and the asynchronous `pulse-rearm` restart the guarantee from an arbitrary prior history, even after a lost observation. On asynchronous projects the reader also searches for explicit failures if only the monitor loses its pulse sensitivity. The checker verifies each witness it finds.
+
+Run `make restart-proof` after `make filters` for the pipeline and [both OpenTitan filters](../integration/filters/README.md). Send one high sample, pulse reset between clocks, then send four highs. The correct observer reports `0001` on the four new samples. A synchronous-only monitor retains the first high and reports `0010`. It raises the alarm early and misses the actual event.
+
+These claims assume that shared resets produce the quoted initial states and every active clock is observed. The host still binds RTL and template bytes to the model. The checker models binary values, the quoted symbols and valid memory codes. Arbitrary SystemVerilog, recurrence implementations, electrical reset timing and behavior outside that domain are beyond this quotation. Run `ww track --replay` for source and implementation checks.
+
 ## Where exact search stops
 
 The present limits include 64 live register bits, 128 control states, 4,096 projected moves, 128 distinct observed or offered bits, 128 observer states, 8,192 table rules and 400,000 matched move pairs for suffix analysis. Additional solver, witness, proof and quotation limits apply. A small observer can exist even if the powerset exceeds the search cap. Optional closed-cover search is bounded to 32 control states, 512 moves and at most 12 proposed memory codes. A timeout there can leave a checked machine with a gap above the state lower bound. It never raises that lower bound.

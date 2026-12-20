@@ -3,6 +3,8 @@ pub mod Nand
 -- The bit positions of a candidate mask name certified questions.
 -- A word lists its bits least significant first. Separating words keeps
 -- field boundaries even when two flattened input vectors look alike.
+from std.Bool use and_comm, or_comm, and_assoc, or_assoc, and_self, or_self
+from std.Bool use and-true, or-false, and-or_distrib_left, or-and_distrib_left, or-true, and-false
 from std.Bool use Bool, true, false, beq, not, ◌&&◌, ◌||◌
 from std.Bool use true≢false, false≢true, and-eq-true_iff
 from std.List use List, [], ◌∷◌, ◌++◌, append_assoc, cons-eq-cons, nil≢cons, cons≢nil
@@ -10,7 +12,7 @@ from std.Logic use ◌↔◌, ◌⊎◌, inl, inr
 from std.Path use ap, refl, sym, subst, ◌≡◌, ◌∙◌
 from Prim.Native.Nat use ℕ, zero, suc
 from native.List use get_or
-from transfer.Nand use Rail, Gate, Cover, done, pin, any, admits, R, closed, sound, value
+from transfer.Nand use Rail, Gate, Cover, done, pin, any, admits, R, closed, sound, value, nand, probe, replay
 
 abbrev pub Bits : Type 0
 Bits = List Bool
@@ -975,3 +977,438 @@ pub layout-trap :
         (seeds (post-key true, [ [ true, false ], [ true ] ])) ≡ true) ×
     (hit compact (post-key true, [ [ true, false ], [ true ] ]) ≡ false)
 layout-trap = (refl, refl)
+
+-- A transfer product contains the state literal and one predicate per
+-- tap. A sum combines every qualifying product for one output position.
+-- Derive both operations from the same rails as Nand.closed. No assumption
+-- excludes the empty rail or identifies two occurrences of an unknown bit.
+
+abbrev swap-rail : Rail → Rail
+swap-rail x = (x.1, x.0)
+
+abbrev pub both-rails : Rail → Rail → Rail
+both-rails x y = swap-rail (nand x y)
+
+abbrev pub either-rail : Rail → Rail → Rail
+either-rail x y = nand (swap-rail x) (swap-rail y)
+
+pub rail-not : (x : Rail) → nand x x ≡ swap-rail x
+rail-not x = λ i. (and_self x.1 i, or_self x.0 i)
+
+pub rail-and : (x y : Rail) → nand (nand x y) (nand x y) ≡ both-rails x y
+rail-and x y = rail-not (nand x y)
+
+pub rail-or : (x y : Rail) → nand (nand x x) (nand y y) ≡ either-rail x y
+rail-or x y = λ i. nand (rail-not x i) (rail-not y i)
+
+rail-comm : (x y : Rail) → nand x y ≡ nand y x
+rail-comm x y = λ i. (and_comm x.1 y.1 i, or_comm x.0 y.0 i)
+
+-- Mode false multiplies predicates. Mode true sums products.
+abbrev fan-op : Bool → Rail → Rail → Rail
+fan-op false = both-rails
+fan-op true = either-rail
+
+fan-comm : (d : Bool) (x y : Rail) → fan-op d x y ≡ fan-op d y x
+fan-comm false x y = λ i. swap-rail (rail-comm x y i)
+fan-comm true x y = rail-comm (swap-rail x) (swap-rail y)
+
+fan-assoc : (d : Bool) (x y z : Rail) →
+    fan-op d (fan-op d x y) z ≡ fan-op d x (fan-op d y z)
+fan-assoc false x y z = λ i. (or_assoc x.0 y.0 z.0 i, and_assoc x.1 y.1 z.1 i)
+fan-assoc true x y z = λ i. (and_assoc x.0 y.0 z.0 i, or_assoc x.1 y.1 z.1 i)
+
+fan-id : (d : Bool) (x : Rail) → fan-op d x x ≡ x
+fan-id false x = λ i. (or_self x.0 i, and_self x.1 i)
+fan-id true x = λ i. (and_self x.0 i, or_self x.1 i)
+
+fan-unit : (d : Bool) (x : Rail) → fan-op d (pin (not d)) x ≡ x
+fan-unit false x = refl
+fan-unit true x = refl
+
+pub rail-distribute : (x y z : Rail) →
+    both-rails x (either-rail y z) ≡ either-rail (both-rails x y) (both-rails x z)
+rail-distribute x y z = λ i.
+    (or-and_distrib_left x.0 y.0 z.0 i, and-or_distrib_left x.1 y.1 z.1 i)
+
+-- A finite tree records the grouping chosen by the compiler.
+-- Presence is extensional, so reordering and duplicate removal are allowed.
+pub data Fan (A : Type 0) : Type 0 where
+    none-f : Fan A
+    tip : A → Fan A
+    pair-f : Fan A → Fan A → Fan A
+
+mod _ {A : Type 0} where
+    abbrev pub present : A → Fan A → Type 0
+    present x none-f = ⊥
+    present x (tip y) = y ≡ x
+    present x (pair-f l r) = present x l ⊎ present x r
+
+    abbrev sub : (A → A → Type 0) → Fan A → Fan A → Type 0
+    sub equiv xs ys = (x : A) → present x xs → (y : A) × present y ys × equiv x y
+
+    abbrev pub same-fan : (A → A → Type 0) → Fan A → Fan A → Type 0
+    same-fan equiv xs ys = sub equiv xs ys × sub equiv ys xs
+
+    abbrev pub fold-fan : Bool → (A → Rail) → Fan A → Rail
+    fold-fan d f none-f = pin (not d)
+    fold-fan d f (tip x) = f x
+    fold-fan d f (pair-f l r) = fan-op d (fold-fan d f l) (fold-fan d f r)
+
+mod _ (d : Bool) where
+    abbrev below : Rail → Rail → Type 0
+    below x y = fan-op d x y ≡ y
+
+    grow : (x l r : Rail) → below x l → below x (fan-op d l r)
+    grow x l r h = sym (fan-assoc d x l r) ∙ ap (λ a. fan-op d a r) h
+
+    bound : (l r x : Rail) → below l x → below r x → below (fan-op d l r) x
+    bound l r x h k = fan-assoc d l r x ∙ ap (fan-op d l) k ∙ h
+
+    mod _ {A : Type 0} (f : A → Rail) where
+        below-member : (x : A) (ys : Fan A) →
+            present x ys → below (f x) (fold-fan d f ys)
+        below-member x none-f h = absurd h
+        below-member x (tip y) h = ap (λ z. fan-op d (f z) (f y)) (sym h) ∙ fan-id d (f y)
+        below-member x (pair-f l r) h =
+            choose-side (below-member x l) (below-member x r) h
+          where
+            choose-side :
+                (present x l → below (f x) (fold-fan d f l)) →
+                (present x r → below (f x) (fold-fan d f r)) →
+                present x (pair-f l r) → below (f x) (fold-fan d f (pair-f l r))
+            choose-side left right (inl p) =
+                grow (f x) (fold-fan d f l) (fold-fan d f r) (left p)
+            choose-side left right (inr p) =
+                subst (below (f x)) (fan-comm d (fold-fan d f r) (fold-fan d f l))
+                    (grow (f x) (fold-fan d f r) (fold-fan d f l) (right p))
+
+        below-fan : (xs : Fan A) (v : Rail) →
+            ((x : A) → present x xs → below (f x) v) → below (fold-fan d f xs) v
+        below-fan none-f v h = fan-unit d v
+        below-fan (tip x) v h = h x refl
+        below-fan (pair-f l r) v h =
+            bound (fold-fan d f l) (fold-fan d f r) v
+                (below-fan l v (λ x p. h x (inl p)))
+                (below-fan r v (λ x p. h x (inr p)))
+
+        mod _ (equiv : A → A → Type 0)
+              (respect : (x y : A) → equiv x y → f x ≡ f y) where
+            below-sub : (xs ys : Fan A) → sub equiv xs ys →
+                below (fold-fan d f xs) (fold-fan d f ys)
+            below-sub xs ys cover =
+                below-fan xs (fold-fan d f ys) (λ x p.
+                    let found = cover x p in
+                    ap (λ v. fan-op d v (fold-fan d f ys)) (respect x found.0 found.2) ∙
+                    below-member found.0 ys found.1)
+
+            pub rearrange : (xs ys : Fan A) → same-fan equiv xs ys →
+                fold-fan d f xs ≡ fold-fan d f ys
+            rearrange xs ys h = sym (below-sub ys xs h.1) ∙
+                fan-comm d (fold-fan d f ys) (fold-fan d f xs) ∙ below-sub xs ys h.0
+
+-- A group collects products sharing their left factor. Expanding a
+-- group joins that factor back onto every remaining product tree. The
+-- leaf comparison below allows the factor to come from either side of
+-- the original split, and rows in different groups need not be adjacent.
+
+abbrev pub Group : Type 0 → Type 0
+Group A = Fan A × Fan (Fan A)
+
+mod _ {A : Type 0} where
+    abbrev pub attach : Fan A → Fan (Fan A) → Fan (Fan A)
+    attach a none-f = none-f
+    attach a (tip b) = tip (pair-f a b)
+    attach a (pair-f l r) = pair-f (attach a l) (attach a r)
+
+    abbrev pub expand-groups : Fan (Group A) → Fan (Fan A)
+    expand-groups none-f = none-f
+    expand-groups (tip g) = attach g.0 g.1
+    expand-groups (pair-f l r) = pair-f (expand-groups l) (expand-groups r)
+
+    abbrev pub same-product : Fan A → Fan A → Type 0
+    same-product = same-fan (λ a b. a ≡ b)
+
+    mod _ (f : A → Rail) where
+        abbrev pub sum-products : Fan (Fan A) → Rail
+        sum-products = fold-fan true (fold-fan false f)
+
+        abbrev pub group-product : Group A → Rail
+        group-product g = both-rails (fold-fan false f g.0) (sum-products g.1)
+
+        pub common-factor : (a : Fan A) (bs : Fan (Fan A)) →
+            group-product (a, bs) ≡ sum-products (attach a bs)
+        common-factor a none-f =
+            let x = fold-fan false f a in λ i. (or-true x.0 i, and-false x.1 i)
+        common-factor a (tip b) = refl
+        common-factor a (pair-f l r) =
+            rail-distribute (fold-fan false f a) (sum-products l) (sum-products r) ∙
+            (λ i. either-rail (common-factor a l i) (common-factor a r i))
+
+        pub group-expand : (gs : Fan (Group A)) →
+            fold-fan true group-product gs ≡ sum-products (expand-groups gs)
+        group-expand none-f = refl
+        group-expand (tip g) = common-factor g.0 g.1
+        group-expand (pair-f l r) = λ i. either-rail (group-expand l i) (group-expand r i)
+
+        pub factor-sound : (rows : Fan (Fan A)) (gs : Fan (Group A)) →
+            same-fan same-product rows (expand-groups gs) →
+            sum-products rows ≡ fold-fan true group-product gs
+        factor-sound rows gs checked =
+            let preserve = rearrange false f (λ a b. a ≡ b) (λ a b h. ap f h) in
+            rearrange true (fold-fan false f) same-product preserve
+                rows (expand-groups gs) checked ∙ sym (group-expand gs)
+
+-- Match w[j] = 0 by NAND(known[j], observed[j]).
+-- For w[j] = 1 the observed literal is inverted first.
+pub data Factor : Type 0 where
+    from-state : ℕ → Factor
+    matches-tap : ℕ → Bool → Factor
+
+abbrev pub read-factor : (ℕ → Rail) → (ℕ → Rail) → (ℕ → Rail) → Factor → Rail
+read-factor k o s (from-state j) = s j
+read-factor k o s (matches-tap j false) = nand (k j) (o j)
+read-factor k o s (matches-tap j true) = nand (k j) (nand (o j) (o j))
+
+pub transfer-factor : (known observed active : ℕ → Rail)
+    (rows : Fan (Fan Factor)) (gs : Fan (Group Factor)) →
+    same-fan same-product rows (expand-groups gs) →
+    sum-products (read-factor known observed active) rows ≡
+        fold-fan true (group-product (read-factor known observed active)) gs
+transfer-factor known observed active = factor-sound (read-factor known observed active)
+
+
+-- The 10-gate one-state template after eliminating dead inversions
+-- and comparing the second, necessarily empty, output directly with zero.
+abbrev pub small-net : Bits → List Gate
+small-net kind = [
+    (2, 3), (4, 7), (8, 8), (5, 9), (5, 10), (9, 10),
+    (11, 12), (13, 13), (6, 6), (14, 15) ]
+
+abbrev pub small-root : Bits → ℕ
+small-root kind = 16
+
+pub small-checked : check small-net small-root compact requests ≡ true
+small-checked = refl
+
+pub small-sound : Every requests (λ q. mismatch small-net small-root q ≡ false)
+small-sound = batch-sound small-net small-root compact requests small-checked
+
+abbrev nand-inv : Rail → Rail
+nand-inv x = nand x x
+
+abbrev gate-xor : Rail → Rail → Rail
+gate-xor x y = let t = nand x y in nand (nand x t) (nand y t)
+
+-- A false constant is the first operand after wire-order sorting.
+-- The agreement rail equals inversion even if the proposed bit is free.
+zero-xor : (x : Rail) →
+    nand (nand x (nand (pin false) x)) (nand (pin false) (nand (pin false) x)) ≡ x
+zero-xor x =
+    ap (λ y. nand y (pin true)) (inv x) ∙ inv (swap-rail x)
+  where
+    inv : (a : Rail) → nand a (pin true) ≡ swap-rail a
+    inv a = λ i. (and-true a.1 i, or-false a.0 i)
+
+pub small-equivalent : (k o s u v : Rail) →
+    let rs = [ pin false, pin true, k, o, s, u, v ] in
+    probe (replay (post-net []) rs) (post-root []) ≡
+        probe (replay (small-net []) rs) (small-root [])
+small-equivalent k o s u v =
+    let result = nand-inv (nand s (nand k o)) in
+    ap (λ z. nand (nand-inv (gate-xor u result)) (nand-inv z)) (zero-xor v)
+
+-- Three moves with tap words 00, 01, 10 reach the same output
+-- from a single source. The first two products share the high tap
+-- predicate v. Product and sum orders follow the numbered NAND inputs.
+mod _ {A : Type 0} where
+    abbrev triple : A → A → A → Fan A
+    triple a x y = pair-f (tip a) (pair-f (tip x) (tip y))
+
+    abbrev three-rows : A → A → A → A → A → Fan (Fan A)
+    three-rows a x y v w =
+        pair-f (tip (triple a x w))
+            (pair-f (tip (triple a x v)) (tip (triple a v y)))
+
+    abbrev three-groups : A → A → A → A → A → Fan (Group A)
+    three-groups a x y v w =
+        pair-f (tip (pair-f (tip a) (tip x), tip (tip w)))
+            (tip (tip v, pair-f (tip (pair-f (tip a) (tip x)))
+                                 (tip (pair-f (tip a) (tip y)))))
+
+    rotate-final : (a x y : A) → same-product (triple a x y) (pair-f (pair-f (tip a) (tip x)) (tip y))
+    rotate-final a x y =
+        (λ z p. (z, fwd z p, refl), λ z p. (z, rev z p, refl))
+      where
+        fwd : (z : A) → present z (triple a x y) → present z (pair-f (pair-f (tip a) (tip x)) (tip y))
+        fwd z (inl e) = (inl (inl e))
+        fwd z (inr (inl e)) = (inl (inr e))
+        fwd z (inr (inr e)) = (inr e)
+        rev : (z : A) → present z (pair-f (pair-f (tip a) (tip x)) (tip y)) → present z (triple a x y)
+        rev z (inl (inl e)) = (inl e)
+        rev z (inl (inr e)) = (inr (inl e))
+        rev z (inr e) = (inr (inr e))
+
+    move-final : (a x y : A) → same-product (triple a x y) (triple y a x)
+    move-final a x y =
+        (λ z p. (z, fwd z p, refl), λ z p. (z, rev z p, refl))
+      where
+        fwd : (z : A) → present z (triple a x y) → present z (triple y a x)
+        fwd z (inl e) = (inr (inl e))
+        fwd z (inr (inl e)) = (inr (inr e))
+        fwd z (inr (inr e)) = (inl e)
+        rev : (z : A) → present z (triple y a x) → present z (triple a x y)
+        rev z (inl e) = (inr (inr e))
+        rev z (inr (inl e)) = (inl e)
+        rev z (inr (inr e)) = (inr (inl e))
+
+    move-middle : (a x y : A) → same-product (triple a x y) (triple x a y)
+    move-middle a x y =
+        (λ z p. (z, fwd z p, refl), λ z p. (z, rev z p, refl))
+      where
+        fwd : (z : A) → present z (triple a x y) → present z (triple x a y)
+        fwd z (inl e) = (inr (inl e))
+        fwd z (inr (inl e)) = (inl e)
+        fwd z (inr (inr e)) = (inr (inr e))
+        rev : (z : A) → present z (triple x a y) → present z (triple a x y)
+        rev z (inl e) = (inr (inl e))
+        rev z (inr (inl e)) = (inl e)
+        rev z (inr (inr e)) = (inr (inr e))
+
+    one-entry : (x y : Fan A) → same-product x y →
+        same-fan same-product (tip x) (tip y)
+    one-entry x y h =
+        (λ z e. (y, refl, subst (λ v. same-product v y) e h),
+         λ z e. (x, refl, subst (λ v. same-product v x) e (h.1, h.0)))
+
+    pair-sub : (l r m n : Fan (Fan A)) →
+        sub same-product l m → sub same-product r n →
+        sub same-product (pair-f l r) (pair-f m n)
+    pair-sub l r m n h k x (inl p) = let y = h x p in (y.0, inl y.1, y.2)
+    pair-sub l r m n h k x (inr p) = let y = k x p in (y.0, inr y.1, y.2)
+
+    pair-cover : (l r m n : Fan (Fan A)) →
+        same-fan same-product l m → same-fan same-product r n →
+        same-fan same-product (pair-f l r) (pair-f m n)
+    pair-cover l r m n h k =
+        (pair-sub l r m n h.0 k.0, pair-sub m n l r h.1 k.1)
+
+    pub three-cover : (a x y v w : A) →
+        same-fan same-product (three-rows a x y v w)
+            (expand-groups (three-groups a x y v w))
+    three-cover a x y v w =
+        let first = one-entry (triple a x w) (pair-f (pair-f (tip a) (tip x)) (tip w))
+                        (rotate-final a x w) in
+        let second = one-entry (triple a x v) (triple v a x) (move-final a x v) in
+        let third = one-entry (triple a v y) (triple v a y) (move-middle a v y) in
+        let p = tip (triple a x v) in
+        let q = tip (triple a v y) in
+        let s = tip (triple v a x) in
+        let t = tip (triple v a y) in
+        pair-cover (tip (triple a x w)) (pair-f p q)
+            (tip (pair-f (pair-f (tip a) (tip x)) (tip w))) (pair-f s t)
+            first (pair-cover p q s t second third)
+
+-- A direct target checks every row before computing the disjunction.
+abbrev pub unfolded-net : Bits → List Gate
+unfolded-net kind = [
+    (2, 4), (3, 5), (9, 10), (11, 11), (6, 12), (13, 13),
+    (4, 4), (2, 15), (10, 16), (17, 17), (6, 18), (19, 19),
+    (5, 5), (3, 21), (9, 22), (23, 23), (6, 24), (25, 25),
+    (13, 19), (27, 27), (25, 28), (29, 29), (7, 29), (7, 31),
+    (29, 31), (32, 33), (34, 34), (0, 8), (8, 36), (0, 36),
+    (37, 38), (39, 39), (35, 40), (41, 41) ]
+
+abbrev pub unfolded-root : Bits → ℕ
+unfolded-root kind = 41
+
+-- Inputs 2,3 are the known flags and 4,5 the observed low and high
+-- bits. Input 6 is state activity. Inputs 7,8 are the two proposed bits.
+-- Inverted gate 21 conjoins the common high-tap predicate once with gate 20.
+abbrev pub grouped-net : Bits → List Gate
+grouped-net kind = [
+    (2, 4), (3, 5), (6, 9), (11, 11), (4, 4), (2, 13),
+    (6, 14), (5, 5), (3, 16), (12, 17), (8, 8), (11, 15),
+    (10, 20), (18, 21), (7, 22), (7, 23), (22, 23),
+    (24, 25), (26, 26), (19, 27) ]
+
+abbrev pub grouped-root : Bits → ℕ
+grouped-root kind = 28
+
+abbrev unfolded-value : Rail → Rail → Rail → Rail → Rail → Rail
+unfolded-value a x y v w =
+    let t = λ (r : Rail) (s : Rail). nand a (nand-inv (nand r s)) in
+    nand (t x w) (nand-inv (nand (t x v) (t v y)))
+
+abbrev grouped-value : Rail → Rail → Rail → Rail → Rail → Rail
+grouped-value a x y v w =
+    nand (nand (nand-inv (nand a x)) w) (nand v (nand (nand a x) (nand a y)))
+
+unfolded-factors : (a x y v w : Rail) →
+    unfolded-value a x y v w ≡ sum-products (λ z. z) (three-rows a x y v w)
+unfolded-factors a x y v w = λ i.
+    let t = λ (r : Rail) (s : Rail). nand a (rail-and r s i) in
+    nand (t x w) (rail-not (nand (t x v) (t v y)) i)
+
+grouped-factors : (a x y v w : Rail) →
+    grouped-value a x y v w ≡
+        fold-fan true (group-product (λ z. z)) (three-groups a x y v w)
+grouped-factors a x y v w = λ i.
+    nand (nand (rail-and a x i) w) (nand v (nand (nand a x) (nand a y)))
+
+abbrev two : Rail → Rail → ℕ → Rail
+two x y zero = x
+two x y (suc i) = y
+
+-- This is an equality of both propagated rails, including completions
+-- where a tap is unmeasured. In particular a failed closure cannot be
+-- made successful merely by regrouping the products of this operator.
+pub grouped-equivalent : (k j o p a u b : Rail) →
+    let rs = [ pin false, pin true, k, j, o, p, a, u, b ] in
+    probe (replay (unfolded-net []) rs) (unfolded-root []) ≡
+        probe (replay (grouped-net []) rs) (grouped-root [])
+grouped-equivalent k j o p a u b =
+    let x = nand k o in
+    let y = nand k (nand-inv o) in
+    let v = nand j p in
+    let w = nand j (nand-inv p) in
+    let plan = three-cover (from-state 0) (matches-tap 0 false) (matches-tap 0 true)
+                           (matches-tap 1 false) (matches-tap 1 true) in
+    let rows = three-rows (from-state 0) (matches-tap 0 false) (matches-tap 0 true)
+                          (matches-tap 1 false) (matches-tap 1 true) in
+    let gs = three-groups (from-state 0) (matches-tap 0 false) (matches-tap 0 true)
+                           (matches-tap 1 false) (matches-tap 1 true) in
+    let middle = transfer-factor (two k j) (two o p) (λ n. a) rows gs plan in
+    let output = unfolded-factors a x y v w ∙ middle ∙ sym (grouped-factors a x y v w) in
+    let compare = λ (z : Rail). nand-inv (gate-xor u z) in
+    (λ i. nand (compare (output i)) (nand-inv (zero-xor b i))) ∙
+    rail-comm (compare (grouped-value a x y v w)) (nand-inv b)
+
+
+-- A transfer certificate is a leaf. Acceptance on the smaller graph
+-- rules out a mismatch on both numbered circuits, for every concrete
+-- completion of these seven input and answer rails.
+pub grouped-sound : (k j o p a u b : Rail) →
+    let rs = [ pin false, pin true, k, j, o, p, a, u, b ] in
+    closed done (grouped-net []) rs (grouped-root []) ≡ true →
+    (bs : Bits) → R rs bs →
+    (value (unfolded-net []) bs (unfolded-root []) ≡ false) ×
+    (value (grouped-net []) bs (grouped-root []) ≡ false)
+grouped-sound k j o p a u b ok bs h =
+    let rs = [ pin false, pin true, k, j, o, p, a, u, b ] in
+    let old = ap (λ (r : Rail). not r.1) (grouped-equivalent k j o p a u b) ∙ ok in
+    (sound done (unfolded-net []) rs (unfolded-root []) old bs h,
+     sound done (grouped-net []) rs (grouped-root []) ok bs h)
+
+-- A hidden low bit with the high observation pinned to zero admits
+-- either possible low observation, whether or not high is known. A proposed
+-- event at the unreachable second output must still be rejected.
+abbrev pub two-query : Bool → Cube
+two-query b = (([ false, false, false ], [ true ], [ b ]),
+               [ [ pin false, any ], [ any, pin false ], [ pin true ] ], done)
+
+pub checked-group :
+    (accepts grouped-net grouped-root (two-query false) ≡ true) ×
+    (accepts grouped-net grouped-root (two-query true) ≡ false) ×
+    (either-rail any (swap-rail any) ≡ any)
+checked-group = (refl, refl, refl)

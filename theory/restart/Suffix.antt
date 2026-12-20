@@ -1,0 +1,280 @@
+
+-- Relate an implementation with observable valid, alarm and sticky
+-- signals to the sampled Mealy machine. One edge returns the two
+-- pre-edge outputs and the post-edge hardware state.
+pub record Interface (H M O : Type 0) : Type 0 where
+    pub code : H → M
+    pub sticky : H → Bool
+    pub edge : H → Bool → O → Bool × Bool × H
+    pub pulse : H → H
+
+mod _ {H M O : Type 0} (d : Mealy M O) (hw : Interface H M O) where
+    abbrev pub Cleared : H → Type 0
+    Cleared h = (hw.code h ≡ d.initial) × (hw.sticky h ≡ false)
+
+    abbrev pub ResetStep : H → O → Type 0
+    ResetStep h w =
+        let step = hw.edge h true w in
+        (step.0 ≡ false) × (step.1 ≡ false) × Cleared step.2
+
+    abbrev pub ActiveStep : H → O → Type 0
+    ActiveStep h w =
+        let step = hw.edge h false w in
+        (step.0 ≡ true) × (step.1 ≡ d.output (hw.code h) w) ×
+        (hw.code step.2 ≡ d.update (hw.code h) w) ×
+        (hw.sticky step.2 ≡ (hw.sticky h || step.1))
+
+    abbrev pub StepCheck : Bool → Type 0
+    StepCheck async =
+        ((h : H) (w : O) → ResetStep h w) ×
+        ((h : H) (w : O) → ActiveStep h w) ×
+        (async ≡ true → (h : H) → Cleared (hw.pulse h))
+
+-- Project a variable number of restarts onto the current reset epoch.
+-- A pulse is an asserted and released reset with no intervening clock.
+-- The plant takes its reset transition on both types of reset.
+pub data Schedule (S U H : Type 0) : Type 0 where
+    startup : S → H → U → Schedule S U H
+    reset-clock : Schedule S U H → U → Schedule S U H
+    reset-pulse : Schedule S U H → U → Schedule S U H
+    run-clock : Schedule S U H → U → Schedule S U H
+
+abbrev pub Responsive : {S U H : Type 0} → Bool → Schedule S U H → Type 0
+Responsive async (startup s h u) = Unit {0}
+Responsive async (reset-clock p u) = Unit {0}
+Responsive async (reset-pulse p u) = async ≡ true
+Responsive async (run-clock p u) = Responsive async p
+
+mod _ {S U H : Type 0} (reset next : S → U → S) (allow : S → U → Bool) where
+    abbrev pub epoch : Schedule S U H → Prefix S U
+    epoch (startup s h u) = reset-edge s u
+    epoch (reset-clock p u) = reset-edge (entry reset next allow (epoch p)) u
+    epoch (reset-pulse p u) = reset-edge (entry reset next allow (epoch p)) u
+    epoch (run-clock p u) = clock-edge (epoch p) u
+
+    abbrev pub present-state : Schedule S U H → S
+    present-state p = entry reset next allow (epoch p)
+
+    -- Only the most recent reset must be shared and only its suffix
+    -- must be legal. A later common reset can recover from a lost pulse.
+    abbrev pub Armed : Bool → Schedule S U H → Type 0
+    Armed async p = Responsive async p × Enabled reset next allow (epoch p)
+
+    -- A constructive witness identifies the most recent event by its
+    -- distance in active edges. No witness can cross a reset boundary.
+    mod _ (event : S → U → Bool) where
+        abbrev pub Latest : Schedule S U H → ℕ → Type 0
+        Latest (startup s h u) n = ⊥
+        Latest (reset-clock p u) n = ⊥
+        Latest (reset-pulse p u) n = ⊥
+        Latest (run-clock p u) zero = event (present-state p) u ≡ true
+        Latest (run-clock p u) (suc n) =
+            (event (present-state p) u ≡ false) × Latest p n
+
+        pub latest-unique : (p : Schedule S U H) (i j : ℕ) → Latest p i → Latest p j → i ≡ j
+        latest-unique (startup s h u) i j a b = absurd a
+        latest-unique (reset-clock p u) i j a b = absurd a
+        latest-unique (reset-pulse p u) i j a b = absurd a
+        latest-unique (run-clock p u) zero zero a b = refl
+        latest-unique (run-clock p u) zero (suc j) a b = absurd (true≢false (sym a ∙ b.0))
+        latest-unique (run-clock p u) (suc i) zero a b = absurd (true≢false (sym b ∙ a.0))
+        latest-unique (run-clock p u) (suc i) (suc j) a b =
+            ap suc (latest-unique p i j a.1 b.1)
+
+
+        next-hit : (p : Schedule S U H) (u : U) (old : Bool) →
+            ((old ≡ true) ↔ ((n : ℕ) × Latest p n)) →
+            ((old || event (present-state p) u) ≡ true) ↔ ((n : ℕ) × Latest (run-clock p u) n)
+        next-hit p u old ih =
+            (λ h. now (event (present-state p) u) refl h, λ x. found x.0 x.1)
+          where
+            now : (b : Bool) → event (present-state p) u ≡ b →
+                (old || b) ≡ true → (n : ℕ) × Latest (run-clock p u) n
+            now true e h = (zero, e)
+            now false e h =
+                let earlier = ih.0 (sym (or-false old) ∙ h) in
+                (suc earlier.0, (e, earlier.1))
+            found : (n : ℕ) → Latest (run-clock p u) n → (old || event (present-state p) u) ≡ true
+            found zero e = ap (λ b. old || b) e ∙ or-true old
+            found (suc n) e = ap (λ b. b || event (present-state p) u) (ih.1 (n, e.1))
+
+    mod _ {M O : Type 0} (symbol : S → U → O) (hw : Interface H M O) where
+        abbrev pub hardware : Schedule S U H → H
+        hardware (startup s h u) = (hw.edge h true (symbol s u)).2
+        hardware (reset-clock p u) = (hw.edge (hardware p) true (symbol (present-state p) u)).2
+        hardware (reset-pulse p u) = hw.pulse (hardware p)
+        hardware (run-clock p u) = (hw.edge (hardware p) false (symbol (present-state p) u)).2
+
+        abbrev pub sample-edge : Schedule S U H → U → Bool × Bool × H
+        sample-edge p u = hw.edge (hardware p) false (symbol (present-state p) u)
+
+        mod _ (event : S → U → Bool) (d : Mealy M O) (related : S × M → Type 0)
+              (async : Bool) where
+            abbrev pub InSync : Schedule S U H → Type 0
+            InSync p =
+                (hw.code (hardware p) ≡ memory d (history reset next allow symbol event (epoch p))) ×
+                related (present-state p, hw.code (hardware p)) ×
+                ((hw.sticky (hardware p) ≡ true) ↔ ((n : ℕ) × Latest event p n))
+
+            abbrev pub Reports : Schedule S U H → Type 0
+            Reports p = InSync p ×
+                ((u : U) → allow (present-state p) u ≡ true →
+                    ((sample-edge p u).0 ≡ true) ×
+                    ((sample-edge p u).1 ≡ event (present-state p) u) ×
+                    InSync (run-clock p u))
+
+            abbrev pub RestartExact : Type 0
+            RestartExact = (p : Schedule S U H) → Armed async p → Reports p
+
+            mod _ (sim : Simulation reset next allow symbol event d related)
+                  (step : StepCheck d hw async) where
+                pub code-exact : (p : Schedule S U H) → Armed async p →
+                    hw.code (hardware p) ≡ memory d (history reset next allow symbol event (epoch p))
+                code-exact (startup s h u) ok = (step.0 h (symbol s u)).2.0
+                code-exact (reset-clock p u) ok =
+                    (step.0 (hardware p) (symbol (present-state p) u)).2.0
+                code-exact (reset-pulse p u) ok = (step.2 ok.0 (hardware p)).0
+                code-exact (run-clock p u) ok =
+                    let w = symbol (present-state p) u in
+                    (step.1 (hardware p) w).2 ∙
+                        ap (λ code. d.update code w) (code-exact p (ok.0, ok.1.0))
+
+                pub alarm-exact : (p : Schedule S U H) → Armed async p →
+                    (u : U) → allow (present-state p) u ≡ true →
+                    (sample-edge p u).1 ≡ event (present-state p) u
+                alarm-exact p ok u legal =
+                    let w = symbol (present-state p) u in
+                    (step.1 (hardware p) w).1 ∙ ap (λ code. d.output code w) (code-exact p ok) ∙
+                    stream-sound reset next allow symbol event d related sim (epoch p, ok.1, u, legal)
+
+                pub sticky-exact : (p : Schedule S U H) → Armed async p →
+                    (hw.sticky (hardware p) ≡ true) ↔ ((n : ℕ) × Latest event p n)
+                sticky-exact (startup s h u) ok =
+                    let clear = (step.0 h (symbol s u)).2.1 in
+                    (λ on. absurd (false≢true (sym clear ∙ on)), λ t. absurd t.1)
+                sticky-exact (reset-clock p u) ok =
+                    let clear = (step.0 (hardware p) (symbol (present-state p) u)).2.1 in
+                    (λ on. absurd (false≢true (sym clear ∙ on)), λ t. absurd t.1)
+                sticky-exact (reset-pulse p u) ok =
+                    let clear = (step.2 ok.0 (hardware p)).1 in
+                    (λ on. absurd (false≢true (sym clear ∙ on)), λ t. absurd t.1)
+                sticky-exact (run-clock p u) ok =
+                    let update = (step.1 (hardware p) (symbol (present-state p) u)).3 in
+                    let prev : Armed async p = (ok.0, ok.1.0) in
+                    let correct = alarm-exact p prev u ok.1.1 in
+                    let earlier = hw.sticky (hardware p) in
+                    let rewrite = update ∙ ap (λ b. earlier || b) correct in
+                    let rule = next-hit event p u earlier (sticky-exact p prev) in
+                    (λ on. rule.0 (sym rewrite ∙ on), λ t. rewrite ∙ rule.1 t)
+
+                pub aligned-now : (p : Schedule S U H) → Armed async p → InSync p
+                aligned-now p ok =
+                    let code = code-exact p ok in
+                    let pair = synchronized reset next allow symbol event d related sim (epoch p) ok.1 in
+                    (code, subst (λ m. related (present-state p, m)) (sym code) pair,
+                     sticky-exact p ok)
+
+                pub restart-sound : RestartExact
+                restart-sound p ok =
+                    (aligned-now p ok, λ u legal.
+                       ((step.1 (hardware p) (symbol (present-state p) u)).0,
+                        alarm-exact p ok u legal,
+                        aligned-now (run-clock p u) (ok.0, (ok.1, legal))))
+
+-- Semantics of the fixed ww_monitor wrapper. A missing case defaults
+-- to (false, initial), handled when expanding the concrete case rows.
+-- The sticky register holds its old value on a negative decision.
+mod _ {M O : Type 0} (initial : M) (cells : M → O → Bool × M) where
+    abbrev pub sampled-step : M × Bool → Bool → O → Bool × Bool × (M × Bool)
+    sampled-step h clear w =
+        let row = cells h.0 w in
+        (not clear, not clear && row.0,
+         cond clear (initial, false) (row.1, cond row.0 true h.1))
+
+    abbrev pub wrapper : Bool → Interface (M × Bool) M O
+    wrapper async = record {
+        code = λ h. h.0; sticky = λ h. h.1;
+        edge = sampled-step; pulse = λ h. cond async (initial, false) h
+    }
+
+sticky-update : (old decision : Bool) → cond decision true old ≡ (old || decision)
+sticky-update old false = sym (or-false old)
+sticky-update old true = sym (or-true old)
+
+mod _ {M O : Type 0} (d : Mealy M O) (cells : M → O → Bool × M) (async : Bool) where
+    pub table-step : ((m : M) (w : O) → cells m w ≡ (d.output m w, d.update m w)) →
+        StepCheck d (wrapper d.initial cells async) async
+    table-step check =
+        (λ h w. (refl, refl, (refl, refl)),
+         λ h w. (refl, (λ i. (check h.0 w i).0), (λ i. (check h.0 w i).1),
+                 sticky-update h.1 (cells h.0 w).0),
+         λ armed h. let reset = ap (λ b. cond b (d.initial, false) h) armed in
+            ((λ i. (reset i).0), (λ i. (reset i).1)))
+
+-- A stream may interleave active edges, clocks held in reset and
+-- pulses wholly between clocks. Its obligations are local input
+-- legality and a reset style that can actually see each pulse.
+pub data Command (U : Type 0) : Type 0 where
+    tick-command held-command pulse-command : U → Command U
+
+mod _ {S U H : Type 0} where
+    abbrev pub issue : Schedule S U H → Command U → Schedule S U H
+    issue p (tick-command u) = run-clock p u
+    issue p (held-command u) = reset-clock p u
+    issue p (pulse-command u) = reset-pulse p u
+
+    abbrev pub before : Schedule S U H → (ℕ → Command U) → ℕ → Schedule S U H
+    before start drive zero = start
+    before start drive (suc n) = issue (before start drive n) (drive n)
+
+    mod _ (reset next : S → U → S) (allow : S → U → Bool) (async : Bool) where
+        abbrev pub LegalCommand : Schedule S U H → Command U → Type 0
+        LegalCommand p (tick-command u) = allow (present-state reset next allow p) u ≡ true
+        LegalCommand p (held-command u) = Unit {0}
+        LegalCommand p (pulse-command u) = async ≡ true
+
+        rearmed : (p : Schedule S U H) (cmd : Command U) →
+            Armed reset next allow async p → LegalCommand p cmd →
+            Armed reset next allow async (issue p cmd)
+        rearmed p (tick-command u) ok legal = (ok.0, (ok.1, legal))
+        rearmed p (held-command u) ok legal = (tt, tt)
+        rearmed p (pulse-command u) ok legal = (legal, tt)
+
+        mod _ {M O : Type 0} (symbol : S → U → O) (hw : Interface H M O)
+              (event : S → U → Bool) (d : Mealy M O) (related : S × M → Type 0) where
+            abbrev pub Effect : Schedule S U H → Command U → Type 0
+            Effect p (tick-command u) =
+                let out = sample-edge reset next allow symbol hw p u in
+                (out.0 ≡ true) × (out.1 ≡ event (present-state reset next allow p) u)
+            Effect p (held-command u) = ResetStep d hw (hardware reset next allow symbol hw p)
+                (symbol (present-state reset next allow p) u)
+            Effect p (pulse-command u) = Cleared d hw (hardware reset next allow symbol hw (reset-pulse p u))
+
+            abbrev pub EveryInstant : Type 0
+            EveryInstant = (s : S) (h : H) (u : U) (drive : ℕ → Command U) →
+                ((n : ℕ) → LegalCommand (before (startup s h u) drive n) (drive n)) →
+                (n : ℕ) →
+                let p = before (startup s h u) drive n in
+                InSync reset next allow symbol hw event d related async p × Effect p (drive n) ×
+                InSync reset next allow symbol hw event d related async (issue p (drive n))
+
+            mod _ (check : StepCheck d hw async)
+                  (works : RestartExact reset next allow symbol hw event d related async) where
+                effect : (p : Schedule S U H) (cmd : Command U) →
+                    Armed reset next allow async p → LegalCommand p cmd → Effect p cmd
+                effect p (tick-command u) ok legal =
+                    let out = (works p ok).1 u legal in (out.0, out.1)
+                effect p (held-command u) ok legal = check.0 (hardware reset next allow symbol hw p)
+                    (symbol (present-state reset next allow p) u)
+                effect p (pulse-command u) ok legal = check.2 legal (hardware reset next allow symbol hw p)
+
+                pub indefinite : EveryInstant
+                indefinite s h u drive legal n =
+                    let p = before (startup s h u) drive n in
+                    ((works p (ready n)).0, effect p (drive n) (ready n) (legal n),
+                     (works (issue p (drive n)) (ready (suc n))).0)
+                  where
+                    ready : (k : ℕ) → Armed reset next allow async (before (startup s h u) drive k)
+                    ready zero = (tt, tt)
+                    ready (suc k) = rearmed (before (startup s h u) drive k) (drive k)
+                        (ready k) (legal k)

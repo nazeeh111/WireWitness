@@ -1,0 +1,3 @@
+from std.Bool use false≢true, not, ◌||◌, ◌&&◌, or-true, or-false
+from std.Logic use ◌↔◌
+from std.Path use subst

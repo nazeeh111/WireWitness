@@ -4,30 +4,41 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import tempfile
 from pathlib import Path
 
-from check_antt import sha
 from check_quote import recheck
 from deps import ROOT, check_source
+from restart_terms import extend
 from stream_terms import Quotation
 
 THEORY = ROOT / "theory/src/Lib.antt"
 FINITE = ROOT / "theory/finite"
+RESTART = ROOT / "theory/restart"
 
 
-def source(data):
+def source(data, monitor=None):
     if len(data) > 4 * 1024 * 1024:
         raise ValueError("Choose a smaller tracking table for direct quotation")
+    if monitor is not None and len(monitor) > 1024 * 1024:
+        raise ValueError("Use a generated table monitor no larger than 1 MiB")
     try:
-        terms = Quotation(json.loads(data))
+        model = json.loads(data)
+        terms = Quotation(model)
+        if monitor is not None:
+            extend(terms, model, monitor)
     except (IndexError, TypeError, KeyError) as exc:
         raise ValueError("Malformed tracking certificate") from exc
     theory = THEORY.read_text()
     if "finite-window" in terms.claims:
         # Extend the final module with the rank and finite search proofs.
         theory = (FINITE / "Imports.antt").read_text() + theory + (FINITE / "Suffix.antt").read_text()
+    if monitor is not None:
+        theory = (
+            (RESTART / "Imports.antt").read_text() + theory + (RESTART / "Suffix.antt").read_text()
+        )
     return theory + "\n" + "\n".join(terms.source) + "\n", terms.claims
 
 
@@ -35,7 +46,8 @@ def check(args, folder):
     upstream = args.upstream.resolve()
     check_source(upstream)
     data = args.model.read_bytes()
-    text, claims = source(data)
+    monitor = args.monitor.read_bytes() if args.monitor else None
+    text, claims = source(data, monitor)
     project = folder / "clock"
     (project / "src").mkdir(parents=True)
     (project / "src/Lib.antt").write_text(text)
@@ -44,14 +56,27 @@ def check(args, folder):
     cache = folder / "cache"
     cache.mkdir()
     receipt = recheck(project, cache, args.antt, args.core, args.runner, claims, extensions=())
-    if args.model.read_bytes() != data or source(data) != (text, claims):
+    if (
+        args.model.read_bytes() != data
+        or (args.monitor and args.monitor.read_bytes() != monitor)
+        or source(data, monitor) != (text, claims)
+    ):
         raise SystemExit("Changed inputs during AnTT replay")
-    return {**receipt, "track_sha256": sha(args.model)}
+    return {
+        **receipt,
+        "track_sha256": hashlib.sha256(data).hexdigest(),
+        **({"monitor_sha256": hashlib.sha256(monitor).hexdigest()} if monitor is not None else {}),
+    }
 
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("model", type=Path, help="track.json from a replayed continuous monitor")
+    p.add_argument(
+        "--monitor",
+        type=Path,
+        help="also quote the generated monitor.sv case items and check shared reset behavior",
+    )
     p.add_argument("--upstream", type=Path, default=ROOT / "build/rattle")
     p.add_argument("--antt", default="antt")
     p.add_argument("--core", default="antt-core")
@@ -71,6 +96,10 @@ def main():
         with args.out.open("x", encoding="utf-8") as file:
             file.write(text + "\n")
     print(text)
+    if args.monitor:
+        print(
+            "Restart results use the quoted case rows and the reset semantics of the generated wrapper."
+        )
     print(
         "These claims cover the projected table. Use ww track --replay for the source, input witnesses and price checks."
     )
