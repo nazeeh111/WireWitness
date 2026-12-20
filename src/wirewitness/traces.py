@@ -7,7 +7,7 @@ from itertools import chain
 from .common import Error
 from .hardware import probe_map, shape
 from .logic import bit
-from .rtl import Circuit
+from .rtl import Circuit, port_labels
 
 
 def signed_word(bits, values):
@@ -105,7 +105,7 @@ def executions(traces):
         yield f"sample_{side}", side == "bad", sample
 
 
-def vcd(w, traces):
+def vcd(w, traces, *, legacy=False):
     """Emit each execution in its own scope on a shared sample clock."""
     code = [
         "$timescale 1 ns $end",
@@ -114,13 +114,25 @@ def vcd(w, traces):
         "$var wire 1 t target $end",
         "$var wire 1 d decision $end",
     ]
+    # The VCD bus already names its bits. Declaring a second VCD identifier
+    # for one of them would make that bit ambiguous during diagnosis.
+    covered = set()
+    if not legacy:
+        names = {row["name"] for row in traces["signals"]}
+        bases = {name.rpartition("[")[0] for name in names if name.endswith("]")}
+        for name in names & bases:
+            net = w.circuit.module["netnames"][name]
+            labels = port_labels(name, net)
+            covered.update([name + "[0]"] if labels == [name] else labels)
     signals = []
     for title, _, run in executions(traces):
         code.append(f"$scope module {title} $end")
         event = "ww_event"
-        while event in run["signals"]:
+        while event in run["signals"] or (not legacy and event + "[0]" in run["signals"]):
             event += "_"
         for name, values in chain([(event, run["event"])], run["signals"].items()):
+            if name in covered:
+                continue
             key = f"n{len(signals)}"
             meta = None if name == event else w.circuit.module["netnames"].get(name)
             span = ""

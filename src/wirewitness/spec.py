@@ -9,7 +9,10 @@ from pathlib import Path
 from .common import Error, parse_json
 
 ID = r"[A-Za-z_][A-Za-z0-9_$]*"
-NET = rf"{ID}(?:\.{ID})*(?:\[\d+\])?"
+# Yosys preserves indices in named generate scopes. Keep the full label
+# intact for exact lookup, including any bit select on the final component.
+_NET_PART = rf"{ID}(?:\[[0-9]+\])?"
+NET = rf"{_NET_PART}(?:\.{_NET_PART})*"
 
 
 def require(condition, message):

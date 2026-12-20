@@ -147,11 +147,11 @@ class Guard:
             "binding": self.project.binding,
         }
 
-    def files(self):
+    def files(self, *, legacy_vcd=False):
         files = {
             "guard.json": canonical(self.record),
             "report.json": canonical(self.report()),
-            "samples.vcd": vcd(self.w, self.traces).encode(),
+            "samples.vcd": vcd(self.w, self.traces, legacy=legacy_vcd).encode(),
             **{k: v.encode() for k, v in self.hardware().items()},
         }
         files.update(proof.artifacts(self.problems, self.trees))

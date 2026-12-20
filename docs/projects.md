@@ -67,7 +67,7 @@ The grammar is smaller than SystemVerilog. An expression must produce one bit. G
 
 | Syntax | Example | Meaning |
 | --- | --- | --- |
-| Signals | `status.busy`, `state[3]` | A retained net or a bit with the original HDL index |
+| Signals | `channel[0].bad`, `state[3]` | A retained net or a bit with the original HDL index |
 | Constants | `0`, `1`, `8'h80`, `4'd3`, `3'b101` | Unsized zero and one, or unsigned binary, decimal or hex |
 | Unary | `!valid`, `~bus` | Logical or bitwise negation |
 | Comparisons | `state == 3'd5`, `a != b` | Equal-width operands |
@@ -98,7 +98,8 @@ For a four-bit payload costing four units plus one per stored bit, the options a
 
 - Use ordered, self-contained `.v`, `.sv`, `.vh` or `.svh` files inside the project. Relative paths only. Provide preprocessed sources for include-heavy designs. The importer rejects common external file operations. Compile only trusted RTL.
 - `parameters` maps simple top-level names to nonnegative integers up to 2,147,483,647. For example, `{"DATA_WIDTH": 32}`. Values are applied during elaboration.
-- Use simple identifiers for top and ports. Reserve the `ww_` prefix. Hierarchical signal names are allowed when retained by Yosys. The clock and optional reset are distinct scalar input ports.
+- Use simple identifiers for top and ports. Reserve the `ww_` prefix. The clock and optional reset are distinct scalar input ports.
+- Copy the exact retained name from `ww inspect`. Each dot-separated identifier may have one nonnegative decimal index. In `channel[0].data[3]`, the first index picks the generate scope and the second selects HDL bit 3. Quote names with brackets in shell commands. For escaped identifiers, slices or multiple indices on one identifier, expose a simple named alias in your RTL.
 - The supported subset lowers to Boolean combinational cells and positive-edge, single-clock registers. An asynchronous reset must match the declared line and polarity. Mixed or gated clocks, latches, unresolved black boxes, inouts and unsupported cells stop import. Memories are mapped to logic and can grow quickly.
 - RTL X or Z values reaching the selected cone cause rejection. An unreachable branch behind a repeated mux selector can be removed. This is two-state reasoning on the lowered circuit. Four-state simulation, unknown power-up behavior and actual reset sequencing require separate review.
 - Project files have unique keys. The portable form is a JSON object with `"format": "wirewitness.project/1"`, the same project under `config` and all source strings under `sources` keyed by filename. A portable project can contain proprietary RTL.
@@ -113,6 +114,8 @@ The [WBScope walkthrough](../integration/wbscope/README.md) includes a real simu
 ```
 
 `--probe put=bench.command --probe ack=bench.answer` replaces the observed list with explicit bindings. `--reset-net bench.rst` checks reset at measured edges. For a design with asynchronous reset the reader also rejects active or unknown reset pulses inside the selected window. Without this argument the project’s reset conditions are assumptions. Only the selected input channels are evidence. An alarm or hidden internal state present elsewhere in the file is ignored.
+
+If a VCD declaration named `data[2]` and bit 2 of `data` have different identifiers, requesting `data[2]` is ambiguous. Map the whole vector or choose a unique VCD alias. Repeated declarations of the same stored bit are allowed. WireWitness exports a complete vector once when a trace includes both a bus and a selected bit. Older evidence bundles with redundant bit declarations still replay if their generated files match exactly. When using such a VCD as a new capture, select the whole bus or regenerate the trace.
 
 The reader uses the values before all updates sharing a rising-edge timestamp. X and Z data bits are wildcards. Unknown clocks, dump gaps and conflicting clock values at one timestamp cause an error. One contiguous window is analyzed. Reports contain example completions, possibly with arbitrary choices for unknowns. The evidence for an inconsistent capture may identify misaligned samples, a bad mapping or a violated design assumption.
 

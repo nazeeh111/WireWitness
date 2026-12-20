@@ -6,10 +6,10 @@ import unittest
 from pathlib import Path
 
 from wirewitness import proof
-from wirewitness.capture import options, sample
-from wirewitness.common import Error, execute, tool
+from wirewitness.capture import header, options, resolve, sample
+from wirewitness.common import Budget, Error, execute, tool
 from wirewitness.diagnosis import Diagnosis, reconstruct
-from wirewitness.engine import Project
+from wirewitness.engine import Project, verify_bundle, write_files
 
 TIME = 300
 RTL = """module dut(input clk,rst,input [2:4] d,output bad,output reg ack);
@@ -78,6 +78,57 @@ class CaptureTests(unittest.TestCase):
         self.assertTrue(sample(self.p.window, dump(), scalar).facts[0].value)
         self.assertFalse(sample(self.p.window, dump("1"), scalar).facts[0].value)
 
+    def test_vcd_bit_aliases_are_compared_by_identifier_and_position(self):
+        definitions = r"""$var wire 1 k flag $end
+        $var wire 1 k \flag[0] $end
+        $var wire 1 k \flag[0] $end
+        $var wire 1 q \flag[3] $end
+        $var wire 1 n \only[0] $end
+        $enddefinitions $end"""
+        names, _ = header(iter(definitions.split()))
+        self.assertEqual(resolve(names, "flag[0]"), [("k", 0)])
+        self.assertEqual(resolve(names, "flag[3]"), [("q", 0)])
+        self.assertEqual(resolve(names, "only[0]"), [("n", 0)])
+        other, _ = header(iter(definitions.replace("1 k flag", "1 u flag").split()))
+        with self.assertRaisesRegex(Error, "Map the whole vector"):
+            resolve(other, "flag[0]")
+        with self.assertRaisesRegex(Error, "Ambiguous VCD name"):
+            header(iter(definitions.replace("1 k", "1 u", 2).split()))
+
+    def test_exported_bit_names_round_trip_and_legacy_output_is_checked(self):
+        source = """module dut(input clk, input [2:4] d);
+            (* keep *) wire [1:0] ww_event = {d[3], d[4]};
+        endmodule"""
+        cfg = {
+            "top": "dut",
+            "clock": "clk",
+            "sources": ["c.sv"],
+            "event": "d[2] && !ww_event[0]",
+            "observed": ["d[2]", "ww_event[0]"],
+        }
+        p = Project(cfg, {"c.sv": source}, seconds=TIME)
+        result = p.search(Budget(TIME))
+        settings = options(p.spec, "WireWitness.sample_bad", "WireWitness.clk")
+        for side, value in (("bad", True), ("clear", False)):
+            settings["map"] = {k: f"WireWitness.sample_{side}.{k}" for k in p.spec.observed}
+            facts = sample(p.window, result.files()["witnesses.vcd"], settings).facts
+            bits = {f.signal: f.value for f in facts}
+            self.assertEqual(bits["d[2]"] and not bits["ww_event[0]"], value)
+        if proof.executable():
+            result.certify(timeout=TIME)
+            old = result.files(legacy_vcd=True)
+            old["report.html"] = result.render(old)
+            with self.assertRaisesRegex(Error, "Ambiguous VCD name"):
+                sample(p.window, old["witnesses.vcd"], settings)
+            with tempfile.TemporaryDirectory() as td:
+                original, changed = Path(td) / "old", Path(td) / "changed"
+                write_files(original, p.binding, old)
+                verify_bundle(p, original, eda=False, timeout=TIME)
+                old["witnesses.vcd"] += b"\n"
+                write_files(changed, p.binding, old)
+                with self.assertRaisesRegex(Error, "Regenerated witnesses.vcd"):
+                    verify_bundle(p, changed, eda=False, timeout=TIME)
+
     def test_reject_bad_edges_and_metadata(self):
         for payload, settings in [
             (dump(), {"skip": 2}),
@@ -137,10 +188,14 @@ class CaptureTests(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which("iverilog") and shutil.which("vvp"), "requires Icarus")
     def test_icarus_real_dump(self):
-        tb = """module sim;
+        tb = r"""module sim;
 reg clk,rst;reg [2:4] d;
 wire bad,ack;
 dut circuit(clk,rst,d,bad,ack);
+for (genvar i=0; i<1; i=i+1) begin : lane
+  wire [2:4] data = d;
+  wire \data[2] = !data[2];
+end
 initial begin
   $dumpfile("s.vcd");$dumpvars(0,sim);
   clk=0;rst=1;d=3'b000;
@@ -155,6 +210,15 @@ endmodule"""
             execute([tool("iverilog"), "-g2012", "-s", "sim", "sim.sv"], cwd=wd)
             execute([tool("vvp"), "a.out"], cwd=wd)
             data = (wd / "s.vcd").read_bytes()
+        path = "sim.lane[0].data"
+        vector = options(self.p.spec, "sim", skip=1, mapping={"d": path}, reset="sim.rst")
+        values = sample(self.p.window, data, vector).facts
+        self.assertEqual(
+            {f.signal: f.value for f in values}, {"d[2]": True, "d[3]": False, "d[4]": False}
+        )
+        scalar = {**vector, "map": {"d[2]": path + "[2]"}}
+        with self.assertRaisesRegex(Error, "Ambiguous VCD name"):
+            sample(self.p.window, data, scalar)
         p = Project(
             {**CFG, "start": "reset", "delay": 1, "observed": ["ack"]},
             self.sources,

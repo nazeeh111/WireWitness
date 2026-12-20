@@ -141,16 +141,27 @@ def header(tokens):
 
 
 def resolve(names, name):
+    # An escaped VCD declaration can spell exactly the same path as a
+    # bit of another vector. Accept aliases only for the same stored bit.
+    direct = None
     if name in names:
         entry = names[name]
         # Bits in a VCD vector value are written MSB first.
-        return [(entry.key, i) for i in reversed(range(entry.width))]
+        direct = [(entry.key, i) for i in reversed(range(entry.width))]
     m = re.fullmatch(r"(.+)\[(-?\d+)\]", name)
     if m and m[1] in names:
         var = names[m[1]]
         index = int(m[2])
         if min(var.left, var.right) <= index <= max(var.left, var.right):
-            return [(var.key, abs(index - var.left))]
+            bit = [(var.key, abs(index - var.left))]
+            require(
+                direct is None or direct == bit,
+                f"Ambiguous VCD name {name!r} matches a declaration and a different bit. "
+                "Map the whole vector or use a unique alias.",
+            )
+            return bit
+    if direct is not None:
+        return direct
     raise Error(f"No VCD signal {name!r}. Check --scope or supply --probe NET=PATH.")
 
 

@@ -136,7 +136,9 @@ def show(result, as_json=False, out=None):
         )
         print("  Monitor inputs  " + (", ".join(p["net"] for p in report["pins"]) or "constant"))
     if report["traces"]["pairs"]:
-        print(f"  {len(report['traces']['pairs'])} conflicting pairs  ·  see witnesses.vcd")
+        pairs = len(report["traces"]["pairs"])
+        where = f"  ·  see {out / 'witnesses.vcd'}" if out else ""
+        print(f"  {pairs} conflicting pair{'s' if pairs != 1 else ''}{where}")
     if checked:
         print(f"  Rattle accepted {len(result.problems)} obligations")
         if result.certificate_path == "optimum":
@@ -449,7 +451,7 @@ def parser():
         ("diagnose", diagnose, "explain a VCD capture under the project and replay its evidence"),
         ("resolve", resolve, "choose the cheapest next readings for the same captured execution"),
         ("inspect", inspect, "list retained RTL nets and widths"),
-        ("verify", verify, "reconstruct and replay a bundle without placement or SAT search"),
+        ("verify", verify, "reconstruct and replay a bundle without placement search or Z3"),
         ("sweep", sweep, "compare instrumentation cost against allowed detection delay"),
         ("studio", studio, "serve the local interactive debugger"),
     ]:

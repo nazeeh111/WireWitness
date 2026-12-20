@@ -144,6 +144,36 @@ class PreservationTests(unittest.TestCase):
                     with self.assertRaisesRegex(Error, reason):
                         check_preservation(job, p.circuit, "monitor.sv", TIME, tap_port(hw))
 
+    def test_generated_scope_and_ascending_bus(self):
+        p = project(
+            """module top(input clk, rst, input [0:1] a, b, output [0:1] z);
+                for (genvar i = 0; i < 2; i = i + 1) begin : channel
+                    (* keep *) wire [2:3] data = {a[i], b[i]};
+                    (* keep *) wire bad = data[2] && !data[3];
+                    assign z[i] = bad;
+                end
+            endmodule""",
+            reset={"signal": "rst", "active": 1},
+            start="reset",
+            observed=["channel[1].data"],
+            event="channel[1].bad",
+        )
+        c = p.circuit
+        self.assertEqual(c.wires("channel[1].bad"), c.wires("z[1]"))
+        self.assertEqual(c.wires("channel[1].data[2]"), c.wires("a[1]"))
+        self.assertEqual(c.wires("channel[1].data[3]"), c.wires("b[1]"))
+        with self.assertRaisesRegex(Error, "No retained signal"):
+            c.wires("channel[1].data[0]")
+        with self.assertRaisesRegex(Error, "duplicates a probe"):
+            p.window.taps(["channel[1].data", "a[1]"], 0)
+        result = p.search(Budget(TIME))
+        self.assertEqual(result.status, "observable")
+        self.assertTrue(result.validate(TIME)["integration_replay"])
+        self.assertNotIn("attached.sv", result.hardware())
+        names, _ = header(iter(vcd(result.w, result.traces).split()))
+        path = "WireWitness.sample_bad.channel[1].data"
+        self.assertEqual(resolve(names, path + "[2]"), [(names[path].key, 0)])
+
     def test_reject_ambiguous_escaped_bit_gated_clock_and_unknown_data(self):
         for text, expected in [
             (

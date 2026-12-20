@@ -179,11 +179,11 @@ class Result:
             "binding": self.project.binding,
         }
 
-    def files(self):
+    def files(self, *, legacy_vcd=False):
         files = {
             "experiment.json": canonical(self.record),
             "report.json": canonical(self.report()),
-            "witnesses.vcd": vcd(self.w, self.traces).encode(),
+            "witnesses.vcd": vcd(self.w, self.traces, legacy=legacy_vcd).encode(),
             **{name: data.encode() for name, data in self.hardware().items()},
         }
         files.update(proof.artifacts(self.problems, self.proofs))
@@ -290,6 +290,14 @@ def verify_artifacts(result, data, timeout, *, measurements=False, viewer=False)
     )
     result.certify(trees=archive["trees"], timeout=timeout)
     expected = result.files()
+    # Earlier exports duplicated bus bits in the VCD. Accept only an exact
+    # regeneration, including any HTML that embeds this historical output.
+    # Input captures still go through strict name resolution before replay.
+    if any(
+        name in expected and name in data and expected[name] != data[name]
+        for name in ("witnesses.vcd", "samples.vcd", "compatible.vcd")
+    ):
+        expected = result.files(legacy_vcd=True)
     # The producer may have built the same checker independently. Only
     # substitute this metadata field when comparing regenerated questions.
     record = parse_json(expected["proof.json"].decode())

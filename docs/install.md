@@ -31,7 +31,7 @@ The result is explicitly unchecked. The generated files include pending native q
 
 ## Check the published examples
 
-With the checker and EDA tools on your path, `make check-tour` unpacks and replays the studio downloads, including both diagnosis and adaptive policy data, and checks the FIFO memory lab. `make tracking-proof` checks continuous and finite history results using AnTT. `make channel-proof` checks the shared observation bus examples. `make channels` connects those circuits to an AXI stream register and a PicoRV32 simulation. `make test-live` starts the HTTP server on loopback, checks origin rejection, compiles RTL and exercises both capture operations. [The router guide](readings.md) lets you replay one policy directly. [The arbiter exercise](../integration/arbiter/README.md) checks original and wrapped third-party RTL.
+With the checker and EDA tools on your path, `make check-tour` unpacks and replays the studio downloads, including both diagnosis and adaptive policy data, and checks the FIFO and CPU bus labs. `make tracking-proof` checks continuous and finite history results using AnTT. `make channel-proof` checks the shared observation bus examples. `make channels` connects those circuits to an AXI stream register and a PicoRV32 simulation. After this run, `make axis-proof` checks the complete AXI control recurrence and its binary encoder in both AnTT kernels. `make test-live` starts the HTTP server on loopback, checks origin rejection, compiles RTL and exercises both capture operations. [The router guide](readings.md) lets you replay one policy directly. [The arbiter exercise](../integration/arbiter/README.md) checks original and wrapped third-party RTL.
 
 ## Build from source
 
@@ -94,7 +94,7 @@ The studio prints a loopback URL and serves one browser session at a time for an
 
 - `WIREWITNESS_KERNEL` selects a specific executable. Otherwise put `wirewitness-kernel` on `PATH` or use `build/wirewitness-kernel` in a checkout.
 - `WIREWITNESS_RUNNER` is a path to a trusted local launcher. It receives the checker path as its only argument and must preserve stdin, stdout and exit status. The checker target remains Linux x86-64. See [the validation environment](verification.md#validation-environment).
-- `./ww doctor` checks versions and runs a native split-tree self-test. A missing checker makes it return nonzero.
+- `./ww doctor` checks versions and runs a native split-tree self-test. A missing checker makes `doctor` exit with status 1.
 - `--no-eda` skips simulation and the hardware SAT check. Import and wrapper generation still use Yosys. `--explore` skips proof discovery. The two switches are independent.
 - The CLI uses exit 0 for a completed analysis, including a proved hidden or over-budget result. Use `--json` and inspect `status` and `proof`. Exit 2 signals a rejected input, missing tool or failed check. Exit 3 signals an explicit resource limit. Ctrl+C returns 130.
 

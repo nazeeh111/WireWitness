@@ -211,10 +211,10 @@ class Diagnosis:
             "samples": self.traces["samples"],
         }
 
-    def files(self):
+    def files(self, *, legacy_vcd=False):
         data = {"diagnosis.json": canonical(self.record), "report.json": canonical(self.report())}
         if self.record["samples"]:
-            data["compatible.vcd"] = vcd(self.project.window, self.traces).encode()
+            data["compatible.vcd"] = vcd(self.project.window, self.traces, legacy=legacy_vcd).encode()
         data.update(proof.artifacts(self.problems, self.trees))
         return data
 

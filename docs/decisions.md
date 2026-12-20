@@ -2,6 +2,10 @@
 
 This is an index of decisions that affect interpretation of evidence. For commands, start at [installation](install.md) and [replay](verification.md). Each receipt describes one run. Build locally to check it again.
 
+## 2026-12-20 · Capture identity
+
+An Icarus VCD can declare both the ascending vector `data [2:3]` and a distinct escaped scalar `\data[2]`. In a regression they held opposite values at the same sampled edge. Choosing the direct name silently reversed a diagnosis. The reader now [rejects ambiguous bindings](../src/wirewitness/capture.py) on both diagnosis and replay. Map a whole vector or use a unique alias. [Tests](../tests/test_capture.py) retain the real Icarus case. The proof checks the supplied readings, so the choice of source bit must be audited before invoking the checker.
+
 ## 2026-12-20 · Local inputs and crossing wires
 
 Treat local encoder inputs as a second objective only on request. A narrow message can require more local pins than an optimal raw bus. The [skid control proof](../integration/channel/CONTROL.md) establishes this independently of the [projection search](../src/wirewitness/channel_support.py). Five reachable pairs force the entire partition, up to polarity. The [second quotation](evidence/channel/axis/control.json) ties the equations to sampled truth tables. The original three control registers and sampling bench still require review.

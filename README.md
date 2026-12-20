@@ -27,11 +27,13 @@ Those prices come from the [mailbox project](src/wirewitness/examples/mailbox.js
 
 ## Three events over two wires
 
-[Step through a PicoRV32 simulation](https://nazeeh111.github.io/WireWitness/channel.html). Compare clocks 33 and 34. A byte store waits, then completes. The sender transmits `10` on both clocks. The receiver knows when the bus is ready, so it can tell a stall from an accepted write.
+[Step through a PicoRV32 simulation](https://nazeeh111.github.io/WireWitness/channel.html). Compare clocks 33 and 34. A byte store waits, then completes. The sender sees an address bit and four byte strobes. It transmits `10` on both clocks. The receiver knows when the bus is ready, so it can tell a stall from an accepted write.
 
 Hide `code[0]` on each clock. On the first, a full store and a byte store would both raise the stall bit. On the second, only the byte store raises the partial-write bit. The lab shows the alternative answer and the fewest wires needed to settle the selected sample.
 
-[Compile this channel](docs/channels.md) with `ww encode`. Across the full interface, every raw solution needs all five pins. The generated two-wire circuit matches all 256 legal rows. It costs extra logic at the sender. On an [AXI skid buffer](integration/channel/CONTROL.md), `--min-inputs` finds a subtle cost of compression. Two raw pins suffice, yet every exact one-wire encoder needs three local pins. AnTT checks this for all active prefixes after reset.
+[Compile this channel](docs/channels.md) with `ww encode`. Across the full interface, every raw solution needs all five pins. The [generated circuit](docs/evidence/channel/requests/bundle/channel.sv) matches all 256 legal rows. As in the [hand implementation](integration/channel/README.md), computing the code costs extra logic at the sender.
+
+On an [AXI skid buffer](integration/channel/CONTROL.md), `--min-inputs` finds a subtle cost of compression. Two raw pins suffice, yet every exact one-wire encoder needs three local pins. AnTT checks this for all active prefixes after reset.
 
 ## When another million samples won’t help
 
@@ -60,7 +62,7 @@ For new hardware, use Python 3.10+, Yosys, Z3, Icarus Verilog and a [built Rattl
 ./ww verify lab/project.json result --delay 1
 ```
 
-Open `result/report.html` or run `./ww studio lab/project.json` for a local compiler with signal inspection and capture analysis. To evaluate the search before building Rattle, use `./ww demo --explore`. The CLI and reports mark that output **unchecked**. Verification refuses it.
+Open `result/report.html` or run `./ww studio lab/project.json` for a local compiler with signal inspection and capture analysis. To evaluate the search before building Rattle, use `./ww demo --explore -o build/explore`. The CLI and reports mark that output **unchecked**. Verification refuses it.
 
 ## From an incident to an instrument
 
@@ -79,12 +81,6 @@ Open `result/report.html` or run `./ww studio lab/project.json` for a local comp
 | Can I inspect a concrete theorem? | [Quote a native transcript into AnTT](docs/verification.md#concrete-antt-replay) |
 
 A partial observer has four outputs. It can start a capture on **any possible failure**, stop on **certainty**, flag **ambiguity**, or report that the readings contradict the model. Each accepted class comes with a circuit that reconstructs a matching hidden execution.
-
-## Three events over two wires
-
-[Watch a PicoRV32 memory transfer](integration/channel/README.md). The sender sees an address bit and four write strobes. A trigger across the chip sees valid, instruction and ready. It needs to distinguish stalled loads, stalled stores and accepted partial writes in the high address region.
-
-Every subset of four raw wires loses information. A [two-bit code](docs/evidence/channel/requests/bundle/channel.sv) works for all 256 combinations at the interface. A hand-packed implementation attains the same width. The generated sender and receiver used nine LUT4s across separate synthesis runs, compared with seven at the raw receiver. This experiment trades logic for a narrower bus. [Compile it and inspect the four messages](docs/channels.md).
 
 ## What makes the result checkable
 
@@ -109,4 +105,4 @@ The checker, studio and CLI all run locally. [How it works](docs/architecture.md
 
 [Install](docs/install.md) · [Project format](docs/projects.md) · [Engineering record](docs/decisions.md) · [Contribute](CONTRIBUTING.md) · [Security](SECURITY.md) · [Apache-2.0](LICENSE) · [Third-party notices](NOTICE)
 
-Use `make test-all` for native, EDA and browser-logic tests. `make check-tour` replays every gallery download. `make quote`, `make adaptive-proof`, `make tracking-proof` and `make channel-proof` recheck the concrete examples in AnTT. `make bench` reproduces the RTL suite. [Small reproductions](CONTRIBUTING.md) of slow proofs, missed optimizations and unsupported cells are especially useful.
+Use `make test-all` for native, EDA and browser-logic tests. `make check-tour` replays every gallery download. `make quote`, `make adaptive-proof`, `make tracking-proof` and `make channel-proof` recheck the concrete examples in AnTT. Run `make channels` followed by `make axis-proof` for the AXI control proof. `make bench` reproduces the RTL suite. [Small reproductions](CONTRIBUTING.md) of slow proofs, missed optimizations and unsupported cells are especially useful.

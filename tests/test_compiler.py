@@ -6,9 +6,12 @@ import itertools
 import random
 import shutil
 import unittest
+from contextlib import redirect_stdout
+from io import StringIO
+from pathlib import Path
 
 from wirewitness import proof
-from wirewitness.cli import EXAMPLES
+from wirewitness.cli import EXAMPLES, show
 from wirewitness.common import Budget, Error, Limit
 from wirewitness.engine import Project
 from wirewitness.logic import bit
@@ -46,6 +49,12 @@ class CompilerTests(unittest.TestCase):
         project = example()
         a = solve(project)
         self.assertEqual(a.cost, 2)
+        with redirect_stdout(StringIO()) as log:
+            show(a)
+        self.assertNotIn("witnesses.vcd", log.getvalue())
+        with redirect_stdout(StringIO()) as log:
+            show(a, out=Path("my-design"))
+        self.assertIn("my-design/witnesses.vcd", log.getvalue())
         self.assertEqual(a.record["selected"], [0, 1])
         self.assertEqual(a.status, "repair")
         self.assertEqual([p["net"] for p in a.report()["pins"]], ["full", "put", "take"])

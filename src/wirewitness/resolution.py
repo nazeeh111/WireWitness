@@ -247,7 +247,7 @@ class Resolution:
             "tree": copy.deepcopy(a["tree"]),
         }
 
-    def files(self):
+    def files(self, *, legacy_vcd=False):
         trace = runs(
             self.w,
             self._record["fixed"],
@@ -256,7 +256,7 @@ class Resolution:
         files = {
             "resolution.json": canonical(self._record),
             "report.json": canonical(self.report()),
-            "compatible.vcd": vcd(self.w, trace).encode(),
+            "compatible.vcd": vcd(self.w, trace, legacy=legacy_vcd).encode(),
         }
         if self.worst is not None:
             files["adversary.json"] = canonical(self.adaptive_model())

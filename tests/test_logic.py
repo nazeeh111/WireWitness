@@ -9,6 +9,7 @@ from wirewitness.cuts import expand, suggest
 from wirewitness.expression import parse
 from wirewitness.logic import Graph, bit
 from wirewitness.obligations import Network
+from wirewitness.resolution import parse_menu
 from wirewitness.search import weighted_cover
 from wirewitness.spec import Spec
 from wirewitness.synthesis import Detector
@@ -117,6 +118,19 @@ class LogicTests(unittest.TestCase):
         ]:
             with self.assertRaises(Error):
                 Detector.restore({"method": "structural", "nodes": nodes, "root": root}, {"f@0"})
+
+    def test_generated_scope_syntax(self):
+        bit = "tile[12].channel[0].data[3]"
+        base = {"top": "unit", "clock": "clk", "event": bit, "sources": ["unit.sv"]}
+        self.assertEqual(list(parse(f"rose({bit})").names()), [bit])
+        self.assertEqual(Spec.parse({**base, "observed": [bit]}).observed, (bit,))
+        self.assertEqual(parse_menu([f"{bit}@2=7"]), [(bit, 2, 7)])
+        for name in ("g[i].x", "g[-1].x", "g[1:0].x", "g[0]..x", "g[0].x[1][2]", "g[1].x;"):
+            with self.subTest(name=name):
+                with self.assertRaises(Error):
+                    parse(name)
+                with self.assertRaises(Error):
+                    Spec.parse({**base, "observed": [name]})
 
     def test_strict_inputs_and_limits(self):
         base = {"top": "unit", "clock": "clk", "event": "e", "sources": ["sub/rtl.sv"]}
