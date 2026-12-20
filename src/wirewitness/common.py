@@ -64,6 +64,16 @@ def tool(name: str) -> str:
 
 
 def execute(args, *, cwd=None, data=None, timeout=90, log: Path | None = None) -> str:
+    env = None
+    if cwd:
+        name = Path(args[0]).name
+        if name.startswith("nextpnr"):
+            env = {**os.environ, "HOME": "."}
+        elif name == "yosys":
+            # The ABC bridge can split a temporary pathname at spaces
+            # when it emits its own Yosys script. Keep its files local
+            # to this job and use relative names even in a spaced cwd.
+            env = {**os.environ, "TMPDIR": "."}
     try:
         process = subprocess.run(
             [os.fspath(x) for x in args],
@@ -72,9 +82,7 @@ def execute(args, *, cwd=None, data=None, timeout=90, log: Path | None = None) -
             timeout=timeout,
             input=data,
             check=False,
-            env={**os.environ, "HOME": "."}
-            if Path(args[0]).name.startswith("nextpnr") and cwd
-            else None,
+            env=env,
         )
     except subprocess.TimeoutExpired as exc:
         raise Limit(f"{Path(args[0]).name} exceeded {timeout:g} seconds. No verdict.") from exc

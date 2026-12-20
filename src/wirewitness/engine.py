@@ -7,7 +7,7 @@ from pathlib import Path
 
 from . import __version__, proof, reach
 from .attachment import source_attachment
-from .common import Error, canonical, digest, parse_json
+from .common import Error, Limit, canonical, digest, parse_json
 from .hardware import hardware_miter, instrumented, monitor, probe_map
 from .model_claim import ModelClaim
 from .obligations import FORMAT, materialize, prepare
@@ -20,6 +20,10 @@ from .synthesis import synthesize
 from .traces import monitor_tb, runs, source_tb, vcd
 from .validation import check_eda, ice40
 from .window import Window
+
+MAX_FILE_BYTES = 128 * 1024 * 1024
+MAX_BUNDLE_BYTES = 256 * 1024 * 1024
+MAX_BUNDLE_FILES = 24
 
 
 class Netlist:
@@ -224,13 +228,26 @@ def write_bundle(out: Path, result, extra=None):
 def write_files(out: Path, binding, data):
     if out.exists() or out.is_symlink():
         raise Error(f"Output already exists at {out}. Choose a fresh directory with --out.")
-    data = {**data, "manifest.json": canonical(manifest(binding, data))}
+    # Only create a bundle the reader could accept. Reserve the manifest
+    # for the final completion marker and bound payloads before any write.
+    if len(data) > MAX_BUNDLE_FILES or sum(map(len, data.values())) > MAX_BUNDLE_BYTES:
+        raise Limit("Bundle exceeds file or byte limit. Reduce the design or capture size.")
+    for name, content in data.items():
+        require(
+            name == Path(name).name and name not in ("", ".", "..", "manifest.json"),
+            "Invalid output name",
+        )
+        if len(content) > MAX_FILE_BYTES:
+            raise Limit(f"Artifact {name} exceeds the replay size limit")
+    encoded = canonical(manifest(binding, data))
+    if len(encoded) > MAX_FILE_BYTES:
+        raise Limit("Bundle manifest exceeds the replay size limit")
+    data = {**data, "manifest.json": encoded}
     out.parent.mkdir(parents=True, exist_ok=True)
     # Creating the directory exclusively also prevents a second writer from
     # racing a partially written bundle. A failed job has no valid manifest.
     out.mkdir(mode=0o700)
     for name, content in data.items():
-        require(name == Path(name).name and name not in (".", ".."), "Invalid output name")
         with (out / name).open("xb") as stream:
             stream.write(content)
 
@@ -241,7 +258,7 @@ def read_files(out: Path, binding):
     def read(name):
         path = out / name
         require(
-            not path.is_symlink() and path.is_file() and path.stat().st_size <= 128 * 1024 * 1024,
+            not path.is_symlink() and path.is_file() and path.stat().st_size <= MAX_FILE_BYTES,
             f"Missing, linked or oversized artifact {name}",
         )
         return path.read_bytes()
@@ -253,7 +270,8 @@ def read_files(out: Path, binding):
     )
     names = {p.name for p in out.iterdir() if p.name != "manifest.json"}
     require(
-        len(names) <= 24 and sum((out / name).lstat().st_size for name in names) <= 256 * 1024 * 1024,
+        len(names) <= MAX_BUNDLE_FILES
+        and sum((out / name).lstat().st_size for name in names) <= MAX_BUNDLE_BYTES,
         "Bundle exceeds file or byte limit",
     )
     data = {name: read(name) for name in names}

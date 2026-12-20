@@ -1,7 +1,8 @@
-"""A tool version probe must leave a caller's workspace untouched."""
+"""Tool wrappers and synthesis must tolerate spaces and leave the caller's files alone."""
 
 import io
 import os
+import shutil
 import tempfile
 import unittest
 from contextlib import redirect_stdout
@@ -9,10 +10,23 @@ from pathlib import Path
 from unittest.mock import patch
 
 from wirewitness.cli import doctor
+from wirewitness.validation import ice40
 
 
 @unittest.skipUnless(os.name == "posix", "uses a POSIX tool wrapper")
 class DoctorTests(unittest.TestCase):
+    @unittest.skipUnless(shutil.which("yosys"), "requires Yosys with synth_ice40")
+    def test_abc_temporary_files_in_a_spaced_directory(self):
+        root = Path(__file__).resolve().parents[1]
+        monitor = (root / "docs/evidence/stream_fifo/bundle/monitor.sv").read_text()
+        with tempfile.TemporaryDirectory(prefix="ww synthesis jobs ") as name:
+            with patch.object(tempfile, "tempdir", name), patch.dict(os.environ, TMPDIR=name):
+                result = ice40(monitor, timeout=300)
+                self.assertEqual(os.environ["TMPDIR"], name)
+            self.assertGreater(result["lut4"], 0)
+            self.assertGreater(result["ff"], 0)
+            self.assertEqual(list(Path(name).iterdir()), [])
+
     def test_local_wrapper_does_not_use_callers_home_or_workspace(self):
         with tempfile.TemporaryDirectory(prefix="ww user files ") as name:
             root = Path(name)

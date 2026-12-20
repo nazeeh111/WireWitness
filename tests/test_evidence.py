@@ -13,8 +13,8 @@ from zipfile import ZipFile
 
 from wirewitness import proof
 from wirewitness.cli import EXAMPLES
-from wirewitness.common import Budget, Error, canonical
-from wirewitness.engine import Project, manifest, verify_bundle, write_bundle
+from wirewitness.common import Budget, Error, Limit, canonical
+from wirewitness.engine import Project, manifest, read_files, verify_bundle, write_bundle, write_files
 from wirewitness.obligations import Problem, materialize
 from wirewitness.spec import load_project
 from wirewitness.viewer import archive
@@ -30,6 +30,25 @@ def rewrite(directory, files, binding):
 
 
 class EvidenceTests(unittest.TestCase):
+    def test_replay_size_and_name_limits_apply_before_creating_output(self):
+        with tempfile.TemporaryDirectory() as root:
+            out = Path(root) / "nested/path"
+            cases = (
+                ({"manifest.json": b"{}"}, Error, "name"),
+                ({"ok": b"1", "../bad": b"x"}, Error, "name"),
+                ({str(i): b"x" for i in range(25)}, Limit, "byte limit"),
+                ({"report": b"x" * 513}, Limit, "replay size"),
+                ({"a": b"x" * 510, "b": b"x" * 91}, Limit, "byte limit"),
+            )
+            with patch.multiple("wirewitness.engine", MAX_FILE_BYTES=512, MAX_BUNDLE_BYTES=600):
+                for files, kind, why in cases:
+                    with self.subTest(why=why), self.assertRaisesRegex(kind, why):
+                        write_files(out, {}, files)
+                    self.assertFalse(out.parent.exists())
+                files = {"a": b"x" * 512, "b": b"x" * 88}
+                write_files(out, {}, files)
+                self.assertEqual(read_files(out, {}), files)
+
     def test_missing_machine_does_not_fall_back(self):
         with (
             patch.dict(os.environ, WIREWITNESS_KERNEL="this-checker-does-not-exist"),
