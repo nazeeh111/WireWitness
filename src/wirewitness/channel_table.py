@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from . import proposal, reach
 from .channel_graph import MAX_ROWS
+from .channel_support import projected_encoder
 from .common import Error, Limit
 from .logic import TRUE, Graph, bit
 from .model_claim import ModelClaim
@@ -204,7 +205,11 @@ class Relation:
 
             pair = (trial(i), trial(j)) if left > right else (trial(j), trial(i))
             return [ModelClaim(n.inputs, n.gates, legal, events[event], x + y, [], [pair], None)]
-        code = lookup(n, x, record["encoder"], record["width"])
+        encoder = record["encoder"]
+        if "support" in record:
+            x = [x[i] for i in record["support"]["pins"]]
+            encoder = projected_encoder(record)
+        code = lookup(n, x, encoder, record["width"])
         observed = code + y
         receive = Network({f"rx:{k}": 2 for k in range(len(observed))})
         dec = [((c << ny) | side, e) for c, side, e in record["decoder"]]

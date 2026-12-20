@@ -31,7 +31,7 @@ Those prices come from the [mailbox project](src/wirewitness/examples/mailbox.js
 
 Hide `code[0]` on each clock. On the first, a full store and a byte store would both raise the stall bit. On the second, only the byte store raises the partial-write bit. The lab shows the alternative answer and the fewest wires needed to settle the selected sample.
 
-[Compile this channel](docs/channels.md) with `ww encode`. Across the full interface, every raw solution needs all five pins. The generated two-wire circuit matches all 256 legal rows. It costs extra logic at the sender.
+[Compile this channel](docs/channels.md) with `ww encode`. Across the full interface, every raw solution needs all five pins. The generated two-wire circuit matches all 256 legal rows. It costs extra logic at the sender. On an [AXI skid buffer](integration/channel/CONTROL.md), `--min-inputs` finds a subtle cost of compression. Two raw pins suffice, yet every exact one-wire encoder needs three local pins. AnTT checks this for all active prefixes after reset.
 
 ## When another million samples won’t help
 

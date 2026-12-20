@@ -1,0 +1,265 @@
+-- The three controls are upstream ready R, output valid V and temporary valid T.
+-- On each edge the environment supplies input valid S and downstream ready D.
+from std.Bool use Bool, false, true, cond, not, ◌&&◌, ◌||◌, true≢false
+from std.Logic use ◌≢◌
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+abbrev pub Triple : Type 0
+Triple = Bool × Bool × Bool
+abbrev pub Pair : Type 0
+Pair = Bool × Bool
+abbrev pub initial : Triple
+initial = (false, false, false)
+
+-- axis_register.v, REG_TYPE=2. Synchronous reset overrides all updates.
+abbrev pub tick : Bool → Triple → Pair → Triple
+tick rst q u =
+    let r = q.0 in let v = q.1 in let t = q.2 in
+    let s = u.0 in let d = u.1 in
+    let direct = d || not v in
+    cond rst initial
+        (d || (not t && (not v || not s)),
+         cond r (cond direct s v) (cond d t v),
+         cond r (cond direct t s) (cond d false t))
+
+-- Before the rising edge, read SVT, RD, and valid insertion and refill.
+abbrev pub Row : Type 0
+Row = Triple × Pair × Pair
+
+abbrev pub read : Triple → Pair → Row
+read q u =
+    let r = q.0 in let v = q.1 in let t = q.2 in
+    let s = u.0 in let d = u.1 in
+    ((s, v, t), (r, d), (r && not (d || not v) && s, not r && d && t))
+
+pub data Prefix : Type 0 where
+    reset : Triple → Pair → Prefix
+    edge : Prefix → Pair → Prefix
+
+abbrev pub run : Prefix → Triple
+run (reset q u) = tick true q u
+run (edge h u) = tick false (run h) u
+
+pub data Phase : Type 0 where
+    start empty loaded full : Phase
+
+abbrev pub state : Phase → Triple
+state start = initial
+state empty = (true, false, false)
+state loaded = (true, true, false)
+state full = (false, true, true)
+
+abbrev pub Listed : Triple → Type 0
+Listed q = (a : Phase) × (q ≡ state a)
+
+closed : (a : Phase) (s d : Bool) → Listed (tick false (state a) (s, d))
+closed start s false = (empty, refl)
+closed start s true = (empty, refl)
+closed empty false false = (empty, refl)
+closed empty false true = (empty, refl)
+closed empty true false = (loaded, refl)
+closed empty true true = (loaded, refl)
+closed loaded false false = (loaded, refl)
+closed loaded false true = (empty, refl)
+closed loaded true false = (full, refl)
+closed loaded true true = (loaded, refl)
+closed full s false = (full, refl)
+closed full s true = (loaded, refl)
+
+covered : (h : Prefix) → Listed (run h)
+covered (reset q u) = (start, refl)
+covered (edge h u) =
+    let prev = covered h in
+    let next = closed prev.0 u.0 u.1 in
+    (next.0, ap (λ q. tick false q u) prev.1 ∙ next.1)
+
+-- Prefixes of SD = 00,10,10 witness all four states.
+abbrev h0 : Prefix
+h0 = reset initial (false, false)
+abbrev h1 : Prefix
+h1 = edge h0 (false, false)
+abbrev h2 : Prefix
+h2 = edge h1 (true, false)
+abbrev h3 : Prefix
+h3 = edge h2 (true, false)
+
+reached : (a : Phase) → (h : Prefix) × (run h ≡ state a)
+reached start = (h0, refl)
+reached empty = (h1, refl)
+reached loaded = (h2, refl)
+reached full = (h3, refl)
+
+abbrev pub Reachable : Triple → Type 0
+Reachable q = (h : Prefix) × (run h ≡ q)
+
+pub exact-states : (q : Triple) → (Reachable q → Listed q) × (Listed q → Reachable q)
+exact-states q =
+    (λ p. let a = covered p.0 in (a.0, sym p.1 ∙ a.1),
+     λ a. let p = reached a.0 in (p.0, p.1 ∙ sym a.1))
+
+abbrev pub sample : Prefix → Pair → Row
+sample h = read (run h)
+
+abbrev pub legal : Phase → Pair → Row
+legal a = read (state a)
+
+pub rows-cover : (h : Prefix) (u : Pair) → (a : Phase) × (sample h u ≡ legal a u)
+rows-cover h u = let a = covered h in (a.0, ap (λ q. read q u) a.1)
+
+pub rows-reached : (a : Phase) (u : Pair) → (h : Prefix) × (sample h u ≡ legal a u)
+rows-reached a u = let p = reached a in (p.0, ap (λ q. read q u) p.1)
+
+-- These are the actual muxes in channel.sv, including unused sender words.
+abbrev pub send : Triple → Bool
+send x = cond x.0 x.1 (x.1 && x.2)
+abbrev pub receive : Bool → Pair → Pair
+receive c y = (c && y.0 && not y.1, c && not y.0 && y.1)
+abbrev pub raw : Triple → Pair
+raw x = (x.0, x.1)
+abbrev pub baseline : Pair → Pair → Pair
+baseline z y = (z.0 && z.1 && y.0 && not y.1, z.1 && not y.0 && y.1)
+
+abbrev pub Works : {M : Type 0} → (Triple → M) → (M → Pair → Pair) → Type 0
+Works f g = (h : Prefix) (u : Pair) →
+    g (f (sample h u).0) (sample h u).1 ≡ (sample h u).2
+
+abbrev Good : Row → Type 0
+Good w = (receive (send w.0) w.1 ≡ w.2) × (baseline (raw w.0) w.1 ≡ w.2)
+
+correct : (a : Phase) (s d : Bool) → Good (legal a (s, d))
+correct start false false = (refl, refl)
+correct start false true = (refl, refl)
+correct start true false = (refl, refl)
+correct start true true = (refl, refl)
+correct empty false false = (refl, refl)
+correct empty false true = (refl, refl)
+correct empty true false = (refl, refl)
+correct empty true true = (refl, refl)
+correct loaded false false = (refl, refl)
+correct loaded false true = (refl, refl)
+correct loaded true false = (refl, refl)
+correct loaded true true = (refl, refl)
+correct full false false = (refl, refl)
+correct full false true = (refl, refl)
+correct full true false = (refl, refl)
+correct full true true = (refl, refl)
+
+every-sample : (h : Prefix) (u : Pair) → Good (sample h u)
+every-sample h u = let a = rows-cover h u in subst Good (sym a.1) (correct a.0 u.0 u.1)
+
+pub exact-channel : Works send receive
+exact-channel h u = (every-sample h u).0
+
+pub exact-raw : Works raw baseline
+exact-raw h u = (every-sample h u).1
+
+-- Decimal names for the six reachable sender words, packed SVT.
+abbrev pub x0 : Triple
+x0 = (false, false, false)
+abbrev pub x2 : Triple
+x2 = (false, true, false)
+abbrev pub x3 : Triple
+x3 = (false, true, true)
+abbrev pub x4 : Triple
+x4 = (true, false, false)
+abbrev pub x6 : Triple
+x6 = (true, true, false)
+abbrev pub x7 : Triple
+x7 = (true, true, true)
+
+mod _ {M : Type 0} (f : Triple → M) (g : M → Pair → Pair) (ok : Works f g) where
+    separate : (a b : Prefix) (u w : Pair) (pick : Pair → Bool) →
+        (sample a u).1 ≡ (sample b w).1 →
+        pick (sample a u).2 ≡ false → pick (sample b w).2 ≡ true →
+        f (sample a u).0 ≢ f (sample b w).0
+    separate a b u w pick side low high eq =
+        true≢false (sym high ∙ ap pick (sym (ok b w) ∙
+            ap (g (f (sample b w).0)) (sym side) ∙
+            ap (λ c. g c (sample a u).1) (sym eq) ∙ ok a u) ∙ low)
+
+    -- Equal RD = 10. The first pair excludes every singleton message
+    -- alphabet. The other two differ only at S and V respectively.
+    pub message-bound : f x0 ≢ f x6
+    message-bound = separate h1 h2 (false, false) (true, false) (λ p. p.0) refl refl refl
+
+    need-S : f x2 ≢ f x6
+    need-S = separate h2 h2 (false, false) (true, false) (λ p. p.0) refl refl refl
+
+    need-V : f x4 ≢ f x6
+    need-V = separate h1 h2 (true, false) (true, false) (λ p. p.0) refl refl refl
+
+    -- Equal RD = 01. Refill separates both full-buffer words from x0.
+    refill3 : f x0 ≢ f x3
+    refill3 = separate h0 h3 (false, true) (false, true) (λ p. p.1) refl refl refl
+
+    refill7 : f x0 ≢ f x7
+    refill7 = separate h0 h3 (false, true) (true, true) (λ p. p.1) refl refl refl
+
+-- A masked pin reads zero. The decoder may depend arbitrarily on all
+-- unmasked pins and both side bits. Even retaining T cannot replace S or V.
+abbrev pub mask : Triple → Triple → Triple
+mask m x = (m.0 && x.0, m.1 && x.1, m.2 && x.2)
+
+pub raw-bound : (s v t : Bool) (g : Triple → Pair → Pair) →
+    Works (mask (s, v, t)) g → (s ≡ true) × (v ≡ true)
+raw-bound false v t g ok = absurd (need-S (mask (false, v, t)) g ok refl)
+raw-bound true false t g ok = absurd (need-V (mask (true, false, t)) g ok refl)
+raw-bound true true t g ok = (refl, refl)
+
+same : (a b c : Bool) → a ≢ c → b ≢ c → a ≡ b
+same false false c ac bc = refl
+same true true c ac bc = refl
+same false true false ac bc = absurd (ac refl)
+same false true true ac bc = absurd (bc refl)
+same true false false ac bc = absurd (bc refl)
+same true false true ac bc = absurd (ac refl)
+
+-- Every exact binary encoder agrees on all legal words up to polarity.
+-- No constraint is imposed on the absent words 001 and 101.
+mod _ (f : Triple → Bool) (g : Bool → Pair → Pair) (ok : Works f g) where
+    eq2 : f x2 ≡ f x0
+    eq2 = same (f x2) (f x0) (f x6) (need-S f g ok) (message-bound f g ok)
+
+    eq3 : f x3 ≡ f x6
+    eq3 = same (f x3) (f x6) (f x0)
+        (λ e. refill3 f g ok (sym e)) (λ e. message-bound f g ok (sym e))
+
+    eq4 : f x4 ≡ f x0
+    eq4 = same (f x4) (f x0) (f x6) (need-V f g ok) (message-bound f g ok)
+
+    eq7 : f x7 ≡ f x6
+    eq7 = same (f x7) (f x6) (f x0)
+        (λ e. refill7 f g ok (sym e)) (λ e. message-bound f g ok (sym e))
+
+    agrees : (a : Phase) (s d : Bool) →
+        f (legal a (s, d)).0 ≡ cond (send (legal a (s, d)).0) (f x6) (f x0)
+    agrees start false d = refl
+    agrees start true d = eq4
+    agrees empty false d = refl
+    agrees empty true d = eq4
+    agrees loaded false d = eq2
+    agrees loaded true d = refl
+    agrees full false d = eq3
+    agrees full true d = eq7
+
+    pub unique-sender : (h : Prefix) (u : Pair) →
+        f (sample h u).0 ≡ cond (send (sample h u).0) (f x6) (f x0)
+    unique-sender h u =
+        let a = rows-cover h u in
+        subst (λ w. f w.0 ≡ cond (send w.0) (f x6) (f x0))
+            (sym a.1) (agrees a.0 u.0 u.1)
+
+    pub unique-receiver : (c r d : Bool) →
+        g (cond c (f x6) (f x0)) (r, d) ≡ receive c (r, d)
+    unique-receiver false false false = ok h0 (false, false)
+    unique-receiver false false true = ok h0 (false, true)
+    unique-receiver false true false = ok h1 (false, false)
+    unique-receiver false true true = ok h1 (false, true)
+    unique-receiver true false false = ap (λ m. g m (false, false)) (sym eq3) ∙ ok h3 (false, false)
+    unique-receiver true false true = ap (λ m. g m (false, true)) (sym eq3) ∙ ok h3 (false, true)
+    unique-receiver true true false = ok h2 (true, false)
+    unique-receiver true true true = ok h2 (true, true)
+
+    -- T becomes essential for binary compression although raw S,V suffice.
+    pub sender-support : (f x2 ≢ f x6) × (f x4 ≢ f x6) × (f x2 ≢ f x3)
+    sender-support = (need-S f g ok, need-V f g ok, λ e. refill3 f g ok (sym eq2 ∙ e))

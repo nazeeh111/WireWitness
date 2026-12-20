@@ -8,7 +8,7 @@ KIT = build/community
 export PYTHONDONTWRITEBYTECODE := 1
 export PYTHONPATH := $(CURDIR)/src
 
-.PHONY: help source bootstrap kernel community community-deps check-logic quote adaptive-proof tracking-proof channel-proof channels check-tour doctor test test-all test-ui test-live test-portable stress-observer demo studio tour bench integrated scaling scope arbiter fifo wheel release
+.PHONY: help source bootstrap kernel community community-deps check-logic quote adaptive-proof tracking-proof channel-proof axis-proof channels check-tour doctor test test-all test-ui test-live test-portable stress-observer demo studio tour bench integrated scaling scope arbiter fifo wheel release
 
 help:
 	@printf '%s\n' \
@@ -21,7 +21,8 @@ help:
 	  'make quote         Re-check a concrete six-question transcript in AnTT' \
 	  'make adaptive-proof Prove the router reading policy and its optimal cost in AnTT' \
 	  'make tracking-proof Check the FIFO and the shortest sufficient pipeline history' \
-	  'make channel-proof  Prove the width of three widths and one hidden pair in AnTT' \
+	  'make channel-proof  Prove three widths and one hidden pair in AnTT' \
+	  'make axis-proof     Prove one-bit AXI control on every active prefix after make channels' \
 	  'make channels       Simulate the encoder with a CPU and an AXI register' \
 	  'make test-all      Require native and EDA tools and run the Python and DOM tests' \
 	  'make stress-observer  Check continuations and all three-state pair merges' \
@@ -74,6 +75,9 @@ channel-proof:
 	@set -e; for name in axis any requests hidden; do \
 	  $(PYTHON) tools/check_channel.py docs/evidence/channel/$$name/bundle/channel.json --out build/channel-$$name.json; \
 	done
+
+axis-proof:
+	$(PYTHON) tools/check_axis.py --source build/axis-control.antt --out build/axis-control.json
 
 channels:
 	$(PYTHON) integration/channel/run.py

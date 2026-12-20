@@ -31,21 +31,28 @@ def check_bundle(name, out, replay):
     project = out / (name + ".json")
     send, also = (["high", "mem_wstrb"], STORES) if name == "requests" else (SKID, REFILL)
     cfg = json.loads(project.read_bytes())
+    extra = ["min-inputs"] if name == "axis" else []
     binding = json.loads((bundle / "manifest.json").read_bytes())["binding"]
     expected = {
         "netlist": binding["netlist"],  # Only CLI replay reimports the design.
         "project": digest(canonical(cfg)),
         "sources": {f: digest((out / f).read_bytes()) for f in cfg["sources"]},
-        "channel": digest(canonical([send, also])),
+        "channel": digest(canonical([send, also, *extra])),
     }
     data = read_files(bundle, expected)
     if replay:
         cmd = [sys.executable, "-B", ROOT / "ww", "encode", project, "--send", *send]
         for expr in also:
             cmd.extend(["--also", expr])
+        cmd.extend("--" + key for key in extra)
         cmd.extend(["--replay", bundle, "--timeout", "540", "--json"])
         report = json.loads(subprocess.check_output(cmd, cwd=out))
         require(report["binding"] == expected and report["proof"] == "rattle", "Replay failed")
+        if name == "axis":
+            require(
+                report["sender_minimum"] == 3 and report["sender_inputs"] == SKID,
+                "Expected all three local inputs at the minimum crossing width",
+            )
     record = json.loads(data["channel.json"])
     for file in ("channel.sv", "raw.sv"):
         (out / file).write_bytes(data[file])

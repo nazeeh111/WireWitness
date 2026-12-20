@@ -112,6 +112,13 @@ For a **finite** window, the [rank theorem and constructive search](../theory/fi
 
 `make channel-proof` checks [AnTT proofs](../theory/channel/Lib.antt) on three published feasible channel tables and the [conflicting CPU pair](evidence/channel/hidden/bundle/channel.json). The algebraic result excludes any smaller fixed-width alphabet on the supplied rows. The host still connects those rows to the hardware. [The integration experiment](../integration/channel/README.md) separately compares the actual hardware with the upstream RTL and a hand implementation.
 
+For `--min-inputs`, the host also derives [necessary input differences](channels.md#what-the-extra-certificate-proves) from groups of sender words that cannot all stay merged. Rattle closes the resulting coloring and price questions. The optional [skid control proof](../integration/channel/CONTROL.md) takes a different route. It proves coverage and realizability for every finite active prefix of a Boolean recurrence, then forces the one-bit partition and every used receiver cell. The [checked statements](evidence/channel/axis/control.json) include pointwise agreement with the simulated control transitions and exported circuits. Icarus, pin selection and transcription into Boolean observations remain trusted.
+
+```sh
+make channels
+make axis-proof
+```
+
 ## Concrete AnTT replay
 
 The [one-cycle mailbox example](evidence/mailbox/report.json) binds the bundled mailbox sources with `history = 0` and `delay = 0`. This directory is a compact proof example. To regenerate a complete checked bundle, use the first two commands below.

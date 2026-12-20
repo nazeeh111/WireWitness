@@ -65,11 +65,36 @@ make channel-proof
 
 The first command downloads the pinned upstream RTL when absent. It replays all three bundles and compares the original logic, hand design and generated circuits in simulation. The second uses both AnTT kernels on [the exact sample tables](evidence/channel). Use `python3 integration/channel/run.py --cache DIR --out NEW_DIR` with a local source cache for an offline repeat.
 
+## How many pins must the encoder read?
+
+A cheap raw bus can be a poor starting point for a narrow encoder. With `--min-inputs` the compiler first minimizes the number of crossing wires. It then minimizes the number of sender inputs read at that width. Every local bit costs one, even when several message bits depend on it. The compiler can change the code assignment in the second optimization.
+
+On the AXI register, transmitting S and V directly needs only two of the three available pins. **Every one-bit encoder must read all three**, including the temporary-valid bit T. The [control proof](../integration/channel/CONTROL.md) shows why. The [downloadable certificate](evidence/channel/axis/bundle/channel.json) contains the obstruction that made the optimizer add T.
+
+After `make channels`, use the project and upstream RTL it placed together.
+
+```sh
+./ww encode build/channel-integration/axis/axis.json \
+  --send s_axis_tvalid m_axis_tvalid genblk1.temp_m_axis_tvalid_reg \
+  --also 'genblk1.store_axis_temp_to_output && genblk1.temp_m_axis_tvalid_reg' \
+  --min-inputs --replay docs/evidence/channel/axis/bundle
+```
+
+Replace `--replay docs/evidence/channel/axis/bundle` with `-o build/skid` to discover a solution. The option is part of the replay contract. The physical `x` port keeps its original numbering. Unselected positions have no effect, including on unspecified sender words. The Yosys miter checks that clearing those positions preserves the code.
+
+### What the extra certificate proves
+
+Every candidate set of local inputs partitions the sender words by their selected bits. A pair in conflict must differ on a selected bit. Even when all such pairs are separated, merging equal projections can create a graph that no longer admits a code at the required width.
+
+For example, omitting T merges `010` and `011`. The merged vertex conflicts with both `000` and `110`, which also conflict with each other. Those three vertices need three distinct codes. A one-bit channel has only two. The solver records [groups of original words](../src/wirewitness/channel_support.py) for this obstruction. Any viable support must separate at least one group. The host constructs one clause from the union of the varying positions within the groups. Each failed coloring excludes at least the input set just tried.
+
+Replay rebuilds the group conflicts, checks the uncolorability problems in Rattle, and excludes all smaller covers of the resulting clauses. It never reruns the support search. The host translates groups and masks into Boolean questions. The standalone [AnTT argument for this register](../theory/axis/Lib.antt) independently proves the three required dependences. It does not certify the general support algorithm. The [reference tests](../tests/test_channel_support.py) enumerate message assignments on every simple graph with five labeled sender words.
+
 ## Connect your own design
 
 - Use an ordinary [project](projects.md) with zero `history` and `delay`. All values refer to the same sample immediately before the rising edge. `start`, reset and assumptions retain their usual meanings. The channel is combinational. It has no validity register, resynchronization, history, free timer, feedback or shared state. Qualify its outputs with the same reset and validity contract.
 - `observed` supplies the receiver pins. `--send` lists the only pins the encoder may read. Repeat it to append groups in command order. Within an expanded bus, the most significant position comes first, respecting the declared range. The first listed sender bit maps to the highest used bit of `x`. The same convention applies to `y` and `events`, starting with the project event and continuing with each `--also` expression.
-- The optimization counts **one bit per crossing wire**. The `candidates` and `budget` fields describe the ordinary `build` problem and play no part here. Raw width means a subset of the sender inputs. The encoded alternative can depend on more local signals. The result minimizes crossing width, without optimizing the number of used messages, LUTs, total wire length, clock rate or local input fan-in.
+- The optimization counts **one bit per crossing wire**. The `candidates` and `budget` fields describe the ordinary `build` problem and play no part here. Raw width means a subset of the sender inputs. The encoded alternative can depend on more local signals. The default objective minimizes crossing width. Only `--min-inputs` also minimizes the encoder's distinct input pins. Both leave the number of used messages, LUTs, total wire length and clock rate outside the objective.
 - [`channel.sv`](evidence/channel/requests/bundle/channel.sv) contains `ww_sender(x, code)`, `ww_receiver(code, y, events)` and their composition `ww_channel(x, y, code, events)`. Connect only `code` between blocks. [`raw.sv`](evidence/channel/requests/bundle/raw.sv) uses the selected subset in reported order. A logical zero-width port has one ignored or zero-driven dummy bit. A zero-width message costs no wire. Off-contract inputs have no guaranteed meaning.
 
 ## Evidence
@@ -82,4 +107,4 @@ Write each legal sample as `(x, y, e)`. For each receiver word `y`, connect any 
 4. **Inspect a separate theorem.** [AnTT](../theory/channel/Lib.antt) checks the concrete code, the injection from the clique into any valid message type and the finite cardinality bound. [The quotation](../tools/check_channel.py) requires a sufficiently large clique to establish a positive minimum. On the five-cycle that particular proof route is unavailable. It proves statements over the quoted rows, with no HDL, SAT or raw-wire optimality claim.
 5. **Check the actual files.** Source replay reconstructs the questions and hardware. Icarus runs the cared rows. Yosys SAT checks encoder, receiver, composition and raw outputs. [The integration run](../integration/channel/results.json) additionally connects the generated logic to upstream RTL. It covers the processor memory interface and a specific program execution. It does not establish arbitrary processor behavior.
 
-The implementation currently supports at most 16 sender bits, 16 receiver bits, eight event bits, 512 independent circuit inputs, 256 distinct sender words and 1,024 projected rows for synthesis. Additional work, proof, solver and [reachability](reachability.md) limits apply. A proof or search limit yields no verdict. Direct AnTT quotation accepts at most 512 rows, 64 words per column and four message bits. See [the trust boundary](verification.md).
+The implementation currently supports at most 16 sender bits, 16 receiver bits, eight event bits, 512 independent circuit inputs, 256 distinct sender words and 1,024 projected rows for synthesis. The local-input mode permits up to 256 recorded obstructions and 100,000 edge bits of coloring checks, with at most 512 free input bits per problem. Additional work, proof, solver and [reachability](reachability.md) limits apply. A proof or search limit yields no verdict. Direct AnTT quotation accepts at most 512 rows, 64 words per column and four message bits. See [the trust boundary](verification.md).

@@ -56,6 +56,9 @@ test("the offline page and all linked artifacts match their digests",()=>{
     assert.equal(c.sha,c.files["channel.json"].sha);
   }
   assert.deepEqual(cases.map(x=>[x.raw?.length,x.width]),[[5,2],[2,1],[3,2],[undefined,null]]);
+  assert.deepEqual(cases[1].sender_inputs,cases[1].sender);
+  assert.equal(cases[1].sender_minimum,3);
+  assert.match(cases[1].options,/--min-inputs/);
   const log=JSON.parse(readFileSync(resolve(root,"integration/channel/results.json")));
   assert.deepEqual(cases[0].samples,log.experiments.requests.cpu_samples);
 });
@@ -74,6 +77,7 @@ test("stall becomes acceptance with unchanged message, and recovery depends on r
   click("#forward");
   assert.equal(el("#where").textContent,"Clock 34");
   assert.equal(el("#answer").textContent,"00?");
+  assert.equal(el("#instant").textContent,"Ambiguous · 00?");
   click("#restore");
   assert.equal(el("#answer").textContent,"001");
   assert.equal(el(".link .unithead code").textContent,"10");
@@ -142,6 +146,7 @@ test("each displayed lower bound pair shares a receiver word and needs different
     click("#raw");
     assert.equal(document.querySelectorAll("[data-wire]").length,cases[i].raw.length);
     click(viewTab("bound"));
+    if(i===1)assert.match(el("#scene").textContent,/encoder needs 3 inputs/);
     const xs=cases[i].clique;
     for(let a=0;a<xs.length;a++)for(let b=0;b<xs.length;b++)if(a!==b){
       click("#pair"+a+"-"+b);

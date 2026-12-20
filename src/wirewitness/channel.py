@@ -6,7 +6,7 @@ import json
 from copy import deepcopy
 from pathlib import Path
 
-from . import channel_graph, channel_rtl, proof
+from . import channel_graph, channel_rtl, channel_support, proof
 from .channel_table import Relation
 from .common import Budget, Limit, canonical, digest
 from .engine import Project, read_files, read_record, verify_artifacts, write_files
@@ -24,15 +24,19 @@ def group(w, signals):
     return [t for name in signals for t in reversed(w.taps([name], 0))]
 
 
-def binding(project, send, also):
-    return {**project.binding, "channel": digest(canonical([list(send), list(also)]))}
+def binding(project, send, also, *, min_inputs=False):
+    options = [list(send), list(also)]
+    if min_inputs:
+        options.append("min-inputs")
+    return {**project.binding, "channel": digest(canonical(options))}
 
 
 class Channel:
     """Separate functional width, local logic and raw pin count."""
 
-    def __init__(self, project, send, also=(), *, record=None, timeout=120):
-        self.binding = binding(project, send, also)
+    def __init__(self, project, send, also=(), *, record=None, timeout=120, min_inputs=False):
+        self.binding = binding(project, send, also, min_inputs=min_inputs)
+        fields = CHOICE | {"support"} if min_inputs else CHOICE
         self.send = tuple(send)
         # The existing probe menu can be large. The sender boundary here
         # is explicit and every raw wire costs exactly one.
@@ -66,7 +70,7 @@ class Channel:
         if record is not None:
             require(
                 isinstance(record, dict)
-                and set(record) == set(meta) | CHOICE | {"domain", "inputs", "rows", "witnesses"},
+                and set(record) == set(meta) | fields | {"domain", "inputs", "rows", "witnesses"},
                 "Unexpected channel certificate",
             )
         budget = Budget(timeout) if record is None else None
@@ -74,7 +78,7 @@ class Channel:
         choice = (
             channel_graph.solve(table.rows, len(sender), budget)
             if record is None
-            else {key: deepcopy(record[key]) for key in CHOICE}
+            else {key: deepcopy(record[key]) for key in fields}
         )
         self._record = {**meta, **table.evidence(), **choice}
         if record is not None:
@@ -82,7 +86,12 @@ class Channel:
                 canonical(record) == canonical(self._record),
                 "Changed words, inputs or channel contract",
             )
-        bounds = channel_graph.check(table.rows, len(sender), self._record)
+        elif min_inputs:
+            if self.hidden:
+                self._record["support"] = None
+            else:
+                self._record = channel_support.solve(self._record, budget)
+        bounds = channel_support.check(self._record)
         self.problems = [*table.problems, *table.channel_claims(self._record), *bounds]
         self.edges = channel_graph.conflicts(table.rows)[1]
         self.trees = None
@@ -132,6 +141,10 @@ class Channel:
         spec = w.spec
         raw = r["raw"]
         hidden = None
+        local = {}
+        if "support" in r:
+            pins = None if self.hidden else [self.sender[i] for i in r["support"]["pins"]]
+            local = {"sender_minimum": None if pins is None else len(pins), "sender_inputs": pins}
         if self.hidden:
             a, b = (r["rows"][i] for i in r["hidden"])
             hidden = {"rows": r["hidden"], "sender": a[0], "side": a[1], "answers": [a[2], b[2]]}
@@ -153,6 +166,7 @@ class Channel:
                 "events": self.events,
                 "raw": None if raw is None else [self.sender[i] for i in raw],
                 "width": r["width"],
+                **local,
                 "messages": len({c for _, c in r["encoder"]}),
                 "clique": r["clique"],
                 "hidden": hidden,
@@ -188,9 +202,16 @@ class Channel:
         write_files(path, self.binding, files)
 
     @classmethod
-    def replay(cls, project, send, also, path, *, timeout=120, eda=True):
-        data = read_files(path, binding(project, send, also))
-        out = cls(project, send, also, record=read_record(data, "channel.json"), timeout=timeout)
+    def replay(cls, project, send, also, path, *, timeout=120, eda=True, min_inputs=False):
+        data = read_files(path, binding(project, send, also, min_inputs=min_inputs))
+        out = cls(
+            project,
+            send,
+            also,
+            record=read_record(data, "channel.json"),
+            timeout=timeout,
+            min_inputs=min_inputs,
+        )
         verify_artifacts(out, data, timeout, measurements=True, viewer=True)
         if eda:
             out.validate(timeout)
@@ -203,10 +224,18 @@ def run(args):
     if args.replay:
         require(not args.synth, "Replay checks RTL without remapping it")
         result = Channel.replay(
-            project, args.send, args.also, args.replay, timeout=args.timeout, eda=not args.no_eda
+            project,
+            args.send,
+            args.also,
+            args.replay,
+            timeout=args.timeout,
+            eda=not args.no_eda,
+            min_inputs=args.min_inputs,
         )
     else:
-        result = Channel(project, args.send, args.also, timeout=args.timeout)
+        result = Channel(
+            project, args.send, args.also, timeout=args.timeout, min_inputs=args.min_inputs
+        )
         result.certify(timeout=args.timeout)
         if not args.no_eda:
             result.validate(args.timeout)
@@ -233,6 +262,11 @@ def run(args):
     else:
         print(f"  Minimum raw wires  {len(r['raw'])}  ·  " + (", ".join(r["raw"]) or "none"))
         print(f"  Minimum encoded wires  {r['width']}  ·  {r['messages']} distinct messages")
+        if args.min_inputs:
+            print(
+                f"  Minimum sender inputs at this width  {r['sender_minimum']}  ·  "
+                + (", ".join(r["sender_inputs"]) or "none")
+            )
         print(
             f"  {r['projected_rows']} projected samples  ·  {r['conflicts']} conflicting sender pairs"
         )
@@ -258,6 +292,11 @@ def add_parser(sub):
     )
     p.add_argument(
         "--also", action="append", default=[], metavar="EXPR", help="another simultaneous event"
+    )
+    p.add_argument(
+        "--min-inputs",
+        action="store_true",
+        help="also minimize local sender bits at minimum width (repeat on replay)",
     )
     dest = p.add_mutually_exclusive_group(required=True)
     dest.add_argument("-o", "--out", type=Path, help="new hardware and evidence directory")

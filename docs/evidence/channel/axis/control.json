@@ -1,0 +1,39 @@
+{
+  "antt": "d0c5009a2caf3a12c0257a93821281ee17e197efe77560d6b2658cbfbcccb6fe",
+  "antt-core": "7709d3742e266f46716e9cf932f2281bdfcc743c7c82d41d82c4ab55b2328a17",
+  "axioms": [],
+  "content": {
+    "lines": 206,
+    "sha256": "474a00926466c8ce9825fc92e5cba85d7dbd3a3442cb63e8fced21da06478956"
+  },
+  "declarations": 66,
+  "extensions": [],
+  "inputs": {
+    "Lib.antt": "ab20534174194624267d58bf7ac177b1cc598e72fe1cf29c1ae1853f41a09dce",
+    "axis_register.v": "599fde2d6c2d806643bbffb7c444297e69a71871f962d4b741ec1914342e0d39",
+    "channel.json": "9bbbd986811da5df75f5054041a222badc26f9ffe2fc3d65d0b744582028dbc4",
+    "channel.sv": "e0a3fc7bab4e173897f92f3cbbc6aaa5df12b36c411571f5865abddaeb5ab176",
+    "control_tb.sv": "2c0ac7e4d01c0e69c115a3bdd77e15683c76403be08bad5d51bd331220ce3720",
+    "raw.sv": "afb461296c5df4c705895e920ffdbadaa672120e7f1a34678c00654f8df7f035"
+  },
+  "kernels": [
+    "new",
+    "proved"
+  ],
+  "observations": "33a00ca2808db54a826e7486e3f0fbeadcc09e3c3901e2c2e34d5ce518205520",
+  "source": "0d90ce1ad8208b7db85eb580a65da6fac1c84989f89c1ce58d50a31e65777c5e",
+  "statements": {
+    "circuit-agreement": "3eb53e11655259d49f95917553a2c58d68047b8be0ccd7c0fccc3262c129c733",
+    "control-agreement": "260780bac456188e9e7e794d709a431828c8e24a2c311749747d71d557132f56",
+    "exact-channel": "181a4fd57f16dd6f3c103ebdccdb307126bd75e92afd640df06290d31cd19536",
+    "exact-raw": "f54b97f0c2a62f0a1536c124d0bef2eb98470bf7d5a0c3871176e0c06de27a6a",
+    "exact-rows": "7316c2c91d56e2d91a3e1bcd505623d152adb397d40338e4523b6fb2efe0a20d",
+    "exact-states": "ccc0949cfa17f87c58a6ade90ae76dc64c5686ece624872114737e6a268c0004",
+    "message-bound": "6a36a66e193b40306ad14b905337997327d5e3a3cd71096ebc6344c60dc50f9b",
+    "raw-bound": "3324432e781218526d92a3ddd8697ca622f576b7e2ecaaf6dfdee9f9663d94ff",
+    "sender-support": "aae5a89d550ffe77ad91728c98204824d2ba11f336ad82bf61db5fd53fc4edaf",
+    "unique-receiver": "9d02753db17f3b234f8d3a68658b654517f68a428d95fcf21ce33893b82dec81",
+    "unique-sender": "e7918805bd760ce3780ec09786f3f4d94394c7a1f28f05293b40ad8810f66db9"
+  },
+  "upstream": "3237c1496bb7566637d2bacf51c67d8c984d4e56"
+}

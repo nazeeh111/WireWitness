@@ -15,6 +15,7 @@ from pathlib import Path
 
 from check_adaptive import source
 from check_antt import JOBS, sha
+from check_axis import CLAIMS as AXIS_CLAIMS
 from check_channel import source as channel_source
 from check_track import source as continuous_source
 from deps import REVISION, ROOT
@@ -172,6 +173,22 @@ def check(compared=None):
                 "Unexpected skid register version",
             )
         receipts["channel-" + case] = receipt
+    axis = read(EVIDENCE / "channel/axis/control.json")
+    saved = EVIDENCE / "channel/axis/bundle"
+    ensure(
+        axis["upstream"] == REVISION
+        and set(axis["statements"]) == set(AXIS_CLAIMS)
+        and axis["extensions"] == []
+        and axis["inputs"]
+        == {
+            "Lib.antt": sha(ROOT / "theory/axis/Lib.antt"),
+            "axis_register.v": pins["axis_register"]["sha256"],
+            "control_tb.sv": sha(ROOT / "integration/channel/control_tb.sv"),
+            **{f: sha(saved / f) for f in ("channel.json", "channel.sv", "raw.sv")},
+        },
+        "Outdated skid register control proof",
+    )
+    receipts["axis-control"] = axis
     for receipt in receipts.values():
         ensure(
             receipt["axioms"] == [] and receipt["kernels"] == ["new", "proved"],

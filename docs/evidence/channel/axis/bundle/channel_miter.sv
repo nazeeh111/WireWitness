@@ -13,6 +13,8 @@ module ww_channel_miter(
     ww_sender sender(.x(x), .code(sent));
     ww_receiver receiver(.code(given_code), .y(y), .events(decoded));
     ww_raw reference(.raw({x[2], x[1]}), .y(y), .events(baseline));
+    wire [0:0] restricted;
+    ww_sender masked(.x(x & 3'd7), .code(restricted));
     wire [5:0] sender_cases;
     assign sender_cases[0] = x != 3'd0 || (sent === 1'd0);
     assign sender_cases[1] = x != 3'd2 || (sent === 1'd0);
@@ -20,7 +22,7 @@ module ww_channel_miter(
     assign sender_cases[3] = x != 3'd4 || (sent === 1'd0);
     assign sender_cases[4] = x != 3'd6 || (sent === 1'd1);
     assign sender_cases[5] = x != 3'd7 || (sent === 1'd1);
-    assign sender_ok = &sender_cases;
+    assign sender_ok = &sender_cases && (sent === restricted);
     wire [7:0] receiver_cases;
     assign receiver_cases[0] = given_code != 1'd0 || y != 2'd0 || (decoded === 2'd0);
     assign receiver_cases[1] = given_code != 1'd0 || y != 2'd1 || (decoded === 2'd0);

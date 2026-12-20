@@ -60,6 +60,8 @@ Suppose a distant trigger has pins Y, and the sender has pins X. A single messag
 
 [WireWitness’s experiment](channels.md) extracts the legal relation from the observation contract. The host proposes a code, obtains a raw comparator, and supplies sampled arguments against narrower codes. A reset-reachable skid register needs a different message width than its arbitrary-entry version. A separate build takes a memory interface and [executes a program on the pinned processor](../integration/channel/README.md). The same rows drive the Rattle questions, [direct AnTT proof](evidence/channel/requests/antt.json), generated RTL and independent comparisons. The graph criterion itself is established prior work.
 
+[Sawada, Suyama and Nagoya (ICCAD 1995)](https://www.cs.york.ac.uk/rts/docs/SIGDA-Compendium-1994-2004/papers/1995/iccad95/pdffiles/06a_2.pdf) already use support minimization in FPGA functional decomposition. Here a [second optimization](channels.md#what-the-extra-certificate-proves) can recolor an entire shared message while minimizing the union of its input pins. It records failed quotients as necessary support clauses. The [skid example](../integration/channel/CONTROL.md) has both a replayable obstruction and a direct inductive proof that every binary sender needs a pin the minimum raw subset omits.
+
 ## Where it fits in the FPGA workflow
 
 | Engineering task | Relevant work | How to compare |

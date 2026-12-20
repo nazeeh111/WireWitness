@@ -45,6 +45,8 @@
 .wire.off{color:var(--gold)}
 .wire.off i{border-top:2px dashed currentColor;background:transparent}
 .restore{min-height:33px;font-size:13px;color:var(--dim);margin-top:7px}
+.mobileAnswer{display:none}
+#instant{font-size:14px;font-weight:600}
 .restore button{flex-shrink:0;padding:0 8px;min-height:32px}
 .verdict{justify-content:flex-start;padding:15px 20px;background:#1e1e22;border-radius:7px}
 .verdict h3{font-weight:650;font-size:17px}
@@ -98,11 +100,15 @@
   .rowSelect{padding:9px 12px;gap:5px}
   .rowSelect span{display:none}
   .rowSelect label{font-size:13px;min-width:119px}
-  .bus{display:block;margin:13px 0}
+  .bus{grid-template-columns:minmax(0,1fr);margin:13px 0;overflow:hidden}
+  .mobileAnswer{display:inline}
+  .link{order:-1}
+  .restore{margin-top:4px}
+  .source{border-top:1px solid var(--line)}
   .unit,.separate,.compare,.support{padding:13px}
   .unithead{min-height:27px;margin-bottom:9px}
   .pin{min-height:25px}
-  .link{border:0;border-top:1px solid var(--line)}
+  .link{border:0}
   .link .pinstack{gap:2px}
   .wire{min-height:41px}
   .sink{display:block}

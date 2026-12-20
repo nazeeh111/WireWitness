@@ -6,6 +6,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from . import validation
+from .channel_support import projected_encoder
 from .common import execute, tool
 from .spec import require
 
@@ -74,7 +75,10 @@ def _sizes(model):
 
 def _hardware(model):
     n, m, p, w, r = _sizes(model)
-    sender = _module("ww_sender", [("x", n)], "code", w, model["encoder"])
+    # Keep the original port numbering but prevent the mux builder from
+    # substituting a correlated input outside the certified support.
+    table = projected_encoder(model, packed=False) if "support" in model else model["encoder"]
+    sender = _module("ww_sender", [("x", n)], "code", w, table)
     decoder = (((c << m) | y, e) for c, y, e in model["decoder"])
     receiver = _module("ww_receiver", [("code", w), ("y", m)], "events", p, decoder)
     channel = f"""// Packed MSB first. Logical widths: x={n}, y={m}, code={w}, events={p}.
@@ -124,6 +128,16 @@ def _checks(model):
     ports = [f"input wire {_bus(bits)} {name}" for name, bits in inputs]
     ports.extend(f"output wire {name}_ok" for name in names)
     miter = ["module ww_channel_miter(", "    " + ",\n    ".join(ports), ");", wiring]
+    if "support" in model:
+        # Check independence even off the care set. For every X, clearing all
+        # omitted bits must leave the generated message unchanged.
+        mask = sum(1 << (n - i - 1) for i in model["support"]["pins"])
+        miter.extend(
+            [
+                f"    wire {_bus(w)} restricted;",
+                f"    ww_sender masked(.x(x & {_literal(n, mask)}), .code(restricted));",
+            ]
+        )
     tb = [
         "module ww_channel_tb;",
         *(f"    reg {_bus(bits)} {name} = 0;" for name, bits in inputs),
@@ -162,7 +176,8 @@ def _checks(model):
             samples.setdefault(sample, []).append(
                 f'        if ({result} !== {expected}) $fatal(1, "{name} row {i}");'
             )
-        miter.append(f"    assign {name}_ok = &{name}_cases;")
+        extra = " && (sent === restricted)" if name == "sender" and "support" in model else ""
+        miter.append(f"    assign {name}_ok = &{name}_cases{extra};")
     for (x, y, c), checks in samples.items():
         tb.append(
             f"        x = {_literal(n, x)}; y = {_literal(m, y)}; given_code = {_literal(w, c)}; #1;"

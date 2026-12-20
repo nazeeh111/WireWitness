@@ -2,6 +2,12 @@
 
 This is an index of decisions that affect interpretation of evidence. For commands, start at [installation](install.md) and [replay](verification.md). Each receipt describes one run. Build locally to check it again.
 
+## 2026-12-20 · Local inputs and crossing wires
+
+Treat local encoder inputs as a second objective only on request. A narrow message can require more local pins than an optimal raw bus. The [skid control proof](../integration/channel/CONTROL.md) establishes this independently of the [projection search](../src/wirewitness/channel_support.py). Five reachable pairs force the entire partition, up to polarity. The [second quotation](evidence/channel/axis/control.json) ties the equations to sampled truth tables. The original three control registers and sampling bench still require review.
+
+The [interactive lab](channel.html) uses all legal interface rows when a visitor hides a wire. A clock in the trace selects the actual input, and a hypothetical alternative may come from outside the recorded program. Restoring the fewest hidden bits for that clock has a different objective from minimizing a fixed interface for all executions.
+
 ## 2026-12-20 · Derived observations
 
 The [channel compiler](channels.md) treats sender inputs, receiver inputs and events as simultaneous ordered words. Minimize crossing bits, then report a separate exact baseline that can send only raw inputs. The number of codewords describes the implementation. A clique bound can establish a bit optimum without identifying a minimum-color encoding. The host and Rattle can also exclude a narrower coloring on a graph where the clique is too small. The current direct AnTT lower bound needs a large enough clique.

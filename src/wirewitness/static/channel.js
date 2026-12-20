@@ -107,7 +107,9 @@ function frame(){
       <div class="pinstack">${list(C.sender,data)}</div></div>
     <div class="unit link"><div class="unithead">${modes}${show(wire)}</div>
       <div class="pinstack">${lines||"<p>No crossing wires needed.</p>"}</div>
-      <div class="restore"><span>${W?"Click a wire to hide or restore it.":"The receiver works alone."}</span>${hidden?'<button id="restore">Restore all</button>':""}</div></div>
+      <div class="restore">${hidden
+        ? `<span class="${answers.length>1?"gold":"b"}" id="instant">${verdict} · <span class="mono">${result}</span></span><button id="restore">Restore all</button>`
+        : `<span>${W?"Select a wire to hide it.":"The receiver works alone."}</span><span class="mobileAnswer mono b">${result}</span>`}</div></div>
     <div class="unit sink"><div class="unithead"><h3>Receiver</h3>${show(seen)}</div>
       <div class="pinstack">${side}</div><div class="outputs" id="outputs">${outputs}</div></div>
     </section>
@@ -137,15 +139,20 @@ function frame(){
   }
   const bar=$("#scope");
   if(bar){
-    const selectedBar=$(".pulse.active");
-    if(bar.clientWidth&&bar.scrollWidth>bar.clientWidth)
-      bar.scrollLeft=Math.max(0,selectedBar.offsetLeft-bar.offsetLeft-bar.clientWidth/2+selectedBar.offsetWidth/2);
+    centerClock();
     bar.onkeydown=e=>{
       const n={ArrowLeft:selected-1,ArrowRight:selected+1,Home:0,End:set.length-1};
       if(Object.hasOwn(n,e.key)){e.preventDefault();move(n[e.key],"scope")}
     };
   }
 }
+function centerClock(){
+  const bar=$("#scope"),cursor=$(".pulse.active");
+  if(!cursor||!bar||!bar.clientWidth||bar.scrollWidth<=bar.clientWidth)return;
+  const target=cursor.getBoundingClientRect(), ruler=bar.getBoundingClientRect();
+  bar.scrollLeft+=target.left-ruler.left+(target.width-ruler.width)/2;
+}
+if(typeof window!=="undefined")window.addEventListener("resize",centerClock);
 function timeline(set){
   const data=set.map(([n,x,y,e,c],i)=>{
     const ready=y&1;

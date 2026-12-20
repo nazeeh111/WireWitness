@@ -28,6 +28,8 @@ The bench checks synchronous active-high reset from all 32 control and input com
 
 At arbitrary entry send `S && V` and `T` separately. From reset, R implies an empty temporary slot, and when R is low, V and T agree. One bit `C = T || (S && V)` now suffices. Decode insertion as `C && R && !D` and refill as `C && !R && D`.
 
+Run `make axis-proof` after `make channels` to check the [reset and uniqueness proof](CONTROL.md). Every exact binary encoding agrees on reachable sender inputs up to a swap of the two labels. The [local-input optimizer](../../docs/channels.md#how-many-pins-must-the-encoder-read) uses a separate graph obstruction to reach the same three-pin bound. The reset bundle includes both the width and local-input checks.
+
 ## Memory stalls and byte writes
 
 First the bench exercises every Boolean assignment on the [interface](../../src/wirewitness/examples/requests.sv). X carries address bit 31 and four byte enables. Y carries valid, instruction and ready. The receiver identifies a stalled high load, a stalled high store and an accepted high partial store, all on data requests. Pack low addresses, high reads, high partial writes and high full writes as four cases.

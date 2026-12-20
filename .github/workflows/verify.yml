@@ -70,7 +70,6 @@ jobs:
       - run: make adaptive-proof
       - run: make tracking-proof
       - run: make channel-proof
-      - run: python3 tools/check_evidence.py --compare build
       - name: Replay the ten joint detector and price certificates
         run: |
           build/wirewitness-kernel < benchmarks/model_proofs/forced.ww > build/full-replay.txt
@@ -86,6 +85,9 @@ jobs:
         run: |
           make channels
           diff -u integration/channel/results.json build/channel-integration/results.json
+      - name: Check the skid control recurrence, implementation and support lower bound
+        run: make axis-proof
+      - run: python3 tools/check_evidence.py --compare build
       - name: Compare FIFO data, flags, alarms and instrumentation faults
         run: python3 integration/stream_fifo/run.py --pdr --out build/fifo-ci
       - name: Prove the UART trigger and exercise Wishbone readback
