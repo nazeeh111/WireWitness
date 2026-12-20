@@ -8,7 +8,7 @@ KIT = build/community
 export PYTHONDONTWRITEBYTECODE := 1
 export PYTHONPATH := $(CURDIR)/src
 
-.PHONY: help recurrence filters filter-proof restart-proof scan-study scan-proof scan-check source bootstrap kernel community community-deps check-logic quote adaptive-proof tracking-proof channel-proof axis-proof cell-proof channels peripherals channel-map lut-proof check-tour doctor test test-all test-ui test-live test-portable stress-observer demo studio tour bench integrated scaling scope arbiter fifo wheel release
+.PHONY: help tape-proof recurrence filters filter-proof restart-proof scan-study scan-proof scan-check source bootstrap kernel community community-deps check-logic quote adaptive-proof tracking-proof channel-proof axis-proof cell-proof channels peripherals channel-map lut-proof check-tour doctor test test-all test-ui test-live test-portable stress-observer demo studio tour bench integrated scaling scope arbiter fifo wheel release
 
 help:
 	@printf '%s\n' \
@@ -33,6 +33,7 @@ help:
 	  'make test-live     Exercise a real local HTTP studio from inspection to replay evidence' \
 	  'make tour          Rebuild all six recorded experiments for the offline studio' \
 	  'make scan-proof    Recheck four whole AXI timelines and reading advice with both AnTT kernels' \
+	  'make tape-proof    Prove the 380-gate arithmetic update from its actual replay tree in AnTT' \
 	  'make recurrence    Compare tables with recovered arithmetic through iCE40 mapping and routing' \
 	  'make filters       Compare both OpenTitan filters and two monitor reset styles' \
 	  'make filter-proof  Recheck memory and two capture results in AnTT after make filters' \
@@ -153,6 +154,10 @@ check-tour:
 	$(PYTHON) tools/check_scan.py
 	$(PYTHON) tools/channel_lab.py --replay
 	$(WW) track src/wirewitness/examples/pipeline.json --replay docs/evidence/pipeline/bundle --timeout 420
+
+tape-proof:
+	$(PYTHON) tools/check_tape.py docs/evidence/recurrence/closed.ww 75 --out build/tape.json
+	$(PYTHON) tools/check_track.py docs/evidence/recurrence/track.json --out build/ranked-table.json
 
 recurrence:
 	$(PYTHON) integration/recurrence/compare.py --ibex --route --pdr --out build/recurrence.json

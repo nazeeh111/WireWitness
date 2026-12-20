@@ -10,7 +10,7 @@ import os
 import shutil
 from pathlib import Path
 
-from .common import Error, Limit, ProcessFailure, canonical, digest, execute
+from .common import Budget, Error, Limit, ProcessFailure, canonical, digest, execute
 from .model_claim import ModelClaim
 from .optimum import Optimum
 from .packing import Payment
@@ -115,8 +115,9 @@ def check(problems, trees=None, timeout=90, limit=100000):
         command = [path]
         if runner := os.environ.get("WIREWITNESS_RUNNER"):
             command = [Path(runner).resolve(), path]
+        budget = Budget(timeout)
         try:
-            result = execute(command, data=data, timeout=timeout)
+            result = execute(command, data=data, timeout=budget.remaining())
         except Limit:
             raise
         except Error as exc:
@@ -141,7 +142,21 @@ def check(problems, trees=None, timeout=90, limit=100000):
         require(next(tokens, None) is None, "Extra proof data in kernel output")
         require(trees is None or trees == proofs, "Kernel output differs from submitted proof")
         require(digest(path.read_bytes()) == kernel_hash, "Rattle checker changed during execution")
-        return Checked(proofs, kernel_hash, digest(frame(problems, proofs)))
+        # Discovery runs the native certifier before serializing its tree.
+        # Require the original executable to accept the exact replay bytes
+        # we are about to distribute, including a mixed batch with advice.
+        closed = frame(problems, proofs)
+        if closed != data:
+            require(trees is None, "Replay frame changed during checking")
+            try:
+                echo = execute(command, data=closed, timeout=budget.remaining())
+            except Limit:
+                raise
+            except Error as exc:
+                raise Error("Rattle rejected its exported proof during replay. No verdict.") from exc
+            require(echo == result, "Native replay returned a different proof. No verdict.")
+            require(digest(path.read_bytes()) == kernel_hash, "Rattle checker changed during replay")
+        return Checked(proofs, kernel_hash, digest(closed))
     except (StopIteration, ValueError) as exc:
         raise Error("Malformed or truncated proof stream") from exc
 

@@ -73,6 +73,10 @@ jobs:
       - run: make quote
       - run: make adaptive-proof
       - run: make tracking-proof
+      - name: Check the 152-leaf counter certificate and reject eight changed claims
+        run: |
+          make tape-proof
+          python3 -B tests/check_tape_rejections.py
       - run: make channel-proof
       - run: make scan-proof
       - name: Reject rehashed false clocks, paths, advice and contradictions in AnTT

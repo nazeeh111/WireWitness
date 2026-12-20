@@ -20,6 +20,7 @@ from check_cells import source as cell_source
 from check_channel import source as channel_source
 from check_scan_quote import CASES as SCAN_CASES
 from check_scan_quote import source as scan_source
+from check_tape import source as packed_source
 from check_track import source as continuous_source
 from deps import REVISION, ROOT
 from quote import document
@@ -130,6 +131,33 @@ def check(compared=None):
             f"Outdated streaming proof for {example}",
         )
         receipts[key] = stream
+    ranked = EVIDENCE / "recurrence"
+    model = ranked / "track.json"
+    table = read(EVIDENCE / "ranked-table.json")
+    term, names = continuous_source(model.read_bytes())
+    ensure(
+        table["track_sha256"] == sha(model)
+        and table["source"] == hash_bytes(term.encode())
+        and set(table["statements"]) == set(names)
+        and table["extensions"] == [],
+        "Changed recurrence table quotation",
+    )
+    receipts["ranked-table"] = table
+    proof = read(ranked / "proof.json")
+    packed = read(EVIDENCE / "tape.json")
+    text, names, meta = packed_source((ranked / "closed.ww").read_bytes(), 75)
+    result = read(ROOT / "integration/recurrence/results.json")["cases"]["fifo8"]
+    ensure(
+        packed["source"] == hash_bytes(text.encode())
+        and packed["extensions"] == ["nat"]
+        and set(packed["statements"]) == set(names)
+        and all(packed[k] == v for k, v in meta.items())
+        and meta["transcript"] == proof["transcript_sha256"] == result["recurrence"]["closed_sha256"]
+        and sha(ranked / "monitor.sv") == result["recurrence"]["rtl_sha256"]
+        and result["miter"] == {**proof["questions"][75], "leaves": meta["leaves"]},
+        "Changed packed gate quotation, measurement or transcript",
+    )
+    receipts["tape"] = packed
     for label in ("pipeline", "vector", "counter"):
         folder = EVIDENCE / "restart"
         record = read(folder / f"{label}.json")

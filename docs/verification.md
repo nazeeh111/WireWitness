@@ -43,6 +43,12 @@ These theorems abstract over a type of runs. The host supplies its finite interp
 
 [The executable](../kernel/src/main.rt) checks Boolean trees, payment ledgers and claims about a concrete observation network. Their mathematical definitions and inductive proofs live in [Lib.antt](../kernel/specs/Lib.antt). The Rattle compiler checks the procedure contracts using the supplied [invariants](../kernel/proofs/Invariants.antt) and [proof rules](../kernel/proofs/Lib.antt), then checks the linked program in its `verdict` step.
 
+### Checking the exported evidence
+
+Discovery and replay use distinct inputs. After discovering a proof, the current host sends the **exact bytes of `closed.ww`** back through the same native executable before issuing a receipt. It requires a successful exit, the same complete proof output and the same checker digest. Both invocations share one timeout. When the first input already is the final replay frame, one invocation suffices. This also covers batches that mix a supplied proof prefix with discovery.
+
+A [negative control](../tests/test_native_transport.py) replaces the discovered tree for `x && !x` with a well-shaped terminal-only response. The proof needs a split on `x`. The actual kernel rejects the corrupted frame. This protects against issuance of a tree damaged during output. It does not prove the OS, runtime, byte parser or a malicious substitute executable correct. The historical benchmark timings predate this additional replay unless otherwise indicated.
+
 ### Boolean claims
 
 The checker numbers primary inputs first and appends the output of each NAND gate. Each input has two rails, meaning that 0 or 1 is possible. A definite false input admits only 0, a definite true input only 1, and a free input both. For NAND, 0 is possible if both arguments can be 1. A 1 is possible if either can be 0. Lost correlations may keep an impossible 1 alive. The abstract evaluation may then need a split.
@@ -176,6 +182,20 @@ python3 tools/check_quote.py build/quoted --transcript docs/evidence/mailbox/clo
 The last two commands require the pinned upstream checkout and the two AnTT tools. [quote.py](../tools/quote.py) imports no compiler modules. It writes the mathematical checker definitions plus concrete gates, rails, tree terms and charges to `build/quoted/src/Lib.antt`. Read the theorem statements alongside [the frame](evidence/mailbox/closed.ww). The two sample proofs, two pair proofs, joint optimum and independent detector miter can be checked without executing WireWitness. The [receipt](evidence/mailbox/antt.json) covers six concrete claims, including `question4` for the selected plan, price and detector. Both kernels checked this source with 115 admitted declarations, the `nat` extension and no reported axioms. Large questions can exceed reduction or elaboration limits. Quotation has explicit size caps and accepts selected zero-based question numbers.
 
 For a quick native audit, feed `closed.ww` to `wirewitness-kernel`. Require exit status zero and the final `CLOSED` line. The kernel echoes the checked trees. This checks precisely the supplied mathematical questions. Use full project replay to test their correspondence to the source and exported artifacts.
+
+### Check the recovered FIFO's actual proof tree
+
+Run `make tape-proof` after setting up [the pinned AnTT tools](install.md). Compare the [ranked observer](evidence/ranked-table.json) and the [gate-level proof](evidence/tape.json). The first speaks about a projected machine on every legal prefix. The second proves that question 75 of the [native transcript](evidence/recurrence/closed.ww) has a closed tree, then uses the original `sound` theorem to show that its mismatch bit is false for every assignment consistent with the seeds. The host translates the arithmetic and reference table into this question. The netlist and the RTL still need separate checks.
+
+```sh
+python3 tools/check_tape.py docs/evidence/recurrence/closed.ww 75 --keep build/fifo-terms
+```
+
+Inspect `build/fifo-terms/lanes/src/Lib.antt`. The emitted input includes the original gate references, root number, two constant seeds, eight free seeds and the same 152-leaf tree. [The tests](../tests/test_tape.py) parse the quotation back into its original question, check each rail against all 256 binary inputs and [require eight changes to fail](../tests/check_tape_rejections.py).
+
+A single direct reduction exceeded a 1 GiB per-task limit on ARM. [The packed proof](../theory/tape/Suffix.antt) assigns one bit position to each leaf, storing possible-zero and possible-one masks for every wire. `operation-sound` derives the original NAND operation at any such position. The proof checks both argument indices, the two output masks of every gate, the leaf inputs at each fork and the root. Joining small pages of checked gates derives the original `closed` proposition. An incorrect mask cannot justify a new answer. The masks are proposed by Python. AnTT checks their use under the native `nat` extension. [Both kernels](https://github.com/nazeeh111/WireWitness/actions/runs/50682530512) checked the original FIFO comparison with 287 declarations and no reported axioms.
+
+The [exporter](../tools/check_tape.py) takes one Boolean question from a closed transcript. The caps are 512 gates, 64 seeds, 256 leaves, 4,096 seed–leaf pairs, 64 splits in a path and 128 MiB per transcript. A size bound does not guarantee successful elaboration. `--emit` only writes source. Use the ordinary [direct quotation](#concrete-antt-replay) for small joint price questions.
 
 ## What is trusted
 

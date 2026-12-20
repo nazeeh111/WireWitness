@@ -53,7 +53,7 @@ Relative to the bare FIFO the generated counter added 12 packed cells. Its table
 build/wirewitness-kernel < docs/evidence/recurrence/closed.ww
 ```
 
-[The arithmetic bundle](../../docs/evidence/recurrence) contains the same SystemVerilog and closed transcript as the Linux study. Question 75 (zero-based) compares all eight free binary inputs, including sticky, reset and four state bits. This spans 256 assignments. A 152-leaf native tree closes that comparison. An experimental direct AnTT reduction of this question exceeded a 1 GiB per-task limit. A native Rattle acceptance and an independent AnTT reduction of that frame are different results.
+[The arithmetic bundle](../../docs/evidence/recurrence) contains the same SystemVerilog and closed transcript as the Linux study. Question 75 (zero-based) compares all eight free binary inputs, including sticky, reset and four state bits. This spans 256 assignments. A 152-leaf native tree closes that comparison. An experimental direct AnTT reduction of this question exceeded a 1 GiB per-task limit. [A packed reduction](../../docs/verification.md#check-the-recovered-fifos-actual-proof-tree) now proves the original tree closes. Run `make tape-proof` for the independent [two-kernel receipt](../../docs/evidence/tape.json).
 
 The `wall_ms` fields separate construction, native proof, source-level EDA checks, export and replay without a second EDA run. They exclude project import. [The comparison guard](audit.py) checks the pinned bytes, then requires the same source and mapped logic hashes, proof frames, simulation outcomes, packed counts and fault frames on replay. It permits timing and tool metadata to vary.
 

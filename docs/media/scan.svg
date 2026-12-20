@@ -1,0 +1,113 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" viewBox="0 0 1280 640" role="img" aria-labelledby="trace-title trace-desc">
+<title id="trace-title">Did the skid buffer accept a second beat?</title>
+<desc id="trace-desc">Input valid at sample 2 was lost. Output valid is one at sample 6, which proves the buffer accepted the beat at 2.</desc>
+<defs><pattern id="gap" width="9" height="9" patternUnits="userSpaceOnUse"><path d="M0 9L9 0" stroke="#564433" stroke-width="1.3"/></pattern></defs>
+<rect width="1280" height="640" fill="#111113"/>
+<g fill="none" stroke-linejoin="round" stroke-width="4" transform="translate(52 32)">
+<path d="M0 4 H8 V32 H20 V4 H32 V32 H44 V4 H52" stroke="#f5f5f6"/>
+<path d="M0 14 H8 V32 H20 V14 H32 V21 H44 V14 H52" stroke="#78e4ca"/>
+</g>
+<text x="120" y="61" font-family="Public Sans, Helvetica, Arial, sans-serif" font-size="30" font-weight="700" fill="#f5f5f6" text-anchor="start">WireWitness</text>
+<text x="1226" y="58" font-family="IBM Plex Mono, Menlo, monospace" font-size="19" font-weight="500" fill="#78e4ca" text-anchor="end">AXI STREAM   /   CAPTURE 01</text>
+<text x="52" y="131" font-family="Public Sans, Helvetica, Arial, sans-serif" font-size="49" font-weight="700" fill="#f5f5f6" text-anchor="start">Did the skid buffer accept a second beat?</text>
+<text x="52" y="199" font-family="Public Sans, Helvetica, Arial, sans-serif" font-size="22" font-weight="400" fill="#b4b5bb" text-anchor="start">Sample</text>
+<text x="341" y="200" font-family="IBM Plex Mono, Menlo, monospace" font-size="25" font-weight="600" fill="#b4b5bb" text-anchor="middle">0</text>
+<text x="459" y="200" font-family="IBM Plex Mono, Menlo, monospace" font-size="25" font-weight="600" fill="#b4b5bb" text-anchor="middle">1</text>
+<rect x="518" y="166" width="118" height="337" rx="6" fill="#2c231c"/>
+<text x="577" y="200" font-family="IBM Plex Mono, Menlo, monospace" font-size="25" font-weight="600" fill="#ffd28a" text-anchor="middle">2</text>
+<text x="695" y="200" font-family="IBM Plex Mono, Menlo, monospace" font-size="25" font-weight="600" fill="#b4b5bb" text-anchor="middle">3</text>
+<text x="813" y="200" font-family="IBM Plex Mono, Menlo, monospace" font-size="25" font-weight="600" fill="#b4b5bb" text-anchor="middle">4</text>
+<text x="931" y="200" font-family="IBM Plex Mono, Menlo, monospace" font-size="25" font-weight="600" fill="#b4b5bb" text-anchor="middle">5</text>
+<rect x="990" y="166" width="118" height="337" rx="6" fill="#152825"/>
+<text x="1049" y="200" font-family="IBM Plex Mono, Menlo, monospace" font-size="25" font-weight="600" fill="#78e4ca" text-anchor="middle">6</text>
+<text x="1167" y="200" font-family="IBM Plex Mono, Menlo, monospace" font-size="25" font-weight="600" fill="#b4b5bb" text-anchor="middle">7</text>
+<path d="M282 216V503" stroke="#36363a"/>
+<path d="M400 216V503" stroke="#36363a"/>
+<path d="M518 216V503" stroke="#36363a"/>
+<path d="M636 216V503" stroke="#36363a"/>
+<path d="M754 216V503" stroke="#36363a"/>
+<path d="M872 216V503" stroke="#36363a"/>
+<path d="M990 216V503" stroke="#36363a"/>
+<path d="M1108 216V503" stroke="#36363a"/>
+<path d="M1226 216V503" stroke="#36363a"/>
+<text x="52" y="260" font-family="IBM Plex Mono, Menlo, monospace" font-size="24" font-weight="500" fill="#f5f5f6" text-anchor="start">s_axis_tvalid</text>
+<path d="M52 216H1226" stroke="#313135"/>
+<path d="M282 271V271H400" stroke="#d5d9dd" stroke-width="3.5" fill="none"/>
+<text x="341" y="259" font-family="IBM Plex Mono, Menlo, monospace" font-size="19" font-weight="400" fill="#b4b5bb" text-anchor="middle">0</text>
+<path d="M400 271V233H518" stroke="#d5d9dd" stroke-width="3.5" fill="none"/>
+<text x="459" y="259" font-family="IBM Plex Mono, Menlo, monospace" font-size="19" font-weight="400" fill="#b4b5bb" text-anchor="middle">1</text>
+<rect x="520" y="228" width="114" height="48" fill="url(#gap)"/>
+<text x="577" y="262" font-family="IBM Plex Mono, Menlo, monospace" font-size="29" font-weight="600" fill="#ffd28a" text-anchor="middle">?</text>
+<path d="M636 271V271H754" stroke="#d5d9dd" stroke-width="3.5" fill="none"/>
+<text x="695" y="259" font-family="IBM Plex Mono, Menlo, monospace" font-size="19" font-weight="400" fill="#b4b5bb" text-anchor="middle">0</text>
+<path d="M754 271V271H872" stroke="#d5d9dd" stroke-width="3.5" fill="none"/>
+<text x="813" y="259" font-family="IBM Plex Mono, Menlo, monospace" font-size="19" font-weight="400" fill="#b4b5bb" text-anchor="middle">0</text>
+<path d="M872 271V271H990" stroke="#d5d9dd" stroke-width="3.5" fill="none"/>
+<text x="931" y="259" font-family="IBM Plex Mono, Menlo, monospace" font-size="19" font-weight="400" fill="#b4b5bb" text-anchor="middle">0</text>
+<path d="M990 271V271H1108" stroke="#d5d9dd" stroke-width="3.5" fill="none"/>
+<text x="1049" y="259" font-family="IBM Plex Mono, Menlo, monospace" font-size="19" font-weight="400" fill="#b4b5bb" text-anchor="middle">0</text>
+<path d="M1108 271V271H1226" stroke="#d5d9dd" stroke-width="3.5" fill="none"/>
+<text x="1167" y="259" font-family="IBM Plex Mono, Menlo, monospace" font-size="19" font-weight="400" fill="#b4b5bb" text-anchor="middle">0</text>
+<text x="52" y="332" font-family="IBM Plex Mono, Menlo, monospace" font-size="24" font-weight="500" fill="#f5f5f6" text-anchor="start">s_axis_tready</text>
+<path d="M52 288H1226" stroke="#313135"/>
+<path d="M282 343V343H400" stroke="#d5d9dd" stroke-width="3.5" fill="none"/>
+<text x="341" y="331" font-family="IBM Plex Mono, Menlo, monospace" font-size="19" font-weight="400" fill="#b4b5bb" text-anchor="middle">0</text>
+<path d="M400 343V305H518" stroke="#d5d9dd" stroke-width="3.5" fill="none"/>
+<text x="459" y="331" font-family="IBM Plex Mono, Menlo, monospace" font-size="19" font-weight="400" fill="#b4b5bb" text-anchor="middle">1</text>
+<path d="M518 305V305H636" stroke="#d5d9dd" stroke-width="3.5" fill="none"/>
+<text x="577" y="331" font-family="IBM Plex Mono, Menlo, monospace" font-size="19" font-weight="400" fill="#b4b5bb" text-anchor="middle">1</text>
+<rect x="638" y="300" width="114" height="48" fill="url(#gap)"/>
+<text x="695" y="334" font-family="IBM Plex Mono, Menlo, monospace" font-size="29" font-weight="600" fill="#ffd28a" text-anchor="middle">?</text>
+<rect x="756" y="300" width="114" height="48" fill="url(#gap)"/>
+<text x="813" y="334" font-family="IBM Plex Mono, Menlo, monospace" font-size="29" font-weight="600" fill="#ffd28a" text-anchor="middle">?</text>
+<rect x="874" y="300" width="114" height="48" fill="url(#gap)"/>
+<text x="931" y="334" font-family="IBM Plex Mono, Menlo, monospace" font-size="29" font-weight="600" fill="#ffd28a" text-anchor="middle">?</text>
+<path d="M990 305V305H1108" stroke="#d5d9dd" stroke-width="3.5" fill="none"/>
+<text x="1049" y="331" font-family="IBM Plex Mono, Menlo, monospace" font-size="19" font-weight="400" fill="#b4b5bb" text-anchor="middle">1</text>
+<path d="M1108 305V305H1226" stroke="#d5d9dd" stroke-width="3.5" fill="none"/>
+<text x="1167" y="331" font-family="IBM Plex Mono, Menlo, monospace" font-size="19" font-weight="400" fill="#b4b5bb" text-anchor="middle">1</text>
+<text x="52" y="404" font-family="IBM Plex Mono, Menlo, monospace" font-size="24" font-weight="500" fill="#f5f5f6" text-anchor="start">m_axis_tready</text>
+<path d="M52 360H1226" stroke="#313135"/>
+<path d="M282 415V415H400" stroke="#d5d9dd" stroke-width="3.5" fill="none"/>
+<text x="341" y="403" font-family="IBM Plex Mono, Menlo, monospace" font-size="19" font-weight="400" fill="#b4b5bb" text-anchor="middle">0</text>
+<path d="M400 415V415H518" stroke="#d5d9dd" stroke-width="3.5" fill="none"/>
+<text x="459" y="403" font-family="IBM Plex Mono, Menlo, monospace" font-size="19" font-weight="400" fill="#b4b5bb" text-anchor="middle">0</text>
+<path d="M518 415V415H636" stroke="#d5d9dd" stroke-width="3.5" fill="none"/>
+<text x="577" y="403" font-family="IBM Plex Mono, Menlo, monospace" font-size="19" font-weight="400" fill="#b4b5bb" text-anchor="middle">0</text>
+<path d="M636 415V415H754" stroke="#d5d9dd" stroke-width="3.5" fill="none"/>
+<text x="695" y="403" font-family="IBM Plex Mono, Menlo, monospace" font-size="19" font-weight="400" fill="#b4b5bb" text-anchor="middle">0</text>
+<path d="M754 415V415H872" stroke="#d5d9dd" stroke-width="3.5" fill="none"/>
+<text x="813" y="403" font-family="IBM Plex Mono, Menlo, monospace" font-size="19" font-weight="400" fill="#b4b5bb" text-anchor="middle">0</text>
+<path d="M872 415V377H990" stroke="#d5d9dd" stroke-width="3.5" fill="none"/>
+<text x="931" y="403" font-family="IBM Plex Mono, Menlo, monospace" font-size="19" font-weight="400" fill="#b4b5bb" text-anchor="middle">1</text>
+<path d="M990 377V377H1108" stroke="#d5d9dd" stroke-width="3.5" fill="none"/>
+<text x="1049" y="403" font-family="IBM Plex Mono, Menlo, monospace" font-size="19" font-weight="400" fill="#b4b5bb" text-anchor="middle">1</text>
+<path d="M1108 377V377H1226" stroke="#d5d9dd" stroke-width="3.5" fill="none"/>
+<text x="1167" y="403" font-family="IBM Plex Mono, Menlo, monospace" font-size="19" font-weight="400" fill="#b4b5bb" text-anchor="middle">1</text>
+<text x="52" y="476" font-family="IBM Plex Mono, Menlo, monospace" font-size="24" font-weight="500" fill="#f5f5f6" text-anchor="start">m_axis_tvalid</text>
+<path d="M52 432H1226" stroke="#313135"/>
+<path d="M282 487V487H400" stroke="#d5d9dd" stroke-width="3.5" fill="none"/>
+<text x="341" y="475" font-family="IBM Plex Mono, Menlo, monospace" font-size="19" font-weight="400" fill="#b4b5bb" text-anchor="middle">0</text>
+<path d="M400 487V487H518" stroke="#d5d9dd" stroke-width="3.5" fill="none"/>
+<text x="459" y="475" font-family="IBM Plex Mono, Menlo, monospace" font-size="19" font-weight="400" fill="#b4b5bb" text-anchor="middle">0</text>
+<path d="M518 487V449H636" stroke="#d5d9dd" stroke-width="3.5" fill="none"/>
+<text x="577" y="475" font-family="IBM Plex Mono, Menlo, monospace" font-size="19" font-weight="400" fill="#b4b5bb" text-anchor="middle">1</text>
+<path d="M636 449V449H754" stroke="#d5d9dd" stroke-width="3.5" fill="none"/>
+<text x="695" y="475" font-family="IBM Plex Mono, Menlo, monospace" font-size="19" font-weight="400" fill="#b4b5bb" text-anchor="middle">1</text>
+<path d="M754 449V449H872" stroke="#d5d9dd" stroke-width="3.5" fill="none"/>
+<text x="813" y="475" font-family="IBM Plex Mono, Menlo, monospace" font-size="19" font-weight="400" fill="#b4b5bb" text-anchor="middle">1</text>
+<path d="M872 449V449H990" stroke="#d5d9dd" stroke-width="3.5" fill="none"/>
+<text x="931" y="475" font-family="IBM Plex Mono, Menlo, monospace" font-size="19" font-weight="400" fill="#b4b5bb" text-anchor="middle">1</text>
+<path d="M990 449V449H1108" stroke="#78e4ca" stroke-width="3.5" fill="none"/>
+<circle cx="1049" cy="449" r="7" fill="#78e4ca"/>
+<text x="1049" y="475" font-family="IBM Plex Mono, Menlo, monospace" font-size="19" font-weight="600" fill="#78e4ca" text-anchor="middle">1</text>
+<path d="M1108 449V487H1226" stroke="#d5d9dd" stroke-width="3.5" fill="none"/>
+<text x="1167" y="475" font-family="IBM Plex Mono, Menlo, monospace" font-size="19" font-weight="400" fill="#b4b5bb" text-anchor="middle">0</text>
+<path d="M52 504H1226" stroke="#313135"/>
+<path d="M577 509v27h176m120 0h176v-27" fill="none" stroke="#a89e88" stroke-width="2"/>
+<text x="813" y="544" font-family="IBM Plex Mono, Menlo, monospace" font-size="20" font-weight="500" fill="#f5f5f6" text-anchor="middle">4 clocks</text>
+<text x="52" y="600" font-family="IBM Plex Mono, Menlo, monospace" font-size="27" font-weight="600" fill="#ffd28a" text-anchor="start">02</text>
+<text x="110" y="600" font-family="Public Sans, Helvetica, Arial, sans-serif" font-size="29" font-weight="600" fill="#f5f5f6" text-anchor="start">Both histories fit.</text>
+<text x="674" y="600" font-family="IBM Plex Mono, Menlo, monospace" font-size="27" font-weight="600" fill="#78e4ca" text-anchor="start">06</text>
+<text x="732" y="600" font-family="Public Sans, Helvetica, Arial, sans-serif" font-size="29" font-weight="600" fill="#f5f5f6" text-anchor="start">The second beat is confirmed.</text>
+</svg>
