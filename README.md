@@ -1,6 +1,34 @@
 # WireWitness
 
-**Find the cheapest set of FPGA probes that can detect a failure.** Give WireWitness your Verilog, a failure condition and a list of signals you can afford to expose. It generates a synthesizable trigger, or two executions that prove why your probes can’t tell failure from success.
+[![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+[![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3776AB.svg)](pyproject.toml)
+[![Verify](https://github.com/nazeeh111/WireWitness/actions/workflows/verify.yml/badge.svg)](https://github.com/nazeeh111/WireWitness/actions/workflows/verify.yml)
+[![Studio](https://img.shields.io/badge/studio-offline%20demo-78e4ca.svg)](https://nazeeh111.github.io/WireWitness/)
+
+**Find the cheapest set of FPGA probes that can detect a failure.** Give WireWitness your Verilog, a failure condition and a list of signals you can afford to expose. It generates a synthesizable trigger, or two executions that prove why your probes cannot tell failure from success.
+
+On the recorded UART receiver, the cheapest immediate detector costs **20**, above a budget of 6. Wait one clock and the existing status signals suffice at extra cost **0**. Both contracts ask about the same internal condition. Sources: [benchmarks/README.md](benchmarks/README.md), [uart_now](benchmarks/cases/uart_now.json), [uart_rx](benchmarks/cases/uart_rx.json), [placement.json](benchmarks/results/placement.json).
+
+![Compiler flow from RTL and a failure event to a checked trigger or a hidden pair](docs/architecture.png)
+
+## Offline demo in one command
+
+```sh
+python3 ww studio --offline studio.html
+```
+
+Open `studio.html` in a browser. The file is self-contained and needs no compiler build. You can also open [docs/demo.html](docs/demo.html) from a downloaded checkout, or use the [hosted studio](https://nazeeh111.github.io/WireWitness/).
+
+## Why WireWitness vs ad-hoc ILA / manual probe selection
+
+| Question | Manual probe selection | WireWitness |
+| --- | --- | --- |
+| Which extra nets should I buy? | Choose taps by inspection | Search a priced menu and certify the minimum extra cost. Mailbox same-cycle detection costs 2. |
+| What if the current probes cannot separate failure from success? | Easy to miss in a waveform | Return two legal executions that match on every available observation and disagree on the event |
+| Can waiting one clock avoid extra probes? | Add more signals or rewrite the trigger by hand | Compare delays with `ww sweep`. Mailbox extra cost drops from 2 to 0. UART extra cost drops from 20 to 0. |
+| How do I know the trigger is exact? | Inspect a capture | Native Rattle checks the detector. With `--full-model`, one question also proves the price. |
+| Can I recheck a bundle later? | Re-run the lab | `ww verify` reconstructs the questions without placement search or Z3 |
+| Can I try this without EDA tools? | Typically needs a simulator or board flow | The offline studio ships recorded experiments, RTL, waveforms and downloadable evidence |
 
 [**Launch the studio**](https://nazeeh111.github.io/WireWitness/) · [CPU bus lab](https://nazeeh111.github.io/WireWitness/channel.html) · [FIFO memory lab](https://nazeeh111.github.io/WireWitness/memory.html) · [First capture](https://nazeeh111.github.io/WireWitness/first-capture.html) · [Bring your RTL](docs/projects.md) · [Proof boundaries](docs/verification.md) · [Measurements](benchmarks/README.md)
 
