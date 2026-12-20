@@ -1,0 +1,216 @@
+{
+  "boundary": "Host predictions for exact stdout on replay. No native verdict.",
+  "rows": {
+    "plain": 822,
+    "detector": 20,
+    "payment_or_hidden": 6
+  },
+  "excluded_search_files": [
+    "benchmarks/results/queries/lanes-boolean.ww",
+    "benchmarks/results/queries/uart-cuts.ww",
+    "benchmarks/results/queries/uart-plain.ww"
+  ],
+  "replay": [
+    {
+      "file": "docs/evidence/axis_scan/bad_refill/closed.ww",
+      "sha256": "961cc990656d76e6147bead551870d23b2f56947a0820732f6ad885e10136e79",
+      "expected_stdout_sha256": "5d59adc091c8da8d5248356183c2c98930ac1819ed5942f64e1dc3ae31f6f3b7",
+      "kind": {
+        "plain": 37
+      },
+      "verified_against_proof_json": true,
+      "words": 6471
+    },
+    {
+      "file": "docs/evidence/axis_scan/empty/closed.ww",
+      "sha256": "a35abdc095f40766b73b610aa61931d09c38b6f2b5cb7586153b4509798bbb0a",
+      "expected_stdout_sha256": "f72b725608901639c53f3172a20e6a5115bcaf9a1bde8d0cc3d877a1c03d1403",
+      "kind": {
+        "plain": 71
+      },
+      "verified_against_proof_json": true,
+      "words": 17955
+    },
+    {
+      "file": "docs/evidence/axis_scan/refill/closed.ww",
+      "sha256": "2c228a871802e86a2b42e43c9cee391f021af65d65b3dda8188b354b85908637",
+      "expected_stdout_sha256": "dd7f6f1bbdd6a9cb6827c2d85ca390af08cbff022b45d562102e52bf2a85e8c6",
+      "kind": {
+        "plain": 72
+      },
+      "verified_against_proof_json": true,
+      "words": 18318
+    },
+    {
+      "file": "docs/evidence/axis_scan/unresolved/closed.ww",
+      "sha256": "01082e0563f861f9acb1f12c0f507374d1c34cfba2ff5730f9b36956cf15f77c",
+      "expected_stdout_sha256": "9ff58a7f0654268aac3fbbf933aa7fbd6123d8ee8e89826926533bf21c374d45",
+      "kind": {
+        "plain": 73
+      },
+      "verified_against_proof_json": true,
+      "words": 19533
+    },
+    {
+      "file": "docs/evidence/channel/any/bundle/closed.ww",
+      "sha256": "14721d0d18c469854967cde78a5de36648f667e9682f0b1795064d715b965406",
+      "expected_stdout_sha256": "19411c097c9f38eb061ee610168db97d53c45cd68439b28c6543c26c7e6e10b9",
+      "kind": {
+        "plain": 35,
+        "detector": 2
+      },
+      "verified_against_proof_json": true,
+      "words": 3118
+    },
+    {
+      "file": "docs/evidence/channel/axis/bundle/closed.ww",
+      "sha256": "2d9953a076b5fc86a727b061912db3bf14b04c7d42ff5132a2be05a6b67a8d22",
+      "expected_stdout_sha256": "b96bde06ec05e0a51534356110fe0d15f30c1c3549347ecec68d7156b22f8d9e",
+      "kind": {
+        "plain": 30,
+        "detector": 2
+      },
+      "verified_against_proof_json": true,
+      "words": 3345
+    },
+    {
+      "file": "docs/evidence/channel/hidden/bundle/closed.ww",
+      "sha256": "c4bf925fdbb1f225d8fbdcefbc5c76525ef00f733292ff2c291581a3f53a3186",
+      "expected_stdout_sha256": "6870614ec098b216051a42b50f5ee378aea99728fec1a09f2e0a01ded2bad507",
+      "kind": {
+        "plain": 2,
+        "payment_or_hidden": 1
+      },
+      "verified_against_proof_json": true,
+      "words": 335
+    },
+    {
+      "file": "docs/evidence/channel/requests/bundle/closed.ww",
+      "sha256": "c1cfb06c0f6d23677b508145c8d9624add2a7e605025da1d5897f5a05ea322b2",
+      "expected_stdout_sha256": "fa1ce60be80306178b532cfc758e7ec4f0169176dda6155034a2555147a62504",
+      "kind": {
+        "plain": 262,
+        "detector": 3
+      },
+      "verified_against_proof_json": true,
+      "words": 41074
+    },
+    {
+      "file": "docs/evidence/mailbox/closed.ww",
+      "sha256": "90ef8104d79815ea68f6ca8086e28706fac798084e50d3e5afba964d6a957b0c",
+      "expected_stdout_sha256": "8f8d17d9b82aa91f1b46e87c9edc0c6f4b89e1c56b2441d8354dad83a95b83b6",
+      "kind": {
+        "plain": 5,
+        "detector": 1
+      },
+      "verified_against_proof_json": true,
+      "words": 740
+    },
+    {
+      "file": "docs/evidence/phase/closed.ww",
+      "sha256": "03e2c6abcb0270bf9c95a2dd5793d18c1a50fe7918a2af476f3d08e2d708e644",
+      "expected_stdout_sha256": "4129ea6c784321d6ab2040deb932723a74421b11a220f15234f7d50f05e8c952",
+      "kind": {
+        "plain": 12,
+        "detector": 1
+      },
+      "verified_against_proof_json": true,
+      "words": 1225
+    },
+    {
+      "file": "docs/evidence/pipeline/bundle/closed.ww",
+      "sha256": "549bf7e5db4a88153ba81ed0b434e56529164c9e0897c3c66d3f546e46e6c6b2",
+      "expected_stdout_sha256": "919548469511fb06acec01688d2826cc17d21c898cf98ea4b4ec7bee8aae5b28",
+      "kind": {
+        "plain": 34
+      },
+      "verified_against_proof_json": true,
+      "words": 1867
+    },
+    {
+      "file": "docs/evidence/recurrence/closed.ww",
+      "sha256": "3e7d6dbebcd5ec5fdeb80b8ca57dfb0d082a7986ec18d6b9dfd1db68fddb8977",
+      "expected_stdout_sha256": "db0752c53190d73c59aa257c63756b93d8e5f35dd6e3de3d3f1647b8f5aee226",
+      "kind": {
+        "plain": 75,
+        "payment_or_hidden": 1
+      },
+      "verified_against_proof_json": true,
+      "words": 27844
+    },
+    {
+      "file": "docs/evidence/router/bundle/closed.ww",
+      "sha256": "44af1267b0ac7fc6aa9159ef0b277c0de08fb2f96de1032d51e535e28dfa471c",
+      "expected_stdout_sha256": "0c09bb7d8d3c400106822ef12ba429a860dc41fa2fec95c0f1440437be19c7d3",
+      "kind": {
+        "plain": 22,
+        "detector": 1
+      },
+      "verified_against_proof_json": true,
+      "words": 3688
+    },
+    {
+      "file": "docs/evidence/stream_fifo/bundle/closed.ww",
+      "sha256": "e7859853467933e1f9e70f0158e5558972382d4824170d38510da9ba8a418614",
+      "expected_stdout_sha256": "b4c835339ec7bee7abb301e78c9a4c514ffc6c02c104204a5fb156e5716eac4a",
+      "kind": {
+        "plain": 74,
+        "payment_or_hidden": 1
+      },
+      "verified_against_proof_json": true,
+      "words": 26616
+    },
+    {
+      "file": "benchmarks/model_proofs/forced.ww",
+      "sha256": "7ba02ce00489922a22e8a32c80fbdafb3956ff21784dd28faac623ef076237f6",
+      "expected_stdout_sha256": "373abfa8f253a205d86cd8450257c7cb44783a681f2985d99dc055dec10ecced",
+      "kind": {
+        "detector": 10
+      },
+      "verified_against_proof_json": false,
+      "words": 27897
+    },
+    {
+      "file": "benchmarks/results/fifo/closed.ww",
+      "sha256": "e97475b837cd160067177cad98178dff9c7a1442ba214e860c0eb480e327530c",
+      "expected_stdout_sha256": "b45f0fe3661eba1482d18bac538795adbd5a7d4aa24b2f3906298c31cc7391c0",
+      "kind": {
+        "plain": 5,
+        "payment_or_hidden": 1
+      },
+      "verified_against_proof_json": true,
+      "words": 1999
+    },
+    {
+      "file": "benchmarks/results/hidden/closed.ww",
+      "sha256": "5629a38ca5a4d9daefb09f3e6c63f1678327f2d9b4ef4bee8c72ea42fb7bd0f1",
+      "expected_stdout_sha256": "ba4521495979a2971f5c333fca35ec947e889003e428a5a542c1c810bca7f887",
+      "kind": {
+        "plain": 3,
+        "payment_or_hidden": 1
+      },
+      "verified_against_proof_json": true,
+      "words": 529
+    },
+    {
+      "file": "benchmarks/results/queries/lanes-bound.ww",
+      "sha256": "9a2e3a4b00e5f4951fccf1fa3f0e8fcfc8dea140463b0c2b5fd5ca571344583d",
+      "expected_stdout_sha256": "ab61832c467547b45863fec9beb9eb20133daf0ad086d3b97b07e687180646f0",
+      "kind": {
+        "payment_or_hidden": 1
+      },
+      "verified_against_proof_json": false,
+      "words": 1100
+    },
+    {
+      "file": "benchmarks/results/triangles/closed.ww",
+      "sha256": "1251ae57a7b6bc9bce25e704539dcc547266f95c699be77cc54a04f61cc36869",
+      "expected_stdout_sha256": "21072425d77d39478b0c71a0e8755114e5111a9b3cc076a90d23b457b789a80b",
+      "kind": {
+        "plain": 10
+      },
+      "verified_against_proof_json": true,
+      "words": 1627
+    }
+  ]
+}

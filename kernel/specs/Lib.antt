@@ -1,3 +1,12 @@
+from Prim.Native.Nat use ◌<◌
+from std.Bool use cond
+from std.Path use subst
+from std.Option use Option
+from native.List use get_elem?-eq-get_or, length-append
+from std.List use reverse, reverse-append, reverse-reverse, cons-eq-cons
+from std.Option use some, some-injective, some-ne-none
+from native.List use get_elem?, take, length-eq-zero_iff
+from native.Nat use suc-ne-zero
 from std.Bool use Bool, or-true, true, false, not, ◌&&◌, ◌||◌
 from std.Path use refl, ◌≡◌
 from Prim.Native.Nat use ℕ, zero, suc, ◌+◌, ◌-◌, ◌≤◌
@@ -549,3 +558,362 @@ optimal-sound n gs legal event free groups row ledger trials claim chosen ds roo
     paid checked price-ok passes =
     (price-ok, exact-sound n gs legal event free groups chosen ds root tree passes,
      bound-sound n gs legal event free groups row ledger trials claim paid checked)
+
+-- Prefix trees on the reversed word vector used by the proof checker.
+-- These statements concern natural words, not ASCII or syscalls.
+
+abbrev pub preorder : Cover → List ℕ → List ℕ
+preorder done rest = 0 ∷ rest
+preorder (fork i l r) rest = 1 ∷ i ∷ preorder l (preorder r rest)
+
+abbrev pub Consumed : List ℕ → List ℕ → Cover → Type 0
+Consumed old new tree = reverse old ≡ preorder tree (reverse new)
+
+-- Project Vec.pop's last/rest clauses to the exact head of the tape.
+private-last : (xs : List ℕ) (n v : ℕ) →
+    length xs ≡ suc n → some v ≡ get_elem? xs n →
+    xs ≡ take n xs ++ [ v ]
+private-last [] n v len got = absurd (suc-ne-zero n (sym len))
+private-last (x ∷ xs) zero v len got =
+    let nil = (length-eq-zero_iff xs).0 (omega len) in
+    λ j. sym (some-injective v x got) j ∷ nil j
+private-last (x ∷ xs) (suc n) v len got =
+    ap (λ rest. x ∷ rest) (private-last xs n v (omega len) got)
+
+pub tape-pop : (old new : List ℕ) (v : ℕ) →
+    some v ≡ get_elem? old (length old - 1) →
+    new ≡ take (length old - 1) old → reverse old ≡ v ∷ reverse new
+tape-pop [] new v got rest = absurd (some-ne-none v got)
+tape-pop (x ∷ xs) new v got rest =
+    let old = x ∷ xs in
+    let split = private-last old (length old - 1) v omega got in
+    let tail = ap (λ r. r ++ [ v ]) (sym rest) in
+    ap reverse (split ∙ tail) ∙ reverse-append new [ v ]
+
+pub tape-fork : (old mid a b tail : List ℕ) (i : ℕ) (x y : Cover) →
+    reverse old ≡ 1 ∷ reverse mid → reverse mid ≡ i ∷ reverse a →
+    Consumed a b x → Consumed b tail y → Consumed old tail (fork i x y)
+tape-fork old mid a b tail i x y tag index left right =
+    tag ∙ ap (λ r. 1 ∷ r) (index ∙ ap (λ r. i ∷ r) (left ∙ ap (preorder x) right))
+
+pub prefix-unique : (x y : Cover) (xs ys : List ℕ) →
+    preorder x xs ≡ preorder y ys → (x ≡ y) × (xs ≡ ys)
+prefix-unique done done xs ys eq = (refl, (cons-eq-cons.0 eq).1)
+prefix-unique done (fork j c d) xs ys eq = absurd (suc-ne-zero 0 (sym (cons-eq-cons.0 eq).0))
+prefix-unique (fork i a b) done xs ys eq = absurd (suc-ne-zero 0 (cons-eq-cons.0 eq).0)
+prefix-unique (fork i a b) (fork j c d) xs ys eq =
+    let rest = cons-eq-cons.0 (cons-eq-cons.0 eq).1 in
+    let left = prefix-unique a c (preorder b xs) (preorder d ys) rest.1 in
+    let right = prefix-unique b d xs ys left.1 in
+    ((λ t. fork (rest.0 t) (left.0 t) (right.0 t)), right.1)
+
+pub unique-tail : (old a b : List ℕ) (x y : Cover) →
+    Consumed old a x → Consumed old b y → (x ≡ y) × (a ≡ b)
+unique-tail old a b x y left right =
+    let result = prefix-unique x y (reverse a) (reverse b) (sym left ∙ right) in
+    (result.0, sym (reverse-reverse a) ∙ ap reverse result.1 ∙ reverse-reverse b)
+
+-- If any other proposed parse of the same stack closes the tree check,
+-- it has the same tree, the same next word stack and the same conclusion.
+pub tape-sound : (old a b : List ℕ) (x y : Cover)
+    (gs : List Gate) (rs : List Rail) (root : ℕ) →
+    Consumed old a x → Consumed old b y →
+    closed x gs rs root ≡ true →
+    (x ≡ y) × (a ≡ b) × (closed y gs rs root ≡ true) ×
+    ((bs : List Bool) → R rs bs → value gs bs root ≡ false)
+tape-sound old a b x y gs rs root left right valid =
+    let same = unique-tail old a b x y left right in
+    (same.0, same.1, ap (λ z. closed z gs rs root) (sym same.0) ∙ valid,
+        sound x gs rs root valid)
+
+
+-- All graph readers consume pairs in wire order. In each pair, both
+-- sources must be strictly before the wire being defined. The input
+-- numbering restarts at zero for the projected monitor's own graph.
+abbrev pub gate-words : List Gate → List ℕ → List ℕ
+gate-words [] rest = rest
+gate-words (g ∷ gs) rest = g.0 ∷ g.1 ∷ gate-words gs rest
+
+abbrev pub Wired : ℕ → List Gate → Type 0
+Wired n [] = true ≡ true
+Wired n (g ∷ gs) = (g.0 < n) × (g.1 < n) × Wired (suc n) gs
+
+abbrev pub GatesRead : List ℕ → List ℕ → ℕ → ℕ → List Gate → Type 0
+GatesRead old tail count n gs =
+    (length gs ≡ n) × Wired count gs × (reverse old ≡ gate-words gs (reverse tail))
+
+pub append-gate : (gs : List Gate) (a b : ℕ) (rest : List ℕ) →
+    gate-words (gs ++ [ (a, b) ]) rest ≡ gate-words gs (a ∷ b ∷ rest)
+append-gate [] a b rest = refl
+append-gate (g ∷ gs) a b rest = λ i. g.0 ∷ g.1 ∷ append-gate gs a b rest i
+
+pub wired-snoc : (count : ℕ) (gs : List Gate) (a b : ℕ) →
+    Wired count gs → a < count + length gs → b < count + length gs →
+    Wired count (gs ++ [ (a, b) ])
+wired-snoc n [] a b h left right = (omega, omega, refl)
+wired-snoc n (g ∷ gs) a b h left right =
+    (h.0, h.1, wired-snoc (suc n) gs a b h.2 omega omega)
+
+-- A count determines exactly where the next field begins. Swapping
+-- the operands changes the represented input even for commutative NAND.
+pub gates-unique : (gs hs : List Gate) (xs ys : List ℕ) →
+    length gs ≡ length hs → gate-words gs xs ≡ gate-words hs ys →
+    (gs ≡ hs) × (xs ≡ ys)
+gates-unique [] [] xs ys len eq = (refl, eq)
+gates-unique [] (h ∷ hs) xs ys len eq = absurd omega
+gates-unique (g ∷ gs) [] xs ys len eq = absurd omega
+gates-unique (g ∷ gs) (h ∷ hs) xs ys len eq =
+    let first = cons-eq-cons.0 eq in
+    let second = cons-eq-cons.0 first.1 in
+    let tail = gates-unique gs hs xs ys (omega len) second.1 in
+    ((λ i. (first.0 i, second.0 i) ∷ tail.0 i), tail.1)
+
+
+-- Rail codes follow the public problem format. Code three would
+-- exclude both possibilities. Such a rail cannot enter from the tape.
+abbrev pub tag : Bool → Bool → ℕ
+tag true false = 0
+tag false true = 1
+tag true true = 2
+tag false false = 3
+
+abbrev pub rail-words : List Rail → List ℕ → List ℕ
+rail-words [] rest = rest
+rail-words (r ∷ rs) rest = tag r.0 r.1 ∷ rail-words rs rest
+
+abbrev pub Live : List Rail → Type 0
+Live [] = true ≡ true
+Live (r ∷ rs) = (tag r.0 r.1 < 3) × Live rs
+
+abbrev pub holes : List Rail → ℕ
+holes [] = 0
+holes (r ∷ rs) = holes rs + cond (r.0 && r.1) 1 0
+
+abbrev pub RailsRead : List ℕ → List ℕ → ℕ → List Rail → ℕ → Type 0
+RailsRead old tail count rs n =
+    (length rs ≡ count) × Live rs × (holes rs ≡ n) × (reverse old ≡ rail-words rs (reverse tail))
+
+pub append-rail : (rs : List Rail) (r : Rail) (rest : List ℕ) →
+    rail-words (rs ++ [ r ]) rest ≡ rail-words rs (tag r.0 r.1 ∷ rest)
+append-rail [] r rest = refl
+append-rail (x ∷ xs) r rest = λ i. tag x.0 x.1 ∷ append-rail xs r rest i
+
+pub live-snoc : (rs : List Rail) (r : Rail) →
+    Live rs → tag r.0 r.1 < 3 → Live (rs ++ [ r ])
+live-snoc [] r ok bound = (bound, refl)
+live-snoc (x ∷ xs) r ok bound = (ok.0, live-snoc xs r ok.1 bound)
+
+pub holes-snoc : (rs : List Rail) (r : Rail) →
+    holes (rs ++ [ r ]) ≡ holes rs + cond (r.0 && r.1) 1 0
+holes-snoc [] r = refl
+holes-snoc (x ∷ xs) r = omega (holes-snoc xs r)
+
+abbrev untag : ℕ → Rail
+untag zero = (true, false)
+untag (suc zero) = (false, true)
+untag (suc (suc zero)) = (true, true)
+untag (suc (suc (suc k))) = (false, false)
+
+exact-tag : (a b : Bool) → untag (tag a b) ≡ (a, b)
+exact-tag false false = refl
+exact-tag false true = refl
+exact-tag true false = refl
+exact-tag true true = refl
+
+pub rails-unique : (rs ts : List Rail) (xs ys : List ℕ) →
+    length rs ≡ length ts → rail-words rs xs ≡ rail-words ts ys →
+    (rs ≡ ts) × (xs ≡ ys)
+rails-unique [] [] xs ys len eq = (refl, eq)
+rails-unique [] (t ∷ ts) xs ys len eq = absurd omega
+rails-unique (r ∷ rs) [] xs ys len eq = absurd omega
+rails-unique (r ∷ rs) (t ∷ ts) xs ys len eq =
+    let first = cons-eq-cons.0 eq in
+    let same = sym (exact-tag r.0 r.1) ∙ ap untag first.0 ∙ exact-tag t.0 t.1 in
+    let tail = rails-unique rs ts xs ys (omega len) first.1 in
+    ((λ i. same i ∷ tail.0 i), tail.1)
+
+-- Body of a Boolean question after the branching width. The returned
+-- rail and gate lengths determine the two field boundaries uniquely.
+abbrev pub Header : List ℕ → List ℕ → ℕ → List Rail → List Gate → ℕ → ℕ → ℕ → Type 0
+Header old tail count rs gs root mode free =
+    (length rs ≡ count) × Live rs × (holes rs ≡ free) × Wired count gs ×
+    (root < count + length gs) × (mode < 2) ×
+    (reverse old ≡ rail-words rs (length gs ∷ gate-words gs (root ∷ mode ∷ reverse tail)))
+
+abbrev pub payload : List Rail → List Gate → ℕ → Cover → List ℕ → List ℕ
+payload rs gs root t suffix =
+    length rs ∷ rail-words rs (length gs ∷ gate-words gs (root ∷ 0 ∷ preorder t suffix))
+
+abbrev pub Falsity : List Rail → List Gate → ℕ → Type 0
+Falsity rs gs root = (bs : List Bool) → R rs bs → value gs bs root ≡ false
+
+-- Closure alone does not enforce split bounds. In particular, an
+-- out-of-range split leaves the rails unchanged and can still close.
+abbrev pub InRange : ℕ → ℕ → Cover → Type 0
+InRange slots depth done = true ≡ true
+InRange slots depth (fork i a b) = (0 < depth) × (i < slots) ×
+    InRange slots (depth - 1) a × InRange slots (depth - 1) b
+
+abbrev pub WellFormed : List Rail → List Gate → ℕ → Cover → Type 0
+WellFormed rs gs root t = (0 < length rs) × Live rs × Wired (length rs) gs ×
+    (root < length rs + length gs) × InRange (length rs) 512 t
+
+abbrev pub Accepted : List ℕ → List ℕ → Cover → Type 0
+Accepted old tail t = (rs : List Rail) × (gs : List Gate) × (root : ℕ) ×
+    WellFormed rs gs root t × (reverse old ≡ payload rs gs root t (reverse tail)) ×
+    (closed t gs rs root ≡ true)
+
+pub bind-replay : (old left mid tail : List ℕ) (count : ℕ) (rs : List Rail)
+    (gs : List Gate) (root free : ℕ) (t : Cover) →
+    reverse old ≡ count ∷ reverse left → 0 < count →
+    Header left mid count rs gs root 0 free →
+    Consumed mid tail t → InRange (length rs) 512 t → closed t gs rs root ≡ true →
+    Accepted old tail t
+bind-replay old left mid tail count rs gs root free t first positive header parsed bounded passed =
+    let body = λ (x : List ℕ). rail-words rs (length gs ∷ gate-words gs (root ∷ 0 ∷ x)) in
+    let length-ok = header.0 in
+    let rest = header.6 ∙ ap body parsed in
+    (rs, gs, root, (omega, header.1, rw length-ok header.3, omega, bounded),
+     first ∙ (λ i. sym length-ok i ∷ rest i), passed)
+
+-- Every claimed interpretation of the same accepted frame agrees on
+-- the rails, gates, output wire, tree and the first unread word.
+pub payload-unique : (rs ts : List Rail) (gs hs : List Gate) (root other : ℕ)
+    (a b : Cover) (xs ys : List ℕ) →
+    payload rs gs root a xs ≡ payload ts hs other b ys →
+    (rs ≡ ts) × (gs ≡ hs) × (root ≡ other) × (a ≡ b) × (xs ≡ ys)
+payload-unique rs ts gs hs root other a b xs ys eq =
+    let first = cons-eq-cons.0 eq in
+    let x = gate-words gs (root ∷ 0 ∷ preorder a xs) in
+    let y = gate-words hs (other ∷ 0 ∷ preorder b ys) in
+    let inputs = rails-unique rs ts (length gs ∷ x) (length hs ∷ y) first.0 first.1 in
+    let second = cons-eq-cons.0 inputs.1 in
+    let gates = gates-unique gs hs (root ∷ 0 ∷ preorder a xs)
+        (other ∷ 0 ∷ preorder b ys) second.0 second.1 in
+    let outputs = cons-eq-cons.0 gates.1 in
+    let parsed = prefix-unique a b xs ys (cons-eq-cons.0 outputs.1).1 in
+    (inputs.0, gates.0, outputs.0, parsed.0, parsed.1)
+
+pub accepted-sound : (old tail next : List ℕ) (t : Cover) (rs : List Rail)
+    (gs : List Gate) (root : ℕ) (tree : Cover) →
+    Accepted old tail t → reverse old ≡ payload rs gs root tree (reverse next) →
+    (t ≡ tree) × (tail ≡ next) × WellFormed rs gs root tree ×
+    (closed tree gs rs root ≡ true) × Falsity rs gs root
+accepted-sound old tail next t rs gs root tree ok represented =
+    let same = payload-unique ok.0 rs ok.1 gs ok.2 root t tree
+        (reverse tail) (reverse next) (sym ok.4 ∙ represented) in
+    let exact : ◌≡◌ {A = List Rail × List Gate × ℕ × Cover}
+                    (ok.0, ok.1, ok.2, t) (rs, gs, root, tree) =
+        λ i. (same.0 i, same.1 i, same.2 i, same.3 i) in
+    let valid = subst (λ (p : List Rail × List Gate × ℕ × Cover).
+                    WellFormed p.0 p.1 p.2 p.3) exact ok.3 in
+    let pass = subst (λ (p : List Rail × List Gate × ℕ × Cover).
+                    closed p.3 p.1 p.0 p.2 ≡ true) exact ok.5 in
+    (same.3, sym (reverse-reverse tail) ∙ ap reverse same.4 ∙ reverse-reverse next,
+     valid, pass, sound tree gs rs root pass)
+
+abbrev pub WithHead : List ℕ → List ℕ → List Rail → List Gate → ℕ → Cover → Type 0
+WithHead mid tail rs gs root t =
+    Consumed mid tail t × InRange (length rs) 512 t × Falsity rs gs root ×
+    (closed t gs rs root ≡ true) ×
+    ((old left : List ℕ) (count free : ℕ) → reverse old ≡ count ∷ reverse left →
+        0 < count → Header left mid count rs gs root 0 free → Accepted old tail t)
+
+pub data Request : Type 0 where
+    payment : Request
+    answer : Cover → Request
+    search : List Rail → List Gate → ℕ → ℕ → Request
+
+abbrev pub SearchRead : List ℕ → List ℕ → List Rail → List Gate → ℕ → ℕ → Type 0
+SearchRead old tail rs gs root fuel =
+    (0 < length rs) × Live rs × (holes rs ≤ 512) × Wired (length rs) gs ×
+    (root < length rs + length gs) ×
+    (reverse old ≡ length rs ∷ rail-words rs
+        (length gs ∷ gate-words gs (root ∷ 1 ∷ fuel ∷ reverse tail)))
+
+abbrev pub Recognized : List ℕ → List ℕ → Option Request → Type 0
+Recognized old tail result =
+    ((t : Cover) → result ≡ some (answer t) → Accepted old tail t) ×
+    (result ≡ some payment → reverse old ≡ 0 ∷ reverse tail) ×
+    ((rs : List Rail) (gs : List Gate) (root fuel : ℕ) →
+        result ≡ some (search rs gs root fuel) → SearchRead old tail rs gs root fuel)
+
+-- Interface theorem for the actual request postcondition. The caller
+-- supplies the intended ordinary frame and any proposed next stack.
+pub recognized-sound : (old tail next : List ℕ) (reply : Option Request) (t : Cover)
+    (rs : List Rail) (gs : List Gate) (root : ℕ) (tree : Cover) →
+    Recognized old tail reply → reply ≡ some (answer t) →
+    reverse old ≡ payload rs gs root tree (reverse next) →
+    (t ≡ tree) × (tail ≡ next) × WellFormed rs gs root tree ×
+    (closed tree gs rs root ≡ true) × Falsity rs gs root
+recognized-sound old tail next reply t rs gs root tree ok result =
+    accepted-sound old tail next t rs gs root tree (ok.0 t result)
+
+-- "False" on a missing wire and universal claims with no matching inputs
+-- would be poor evidence. A well formed, accepted question excludes both.
+chosen : (a b : Bool) → tag a b < 3 → admits (a, b) b
+chosen false false ok = absurd omega
+chosen false true ok = refl
+chosen true false ok = refl
+chosen true true ok = refl
+
+pub populated : (rs : List Rail) → Live rs → (bs : List Bool) × R rs bs
+populated [] h = ([], refl)
+populated (r ∷ rs) h =
+    let tail = populated rs h.1 in
+    (r.1 ∷ tail.0, (chosen r.0 r.1 h.0, tail.1))
+
+width-of : (rs : List Rail) (bs : List Bool) → R rs bs → length bs ≡ length rs
+width-of [] [] h = refl
+width-of [] (b ∷ bs) h = absurd h
+width-of (r ∷ rs) [] h = absurd h
+width-of (r ∷ rs) (b ∷ bs) h = ap suc (width-of rs bs h.1)
+
+-- Each concrete operand read returns the actual list element that step
+-- uses. The final output lookup returns some false, with no default.
+abbrev pub ReadsFalse : List Gate → List Bool → ℕ → Type 0
+ReadsFalse [] bs root = get_elem? bs root ≡ some false
+ReadsFalse (g ∷ gs) bs root =
+    (get_elem? bs g.0 ≡ some (get_or bs g.0 false)) ×
+    (get_elem? bs g.1 ≡ some (get_or bs g.1 false)) ×
+    ReadsFalse gs (bs ++ [ step bs g ]) root
+
+pub read-defined : (gs : List Gate) (bs : List Bool) (root n : ℕ) →
+    length bs ≡ n → Wired n gs → root < n + length gs →
+    value gs bs root ≡ false → ReadsFalse gs bs root
+read-defined [] bs root n rank graph bound output =
+    get_elem?-eq-get_or bs false {n = root} omega ∙ ap some output
+read-defined (g ∷ gs) bs root n rank graph bound output =
+    (get_elem?-eq-get_or bs false {n = g.0} (omega graph.0),
+     get_elem?-eq-get_or bs false {n = g.1} (omega graph.1),
+     read-defined gs (bs ++ [ step bs g ]) root (suc n)
+        (omega (length-append bs [ step bs g ])) graph.2 omega output)
+
+pub concrete-answer : (old tail next : List ℕ) (reply : Option Request) (t : Cover)
+    (rs : List Rail) (gs : List Gate) (root : ℕ) (tree : Cover) →
+    Recognized old tail reply → reply ≡ some (answer t) →
+    reverse old ≡ payload rs gs root tree (reverse next) →
+    ((bs : List Bool) × R rs bs) ×
+    ((bs : List Bool) → R rs bs → ReadsFalse gs bs root)
+concrete-answer old tail next reply t rs gs root tree ok reply-is input =
+    let result = recognized-sound old tail next reply t rs gs root tree ok reply-is input in
+    (populated rs result.2.1, λ bs h.
+        read-defined gs bs root (length rs) (width-of rs bs h)
+            result.2.2 result.2.3 (result.4 bs h))
+
+-- Join the successful batch and request postconditions at their common
+-- stack. For one ordinary replay even its full remainder is determined.
+pub singleton-answer : (forward old tail : List ℕ) (n : ℕ) (reply : Option Request)
+    (t : Cover) (rs : List Rail) (gs : List Gate) (root : ℕ) (tree : Cover) →
+    (0 < n) × (forward ≡ 771 ∷ n ∷ reverse old) →
+    Recognized old tail reply → reply ≡ some (answer t) →
+    forward ≡ 771 ∷ 1 ∷ payload rs gs root tree [] →
+    (n ≡ 1) × (t ≡ tree) × (tail ≡ []) × WellFormed rs gs root tree ×
+    (closed tree gs rs root ≡ true) ×
+    ((bs : List Bool) × R rs bs) × ((bs : List Bool) → R rs bs → ReadsFalse gs bs root)
+singleton-answer forward old tail n reply t rs gs root tree start ok reply-is input =
+    let first = cons-eq-cons.0 (sym start.1 ∙ input) in
+    let question = cons-eq-cons.0 first.1 in
+    let result = recognized-sound old tail [] reply t rs gs root tree ok reply-is question.1 in
+    let concrete = concrete-answer old tail [] reply t rs gs root tree ok reply-is question.1 in
+    (question.0, result.0, result.1, result.2, result.3, concrete.0, concrete.1)
