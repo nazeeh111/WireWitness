@@ -150,6 +150,55 @@ JOBS = [
         ),
     ),
     (
+        "horizon",
+        "theory/horizon/Lib.antt",
+        (),
+        (
+            "cut-exact",
+            "necessary",
+            "observer-iff",
+            "sufficient",
+            "exact-iff",
+            "product-iff",
+            "delay-iff",
+            "shorten",
+            "finite-obstruction",
+            "later",
+            "together-closed",
+            "prefix-sound",
+            "marked",
+            "rank-bound",
+            "rank-safe",
+            "rank-sound",
+            "walk-suffix",
+            "finite-pair",
+            "repeatable",
+            "no-finite-delay",
+            "least-positive",
+            "immediate-iff",
+            "projection-meet",
+            "can-iff",
+            "maximum-exact",
+            "canonical-descent",
+            "rank-complete",
+            "rank-minimal",
+            "check-iff",
+            "checked-observer",
+            "relabel",
+            "refinement",
+            "must-distinguish",
+            "pipe-accepted",
+            "pipe-observer",
+            "output-blocker",
+            "middle-blocker",
+            "pipeline-iff",
+            "pipeline-optimum",
+            "merged-forever",
+            "shifted-output",
+            "expected-ranks",
+        ),
+    ),
+    (
         "hindsight",
         "theory/hindsight/Lib.antt",
         (),
@@ -317,6 +366,8 @@ def check(args, folder):
             bindings["Nand.antt"] = "kernel/specs/Lib.antt"
         if name in ("phase", "pulse"):
             bindings["Observer.antt"] = "theory/src/Lib.antt"
+        if name == "horizon":
+            bindings["History.antt"] = "theory/hindsight/Lib.antt"
         for module, path in bindings.items():
             shutil.copyfile(ROOT / path, src / module)
         env = {**os.environ, "ANTT_CACHE_DIR": str(cache)}

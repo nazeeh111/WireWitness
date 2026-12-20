@@ -1,0 +1,896 @@
+pub mod History
+
+-- Fixed delay from a shared reset boundary. The observer receives one
+-- entire chronological prefix and no hidden indication of the target.
+from std.Bool use Bool, true, false, beq, not, cond, ◌&&◌, ◌||◌, and-eq-true_iff
+from std.Bool use true≢false, false≢true
+from std.Logic use ◌↔◌, ◌⊎◌, inl, inr
+from std.Nat use ℕ, zero, suc, ◌≤◌, ◌<◌, zero-le, suc-le-suc, le_of_suc-le-suc
+from std.Nat use le_refl, le_trans, le-suc, le_of_lt, lt_of_not-le, not-le_of_lt, not-suc-le-zero, suc-ne-zero, suc_inj
+from std.Path use ap, refl, sym, subst, ◌≡◌, ◌∙◌
+from horizon.History use Seq, [], ◌∷◌, size, take, join, Listed, any, reaches, Row, Mask, ExactEq
+from horizon.History use Seen, Before, Path, Target, front, back, hit, hit-exact
+
+-- The target is exactly d samples before the last element. On a short
+-- prefix the decoder is unconstrained. This implementation returns false.
+mod _ {O : Type 0} where
+    abbrev pub Read : Type 0
+    Read = Seq O → Seq O → Bool
+
+    abbrev pop : Read → Read
+    pop f [] r = false
+    pop f (w ∷ l) r = f l (w ∷ r)
+
+    abbrev wait : ℕ → Read → Seq O → Bool
+    wait zero f xs = f xs []
+    wait (suc d) f xs = wait d (pop f) xs
+
+    unpack : (r l : Seq O) (f : Read) → wait (size r) f (join r l) ≡ f l r
+    unpack [] l f = refl
+    unpack (w ∷ r) l f = unpack r (w ∷ l) (pop f)
+
+    reverse-join : (l r : Seq O) → join (join l r) [] ≡ join r l
+    reverse-join [] r = refl
+    reverse-join (w ∷ l) r = reverse-join l (w ∷ r)
+
+    pub cut-exact : (d : ℕ) (l : Seq O) (w : O) (r : Seq O) → size r ≡ d →
+        (f : Read) → wait d f (join (join l (w ∷ r)) []) ≡ f (w ∷ l) r
+    cut-exact d l w r length f =
+        ap (wait d f) (reverse-join l (w ∷ r)) ∙
+        ap (λ k. wait k f (join r (w ∷ l))) (sym length) ∙ unpack r (w ∷ l) f
+
+off : (b : Bool) → (b ≡ true → ⊥) → b ≡ false
+off false absent = refl
+off true absent = absurd (absent refl)
+
+mod _ {S W O : Type 0} (rows : Seq (Row S W)) (fits : O → W → Bool)
+      (start : Mask S) where
+    abbrev pub ExactAfter : ℕ → (Seq O → Bool) → Type 0
+    ExactAfter d f = (l : Seq O) (w : O) (r : Seq O) → size r ≡ d →
+        (b : Bool) → Target rows fits start l w r b → f (join l (w ∷ r)) ≡ b
+
+    abbrev pub Detectable : ℕ → Type 0
+    Detectable d = (f : Seq O → Bool) × ExactAfter d f
+
+    abbrev pub Opposed : ℕ → Type 0
+    Opposed d = (l : Seq O) × (w : O) × (r : Seq O) × (size r ≡ d) ×
+        Target rows fits start l w r true × Target rows fits start l w r false
+
+    pub necessary : (d : ℕ) → Opposed d → Detectable d → ⊥
+    necessary d pair exact =
+        let same = exact.1 pair.0 pair.1 pair.2 pair.3 in
+        true≢false (sym (same true pair.4) ∙ same false pair.5)
+
+    mod _ (eq : S → S → Bool) where
+        abbrev read : Read {O = O}
+        read [] r = false
+        read (w ∷ l) r = hit rows fits (front rows fits eq start l) w true (back rows fits eq r)
+
+        abbrev pub observer : ℕ → Seq O → Bool
+        observer d xs = wait d read (join xs [])
+
+        mod _ (correct : ExactEq eq) where
+            pub observer-iff : (d : ℕ) (l : Seq O) (w : O) (r : Seq O) → size r ≡ d →
+                (observer d (join l (w ∷ r)) ≡ true) ↔ Target rows fits start l w r true
+            observer-iff d l w r length =
+                let cut = cut-exact d l w r length read in
+                let event = hit-exact rows fits eq correct start l w r true in
+                (λ h. event.0 (sym cut ∙ h), λ h. cut ∙ event.1 h)
+
+            pub sufficient : (d : ℕ) → (Opposed d → ⊥) → ExactAfter d (observer d)
+            sufficient d free l w r length true on = (observer-iff d l w r length).1 on
+            sufficient d free l w r length false clear =
+                off (observer d (join l (w ∷ r))) (λ h. free
+                    (l, w, r, length, (observer-iff d l w r length).0 h, clear))
+
+            pub exact-iff : (d : ℕ) → Detectable d ↔ (Opposed d → ⊥)
+            exact-iff d = (λ exact pair. necessary d pair exact,
+                           λ free. (observer d, sufficient d free))
+
+    -- Prefix agreement starts at reset on *both* sides. The same symbol
+    -- must be accepted by both rows at every clock. Hidden inputs, paths,
+    -- reset states and all events outside the target may differ.
+    abbrev pub Together : S → S → Type 0
+    Together s t = (l : Seq O) × Before rows fits start l s × Before rows fits start l t
+
+    abbrev pub Conflict : S → S → Type 0
+    Conflict s t = (w : O) × (a b : Row S W) × Seen rows fits w a × Seen rows fits w b ×
+        (a.2 ≡ true) × (b.2 ≡ false) × Together a.0 b.0 × (a.3 ≡ s) × (b.3 ≡ t)
+
+    abbrev pub Continue : ℕ → S → S → Type 0
+    Continue d s t = (r : Seq O) × (size r ≡ d) × Path rows fits r s × Path rows fits r t
+
+    abbrev pub Blocker : ℕ → Type 0
+    Blocker d = (s t : S) × Conflict s t × Continue d s t
+
+    pub product-iff : (d : ℕ) → Opposed d ↔ Blocker d
+    product-iff d = (forward, reverse)
+      where
+        forward : Opposed d → Blocker d
+        forward p =
+            let a = p.4 in
+            let b = p.5 in
+            (a.0.3, b.0.3,
+             (p.1, a.0, b.0, a.1, b.1, a.2, b.2, (p.0, a.3, b.3), refl, refl),
+             (p.2, p.3, a.4, b.4))
+        reverse : Blocker d → Opposed d
+        reverse p =
+            let c = p.2 in
+            let tail = p.3 in
+            let prefix = c.7 in
+            let follow = Path rows fits tail.0 in
+            (prefix.0, c.0, tail.0, tail.1,
+             (c.1, c.3, c.5, prefix.1, subst follow (sym c.8) tail.2),
+             (c.2, c.4, c.6, prefix.2, subst follow (sym c.9) tail.3))
+
+    pub delay-iff : (eq : S → S → Bool) → ExactEq eq → (d : ℕ) →
+        Detectable d ↔ (Blocker d → ⊥)
+    delay-iff eq correct d =
+        let spec = exact-iff eq correct d in
+        let pair = product-iff d in
+        (λ f x. spec.0 f (pair.1 x), λ h. spec.1 (λ x. h (pair.0 x)))
+
+    -- Finite prefixes need no outgoing edge at the terminal states.
+    -- In particular d = 0 needs no continuation after the conflict.
+    abbrev pub empty : (s t : S) → Continue zero s t
+    empty s t = ([], refl, tt, tt)
+
+    prefix-size : (r : Seq O) (k : ℕ) → k ≤ size r → size (take k r) ≡ k
+    prefix-size r zero bound = refl
+    prefix-size [] (suc k) bound = absurd (not-suc-le-zero bound)
+    prefix-size (w ∷ r) (suc k) bound =
+        ap suc (prefix-size r k (le_of_suc-le-suc bound))
+
+    prefix-path : (r : Seq O) (s : S) (k : ℕ) →
+        Path rows fits r s → Path rows fits (take k r) s
+    prefix-path r s zero h = tt
+    prefix-path [] s (suc k) h = tt
+    prefix-path (w ∷ r) s (suc k) h =
+        (h.0, h.1, h.2, prefix-path r h.0.3 k h.3)
+
+    pub shorten : (k d : ℕ) (s t : S) → k ≤ d → Continue d s t → Continue k s t
+    shorten k d s t le h =
+        let bound = subst (λ n. k ≤ n) (sym h.1) le in
+        (take k h.0, prefix-size h.0 k bound, prefix-path h.0 s k h.2, prefix-path h.0 t k h.3)
+
+    pub finite-obstruction : (d : ℕ) → Blocker d →
+        (k : ℕ) → k ≤ d → Detectable k → ⊥
+    finite-obstruction d x k small =
+        necessary k ((product-iff k).1 (x.0, x.1, x.2, shorten k d x.0 x.1 small x.3))
+
+    pub later : (eq : S → S → Bool) → ExactEq eq → (d k : ℕ) →
+        Detectable d → d ≤ k → ExactAfter k (observer eq k)
+    later eq correct d k exact le =
+        sufficient eq correct k (λ two. finite-obstruction k ((product-iff k).0 two) d le exact)
+
+    -- Before the mark any inductive overapproximation of synchronized
+    -- pairs suffices. Only conflict successors enter the descending domain.
+    abbrev pub Closed : (S → S → Type 0) → Type 0
+    Closed R =
+        ((s t : S) → start s ≡ true → start t ≡ true → R s t) ×
+        ((w : O) (a b : Row S W) → Seen rows fits w a → Seen rows fits w b →
+            R a.0 b.0 → R a.3 b.3)
+
+    abbrev pub Seeds : (S → S → Type 0) → (S → S → Type 0) → Type 0
+    Seeds R A = (w : O) (a b : Row S W) → Seen rows fits w a → Seen rows fits w b →
+        a.2 ≡ true → b.2 ≡ false → R a.0 b.0 → A a.3 b.3
+
+    abbrev pub Descends : (S → S → Type 0) → (S → S → ℕ) → Type 0
+    Descends A rank = (w : O) (a b : Row S W) → Seen rows fits w a → Seen rows fits w b →
+        A a.0 b.0 → A a.3 b.3 × (rank a.3 b.3 < rank a.0 b.0)
+
+    abbrev pub Ranked : ℕ → (S → S → Type 0) → (S → S → Type 0) → (S → S → ℕ) → Type 0
+    Ranked d R A rank = Closed R × Seeds R A ×
+        ((s t : S) → A s t → (zero < rank s t) × (rank s t ≤ d)) × Descends A rank
+
+    pub together-closed : Closed Together
+    together-closed =
+        (λ s t h k. ([], h, k),
+         λ w a b left right p.
+            (w ∷ p.0, (a, left, refl, p.1), (b, right, refl, p.2)))
+
+    pub prefix-sound : (R : S → S → Type 0) → Closed R → (s t : S) → Together s t → R s t
+    prefix-sound R closed s t p = go p.0 s t p.1 p.2
+      where
+        go : (l : Seq O) (x y : S) → Before rows fits start l x → Before rows fits start l y → R x y
+        go [] x y a b = closed.0 x y a b
+        go (w ∷ l) x y a b =
+            let earlier = go l a.0.0 b.0.0 a.3 b.3 in
+            let step = closed.1 w a.0 b.0 a.1 b.1 earlier in
+            subst (R x) b.2 (subst (λ u. R u b.0.3) a.2 step)
+
+    mod _ (d : ℕ) (R A : S → S → Type 0) (rank : S → S → ℕ) (cert : Ranked d R A rank) where
+        pub marked : (s t : S) → Conflict s t → A s t
+        marked s t c =
+            let prefix = prefix-sound R cert.0 c.1.0 c.2.0 c.7 in
+            let seed = cert.1 c.0 c.1 c.2 c.3 c.4 c.5 c.6 prefix in
+            subst (A s) c.9 (subst (λ u. A u c.2.3) c.8 seed)
+
+        -- Even a deadlock realizes a zero-length suffix. The length
+        -- of any continuation is strictly below its entry rank.
+        pub rank-bound : (s t : S) → A s t → (n : ℕ) → Continue n s t → n < rank s t
+        rank-bound s t member n h =
+            subst (λ k. k < rank s t) h.1 (go h.0 s t member h.2 h.3)
+          where
+            go : (r : Seq O) (x y : S) → A x y →
+                Path rows fits r x → Path rows fits r y → size r < rank x y
+            go [] x y active left right = (cert.2 x y active).0
+            go (w ∷ r) x y active left right =
+                let a = left.0 in
+                let b = right.0 in
+                let begin = subst (A a.0) (sym right.2)
+                    (subst (λ u. A u y) (sym left.2) active) in
+                let edge = cert.3 w a b left.1 right.1 begin in
+                let tail = go r a.3 b.3 edge.0 left.3 right.3 in
+                let shorter = le_trans (suc-le-suc tail) edge.1 in
+                let same : rank a.0 b.0 ≡ rank x y = λ i. rank (left.2 i) (right.2 i) in
+                subst (λ k. suc (size r) < k) same shorter
+
+        pub rank-safe : Blocker d → ⊥
+        rank-safe x =
+            let h = marked x.0 x.1 x.2 in
+            not-le_of_lt (rank-bound x.0 x.1 h d x.3) (cert.2 x.0 x.1 h).1
+
+        pub rank-sound : (eq : S → S → Bool) → ExactEq eq →
+            (k : ℕ) → d ≤ k → ExactAfter k (observer eq k)
+        rank-sound eq correct k le =
+            later eq correct d k ((delay-iff eq correct d).1 rank-safe) le
+
+    -- A product walk remembers both final states. A loop must return
+    -- to the same ordered pair, and its first step is mandatory.
+    abbrev pub Walk : Seq O → S → S → S → S → Type 0
+    Walk [] s t x y = (s ≡ x) × (t ≡ y)
+    Walk (w ∷ r) s t x y =
+        (a b : Row S W) × Seen rows fits w a × Seen rows fits w b ×
+        (a.0 ≡ s) × (b.0 ≡ t) × Walk r a.3 b.3 x y
+
+    prepend : (s t : S) (w : O) (a b : Row S W) →
+        Seen rows fits w a → Seen rows fits w b → a.0 ≡ s → b.0 ≡ t →
+        (d : ℕ) → Continue d a.3 b.3 → Continue (suc d) s t
+    prepend s t w a b left right x y d h =
+        (w ∷ h.0, ap suc h.1, (a, left, x, h.2), (b, right, y, h.3))
+
+    pub walk-suffix : (r : Seq O) (s t x y : S) → Walk r s t x y → Continue (size r) s t
+    walk-suffix [] s t x y walk = empty s t
+    walk-suffix (w ∷ r) s t x y walk =
+        prepend s t w walk.0 walk.1 walk.2 walk.3 walk.4 walk.5 (size r)
+            (walk-suffix r walk.0.3 walk.1.3 x y walk.6)
+
+    pub finite-pair : (s t : S) → Conflict s t →
+        (r : Seq O) (x y : S) → Walk r s t x y →
+        (d : ℕ) → d ≤ size r → Detectable d → ⊥
+    finite-pair s t mark r x y walk =
+        finite-obstruction (size r) (s, t, mark, walk-suffix r s t x y walk)
+
+    -- Splice at the start of a matched continuation, truncating at the
+    -- requested horizon. This also covers horizons inside the stem.
+    transport-tail : (r : Seq O) (s t x y : S) → Walk r s t x y →
+        (d : ℕ) → Continue d x y → Continue d s t
+    transport-tail [] s t x y walk d end =
+        subst (Continue d s) (sym walk.1) (subst (λ u. Continue d u y) (sym walk.0) end)
+    transport-tail (w ∷ r) s t x y walk d end =
+        let rest = transport-tail r walk.0.3 walk.1.3 x y walk.6 d end in
+        shorten d (suc d) s t (le-suc d)
+            (prepend s t w walk.0 walk.1 walk.2 walk.3 walk.4 walk.5 d rest)
+
+    pub repeatable : (x y : S) (w : O) (r : Seq O) →
+        Walk (w ∷ r) x y x y → (d : ℕ) → Continue d x y
+    repeatable x y w r loop zero = empty x y
+    repeatable x y w r loop (suc d) =
+        let previous = repeatable x y w r loop d in
+        prepend x y w loop.0 loop.1 loop.2 loop.3 loop.4 loop.5 d
+            (transport-tail r loop.0.3 loop.1.3 x y loop.6 d previous)
+
+    pub no-finite-delay : (s t : S) → Conflict s t →
+        (stem : Seq O) (x y : S) → Walk stem s t x y →
+        (w : O) (r : Seq O) → Walk (w ∷ r) x y x y →
+        (d : ℕ) → Detectable d → ⊥
+    no-finite-delay s t mark stem x y reach w r loop d =
+        let suffix = transport-tail stem s t x y reach d (repeatable x y w r loop d) in
+        finite-obstruction d (s, t, mark, suffix) d (le_refl d)
+
+    -- A rank upper bound and a one-clock-shorter failure certify the
+    -- exact set of feasible delays for a fixed projection.
+    pub least-positive : (eq : S → S → Bool) → ExactEq eq →
+        (d : ℕ) (R A : S → S → Type 0) (rank : S → S → ℕ) →
+        Ranked (suc d) R A rank → Blocker d →
+        (k : ℕ) → Detectable k ↔ (suc d ≤ k)
+    least-positive eq correct d R A rank cert witness k =
+        (λ exact. lt_of_not-le (λ earlier. finite-obstruction d witness k earlier exact),
+         λ enough. (observer eq k, rank-sound (suc d) R A rank cert eq correct k enough))
+
+    pub immediate-iff : (eq : S → S → Bool) → ExactEq eq →
+        Detectable zero ↔ ((s t : S) → Conflict s t → ⊥)
+    immediate-iff eq correct =
+        let rule = delay-iff eq correct zero in
+        (λ works s t x. rule.0 works (s, t, x, empty s t),
+         λ none. rule.1 (λ p. none p.0 p.1 p.2))
+
+-- Existential matching can be decided without an enumeration of visible
+-- words. For a direct projection, compare the two projected words.
+abbrev pub ExactMeet : {W O : Type 0} →
+    (O → W → Bool) → (W → W → Bool) → Type 0
+ExactMeet {W} {O} fits meet = (x y : W) →
+    (meet x y ≡ true) ↔ ((w : O) × (fits w x ≡ true) × (fits w y ≡ true))
+
+pub projection-meet : {W O : Type 0} (view : W → O) (eq : O → O → Bool) →
+    ExactEq eq → ExactMeet (λ w x. eq w (view x)) (λ x y. eq (view x) (view y))
+projection-meet view eq correct x y =
+    (λ same. (view x, (correct (view x) (view x)).1 refl, same),
+     λ hit. (correct (view x) (view y)).1
+        (sym ((correct hit.0 (view x)).0 hit.1) ∙ (correct hit.0 (view y)).0 hit.2))
+
+or-cases : (a b : Bool) → ((a || b) ≡ true) ↔ ((a ≡ true) ⊎ (b ≡ true))
+or-cases true b = (λ h. inl refl, λ h. refl)
+or-cases false b = (λ h. inr h, go)
+  where
+    go : ((false ≡ true) ⊎ (b ≡ true)) → b ≡ true
+    go (inl h) = absurd (false≢true h)
+    go (inr h) = h
+
+exists-iff : {A : Type 0} (xs : Seq A) (p : A → Bool) →
+    (any xs p ≡ true) ↔ ((a : A) × Listed a xs × (p a ≡ true))
+exists-iff [] p = (λ h. absurd (false≢true h), λ h. absurd h.1)
+exists-iff {A} (x ∷ xs) p =
+    let split = or-cases (p x) (any xs p) in
+    let tail = exists-iff xs p in
+    (λ h. choose tail.0 (split.0 h), λ h. split.1 (place tail.1 h.0 h.1 h.2))
+  where
+    choose : (any xs p ≡ true → (a : A) × Listed a xs × (p a ≡ true)) →
+        ((p x ≡ true) ⊎ (any xs p ≡ true)) →
+        (a : A) × Listed a (x ∷ xs) × (p a ≡ true)
+    choose f (inl h) = (x, inl refl, h)
+    choose f (inr h) = let a = f h in (a.0, inr a.1, a.2)
+    place : (((a : A) × Listed a xs × (p a ≡ true)) → any xs p ≡ true) →
+        (a : A) → Listed a (x ∷ xs) → p a ≡ true → (p x ≡ true) ⊎ (any xs p ≡ true)
+    place f a (inl h) yes-p = inl (sym (ap p h) ∙ yes-p)
+    place f a (inr h) yes-p = inr (f (a, h, yes-p))
+
+mod _ {S W O : Type 0} (rows : Seq (Row S W)) (fits : O → W → Bool)
+      (start : Mask S) (eq : S → S → Bool) (meet : W → W → Bool) where
+    abbrev step : (S → S → Bool) → S → S → Row S W → Row S W → Bool
+    step live s t a b =
+        (eq a.0 s && eq b.0 t) && (meet a.1 b.1 && live a.3 b.3)
+
+    abbrev pub can : ℕ → S → S → Bool
+    can zero s t = true
+    can (suc d) s t = any rows (λ a. any rows (step (can d) s t a))
+
+    -- The maximum successful length, truncated at the proposed delay.
+    -- This finite reference algorithm is useful for constructing ranks.
+    abbrev pub maximum : ℕ → S → S → ℕ
+    maximum zero s t = zero
+    maximum (suc d) s t = cond (can (suc d) s t) (suc d) (maximum d s t)
+
+    abbrev pub capped : ℕ → S → S → Type 0
+    capped d s t = Continue rows fits start d s t → ⊥
+
+    abbrev pub canonical : ℕ → S → S → ℕ
+    canonical d s t = suc (maximum d s t)
+
+    mod _ (correct : ExactEq eq) (common : ExactMeet fits meet) where
+        mod _ (d : ℕ) (ih : (x y : S) →
+            (can d x y ≡ true) ↔ Continue rows fits start d x y) (s t : S) where
+            back-one : (r : Seq O) → size r ≡ suc d →
+                Path rows fits r s → Path rows fits r t → can (suc d) s t ≡ true
+            back-one [] length p q = absurd (suc-ne-zero d (sym length))
+            back-one (w ∷ r) length p q =
+                let a = p.0 in
+                let b = q.0 in
+                let src = eq a.0 s && eq b.0 t in
+                let tail = can d a.3 b.3 in
+                let sources = (and-eq-true_iff (eq a.0 s) (eq b.0 t)).1
+                    ((correct a.0 s).1 p.2, (correct b.0 t).1 q.2) in
+                let shared = (common a.1 b.1).1 (w, p.1.1, q.1.1) in
+                let enough = (ih a.3 b.3).1 (r, suc_inj length, p.3, q.3) in
+                let rest = (and-eq-true_iff (meet a.1 b.1) tail).1 (shared, enough) in
+                let ok = (and-eq-true_iff src (meet a.1 b.1 && tail)).1 (sources, rest) in
+                let edge = step (can d) s t in
+                let found = (exists-iff rows (edge a)).1 (b, q.1.0, ok) in
+                (exists-iff rows (λ x. any rows (edge x))).1 (a, p.1.0, found)
+
+            ahead-one : can (suc d) s t ≡ true → Continue rows fits start (suc d) s t
+            ahead-one ok =
+                let edge = step (can d) s t in
+                let left = (exists-iff rows (λ x. any rows (edge x))).0 ok in
+                let a = left.0 in
+                let right = (exists-iff rows (edge a)).0 left.2 in
+                let b = right.0 in
+                let src = eq a.0 s && eq b.0 t in
+                let tail = can d a.3 b.3 in
+                let both = (and-eq-true_iff src (meet a.1 b.1 && tail)).0 right.2 in
+                let sources = (and-eq-true_iff (eq a.0 s) (eq b.0 t)).0 both.0 in
+                let future = (and-eq-true_iff (meet a.1 b.1) tail).0 both.1 in
+                let word = (common a.1 b.1).0 future.0 in
+                prepend rows fits start s t word.0 a b (left.1, word.1) (right.1, word.2)
+                    ((correct a.0 s).0 sources.0) ((correct b.0 t).0 sources.1) d
+                    ((ih a.3 b.3).0 future.1)
+
+        pub can-iff : (d : ℕ) (s t : S) →
+            (can d s t ≡ true) ↔ Continue rows fits start d s t
+        can-iff zero s t = (λ h. empty rows fits start s t, λ h. refl)
+        can-iff (suc d) s t =
+            (ahead-one d (can-iff d) s t,
+             λ h. back-one d (can-iff d) s t h.0 h.1 h.2 h.3)
+
+        abbrev Best : ℕ → S → S → ℕ → Type 0
+        Best d s t k = Continue rows fits start k s t ×
+            ((n : ℕ) → n ≤ d → Continue rows fits start n s t → n ≤ k)
+
+        pub maximum-exact : (d : ℕ) (s t : S) → Best d s t (maximum d s t)
+        maximum-exact zero s t = (empty rows fits start s t, λ n le path. le)
+        maximum-exact (suc d) s t = cases (can (suc d) s t) refl (maximum-exact d s t)
+          where
+            cases : (b : Bool) → can (suc d) s t ≡ b → Best d s t (maximum d s t) →
+                Best (suc d) s t (cond b (suc d) (maximum d s t))
+            cases true e earlier = ((can-iff (suc d) s t).0 e, λ n le path. le)
+            cases false e earlier = (earlier.0, λ n le path.
+                let short : n ≤ d = le_of_suc-le-suc (lt_of_not-le
+                    (λ later. false≢true (sym e ∙ (can-iff (suc d) s t).1
+                        (shorten rows fits start (suc d) n s t later path)))) in
+                earlier.1 n short path)
+
+        capped-bound : (d : ℕ) (s t : S) → capped d s t → canonical d s t ≤ d
+        capped-bound d s t short = lt_of_not-le (λ long.
+            short (shorten rows fits start d (maximum d s t) s t long (maximum-exact d s t).0))
+
+        pub canonical-descent : (d : ℕ) → Descends rows fits start (capped d) (canonical d)
+        canonical-descent d w a b left right before =
+            let edge = prepend rows fits start a.0 b.0 w a b left right refl refl in
+            let child : capped d a.3 b.3 = λ long.
+                before (shorten rows fits start d (suc d) a.0 b.0 (le-suc d) (edge d long)) in
+            let after = (maximum-exact d a.3 b.3).0 in
+            let bound = capped-bound d a.3 b.3 child in
+            let more = (maximum-exact d a.0 b.0).1 (canonical d a.3 b.3) bound
+                (edge (maximum d a.3 b.3) after) in
+            (child, suc-le-suc more)
+
+        -- If a detector exists then these particular relations and
+        -- ranks suffice. Together is the least closed prefix relation.
+        -- capped d is the full domain with no d-step continuation.
+        pub rank-complete : (d : ℕ) → Detectable rows fits start d →
+            Ranked rows fits start d (Together rows fits start) (capped d) (canonical d)
+        rank-complete d exact =
+            let free = (delay-iff rows fits start eq correct d).0 exact in
+            (together-closed rows fits start,
+             λ w a b left right on clear prefix future.
+                free (a.3, b.3, (w, a, b, left, right, on, clear, prefix, refl, refl), future),
+             λ s t h. (suc-le-suc zero-le, capped-bound d s t h),
+             canonical-descent d)
+
+        -- Every supplied ranking must dominate the canonical value
+        -- pointwise on its own marked domain.
+        pub rank-minimal : (d : ℕ) (R A : S → S → Type 0) (rank : S → S → ℕ) →
+            Ranked rows fits start d R A rank →
+            (s t : S) → A s t → capped d s t × (canonical d s t ≤ rank s t)
+        rank-minimal d R A rank cert s t h =
+            let strict = rank-bound rows fits start d R A rank cert s t h in
+            (λ path. not-le_of_lt (strict d path) (cert.2 s t h).1,
+             strict (maximum d s t) (maximum-exact d s t).0)
+
+-- A Boolean certificate checker visits each pair of *rows*. It need not
+-- enumerate states. The reset cross-product is included by construction.
+-- Rank zero means unmarked. An out-of-budget label is also treated as
+-- unmarked and cannot certify a reachable marked successor.
+abbrev every : {A : Type 0} → Seq A → (A → Bool) → Bool
+every [] p = true
+every (x ∷ xs) p = p x && every xs p
+
+every-iff : {A : Type 0} (xs : Seq A) (p : A → Bool) →
+    (every xs p ≡ true) ↔ ((x : A) → Listed x xs → p x ≡ true)
+every-iff [] p = (λ h x seen. absurd seen, λ f. refl)
+every-iff {A} (x ∷ xs) p =
+    let parts = and-eq-true_iff (p x) (every xs p) in
+    let tail = every-iff xs p in
+    (λ h. let v = parts.0 h in choose v.0 (tail.0 v.1),
+     λ h. parts.1 (h x (inl refl), tail.1 (λ y member. h y (inr member))))
+  where
+    choose : p x ≡ true → ((a : A) → Listed a xs → p a ≡ true) →
+        (b : A) → Listed b (x ∷ xs) → p b ≡ true
+    choose first rest b (inl e) = ap p e ∙ first
+    choose first rest b (inr h) = rest b h
+
+abbrev implies : Bool → Bool → Bool
+implies a b = not a || b
+
+rule-iff : (a b : Bool) → (implies a b ≡ true) ↔ (a ≡ true → b ≡ true)
+rule-iff false b = (λ h v. absurd (false≢true v), λ f. refl)
+rule-iff true b = (λ h v. h, λ f. f refl)
+
+negative-iff : (b : Bool) → (not b ≡ true) ↔ (b ≡ false)
+negative-iff false = (λ h. refl, λ h. refl)
+negative-iff true = (λ h. absurd (false≢true h), λ h. absurd (true≢false h))
+
+limit-iff : (x y : ℕ) → (reaches x y ≡ true) ↔ (x ≤ y)
+limit-iff zero y = (λ h. zero-le, λ h. refl)
+limit-iff (suc x) zero = (λ h. absurd (false≢true h), λ h. absurd (not-suc-le-zero h))
+limit-iff (suc x) (suc y) =
+    (λ h. suc-le-suc ((limit-iff x y).0 h), λ h. (limit-iff x y).1 (le_of_suc-le-suc h))
+
+mod _ {S W : Type 0} (start : Mask S) (meet : W → W → Bool)
+      (d : ℕ) (prefix : S → S → Bool) (rank : S → S → ℕ) where
+    abbrev pub past : S → S → Bool
+    past s t = (start s && start t) || prefix s t
+
+    abbrev pub live : S → S → Bool
+    live s t = reaches (suc zero) (rank s t) && reaches (rank s t) d
+
+    abbrev pub check-step : Row S W → Row S W → Bool
+    check-step a b = implies (meet a.1 b.1)
+        (implies (past a.0 b.0)
+            (past a.3 b.3 && implies (a.2 && not b.2) (live a.3 b.3)) &&
+         implies (live a.0 b.0)
+            (live a.3 b.3 && reaches (suc (rank a.3 b.3)) (rank a.0 b.0)))
+
+    abbrev pub check : Seq (Row S W) → Bool
+    check rows = every rows (λ a. every rows (check-step a))
+
+    abbrev PairStep : Row S W → Row S W → Type 0
+    PairStep a b =
+        (past a.0 b.0 ≡ true →
+            (past a.3 b.3 ≡ true) × (a.2 ≡ true → b.2 ≡ false → live a.3 b.3 ≡ true)) ×
+        (live a.0 b.0 ≡ true →
+            (live a.3 b.3 ≡ true) × (rank a.3 b.3 < rank a.0 b.0))
+
+    step-iff : (a b : Row S W) →
+        (check-step a b ≡ true) ↔ (meet a.1 b.1 ≡ true → PairStep a b)
+    step-iff a b =
+        let p = past a.0 b.0 in
+        let q = past a.3 b.3 in
+        let x = live a.0 b.0 in
+        let y = live a.3 b.3 in
+        let m = a.2 && not b.2 in
+        let k = reaches (suc (rank a.3 b.3)) (rank a.0 b.0) in
+        let flag = and-eq-true_iff a.2 (not b.2) in
+        let clear = negative-iff b.2 in
+        let bound = limit-iff (suc (rank a.3 b.3)) (rank a.0 b.0) in
+        let enter = rule-iff m y in
+        let dest = and-eq-true_iff q (implies m y) in
+        let desc = and-eq-true_iff y k in
+        let keep = rule-iff p (q && implies m y) in
+        let drop = rule-iff x (y && k) in
+        let both = and-eq-true_iff (implies p (q && implies m y)) (implies x (y && k)) in
+        let top = rule-iff (meet a.1 b.1)
+            (implies p (q && implies m y) && implies x (y && k)) in
+        (λ h match. let laws = both.0 (top.0 h match) in
+            (λ h. let r = dest.0 (keep.0 laws.0 h) in
+                  (r.0, λ on zero-b. enter.0 r.1 (flag.1 (on, clear.1 zero-b))),
+             λ h. let r = desc.0 (drop.0 laws.1 h) in (r.0, bound.0 r.1)),
+         λ laws. top.1 (λ match. let r = laws match in
+            both.1
+                (keep.1 (λ h. let v = r.0 h in
+                    dest.1 (v.0, enter.1 (λ f.
+                        let ev = flag.0 f in v.1 ev.0 (clear.0 ev.1)))),
+                 drop.1 (λ h. let v = r.1 h in desc.1 (v.0, bound.1 v.1)))))
+
+    mod _ {O : Type 0} (rows : Seq (Row S W)) (fits : O → W → Bool)
+          (common : ExactMeet fits meet) where
+        abbrev obligations : Type 0
+        obligations = (w : O) (a b : Row S W) →
+            Seen rows fits w a → Seen rows fits w b → PairStep a b
+
+        checks : (check rows ≡ true) ↔ obligations
+        checks =
+            let left = every-iff rows (λ a. every rows (check-step a)) in
+            let right = λ (a : Row S W). every-iff rows (check-step a) in
+            (λ h w a b p q. let f = left.0 h a p.0 in
+                let matched = (common a.1 b.1).1 (w, p.1, q.1) in
+                (step-iff a b).0 ((right a).0 f b q.0) matched,
+             λ h. left.1 (λ a i. (right a).1 (λ b j. (step-iff a b).1 (λ matched.
+                let w = (common a.1 b.1).0 matched in
+                h w.0 a b (i, w.1) (j, w.2)))))
+
+        pub check-iff : (check rows ≡ true) ↔ Ranked rows fits start d
+            (λ s t. past s t ≡ true) (λ s t. live s t ≡ true) rank
+        check-iff =
+            let seeds = λ (s t : S) (a : start s ≡ true) (b : start t ≡ true).
+                (or-cases (start s && start t) (prefix s t)).1
+                    (inl ((and-eq-true_iff (start s) (start t)).1 (a, b))) in
+            (λ h. let step = checks.0 h in
+                ((seeds, λ w a b i j r. ((step w a b i j).0 r).0),
+                 λ w a b i j on clear r. ((step w a b i j).0 r).1 on clear,
+                 λ s t hit.
+                    let p = (and-eq-true_iff (reaches (suc zero) (rank s t))
+                                            (reaches (rank s t) d)).0 hit in
+                    ((limit-iff (suc zero) (rank s t)).0 p.0, (limit-iff (rank s t) d).0 p.1),
+                 λ w a b i j. (step w a b i j).1),
+             λ h. checks.1 (λ w a b i j.
+                (λ r. (h.0.1 w a b i j r, λ on clear. h.1 w a b i j on clear r),
+                 h.3 w a b i j)))
+
+        pub checked-observer : (eq : S → S → Bool) → ExactEq eq →
+            check rows ≡ true → (k : ℕ) → d ≤ k →
+            ExactAfter rows fits start k (observer rows fits start eq k)
+        checked-observer eq correct accepted =
+            rank-sound rows fits start d (λ s t. past s t ≡ true) (λ s t. live s t ≡ true)
+                rank (check-iff.0 accepted) eq correct
+
+-- Changing the probe plan. A pointwise relabeling keeps the same
+-- physical rows. It may discard information but never changes time.
+mod _ {O P : Type 0} (project : O → P) where
+    abbrev pub project-word : Seq O → Seq P
+    project-word [] = []
+    project-word (x ∷ xs) = project x ∷ project-word xs
+
+    same-length : (xs : Seq O) → size (project-word xs) ≡ size xs
+    same-length [] = refl
+    same-length (x ∷ xs) = ap suc (same-length xs)
+
+    project-join : (l r : Seq O) →
+        project-word (join l r) ≡ join (project-word l) (project-word r)
+    project-join [] r = refl
+    project-join (x ∷ l) r = project-join l (x ∷ r)
+
+    mod _ {S W : Type 0} (rows : Seq (Row S W)) (start : Mask S)
+          (raw : O → W → Bool) (visible : P → W → Bool)
+          (keeps : (w : O) (x : W) → raw w x ≡ true → visible (project w) x ≡ true) where
+        relabel-before : (l : Seq O) (s : S) → Before rows raw start l s →
+            Before rows visible start (project-word l) s
+        relabel-before [] s h = h
+        relabel-before (w ∷ l) s h =
+            (h.0, (h.1.0, keeps w h.0.1 h.1.1), h.2, relabel-before l h.0.0 h.3)
+
+        relabel-path : (r : Seq O) (s : S) → Path rows raw r s →
+            Path rows visible (project-word r) s
+        relabel-path [] s h = tt
+        relabel-path (w ∷ r) s h =
+            (h.0, (h.1.0, keeps w h.0.1 h.1.1), h.2, relabel-path r h.0.3 h.3)
+
+        pub relabel : (l : Seq O) (w : O) (r : Seq O) (b : Bool) →
+            Target rows raw start l w r b →
+            Target rows visible start (project-word l) (project w) (project-word r) b
+        relabel l w r b h =
+            (h.0, (h.1.0, keeps w h.0.1 h.1.1), h.2,
+             relabel-before l h.0.0 h.3, relabel-path r h.0.3 h.4)
+
+        pub refinement : (d : ℕ) → Detectable rows visible start d → Detectable rows raw start d
+        refinement d dec =
+            ((λ xs. dec.0 (project-word xs)),
+             λ l w r length b h. ap dec.0 (project-join l (w ∷ r)) ∙
+                dec.1 (project-word l) (project w) (project-word r)
+                    (same-length r ∙ length) b (relabel l w r b h))
+
+        -- A candidate plan must separate the two concrete traces by
+        -- this deadline. Later differences do not count. The witnesses
+        -- can therefore be reused at every shorter deadline.
+        truncated : (l : Seq O) (w : O) (r : Seq O) (b : Bool) →
+            Target rows raw start l w r b → (d : ℕ) → d ≤ size r →
+            (dec : Detectable rows visible start d) →
+            dec.0 (project-word (join l (w ∷ take d r))) ≡ b
+        unfolding refinement
+        truncated l w r b h d ok dec =
+            let step = (refinement d dec).1 l w (take d r) (prefix-size rows raw start r d ok) b in
+            step (h.0, h.1, h.2, h.3, prefix-path rows raw start r h.0.3 d h.4)
+
+        pub must-distinguish : (l : Seq O) (w : O) (r : Seq O) →
+            Target rows raw start l w r true →
+            (p : Seq O) (v : O) (q : Seq O) →
+            Target rows raw start p v q false →
+            (d : ℕ) → d ≤ size r → d ≤ size q → Detectable rows visible start d →
+            project-word (join l (w ∷ take d r)) ≡ project-word (join p (v ∷ take d q)) → ⊥
+        must-distinguish l w r alarm p v q clear d enough-left enough-right dec same =
+            true≢false (sym (truncated l w r true alarm d enough-left dec) ∙
+                ap dec.0 same ∙ truncated p v q false clear d enough-right dec)
+
+-- A two-register pipeline with hidden input. One listed row per
+-- assignment of output, middle and current input. The event is this
+-- clock's input. Next state shifts the two newer bits forward.
+abbrev pub Stage : Type 0
+Stage = Bool × Bool
+
+abbrev pub Pins : Type 0
+Pins = Bool × Bool × Bool
+
+abbrev wire : Bool → Bool → Bool → Row Stage Pins
+wire x y z = ((x, y), (x, y, z), z, (y, z))
+
+abbrev pub pipe : Seq (Row Stage Pins)
+pipe = wire false false false ∷ wire false false true ∷
+       wire false true false ∷ wire false true true ∷
+       wire true false false ∷ wire true false true ∷
+       wire true true false ∷ wire true true true ∷ []
+
+abbrev pub reset : Mask Stage
+reset q = not q.0 && not q.1
+
+abbrev state-eq : Stage → Stage → Bool
+state-eq x y = beq x.0 y.0 && beq x.1 y.1
+
+abbrev word-eq : Pins → Pins → Bool
+word-eq x y = state-eq (x.0, x.1) (y.0, y.1) && beq x.2 y.2
+
+bit-proof : ExactEq beq
+bit-proof false false = (λ h. refl, λ h. refl)
+bit-proof true true = (λ h. refl, λ h. refl)
+bit-proof false true = (λ h. absurd (false≢true h), λ h. absurd (false≢true h))
+bit-proof true false = (λ h. absurd (false≢true h), λ h. absurd (true≢false h))
+
+state-proof : ExactEq state-eq
+state-proof x y =
+    let a = bit-proof x.0 y.0 in
+    let b = bit-proof x.1 y.1 in
+    let both = and-eq-true_iff (beq x.0 y.0) (beq x.1 y.1) in
+    (λ h. let p = both.0 h in λ i. (a.0 p.0 i, b.0 p.1 i),
+     λ h. both.1 (a.1 (λ i. (h i).0), b.1 (λ i. (h i).1)))
+
+word-proof : ExactEq word-eq
+word-proof x y =
+    let a = state-proof (x.0, x.1) (y.0, y.1) in
+    let b = bit-proof x.2 y.2 in
+    let both = and-eq-true_iff (state-eq (x.0, x.1) (y.0, y.1)) (beq x.2 y.2) in
+    (λ h. let p = both.0 h in λ i. ((a.0 p.0 i).0, (a.0 p.0 i).1, b.0 p.1 i),
+     λ h. both.1 (a.1 (λ i. ((h i).0, (h i).1)), b.1 (λ i. (h i).2)))
+
+-- The output is always recorded. The two optional probes cost 1 and 2.
+pub data Plan : Type 0 where
+    output-only add-middle add-input both-taps : Plan
+
+abbrev pub projection : Plan → Pins → Pins
+projection output-only x = (x.0, false, false)
+projection add-middle x = (x.0, x.1, false)
+projection add-input x = (x.0, false, x.2)
+projection both-taps x = x
+
+abbrev accepts : Plan → Pins → Pins → Bool
+accepts p w x = word-eq w (projection p x)
+
+abbrev paired : Plan → Pins → Pins → Bool
+paired p x y = word-eq (projection p x) (projection p y)
+
+abbrev pub one : ℕ
+one = suc zero
+abbrev pub two : ℕ
+two = suc one
+
+abbrev pub delay : Plan → ℕ
+delay output-only = two
+delay add-middle = one
+delay add-input = zero
+delay both-taps = zero
+
+abbrev potential : Plan → Stage → Stage → ℕ
+potential output-only x y =
+    cond (beq x.0 y.0) (cond (beq x.1 y.1) zero two) one
+potential add-middle x y = cond (beq x.0 y.0 && not (beq x.1 y.1)) one zero
+potential add-input x y = zero
+potential both-taps x y = zero
+
+-- With just the output all 16 product states are possible. Adding
+-- the middle tap leaves eight. Observing input forces the diagonal.
+abbrev reachable-pairs : Plan → Stage → Stage → Bool
+reachable-pairs output-only x y = true
+reachable-pairs add-middle x y = beq x.0 y.0
+reachable-pairs add-input x y = state-eq x y
+reachable-pairs both-taps x y = state-eq x y
+
+pub pipe-accepted : (p : Plan) →
+    check reset (paired p) (delay p) (reachable-pairs p) (potential p) pipe ≡ true
+pipe-accepted output-only = refl
+pipe-accepted add-middle = refl
+pipe-accepted add-input = refl
+pipe-accepted both-taps = refl
+
+pub pipe-observer : (p : Plan) (k : ℕ) → delay p ≤ k →
+    ExactAfter pipe (accepts p) reset k (observer pipe (accepts p) reset state-eq k)
+pipe-observer p =
+    checked-observer reset (paired p) (delay p) (reachable-pairs p) (potential p) pipe (accepts p)
+        (projection-meet (projection p) word-eq word-proof) state-eq state-proof (pipe-accepted p)
+
+abbrev zeros : Pins
+zeros = (false, false, false)
+
+abbrev clear-state : Stage
+clear-state = (false, false)
+
+abbrev shifted : Stage
+shifted = (false, true)
+
+-- Start from the same reset. Let the two inputs be high and low.
+-- With just the output, one more clock is still inconclusive.
+pub output-blocker : Blocker pipe (accepts output-only) reset one
+output-blocker =
+    (shifted, clear-state,
+     (zeros, wire false false true, wire false false false,
+      (inr (inl refl), refl), (inl refl, refl), refl, refl, ([], refl, refl), refl, refl),
+     (zeros ∷ [], refl,
+      (wire false true false, (inr (inr (inl refl)), refl), refl, tt),
+      (wire false false false, (inl refl, refl), refl, tt)))
+
+pub middle-blocker : Blocker pipe (accepts add-middle) reset zero
+middle-blocker =
+    (shifted, clear-state,
+     (zeros, wire false false true, wire false false false,
+      (inr (inl refl), refl), (inl refl, refl), refl, refl, ([], refl, refl), refl, refl),
+     ([], refl, tt, tt))
+
+abbrev pub Works : Plan → ℕ → Type 0
+Works p k = Detectable pipe (accepts p) reset k
+
+pipe-lower : (p : Plan) (k : ℕ) → Works p k → delay p ≤ k
+pipe-lower output-only k exact =
+    lt_of_not-le (λ le. finite-obstruction pipe (accepts output-only) reset one output-blocker k le exact)
+pipe-lower add-middle k exact =
+    lt_of_not-le (λ le. finite-obstruction pipe (accepts add-middle) reset zero middle-blocker k le exact)
+pipe-lower add-input k exact = zero-le
+pipe-lower both-taps k exact = zero-le
+
+pub pipeline-iff : (p : Plan) (k : ℕ) → Works p k ↔ (delay p ≤ k)
+pipeline-iff p k =
+    (pipe-lower p k, λ le. (observer pipe (accepts p) reset state-eq k, pipe-observer p k le))
+
+abbrev pub cost : Plan → ℕ
+cost output-only = zero
+cost add-middle = one
+cost add-input = two
+cost both-taps = suc two
+
+abbrev pub cheapest : ℕ → Plan
+cheapest zero = add-input
+cheapest (suc zero) = add-middle
+cheapest (suc (suc k)) = output-only
+
+feasible : (k : ℕ) → Works (cheapest k) k
+feasible zero = (pipeline-iff add-input zero).1 zero-le
+feasible (suc zero) = (pipeline-iff add-middle one).1 (le_refl one)
+feasible (suc (suc k)) =
+    (pipeline-iff output-only (suc (suc k))).1 (suc-le-suc (suc-le-suc zero-le))
+
+lower : (k : ℕ) (p : Plan) → delay p ≤ k → cost (cheapest k) ≤ cost p
+lower zero output-only h = absurd (not-suc-le-zero h)
+lower zero add-middle h = absurd (not-suc-le-zero h)
+lower zero add-input h = le_refl two
+lower zero both-taps h = le-suc two
+lower (suc zero) output-only h = absurd (not-suc-le-zero (le_of_suc-le-suc h))
+lower (suc zero) add-middle h = le_refl one
+lower (suc zero) add-input h = le-suc one
+lower (suc zero) both-taps h = suc-le-suc zero-le
+lower (suc (suc k)) p h = zero-le
+
+-- For this menu the minimum price is 2 now, 1 after one clock,
+-- and 0 for all delays of at least two clocks.
+pub pipeline-optimum : (k : ℕ) → Works (cheapest k) k ×
+    ((p : Plan) → Works p k → cost (cheapest k) ≤ cost p)
+pipeline-optimum k = (feasible k, λ p h. lower k p ((pipeline-iff p k).0 h))
+
+-- Removing even the free output lets the two histories reconverge.
+-- They then loop on *the same row* forever, with no later conflict.
+abbrev blind : Pins → Pins → Bool
+blind w x = word-eq w zeros
+
+pub merged-forever : (d : ℕ) → Detectable pipe blind reset d → ⊥
+merged-forever =
+    no-finite-delay pipe blind reset shifted clear-state
+        (zeros, wire false false true, wire false false false,
+         (inr (inl refl), refl), (inl refl, refl), refl, refl, ([], refl, refl), refl, refl)
+        (zeros ∷ zeros ∷ []) clear-state clear-state
+        (wire false true false, wire false false false,
+         (inr (inr (inl refl)), refl), (inl refl, refl), refl, refl,
+         (wire true false false, wire false false false,
+          (inr (inr (inr (inr (inl refl)))), refl), (inl refl, refl), refl, refl,
+          (refl, refl)))
+        zeros [] (wire false false false, wire false false false, (inl refl, refl),
+                  (inl refl, refl), refl, refl, (refl, refl))
+
+-- The observer receives chronological words. In this input the
+-- first two target bits are 1 and 0. The two delayed outputs disclose
+-- them on samples 2 and 3. No target index is fed to the decoder.
+abbrev delayed-bit : Seq Pins → Bool
+delayed-bit = observer pipe (accepts output-only) reset state-eq two
+
+abbrev first-high : Seq Pins
+first-high = zeros ∷ zeros ∷ (true, false, false) ∷ []
+
+pub shifted-output :
+    (delayed-bit first-high ≡ true) ×
+    (delayed-bit (zeros ∷ zeros ∷ (true, false, false) ∷ zeros ∷ []) ≡ false)
+shifted-output = (refl, refl)
+
+-- At the conflict successors the output can still agree once but
+-- cannot agree twice. Test the independent finite rank construction.
+abbrev label : ℕ → Stage → Stage → ℕ
+label = canonical pipe (accepts output-only) reset state-eq (paired output-only)
+
+pub expected-ranks :
+    (label two shifted clear-state ≡ two) ×
+    (label two (true, false) clear-state ≡ one)
+expected-ranks = (refl, refl)
