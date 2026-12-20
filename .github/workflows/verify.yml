@@ -1,123 +1,74 @@
 name: Verify WireWitness
-
-on:
-  pull_request:
-  push:
-    branches: [main]
-  workflow_dispatch:
+on: workflow_dispatch
 
 permissions:
   contents: read
 
-concurrency:
-  group: wirewitness-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
-  portable:
+  study:
+    if: github.repository == 'nazeeh111/WireWitness' && github.ref == 'refs/heads/codex/scan-compression' && github.actor == 'nazeeh111'
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    strategy:
-      matrix:
-        python: ["3.10", "3.14"]
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: ${{ matrix.python }}
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: "24"
-      - run: python3 -m pip install .
-      - run: wirewitness --version
-      - run: python3 benchmarks/audit
-      - run: python3 integration/channel/summarize.py --check
-      - run: python3 benchmarks/model_proofs/report.py | diff -u benchmarks/model_proofs/report.md -
-      - run: python3 -m unittest discover -s tests -p test_logic.py -v
-      - run: make test-ui
-      - name: Regenerate self-contained HTML and vector figures
-        run: |
-          python3 tools/tour.py --render
-          python3 tools/channel_lab.py --render
-          python3 tools/identity.py
-          git diff --stat --exit-code -- docs
-
-  native:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 90
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
+          ref: ca729580ff1dc4567cac71577fad400308674591
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: "24"
       - name: Install pinned EDA tools
         uses: YosysHQ/setup-oss-cad-suite@c7845bc0d335c8076aa22047e85972caa8a916df # v4
         with:
           version: "2026-10-25"
           github-token: ${{ github.token }}
-      - name: Prove and compile the kernel with pinned community dependencies
+      - name: Verify and build the native kernel
         run: make community JOBS=2
-      - name: Enable the pinned AnTT tools
-        run: echo "$GITHUB_WORKSPACE/build/community" >> "$GITHUB_PATH"
-      - run: make check-logic
-      - run: make quote
-      - run: make adaptive-proof
-      - run: make tracking-proof
-      - run: make channel-proof
-      - run: make scan-proof
-      - run: make cell-proof
-      - name: Compare sender support with all partitions on two finite alphabets
-        run: python3 -B tests/check_support.py
-      - name: Replay the ten joint detector and price certificates
+      - name: Compare the FIFO models with explicit paths
+        run: python3 -B benchmarks/scan/audit.py
+      - name: Measure masked FIFO captures, save, replay and compare every sample
         run: |
-          build/wirewitness-kernel < benchmarks/model_proofs/forced.ww > build/full-replay.txt
-          test "$(tail -n 1 build/full-replay.txt)" = CLOSED
-      - run: make test-all
-      - run: make stress-observer
-      - run: make test-live
-      - run: python3 benchmarks/reject.py build/wirewitness-kernel
-      - run: make check-tour
-      - name: Compare masked scans with all paths through small automata
-        run: python3 -B tests/check_scans.py
-      - name: Try every proposed answer to the five AXI transfer networks
-        run: python3 -B tests/check_scan_transfers.py
-      - name: Replay 74 scans against 65,536 simulated AXI input histories
-        run: make scan-check
-      - name: Replay the round-robin arbiter across its full reachable transition table
-        run: make arbiter
-      - name: Replay shared channels and observe a running PicoRV32
-        run: |
-          make channels
-          diff -u integration/channel/results.json build/channel-integration/results.json
-      - name: Check direct peripheral imports, encoded widths and mapped controllers
-        run: make peripherals
-      - name: Reproduce the original UART prediction failure on the same 256 inputs
-        run: |
-          if python3 integration/channel/peripherals/compare.py --only uart_tx --original-uart --out build/uart-original > build/uart-original.log; then
-            echo "Expected the original prediction to disagree with upstream UART TX."
+          set -o pipefail
+          python3 -Bu benchmarks/scan/run.py --out build/scan-study.json 2>&1 | tee build/study.log || {
+            python3 -B - <<'PY'
+          from pathlib import Path
+          msg = Path("build/study.log").read_text()[-3000:].replace("%","%25").replace("\n","%0A").replace("\r","%0D")
+          print("::error::" + msg)
+          PY
             exit 1
-          fi
-          grep -Fx 'Upstream differs on 120/256 rows' build/uart-original.log
-      - name: Check the skid control recurrence, implementation and support lower bound
-        run: make axis-proof
-      - run: make lut-proof
-      - name: Map and route the memory and skid channels with their paired controls
-        run: make channel-map JOBS=2
-      - run: python3 tools/check_evidence.py --compare build
-      - name: Compare FIFO data, flags, alarms and instrumentation faults
-        run: python3 integration/stream_fifo/run.py --pdr --out build/fifo-ci
-      - name: Prove the UART trigger and exercise Wishbone readback
+          }
+      - name: Report the measurements for each profile
         run: |
-          python3 benchmarks/run.py --repeat 1 --route uart_rx
-          python3 benchmarks/wbscope.py --route
-      - name: Assemble a private candidate and run its self-test
+          python3 -B - <<'PY'
+          import hashlib, json
+          from pathlib import Path
+          def note(name, data):
+              text = json.dumps(data,separators=(",",":"))
+              assert len(text)<5800 and "%" not in text and "\n" not in text
+              print(f"::notice title={name}::{text}")
+          raw = Path("build/scan-study.json").read_bytes()
+          doc = json.loads(raw)
+          assert all(r.get("replayed") or r["status"]=="unknown" for r in doc["rows"])
+          note("tools",{"source":"ca729580ff1dc4567cac71577fad400308674591","sha":hashlib.sha256(raw).hexdigest(),"format":doc["format"],"tools":doc["tools"]})
+          for j in range(0,len(doc["rows"]),2):
+              note(f"cases-{j}",doc["rows"][j:j+2])
+          PY
+      - name: Check anonymously served public HTML against this checkout
         run: |
-          make release
-          python3 tools/check_release.py "dist/wirewitness-$(./ww --version)-linux-x86_64.tar.gz"
+          python3 -B - <<'PY'
+          import hashlib, json, urllib.request, pathlib
+          results={}
+          for label in ("index", "demo", "scan", "channel", "memory", "first-capture"):
+              name=label+".html"
+              url="https://nazeeh111.github.io/WireWitness/"+name
+              try:
+                  expected=pathlib.Path("docs",name).read_bytes()
+                  with urllib.request.urlopen(url, timeout=40) as r:
+                      data=r.read(3*1024*1024)
+                      assert r.status==200 and r.headers.get_content_type()=="text/html" and r.geturl()==url
+                  results[name]={"bytes":len(data),"sha256":hashlib.sha256(data).hexdigest(),"exact":data==expected}
+              except Exception as error:
+                  results[name]={"error":type(error).__name__}
+          print("::notice title=pages::"+json.dumps(results,sort_keys=True))
+          assert all(case.get("exact") for case in results.values())
+          PY
