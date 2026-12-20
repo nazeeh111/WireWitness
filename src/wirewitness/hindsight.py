@@ -92,7 +92,7 @@ class Sweep:
         return 0
 
     def histories(self, target, event, end):
-        """Read one constrained path and the per-clock possible values on *all* paths."""
+        """Recover a legal path and keep the two masks flanking each sampled edge."""
         tables = self.tables
         forward = [self.initial]
         for i in range(end):
@@ -100,15 +100,13 @@ class Sweep:
             forward.append(children[event] if i == target else either(children))
         require(forward[-1], "Expected a surviving history")
         dest = member(forward[-1])
-        edges, readings = [None] * end, [None] * end
+        edges, reverse = [None] * end, [None] * end
         back = tables.all_states
         memo = {}
         for i in reversed(range(end)):
             known, value = self.patterns[i]
             allowed = 1 << event if i == target else 3
-            if known != tables.all_pins:
-                readings[i] = tables.checked("read", known, value, forward[i], back, allowed)
-                require(either(readings[i]) == tables.all_pins, "No compatible reading")
+            reverse[i] = back
             # The witness stops at the same capture boundary as its rival.
             key = known, value, forward[i], allowed, dest
             if key not in memo:
@@ -122,7 +120,7 @@ class Sweep:
             parents = tables.checked("pre", known, value, back)
             back = parents[event] if i == target else either(parents)
         require(self.initial >> dest & 1, "History does not start in the selected domain")
-        return edges, readings
+        return edges, forward, reverse
 
     def explain(self, target, cap=32):
         """Find every single missing tap/clock that separates the two sets of histories."""
@@ -130,17 +128,23 @@ class Sweep:
         if self.conflict is not None or self.online[target] != 3:
             return None
         end = self.decided(target) if self.final[target] != 3 else self.count
-        clear, a = self.histories(target, 0, end)
-        failure, b = self.histories(target, 1, end)
+        clear, f0, r0 = self.histories(target, 0, end)
+        failure, f1, r1 = self.histories(target, 1, end)
+        moves = self.tables.plant.moves
         total = 0
         selected = []
         for i in by_distance(target, end):
-            if a[i] is None:
+            # One shared word refutes every single reading at this clock.
+            # A difference only makes it worth checking all histories.
+            if moves[clear[i]][1] == moves[failure[i]][1]:
                 continue
-            known, _ = self.patterns[i]
+            known, value = self.patterns[i]
+            a = self.tables.checked("read", known, value, f0[i], r0[i], 1 if i == target else 3)
+            b = self.tables.checked("read", known, value, f1[i], r1[i], 2 if i == target else 3)
+            require(either(a) == either(b) == self.tables.all_pins, "No compatible reading")
             # A binary reading decides in both directions exactly when
             # neither 0 nor 1 is shared by opposite histories.
-            low, high = self.tables.checked("decisive", known, *a[i], *b[i])
+            low, high = self.tables.checked("decisive", known, *a, *b)
             useful = low | high
             total += useful.bit_count()
             while useful and len(selected) < cap:

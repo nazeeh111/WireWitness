@@ -133,8 +133,11 @@ class Transfers:
             known, zero, one, bad_zero, bad_one = args
             common = (zero & bad_zero) | (one & bad_one)
             decisive = self.all_pins & ~(known | common)
-            return decisive & bad_zero, decisive & bad_one
+            # Both sides are live in a scan. Retain both positive witnesses
+            # here as well, so even unused input patterns match the NAND graph.
+            return decisive & bad_zero & one, decisive & bad_one & zero
         known, observed, mask, *rest = args
+        observed &= known
         rows = self.plant.moves
         if kind == "read":
             back, allowed = rest

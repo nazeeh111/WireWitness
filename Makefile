@@ -161,6 +161,7 @@ scan-check:
 	cmp $(SCAN_SRC)/single_reads.json "$(SCAN_ROOT)/readings.json"
 	$(WW) track $(SCAN_SRC)/project.json --timeout 600 -o "$(SCAN_ROOT)/track"
 	$(PYTHON) $(SCAN_SRC)/check.py --oracle "$(SCAN_ROOT)/oracle" --track "$(SCAN_ROOT)/track" --out "$(SCAN_ROOT)/scans"
+	cmp $(SCAN_SRC)/measured.json "$(SCAN_ROOT)/scans/measured.json"
 
 bench:
 	$(PYTHON) benchmarks/run.py --route --repeat 3 --timeout 600

@@ -34,6 +34,14 @@ The three outcome columns count targets on compatible captures. Both corrupted c
 
 The optional [single-reading check](single_reads.py) considers every missing bit in the last ambiguous prefix for each target. For delayed decisions it excludes the decisive sample and everything later. For persistent ambiguity it uses the whole capture. It partitions the remaining trajectories by each possible reading and requires opposite conclusive answers. [One reading sufficed](single_reads.json) on 68 of 141 targets that were ambiguous at the target edge. This additional analysis was run after the primary experiment.
 
+## Cross-checks
+
+[Measured results](measured.json) give the input hash, timeline hash, closed transcript hash, question count and bytes for one primary explanation per capture. The 74 primary scans use 5,027 native questions including 2,807 distinct local transfers counted separately within each run. Their closed transcripts total 3,626,107 bytes. Each primary scan is replayed. Extra focus points for the reading comparison use their own checks and are excluded from these totals.
+
+- The [four interactive cases](../../docs/scan.html) include two opposite verdicts, persistent ambiguity and a contradiction. [AnTT](../../docs/evidence/axis_scan/antt.json) checks all four timelines over a quoted 16-edge relation, the earliest decisive or conflicting samples, the three pairs of paths and all 13 recommended readings. Use `make scan-proof` with the pinned Linux AnTT tools.
+- [Exhaustive differential tests](../../tests/check_scans.py) cover 203,877 combinations of a two-state graph with at most four edges, a nonempty initial set and three partial samples. Finite paths may end in dead ends.
+- [Independent bit-parallel tests](../../tests/check_scan_transfers.py) evaluate the five AXI NAND networks on every input and proposed answer, including incorrect answers. Across the five networks that gives 337,657,856 assignments with both constant seeds fixed. The reading reference enumerates all four possible Boolean decoders. These are finite software tests. The native checker also [rejects a flipped answer](../../tests/test_scan.py) in each of the five operations.
+
 ## Reproduction
 
 From the repository root, `make scan-check` runs the entire comparison, including the native transition checks and fresh replay for every capture. It uses the [bundled MIT-licensed RTL](axis_register.v) and needs no network. To repeat the experiment with a fresh destination set `SCAN_ROOT=build/another-scan` on the make command line.
