@@ -1,0 +1,12 @@
+read_verilog -sv skidbuffer.v monitor.sv attached.sv skid_miter.sv
+hierarchy -check -top skid_miter
+proc
+setattr -unset init w:*
+flatten
+opt_clean
+check -assert
+# Without an earlier edge, the simple ready-only expression can be wrong.
+sat -seq 1 -set i_reset 0 -prove arbitrary_error 0 -falsify
+# Each next claim considers the second pre-edge sample only.
+sat -seq 2 -set-at 1 i_reset 1 -set-at 2 i_reset 0 -prove-skip 1 -prove first_error 0 -verify
+sat -seq 2 -set i_reset 0 -prove-skip 1 -prove later_error 0 -verify

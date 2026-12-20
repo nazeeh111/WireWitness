@@ -12,7 +12,7 @@ import math
 import time
 from pathlib import Path
 
-from run import HERE, ROOT, cpu_time, obtain, sample
+from run import HERE, ROOT, cpu_time, environment, obtain, sample, usage
 
 from wirewitness import proof
 from wirewitness.common import Budget, Error, Limit, digest
@@ -49,6 +49,7 @@ def measured(cases, fuel=100000):
         "questions": len(cases),
         "max_free": max((p.seeds.count(2) for p in cases if hasattr(p, "seeds")), default=0),
         "fuel": fuel,
+        "request_sha256": digest(proof.frame(cases, limit=fuel)),
     }
     try:
         trees = proof.check(cases, timeout=SECONDS, limit=fuel)
@@ -57,10 +58,11 @@ def measured(cases, fuel=100000):
                 "status": "closed",
                 "leaves": sum((len(t) + 2) // 3 for t, p in zip(trees, cases) if hasattr(p, "seeds")),
                 "bytes": len(proof.frame(cases, trees)),
+                "transcript_sha256": trees.transcript_hash,
             }
         )
-    except Limit:
-        log.update({"status": "timeout"})
+    except Limit as exc:
+        log.update({"status": "limit", "reason": str(exc)})
     except Error as exc:
         if "exited 1." not in str(exc):
             raise
@@ -143,6 +145,7 @@ def uart(cache):
 
 
 def main():
+    started = time.monotonic()
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--cache", type=Path, default=ROOT / "build" / "upstream")
     p.add_argument("--out", type=Path, default=ROOT / "build" / "scaling")
@@ -152,7 +155,10 @@ def main():
     args = p.parse_args()
     if not all(1 <= n <= 128 for n in args.sizes) or not proof.executable():
         p.error("Use sizes 1–128 and a native checker")
+    if len(set(args.sizes)) != len(args.sizes):
+        p.error("Choose distinct sizes")
     args.out.mkdir(parents=True, exist_ok=False)
+    machine = environment(args.out)
     rows = []
     for n in args.sizes:
         print(n, "lanes", flush=True)
@@ -160,11 +166,12 @@ def main():
         rows.append(row)
         (args.out / f"lanes{n}.json").write_text(json.dumps(row, indent=2) + "\n")
         print("  closed", row["native"]["leaves"], "Boolean leaves", flush=True)
-    data = {"kernel": digest(proof.executable().read_bytes()), "lanes": rows}
+    data = {"format": "wirewitness.scaling/1", **machine, "timeout_s": SECONDS, "lanes": rows}
     if not args.no_uart:
         print("UART ablation", flush=True)
         data["uart"] = uart(args.cache)
         print(data["uart"], flush=True)
+    data.update(usage(started))
     (args.out / "results.json").write_text(json.dumps(data, indent=2) + "\n")
 
 

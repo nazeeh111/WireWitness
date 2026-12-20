@@ -1,0 +1,792 @@
+{
+  "format": "wirewitness.ties/1",
+  "wirewitness": "0.1.0",
+  "experiment_format": "wirewitness.experiment/2",
+  "host_modules_sha256": "df1916d156065d867f4ba476cd2d8156b2b7fc3d51901b2c2a36a38feb8fa4cc",
+  "benchmark_modules_sha256": "3166d6c68164117a61c07888ea539054c694dc33f274176e8f79a3919d0c9e75",
+  "platform": [
+    "Darwin",
+    "27.2.0",
+    "arm64"
+  ],
+  "python": "3.13.2",
+  "yosys": "Yosys 0.70+219 (git sha1 5053d0e26, Release, Clang /usr/local/osxcross/target/bin/aarch64-apple-darwin25.5-clang++ 21.1.8)",
+  "z3": "Z3 version 4.15.5 - 64 bit",
+  "iverilog": "Icarus Verilog version 14.0 (devel) (s20260301-670-g2b8d42dc0-dirty)",
+  "nextpnr": "\"nextpnr-ice40\" -- Next Generation Place and Route (Version nextpnr-0.11.1-79-g22c5adf4)",
+  "kernel": "59ff29c577acdbb32d032776ebaed30e541cc5c5159d35026e4807c6ab33acec",
+  "runner": true,
+  "source": {
+    "repo": "ZipCPU/wb2axip",
+    "rev": "2e8d3bc2d26ddc33d1881022a2a2b9d3f0c16b9b",
+    "file": "rtl/sfifo.v",
+    "sha256": "76a653781f1ecca1c1da92c4e5105ecd5d0f832b13cbfd31300ec88d9947e0c1"
+  },
+  "timeout_s": 1800,
+  "rows": [
+    {
+      "write_on_full": 0,
+      "binding": {
+        "project": "d58bf423e51a68ed00a852029775ff12ba481b84d509bfef073a17583c2cfdfa",
+        "sources": {
+          "sfifo.v": "76a653781f1ecca1c1da92c4e5105ecd5d0f832b13cbfd31300ec88d9947e0c1"
+        },
+        "netlist": "21e5636bdbb0f9d8eed54a8444c8a6768ed5cb80c0df005c25a230c7add20390"
+      },
+      "default": [
+        1
+      ],
+      "actions": [
+        {
+          "name": "Read",
+          "depth": 0,
+          "cost": 1,
+          "signals": [
+            "i_rd"
+          ]
+        },
+        {
+          "name": "Read",
+          "depth": 1,
+          "cost": 2,
+          "signals": [
+            "i_rd"
+          ]
+        },
+        {
+          "name": "Read",
+          "depth": 2,
+          "cost": 3,
+          "signals": [
+            "i_rd"
+          ]
+        },
+        {
+          "name": "Fill low",
+          "depth": 0,
+          "cost": 2,
+          "signals": [
+            "o_fill[0]"
+          ]
+        },
+        {
+          "name": "Empty",
+          "depth": 0,
+          "cost": 1,
+          "signals": [
+            "o_empty"
+          ]
+        },
+        {
+          "name": "Data",
+          "depth": 0,
+          "cost": 1,
+          "signals": [
+            "i_data"
+          ]
+        }
+      ],
+      "coverage": "complete",
+      "coverage_transcript_sha256": "65eef719e8ee6ac2d4bdbe41aa3596c619b4f141047568c7e85bcbff704b2489",
+      "standalone_frontier": [
+        [
+          0,
+          4
+        ]
+      ],
+      "variants": [
+        {
+          "selected": [
+            1
+          ],
+          "pins": [
+            {
+              "index": 0,
+              "net": "i_rd",
+              "oldest": 1
+            },
+            {
+              "index": 1,
+              "net": "i_wr",
+              "oldest": 2
+            },
+            {
+              "index": 2,
+              "net": "o_full",
+              "oldest": 0
+            }
+          ],
+          "detector": {
+            "wires": 3,
+            "history_ff": 3,
+            "and_nodes": 7,
+            "depth": 4
+          },
+          "standalone": {
+            "lut4": 8,
+            "ff": 6,
+            "carry": 0,
+            "ram": 0,
+            "cells": {
+              "SB_DFF": 3,
+              "SB_DFFESR": 3,
+              "SB_LUT4": 8
+            }
+          },
+          "integrated": {
+            "lut4": 22,
+            "ff": 13,
+            "carry": 0,
+            "ram": 0,
+            "cells": {
+              "$scopeinfo": 2,
+              "SB_DFF": 3,
+              "SB_DFFE": 2,
+              "SB_DFFESR": 8,
+              "SB_LUT4": 22
+            },
+            "routes": [
+              {
+                "part": "iCE40-HX8K-CT256",
+                "target_mhz": 48,
+                "seed": 1,
+                "pin_constraints": false,
+                "logic_cells": 30,
+                "clock_mhz": {
+                  "i_clk$SB_IO_IN_$glb_clk": 238.663
+                },
+                "unconstrained_io": true
+              },
+              {
+                "part": "iCE40-HX8K-CT256",
+                "target_mhz": 48,
+                "seed": 2,
+                "pin_constraints": false,
+                "logic_cells": 30,
+                "clock_mhz": {
+                  "i_clk$SB_IO_IN_$glb_clk": 206.868
+                },
+                "unconstrained_io": true
+              },
+              {
+                "part": "iCE40-HX8K-CT256",
+                "target_mhz": 48,
+                "seed": 3,
+                "pin_constraints": false,
+                "logic_cells": 30,
+                "clock_mhz": {
+                  "i_clk$SB_IO_IN_$glb_clk": 187.336
+                },
+                "unconstrained_io": true
+              }
+            ]
+          },
+          "delta": {
+            "lut4": 8,
+            "ff": 6,
+            "carry": 0,
+            "ram": 0
+          },
+          "eda": {
+            "attachment": {
+              "dut_ports": 9,
+              "pin_bits": 3
+            },
+            "dut_preservation": {
+              "dut_output_bits": 5,
+              "state_bits": 7,
+              "tap_bus_bits": 3
+            },
+            "integration_elaborated": true,
+            "integration_replay": true,
+            "monitor_replay": true,
+            "observer_equivalence": {
+              "pin_bits": 3,
+              "samples": 3,
+              "word_bits": 9
+            },
+            "source_replay": true,
+            "yosys_sat_checks": 6
+          },
+          "transcript_sha256": "4a9c045d3efb6c1ed43566dfe3985a3f7f3c1dd612113b280e25380a9f5059f4",
+          "replayed": true
+        },
+        {
+          "selected": [
+            0,
+            4
+          ],
+          "pins": [
+            {
+              "index": 0,
+              "net": "i_rd",
+              "oldest": 0
+            },
+            {
+              "index": 1,
+              "net": "i_wr",
+              "oldest": 0
+            },
+            {
+              "index": 2,
+              "net": "o_empty",
+              "oldest": 0
+            },
+            {
+              "index": 3,
+              "net": "o_full",
+              "oldest": 0
+            }
+          ],
+          "detector": {
+            "wires": 4,
+            "history_ff": 0,
+            "and_nodes": 3,
+            "depth": 2
+          },
+          "standalone": {
+            "lut4": 7,
+            "ff": 3,
+            "carry": 0,
+            "ram": 0,
+            "cells": {
+              "SB_DFFESR": 3,
+              "SB_LUT4": 7
+            }
+          },
+          "integrated": {
+            "lut4": 21,
+            "ff": 10,
+            "carry": 0,
+            "ram": 0,
+            "cells": {
+              "$scopeinfo": 2,
+              "SB_DFFE": 2,
+              "SB_DFFESR": 8,
+              "SB_LUT4": 21
+            },
+            "routes": [
+              {
+                "part": "iCE40-HX8K-CT256",
+                "target_mhz": 48,
+                "seed": 1,
+                "pin_constraints": false,
+                "logic_cells": 26,
+                "clock_mhz": {
+                  "i_clk$SB_IO_IN_$glb_clk": 238.663
+                },
+                "unconstrained_io": true
+              },
+              {
+                "part": "iCE40-HX8K-CT256",
+                "target_mhz": 48,
+                "seed": 2,
+                "pin_constraints": false,
+                "logic_cells": 26,
+                "clock_mhz": {
+                  "i_clk$SB_IO_IN_$glb_clk": 242.307
+                },
+                "unconstrained_io": true
+              },
+              {
+                "part": "iCE40-HX8K-CT256",
+                "target_mhz": 48,
+                "seed": 3,
+                "pin_constraints": false,
+                "logic_cells": 26,
+                "clock_mhz": {
+                  "i_clk$SB_IO_IN_$glb_clk": 230.203
+                },
+                "unconstrained_io": true
+              }
+            ]
+          },
+          "delta": {
+            "lut4": 7,
+            "ff": 3,
+            "carry": 0,
+            "ram": 0
+          },
+          "eda": {
+            "attachment": {
+              "dut_ports": 9,
+              "pin_bits": 4
+            },
+            "dut_preservation": {
+              "dut_output_bits": 5,
+              "state_bits": 7,
+              "tap_bus_bits": 4
+            },
+            "integration_elaborated": true,
+            "integration_replay": true,
+            "monitor_replay": true,
+            "observer_equivalence": {
+              "pin_bits": 4,
+              "samples": 3,
+              "word_bits": 12
+            },
+            "source_replay": true,
+            "yosys_sat_checks": 6
+          },
+          "transcript_sha256": "5fdc69190cdc9e7e4dd99e65fd758a87a05e7cb4820566dc5dce6ddaeea953c2",
+          "replayed": true
+        }
+      ],
+      "minimum": 2,
+      "minima": [
+        [
+          1
+        ],
+        [
+          0,
+          4
+        ]
+      ],
+      "simulation": {
+        "input_sequences": 4096,
+        "positive_sequences": 512,
+        "distinct_rows": 512,
+        "simulation_sha256": "902720bb46ffc61995c10f23a60f66f43382554d0234a7a7df8f8359209b87cb",
+        "wrapper_checked": true
+      },
+      "baseline": {
+        "lut4": 14,
+        "ff": 7,
+        "carry": 0,
+        "ram": 0,
+        "cells": {
+          "$scopeinfo": 1,
+          "SB_DFFE": 2,
+          "SB_DFFESR": 5,
+          "SB_LUT4": 14
+        },
+        "routes": [
+          {
+            "part": "iCE40-HX8K-CT256",
+            "target_mhz": 48,
+            "seed": 1,
+            "pin_constraints": false,
+            "logic_cells": 18,
+            "clock_mhz": {
+              "i_clk$SB_IO_IN_$glb_clk": 230.203
+            },
+            "unconstrained_io": true
+          },
+          {
+            "part": "iCE40-HX8K-CT256",
+            "target_mhz": 48,
+            "seed": 2,
+            "pin_constraints": false,
+            "logic_cells": 18,
+            "clock_mhz": {
+              "i_clk$SB_IO_IN_$glb_clk": 230.203
+            },
+            "unconstrained_io": true
+          },
+          {
+            "part": "iCE40-HX8K-CT256",
+            "target_mhz": 48,
+            "seed": 3,
+            "pin_constraints": false,
+            "logic_cells": 18,
+            "clock_mhz": {
+              "i_clk$SB_IO_IN_$glb_clk": 242.307
+            },
+            "unconstrained_io": true
+          }
+        ]
+      },
+      "area_frontier": [
+        [
+          0,
+          4
+        ]
+      ]
+    },
+    {
+      "write_on_full": 1,
+      "binding": {
+        "project": "64c315bb74012a63c0ff7b93656558b0b9a245d2c699a53da13a8d4cd6566054",
+        "sources": {
+          "sfifo.v": "76a653781f1ecca1c1da92c4e5105ecd5d0f832b13cbfd31300ec88d9947e0c1"
+        },
+        "netlist": "fd84ac3652a2e73c7a0d55bdd3ee2a492453ea683cdc97d6e3b9ec709107b8ff"
+      },
+      "default": [
+        1
+      ],
+      "actions": [
+        {
+          "name": "Read",
+          "depth": 0,
+          "cost": 1,
+          "signals": [
+            "i_rd"
+          ]
+        },
+        {
+          "name": "Read",
+          "depth": 1,
+          "cost": 2,
+          "signals": [
+            "i_rd"
+          ]
+        },
+        {
+          "name": "Read",
+          "depth": 2,
+          "cost": 3,
+          "signals": [
+            "i_rd"
+          ]
+        },
+        {
+          "name": "Fill low",
+          "depth": 0,
+          "cost": 2,
+          "signals": [
+            "o_fill[0]"
+          ]
+        },
+        {
+          "name": "Empty",
+          "depth": 0,
+          "cost": 1,
+          "signals": [
+            "o_empty"
+          ]
+        },
+        {
+          "name": "Data",
+          "depth": 0,
+          "cost": 1,
+          "signals": [
+            "i_data"
+          ]
+        }
+      ],
+      "coverage": "complete",
+      "coverage_transcript_sha256": "1729c51e5eba0cc0954402b715f2f6f9e0087c9992dc0808e730c683419fefe3",
+      "standalone_frontier": [
+        [
+          0,
+          4
+        ]
+      ],
+      "variants": [
+        {
+          "selected": [
+            1
+          ],
+          "pins": [
+            {
+              "index": 0,
+              "net": "i_rd",
+              "oldest": 1
+            },
+            {
+              "index": 1,
+              "net": "i_wr",
+              "oldest": 2
+            },
+            {
+              "index": 2,
+              "net": "o_full",
+              "oldest": 0
+            }
+          ],
+          "detector": {
+            "wires": 3,
+            "history_ff": 3,
+            "and_nodes": 10,
+            "depth": 5
+          },
+          "standalone": {
+            "lut4": 8,
+            "ff": 6,
+            "carry": 0,
+            "ram": 0,
+            "cells": {
+              "SB_DFF": 3,
+              "SB_DFFESR": 3,
+              "SB_LUT4": 8
+            }
+          },
+          "integrated": {
+            "lut4": 23,
+            "ff": 13,
+            "carry": 0,
+            "ram": 0,
+            "cells": {
+              "$scopeinfo": 2,
+              "SB_DFF": 3,
+              "SB_DFFE": 2,
+              "SB_DFFESR": 8,
+              "SB_LUT4": 23
+            },
+            "routes": [
+              {
+                "part": "iCE40-HX8K-CT256",
+                "target_mhz": 48,
+                "seed": 1,
+                "pin_constraints": false,
+                "logic_cells": 31,
+                "clock_mhz": {
+                  "i_clk$SB_IO_IN_$glb_clk": 198.531
+                },
+                "unconstrained_io": true
+              },
+              {
+                "part": "iCE40-HX8K-CT256",
+                "target_mhz": 48,
+                "seed": 2,
+                "pin_constraints": false,
+                "logic_cells": 31,
+                "clock_mhz": {
+                  "i_clk$SB_IO_IN_$glb_clk": 190.585
+                },
+                "unconstrained_io": true
+              },
+              {
+                "part": "iCE40-HX8K-CT256",
+                "target_mhz": 48,
+                "seed": 3,
+                "pin_constraints": false,
+                "logic_cells": 31,
+                "clock_mhz": {
+                  "i_clk$SB_IO_IN_$glb_clk": 226.552
+                },
+                "unconstrained_io": true
+              }
+            ]
+          },
+          "delta": {
+            "lut4": 8,
+            "ff": 6,
+            "carry": 0,
+            "ram": 0
+          },
+          "eda": {
+            "attachment": {
+              "dut_ports": 9,
+              "pin_bits": 3
+            },
+            "dut_preservation": {
+              "dut_output_bits": 5,
+              "state_bits": 7,
+              "tap_bus_bits": 3
+            },
+            "integration_elaborated": true,
+            "integration_replay": true,
+            "monitor_replay": true,
+            "observer_equivalence": {
+              "pin_bits": 3,
+              "samples": 3,
+              "word_bits": 9
+            },
+            "source_replay": true,
+            "yosys_sat_checks": 6
+          },
+          "transcript_sha256": "a8d51932c047d1f3cbddca02c06a6ac38861c885e5b7f631d2e4d44456671330",
+          "replayed": true
+        },
+        {
+          "selected": [
+            0,
+            4
+          ],
+          "pins": [
+            {
+              "index": 0,
+              "net": "i_rd",
+              "oldest": 0
+            },
+            {
+              "index": 1,
+              "net": "i_wr",
+              "oldest": 0
+            },
+            {
+              "index": 2,
+              "net": "o_empty",
+              "oldest": 0
+            },
+            {
+              "index": 3,
+              "net": "o_full",
+              "oldest": 0
+            }
+          ],
+          "detector": {
+            "wires": 4,
+            "history_ff": 0,
+            "and_nodes": 3,
+            "depth": 2
+          },
+          "standalone": {
+            "lut4": 7,
+            "ff": 3,
+            "carry": 0,
+            "ram": 0,
+            "cells": {
+              "SB_DFFESR": 3,
+              "SB_LUT4": 7
+            }
+          },
+          "integrated": {
+            "lut4": 22,
+            "ff": 10,
+            "carry": 0,
+            "ram": 0,
+            "cells": {
+              "$scopeinfo": 2,
+              "SB_DFFE": 2,
+              "SB_DFFESR": 8,
+              "SB_LUT4": 22
+            },
+            "routes": [
+              {
+                "part": "iCE40-HX8K-CT256",
+                "target_mhz": 48,
+                "seed": 1,
+                "pin_constraints": false,
+                "logic_cells": 27,
+                "clock_mhz": {
+                  "i_clk$SB_IO_IN_$glb_clk": 238.265
+                },
+                "unconstrained_io": true
+              },
+              {
+                "part": "iCE40-HX8K-CT256",
+                "target_mhz": 48,
+                "seed": 2,
+                "pin_constraints": false,
+                "logic_cells": 27,
+                "clock_mhz": {
+                  "i_clk$SB_IO_IN_$glb_clk": 242.307
+                },
+                "unconstrained_io": true
+              },
+              {
+                "part": "iCE40-HX8K-CT256",
+                "target_mhz": 48,
+                "seed": 3,
+                "pin_constraints": false,
+                "logic_cells": 27,
+                "clock_mhz": {
+                  "i_clk$SB_IO_IN_$glb_clk": 230.203
+                },
+                "unconstrained_io": true
+              }
+            ]
+          },
+          "delta": {
+            "lut4": 7,
+            "ff": 3,
+            "carry": 0,
+            "ram": 0
+          },
+          "eda": {
+            "attachment": {
+              "dut_ports": 9,
+              "pin_bits": 4
+            },
+            "dut_preservation": {
+              "dut_output_bits": 5,
+              "state_bits": 7,
+              "tap_bus_bits": 4
+            },
+            "integration_elaborated": true,
+            "integration_replay": true,
+            "monitor_replay": true,
+            "observer_equivalence": {
+              "pin_bits": 4,
+              "samples": 3,
+              "word_bits": 12
+            },
+            "source_replay": true,
+            "yosys_sat_checks": 6
+          },
+          "transcript_sha256": "7e3cfd36cb0ede585516be41b4698fd098cfbe5c39408107eead32b633ef5d32",
+          "replayed": true
+        }
+      ],
+      "minimum": 2,
+      "minima": [
+        [
+          1
+        ],
+        [
+          0,
+          4
+        ]
+      ],
+      "simulation": {
+        "input_sequences": 4096,
+        "positive_sequences": 512,
+        "distinct_rows": 512,
+        "simulation_sha256": "25fbfb36512a8e20622203efc45f6842e4ff431b688f7fd4667e3221f31f5b0a",
+        "wrapper_checked": true
+      },
+      "baseline": {
+        "lut4": 15,
+        "ff": 7,
+        "carry": 0,
+        "ram": 0,
+        "cells": {
+          "$scopeinfo": 1,
+          "SB_DFFE": 2,
+          "SB_DFFESR": 5,
+          "SB_LUT4": 15
+        },
+        "routes": [
+          {
+            "part": "iCE40-HX8K-CT256",
+            "target_mhz": 48,
+            "seed": 1,
+            "pin_constraints": false,
+            "logic_cells": 19,
+            "clock_mhz": {
+              "i_clk$SB_IO_IN_$glb_clk": 251.193
+            },
+            "unconstrained_io": true
+          },
+          {
+            "part": "iCE40-HX8K-CT256",
+            "target_mhz": 48,
+            "seed": 2,
+            "pin_constraints": false,
+            "logic_cells": 19,
+            "clock_mhz": {
+              "i_clk$SB_IO_IN_$glb_clk": 242.307
+            },
+            "unconstrained_io": true
+          },
+          {
+            "part": "iCE40-HX8K-CT256",
+            "target_mhz": 48,
+            "seed": 3,
+            "pin_constraints": false,
+            "logic_cells": 19,
+            "clock_mhz": {
+              "i_clk$SB_IO_IN_$glb_clk": 242.307
+            },
+            "unconstrained_io": true
+          }
+        ]
+      },
+      "area_frontier": [
+        [
+          0,
+          4
+        ]
+      ]
+    }
+  ],
+  "process_usage": {
+    "wall_s": 2031.162,
+    "cpu_s": 74.995,
+    "host_peak_rss_bytes": 27410432,
+    "children_maxrss_bytes": 970014720
+  }
+}

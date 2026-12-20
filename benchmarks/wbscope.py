@@ -5,9 +5,10 @@ import argparse
 import json
 import sys
 import tempfile
+import time
 from pathlib import Path
 
-from run import ROOT, obtain
+from run import ROOT, environment, obtain, usage
 
 BASE = ROOT / "integration" / "wbscope"
 sys.path.insert(0, str(BASE))
@@ -50,12 +51,14 @@ def simulate(sources):
 
 
 def main():
+    started = time.monotonic()
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--cache", type=Path, default=ROOT / "build" / "upstream")
     p.add_argument("--out", type=Path, default=ROOT / "build" / "scope")
     p.add_argument("--route", action="store_true")
     args = p.parse_args()
     args.out.mkdir(parents=True, exist_ok=False)
+    machine = environment(args.out, args.route)
     scope = obtain(SOURCE, args.cache)
     cfg, source = load_project(EXAMPLES / "mailbox.json")
     cfg["delay"] = 1
@@ -68,7 +71,17 @@ def main():
     write_bundle(where, monitor)
     verify_bundle(Project(cfg, source, seconds=TIME), where, timeout=TIME)
     template = (BASE / "bridge.sv").read_text()
+    require(template.count("integer TRIGGER = 2") == 1, "Changed trigger parameter")
     results = {
+        "format": "wirewitness.wbscope/1",
+        **machine,
+        "timeout_s": TIME,
+        "binding": project.binding,
+        "transcript_sha256": digest((where / "closed.ww").read_bytes()),
+        "integration_sha256": {
+            name: digest((BASE / name).read_bytes())
+            for name in ("bridge.sv", "readback_tb.sv", "readback.py")
+        },
         "upstream": SOURCE,
         "trigger_delay": 1,
         "scope_depth": 32,
@@ -119,6 +132,7 @@ def main():
                             "result": check.status,
                             "reason": check.report()["reason"],
                             "obligations": len(check.problems),
+                            "transcript_sha256": digest((directory / "closed.ww").read_bytes()),
                         }
                     )
                     print(delay, check.status, flush=True)
@@ -127,6 +141,7 @@ def main():
         )
         results["variants"][name] = {**metric, "wishbone_readback": k in (1, 2)}
         print(name, "FF", metric["ff"], "LUT4", metric["lut4"], flush=True)
+    results.update(usage(started))
     (args.out / "results.json").write_text(json.dumps(results, indent=2, sort_keys=True) + "\n")
 
 

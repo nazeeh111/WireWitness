@@ -1,5 +1,23 @@
 {
-  "kernel": "dcefc4756eaa1d9e7358830bdd9e7bff1a1d8b00258757f2f5c0daa308bed4f1",
+  "format": "wirewitness.scaling/1",
+  "wirewitness": "0.1.0",
+  "experiment_format": "wirewitness.experiment/2",
+  "host_modules_sha256": "df1916d156065d867f4ba476cd2d8156b2b7fc3d51901b2c2a36a38feb8fa4cc",
+  "benchmark_modules_sha256": "b21f0f74e68a732385ffc941b4afb7a9cae67129eb55e8e199ff8d6f61529c45",
+  "platform": [
+    "Darwin",
+    "27.2.0",
+    "arm64"
+  ],
+  "python": "3.13.2",
+  "yosys": "Yosys 0.70+219 (git sha1 5053d0e26, Release, Clang /usr/local/osxcross/target/bin/aarch64-apple-darwin25.5-clang++ 21.1.8)",
+  "z3": "Z3 version 4.15.5 - 64 bit",
+  "iverilog": "Icarus Verilog version 14.0 (devel) (s20260301-670-g2b8d42dc0-dirty)",
+  "vvp": "Icarus Verilog runtime version 14.0 (devel) (s20260301-670-g2b8d42dc0-dirty)",
+  "nextpnr": null,
+  "kernel": "59ff29c577acdbb32d032776ebaed30e541cc5c5159d35026e4807c6ab33acec",
+  "runner": true,
+  "timeout_s": 600,
   "lanes": [
     {
       "lanes": 128,
@@ -12,40 +30,58 @@
         "cost": 128,
         "sat_calls": 3,
         "maxsmt_calls": 0,
-        "cpu_ms": 113.763,
-        "wall_ms": 1973.598
+        "cpu_ms": 92.138,
+        "wall_ms": 816.218
       },
       "native": {
         "questions": 136,
         "max_free": 1,
         "fuel": 100000,
+        "request_sha256": "b515294b7fb7ab833276dbc6ff0a8ff772fe4160cf9cc4debea91f5761c2256e",
         "status": "closed",
         "leaves": 136,
-        "bytes": 2352292,
-        "cpu_ms": 1025.59,
-        "wall_ms": 17402.7
+        "bytes": 2423038,
+        "transcript_sha256": "1f5b776abe0393c4d67723d46aa0f9fc229850a70a9ed5aebc093850d9e3b48a",
+        "cpu_ms": 1090.95,
+        "wall_ms": 18468.42
       },
       "eda": {
         "monitor_replay": true,
         "integration_elaborated": true,
+        "dut_preservation": {
+          "state_bits": 0,
+          "dut_output_bits": 1,
+          "tap_bus_bits": 128
+        },
+        "observer_equivalence": {
+          "pin_bits": 128,
+          "samples": 1,
+          "word_bits": 128
+        },
+        "attachment": {
+          "dut_ports": 3,
+          "pin_bits": 128
+        },
         "yosys_sat_checks": 4
       },
       "price_question": {
         "questions": 1,
         "max_free": 0,
         "fuel": 4096,
+        "request_sha256": "5e5d41e8858debf8098c1d5a3a57ae615168381929566496bb3047eb200bf22b",
         "status": "closed",
         "leaves": 0,
-        "bytes": 132372,
-        "cpu_ms": 671.26,
-        "wall_ms": 10800.01
+        "bytes": 203118,
+        "transcript_sha256": "5e5d41e8858debf8098c1d5a3a57ae615168381929566496bb3047eb200bf22b",
+        "cpu_ms": 600.96,
+        "wall_ms": 9678.05
       },
       "maxsmt": {
         "cost": 128,
         "sat_calls": 3,
         "maxsmt_calls": 1,
-        "cpu_ms": 141.624,
-        "wall_ms": 2118.708
+        "cpu_ms": 159.635,
+        "wall_ms": 1582.067
       }
     },
     {
@@ -59,40 +95,58 @@
         "cost": 64,
         "sat_calls": 3,
         "maxsmt_calls": 0,
-        "cpu_ms": 105.891,
-        "wall_ms": 2934.68
+        "cpu_ms": 75.176,
+        "wall_ms": 450.434
       },
       "native": {
         "questions": 72,
         "max_free": 1,
         "fuel": 100000,
+        "request_sha256": "975623d1238dd10dbf30a4219cca97299b9b4bc9da6525b4f6e034a74dd8c2c8",
         "status": "closed",
         "leaves": 72,
-        "bytes": 526991,
-        "cpu_ms": 677.94,
-        "wall_ms": 13429.65
+        "bytes": 545860,
+        "transcript_sha256": "22db8ad19b813d82828d18ab548d707c3847a6b6505f01812a2f4a44af2eaf93",
+        "cpu_ms": 592.3,
+        "wall_ms": 10990.49
       },
       "eda": {
         "monitor_replay": true,
         "integration_elaborated": true,
+        "dut_preservation": {
+          "state_bits": 0,
+          "dut_output_bits": 1,
+          "tap_bus_bits": 64
+        },
+        "observer_equivalence": {
+          "pin_bits": 64,
+          "samples": 1,
+          "word_bits": 64
+        },
+        "attachment": {
+          "dut_ports": 3,
+          "pin_bits": 64
+        },
         "yosys_sat_checks": 4
       },
       "price_question": {
         "questions": 1,
         "max_free": 0,
         "fuel": 4096,
+        "request_sha256": "ac8132ba43a244dbcf682410c9c4cad9c2142cb80ad3e1843259466dd8aa2c76",
         "status": "closed",
         "leaves": 0,
-        "bytes": 33426,
-        "cpu_ms": 644.49,
-        "wall_ms": 9672.77
+        "bytes": 52295,
+        "transcript_sha256": "ac8132ba43a244dbcf682410c9c4cad9c2142cb80ad3e1843259466dd8aa2c76",
+        "cpu_ms": 455.3,
+        "wall_ms": 7056.34
       },
       "maxsmt": {
         "cost": 64,
         "sat_calls": 3,
         "maxsmt_calls": 1,
-        "cpu_ms": 135.0,
-        "wall_ms": 2462.959
+        "cpu_ms": 94.772,
+        "wall_ms": 812.818
       }
     },
     {
@@ -106,47 +160,65 @@
         "cost": 32,
         "sat_calls": 3,
         "maxsmt_calls": 0,
-        "cpu_ms": 75.912,
-        "wall_ms": 1290.246
+        "cpu_ms": 57.705,
+        "wall_ms": 346.337
       },
       "native": {
         "questions": 40,
         "max_free": 1,
         "fuel": 100000,
+        "request_sha256": "e3e56394c2ebaa7a4a5c6bdd0fbdc206dbb16acb5fb5b975e9c103a6d6dae805",
         "status": "closed",
         "leaves": 40,
-        "bytes": 126870,
-        "cpu_ms": 626.04,
-        "wall_ms": 10568.51
+        "bytes": 132127,
+        "transcript_sha256": "43a5de523675e9fcb7687d81646800dfde6dee9247dd332c1fed52d174f9b5e1",
+        "cpu_ms": 475.16,
+        "wall_ms": 7995.77
       },
       "eda": {
         "monitor_replay": true,
         "integration_elaborated": true,
+        "dut_preservation": {
+          "state_bits": 0,
+          "dut_output_bits": 1,
+          "tap_bus_bits": 32
+        },
+        "observer_equivalence": {
+          "pin_bits": 32,
+          "samples": 1,
+          "word_bits": 32
+        },
+        "attachment": {
+          "dut_ports": 3,
+          "pin_bits": 32
+        },
         "yosys_sat_checks": 4
       },
       "price_question": {
         "questions": 1,
         "max_free": 0,
         "fuel": 4096,
+        "request_sha256": "724cecb48952846f6ab295559e36f8e11d1550fbc9d5d843be75f0e1475df5b7",
         "status": "closed",
         "leaves": 0,
-        "bytes": 8529,
-        "cpu_ms": 659.87,
-        "wall_ms": 17288.26
+        "bytes": 13786,
+        "transcript_sha256": "724cecb48952846f6ab295559e36f8e11d1550fbc9d5d843be75f0e1475df5b7",
+        "cpu_ms": 430.99,
+        "wall_ms": 6108.79
       },
       "no_seeding": {
         "cost": 32,
         "sat_calls": 458,
         "maxsmt_calls": 0,
-        "cpu_ms": 1638.571,
-        "wall_ms": 98609.452
+        "cpu_ms": 1071.638,
+        "wall_ms": 19973.829
       },
       "maxsmt": {
         "cost": 32,
         "sat_calls": 3,
         "maxsmt_calls": 1,
-        "cpu_ms": 140.897,
-        "wall_ms": 6486.17
+        "cpu_ms": 104.182,
+        "wall_ms": 637.777
       }
     },
     {
@@ -160,47 +232,65 @@
         "cost": 16,
         "sat_calls": 3,
         "maxsmt_calls": 0,
-        "cpu_ms": 85.187,
-        "wall_ms": 2866.866
+        "cpu_ms": 57.8,
+        "wall_ms": 432.763
       },
       "native": {
         "questions": 24,
         "max_free": 1,
         "fuel": 100000,
+        "request_sha256": "acdb600c5868217e605045da99d9123294ddca5cd6a2ebc220539c547bb396ea",
         "status": "closed",
         "leaves": 24,
-        "bytes": 31048,
-        "cpu_ms": 356.59,
-        "wall_ms": 7109.37
+        "bytes": 32619,
+        "transcript_sha256": "c419da8155165f6fa904b82c1549e0e4c289999abbd0b5fb9f2744cf25e71e41",
+        "cpu_ms": 444.09,
+        "wall_ms": 5383.31
       },
       "eda": {
         "monitor_replay": true,
         "integration_elaborated": true,
+        "dut_preservation": {
+          "state_bits": 0,
+          "dut_output_bits": 1,
+          "tap_bus_bits": 16
+        },
+        "observer_equivalence": {
+          "pin_bits": 16,
+          "samples": 1,
+          "word_bits": 16
+        },
+        "attachment": {
+          "dut_ports": 3,
+          "pin_bits": 16
+        },
         "yosys_sat_checks": 4
       },
       "price_question": {
         "questions": 1,
         "max_free": 0,
         "fuel": 4096,
+        "request_sha256": "18c012c93ac942bf677b009f3896c419a18e9fa9b282f8dc6ddeea67f869143a",
         "status": "closed",
         "leaves": 0,
-        "bytes": 2225,
-        "cpu_ms": 327.94,
-        "wall_ms": 6863.58
+        "bytes": 3796,
+        "transcript_sha256": "18c012c93ac942bf677b009f3896c419a18e9fa9b282f8dc6ddeea67f869143a",
+        "cpu_ms": 431.4,
+        "wall_ms": 5948.28
       },
       "no_seeding": {
         "cost": 16,
         "sat_calls": 201,
         "maxsmt_calls": 0,
-        "cpu_ms": 238.421,
-        "wall_ms": 9710.248
+        "cpu_ms": 315.361,
+        "wall_ms": 6693.398
       },
       "maxsmt": {
         "cost": 16,
         "sat_calls": 3,
         "maxsmt_calls": 1,
-        "cpu_ms": 65.514,
-        "wall_ms": 528.791
+        "cpu_ms": 86.186,
+        "wall_ms": 669.44
       }
     },
     {
@@ -214,56 +304,75 @@
         "cost": 12,
         "sat_calls": 3,
         "maxsmt_calls": 0,
-        "cpu_ms": 45.332,
-        "wall_ms": 517.108
+        "cpu_ms": 56.061,
+        "wall_ms": 561.266
       },
       "native": {
         "questions": 20,
         "max_free": 1,
         "fuel": 100000,
+        "request_sha256": "2ce1facdfd4b145ef2ff320c676726907f94e403384126d66d2f213263005dde",
         "status": "closed",
         "leaves": 20,
-        "bytes": 17221,
-        "cpu_ms": 329.51,
-        "wall_ms": 6634.25
+        "bytes": 18200,
+        "transcript_sha256": "dd52a8fe728715f6b123c5ebaa2710c4d55eb6467cdf09f87f000054dd544611",
+        "cpu_ms": 464.86,
+        "wall_ms": 6024.19
       },
       "eda": {
         "monitor_replay": true,
         "integration_elaborated": true,
+        "dut_preservation": {
+          "state_bits": 0,
+          "dut_output_bits": 1,
+          "tap_bus_bits": 12
+        },
+        "observer_equivalence": {
+          "pin_bits": 12,
+          "samples": 1,
+          "word_bits": 12
+        },
+        "attachment": {
+          "dut_ports": 3,
+          "pin_bits": 12
+        },
         "yosys_sat_checks": 4
       },
       "price_question": {
         "questions": 1,
         "max_free": 0,
         "fuel": 4096,
+        "request_sha256": "9a2e3a4b00e5f4951fccf1fa3f0e8fcfc8dea140463b0c2b5fd5ca571344583d",
         "status": "closed",
         "leaves": 0,
-        "bytes": 1289,
-        "cpu_ms": 361.45,
-        "wall_ms": 7292.35
+        "bytes": 2268,
+        "transcript_sha256": "9a2e3a4b00e5f4951fccf1fa3f0e8fcfc8dea140463b0c2b5fd5ca571344583d",
+        "cpu_ms": 431.15,
+        "wall_ms": 7250.24
       },
       "no_seeding": {
         "cost": 12,
         "sat_calls": 145,
         "maxsmt_calls": 0,
-        "cpu_ms": 162.079,
-        "wall_ms": 5085.933
+        "cpu_ms": 224.375,
+        "wall_ms": 5224.597
       },
       "maxsmt": {
         "cost": 12,
         "sat_calls": 3,
         "maxsmt_calls": 1,
-        "cpu_ms": 64.801,
-        "wall_ms": 545.496
+        "cpu_ms": 89.674,
+        "wall_ms": 492.461
       },
       "boolean_price_question": {
         "questions": 1,
         "max_free": 24,
         "fuel": 4096,
+        "request_sha256": "1d64433f0809035d2c7488f1904abfb925b7c3aa3472c657e63fef7e742d9ad3",
         "status": "not_closed",
         "exit": 1,
-        "cpu_ms": 384.42,
-        "wall_ms": 7801.45
+        "cpu_ms": 475.67,
+        "wall_ms": 6639.74
       }
     },
     {
@@ -277,57 +386,77 @@
         "cost": 8,
         "sat_calls": 3,
         "maxsmt_calls": 0,
-        "cpu_ms": 38.205,
-        "wall_ms": 222.677
+        "cpu_ms": 62.097,
+        "wall_ms": 517.991
       },
       "native": {
         "questions": 12,
         "max_free": 8,
         "fuel": 100000,
+        "request_sha256": "32078fdf036ea177b269153bf8f6116f8881a3cce9adb0612a1924321dcbb359",
         "status": "closed",
         "leaves": 19,
-        "bytes": 7487,
-        "cpu_ms": 361.74,
-        "wall_ms": 5440.02
+        "bytes": 8002,
+        "transcript_sha256": "791a37e4fcff371df2f0d1c04cf2e91ad4dfef989ba0b08e34f2c68aba38e88b",
+        "cpu_ms": 479.12,
+        "wall_ms": 7614.89
       },
       "eda": {
         "monitor_replay": true,
         "integration_elaborated": true,
+        "dut_preservation": {
+          "state_bits": 0,
+          "dut_output_bits": 1,
+          "tap_bus_bits": 8
+        },
+        "observer_equivalence": {
+          "pin_bits": 8,
+          "samples": 1,
+          "word_bits": 8
+        },
+        "attachment": {
+          "dut_ports": 3,
+          "pin_bits": 8
+        },
         "yosys_sat_checks": 4
       },
       "price_question": {
         "questions": 1,
         "max_free": 0,
         "fuel": 4096,
+        "request_sha256": "641e6ee6cbb6cc2b19dd9c0fef31afabdc28f0c5e559937a94c058ff68fddc43",
         "status": "closed",
         "leaves": 0,
-        "bytes": 607,
-        "cpu_ms": 395.74,
-        "wall_ms": 5817.51
+        "bytes": 1122,
+        "transcript_sha256": "641e6ee6cbb6cc2b19dd9c0fef31afabdc28f0c5e559937a94c058ff68fddc43",
+        "cpu_ms": 440.69,
+        "wall_ms": 5751.89
       },
       "no_seeding": {
         "cost": 8,
         "sat_calls": 88,
         "maxsmt_calls": 0,
-        "cpu_ms": 117.247,
-        "wall_ms": 2299.35
+        "cpu_ms": 133.91,
+        "wall_ms": 2685.429
       },
       "maxsmt": {
         "cost": 8,
         "sat_calls": 3,
         "maxsmt_calls": 1,
-        "cpu_ms": 91.002,
-        "wall_ms": 2031.083
+        "cpu_ms": 93.417,
+        "wall_ms": 669.805
       },
       "boolean_price_question": {
         "questions": 1,
         "max_free": 16,
         "fuel": 4096,
+        "request_sha256": "3a29854075070d08878327d350e6dc56cb9f55474cd199848da3ed43e48a7a1a",
         "status": "closed",
         "leaves": 1681,
         "bytes": 14761,
-        "cpu_ms": 513.4,
-        "wall_ms": 9843.6
+        "transcript_sha256": "7f3a5fb015aab916fb6ac32d923b4e10a4d6c441ee7f173961043022ba5ed3b1",
+        "cpu_ms": 466.75,
+        "wall_ms": 6935.7
       }
     },
     {
@@ -341,64 +470,84 @@
         "cost": 4,
         "sat_calls": 38,
         "maxsmt_calls": 0,
-        "cpu_ms": 93.358,
-        "wall_ms": 1581.567
+        "cpu_ms": 69.905,
+        "wall_ms": 924.793
       },
       "native": {
         "questions": 8,
         "max_free": 4,
         "fuel": 100000,
+        "request_sha256": "67beca1394301b840da2b872c980d8fefdd20da7ebfa3ed16acdb010be94252e",
         "status": "closed",
         "leaves": 11,
-        "bytes": 1888,
-        "cpu_ms": 506.04,
-        "wall_ms": 7928.1
+        "bytes": 2077,
+        "transcript_sha256": "89c2685966af467f8cb062991d95088f53d41a548f544585936ea41481dbc578",
+        "cpu_ms": 429.64,
+        "wall_ms": 6957.24
       },
       "eda": {
         "monitor_replay": true,
         "integration_elaborated": true,
+        "dut_preservation": {
+          "state_bits": 0,
+          "dut_output_bits": 1,
+          "tap_bus_bits": 4
+        },
+        "observer_equivalence": {
+          "pin_bits": 4,
+          "samples": 1,
+          "word_bits": 4
+        },
+        "attachment": {
+          "dut_ports": 3,
+          "pin_bits": 4
+        },
         "yosys_sat_checks": 4
       },
       "price_question": {
         "questions": 1,
         "max_free": 0,
         "fuel": 4096,
+        "request_sha256": "1e21662b9d3cf9229bb82001b75e5ab7bb45f5dec7261d312dc0250881d1ee59",
         "status": "closed",
         "leaves": 0,
-        "bytes": 182,
-        "cpu_ms": 474.52,
-        "wall_ms": 6893.55
+        "bytes": 371,
+        "transcript_sha256": "1e21662b9d3cf9229bb82001b75e5ab7bb45f5dec7261d312dc0250881d1ee59",
+        "cpu_ms": 468.95,
+        "wall_ms": 7466.91
       },
       "no_seeding": {
         "cost": 4,
         "sat_calls": 38,
         "maxsmt_calls": 0,
-        "cpu_ms": 103.446,
-        "wall_ms": 2429.877
+        "cpu_ms": 85.591,
+        "wall_ms": 1150.173
       },
       "maxsmt": {
         "cost": 4,
         "sat_calls": 38,
         "maxsmt_calls": 4,
-        "cpu_ms": 146.819,
-        "wall_ms": 2848.231
+        "cpu_ms": 120.327,
+        "wall_ms": 1055.516
       },
       "boolean_price_question": {
         "questions": 1,
         "max_free": 8,
         "fuel": 4096,
+        "request_sha256": "04e6e58896fda9d3b6c400618ba8448d4c90894e2d50718ab544687c6b885186",
         "status": "closed",
         "leaves": 49,
         "bytes": 1014,
-        "cpu_ms": 584.65,
-        "wall_ms": 9975.67
+        "transcript_sha256": "11ad3b33949ecf5094ce051e8887fe5ff2b5e759890b6b9c6c0e201d8fb60557",
+        "cpu_ms": 428.85,
+        "wall_ms": 5988.54
       },
       "enumeration": {
         "cost": 4,
         "sat_calls": 114,
         "maxsmt_calls": 0,
-        "cpu_ms": 140.546,
-        "wall_ms": 6390.751
+        "cpu_ms": 90.732,
+        "wall_ms": 1925.282
       }
     }
   ],
@@ -410,20 +559,29 @@
       "questions": 1,
       "max_free": 25,
       "fuel": 100000,
+      "request_sha256": "c70f42d359aa1aee99a72160ca3716428b308c90bdcca5fa901d5309c545b922",
       "status": "not_closed",
       "exit": 1,
-      "cpu_ms": 819.35,
-      "wall_ms": 19489.23
+      "cpu_ms": 570.98,
+      "wall_ms": 10317.26
     },
     "local_equalities_and_residual": {
       "questions": 54,
       "max_free": 25,
       "fuel": 100000,
+      "request_sha256": "8d475b95047ab8e0a71ae106fda2ba425910934b9b5310bd20285769e2b8be0d",
       "status": "closed",
       "leaves": 157,
       "bytes": 3497,
-      "cpu_ms": 627.37,
-      "wall_ms": 10552.4
+      "transcript_sha256": "1ec9ff1525c64b57cdd091f13997d0ed1be0b8a703c22a10750c011479fd7ed8",
+      "cpu_ms": 485.74,
+      "wall_ms": 6608.54
     }
+  },
+  "process_usage": {
+    "wall_s": 253.549,
+    "cpu_s": 18.745,
+    "host_peak_rss_bytes": 57884672,
+    "children_maxrss_bytes": 1352318976
   }
 }

@@ -68,6 +68,7 @@ input[type=range]{width:clamp(104px,11vw,164px);accent-color:var(--gold);padding
 .controls button{font-size:14px;min-height:36px;padding:0 11px}
 .scroller{overflow-x:auto;scrollbar-width:thin;scrollbar-color:#4d4d54 var(--field);flex:1;display:flex;align-items:center}
 .scroller svg{display:block;width:100%;touch-action:pan-x pan-y}
+.scroller svg.small text{font-size:11px}
 .hit{cursor:crosshair;fill:transparent}
 .hit:hover{fill:rgba(255,255,255,.04)}
 svg text{font-size:13px;user-select:none}
@@ -117,18 +118,25 @@ footer span{color:#777780}
   dd{font-size:19px}
   dt{font-size:11px}
   #scene{padding:19px 0 4px}
-  nav{gap:20px}
-  nav button{font-size:14px;min-height:44px;padding-bottom:8px}
+  nav{gap:5px;justify-content:space-between}
+  nav button{font-size:clamp(12px,3.4vw,14px);min-height:44px;padding-bottom:8px}
   .tools p,p{font-size:14px}
   .controls{gap:6px}
   .controls button{min-height:40px}
-  .head,.foot{padding:10px 12px;gap:10px}
+  .head,.foot{padding:10px 12px;gap:8px}
+  .head{font-size:12px}
   .foot{font-size:12px}
   aside{padding:14px;display:block}
   aside .lanes{margin:16px 0}
   .slot{height:7px}
   .readout{font-size:14px}
   footer{gap:6px}
+}
+@media(max-width:350px){
+  nav{flex-wrap:wrap;justify-content:flex-start;gap:0 16px}
+  .top{gap:9px}
+  .github{font-size:12px}
+  dt{font-size:10px}
 }
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
 .history{overflow-x:auto;min-height:282px}
@@ -141,6 +149,14 @@ th{font-weight:400;color:var(--dim)}
 .stepper .pick .mono{font-size:13px}
 @media(max-width:1050px){
   .stepper .files{grid-template-columns:repeat(auto-fit,minmax(min(100%,236px),1fr))}
+  .stepper{grid-row:1;border-top:0;border-bottom:1px solid var(--line)}
   .history{min-height:100px}
 }
-@media(max-width:620px){th,td{padding:11px 14px;font-size:13px}}
+@media(max-width:620px){
+  .stepper .files{gap:8px;grid-template-columns:repeat(2,minmax(0,1fr));margin-top:10px}
+  .stepper .pick{padding:9px 10px;font-size:13px;line-height:1.45}
+  .stepper .pick .mono{font-size:12px}
+  th,td{padding:10px clamp(4px,1.5vw,9px);font-size:clamp(11px,3.15vw,13px)}
+  td:nth-child(3),td[colspan]{white-space:normal;overflow-wrap:anywhere}
+  td:nth-child(3){max-width:33vw}
+}

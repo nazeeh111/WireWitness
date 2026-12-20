@@ -1,0 +1,25 @@
+{
+  "antt": "46c1b25828eb2d09643bab32c779b337760c70de4d09ae9553b72efa208dcb94",
+  "antt-core": "c7c8e628373cb0877aa63f50e71c5e3bfe615955a4f35087f8e6be4310a46a70",
+  "axioms": [],
+  "content": {
+    "lines": 88,
+    "sha256": "e4a1e57dcf955e3ed3a418e88f578d19b2d5866ec37d6a107ed51e452cc6e2ca"
+  },
+  "declarations": 80,
+  "extensions": [
+    "nat"
+  ],
+  "kernels": [
+    "new",
+    "proved"
+  ],
+  "source": "6defbcbe2f9452f848c545fa9d5775ff241148e16f27d54b831c17d4173a5174",
+  "statements": {
+    "question0": "9a45a2b087d9043ddbef635ebeb7dd23c3e057414481013309a233da42a93293",
+    "question1": "8eddad6e7900467b32294957d102b7c73f3b1b783ee4a982a8cc4281fb080600",
+    "question4": "7fb8da464f93c9691f0dc8f3d7c72a8e43f0368f545b592f469f5aadb51444d7",
+    "question5": "62a903d58e8b9eccac0ed862c778c85b282d6039d9b6d5d5d6fc3f20ee6cc872"
+  },
+  "transcript": "e97475b837cd160067177cad98178dff9c7a1442ba214e860c0eb480e327530c"
+}

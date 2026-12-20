@@ -1,0 +1,375 @@
+{
+  "format": "wirewitness.pico/1",
+  "wirewitness": "0.1.0",
+  "experiment_format": "wirewitness.experiment/2",
+  "host_modules_sha256": "df1916d156065d867f4ba476cd2d8156b2b7fc3d51901b2c2a36a38feb8fa4cc",
+  "benchmark_modules_sha256": "b21f0f74e68a732385ffc941b4afb7a9cae67129eb55e8e199ff8d6f61529c45",
+  "platform": [
+    "Darwin",
+    "27.2.0",
+    "arm64"
+  ],
+  "python": "3.13.2",
+  "yosys": "Yosys 0.70+219 (git sha1 5053d0e26, Release, Clang /usr/local/osxcross/target/bin/aarch64-apple-darwin25.5-clang++ 21.1.8)",
+  "z3": "Z3 version 4.15.5 - 64 bit",
+  "iverilog": "Icarus Verilog version 14.0 (devel) (s20260301-670-g2b8d42dc0-dirty)",
+  "vvp": "Icarus Verilog runtime version 14.0 (devel) (s20260301-670-g2b8d42dc0-dirty)",
+  "nextpnr": "\"nextpnr-ice40\" -- Next Generation Place and Route (Version nextpnr-0.11.1-79-g22c5adf4)",
+  "kernel": "59ff29c577acdbb32d032776ebaed30e541cc5c5159d35026e4807c6ab33acec",
+  "runner": true,
+  "source": {
+    "name": "Backpressured store to the high address region",
+    "repo": "YosysHQ/picorv32",
+    "rev": "ef203c2b0a3fb793280f5114941416c425c5b461",
+    "file": "picorv32.v",
+    "sha256": "0836050971b3c6cdd28ac3b1e5719a67fb645161912bef1e472e63995ceb0622"
+  },
+  "timeout_s": 1800,
+  "testbench_sha256": "2a60c15eb8a2a4194ee2c9d13598efc8834297bbb5466c05e52a6edc255e0302",
+  "bus_sha256": "5e1d91d2844f685b8ad2fce0955898f5634cb33e2840c81b7f3232da2df41d57",
+  "binding": {
+    "project": "01511f2178b4014b1b5ff48a8f914ff7fb7ca5478993877c23c1153c7e43c49e",
+    "sources": {
+      "picorv32.v": "0836050971b3c6cdd28ac3b1e5719a67fb645161912bef1e472e63995ceb0622"
+    },
+    "netlist": "97670757ad89f3788676171f3b1299f0b4da648ee5712317a0e9bf2845dabcdc"
+  },
+  "cost": 4,
+  "pins": [
+    {
+      "index": 0,
+      "net": "mem_addr[31]",
+      "oldest": 0
+    },
+    {
+      "index": 1,
+      "net": "mem_ready",
+      "oldest": 0
+    },
+    {
+      "index": 2,
+      "net": "mem_valid",
+      "oldest": 0
+    },
+    {
+      "index": 3,
+      "net": "mem_wstrb[0]",
+      "oldest": 0
+    },
+    {
+      "index": 4,
+      "net": "mem_wstrb[1]",
+      "oldest": 0
+    },
+    {
+      "index": 5,
+      "net": "mem_wstrb[2]",
+      "oldest": 0
+    },
+    {
+      "index": 6,
+      "net": "mem_wstrb[3]",
+      "oldest": 0
+    }
+  ],
+  "monitor_sha256": "04cf8d527c124d0d010b94f0db0972295324f32d740b0a99c22a5f60fbf56e44",
+  "attachment_sha256": "8d8b19f3da320669a385f145b49ba4961670210fff8eba07912d19941ba35aa2",
+  "transcript_sha256": "340194fde18499918a9ce3f5f582cd9d6f58096ecd711d0aa4b66590a0b9bcc5",
+  "attachment_checks": {
+    "dut_ports": 27,
+    "pin_bits": 7
+  },
+  "capture_sha256": "ea91bc15fcdc4e83503d030a9259b2aa4bd68150bfcb96815982492270104d63",
+  "transfers": {
+    "low_store": [
+      {
+        "cycle": 15,
+        "ready": 0,
+        "alarm": 0
+      },
+      {
+        "cycle": 16,
+        "ready": 0,
+        "alarm": 0
+      },
+      {
+        "cycle": 17,
+        "ready": 0,
+        "alarm": 0
+      },
+      {
+        "cycle": 18,
+        "ready": 1,
+        "alarm": 0
+      }
+    ],
+    "high_store": [
+      {
+        "cycle": 23,
+        "ready": 0,
+        "alarm": 1
+      },
+      {
+        "cycle": 24,
+        "ready": 0,
+        "alarm": 1
+      },
+      {
+        "cycle": 25,
+        "ready": 0,
+        "alarm": 1
+      },
+      {
+        "cycle": 26,
+        "ready": 1,
+        "alarm": 0
+      }
+    ],
+    "high_load": [
+      {
+        "cycle": 31,
+        "ready": 0,
+        "alarm": 0
+      },
+      {
+        "cycle": 32,
+        "ready": 0,
+        "alarm": 0
+      },
+      {
+        "cycle": 33,
+        "ready": 0,
+        "alarm": 0
+      },
+      {
+        "cycle": 34,
+        "ready": 1,
+        "alarm": 0
+      }
+    ],
+    "immediate_store": [
+      {
+        "cycle": 39,
+        "ready": 1,
+        "alarm": 0
+      }
+    ]
+  },
+  "diagnoses": [
+    {
+      "case": "original",
+      "cycle": 23,
+      "time": 235000,
+      "channels": [
+        "mem_valid",
+        "mem_ready",
+        "mem_instr"
+      ],
+      "result": "ambiguous",
+      "reason": [],
+      "questions": 2,
+      "transcript_sha256": "5b6153ec1a217a95e9af85bde0393001b1dd5ada9385db2f03aced26a455be7b",
+      "replayed": true
+    },
+    {
+      "case": "target",
+      "cycle": 23,
+      "time": 235000,
+      "channels": [
+        "mem_addr[31]",
+        "mem_ready",
+        "mem_valid",
+        "mem_wstrb[0]",
+        "mem_wstrb[1]",
+        "mem_wstrb[2]",
+        "mem_wstrb[3]"
+      ],
+      "result": "failure",
+      "reason": [
+        {
+          "signal": "mem_addr[31]",
+          "cycle": 0,
+          "value": 1
+        },
+        {
+          "signal": "mem_ready",
+          "cycle": 0,
+          "value": 0
+        },
+        {
+          "signal": "mem_valid",
+          "cycle": 0,
+          "value": 1
+        },
+        {
+          "signal": "mem_wstrb[0]",
+          "cycle": 0,
+          "value": 1
+        }
+      ],
+      "questions": 6,
+      "transcript_sha256": "9fbd9e0d43d5f344b4f45f598913da6a498432300cb538400785cf0ac2833844",
+      "replayed": true
+    },
+    {
+      "case": "other_region",
+      "cycle": 15,
+      "time": 155000,
+      "channels": [
+        "mem_addr[31]",
+        "mem_ready",
+        "mem_valid",
+        "mem_wstrb[0]",
+        "mem_wstrb[1]",
+        "mem_wstrb[2]",
+        "mem_wstrb[3]"
+      ],
+      "result": "clear",
+      "reason": [
+        {
+          "signal": "mem_addr[31]",
+          "cycle": 0,
+          "value": 0
+        }
+      ],
+      "questions": 3,
+      "transcript_sha256": "92093ab666bb1b610e6d07da9200847b384c2632bd50d4a6daca0eee1f94ae32",
+      "replayed": true
+    },
+    {
+      "case": "read",
+      "cycle": 31,
+      "time": 315000,
+      "channels": [
+        "mem_addr[31]",
+        "mem_ready",
+        "mem_valid",
+        "mem_wstrb[0]",
+        "mem_wstrb[1]",
+        "mem_wstrb[2]",
+        "mem_wstrb[3]"
+      ],
+      "result": "clear",
+      "reason": [
+        {
+          "signal": "mem_wstrb[0]",
+          "cycle": 0,
+          "value": 0
+        },
+        {
+          "signal": "mem_wstrb[1]",
+          "cycle": 0,
+          "value": 0
+        },
+        {
+          "signal": "mem_wstrb[2]",
+          "cycle": 0,
+          "value": 0
+        },
+        {
+          "signal": "mem_wstrb[3]",
+          "cycle": 0,
+          "value": 0
+        }
+      ],
+      "questions": 6,
+      "transcript_sha256": "fe9380d6a5f6365dfc9ec428eea3970770a8f76f26864bd91453c348afcbf136",
+      "replayed": true
+    },
+    {
+      "case": "ready",
+      "cycle": 39,
+      "time": 395000,
+      "channels": [
+        "mem_addr[31]",
+        "mem_ready",
+        "mem_valid",
+        "mem_wstrb[0]",
+        "mem_wstrb[1]",
+        "mem_wstrb[2]",
+        "mem_wstrb[3]"
+      ],
+      "result": "clear",
+      "reason": [
+        {
+          "signal": "mem_ready",
+          "cycle": 0,
+          "value": 1
+        }
+      ],
+      "questions": 3,
+      "transcript_sha256": "d8134a986115b4867b4258dbfa5db095fb874208bfe207b6fe1fdc207c1436c1",
+      "replayed": true
+    }
+  ],
+  "baseline": {
+    "lut4": 1616,
+    "ff": 597,
+    "carry": 339,
+    "ram": 4,
+    "cells": {
+      "$scopeinfo": 1,
+      "SB_CARRY": 339,
+      "SB_DFF": 115,
+      "SB_DFFE": 216,
+      "SB_DFFESR": 196,
+      "SB_DFFESS": 3,
+      "SB_DFFSR": 67,
+      "SB_LUT4": 1616,
+      "SB_RAM40_4K": 4
+    },
+    "route": {
+      "part": "iCE40-HX8K-CT256",
+      "target_mhz": 48,
+      "seed": 1,
+      "pin_constraints": false,
+      "logic_cells": 1759,
+      "clock_mhz": {
+        "clk$SB_IO_IN_$glb_clk": 72.453
+      },
+      "unconstrained_io": true
+    },
+    "elapsed_s": 585.827
+  },
+  "instrumented": {
+    "lut4": 1614,
+    "ff": 598,
+    "carry": 339,
+    "ram": 4,
+    "cells": {
+      "$scopeinfo": 3,
+      "SB_CARRY": 339,
+      "SB_DFF": 115,
+      "SB_DFFE": 216,
+      "SB_DFFESR": 197,
+      "SB_DFFESS": 3,
+      "SB_DFFSR": 67,
+      "SB_LUT4": 1614,
+      "SB_RAM40_4K": 4
+    },
+    "route": {
+      "part": "iCE40-HX8K-CT256",
+      "target_mhz": 48,
+      "seed": 1,
+      "pin_constraints": false,
+      "logic_cells": 1758,
+      "clock_mhz": {
+        "clk$SB_IO_IN_$glb_clk": 66.186
+      },
+      "unconstrained_io": true
+    },
+    "elapsed_s": 630.692
+  },
+  "delta": {
+    "lut4": -2,
+    "ff": 1,
+    "carry": 0,
+    "ram": 0
+  },
+  "process_usage": {
+    "wall_s": 1510.706,
+    "cpu_s": 62.669,
+    "host_peak_rss_bytes": 140869632,
+    "children_maxrss_bytes": 875397120
+  }
+}

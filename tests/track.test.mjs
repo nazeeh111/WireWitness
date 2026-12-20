@@ -70,6 +70,28 @@ test("stretch the clock sequence, inspect a sample, then check the price witness
   assert.match(el("#point").textContent,/i_rd/);
 });
 
+test("the selected clock, labels and nine FIFO samples fit together on small screens",{skip},async()=>{
+  const {el}=await view();
+  const plot=el("#wave");
+  for(const pixels of [292,356,480,694,940]) {
+    Object.defineProperty(plot,"clientWidth",{configurable:true,value:pixels});
+    for(const key of ["Home","End"]){
+      plot.onkeydown({key,preventDefault(){}});
+      const svg=plot.querySelector("svg");
+      const viewBox=(svg.getAttribute("viewBox")||svg.getAttribute("viewbox")).split(" ").map(Number);
+      assert.equal(viewBox[2],pixels);
+      assert.match(svg.textContent,/A · o_fill/);
+      const cells=svg.querySelectorAll("[data-pick]");
+      assert.equal(cells.length,9);
+      for(const cell of cells){
+        const start=Number(cell.getAttribute("x")),size=Number(cell.getAttribute("width"));
+        assert.ok(start>=82 && start+size<=pixels && size>=22);
+      }
+      assert.equal(el("#cursor").textContent,key==="Home"?"Repeated clock":"Final sample");
+    }
+  }
+});
+
 test("every pair has an opposed exit and a distinct memory lower bound",{skip},async()=>{
   const {el,click}=await view();
   click("#view-memory");

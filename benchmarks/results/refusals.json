@@ -1,0 +1,63 @@
+{
+  "format": "wirewitness.refusals/1",
+  "kernel": "59ff29c577acdbb32d032776ebaed30e541cc5c5159d35026e4807c6ab33acec",
+  "runner": true,
+  "rows": [
+    {
+      "source": "fifo",
+      "kind": "bound",
+      "change": "original",
+      "request_sha256": "fa9824fdc3d9b3ecc3b6c74d3675a425f874e11045c2f0347d41ff5acc63b69b",
+      "exit": 0,
+      "stdout_sha256": "ab61832c467547b45863fec9beb9eb20133daf0ad086d3b97b07e687180646f0"
+    },
+    {
+      "source": "fifo",
+      "kind": "bound",
+      "change": "identical runs",
+      "request_sha256": "b1126eb1640712ea9dbbe1d3df81137d2245bbc391707d59dc9878c7048ac337",
+      "exit": 1,
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "source": "fifo",
+      "kind": "bound",
+      "change": "event supplied for free",
+      "request_sha256": "308b06d8f08fb86154a20ac347cd2dbb0bb0854e73d570f5f71f525efc76fa43",
+      "exit": 1,
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "source": "fifo",
+      "kind": "bound",
+      "change": "inflated price",
+      "request_sha256": "c92f0177acfc90d17c52aee85364bfa588251edf2fa0e99aff79e0be01e482ef",
+      "exit": 1,
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "source": "hidden",
+      "kind": "hidden",
+      "change": "original",
+      "request_sha256": "6527a9b6d470222d2d62b33d2ab13d26595c0852d378df61c5bd1dc1c3e9a7ff",
+      "exit": 0,
+      "stdout_sha256": "ab61832c467547b45863fec9beb9eb20133daf0ad086d3b97b07e687180646f0"
+    },
+    {
+      "source": "hidden",
+      "kind": "hidden",
+      "change": "identical runs",
+      "request_sha256": "cbb59e00a45ab8eb74de0abff0241f413e53358191353678cc736f48e9d4bb99",
+      "exit": 1,
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "source": "hidden",
+      "kind": "hidden",
+      "change": "event supplied for free",
+      "request_sha256": "056b91bd784087b73ed3a24b38f878504d7137a45617cf80791bc4a8dec09802",
+      "exit": 1,
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  ]
+}

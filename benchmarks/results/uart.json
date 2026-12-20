@@ -1,0 +1,786 @@
+{
+  "format": "wirewitness.uart/1",
+  "wirewitness": "0.1.0",
+  "experiment_format": "wirewitness.experiment/2",
+  "host_modules_sha256": "df1916d156065d867f4ba476cd2d8156b2b7fc3d51901b2c2a36a38feb8fa4cc",
+  "benchmark_modules_sha256": "b21f0f74e68a732385ffc941b4afb7a9cae67129eb55e8e199ff8d6f61529c45",
+  "platform": [
+    "Darwin",
+    "27.2.0",
+    "arm64"
+  ],
+  "python": "3.13.2",
+  "yosys": "Yosys 0.70+219 (git sha1 5053d0e26, Release, Clang /usr/local/osxcross/target/bin/aarch64-apple-darwin25.5-clang++ 21.1.8)",
+  "z3": "Z3 version 4.15.5 - 64 bit",
+  "iverilog": "Icarus Verilog version 14.0 (devel) (s20260301-670-g2b8d42dc0-dirty)",
+  "vvp": "Icarus Verilog runtime version 14.0 (devel) (s20260301-670-g2b8d42dc0-dirty)",
+  "nextpnr": null,
+  "kernel": "59ff29c577acdbb32d032776ebaed30e541cc5c5159d35026e4807c6ab33acec",
+  "runner": true,
+  "timeout_s": 1800,
+  "driver_sha256": "6ba19f4e22467ece64071f6eb2e8f3f2f2fcdaa736443cd09d59aac4d64b3550",
+  "source": {
+    "name": "Receive overrun condition one cycle before the status bit",
+    "repo": "alexforencich/verilog-uart",
+    "rev": "1b867e53af738e4a8bc7c839ca2f1c07f40382dc",
+    "file": "rtl/uart_rx.v",
+    "sha256": "e686104e5ff2d25fa1504e8d08259cef508f2ec9c9e8cfa63364f3fcb39b9f5c"
+  },
+  "inputs_sha256": {
+    "uart_rx.v": "e686104e5ff2d25fa1504e8d08259cef508f2ec9c9e8cfa63364f3fcb39b9f5c",
+    "now.sv": "33e45c0540ac867721f8a3626e16704be01c46fd7e695e93fb0ed4143e618ee3",
+    "late.sv": "112457e427ae44f44c716dc17eb79befb84a6f74b51fe76e85c179152975c470",
+    "compare.sv": "5cfde42f6081710f6eea6f4a0ecc4ed5d0f9a255493f3221ff969f78270b9b94",
+    "serial_tb.sv": "1d4bd5dca7a7fffe2dfe424aa62e7bd8968e04574a1424684072c805eea5a3ca",
+    "check.ys": "41efdc92ba11e134bde112720fe3ffe1ad85de472239127df3fb5f9e27d915a8"
+  },
+  "plans": {
+    "uart_now": {
+      "binding": {
+        "project": "869f08b423708d0b7f4afbfe5b20fdf33dc1f802a8b53a4c89379b59d1238f93",
+        "sources": {
+          "uart_rx.v": "e686104e5ff2d25fa1504e8d08259cef508f2ec9c9e8cfa63364f3fcb39b9f5c"
+        },
+        "netlist": "74161ad95b8744efa867abc581384f98ec3871362b12c8b8b6ffffc082bc3e6d"
+      },
+      "monitor_sha256": "33e45c0540ac867721f8a3626e16704be01c46fd7e695e93fb0ed4143e618ee3",
+      "transcript_sha256": "545fcc36db7c06c3262e4d5b76f230985412bbbd35ad2ab081b1d0037fde0db8",
+      "selected": [
+        0,
+        3,
+        4
+      ],
+      "cost": 20,
+      "cut_depth": 6
+    },
+    "uart_rx": {
+      "binding": {
+        "project": "87466060595d35661b47844f3839a4593c7585eee6a2b897d03bc9331404d652",
+        "sources": {
+          "uart_rx.v": "e686104e5ff2d25fa1504e8d08259cef508f2ec9c9e8cfa63364f3fcb39b9f5c"
+        },
+        "netlist": "74161ad95b8744efa867abc581384f98ec3871362b12c8b8b6ffffc082bc3e6d"
+      },
+      "monitor_sha256": "112457e427ae44f44c716dc17eb79befb84a6f74b51fe76e85c179152975c470",
+      "transcript_sha256": "8017ab2764890ea8d09a1d918b312af91bd5d62cc9d48b3afc4e68a01c921162",
+      "selected": [],
+      "cost": 0,
+      "cut_depth": 16
+    }
+  },
+  "witness_fields": [
+    "overrun_error",
+    "busy",
+    "rxd_reg",
+    "m_axis_tvalid",
+    "bit_cnt",
+    "prescale_reg"
+  ],
+  "tests": [
+    {
+      "mask": 0,
+      "price": 0,
+      "sufficient": false,
+      "hit": [
+        0,
+        0,
+        1,
+        1,
+        1,
+        0
+      ],
+      "clear": [
+        0,
+        0,
+        0,
+        1,
+        14,
+        524287
+      ]
+    },
+    {
+      "mask": 1,
+      "price": 1,
+      "sufficient": false,
+      "hit": [
+        0,
+        0,
+        1,
+        1,
+        1,
+        0
+      ],
+      "clear": [
+        0,
+        0,
+        1,
+        0,
+        14,
+        524287
+      ]
+    },
+    {
+      "mask": 2,
+      "price": 4,
+      "sufficient": false,
+      "hit": [
+        0,
+        0,
+        1,
+        1,
+        1,
+        0
+      ],
+      "clear": [
+        0,
+        0,
+        0,
+        1,
+        1,
+        524287
+      ]
+    },
+    {
+      "mask": 3,
+      "price": 5,
+      "sufficient": false,
+      "hit": [
+        0,
+        0,
+        1,
+        1,
+        1,
+        0
+      ],
+      "clear": [
+        0,
+        0,
+        1,
+        0,
+        1,
+        524287
+      ]
+    },
+    {
+      "mask": 4,
+      "price": 19,
+      "sufficient": false,
+      "hit": [
+        0,
+        0,
+        1,
+        1,
+        1,
+        0
+      ],
+      "clear": [
+        0,
+        0,
+        1,
+        1,
+        14,
+        0
+      ]
+    },
+    {
+      "mask": 5,
+      "price": 20,
+      "sufficient": false,
+      "hit": [
+        0,
+        0,
+        1,
+        1,
+        1,
+        0
+      ],
+      "clear": [
+        0,
+        0,
+        1,
+        1,
+        14,
+        0
+      ]
+    },
+    {
+      "mask": 6,
+      "price": 23,
+      "sufficient": false,
+      "hit": [
+        0,
+        0,
+        1,
+        1,
+        1,
+        0
+      ],
+      "clear": [
+        0,
+        0,
+        0,
+        1,
+        1,
+        0
+      ]
+    },
+    {
+      "mask": 7,
+      "price": 24,
+      "sufficient": false,
+      "hit": [
+        0,
+        0,
+        1,
+        1,
+        1,
+        0
+      ],
+      "clear": [
+        0,
+        0,
+        1,
+        0,
+        1,
+        0
+      ]
+    },
+    {
+      "mask": 8,
+      "price": 1,
+      "sufficient": false,
+      "hit": [
+        0,
+        0,
+        1,
+        1,
+        1,
+        0
+      ],
+      "clear": [
+        0,
+        0,
+        0,
+        1,
+        14,
+        524287
+      ]
+    },
+    {
+      "mask": 9,
+      "price": 2,
+      "sufficient": false,
+      "hit": [
+        0,
+        0,
+        1,
+        1,
+        1,
+        0
+      ],
+      "clear": [
+        0,
+        0,
+        1,
+        1,
+        14,
+        524287
+      ]
+    },
+    {
+      "mask": 10,
+      "price": 5,
+      "sufficient": false,
+      "hit": [
+        0,
+        0,
+        1,
+        1,
+        1,
+        0
+      ],
+      "clear": [
+        0,
+        0,
+        0,
+        1,
+        1,
+        524287
+      ]
+    },
+    {
+      "mask": 11,
+      "price": 6,
+      "sufficient": false,
+      "hit": [
+        0,
+        0,
+        1,
+        1,
+        1,
+        0
+      ],
+      "clear": [
+        0,
+        0,
+        1,
+        1,
+        1,
+        524287
+      ]
+    },
+    {
+      "mask": 12,
+      "price": 20,
+      "sufficient": false,
+      "hit": [
+        0,
+        0,
+        1,
+        1,
+        1,
+        0
+      ],
+      "clear": [
+        0,
+        0,
+        1,
+        1,
+        14,
+        0
+      ]
+    },
+    {
+      "mask": 13,
+      "price": 21,
+      "sufficient": false,
+      "hit": [
+        0,
+        0,
+        1,
+        1,
+        1,
+        0
+      ],
+      "clear": [
+        0,
+        0,
+        1,
+        1,
+        14,
+        0
+      ]
+    },
+    {
+      "mask": 14,
+      "price": 24,
+      "sufficient": false,
+      "hit": [
+        0,
+        0,
+        1,
+        1,
+        1,
+        0
+      ],
+      "clear": [
+        0,
+        0,
+        0,
+        1,
+        1,
+        0
+      ]
+    },
+    {
+      "mask": 15,
+      "price": 25,
+      "sufficient": true
+    },
+    {
+      "mask": 16,
+      "price": 18,
+      "sufficient": false,
+      "hit": [
+        0,
+        0,
+        1,
+        1,
+        1,
+        0
+      ],
+      "clear": [
+        0,
+        0,
+        0,
+        1,
+        1,
+        0
+      ]
+    },
+    {
+      "mask": 17,
+      "price": 19,
+      "sufficient": false,
+      "hit": [
+        0,
+        0,
+        1,
+        1,
+        1,
+        0
+      ],
+      "clear": [
+        0,
+        0,
+        1,
+        0,
+        1,
+        0
+      ]
+    },
+    {
+      "mask": 18,
+      "price": 22,
+      "sufficient": false,
+      "hit": [
+        0,
+        0,
+        1,
+        1,
+        1,
+        0
+      ],
+      "clear": [
+        0,
+        0,
+        0,
+        1,
+        1,
+        0
+      ]
+    },
+    {
+      "mask": 19,
+      "price": 23,
+      "sufficient": false,
+      "hit": [
+        0,
+        0,
+        1,
+        1,
+        1,
+        0
+      ],
+      "clear": [
+        0,
+        0,
+        1,
+        0,
+        1,
+        0
+      ]
+    },
+    {
+      "mask": 20,
+      "price": 37,
+      "sufficient": false,
+      "hit": [
+        0,
+        0,
+        1,
+        1,
+        1,
+        0
+      ],
+      "clear": [
+        0,
+        0,
+        0,
+        1,
+        1,
+        0
+      ]
+    },
+    {
+      "mask": 21,
+      "price": 38,
+      "sufficient": false,
+      "hit": [
+        0,
+        0,
+        1,
+        1,
+        1,
+        0
+      ],
+      "clear": [
+        0,
+        0,
+        1,
+        0,
+        1,
+        0
+      ]
+    },
+    {
+      "mask": 22,
+      "price": 41,
+      "sufficient": false,
+      "hit": [
+        0,
+        0,
+        1,
+        1,
+        1,
+        0
+      ],
+      "clear": [
+        0,
+        0,
+        0,
+        1,
+        1,
+        0
+      ]
+    },
+    {
+      "mask": 23,
+      "price": 42,
+      "sufficient": false,
+      "hit": [
+        0,
+        0,
+        1,
+        1,
+        1,
+        0
+      ],
+      "clear": [
+        0,
+        0,
+        1,
+        0,
+        1,
+        0
+      ]
+    },
+    {
+      "mask": 24,
+      "price": 19,
+      "sufficient": false,
+      "hit": [
+        0,
+        0,
+        1,
+        1,
+        1,
+        0
+      ],
+      "clear": [
+        0,
+        0,
+        0,
+        1,
+        1,
+        0
+      ]
+    },
+    {
+      "mask": 25,
+      "price": 20,
+      "sufficient": true
+    },
+    {
+      "mask": 26,
+      "price": 23,
+      "sufficient": false,
+      "hit": [
+        0,
+        0,
+        1,
+        1,
+        1,
+        0
+      ],
+      "clear": [
+        0,
+        0,
+        0,
+        1,
+        1,
+        0
+      ]
+    },
+    {
+      "mask": 27,
+      "price": 24,
+      "sufficient": true
+    },
+    {
+      "mask": 28,
+      "price": 38,
+      "sufficient": false,
+      "hit": [
+        0,
+        0,
+        1,
+        1,
+        1,
+        0
+      ],
+      "clear": [
+        0,
+        0,
+        0,
+        1,
+        1,
+        0
+      ]
+    },
+    {
+      "mask": 29,
+      "price": 39,
+      "sufficient": true
+    },
+    {
+      "mask": 30,
+      "price": 42,
+      "sufficient": false,
+      "hit": [
+        0,
+        0,
+        1,
+        1,
+        1,
+        0
+      ],
+      "clear": [
+        0,
+        0,
+        0,
+        1,
+        1,
+        0
+      ]
+    },
+    {
+      "mask": 31,
+      "price": 43,
+      "sufficient": true
+    }
+  ],
+  "minimum": 20,
+  "minimum_masks": [
+    25
+  ],
+  "immediate_exact": true,
+  "delayed_exact": true,
+  "busy_collision": true,
+  "serial": {
+    "transfers": [
+      {
+        "ready": "always",
+        "accepted": [
+          [
+            83,
+            165
+          ],
+          [
+            163,
+            60
+          ]
+        ],
+        "immediate": [],
+        "delayed": []
+      },
+      {
+        "ready": "stalled",
+        "accepted": [
+          [
+            166,
+            60
+          ]
+        ],
+        "immediate": [
+          162
+        ],
+        "delayed": [
+          163
+        ]
+      },
+      {
+        "ready": "at_target",
+        "accepted": [
+          [
+            162,
+            165
+          ],
+          [
+            166,
+            60
+          ]
+        ],
+        "immediate": [
+          162
+        ],
+        "delayed": [
+          163
+        ]
+      },
+      {
+        "ready": "one_earlier",
+        "accepted": [
+          [
+            161,
+            165
+          ],
+          [
+            166,
+            60
+          ]
+        ],
+        "immediate": [],
+        "delayed": []
+      }
+    ],
+    "capture_sha256": "d6926fbec97ceaa159664a38020acbe293cd4937b7d1b93aa181b8d92731dc15",
+    "diagnoses": [
+      {
+        "contract": "uart_now",
+        "status": "ambiguous",
+        "edge_times": [
+          1625000
+        ],
+        "known_bits": 2,
+        "reason": [],
+        "transcript_sha256": "f57db256e3fae233c4d84c612bf6140f138e5b68ced1a676c61cb94dc131d1b7",
+        "replayed": true
+      },
+      {
+        "contract": "uart_rx",
+        "status": "failure",
+        "edge_times": [
+          1625000,
+          1635000
+        ],
+        "known_bits": 4,
+        "reason": [
+          {
+            "signal": "overrun_error",
+            "cycle": 1,
+            "value": 1
+          }
+        ],
+        "transcript_sha256": "f98b40fb88c3e80171d39d242f357d0c5908cd10c000b42b062f785a740cda99",
+        "replayed": true
+      }
+    ]
+  },
+  "process_usage": {
+    "wall_s": 123.124,
+    "cpu_s": 6.648,
+    "host_peak_rss_bytes": 33341440,
+    "children_maxrss_bytes": 846036992
+  }
+}

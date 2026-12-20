@@ -1,10 +1,19 @@
 {
+  "benchmark_modules_sha256": "b21f0f74e68a732385ffc941b4afb7a9cae67129eb55e8e199ff8d6f61529c45",
+  "binding": {
+    "netlist": "3cb0ba88a96acaf4bc7060e4a3d7b03b9d3425ffd80bdee79e6bf474c1b186c3",
+    "project": "c8d8838ab08c84090d29ab73498616a83946b3531c131d6a7fc2fcf1fc63b25a",
+    "sources": {
+      "mailbox.sv": "a08d8ef09d1f22a9d5a0287054bab818c2c32155ffe927fbeb29fa4b641ea226"
+    }
+  },
   "diagnoses": [
     {
       "delay": 0,
       "obligations": 2,
       "reason": [],
-      "result": "ambiguous"
+      "result": "ambiguous",
+      "transcript_sha256": "61086cde6d3804d216ef5ea971a2787dd1eb9c15c5f25753cbb6022d5e25f60a"
     },
     {
       "delay": 1,
@@ -21,16 +30,43 @@
           "value": 0
         }
       ],
-      "result": "failure"
+      "result": "failure",
+      "transcript_sha256": "74bba280b45a5a72b5f1c634803859fcfae1849b49dfb0118be4000758c527c2"
     }
   ],
+  "experiment_format": "wirewitness.experiment/2",
   "first_tag": 15,
+  "format": "wirewitness.wbscope/1",
+  "host_modules_sha256": "df1916d156065d867f4ba476cd2d8156b2b7fc3d51901b2c2a36a38feb8fa4cc",
   "input_sha256": "9e7935d9812e718caccf8b656497dd5dfe46b786726b0aef416edd53df36e7e0",
+  "integration_sha256": {
+    "bridge.sv": "84b73895bb704c9729bf9fcda39eb60aaf79cdf6fee562d06b513545507ad476",
+    "readback.py": "c667d95f668f41cc353ce1e449540d9079d068f959ddb37186bf14006245a31d",
+    "readback_tb.sv": "b35800f8c5fdf74da224bedf6690f0d4c8a3b7dff2d21418790db6deacfb346a"
+  },
   "interrupts": 1,
+  "iverilog": "Icarus Verilog version 14.0 (devel) (s20260301-670-g2b8d42dc0-dirty)",
+  "kernel": "59ff29c577acdbb32d032776ebaed30e541cc5c5159d35026e4807c6ab33acec",
   "last_tag": 46,
   "monitor_sha256": "fde1fb762c6ef502cb203e4fecfe280b613aca3b7bf25a54768a42562bbdf282",
+  "nextpnr": "\"nextpnr-ice40\" -- Next Generation Place and Route (Version nextpnr-0.11.1-79-g22c5adf4)",
+  "platform": [
+    "Darwin",
+    "27.2.0",
+    "arm64"
+  ],
+  "process_usage": {
+    "children_maxrss_bytes": 920780800,
+    "cpu_s": 15.135,
+    "host_peak_rss_bytes": 28278784,
+    "wall_s": 264.876
+  },
+  "python": "3.13.2",
+  "runner": true,
   "samples": 32,
   "scope_depth": 32,
+  "timeout_s": 600,
+  "transcript_sha256": "5d945286647a9250f11a1ef93057d7cb70222d3fa5a1ea2bd759d4899af0e85a",
   "trigger_delay": 1,
   "trigger_tags": [
     42
@@ -129,5 +165,9 @@
       },
       "wishbone_readback": true
     }
-  }
+  },
+  "vvp": "Icarus Verilog runtime version 14.0 (devel) (s20260301-670-g2b8d42dc0-dirty)",
+  "wirewitness": "0.1.0",
+  "yosys": "Yosys 0.70+219 (git sha1 5053d0e26, Release, Clang /usr/local/osxcross/target/bin/aarch64-apple-darwin25.5-clang++ 21.1.8)",
+  "z3": "Z3 version 4.15.5 - 64 bit"
 }

@@ -105,12 +105,18 @@ function controls(){
 let rows=[], pins=[], loopCount=0;
 const short = (s,n=14)=>s.length>n?"…"+s.slice(-n+1):s;
 function draw(){
-  const total=rows.length;
-  const start=Math.min(Math.max(selected-10,0),Math.max(0,total-21));
-  const group=rows.slice(start,start+21);
-  const n=group.length;
-  const pad=142, step=Math.min(232,Math.max(66,(910-pad-16)/n)), right=pad+step*n;
-  const width=Math.max(596,right+16), height=70+(pins.length+4)*44+8;
+  // Keep the labels and the selected edge visible together. Page through long
+  // histories with the cursor rather than making the labels scroll away.
+  const outer=$("#wave"), width=outer.clientWidth||910;
+  const total=rows.length, narrow=width<550;
+  const pad=narrow?82:142, inset=narrow?6:16;
+  const digits=Math.max(String(total).length,String(D.states.length).length);
+  const min=narrow?Math.max(22,8+7*(digits+1)):Math.max(48,14+8*(digits+1));
+  const capacity=Math.max(1,Math.min(21,Math.floor((width-pad-inset)/min)));
+  const start=Math.min(Math.max(selected-Math.floor(capacity/2),0),Math.max(0,total-capacity));
+  const group=rows.slice(start,start+capacity), n=group.length;
+  const step=Math.min(232,Math.max(min,(width-pad-inset)/n)), right=pad+step*n;
+  const height=70+(pins.length+4)*44+8;
   const center=i=>pad+(i+.5)*step;
   const text=(x,y,t,fill="#bdbdc6",anchor="middle",extra="")=>
     `<text x="${x}" y="${y}" fill="${fill}" text-anchor="${anchor}" ${extra}>${esc(t)}</text>`;
@@ -118,21 +124,21 @@ function draw(){
   const line=(x1,y1,x2,y2,stroke)=>`<path d="M${x1} ${y1}L${x2} ${y2}" stroke="${stroke}"/>`;
   const path=(d,stroke,extra="")=>`<path d="${d}" fill="none" stroke="${stroke}" stroke-width="2.2" stroke-linejoin="round" ${extra}/>`;
   const items=[];
-  items.push(text(16,29,"SAMPLE","#a4a5ae","start"));
+  items.push(text(inset,29,"SAMPLE","#a4a5ae","start"));
   for(let i=0;i<n;i++){
     const t=i+start, x=pad+i*step;
     const loop=t<loopCount;
     if(loop)items.push(rect(x,0,step,height,"#29231b"));
     if(t===selected)items.push(rect(x,0,step,height,"#263136"));
     items.push(line(x,0,x,height,"#333338"));
-    const stamp=loop?(loopCount===1?"Loop":"L"+(t+1)):(t===total-1?"Final":"−"+(total-1-t));
+    const stamp=loop?(loopCount===1?(step<35?"L":"Loop"):"L"+(t+1)):(t===total-1?(step<43?"0":"Final"):"−"+(total-1-t));
     items.push(text(center(i),29,stamp,t===selected?"#fff":loop?"#f6c679":"#aaaab4"));
   }
   items.push(line(right,0,right,height,"#333338"));
   let y=67;
   function label(name,shade){
     items.push(line(0,y-22,right,y-22,"#27272b"));
-    items.push(text(16,y+5,short(name),shade,"start"));
+    items.push(text(inset,y+5,short(name,narrow?10:14),shade,"start"));
   }
   function wire(name,values,shade){
     label(name,shade);
@@ -150,8 +156,9 @@ function draw(){
     else{
       label(C.signals[k],"#f6c679");
       group.forEach(([x,z],i)=>{
-        items.push(text(center(i)-11,y+5,signal(x,k),color[0]));
-        items.push(text(center(i)+11,y+5,signal(z,k),color[1]));
+        const delta=Math.min(11,step/4);
+        items.push(text(center(i)-delta,y+5,signal(x,k),color[0]));
+        items.push(text(center(i)+delta,y+5,signal(z,k),color[1]));
       });
       y+=44;
     }
@@ -173,13 +180,9 @@ function draw(){
   items.push(line(pad+active*step,0,pad+active*step,height,"#f4f4f6"));
   items.push(line(pad+(active+1)*step,0,pad+(active+1)*step,height,"#f4f4f6"));
   group.forEach((_,i)=>items.push(`<rect data-pick="${start+i}" x="${pad+i*step}" width="${step}" height="${height}" class="hit"/>`));
-  const outer=$("#wave");
-  outer.innerHTML=`<svg viewBox="0 0 ${width} ${height}" style="min-width:${width*.85}px" role="img" aria-label="Synchronized pre-edge traces. Use the sample controls for exact values.">${items.join("")}</svg>`;
+  outer.innerHTML=`<svg viewBox="0 0 ${width} ${height}" class="${narrow?"small":""}" role="img" aria-label="Synchronized pre-edge traces. Use the sample controls for exact values.">${items.join("")}</svg>`;
   for(const pick of outer.querySelectorAll("[data-pick]"))pick.onclick=()=>seek(Number(pick.dataset.pick));
-  if(outer.clientWidth && outer.scrollWidth>outer.clientWidth){
-    const x=(center(active)/width)*outer.scrollWidth;
-    if(x>outer.scrollLeft+outer.clientWidth-20 || x<outer.scrollLeft+20)outer.scrollLeft=Math.max(0,x-outer.clientWidth*.6);
-  }
+
 }
 function inspect(){
   const r=rows[selected], pair=r.map(i=>D.moves[i]), isFinal=selected===rows.length-1;
@@ -281,7 +284,7 @@ function transition(){
        <tbody>${list||'<tr><td colspan="5" class="muted">Reset complete. Choose a transition to start.</td></tr>'}</tbody></table></div>
        <aside class="stepper"><div class="eyebrow">MONITOR STATE</div><h2 class="mono" aria-live="polite">M${m} · Clock ${fmt(inputHistory.length)}</h2>
        <div class="files">${choices||"<p>No defined continuation from this state.</p>"}</div></aside></div>
-     <p class="explain">This explores the generated transition table, including combinations enabled by merged states. It is not a new DUT simulation. Undefined inputs have no certified meaning. The table shows the last ten clocks.</p>`;
+     <p class="explain">These choices come from the generated monitor table. Some can be enabled only by merged states. The table shows the last ten clocks. Simulate the DUT separately to check a specific input history.</p>`;
   values.forEach((pattern,j)=>$("#pick"+j).onclick=()=>{
     const [out,after]=active[pattern];
     inputHistory.push({before:m,word:pattern,out,after});
@@ -326,4 +329,7 @@ function screen(){
   else exploration();
 }
 screen();
+if(typeof window!=="undefined")window.addEventListener("resize",()=>{
+  if($("#wave"))draw();
+});
 })();

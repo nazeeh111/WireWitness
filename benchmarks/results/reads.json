@@ -1,0 +1,245 @@
+{
+  "format": "wirewitness.readback/1",
+  "source": {
+    "repo": "ZipCPU/wb2axip",
+    "rev": "2e8d3bc2d26ddc33d1881022a2a2b9d3f0c16b9b",
+    "file": "rtl/sfifo.v",
+    "sha256": "76a653781f1ecca1c1da92c4e5105ecd5d0f832b13cbfd31300ec88d9947e0c1"
+  },
+  "timeout_s": 1800,
+  "wirewitness": "0.1.0",
+  "experiment_format": "wirewitness.experiment/2",
+  "host_modules_sha256": "df1916d156065d867f4ba476cd2d8156b2b7fc3d51901b2c2a36a38feb8fa4cc",
+  "benchmark_modules_sha256": "b21f0f74e68a732385ffc941b4afb7a9cae67129eb55e8e199ff8d6f61529c45",
+  "platform": [
+    "Darwin",
+    "27.2.0",
+    "arm64"
+  ],
+  "python": "3.13.2",
+  "yosys": "Yosys 0.70+219 (git sha1 5053d0e26, Release, Clang /usr/local/osxcross/target/bin/aarch64-apple-darwin25.5-clang++ 21.1.8)",
+  "z3": "Z3 version 4.15.5 - 64 bit",
+  "iverilog": "Icarus Verilog version 14.0 (devel) (s20260301-670-g2b8d42dc0-dirty)",
+  "vvp": "Icarus Verilog runtime version 14.0 (devel) (s20260301-670-g2b8d42dc0-dirty)",
+  "nextpnr": null,
+  "kernel": "59ff29c577acdbb32d032776ebaed30e541cc5c5159d35026e4807c6ab33acec",
+  "runner": true,
+  "event": "!o_empty && past(w_wr,2) && past(w_wr) && ((past(w_rd) && past(i_data)) || (!past(w_rd) && past(i_data,2)))",
+  "offers": [
+    "i_rd@1=1",
+    "i_data@0=1",
+    "i_data@1=1"
+  ],
+  "rows": [
+    {
+      "write_on_full": 0,
+      "matching_sequences": 256,
+      "direct_output": {
+        "event": "!o_empty && o_data",
+        "status": "unsupported",
+        "reason": "Unknown or high-impedance constant 'x' reaches the selected cone"
+      },
+      "observed_head": {
+        "100": "0",
+        "110": "0",
+        "101": "1",
+        "111": "1"
+      },
+      "projection": {
+        "adversary_sha256": "7272e445f397717e4db3cf8efb6fbf274efc95682940e7298eb72e14d3433455",
+        "gates": 41,
+        "assignments": 64,
+        "compatible": 4
+      },
+      "replayed": true,
+      "report": {
+        "format": "wirewitness.resolution/1",
+        "binding": {
+          "project": "7b3e6f571a524ebfe1d647c462cb06209e69a5e4405b5598ae88e7395283b9a7",
+          "sources": {
+            "sfifo.v": "76a653781f1ecca1c1da92c4e5105ecd5d0f832b13cbfd31300ec88d9947e0c1"
+          },
+          "netlist": "21e5636bdbb0f9d8eed54a8444c8a6768ed5cb80c0df005c25a230c7add20390",
+          "capture": "28418f3708e7bad6563455e673b8a1aa8839800761904d0e9d69b5fdbc93d5c3",
+          "readings": "14e4efdbb1a2401182df4b4b53ac5cb730cba7a3659c4f40974d634a860d79ef",
+          "sampling": "51ee73a988dcb65b55c901e68d737c046856590bb46eaeaaca4a43cf8978594a"
+        },
+        "event": "!o_empty && past(w_wr,2) && past(w_wr) && ((past(w_rd) && past(i_data)) || (!past(w_rd) && past(i_data,2)))",
+        "target_cycle": 2,
+        "start": "reset",
+        "assume": [],
+        "settings": {
+          "clock": "shelf.i_clk",
+          "skip": 1,
+          "map": {
+            "i_wr": "shelf.i_wr",
+            "o_full": "shelf.o_full"
+          },
+          "reset": "shelf.i_reset"
+        },
+        "sampling_phase": "before_rising_edge",
+        "edge_times": [
+          15,
+          25,
+          35
+        ],
+        "known_bits": 6,
+        "unknown_bits": 0,
+        "readings": [
+          {
+            "signal": "i_rd",
+            "cycle": 1,
+            "time": 25,
+            "cost": 1
+          },
+          {
+            "signal": "i_data",
+            "cycle": 0,
+            "time": 15,
+            "cost": 1
+          },
+          {
+            "signal": "i_data",
+            "cycle": 1,
+            "time": 25,
+            "cost": 1
+          }
+        ],
+        "fixed_cost": 1,
+        "fixed_readings": [
+          2
+        ],
+        "worst_cost": 1,
+        "tree": [
+          2,
+          false,
+          true
+        ],
+        "witnesses": 4,
+        "lower_bound_nodes": 1,
+        "proof": "rattle",
+        "questions": 10,
+        "status": "ask",
+        "next": 2,
+        "spent": 0,
+        "path": []
+      },
+      "transcript_sha256": "cd18aac2b7eabc79a2aac2419a5bdd585d4bec7ea0ebd9a640862da1168b637b"
+    },
+    {
+      "write_on_full": 1,
+      "matching_sequences": 384,
+      "direct_output": {
+        "event": "!o_empty && o_data",
+        "status": "unsupported",
+        "reason": "Unknown or high-impedance constant 'x' reaches the selected cone"
+      },
+      "observed_head": {
+        "100": "0",
+        "110": "0",
+        "101": "1",
+        "111": "1",
+        "000": "0",
+        "010": "1",
+        "001": "0",
+        "011": "1"
+      },
+      "projection": {
+        "adversary_sha256": "5eefbb93563581118d96119f9ff175d652fcbc99685ee4e70b043098adc1f6aa",
+        "gates": 44,
+        "assignments": 128,
+        "compatible": 12
+      },
+      "replayed": true,
+      "report": {
+        "format": "wirewitness.resolution/1",
+        "binding": {
+          "project": "f38d60ee78052db1452ee90ed58f03cd385aa9cbc9b4d50afe1f7b7a1c8e94b2",
+          "sources": {
+            "sfifo.v": "76a653781f1ecca1c1da92c4e5105ecd5d0f832b13cbfd31300ec88d9947e0c1"
+          },
+          "netlist": "fd84ac3652a2e73c7a0d55bdd3ee2a492453ea683cdc97d6e3b9ec709107b8ff",
+          "capture": "28418f3708e7bad6563455e673b8a1aa8839800761904d0e9d69b5fdbc93d5c3",
+          "readings": "14e4efdbb1a2401182df4b4b53ac5cb730cba7a3659c4f40974d634a860d79ef",
+          "sampling": "51ee73a988dcb65b55c901e68d737c046856590bb46eaeaaca4a43cf8978594a"
+        },
+        "event": "!o_empty && past(w_wr,2) && past(w_wr) && ((past(w_rd) && past(i_data)) || (!past(w_rd) && past(i_data,2)))",
+        "target_cycle": 2,
+        "start": "reset",
+        "assume": [],
+        "settings": {
+          "clock": "shelf.i_clk",
+          "skip": 1,
+          "map": {
+            "i_wr": "shelf.i_wr",
+            "o_full": "shelf.o_full"
+          },
+          "reset": "shelf.i_reset"
+        },
+        "sampling_phase": "before_rising_edge",
+        "edge_times": [
+          15,
+          25,
+          35
+        ],
+        "known_bits": 6,
+        "unknown_bits": 0,
+        "readings": [
+          {
+            "signal": "i_rd",
+            "cycle": 1,
+            "time": 25,
+            "cost": 1
+          },
+          {
+            "signal": "i_data",
+            "cycle": 0,
+            "time": 15,
+            "cost": 1
+          },
+          {
+            "signal": "i_data",
+            "cycle": 1,
+            "time": 25,
+            "cost": 1
+          }
+        ],
+        "fixed_cost": 3,
+        "fixed_readings": [
+          0,
+          1,
+          2
+        ],
+        "worst_cost": 2,
+        "tree": [
+          0,
+          [
+            1,
+            false,
+            true
+          ],
+          [
+            2,
+            false,
+            true
+          ]
+        ],
+        "witnesses": 6,
+        "lower_bound_nodes": 7,
+        "proof": "rattle",
+        "questions": 14,
+        "status": "ask",
+        "next": 0,
+        "spent": 0,
+        "path": []
+      },
+      "transcript_sha256": "5c543c78c949ef016099a31225a1b3e0a5ffae9da81a9a9559cd8b584742485e"
+    }
+  ],
+  "process_usage": {
+    "wall_s": 48.168,
+    "cpu_s": 3.264,
+    "host_peak_rss_bytes": 29016064,
+    "children_maxrss_bytes": 1378861056
+  }
+}

@@ -1,0 +1,32 @@
+$timescale 1 ns $end
+$scope module shelf $end
+$var wire 1 c i_clk $end
+$var wire 1 r i_reset $end
+$var wire 1 w i_wr $end
+$var wire 1 f o_full $end
+$upscope $end
+$enddefinitions $end
+#0
+0c
+1r
+0w
+0f
+#5
+1c
+#10
+0c
+0r
+1w
+#15
+1c
+#20
+0c
+#25
+1c
+#30
+0c
+0w
+#35
+1c
+#40
+0c

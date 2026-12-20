@@ -1,0 +1,703 @@
+{
+  "benchmark_modules_sha256": "b21f0f74e68a732385ffc941b4afb7a9cae67129eb55e8e199ff8d6f61529c45",
+  "experiment_format": "wirewitness.experiment/2",
+  "format": "wirewitness.integrated/1",
+  "host_modules_sha256": "df1916d156065d867f4ba476cd2d8156b2b7fc3d51901b2c2a36a38feb8fa4cc",
+  "iverilog": "Icarus Verilog version 14.0 (devel) (s20260301-670-g2b8d42dc0-dirty)",
+  "kernel": "59ff29c577acdbb32d032776ebaed30e541cc5c5159d35026e4807c6ab33acec",
+  "nextpnr": "\"nextpnr-ice40\" -- Next Generation Place and Route (Version nextpnr-0.11.1-79-g22c5adf4)",
+  "platform": [
+    "Darwin",
+    "27.2.0",
+    "arm64"
+  ],
+  "process_usage": {
+    "children_maxrss_bytes": 1145274368,
+    "cpu_s": 110.527,
+    "host_peak_rss_bytes": 168247296,
+    "wall_s": 2396.608
+  },
+  "python": "3.13.2",
+  "rows": [
+    {
+      "baseline": {
+        "carry": 0,
+        "cells": {
+          "$scopeinfo": 1,
+          "SB_DFFE": 76,
+          "SB_DFFESR": 2,
+          "SB_DFFSR": 1,
+          "SB_LUT4": 46
+        },
+        "elapsed_s": 32.869,
+        "ff": 79,
+        "lut4": 46,
+        "ram": 0,
+        "route": {
+          "clock_mhz": {
+            "clk$SB_IO_IN_$glb_clk": 174.948
+          },
+          "logic_cells": 86,
+          "part": "iCE40-HX8K-CT256",
+          "pin_constraints": false,
+          "seed": 1,
+          "target_mhz": 48,
+          "unconstrained_io": true
+        }
+      },
+      "binding": {
+        "netlist": "1a2c5ebdd56c8d9699d4ef175df7d9a899e5f801f52c1ed952b88201fb9c83c7",
+        "project": "c006763589c7711bd5e1607414d3726409635bfeb7248605c0ee2319b2597860",
+        "sources": {
+          "axis_register.v": "599fde2d6c2d806643bbffb7c444297e69a71871f962d4b741ec1914342e0d39"
+        }
+      },
+      "delta": {
+        "carry": 0,
+        "ff": 3,
+        "lut4": 7,
+        "ram": 0
+      },
+      "instrumented": {
+        "carry": 0,
+        "cells": {
+          "$scopeinfo": 2,
+          "SB_DFFE": 76,
+          "SB_DFFESR": 5,
+          "SB_DFFSR": 1,
+          "SB_LUT4": 53
+        },
+        "elapsed_s": 36.752,
+        "ff": 82,
+        "lut4": 53,
+        "ram": 0,
+        "route": {
+          "clock_mhz": {
+            "clk$SB_IO_IN_$glb_clk": 158.806
+          },
+          "logic_cells": 95,
+          "part": "iCE40-HX8K-CT256",
+          "pin_constraints": false,
+          "seed": 1,
+          "target_mhz": 48,
+          "unconstrained_io": true
+        }
+      },
+      "instrumented_sha256": "be64876c39a3fa851f4e7a326b1cc7d3b9ceb39991058d17bb518d84893f48b2",
+      "monitor_sha256": "fea25cd030de3ee7026c320c7faaad24809610c04529f86d3a08e3773affc84b",
+      "name": "axis_register",
+      "transcript_sha256": "6cac7194f6f5536e7800fe1ec707f6008584acb972d22a5d54142039368d66e8"
+    },
+    {
+      "baseline": {
+        "carry": 0,
+        "cells": {
+          "$scopeinfo": 1,
+          "SB_DFF": 5,
+          "SB_DFFE": 360,
+          "SB_DFFESR": 12,
+          "SB_LUT4": 380
+        },
+        "elapsed_s": 91.386,
+        "ff": 377,
+        "lut4": 380,
+        "ram": 0,
+        "route": {
+          "clock_mhz": {
+            "clk$SB_IO_IN_$glb_clk": 136.631
+          },
+          "logic_cells": 724,
+          "part": "iCE40-HX8K-CT256",
+          "pin_constraints": false,
+          "seed": 1,
+          "target_mhz": 48,
+          "unconstrained_io": true
+        }
+      },
+      "binding": {
+        "netlist": "4ee2b1e7cb7de576f612a9857d832bfd36b842d86fcddd16aef0aef7244068f3",
+        "project": "59e33f4e1b5d354968a960afffedb9866e8b2da9e0736e9ab310c2f3149ebb1d",
+        "sources": {
+          "axis_fifo.v": "aefddc67fc3552d919280424606fc6b048e61d7df9ee7ee0f8801c082c1cfc39"
+        }
+      },
+      "delta": {
+        "carry": 0,
+        "ff": 2,
+        "lut4": 8,
+        "ram": 0
+      },
+      "instrumented": {
+        "carry": 0,
+        "cells": {
+          "$scopeinfo": 2,
+          "SB_DFF": 5,
+          "SB_DFFE": 360,
+          "SB_DFFESR": 14,
+          "SB_LUT4": 388
+        },
+        "elapsed_s": 84.916,
+        "ff": 379,
+        "lut4": 388,
+        "ram": 0,
+        "route": {
+          "clock_mhz": {
+            "clk$SB_IO_IN_$glb_clk": 128.172
+          },
+          "logic_cells": 733,
+          "part": "iCE40-HX8K-CT256",
+          "pin_constraints": false,
+          "seed": 1,
+          "target_mhz": 48,
+          "unconstrained_io": true
+        }
+      },
+      "instrumented_sha256": "1817b285d11f565095fb587e35a53b723ecd367b40e752026a8cf4138cebc632",
+      "monitor_sha256": "206650fdeb1d6d609da6528015d32215e09330ec95a8cd08968969251d4a487a",
+      "name": "axis_fifo",
+      "transcript_sha256": "710834c06cf3c940310d3384d267ba4cd24854726d7b06db9c2775f983794f09"
+    },
+    {
+      "baseline": {
+        "carry": 0,
+        "cells": {
+          "$scopeinfo": 1,
+          "SB_DFFESR": 40,
+          "SB_DFFSR": 4,
+          "SB_LUT4": 106
+        },
+        "elapsed_s": 42.604,
+        "ff": 44,
+        "lut4": 106,
+        "ram": 0,
+        "route": {
+          "clock_mhz": {
+            "clk$SB_IO_IN_$glb_clk": 104.156
+          },
+          "logic_cells": 126,
+          "part": "iCE40-HX8K-CT256",
+          "pin_constraints": false,
+          "seed": 1,
+          "target_mhz": 48,
+          "unconstrained_io": true
+        }
+      },
+      "binding": {
+        "netlist": "74161ad95b8744efa867abc581384f98ec3871362b12c8b8b6ffffc082bc3e6d",
+        "project": "87466060595d35661b47844f3839a4593c7585eee6a2b897d03bc9331404d652",
+        "sources": {
+          "uart_rx.v": "e686104e5ff2d25fa1504e8d08259cef508f2ec9c9e8cfa63364f3fcb39b9f5c"
+        }
+      },
+      "delta": {
+        "carry": 0,
+        "ff": 2,
+        "lut4": 5,
+        "ram": 0
+      },
+      "instrumented": {
+        "carry": 0,
+        "cells": {
+          "$scopeinfo": 2,
+          "SB_DFFESR": 42,
+          "SB_DFFSR": 4,
+          "SB_LUT4": 111
+        },
+        "elapsed_s": 42.194,
+        "ff": 46,
+        "lut4": 111,
+        "ram": 0,
+        "route": {
+          "clock_mhz": {
+            "clk$SB_IO_IN_$glb_clk": 105.608
+          },
+          "logic_cells": 132,
+          "part": "iCE40-HX8K-CT256",
+          "pin_constraints": false,
+          "seed": 1,
+          "target_mhz": 48,
+          "unconstrained_io": true
+        }
+      },
+      "instrumented_sha256": "4bcb1daf0e7ae3dbd2ca84bf75b8adaed90282cfb64460b0b9ea1f3dc921ce70",
+      "monitor_sha256": "112457e427ae44f44c716dc17eb79befb84a6f74b51fe76e85c179152975c470",
+      "name": "uart_rx",
+      "transcript_sha256": "8017ab2764890ea8d09a1d918b312af91bd5d62cc9d48b3afc4e68a01c921162"
+    },
+    {
+      "baseline": {
+        "carry": 0,
+        "cells": {
+          "$scopeinfo": 1,
+          "SB_DFFESR": 40,
+          "SB_DFFSR": 4,
+          "SB_LUT4": 106
+        },
+        "elapsed_s": 41.564,
+        "ff": 44,
+        "lut4": 106,
+        "ram": 0,
+        "route": {
+          "clock_mhz": {
+            "clk$SB_IO_IN_$glb_clk": 101.709
+          },
+          "logic_cells": 126,
+          "part": "iCE40-HX8K-CT256",
+          "pin_constraints": false,
+          "seed": 1,
+          "target_mhz": 48,
+          "unconstrained_io": true
+        }
+      },
+      "binding": {
+        "netlist": "74161ad95b8744efa867abc581384f98ec3871362b12c8b8b6ffffc082bc3e6d",
+        "project": "869f08b423708d0b7f4afbfe5b20fdf33dc1f802a8b53a4c89379b59d1238f93",
+        "sources": {
+          "uart_rx.v": "e686104e5ff2d25fa1504e8d08259cef508f2ec9c9e8cfa63364f3fcb39b9f5c"
+        }
+      },
+      "delta": {
+        "carry": 0,
+        "ff": 1,
+        "lut4": 4,
+        "ram": 0
+      },
+      "instrumented": {
+        "carry": 0,
+        "cells": {
+          "$scopeinfo": 2,
+          "SB_DFFESR": 41,
+          "SB_DFFSR": 4,
+          "SB_LUT4": 110
+        },
+        "elapsed_s": 35.626,
+        "ff": 45,
+        "lut4": 110,
+        "ram": 0,
+        "route": {
+          "clock_mhz": {
+            "clk$SB_IO_IN_$glb_clk": 100.14
+          },
+          "logic_cells": 131,
+          "part": "iCE40-HX8K-CT256",
+          "pin_constraints": false,
+          "seed": 1,
+          "target_mhz": 48,
+          "unconstrained_io": true
+        }
+      },
+      "instrumented_sha256": "3f4f2a333a96a3725fa51d7efba136e7c035235f48f318ccc37fe727acaf18b1",
+      "monitor_sha256": "33e45c0540ac867721f8a3626e16704be01c46fd7e695e93fb0ed4143e618ee3",
+      "name": "uart_now",
+      "transcript_sha256": "545fcc36db7c06c3262e4d5b76f230985412bbbd35ad2ab081b1d0037fde0db8"
+    },
+    {
+      "baseline": {
+        "carry": 0,
+        "cells": {
+          "$scopeinfo": 1,
+          "SB_DFF": 32,
+          "SB_DFFE": 32,
+          "SB_DFFESR": 2,
+          "SB_LUT4": 39
+        },
+        "elapsed_s": 29.133,
+        "ff": 66,
+        "lut4": 39,
+        "ram": 0,
+        "route": {
+          "clock_mhz": {
+            "i_clk$SB_IO_IN_$glb_clk": 205.973
+          },
+          "logic_cells": 105,
+          "part": "iCE40-HX8K-CT256",
+          "pin_constraints": false,
+          "seed": 1,
+          "target_mhz": 48,
+          "unconstrained_io": true
+        }
+      },
+      "binding": {
+        "netlist": "6143420f25182b40170830ff703ea60cbf64d7fc63b8e05197b11a41c0ff2de2",
+        "project": "792dda495525d30a4a057b1f7eda1e5a852bf0ad30f1e4736d37de120b54d44e",
+        "sources": {
+          "skidbuffer.v": "ed1fda9192563fd7fd7033b564e8cf47ad6cb63ba4f578ed2c302037d47a5389"
+        }
+      },
+      "delta": {
+        "carry": 0,
+        "ff": 3,
+        "lut4": 6,
+        "ram": 0
+      },
+      "instrumented": {
+        "carry": 0,
+        "cells": {
+          "$scopeinfo": 2,
+          "SB_DFF": 32,
+          "SB_DFFE": 32,
+          "SB_DFFESR": 5,
+          "SB_LUT4": 45
+        },
+        "elapsed_s": 34.01,
+        "ff": 69,
+        "lut4": 45,
+        "ram": 0,
+        "route": {
+          "clock_mhz": {
+            "i_clk$SB_IO_IN_$glb_clk": 206.058
+          },
+          "logic_cells": 112,
+          "part": "iCE40-HX8K-CT256",
+          "pin_constraints": false,
+          "seed": 1,
+          "target_mhz": 48,
+          "unconstrained_io": true
+        }
+      },
+      "instrumented_sha256": "abc7b30dd80dc8acc9c7da51b38703020fbb8c2973d38e12b1f93f8d10d21d0a",
+      "monitor_sha256": "ba88f2388ff97ce303cbed3b9cb68ac26f01e91d2dea0f87d276b780daf65cd3",
+      "name": "skidbuffer",
+      "transcript_sha256": "0d60c0b30406bad1aeab1626bab1680eac08150d7c5ff33f95d2c28af773ef9d"
+    },
+    {
+      "baseline": {
+        "carry": 0,
+        "cells": {
+          "$scopeinfo": 1,
+          "SB_DFFER": 32,
+          "SB_LUT4": 72
+        },
+        "elapsed_s": 36.821,
+        "ff": 32,
+        "lut4": 72,
+        "ram": 0,
+        "route": {
+          "clock_mhz": {
+            "clk_i$SB_IO_IN_$glb_clk": 120.048
+          },
+          "logic_cells": 74,
+          "part": "iCE40-HX8K-CT256",
+          "pin_constraints": false,
+          "seed": 1,
+          "target_mhz": 48,
+          "unconstrained_io": true
+        }
+      },
+      "binding": {
+        "netlist": "00fdb90a682ecd19bf78483b431d58859f00b255190e8dc85153d2e2f805aeab",
+        "project": "dd400138acda4cd689e932b538af84b7e4c9248c41fc5f281d0aeb6d60fe66dd",
+        "sources": {
+          "ibex_counter.sv": "0e953e2e05b5070833029d0f6fed6d3a48fbd3c02dc05785962fb0d451425d8e"
+        }
+      },
+      "delta": {
+        "carry": 0,
+        "ff": 1,
+        "lut4": 2,
+        "ram": 0
+      },
+      "instrumented": {
+        "carry": 0,
+        "cells": {
+          "$scopeinfo": 2,
+          "SB_DFFER": 32,
+          "SB_DFFESR": 1,
+          "SB_LUT4": 74
+        },
+        "elapsed_s": 31.527,
+        "ff": 33,
+        "lut4": 74,
+        "ram": 0,
+        "route": {
+          "clock_mhz": {
+            "clk_i$SB_IO_IN_$glb_clk": 104.537
+          },
+          "logic_cells": 77,
+          "part": "iCE40-HX8K-CT256",
+          "pin_constraints": false,
+          "seed": 1,
+          "target_mhz": 48,
+          "unconstrained_io": true
+        }
+      },
+      "instrumented_sha256": "57ffe2747a61ab242d22ca732bf7f14a447c17502ee04f02aa3035df49c9e8bf",
+      "monitor_sha256": "1ae4585299b088a2ea8a3916ef5a0e9025b5187cd2d9d71c02c2f2e61dfb4732",
+      "name": "ibex_counter",
+      "transcript_sha256": "4e6524009bdad4314bbb98053cfab2f454e04471ce00b0ec67ae4d8e3c49e17a"
+    },
+    {
+      "baseline": {
+        "carry": 0,
+        "cells": {
+          "$scopeinfo": 1,
+          "SB_DFFE": 32,
+          "SB_DFFESR": 130,
+          "SB_DFFSR": 1,
+          "SB_LUT4": 128
+        },
+        "elapsed_s": 48.753,
+        "ff": 163,
+        "lut4": 128,
+        "ram": 0,
+        "route": {
+          "clock_mhz": {
+            "S_AXI_ACLK$SB_IO_IN_$glb_clk": 188.324
+          },
+          "logic_cells": 260,
+          "part": "iCE40-HX8K-CT256",
+          "pin_constraints": false,
+          "seed": 1,
+          "target_mhz": 48,
+          "unconstrained_io": true
+        }
+      },
+      "binding": {
+        "netlist": "7a0576c2ffbd47a2f257d6b30b239e907241b36761dad9e82fba56d26bf2c1ff",
+        "project": "0c4103a6361d92258d7611e4b7fd12c00f1bd38956baaaf550d960112cb55934",
+        "sources": {
+          "easyaxil.v": "e5cc2acfca9814c1bb17da869cca35097e799e711ea7d8e17463d89be176cd44"
+        }
+      },
+      "delta": {
+        "carry": 0,
+        "ff": 2,
+        "lut4": 6,
+        "ram": 0
+      },
+      "instrumented": {
+        "carry": 0,
+        "cells": {
+          "$scopeinfo": 2,
+          "SB_DFFE": 32,
+          "SB_DFFESR": 132,
+          "SB_DFFSR": 1,
+          "SB_LUT4": 134
+        },
+        "elapsed_s": 46.534,
+        "ff": 165,
+        "lut4": 134,
+        "ram": 0,
+        "route": {
+          "clock_mhz": {
+            "S_AXI_ACLK$SB_IO_IN_$glb_clk": 186.359
+          },
+          "logic_cells": 267,
+          "part": "iCE40-HX8K-CT256",
+          "pin_constraints": false,
+          "seed": 1,
+          "target_mhz": 48,
+          "unconstrained_io": true
+        }
+      },
+      "instrumented_sha256": "e59f970620421f9ecfb3247e265f01ba06374aca2b3928e11fc13c42bdb23601",
+      "monitor_sha256": "5997a25d5435c67e86aea8684b03188aa2061b7b631f01cffeb67e63437e3655",
+      "name": "easyaxil",
+      "transcript_sha256": "dde6e88ccdb7aa88b731a87f1a142bdca6dff0b4f7c91689b7c886d70df76690"
+    },
+    {
+      "baseline": {
+        "carry": 0,
+        "cells": {
+          "$scopeinfo": 1,
+          "SB_DFF": 106,
+          "SB_DFFE": 1213,
+          "SB_DFFESR": 192,
+          "SB_DFFESS": 3,
+          "SB_DFFSR": 75,
+          "SB_DFFSS": 1,
+          "SB_LUT4": 3761
+        },
+        "elapsed_s": 586.868,
+        "ff": 1590,
+        "io_available": 206,
+        "io_used": 409,
+        "lut4": 3761,
+        "ram": 0,
+        "route_exit": 125,
+        "route_failure": "nfo: promoting pcpi_rs1_SB_DFFE_Q_17_D_SB_LUT4_O_I3_SB_LUT4_O_I3_SB_LUT4_O_I2_SB_LUT4_O_1_I3_SB_LUT4_I1_I3_SB_LUT4_I3_O_SB_LUT4_I3_O_SB_LUT4_O_1_I2_SB_LUT4_I3_O_SB_LUT4_O_1_I2_SB_LUT4_I2_O_SB_LUT4_I3_O_SB_LUT4_I3_1_O[0] [cen] (fanout 62)\nInfo: promoting original.decoder_pseudo_trigger_SB_LUT4_I2_O[1] [cen] (fanout 50)\nInfo: Constraining chains...\nInfo:        0 LCs used to legalise carry chains.\nInfo: Checksum: 0xb583fe15\n\nInfo: Device utilisation:\nInfo: \t         ICESTORM_LC:    4943/   7680    64%\nInfo: \t        ICESTORM_RAM:       0/     32     0%\nInfo: \t               SB_IO:     409/    206   198%\nInfo: \t               SB_GB:       5/      8    62%\nInfo: \t        ICESTORM_PLL:       0/      2     0%\nInfo: \t         SB_WARMBOOT:       0/      1     0%\n\nInfo: Placed 0 cells based on constraints.\nERROR: Unable to find a placement location for cell 'pcpi_rs1[16]$sb_io'\n1 warning, 1 error"
+      },
+      "binding": {
+        "netlist": "97670757ad89f3788676171f3b1299f0b4da648ee5712317a0e9bf2845dabcdc",
+        "project": "01511f2178b4014b1b5ff48a8f914ff7fb7ca5478993877c23c1153c7e43c49e",
+        "sources": {
+          "picorv32.v": "0836050971b3c6cdd28ac3b1e5719a67fb645161912bef1e472e63995ceb0622"
+        }
+      },
+      "delta": {
+        "carry": 0,
+        "ff": 1,
+        "lut4": -21,
+        "ram": 0
+      },
+      "instrumented": {
+        "carry": 0,
+        "cells": {
+          "$scopeinfo": 2,
+          "SB_DFF": 106,
+          "SB_DFFE": 1213,
+          "SB_DFFESR": 193,
+          "SB_DFFESS": 3,
+          "SB_DFFSR": 75,
+          "SB_DFFSS": 1,
+          "SB_LUT4": 3740
+        },
+        "elapsed_s": 724.585,
+        "ff": 1591,
+        "io_available": 206,
+        "io_used": 412,
+        "lut4": 3740,
+        "ram": 0,
+        "route_exit": 125,
+        "route_failure": "ting clk$SB_IO_IN (fanout 1591)\nInfo: promoting resetn_SB_LUT4_I3_O [reset] (fanout 222)\nInfo: promoting resetn_SB_LUT4_I2_O [cen] (fanout 64)\nInfo: promoting dut.trap_SB_DFFSR_Q_D_SB_LUT4_O_I3_SB_LUT4_I3_O_SB_LUT4_I3_O[2] [cen] (fanout 62)\nInfo: promoting dut.decoder_pseudo_trigger_SB_LUT4_I2_O[1] [cen] (fanout 50)\nInfo: Constraining chains...\nInfo:        0 LCs used to legalise carry chains.\nInfo: Checksum: 0xe35aedb2\n\nInfo: Device utilisation:\nInfo: \t         ICESTORM_LC:    4923/   7680    64%\nInfo: \t        ICESTORM_RAM:       0/     32     0%\nInfo: \t               SB_IO:     412/    206   200%\nInfo: \t               SB_GB:       5/      8    62%\nInfo: \t        ICESTORM_PLL:       0/      2     0%\nInfo: \t         SB_WARMBOOT:       0/      1     0%\n\nInfo: Placed 0 cells based on constraints.\nERROR: Unable to find a placement location for cell 'mem_la_addr[5]$sb_io'\n1 warning, 1 error"
+      },
+      "instrumented_sha256": "b923b24438c29018db2dc73e25b231828f641539dbedf54c3cd5df406d663f20",
+      "monitor_sha256": "04cf8d527c124d0d010b94f0db0972295324f32d740b0a99c22a5f60fbf56e44",
+      "name": "picorv32",
+      "transcript_sha256": "340194fde18499918a9ce3f5f582cd9d6f58096ecd711d0aa4b66590a0b9bcc5"
+    },
+    {
+      "baseline": {
+        "carry": 0,
+        "cells": {
+          "$scopeinfo": 1,
+          "SB_DFFESR": 66,
+          "SB_LUT4": 39
+        },
+        "elapsed_s": 53.584,
+        "ff": 66,
+        "lut4": 39,
+        "ram": 0,
+        "route": {
+          "clock_mhz": {
+            "i_clk$SB_IO_IN_$glb_clk": 188.822
+          },
+          "logic_cells": 73,
+          "part": "iCE40-HX8K-CT256",
+          "pin_constraints": false,
+          "seed": 1,
+          "target_mhz": 48,
+          "unconstrained_io": true
+        }
+      },
+      "binding": {
+        "netlist": "fb52a1aa4fe1fa25cb60ed014e9fe39bc9e06ba687d4c6a76ca29bf9e9ae48b0",
+        "project": "d3a096ebf2a1fbb41963283c41d7bc9a67d1b51774a8e3cdbfbccad5f6de0790",
+        "sources": {
+          "skidbuffer.v": "ed1fda9192563fd7fd7033b564e8cf47ad6cb63ba4f578ed2c302037d47a5389"
+        }
+      },
+      "delta": {
+        "carry": 1,
+        "ff": 13,
+        "lut4": 13,
+        "ram": 0
+      },
+      "instrumented": {
+        "carry": 1,
+        "cells": {
+          "$scopeinfo": 2,
+          "SB_CARRY": 1,
+          "SB_DFF": 9,
+          "SB_DFFESR": 70,
+          "SB_LUT4": 52
+        },
+        "elapsed_s": 54.656,
+        "ff": 79,
+        "lut4": 52,
+        "ram": 0,
+        "route": {
+          "clock_mhz": {
+            "i_clk$SB_IO_IN_$glb_clk": 179.953
+          },
+          "logic_cells": 98,
+          "part": "iCE40-HX8K-CT256",
+          "pin_constraints": false,
+          "seed": 1,
+          "target_mhz": 48,
+          "unconstrained_io": true
+        }
+      },
+      "instrumented_sha256": "35b01ded824c70ec609a557d9e371c73fae853081154f4ec247b1666c395e221",
+      "monitor_sha256": "939a41913a1312439847fe74fcc28fc17c524b9c31333980db4c89ac451b3634",
+      "name": "skidbuffer_reset",
+      "transcript_sha256": "4607d5b7f266fe57c9a6a74e23fac0908da4156e39dac61357745444db61d08c"
+    },
+    {
+      "baseline": {
+        "carry": 0,
+        "cells": {
+          "$scopeinfo": 1,
+          "SB_DFFE": 32,
+          "SB_DFFESR": 130,
+          "SB_DFFSR": 1,
+          "SB_LUT4": 128
+        },
+        "elapsed_s": 75.771,
+        "ff": 163,
+        "lut4": 128,
+        "ram": 0,
+        "route": {
+          "clock_mhz": {
+            "S_AXI_ACLK$SB_IO_IN_$glb_clk": 188.324
+          },
+          "logic_cells": 260,
+          "part": "iCE40-HX8K-CT256",
+          "pin_constraints": false,
+          "seed": 1,
+          "target_mhz": 48,
+          "unconstrained_io": true
+        }
+      },
+      "binding": {
+        "netlist": "7a0576c2ffbd47a2f257d6b30b239e907241b36761dad9e82fba56d26bf2c1ff",
+        "project": "88e58c7fbb1727c030a4f2aaec895c4022957e0a5649ec51dbca3bb9a2777546",
+        "sources": {
+          "easyaxil.v": "e5cc2acfca9814c1bb17da869cca35097e799e711ea7d8e17463d89be176cd44"
+        }
+      },
+      "delta": {
+        "carry": 1,
+        "ff": 4,
+        "lut4": 8,
+        "ram": 0
+      },
+      "instrumented": {
+        "carry": 1,
+        "cells": {
+          "$scopeinfo": 2,
+          "SB_CARRY": 1,
+          "SB_DFFE": 32,
+          "SB_DFFESR": 134,
+          "SB_DFFSR": 1,
+          "SB_LUT4": 136
+        },
+        "elapsed_s": 58.088,
+        "ff": 167,
+        "lut4": 136,
+        "ram": 0,
+        "route": {
+          "clock_mhz": {
+            "S_AXI_ACLK$SB_IO_IN_$glb_clk": 192.049
+          },
+          "logic_cells": 271,
+          "part": "iCE40-HX8K-CT256",
+          "pin_constraints": false,
+          "seed": 1,
+          "target_mhz": 48,
+          "unconstrained_io": true
+        }
+      },
+      "instrumented_sha256": "e59f970620421f9ecfb3247e265f01ba06374aca2b3928e11fc13c42bdb23601",
+      "monitor_sha256": "1a0ebc54b45a719cbf0cc3fb9645b7a9ea8e713810795222a7434249f5484ad9",
+      "name": "easyaxil_reset",
+      "transcript_sha256": "9b665e0f03a7236f2e11dcb4691c834b95694f0e400917404d0b2bb65475e7d3"
+    }
+  ],
+  "runner": true,
+  "timeout_s": 1800,
+  "vvp": "Icarus Verilog runtime version 14.0 (devel) (s20260301-670-g2b8d42dc0-dirty)",
+  "wirewitness": "0.1.0",
+  "yosys": "Yosys 0.70+219 (git sha1 5053d0e26, Release, Clang /usr/local/osxcross/target/bin/aarch64-apple-darwin25.5-clang++ 21.1.8)",
+  "z3": "Z3 version 4.15.5 - 64 bit"
+}

@@ -79,7 +79,9 @@ The checker, studio and CLI all run locally. [How it works](docs/architecture.md
 
 ## Evidence and limits
 
-- [Real RTL benchmarks](benchmarks/README.md) include AXI, UART, Ibex and PicoRV32 experiments. Each experiment asks a specific question about the named configuration. No upstream bug is implied.
+- [Twelve recorded benchmark suites](benchmarks/README.md) include AXI, UART, Ibex and PicoRV32. Run `python3 benchmarks/audit` without the hardware tools to check the inventory and cross-references. Each measurement names the compiler revision and configuration it used.
+- [An extra clock on a UART](benchmarks/uart.md) cuts the probe price from 20 to zero. A serial simulation shows why a hardware overrun flag can still coincide with two successful deliveries. [A FIFO with different admission rules](benchmarks/fifo.md) shows that waiting can also increase cost.
+- [Boot PicoRV32](benchmarks/pico.md) and inspect three stalls that look identical on the original probes. A generated trigger singles out the monitored transfer. No upstream bug is implied.
 - The compiled and hand-written delayed triggers returned the same 32 words in the [WBScope integration](integration/wbscope/README.md). Both complete designs mapped to 190 LUT4s and 206 flip-flops in the [recorded iCE40 run](benchmarks/results/wbscope.json).
 - [AnTT receipts](docs/evidence/antt.json) record two core checkers, the statement hashes and the native arithmetic extension used by the executable model. [Compiler receipt](docs/evidence/rattle.json) records the pinned source and cached dependencies.
 

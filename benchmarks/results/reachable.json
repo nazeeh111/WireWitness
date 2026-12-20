@@ -1,0 +1,538 @@
+{
+  "format": "wirewitness.reachable/1",
+  "wirewitness": "0.1.0",
+  "experiment_format": "wirewitness.experiment/2",
+  "host_modules_sha256": "df1916d156065d867f4ba476cd2d8156b2b7fc3d51901b2c2a36a38feb8fa4cc",
+  "benchmark_modules_sha256": "3c6d50ce0a54b1ca765f76cd2160339b837f24d46b3240c05cd02d59f02cf0f7",
+  "platform": [
+    "Darwin",
+    "27.2.0",
+    "arm64"
+  ],
+  "python": "3.13.2",
+  "yosys": "Yosys 0.70+219 (git sha1 5053d0e26, Release, Clang /usr/local/osxcross/target/bin/aarch64-apple-darwin25.5-clang++ 21.1.8)",
+  "z3": "Z3 version 4.15.5 - 64 bit",
+  "iverilog": "Icarus Verilog version 14.0 (devel) (s20260301-670-g2b8d42dc0-dirty)",
+  "nextpnr": null,
+  "kernel": "59ff29c577acdbb32d032776ebaed30e541cc5c5159d35026e4807c6ab33acec",
+  "runner": true,
+  "source": {
+    "name": "Backpressure fills the skid slot",
+    "repo": "ZipCPU/wb2axip",
+    "rev": "2e8d3bc2d26ddc33d1881022a2a2b9d3f0c16b9b",
+    "file": "rtl/skidbuffer.v",
+    "sha256": "ed1fda9192563fd7fd7033b564e8cf47ad6cb63ba4f578ed2c302037d47a5389"
+  },
+  "timeout_s": 1800,
+  "max_states": 128,
+  "max_bits": 64,
+  "testbench_sha256": "ca29f20c576d4ab89a9f15b77633132c39bdba3f098e4447dbcfded7604a1e8b",
+  "rows": [
+    {
+      "width": 1,
+      "start": "any",
+      "history": 0,
+      "binding": {
+        "project": "1a915b296a8349a0c89b17dc2c5420007f990b981b1f0e827138e3fe4e61c275",
+        "sources": {
+          "skidbuffer.v": "ed1fda9192563fd7fd7033b564e8cf47ad6cb63ba4f578ed2c302037d47a5389"
+        },
+        "netlist": "8695715635c9b118fbd48b5b13106437881d67d4cecce4e3613084e4e80b77dd"
+      },
+      "registers": 4,
+      "status": "repair",
+      "cost": 1,
+      "pins": [
+        {
+          "index": 0,
+          "net": "i_ready",
+          "oldest": 0
+        },
+        {
+          "index": 1,
+          "net": "o_ready",
+          "oldest": 0
+        },
+        {
+          "index": 2,
+          "net": "o_valid",
+          "oldest": 0
+        }
+      ],
+      "metrics": {
+        "wires": 3,
+        "history_ff": 0,
+        "and_nodes": 2,
+        "depth": 2
+      },
+      "eda": {
+        "monitor_replay": true,
+        "integration_elaborated": true,
+        "dut_preservation": {
+          "state_bits": 4,
+          "dut_output_bits": 3,
+          "tap_bus_bits": 3
+        },
+        "observer_equivalence": {
+          "pin_bits": 3,
+          "samples": 1,
+          "word_bits": 3
+        },
+        "attachment": {
+          "dut_ports": 8,
+          "pin_bits": 3
+        },
+        "yosys_sat_checks": 4
+      },
+      "questions": 5,
+      "transcript_sha256": "a8cf2795bd85515ec93c62a6a3f6ae7121a6b780e76df1bfcc64746b38857970",
+      "replayed": true,
+      "wall_s": 38.378
+    },
+    {
+      "width": 1,
+      "start": "reset",
+      "history": 0,
+      "binding": {
+        "project": "d3b2696e375dc6f48e9d69b3c5cd4e6fc39a370e423986176302e61785975cb0",
+        "sources": {
+          "skidbuffer.v": "ed1fda9192563fd7fd7033b564e8cf47ad6cb63ba4f578ed2c302037d47a5389"
+        },
+        "netlist": "8695715635c9b118fbd48b5b13106437881d67d4cecce4e3613084e4e80b77dd"
+      },
+      "registers": 4,
+      "status": "constant",
+      "cost": 0,
+      "pins": [],
+      "metrics": {
+        "wires": 0,
+        "history_ff": 0,
+        "and_nodes": 0,
+        "depth": 0
+      },
+      "eda": {
+        "integration_replay": true,
+        "source_replay": true,
+        "monitor_replay": true,
+        "integration_elaborated": true,
+        "dut_preservation": {
+          "state_bits": 4,
+          "dut_output_bits": 3,
+          "tap_bus_bits": 1
+        },
+        "observer_equivalence": {
+          "pin_bits": 0,
+          "samples": 1,
+          "word_bits": 0
+        },
+        "attachment": {
+          "dut_ports": 8,
+          "pin_bits": 0
+        },
+        "yosys_sat_checks": 5
+      },
+      "questions": 2,
+      "transcript_sha256": "0c49774cd0cc12ebcd4ace2911dd82e8e863ade112971a91e8f64016fcb43ec3",
+      "replayed": true,
+      "wall_s": 40.453
+    },
+    {
+      "width": 1,
+      "start": "reachable",
+      "history": 0,
+      "binding": {
+        "project": "4680fe8555e93e1bbc41223fb9f863c82767f6231d5fd85bf26bc1ce1155a823",
+        "sources": {
+          "skidbuffer.v": "ed1fda9192563fd7fd7033b564e8cf47ad6cb63ba4f578ed2c302037d47a5389"
+        },
+        "netlist": "8695715635c9b118fbd48b5b13106437881d67d4cecce4e3613084e4e80b77dd"
+      },
+      "registers": 4,
+      "matched_states": 7,
+      "status": "observable",
+      "cost": 0,
+      "pins": [
+        {
+          "index": 0,
+          "net": "i_ready",
+          "oldest": 0
+        },
+        {
+          "index": 1,
+          "net": "o_ready",
+          "oldest": 0
+        }
+      ],
+      "metrics": {
+        "wires": 2,
+        "history_ff": 0,
+        "and_nodes": 1,
+        "depth": 1
+      },
+      "eda": {
+        "integration_replay": true,
+        "source_replay": true,
+        "monitor_replay": true,
+        "integration_elaborated": true,
+        "dut_preservation": {
+          "state_bits": 4,
+          "dut_output_bits": 3,
+          "tap_bus_bits": 2
+        },
+        "observer_equivalence": {
+          "pin_bits": 2,
+          "samples": 1,
+          "word_bits": 2
+        },
+        "attachment": {
+          "dut_ports": 8,
+          "pin_bits": 2
+        },
+        "yosys_sat_checks": 4
+      },
+      "questions": 18,
+      "transcript_sha256": "f2b884cc2417546aafd34a45d64ba7c5ce03186ba0f160a0ce39606dc010def0",
+      "replayed": true,
+      "transitions": 56,
+      "simulated_monitor": true,
+      "wall_s": 41.437
+    },
+    {
+      "width": 2,
+      "start": "reachable",
+      "history": 0,
+      "binding": {
+        "project": "3b6205c7d56a4bb129a81758a7f131f7026ae8ad60103b64892c24956424b247",
+        "sources": {
+          "skidbuffer.v": "ed1fda9192563fd7fd7033b564e8cf47ad6cb63ba4f578ed2c302037d47a5389"
+        },
+        "netlist": "a5ec8009b3e410374292456f94d684cd892dd697369a5268d891505a45116355"
+      },
+      "registers": 6,
+      "matched_states": 21,
+      "status": "observable",
+      "cost": 0,
+      "pins": [
+        {
+          "index": 0,
+          "net": "i_ready",
+          "oldest": 0
+        },
+        {
+          "index": 1,
+          "net": "o_ready",
+          "oldest": 0
+        }
+      ],
+      "metrics": {
+        "wires": 2,
+        "history_ff": 0,
+        "and_nodes": 1,
+        "depth": 1
+      },
+      "eda": {
+        "integration_replay": true,
+        "source_replay": true,
+        "monitor_replay": true,
+        "integration_elaborated": true,
+        "dut_preservation": {
+          "state_bits": 6,
+          "dut_output_bits": 4,
+          "tap_bus_bits": 2
+        },
+        "observer_equivalence": {
+          "pin_bits": 2,
+          "samples": 1,
+          "word_bits": 2
+        },
+        "attachment": {
+          "dut_ports": 8,
+          "pin_bits": 2
+        },
+        "yosys_sat_checks": 4
+      },
+      "questions": 46,
+      "transcript_sha256": "5f1a08b9178a8e48db6cc71bb2d7ef24efa27a0f726af1259e627ad01f1dd2f9",
+      "replayed": true,
+      "transitions": 336,
+      "simulated_monitor": true,
+      "wall_s": 44.239
+    },
+    {
+      "width": 3,
+      "start": "reachable",
+      "history": 0,
+      "binding": {
+        "project": "37919f9fde8881528046b7904f8990fdea2b8ff0eee968463f95de267f550b55",
+        "sources": {
+          "skidbuffer.v": "ed1fda9192563fd7fd7033b564e8cf47ad6cb63ba4f578ed2c302037d47a5389"
+        },
+        "netlist": "c501f1f6af2dac1d16cf24ee127e19da72a160dcd41c78b374c331a9b4f112f5"
+      },
+      "registers": 8,
+      "matched_states": 73,
+      "status": "observable",
+      "cost": 0,
+      "pins": [
+        {
+          "index": 0,
+          "net": "i_ready",
+          "oldest": 0
+        },
+        {
+          "index": 1,
+          "net": "o_ready",
+          "oldest": 0
+        }
+      ],
+      "metrics": {
+        "wires": 2,
+        "history_ff": 0,
+        "and_nodes": 1,
+        "depth": 1
+      },
+      "eda": {
+        "integration_replay": true,
+        "source_replay": true,
+        "monitor_replay": true,
+        "integration_elaborated": true,
+        "dut_preservation": {
+          "state_bits": 8,
+          "dut_output_bits": 5,
+          "tap_bus_bits": 2
+        },
+        "observer_equivalence": {
+          "pin_bits": 2,
+          "samples": 1,
+          "word_bits": 2
+        },
+        "attachment": {
+          "dut_ports": 8,
+          "pin_bits": 2
+        },
+        "yosys_sat_checks": 4
+      },
+      "questions": 150,
+      "transcript_sha256": "3ae25b180521173cfcefc5190744e5d0bc93aae2ff3a4fb6f68c78443d71eadc",
+      "replayed": true,
+      "transitions": 2336,
+      "simulated_monitor": true,
+      "wall_s": 70.688
+    },
+    {
+      "width": 4,
+      "start": "reachable",
+      "history": 0,
+      "binding": {
+        "project": "c0df5abf50fe643dbd7aadb9d4f31f62db50b139ba903d42379ec78fd3341ce9",
+        "sources": {
+          "skidbuffer.v": "ed1fda9192563fd7fd7033b564e8cf47ad6cb63ba4f578ed2c302037d47a5389"
+        },
+        "netlist": "217fc655f12ff3509ae3607bd8b2c02d5987fac1eceb919f7cb43d8987761c80"
+      },
+      "registers": 10,
+      "status": "unknown",
+      "reason": "More than 128 reachable states. No reachability verdict.",
+      "transitions": 17472,
+      "simulated_monitor": false,
+      "wall_s": 39.578
+    },
+    {
+      "width": 32,
+      "start": "reachable",
+      "history": 0,
+      "binding": {
+        "project": "71a236b09c9cd549d0269ec2d5d533035aed3e8ff64de1111e29b6b35bae08d3",
+        "sources": {
+          "skidbuffer.v": "ed1fda9192563fd7fd7033b564e8cf47ad6cb63ba4f578ed2c302037d47a5389"
+        },
+        "netlist": "fb52a1aa4fe1fa25cb60ed014e9fe39bc9e06ba687d4c6a76ca29bf9e9ae48b0"
+      },
+      "registers": 66,
+      "status": "unknown",
+      "reason": "Reachability supports at most 64 register bits. No verdict.",
+      "wall_s": 3.011
+    },
+    {
+      "width": 32,
+      "start": "any",
+      "history": 0,
+      "binding": {
+        "project": "120e34f60a1f1e2ae2192d9569f54ad963f9e0fc5fe708017c6e6e3a897fe9c3",
+        "sources": {
+          "skidbuffer.v": "ed1fda9192563fd7fd7033b564e8cf47ad6cb63ba4f578ed2c302037d47a5389"
+        },
+        "netlist": "fb52a1aa4fe1fa25cb60ed014e9fe39bc9e06ba687d4c6a76ca29bf9e9ae48b0"
+      },
+      "registers": 66,
+      "status": "repair",
+      "cost": 1,
+      "pins": [
+        {
+          "index": 0,
+          "net": "i_ready",
+          "oldest": 0
+        },
+        {
+          "index": 1,
+          "net": "o_ready",
+          "oldest": 0
+        },
+        {
+          "index": 2,
+          "net": "o_valid",
+          "oldest": 0
+        }
+      ],
+      "metrics": {
+        "wires": 3,
+        "history_ff": 0,
+        "and_nodes": 2,
+        "depth": 2
+      },
+      "eda": {
+        "monitor_replay": true,
+        "integration_elaborated": true,
+        "dut_preservation": {
+          "state_bits": 66,
+          "dut_output_bits": 34,
+          "tap_bus_bits": 3
+        },
+        "observer_equivalence": {
+          "pin_bits": 3,
+          "samples": 1,
+          "word_bits": 3
+        },
+        "attachment": {
+          "dut_ports": 8,
+          "pin_bits": 3
+        },
+        "yosys_sat_checks": 4
+      },
+      "questions": 5,
+      "transcript_sha256": "a8cf2795bd85515ec93c62a6a3f6ae7121a6b780e76df1bfcc64746b38857970",
+      "replayed": true,
+      "wall_s": 49.252
+    },
+    {
+      "width": 32,
+      "start": "reset",
+      "history": 0,
+      "binding": {
+        "project": "c8f3cfb2a5ea88b5c2e5449864df6c74d875036f3119b8ee7cde43e1a242bab5",
+        "sources": {
+          "skidbuffer.v": "ed1fda9192563fd7fd7033b564e8cf47ad6cb63ba4f578ed2c302037d47a5389"
+        },
+        "netlist": "fb52a1aa4fe1fa25cb60ed014e9fe39bc9e06ba687d4c6a76ca29bf9e9ae48b0"
+      },
+      "registers": 66,
+      "status": "constant",
+      "cost": 0,
+      "pins": [],
+      "metrics": {
+        "wires": 0,
+        "history_ff": 0,
+        "and_nodes": 0,
+        "depth": 0
+      },
+      "eda": {
+        "integration_replay": true,
+        "source_replay": true,
+        "monitor_replay": true,
+        "integration_elaborated": true,
+        "dut_preservation": {
+          "state_bits": 66,
+          "dut_output_bits": 34,
+          "tap_bus_bits": 1
+        },
+        "observer_equivalence": {
+          "pin_bits": 0,
+          "samples": 1,
+          "word_bits": 0
+        },
+        "attachment": {
+          "dut_ports": 8,
+          "pin_bits": 0
+        },
+        "yosys_sat_checks": 5
+      },
+      "questions": 2,
+      "transcript_sha256": "0c49774cd0cc12ebcd4ace2911dd82e8e863ade112971a91e8f64016fcb43ec3",
+      "replayed": true,
+      "wall_s": 53.856
+    },
+    {
+      "width": 32,
+      "start": "any",
+      "history": 1,
+      "binding": {
+        "project": "10bbca307761bcc5be78a832987d1029ba696b393ec132796c4d3cf444e86256",
+        "sources": {
+          "skidbuffer.v": "ed1fda9192563fd7fd7033b564e8cf47ad6cb63ba4f578ed2c302037d47a5389"
+        },
+        "netlist": "fb52a1aa4fe1fa25cb60ed014e9fe39bc9e06ba687d4c6a76ca29bf9e9ae48b0"
+      },
+      "registers": 66,
+      "source_sat": {
+        "arbitrary_counterexample": true,
+        "first_after_reset": true,
+        "after_any_ordinary_edge": true,
+        "sha256": {
+          "monitor.sv": "208b5ebcf5018d2d1ea3aaf0e4e4efd12216cb49cbbf9ddc9127c273a5d14ffe",
+          "attached.sv": "0d71095fc7e949e81bcbf9898276e240a68f2b5213c7c21131d574261f9a0bb5",
+          "skid_miter.sv": "e90d6d7ff5925274c79f4028040631fd1cc6ec93d6d148d6470a5230c4818cd8",
+          "skid.ys": "89dbfb38728df03b72cfc1568f8bbf769cb8ceb65c81d94d07035e096e9a53df"
+        }
+      },
+      "status": "observable",
+      "cost": 0,
+      "pins": [
+        {
+          "index": 0,
+          "net": "i_ready",
+          "oldest": 0
+        },
+        {
+          "index": 1,
+          "net": "o_ready",
+          "oldest": 0
+        }
+      ],
+      "metrics": {
+        "wires": 2,
+        "history_ff": 0,
+        "and_nodes": 1,
+        "depth": 1
+      },
+      "eda": {
+        "monitor_replay": true,
+        "integration_elaborated": true,
+        "dut_preservation": {
+          "state_bits": 66,
+          "dut_output_bits": 34,
+          "tap_bus_bits": 2
+        },
+        "observer_equivalence": {
+          "pin_bits": 2,
+          "samples": 2,
+          "word_bits": 4
+        },
+        "attachment": {
+          "dut_ports": 8,
+          "pin_bits": 2
+        },
+        "yosys_sat_checks": 5
+      },
+      "questions": 3,
+      "transcript_sha256": "d8f6df440fd1cc77c37ff3507a71868b028029783ad187cb775f849542bac157",
+      "replayed": true,
+      "wall_s": 49.458
+    }
+  ],
+  "process_usage": {
+    "wall_s": 433.936,
+    "cpu_s": 23.19,
+    "host_peak_rss_bytes": 30441472,
+    "children_maxrss_bytes": 882819072
+  }
+}

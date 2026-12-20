@@ -1,0 +1,157 @@
+{
+  "format": "wirewitness.measurements/1",
+  "source_revision": "8d25e44239f952cb6a1917161684647a5b49f057",
+  "host_modules_sha256": "df1916d156065d867f4ba476cd2d8156b2b7fc3d51901b2c2a36a38feb8fa4cc",
+  "kernel_sha256": "59ff29c577acdbb32d032776ebaed30e541cc5c5159d35026e4807c6ab33acec",
+  "drivers": [
+    {
+      "suites": [
+        "cycles",
+        "direct",
+        "holdout",
+        "integrated",
+        "pico",
+        "reads",
+        "scaling",
+        "uart",
+        "wbscope"
+      ],
+      "original_files": {}
+    },
+    {
+      "suites": [
+        "placement"
+      ],
+      "original_files": {
+        "integrated.py": "6666818d73aec7987f7a868fa00c27cb4cb19dec9ade43abfd75993c03e2e2b0",
+        "reads.py": "d707721616848df3bda75f891e40ec9a42dda133ee72e65bee8b0d69b1d1a66c",
+        "reject.py": "af4439248072ec6e02285a1531803563966d566a241ca6b2521104029888dd95"
+      }
+    },
+    {
+      "suites": [
+        "reachable"
+      ],
+      "original_files": {
+        "holdout.py": "15200800e359c61bfb2187ca20522c24eb976dc1a3805b8a974cfd5b744ad627",
+        "integrated.py": "e73dc55c35cd186cc97f543d5fce2c996a24ccd16dc064c557159ed3efe9f505",
+        "queue_reference.py": "9e6e9028f693255ac71d38ea5cce16127c7d59b1d8b2e9b9c4fc37c7dd746420",
+        "reads.py": "d707721616848df3bda75f891e40ec9a42dda133ee72e65bee8b0d69b1d1a66c",
+        "reject.py": null,
+        "run.py": "d96962376974c26fbb69d357241699e9b8f111c2a3bdaf86322bb3a3992d264b",
+        "scaling.py": "1b7ecb1b21d5553dfbfe2a01e75965e46d412a1be1cc8eb95f6daf016ec4a56a",
+        "ties.py": "998a9dfb7f1aa073ca50866d03dc151030aeef2f72b8105ab831ce81ef090da7",
+        "wbscope.py": "37f93f5153a638043ec874bc1e96f921a043b28cd80f82c9cfbe3bda765b3b57"
+      }
+    },
+    {
+      "suites": [
+        "ties"
+      ],
+      "original_files": {
+        "holdout.py": "15200800e359c61bfb2187ca20522c24eb976dc1a3805b8a974cfd5b744ad627",
+        "integrated.py": "e73dc55c35cd186cc97f543d5fce2c996a24ccd16dc064c557159ed3efe9f505",
+        "queue_reference.py": "9e6e9028f693255ac71d38ea5cce16127c7d59b1d8b2e9b9c4fc37c7dd746420",
+        "reachable.py": "928a6665446206b4abc123ea3b41a69567905172fd6fc4cc779275f594386530",
+        "reads.py": "7d3f7afd09abcb1ee57c3b162abd7afa01a1b8d8c2914b011d05e51204209f86",
+        "reject.py": null,
+        "run.py": "d96962376974c26fbb69d357241699e9b8f111c2a3bdaf86322bb3a3992d264b",
+        "scaling.py": "1b7ecb1b21d5553dfbfe2a01e75965e46d412a1be1cc8eb95f6daf016ec4a56a",
+        "ties.py": "998a9dfb7f1aa073ca50866d03dc151030aeef2f72b8105ab831ce81ef090da7",
+        "wbscope.py": "37f93f5153a638043ec874bc1e96f921a043b28cd80f82c9cfbe3bda765b3b57"
+      }
+    }
+  ],
+  "compiler_inputs": {
+    "integration/wbscope/bridge.sv": "84b73895bb704c9729bf9fcda39eb60aaf79cdf6fee562d06b513545507ad476",
+    "integration/wbscope/readback.py": "c667d95f668f41cc353ce1e449540d9079d068f959ddb37186bf14006245a31d",
+    "integration/wbscope/readback.vcd": "9e7935d9812e718caccf8b656497dd5dfe46b786726b0aef416edd53df36e7e0",
+    "integration/wbscope/readback_tb.sv": "b35800f8c5fdf74da224bedf6690f0d4c8a3b7dff2d21418790db6deacfb346a",
+    "kernel/proofs/Invariants.antt": "41c8d286871b322e13697de5c6d39f50aa09f34452ad6d68c9c429beb971a2a6",
+    "kernel/proofs/Lib.antt": "ee34b4f3bfb8a48bdb67795abef6ae195ab8459e0f9c04e3d6fabee7336801e2",
+    "kernel/specs/Lib.antt": "e6298543d6737943eef65f505c1ca9d40488062db0308b61bd605f9776eab404",
+    "kernel/src/main.rt": "86032aaa712305e8abd6f94674ee2aecdeef9521f3d159dda5b20cf05e0bf886",
+    "src/wirewitness/examples/mailbox.json": "d51fff4f49cbef5522717e932b0735b47cb3f8c95bb6a90515bcfe02b0d4ba3c",
+    "src/wirewitness/examples/mailbox.sv": "a08d8ef09d1f22a9d5a0287054bab818c2c32155ffe927fbeb29fa4b641ea226",
+    "theory/adaptive/Adaptive.antt": "72532e3bb4d2f138de22b10c559957717172e62a2c9cf17ebfd7486c8a954b27",
+    "tools/adaptive_terms.py": "87b76c4d6dedad7a2ef3fe74d2eca6f134b14f520b7c8acc0ec61d25d27f9ce8",
+    "tools/check_adaptive.py": "1c409cbedaa282269f61c67218ef3287dca0abe329b7a193a9d4b2d365ddbcb9",
+    "tools/check_antt.py": "e669632ef811bb87e4b8b4e92d6cb5a896bfe33f6a249a03e40069bacc207156",
+    "tools/check_quote.py": "9a83f39472aca8d7b365e1891c3cf522941bc02f69e5ed8fd9ed64fac9741aba",
+    "tools/quote.py": "fd9380664eea38b5d95dfca145335d3e95145381ef2522154bef192ec705a187"
+  },
+  "inputs": {
+    "alternatives.py": "d384cabef84e4098c034daa3c87bf9d501d4bbf8e1fc5ef3ab6eb7a6e4586c8d",
+    "audit/limits.py": "da2d0695bd467f51d1bd648bac812af6dfac201df32cb13c9e7a40a9b71c9237",
+    "cases/axis_fifo.json": "2d1e36e7988105878149cd5088e93e4df976aa48da3534ab77c5e43beac94e68",
+    "cases/axis_register.json": "61bd555a4aa4bfbf4f7833391c9938c167286472646f909b555a3d11a3860348",
+    "cases/easyaxil.json": "ed82981ea0d464287b82f931e801e0e1acd74980d916748b0a0bc42e99d76d3a",
+    "cases/easyaxil_reset.json": "5ba88e3deb9697ad6aea56b62a6e8f417808684f8d1c89684e507de5a5367a30",
+    "cases/ibex_counter.json": "0de6f6f65dc885af67810ad11595ef863dc81d62fb12223419e5fb9479de308a",
+    "cases/picorv32.json": "efe79040e7caa031a777d35f1ccc6f17db9f3bc313febc8f5bbc0a017335591d",
+    "cases/sfifo.json": "fe052fa1c8c58b6dc2e62445ae1692f41adfce7dfe7ad5a4d9a540c5f8b2af01",
+    "cases/skidbuffer.json": "273bf765a678683fe29c761124dbc02cec895148a2132012fffa10d7e66fda45",
+    "cases/skidbuffer_reset.json": "2a2d40799fa840083eaf0c80aa9403f32e68a5b2ef1f498b45f3e942b0968e60",
+    "cases/uart_now.json": "b9d7a39b9ffe3d2f65b6169ee2e1533e199f5b0e7aa50de3dfc41613de17422e",
+    "cases/uart_rx.json": "34e017fec5e7c8de64b5f53f0795679120231b4db9e79599729b09794ede9bc0",
+    "cycles/__main__.py": "8939aee83088f672ae2ffa507b0695a7fdb0c08904d7c981c724a3b0082e07d3",
+    "holdout.py": "0c29a31e8c1e268f00dca4a2559a691d4b784f9cd755f4d324ac35a99e595a20",
+    "integrated.py": "1fd6e5fc43bd5088c6169f7e68157b87a53817723179cc42fbccf1a71ff2e9f9",
+    "pico.py": "6621f7b7f0d8de73271c79b981be9ff30da690c54a2a4cd054e2d144e23a2ace",
+    "pico_bus.sv": "5e1d91d2844f685b8ad2fce0955898f5634cb33e2840c81b7f3232da2df41d57",
+    "pico_tb.sv": "2a60c15eb8a2a4194ee2c9d13598efc8834297bbb5466c05e52a6edc255e0302",
+    "queue_reference.py": "a2b516b84b977a4ee46d432d72776b24e18f6b53236812295b29abdda5d57508",
+    "reachable.py": "434166b960f2cad3698f29ff06ea7e363a1dd2b1528fdfaf52386600b6759bd1",
+    "reads.py": "5fe02af242e88abab04f3a7aa525fea06e031411ed3a849870974e9382fb387d",
+    "reject.py": "f2571c94bb3ae5ea213b149ede98fa7501b7573c3d74a2e09b5a019e4bddca51",
+    "run.py": "1051f739ef3a70b3dfd413af1daf7bc853ef2c058b50fd36cd16c97372b21a59",
+    "scaling.py": "6cbceaecdae30c67b48ab650bc25e6b4cc3095911f7ae9baa1a41c7c56546414",
+    "sfifo_head.vcd": "28418f3708e7bad6563455e673b8a1aa8839800761904d0e9d69b5fdbc93d5c3",
+    "sfifo_tb.sv": "eab2466d3ec07ecce76d846eed8c865505e3536390ad5841f12ad23077824ac6",
+    "skid.ys": "89dbfb38728df03b72cfc1568f8bbf769cb8ceb65c81d94d07035e096e9a53df",
+    "skid_miter.sv": "e90d6d7ff5925274c79f4028040631fd1cc6ec93d6d148d6470a5230c4818cd8",
+    "skid_tb.sv": "ca29f20c576d4ab89a9f15b77633132c39bdba3f098e4447dbcfded7604a1e8b",
+    "sources.json": "778611f77b88fcca379b066b890dd0d7d7bce8b5a65ae42f439a714b4e387578",
+    "ties.py": "485c9390729616ee567ebc354db8043e4900ed31d21b03c3dad5593400b5bae2",
+    "uart/__main__.py": "6ba19f4e22467ece64071f6eb2e8f3f2f2fcdaa736443cd09d59aac4d64b3550",
+    "uart/compare.sv": "5cfde42f6081710f6eea6f4a0ecc4ed5d0f9a255493f3221ff969f78270b9b94",
+    "uart/serial_tb.sv": "1d4bd5dca7a7fffe2dfe424aa62e7bd8968e04574a1424684072c805eea5a3ca",
+    "wbscope.py": "624f77914e62357251d6e6740a4fdd938f4b681d1ca8a9a43fd6ccf4f1bd4522"
+  },
+  "records": {
+    "cycles.json": "1c16c4bff97e0357c2d202e3a73e3d4a819eca84ec534523cd564fa0ec57cd41",
+    "direct.json": "bfc4b4f264c7dc6cd3142e5fa2a4058f7901380192850360dff84476d2c943a3",
+    "fifo/antt.json": "2da6bf847ce4ce23bc51f2aa6cb524df732d532f9e964ce954f442d6979f9972",
+    "fifo/closed.ww": "e97475b837cd160067177cad98178dff9c7a1442ba214e860c0eb480e327530c",
+    "fifo/experiment.json": "3a68e0f5da24e60ed38b8cc9c945d31e77d600602fb251b84bd78d5f0d19f88a",
+    "fifo/proof.json": "1c543a2ec382fccf3749fb24f340f6355130b494711b8e9f107093af40f55f93",
+    "hidden/antt.json": "c8da8808d9b2f479fb6e2dae4bee1256abe149ff004682b72eafdcfee617b8e5",
+    "hidden/closed.ww": "5629a38ca5a4d9daefb09f3e6c63f1678327f2d9b4ef4bee8c72ea42fb7bd0f1",
+    "hidden/experiment.json": "624e36f35d241b64092596a37b4932dcac17e228e805ca0ccf08f352d3af9024",
+    "hidden/proof.json": "5486b06bf5e0c512de40759b27cd74ac8bc67c8f80d6e6a57f17ec835e1b3714",
+    "holdout.json": "a79d6219df0ac3236f39952af211efc3566aeb0a7ff6caba2ff94d78da5dceba",
+    "integrated.json": "1e1d21bc3ed2f675e25645778801a0c37e6826d10badd1c49525aa305a119870",
+    "limits.json": "a441b3d71296c8d8c5614ab64881ade6f0538777b37386629a403584d1e0bbad",
+    "pico.json": "6cfd564d2a7f0f12407e4bd29cf815d86163dd31e103654abf39bec83c0499ef",
+    "pico.vcd": "ea91bc15fcdc4e83503d030a9259b2aa4bd68150bfcb96815982492270104d63",
+    "placement.json": "ae1ece9d95a41e52dd098bf9a8622636d4a17ec5c91faee4d48a23395f2334d3",
+    "queries/lanes-boolean.ww": "1d64433f0809035d2c7488f1904abfb925b7c3aa3472c657e63fef7e742d9ad3",
+    "queries/lanes-bound.ww": "9a2e3a4b00e5f4951fccf1fa3f0e8fcfc8dea140463b0c2b5fd5ca571344583d",
+    "queries/uart-cuts.ww": "8d475b95047ab8e0a71ae106fda2ba425910934b9b5310bd20285769e2b8be0d",
+    "queries/uart-plain.ww": "c70f42d359aa1aee99a72160ca3716428b308c90bdcca5fa901d5309c545b922",
+    "reachable.json": "05f3d97816ac5a62d1466ad0d51009d719fd92e07a171487e8beabbf148c7fe1",
+    "reads/adversary.json": "5eefbb93563581118d96119f9ff175d652fcbc99685ee4e70b043098adc1f6aa",
+    "reads/antt.json": "9887bb753a0ec55fc291526dbd39f2d35bde9af16ccffee160608edf47614a9b",
+    "reads.json": "094a639c2c69b894fe554c4f2024595880cd7fc92d0a282a993b8b6e6fa17cfa",
+    "refusals.json": "52ecb9e1d4eccb5a86780014b7675852b7d3a3c860f19d9eb7b93d527c98583d",
+    "scaling.json": "0f34ecce7e5fb3e3e0da889687b551b0685a82987ba29437e3c1a559e58dc2b2",
+    "ties.json": "45ccad0a258e242c1a4abd8e442378973ea3a5e32680100f6183f2ebb71b0226",
+    "triangles/antt.json": "22e1b622ce2c641062fa6ecda1776f534f727f50c5c497c6c5eb0434c4ee3fb3",
+    "triangles/closed.ww": "1251ae57a7b6bc9bce25e704539dcc547266f95c699be77cc54a04f61cc36869",
+    "triangles/experiment.json": "270c8a608bdb135b0f899f0660916f3cbd152d68585a44292b07682b8b3bb692",
+    "triangles/proof.json": "ec95f5d4e51a072bc1ce4253d9fd636493a51f90ea32d56acd21f3dccea4fd83",
+    "uart.json": "58dc7df4f2307b934a4f00c8145e0836ab5940b0897c37f2eb637e137c89aaf1",
+    "uart.vcd": "d6926fbec97ceaa159664a38020acbe293cd4937b7d1b93aa181b8d92731dc15",
+    "wbscope.json": "ef54ee238367ad0a67e249c55a73e1858b92f959ac785c4f778539d20224454d"
+  }
+}

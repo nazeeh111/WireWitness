@@ -1,0 +1,68 @@
+{
+  "format": "wirewitness.limits/1",
+  "kernel": "59ff29c577acdbb32d032776ebaed30e541cc5c5159d35026e4807c6ab33acec",
+  "runner": true,
+  "rows": [
+    {
+      "name": "uart-plain",
+      "request_sha256": "c70f42d359aa1aee99a72160ca3716428b308c90bdcca5fa901d5309c545b922",
+      "exit": 1,
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "fuel": 100000
+    },
+    {
+      "name": "uart-cuts",
+      "request_sha256": "8d475b95047ab8e0a71ae106fda2ba425910934b9b5310bd20285769e2b8be0d",
+      "exit": 0,
+      "stdout_sha256": "a408d42529ae4f05463e303cceacef8f1924f5bd1d06d97215e88c6818197d51",
+      "fuel": 100000,
+      "nodes": 260,
+      "leaves": 157
+    },
+    {
+      "name": "lanes-bound",
+      "request_sha256": "9a2e3a4b00e5f4951fccf1fa3f0e8fcfc8dea140463b0c2b5fd5ca571344583d",
+      "exit": 0,
+      "stdout_sha256": "ab61832c467547b45863fec9beb9eb20133daf0ad086d3b97b07e687180646f0"
+    },
+    {
+      "name": "lanes-boolean",
+      "request_sha256": "1d64433f0809035d2c7488f1904abfb925b7c3aa3472c657e63fef7e742d9ad3",
+      "exit": 1,
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "fuel": 4096
+    },
+    {
+      "name": "higher limit",
+      "request_sha256": "e7eb0bdadd3cb4aedc28bf58ec1d70e06d4c0a5b1989cad064352cccb3778d15",
+      "exit": 0,
+      "stdout_sha256": "bf0eb43923e7339f049b20ce307b6d174fe29b898de70d26c36d343b091306de",
+      "fuel": 400000,
+      "nodes": 114241,
+      "leaves": 57121
+    },
+    {
+      "name": "one node short",
+      "request_sha256": "147791df9069e3dc54c38fc54e1ac5624274b2d5eb0e1f63c1492842ac4510e3",
+      "exit": 1,
+      "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "fuel": 114240
+    },
+    {
+      "name": "exact node count",
+      "request_sha256": "0b5d70664a1a851868c14cef668b70b531b6ad1509899bcd95d0238167930b55",
+      "exit": 0,
+      "stdout_sha256": "bf0eb43923e7339f049b20ce307b6d174fe29b898de70d26c36d343b091306de",
+      "fuel": 114241,
+      "nodes": 114241,
+      "leaves": 57121
+    },
+    {
+      "name": "replay",
+      "request_sha256": "6e3d2d7270d40d53f7ac05fa880bcea8a0959d6f89efa919816e7e9c0b2cda56",
+      "exit": 0,
+      "stdout_sha256": "bf0eb43923e7339f049b20ce307b6d174fe29b898de70d26c36d343b091306de",
+      "bytes": 406732
+    }
+  ]
+}

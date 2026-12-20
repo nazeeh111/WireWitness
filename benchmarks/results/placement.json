@@ -1,5 +1,9 @@
 {
   "format": "wirewitness.benchmark/1",
+  "wirewitness": "0.1.0",
+  "experiment_format": "wirewitness.experiment/2",
+  "host_modules_sha256": "df1916d156065d867f4ba476cd2d8156b2b7fc3d51901b2c2a36a38feb8fa4cc",
+  "benchmark_modules_sha256": "0a0078dc5f0d3397cd0b8f75243ef77156c1efc406fb7f9d63c79b215ed14f3e",
   "platform": [
     "Darwin",
     "27.2.0",
@@ -9,9 +13,17 @@
   "yosys": "Yosys 0.70+219 (git sha1 5053d0e26, Release, Clang /usr/local/osxcross/target/bin/aarch64-apple-darwin25.5-clang++ 21.1.8)",
   "z3": "Z3 version 4.15.5 - 64 bit",
   "iverilog": "Icarus Verilog version 14.0 (devel) (s20260301-670-g2b8d42dc0-dirty)",
+  "vvp": "Icarus Verilog runtime version 14.0 (devel) (s20260301-670-g2b8d42dc0-dirty)",
   "nextpnr": "\"nextpnr-ice40\" -- Next Generation Place and Route (Version nextpnr-0.11.1-79-g22c5adf4)",
-  "kernel": "dcefc4756eaa1d9e7358830bdd9e7bff1a1d8b00258757f2f5c0daa308bed4f1",
+  "kernel": "59ff29c577acdbb32d032776ebaed30e541cc5c5159d35026e4807c6ab33acec",
   "runner": true,
+  "process_usage": {
+    "wall_s": 1216.971,
+    "cpu_s": 74.162,
+    "host_peak_rss_bytes": 192528384,
+    "children_maxrss_bytes": 1411317760
+  },
+  "timeout_s": 1800,
   "repeat": 3,
   "rows": [
     {
@@ -21,9 +33,15 @@
         "sources": {
           "axis_register.v": "599fde2d6c2d806643bbffb7c444297e69a71871f962d4b741ec1914342e0d39"
         },
-        "netlist": "65541ab120d8d60adc2b1754f4852b11322e61e68802f8033ca9f6cdf91d2520"
+        "netlist": "1a2c5ebdd56c8d9699d4ef175df7d9a899e5f801f52c1ed952b88201fb9c83c7"
       },
-      "import_ms": 712.402,
+      "artifacts_sha256": {
+        "closed.ww": "6cac7194f6f5536e7800fe1ec707f6008584acb972d22a5d54142039368d66e8",
+        "monitor.sv": "fea25cd030de3ee7026c320c7faaad24809610c04529f86d3a08e3773affc84b",
+        "instrumented.sv": "be64876c39a3fa851f4e7a326b1cc7d3b9ceb39991058d17bb518d84893f48b2",
+        "attached.sv": "78520d305a3de6609cf6c4f18dc52c348dba917cad609a53c8efb36dfdbba15c"
+      },
+      "import_ms": 1044.179,
       "state_bits": 111,
       "gates": 189,
       "cone_nodes": 73,
@@ -36,18 +54,32 @@
       ],
       "pairs": 2,
       "numeric_payments": 2,
-      "prepare_ms": 499.36,
-      "eda_ms": 4447.103,
-      "standalone_mapping_ms": 16262.725,
-      "replay_ms": 4300.945,
+      "prepare_ms": 503.753,
+      "eda_ms": 5802.997,
+      "standalone_mapping_ms": 21554.039,
+      "replay_ms": 6238.994,
       "rewrites": 5,
       "obligations": 11,
       "leaves": 12,
-      "proof_bytes": 7339,
-      "kernel_ms": 6275.119,
+      "proof_bytes": 8339,
+      "kernel_ms": 5780.205,
       "eda": {
         "monitor_replay": true,
         "integration_elaborated": true,
+        "dut_preservation": {
+          "state_bits": 79,
+          "dut_output_bits": 56,
+          "tap_bus_bits": 4
+        },
+        "observer_equivalence": {
+          "pin_bits": 4,
+          "samples": 3,
+          "word_bits": 12
+        },
+        "attachment": {
+          "dut_ports": 18,
+          "pin_bits": 4
+        },
         "yosys_sat_checks": 5
       },
       "replayed": true,
@@ -80,164 +112,164 @@
       },
       "methods": {
         "wirewitness": {
-          "median_cpu_ms": 82.696,
-          "median_ms": 1463.085,
+          "median_cpu_ms": 83.548,
+          "median_ms": 1190.871,
           "runs": [
             {
               "cost": 2,
               "sat_calls": 33,
               "maxsmt_calls": 0,
-              "cpu_ms": 99.982,
-              "wall_ms": 1463.085
+              "cpu_ms": 88.388,
+              "wall_ms": 1041.937
             },
             {
               "cost": 2,
               "sat_calls": 33,
               "maxsmt_calls": 0,
-              "cpu_ms": 82.696,
-              "wall_ms": 1499.746
+              "cpu_ms": 82.676,
+              "wall_ms": 1190.871
             },
             {
               "cost": 2,
               "sat_calls": 33,
               "maxsmt_calls": 0,
-              "cpu_ms": 77.384,
-              "wall_ms": 1111.552
+              "cpu_ms": 83.548,
+              "wall_ms": 1298.534
             }
           ]
         },
         "maxsmt": {
-          "median_cpu_ms": 104.117,
-          "median_ms": 1636.991,
+          "median_cpu_ms": 109.302,
+          "median_ms": 1206.897,
           "runs": [
             {
               "cost": 2,
               "sat_calls": 33,
               "maxsmt_calls": 2,
-              "cpu_ms": 107.204,
-              "wall_ms": 1636.991
+              "cpu_ms": 109.657,
+              "wall_ms": 1206.897
             },
             {
               "cost": 2,
               "sat_calls": 33,
               "maxsmt_calls": 2,
-              "cpu_ms": 103.955,
-              "wall_ms": 1066.797
+              "cpu_ms": 109.302,
+              "wall_ms": 1418.977
             },
             {
               "cost": 2,
               "sat_calls": 33,
               "maxsmt_calls": 2,
-              "cpu_ms": 104.117,
-              "wall_ms": 1755.06
+              "cpu_ms": 104.582,
+              "wall_ms": 1111.217
             }
           ]
         },
         "exhaustive": {
-          "median_cpu_ms": 29.217,
-          "median_ms": 388.347,
+          "median_cpu_ms": 26.891,
+          "median_ms": 181.257,
           "runs": [
             {
               "cost": 2,
               "sat_calls": 6,
               "maxsmt_calls": 0,
-              "cpu_ms": 30.177,
-              "wall_ms": 427.154
+              "cpu_ms": 25.246,
+              "wall_ms": 181.257
             },
             {
               "cost": 2,
               "sat_calls": 6,
               "maxsmt_calls": 0,
-              "cpu_ms": 25.627,
-              "wall_ms": 272.304
+              "cpu_ms": 26.891,
+              "wall_ms": 237.835
             },
             {
               "cost": 2,
               "sat_calls": 6,
               "maxsmt_calls": 0,
-              "cpu_ms": 29.217,
-              "wall_ms": 388.347
+              "cpu_ms": 31.119,
+              "wall_ms": 170.504
             }
           ]
         },
         "price_first": {
-          "median_cpu_ms": 27.343,
-          "median_ms": 451.556,
+          "median_cpu_ms": 25.9,
+          "median_ms": 349.333,
           "runs": [
             {
               "cost": 2,
               "sat_calls": 8,
               "maxsmt_calls": 0,
-              "cpu_ms": 33.047,
-              "wall_ms": 376.047
+              "cpu_ms": 25.651,
+              "wall_ms": 138.244
             },
             {
               "cost": 2,
               "sat_calls": 8,
               "maxsmt_calls": 0,
-              "cpu_ms": 26.952,
-              "wall_ms": 499.717
+              "cpu_ms": 25.9,
+              "wall_ms": 349.333
             },
             {
               "cost": 2,
               "sat_calls": 8,
               "maxsmt_calls": 0,
-              "cpu_ms": 27.343,
-              "wall_ms": 451.556
+              "cpu_ms": 33.815,
+              "wall_ms": 429.409
             }
           ]
         },
         "source_order": {
-          "median_cpu_ms": 29.404,
-          "median_ms": 468.331,
+          "median_cpu_ms": 31.011,
+          "median_ms": 315.183,
           "runs": [
             {
               "cost": 3,
               "sat_calls": 8,
               "maxsmt_calls": 0,
-              "cpu_ms": 28.069,
-              "wall_ms": 468.331
+              "cpu_ms": 30.994,
+              "wall_ms": 239.819
             },
             {
               "cost": 3,
               "sat_calls": 8,
               "maxsmt_calls": 0,
-              "cpu_ms": 29.404,
-              "wall_ms": 836.925
+              "cpu_ms": 31.881,
+              "wall_ms": 381.709
             },
             {
               "cost": 3,
               "sat_calls": 8,
               "maxsmt_calls": 0,
-              "cpu_ms": 30.926,
-              "wall_ms": 320.836
+              "cpu_ms": 31.011,
+              "wall_ms": 315.183
             }
           ]
         },
         "no_shrink": {
-          "median_cpu_ms": 54.461,
-          "median_ms": 636.754,
+          "median_cpu_ms": 63.002,
+          "median_ms": 503.906,
           "runs": [
             {
               "cost": 2,
               "sat_calls": 7,
               "maxsmt_calls": 0,
-              "cpu_ms": 54.461,
-              "wall_ms": 636.754
+              "cpu_ms": 64.562,
+              "wall_ms": 738.201
             },
             {
               "cost": 2,
               "sat_calls": 7,
               "maxsmt_calls": 0,
-              "cpu_ms": 57.276,
-              "wall_ms": 906.467
+              "cpu_ms": 61.633,
+              "wall_ms": 413.54
             },
             {
               "cost": 2,
               "sat_calls": 7,
               "maxsmt_calls": 0,
-              "cpu_ms": 49.719,
-              "wall_ms": 228.037
+              "cpu_ms": 63.002,
+              "wall_ms": 503.906
             }
           ]
         }
@@ -250,9 +282,15 @@
         "sources": {
           "axis_fifo.v": "aefddc67fc3552d919280424606fc6b048e61d7df9ee7ee0f8801c082c1cfc39"
         },
-        "netlist": "13915d6ca2bb57c45ac129fa0b6b5fe04a8766fbe9ba9a419c4b103aa342be43"
+        "netlist": "4ee2b1e7cb7de576f612a9857d832bfd36b842d86fcddd16aef0aef7244068f3"
       },
-      "import_ms": 1947.915,
+      "artifacts_sha256": {
+        "closed.ww": "710834c06cf3c940310d3384d267ba4cd24854726d7b06db9c2775f983794f09",
+        "monitor.sv": "206650fdeb1d6d609da6528015d32215e09330ec95a8cd08968969251d4a487a",
+        "instrumented.sv": "1817b285d11f565095fb587e35a53b723ecd367b40e752026a8cf4138cebc632",
+        "attached.sv": "b35ddca1e1c841025d2e6379a668c2571ce8828f084da9df243f812568f17aa0"
+      },
+      "import_ms": 4963.268,
       "state_bits": 556,
       "gates": 1661,
       "cone_nodes": 200,
@@ -265,18 +303,32 @@
       ],
       "pairs": 2,
       "numeric_payments": 2,
-      "prepare_ms": 74.968,
-      "eda_ms": 18539.881,
-      "standalone_mapping_ms": 20330.139,
-      "replay_ms": 11348.318,
+      "prepare_ms": 765.772,
+      "eda_ms": 39535.312,
+      "standalone_mapping_ms": 29407.684,
+      "replay_ms": 16383.515,
       "rewrites": 0,
       "obligations": 6,
       "leaves": 16,
-      "proof_bytes": 17841,
-      "kernel_ms": 4738.54,
+      "proof_bytes": 20773,
+      "kernel_ms": 5236.13,
       "eda": {
         "monitor_replay": true,
         "integration_elaborated": true,
+        "dut_preservation": {
+          "state_bits": 389,
+          "dut_output_bits": 54,
+          "tap_bus_bits": 3
+        },
+        "observer_equivalence": {
+          "pin_bits": 3,
+          "samples": 2,
+          "word_bits": 6
+        },
+        "attachment": {
+          "dut_ports": 25,
+          "pin_bits": 3
+        },
         "yosys_sat_checks": 5
       },
       "replayed": true,
@@ -309,164 +361,164 @@
       },
       "methods": {
         "wirewitness": {
-          "median_cpu_ms": 98.702,
-          "median_ms": 906.77,
+          "median_cpu_ms": 122.08,
+          "median_ms": 3361.84,
           "runs": [
             {
               "cost": 2,
               "sat_calls": 31,
               "maxsmt_calls": 0,
-              "cpu_ms": 109.502,
-              "wall_ms": 1537.604
+              "cpu_ms": 126.704,
+              "wall_ms": 2972.873
             },
             {
               "cost": 2,
               "sat_calls": 31,
               "maxsmt_calls": 0,
-              "cpu_ms": 98.702,
-              "wall_ms": 906.77
+              "cpu_ms": 122.08,
+              "wall_ms": 3361.84
             },
             {
               "cost": 2,
               "sat_calls": 31,
               "maxsmt_calls": 0,
-              "cpu_ms": 93.45,
-              "wall_ms": 791.605
+              "cpu_ms": 120.686,
+              "wall_ms": 3981.864
             }
           ]
         },
         "maxsmt": {
-          "median_cpu_ms": 128.012,
-          "median_ms": 913.601,
+          "median_cpu_ms": 148.169,
+          "median_ms": 3250.181,
           "runs": [
             {
               "cost": 2,
               "sat_calls": 31,
               "maxsmt_calls": 2,
-              "cpu_ms": 128.012,
-              "wall_ms": 913.601
+              "cpu_ms": 156.123,
+              "wall_ms": 3257.835
             },
             {
               "cost": 2,
               "sat_calls": 31,
               "maxsmt_calls": 2,
-              "cpu_ms": 132.921,
-              "wall_ms": 1040.442
+              "cpu_ms": 118.532,
+              "wall_ms": 1443.705
             },
             {
               "cost": 2,
               "sat_calls": 31,
               "maxsmt_calls": 2,
-              "cpu_ms": 113.987,
-              "wall_ms": 858.466
+              "cpu_ms": 148.169,
+              "wall_ms": 3250.181
             }
           ]
         },
         "exhaustive": {
-          "median_cpu_ms": 31.227,
-          "median_ms": 268.525,
+          "median_cpu_ms": 34.95,
+          "median_ms": 528.963,
           "runs": [
             {
               "cost": 2,
               "sat_calls": 7,
               "maxsmt_calls": 0,
-              "cpu_ms": 33.057,
-              "wall_ms": 297.237
+              "cpu_ms": 33.035,
+              "wall_ms": 528.963
             },
             {
               "cost": 2,
               "sat_calls": 7,
               "maxsmt_calls": 0,
-              "cpu_ms": 31.227,
-              "wall_ms": 175.93
+              "cpu_ms": 34.95,
+              "wall_ms": 533.206
             },
             {
               "cost": 2,
               "sat_calls": 7,
               "maxsmt_calls": 0,
-              "cpu_ms": 29.473,
-              "wall_ms": 268.525
+              "cpu_ms": 36.275,
+              "wall_ms": 357.054
             }
           ]
         },
         "price_first": {
-          "median_cpu_ms": 32.545,
-          "median_ms": 138.542,
+          "median_cpu_ms": 32.767,
+          "median_ms": 473.815,
           "runs": [
             {
               "cost": 2,
               "sat_calls": 8,
               "maxsmt_calls": 0,
-              "cpu_ms": 33.706,
-              "wall_ms": 215.679
+              "cpu_ms": 32.767,
+              "wall_ms": 473.815
             },
             {
               "cost": 2,
               "sat_calls": 8,
               "maxsmt_calls": 0,
-              "cpu_ms": 32.545,
-              "wall_ms": 134.857
+              "cpu_ms": 33.249,
+              "wall_ms": 522.927
             },
             {
               "cost": 2,
               "sat_calls": 8,
               "maxsmt_calls": 0,
-              "cpu_ms": 27.291,
-              "wall_ms": 138.542
+              "cpu_ms": 30.595,
+              "wall_ms": 285.469
             }
           ]
         },
         "source_order": {
-          "median_cpu_ms": 32.061,
-          "median_ms": 186.229,
+          "median_cpu_ms": 35.293,
+          "median_ms": 554.767,
           "runs": [
             {
               "cost": 4,
               "sat_calls": 8,
               "maxsmt_calls": 0,
-              "cpu_ms": 31.307,
-              "wall_ms": 169.814
+              "cpu_ms": 31.19,
+              "wall_ms": 554.767
             },
             {
               "cost": 4,
               "sat_calls": 8,
               "maxsmt_calls": 0,
-              "cpu_ms": 32.061,
-              "wall_ms": 217.639
+              "cpu_ms": 36.019,
+              "wall_ms": 458.413
             },
             {
               "cost": 4,
               "sat_calls": 8,
               "maxsmt_calls": 0,
-              "cpu_ms": 34.077,
-              "wall_ms": 186.229
+              "cpu_ms": 35.293,
+              "wall_ms": 562.072
             }
           ]
         },
         "no_shrink": {
-          "median_cpu_ms": 63.906,
-          "median_ms": 325.496,
+          "median_cpu_ms": 70.869,
+          "median_ms": 983.179,
           "runs": [
             {
               "cost": 2,
               "sat_calls": 8,
               "maxsmt_calls": 0,
-              "cpu_ms": 63.906,
-              "wall_ms": 302.047
+              "cpu_ms": 66.807,
+              "wall_ms": 820.266
             },
             {
               "cost": 2,
               "sat_calls": 8,
               "maxsmt_calls": 0,
-              "cpu_ms": 59.931,
-              "wall_ms": 325.496
+              "cpu_ms": 84.123,
+              "wall_ms": 2140.851
             },
             {
               "cost": 2,
               "sat_calls": 8,
               "maxsmt_calls": 0,
-              "cpu_ms": 65.727,
-              "wall_ms": 407.637
+              "cpu_ms": 70.869,
+              "wall_ms": 983.179
             }
           ]
         }
@@ -479,9 +531,15 @@
         "sources": {
           "uart_rx.v": "e686104e5ff2d25fa1504e8d08259cef508f2ec9c9e8cfa63364f3fcb39b9f5c"
         },
-        "netlist": "f5c5ae8d68e9859d66186511ee41de3b6d6ba35e9026146879fa367b40c7846a"
+        "netlist": "74161ad95b8744efa867abc581384f98ec3871362b12c8b8b6ffffc082bc3e6d"
       },
-      "import_ms": 2626.987,
+      "artifacts_sha256": {
+        "closed.ww": "8017ab2764890ea8d09a1d918b312af91bd5d62cc9d48b3afc4e68a01c921162",
+        "monitor.sv": "112457e427ae44f44c716dc17eb79befb84a6f74b51fe76e85c179152975c470",
+        "instrumented.sv": "4bcb1daf0e7ae3dbd2ca84bf75b8adaed90282cfb64460b0b9ea1f3dc921ce70",
+        "attached.sv": "155e5b04b9065d9d239bdb1d6db70b3333dbbb6afaf2e6de6e2720eb09129eec"
+      },
+      "import_ms": 4554.085,
       "state_bits": 44,
       "gates": 638,
       "cone_nodes": 810,
@@ -491,18 +549,32 @@
       "selected": [],
       "pairs": 0,
       "numeric_payments": 0,
-      "prepare_ms": 1837.673,
-      "eda_ms": 7063.757,
-      "standalone_mapping_ms": 24722.573,
-      "replay_ms": 9515.008,
+      "prepare_ms": 2482.489,
+      "eda_ms": 12603.808,
+      "standalone_mapping_ms": 30449.152,
+      "replay_ms": 11799.162,
       "rewrites": 53,
       "obligations": 56,
       "leaves": 159,
       "proof_bytes": 4587,
-      "kernel_ms": 6418.825,
+      "kernel_ms": 5059.226,
       "eda": {
         "monitor_replay": true,
         "integration_elaborated": true,
+        "dut_preservation": {
+          "state_bits": 44,
+          "dut_output_bits": 12,
+          "tap_bus_bits": 1
+        },
+        "observer_equivalence": {
+          "pin_bits": 1,
+          "samples": 2,
+          "word_bits": 2
+        },
+        "attachment": {
+          "dut_ports": 10,
+          "pin_bits": 1
+        },
         "yosys_sat_checks": 5
       },
       "replayed": true,
@@ -535,164 +607,164 @@
       },
       "methods": {
         "wirewitness": {
-          "median_cpu_ms": 113.829,
-          "median_ms": 938.173,
+          "median_cpu_ms": 102.539,
+          "median_ms": 1383.663,
           "runs": [
             {
               "cost": 0,
               "sat_calls": 3,
               "maxsmt_calls": 0,
-              "cpu_ms": 115.632,
-              "wall_ms": 934.147
+              "cpu_ms": 106.429,
+              "wall_ms": 1024.367
             },
             {
               "cost": 0,
               "sat_calls": 3,
               "maxsmt_calls": 0,
-              "cpu_ms": 113.829,
-              "wall_ms": 4322.094
+              "cpu_ms": 102.539,
+              "wall_ms": 1383.663
             },
             {
               "cost": 0,
               "sat_calls": 3,
               "maxsmt_calls": 0,
-              "cpu_ms": 102.146,
-              "wall_ms": 938.173
+              "cpu_ms": 100.584,
+              "wall_ms": 1722.841
             }
           ]
         },
         "maxsmt": {
-          "median_cpu_ms": 97.495,
-          "median_ms": 750.235,
+          "median_cpu_ms": 102.05,
+          "median_ms": 1618.18,
           "runs": [
             {
               "cost": 0,
               "sat_calls": 3,
               "maxsmt_calls": 0,
-              "cpu_ms": 96.863,
-              "wall_ms": 750.235
+              "cpu_ms": 103.969,
+              "wall_ms": 1833.51
             },
             {
               "cost": 0,
               "sat_calls": 3,
               "maxsmt_calls": 0,
-              "cpu_ms": 97.495,
-              "wall_ms": 605.508
+              "cpu_ms": 102.05,
+              "wall_ms": 1049.036
             },
             {
               "cost": 0,
               "sat_calls": 3,
               "maxsmt_calls": 0,
-              "cpu_ms": 106.81,
-              "wall_ms": 1258.788
+              "cpu_ms": 97.343,
+              "wall_ms": 1618.18
             }
           ]
         },
         "exhaustive": {
-          "median_cpu_ms": 63.983,
-          "median_ms": 768.587,
+          "median_cpu_ms": 62.124,
+          "median_ms": 662.165,
           "runs": [
             {
               "cost": 0,
               "sat_calls": 1,
               "maxsmt_calls": 0,
-              "cpu_ms": 63.983,
-              "wall_ms": 571.787
+              "cpu_ms": 63.031,
+              "wall_ms": 662.165
             },
             {
               "cost": 0,
               "sat_calls": 1,
               "maxsmt_calls": 0,
-              "cpu_ms": 60.94,
-              "wall_ms": 768.587
+              "cpu_ms": 62.124,
+              "wall_ms": 795.278
             },
             {
               "cost": 0,
               "sat_calls": 1,
               "maxsmt_calls": 0,
-              "cpu_ms": 66.504,
-              "wall_ms": 1213.805
+              "cpu_ms": 58.851,
+              "wall_ms": 656.964
             }
           ]
         },
         "price_first": {
-          "median_cpu_ms": 63.012,
-          "median_ms": 959.972,
+          "median_cpu_ms": 57.533,
+          "median_ms": 725.088,
           "runs": [
             {
               "cost": 0,
               "sat_calls": 1,
               "maxsmt_calls": 0,
-              "cpu_ms": 58.509,
-              "wall_ms": 881.629
+              "cpu_ms": 54.739,
+              "wall_ms": 725.088
             },
             {
               "cost": 0,
               "sat_calls": 1,
               "maxsmt_calls": 0,
-              "cpu_ms": 66.058,
-              "wall_ms": 1125.676
+              "cpu_ms": 57.533,
+              "wall_ms": 719.357
             },
             {
               "cost": 0,
               "sat_calls": 1,
               "maxsmt_calls": 0,
-              "cpu_ms": 63.012,
-              "wall_ms": 959.972
+              "cpu_ms": 58.513,
+              "wall_ms": 1036.881
             }
           ]
         },
         "source_order": {
-          "median_cpu_ms": 61.657,
-          "median_ms": 611.569,
+          "median_cpu_ms": 56.989,
+          "median_ms": 667.598,
           "runs": [
             {
               "cost": 0,
               "sat_calls": 1,
               "maxsmt_calls": 0,
-              "cpu_ms": 61.657,
-              "wall_ms": 959.077
+              "cpu_ms": 61.027,
+              "wall_ms": 635.566
             },
             {
               "cost": 0,
               "sat_calls": 1,
               "maxsmt_calls": 0,
-              "cpu_ms": 63.203,
-              "wall_ms": 611.569
+              "cpu_ms": 55.537,
+              "wall_ms": 941.186
             },
             {
               "cost": 0,
               "sat_calls": 1,
               "maxsmt_calls": 0,
-              "cpu_ms": 58.514,
-              "wall_ms": 491.533
+              "cpu_ms": 56.989,
+              "wall_ms": 667.598
             }
           ]
         },
         "no_shrink": {
-          "median_cpu_ms": 103.538,
-          "median_ms": 971.304,
+          "median_cpu_ms": 103.299,
+          "median_ms": 1483.735,
           "runs": [
             {
               "cost": 0,
               "sat_calls": 3,
               "maxsmt_calls": 0,
-              "cpu_ms": 100.023,
-              "wall_ms": 721.481
+              "cpu_ms": 103.299,
+              "wall_ms": 1138.621
             },
             {
               "cost": 0,
               "sat_calls": 3,
               "maxsmt_calls": 0,
-              "cpu_ms": 107.711,
-              "wall_ms": 1762.959
+              "cpu_ms": 101.401,
+              "wall_ms": 1483.735
             },
             {
               "cost": 0,
               "sat_calls": 3,
               "maxsmt_calls": 0,
-              "cpu_ms": 103.538,
-              "wall_ms": 971.304
+              "cpu_ms": 103.528,
+              "wall_ms": 1951.26
             }
           ]
         }
@@ -705,9 +777,14 @@
         "sources": {
           "uart_rx.v": "e686104e5ff2d25fa1504e8d08259cef508f2ec9c9e8cfa63364f3fcb39b9f5c"
         },
-        "netlist": "f5c5ae8d68e9859d66186511ee41de3b6d6ba35e9026146879fa367b40c7846a"
+        "netlist": "74161ad95b8744efa867abc581384f98ec3871362b12c8b8b6ffffc082bc3e6d"
       },
-      "import_ms": 2789.506,
+      "artifacts_sha256": {
+        "closed.ww": "545fcc36db7c06c3262e4d5b76f230985412bbbd35ad2ab081b1d0037fde0db8",
+        "monitor.sv": "33e45c0540ac867721f8a3626e16704be01c46fd7e695e93fb0ed4143e618ee3",
+        "instrumented.sv": "3f4f2a333a96a3725fa51d7efba136e7c035235f48f318ccc37fe727acaf18b1"
+      },
+      "import_ms": 3238.784,
       "state_bits": 44,
       "gates": 638,
       "cone_nodes": 51,
@@ -721,18 +798,28 @@
       ],
       "pairs": 3,
       "numeric_payments": 3,
-      "prepare_ms": 1667.516,
-      "eda_ms": 8477.702,
-      "standalone_mapping_ms": 27125.169,
-      "replay_ms": 12979.527,
+      "prepare_ms": 504.36,
+      "eda_ms": 10323.045,
+      "standalone_mapping_ms": 29434.777,
+      "replay_ms": 13281.623,
       "rewrites": 5,
       "obligations": 12,
       "leaves": 13,
-      "proof_bytes": 9114,
-      "kernel_ms": 9560.391,
+      "proof_bytes": 10032,
+      "kernel_ms": 5832.336,
       "eda": {
         "monitor_replay": true,
         "integration_elaborated": true,
+        "dut_preservation": {
+          "state_bits": 44,
+          "dut_output_bits": 12,
+          "tap_bus_bits": 25
+        },
+        "observer_equivalence": {
+          "pin_bits": 25,
+          "samples": 1,
+          "word_bits": 25
+        },
         "yosys_sat_checks": 4
       },
       "replayed": true,
@@ -763,164 +850,164 @@
       },
       "methods": {
         "wirewitness": {
-          "median_cpu_ms": 124.613,
-          "median_ms": 3809.573,
+          "median_cpu_ms": 109.136,
+          "median_ms": 2382.588,
           "runs": [
             {
               "cost": 20,
               "sat_calls": 46,
               "maxsmt_calls": 0,
-              "cpu_ms": 101.404,
-              "wall_ms": 1532.5
+              "cpu_ms": 109.136,
+              "wall_ms": 2194.548
             },
             {
               "cost": 20,
               "sat_calls": 46,
               "maxsmt_calls": 0,
-              "cpu_ms": 126.328,
-              "wall_ms": 3809.573
+              "cpu_ms": 111.425,
+              "wall_ms": 2480.549
             },
             {
               "cost": 20,
               "sat_calls": 46,
               "maxsmt_calls": 0,
-              "cpu_ms": 124.613,
-              "wall_ms": 4180.031
+              "cpu_ms": 108.378,
+              "wall_ms": 2382.588
             }
           ]
         },
         "maxsmt": {
-          "median_cpu_ms": 153.067,
-          "median_ms": 3309.7,
+          "median_cpu_ms": 128.17,
+          "median_ms": 1605.661,
           "runs": [
             {
               "cost": 20,
               "sat_calls": 46,
               "maxsmt_calls": 3,
-              "cpu_ms": 153.067,
-              "wall_ms": 3309.7
+              "cpu_ms": 128.17,
+              "wall_ms": 1412.937
             },
             {
               "cost": 20,
               "sat_calls": 46,
               "maxsmt_calls": 3,
-              "cpu_ms": 148.234,
-              "wall_ms": 3119.537
+              "cpu_ms": 122.08,
+              "wall_ms": 1605.661
             },
             {
               "cost": 20,
               "sat_calls": 46,
               "maxsmt_calls": 3,
-              "cpu_ms": 163.729,
-              "wall_ms": 5204.516
+              "cpu_ms": 139.909,
+              "wall_ms": 2511.339
             }
           ]
         },
         "exhaustive": {
-          "median_cpu_ms": 43.762,
-          "median_ms": 924.18,
+          "median_cpu_ms": 33.943,
+          "median_ms": 454.049,
           "runs": [
             {
               "cost": 20,
               "sat_calls": 15,
               "maxsmt_calls": 0,
-              "cpu_ms": 40.197,
-              "wall_ms": 638.591
+              "cpu_ms": 35.781,
+              "wall_ms": 365.543
             },
             {
               "cost": 20,
               "sat_calls": 15,
               "maxsmt_calls": 0,
-              "cpu_ms": 43.762,
-              "wall_ms": 8895.308
+              "cpu_ms": 31.49,
+              "wall_ms": 454.049
             },
             {
               "cost": 20,
               "sat_calls": 15,
               "maxsmt_calls": 0,
-              "cpu_ms": 47.214,
-              "wall_ms": 924.18
+              "cpu_ms": 33.943,
+              "wall_ms": 502.851
             }
           ]
         },
         "price_first": {
-          "median_cpu_ms": 34.785,
-          "median_ms": 592.436,
+          "median_cpu_ms": 32.23,
+          "median_ms": 605.377,
           "runs": [
             {
               "cost": 20,
               "sat_calls": 7,
               "maxsmt_calls": 0,
-              "cpu_ms": 34.785,
-              "wall_ms": 476.954
+              "cpu_ms": 27.908,
+              "wall_ms": 184.201
             },
             {
               "cost": 20,
               "sat_calls": 7,
               "maxsmt_calls": 0,
-              "cpu_ms": 34.682,
-              "wall_ms": 847.101
+              "cpu_ms": 32.23,
+              "wall_ms": 605.377
             },
             {
               "cost": 20,
               "sat_calls": 7,
               "maxsmt_calls": 0,
-              "cpu_ms": 37.713,
-              "wall_ms": 592.436
+              "cpu_ms": 32.824,
+              "wall_ms": 653.517
             }
           ]
         },
         "source_order": {
-          "median_cpu_ms": 34.028,
-          "median_ms": 737.225,
+          "median_cpu_ms": 27.727,
+          "median_ms": 405.645,
           "runs": [
             {
               "cost": 20,
               "sat_calls": 7,
               "maxsmt_calls": 0,
-              "cpu_ms": 34.028,
-              "wall_ms": 632.172
+              "cpu_ms": 24.848,
+              "wall_ms": 160.636
             },
             {
               "cost": 20,
               "sat_calls": 7,
               "maxsmt_calls": 0,
-              "cpu_ms": 29.237,
-              "wall_ms": 1033.603
+              "cpu_ms": 27.727,
+              "wall_ms": 405.645
             },
             {
               "cost": 20,
               "sat_calls": 7,
               "maxsmt_calls": 0,
-              "cpu_ms": 39.687,
-              "wall_ms": 737.225
+              "cpu_ms": 29.718,
+              "wall_ms": 482.855
             }
           ]
         },
         "no_shrink": {
-          "median_cpu_ms": 80.244,
-          "median_ms": 2411.961,
+          "median_cpu_ms": 67.32,
+          "median_ms": 1111.702,
           "runs": [
             {
               "cost": 20,
               "sat_calls": 10,
               "maxsmt_calls": 0,
-              "cpu_ms": 68.275,
-              "wall_ms": 962.031
+              "cpu_ms": 64.37,
+              "wall_ms": 702.563
             },
             {
               "cost": 20,
               "sat_calls": 10,
               "maxsmt_calls": 0,
-              "cpu_ms": 80.244,
-              "wall_ms": 21329.52
+              "cpu_ms": 68.116,
+              "wall_ms": 1206.26
             },
             {
               "cost": 20,
               "sat_calls": 10,
               "maxsmt_calls": 0,
-              "cpu_ms": 84.196,
-              "wall_ms": 2411.961
+              "cpu_ms": 67.32,
+              "wall_ms": 1111.702
             }
           ]
         }
@@ -933,9 +1020,15 @@
         "sources": {
           "skidbuffer.v": "ed1fda9192563fd7fd7033b564e8cf47ad6cb63ba4f578ed2c302037d47a5389"
         },
-        "netlist": "17386163fdd72f7e8f455cbc8f330c954fc1fa73db1f8a2dee0b0dd11a0e5901"
+        "netlist": "6143420f25182b40170830ff703ea60cbf64d7fc63b8e05197b11a41c0ff2de2"
       },
-      "import_ms": 674.114,
+      "artifacts_sha256": {
+        "closed.ww": "0d60c0b30406bad1aeab1626bab1680eac08150d7c5ff33f95d2c28af773ef9d",
+        "monitor.sv": "ba88f2388ff97ce303cbed3b9cb68ac26f01e91d2dea0f87d276b780daf65cd3",
+        "instrumented.sv": "abc7b30dd80dc8acc9c7da51b38703020fbb8c2973d38e12b1f93f8d10d21d0a",
+        "attached.sv": "10809c1071c66624822efc286567134580525bba6707409f9ef7cfb5388c6efa"
+      },
+      "import_ms": 761.525,
       "state_bits": 66,
       "gates": 77,
       "cone_nodes": 35,
@@ -947,18 +1040,32 @@
       ],
       "pairs": 2,
       "numeric_payments": 2,
-      "prepare_ms": 103.751,
-      "eda_ms": 1385.893,
-      "standalone_mapping_ms": 17594.414,
-      "replay_ms": 5953.583,
+      "prepare_ms": 224.935,
+      "eda_ms": 5315.475,
+      "standalone_mapping_ms": 28302.436,
+      "replay_ms": 8258.264,
       "rewrites": 0,
       "obligations": 6,
       "leaves": 64,
-      "proof_bytes": 5107,
-      "kernel_ms": 4113.208,
+      "proof_bytes": 5603,
+      "kernel_ms": 7378.409,
       "eda": {
         "monitor_replay": true,
         "integration_elaborated": true,
+        "dut_preservation": {
+          "state_bits": 66,
+          "dut_output_bits": 34,
+          "tap_bus_bits": 4
+        },
+        "observer_equivalence": {
+          "pin_bits": 4,
+          "samples": 3,
+          "word_bits": 12
+        },
+        "attachment": {
+          "dut_ports": 8,
+          "pin_bits": 4
+        },
         "yosys_sat_checks": 5
       },
       "replayed": true,
@@ -991,164 +1098,164 @@
       },
       "methods": {
         "wirewitness": {
-          "median_cpu_ms": 85.05,
-          "median_ms": 1409.131,
+          "median_cpu_ms": 75.493,
+          "median_ms": 1239.868,
           "runs": [
             {
               "cost": 3,
               "sat_calls": 29,
               "maxsmt_calls": 0,
-              "cpu_ms": 96.022,
-              "wall_ms": 1409.131
+              "cpu_ms": 98.566,
+              "wall_ms": 2406.006
             },
             {
               "cost": 3,
               "sat_calls": 29,
               "maxsmt_calls": 0,
-              "cpu_ms": 85.05,
-              "wall_ms": 1454.071
+              "cpu_ms": 75.493,
+              "wall_ms": 1239.868
             },
             {
               "cost": 3,
               "sat_calls": 29,
               "maxsmt_calls": 0,
-              "cpu_ms": 70.914,
-              "wall_ms": 690.656
+              "cpu_ms": 72.697,
+              "wall_ms": 1141.718
             }
           ]
         },
         "maxsmt": {
-          "median_cpu_ms": 114.842,
-          "median_ms": 1270.557,
+          "median_cpu_ms": 110.624,
+          "median_ms": 1290.183,
           "runs": [
             {
               "cost": 3,
               "sat_calls": 29,
               "maxsmt_calls": 2,
-              "cpu_ms": 114.842,
-              "wall_ms": 1496.603
+              "cpu_ms": 116.588,
+              "wall_ms": 1619.134
             },
             {
               "cost": 3,
               "sat_calls": 29,
               "maxsmt_calls": 2,
-              "cpu_ms": 115.058,
-              "wall_ms": 1270.557
+              "cpu_ms": 110.624,
+              "wall_ms": 1290.183
             },
             {
               "cost": 3,
               "sat_calls": 29,
               "maxsmt_calls": 2,
-              "cpu_ms": 109.971,
-              "wall_ms": 720.095
+              "cpu_ms": 97.652,
+              "wall_ms": 1162.578
             }
           ]
         },
         "exhaustive": {
-          "median_cpu_ms": 34.242,
-          "median_ms": 453.617,
+          "median_cpu_ms": 32.929,
+          "median_ms": 547.441,
           "runs": [
             {
               "cost": 3,
               "sat_calls": 10,
               "maxsmt_calls": 0,
-              "cpu_ms": 32.522,
-              "wall_ms": 305.503
+              "cpu_ms": 31.542,
+              "wall_ms": 547.441
             },
             {
               "cost": 3,
               "sat_calls": 10,
               "maxsmt_calls": 0,
-              "cpu_ms": 38.151,
-              "wall_ms": 513.782
+              "cpu_ms": 35.403,
+              "wall_ms": 599.102
             },
             {
               "cost": 3,
               "sat_calls": 10,
               "maxsmt_calls": 0,
-              "cpu_ms": 34.242,
-              "wall_ms": 453.617
+              "cpu_ms": 32.929,
+              "wall_ms": 462.335
             }
           ]
         },
         "price_first": {
-          "median_cpu_ms": 33.228,
-          "median_ms": 315.073,
+          "median_cpu_ms": 29.231,
+          "median_ms": 336.153,
           "runs": [
             {
               "cost": 3,
               "sat_calls": 8,
               "maxsmt_calls": 0,
-              "cpu_ms": 33.505,
-              "wall_ms": 135.069
+              "cpu_ms": 27.908,
+              "wall_ms": 336.153
             },
             {
               "cost": 3,
               "sat_calls": 8,
               "maxsmt_calls": 0,
-              "cpu_ms": 33.228,
-              "wall_ms": 627.539
+              "cpu_ms": 32.64,
+              "wall_ms": 750.115
             },
             {
               "cost": 3,
               "sat_calls": 8,
               "maxsmt_calls": 0,
-              "cpu_ms": 29.511,
-              "wall_ms": 315.073
+              "cpu_ms": 29.231,
+              "wall_ms": 258.008
             }
           ]
         },
         "source_order": {
-          "median_cpu_ms": 35.089,
-          "median_ms": 333.015,
+          "median_cpu_ms": 28.771,
+          "median_ms": 395.349,
           "runs": [
             {
               "cost": 3,
               "sat_calls": 8,
               "maxsmt_calls": 0,
-              "cpu_ms": 35.089,
-              "wall_ms": 176.921
+              "cpu_ms": 28.771,
+              "wall_ms": 415.219
             },
             {
               "cost": 3,
               "sat_calls": 8,
               "maxsmt_calls": 0,
-              "cpu_ms": 33.403,
-              "wall_ms": 579.249
+              "cpu_ms": 28.025,
+              "wall_ms": 335.192
             },
             {
               "cost": 3,
               "sat_calls": 8,
               "maxsmt_calls": 0,
-              "cpu_ms": 35.639,
-              "wall_ms": 333.015
+              "cpu_ms": 30.518,
+              "wall_ms": 395.349
             }
           ]
         },
         "no_shrink": {
-          "median_cpu_ms": 64.791,
-          "median_ms": 694.866,
+          "median_cpu_ms": 58.665,
+          "median_ms": 608.23,
           "runs": [
             {
               "cost": 3,
               "sat_calls": 8,
               "maxsmt_calls": 0,
-              "cpu_ms": 64.791,
-              "wall_ms": 694.866
+              "cpu_ms": 62.557,
+              "wall_ms": 603.93
             },
             {
               "cost": 3,
               "sat_calls": 8,
               "maxsmt_calls": 0,
-              "cpu_ms": 68.483,
-              "wall_ms": 965.425
+              "cpu_ms": 54.438,
+              "wall_ms": 611.674
             },
             {
               "cost": 3,
               "sat_calls": 8,
               "maxsmt_calls": 0,
-              "cpu_ms": 54.648,
-              "wall_ms": 284.509
+              "cpu_ms": 58.665,
+              "wall_ms": 608.23
             }
           ]
         }
@@ -1161,9 +1268,14 @@
         "sources": {
           "ibex_counter.sv": "0e953e2e05b5070833029d0f6fed6d3a48fbd3c02dc05785962fb0d451425d8e"
         },
-        "netlist": "2ad816d6e30b60a02e0a1e0b28aebfb2c29029210216493d08a3ca0a07140fb1"
+        "netlist": "00fdb90a682ecd19bf78483b431d58859f00b255190e8dc85153d2e2f805aeab"
       },
-      "import_ms": 985.434,
+      "artifacts_sha256": {
+        "closed.ww": "4e6524009bdad4314bbb98053cfab2f454e04471ce00b0ec67ae4d8e3c49e17a",
+        "monitor.sv": "1ae4585299b088a2ea8a3916ef5a0e9025b5187cd2d9d71c02c2f2e61dfb4732",
+        "instrumented.sv": "57ffe2747a61ab242d22ca732bf7f14a447c17502ee04f02aa3035df49c9e8bf"
+      },
+      "import_ms": 1227.73,
       "state_bits": 32,
       "gates": 246,
       "cone_nodes": 101,
@@ -1176,18 +1288,28 @@
       ],
       "pairs": 2,
       "numeric_payments": 2,
-      "prepare_ms": 447.229,
-      "eda_ms": 3672.009,
-      "standalone_mapping_ms": 21197.835,
-      "replay_ms": 7124.829,
+      "prepare_ms": 463.388,
+      "eda_ms": 5889.28,
+      "standalone_mapping_ms": 25950.633,
+      "replay_ms": 9062.753,
       "rewrites": 5,
       "obligations": 11,
       "leaves": 12,
-      "proof_bytes": 11480,
-      "kernel_ms": 5029.476,
+      "proof_bytes": 12723,
+      "kernel_ms": 8629.012,
       "eda": {
         "monitor_replay": true,
         "integration_elaborated": true,
+        "dut_preservation": {
+          "state_bits": 32,
+          "dut_output_bits": 128,
+          "tap_bus_bits": 34
+        },
+        "observer_equivalence": {
+          "pin_bits": 34,
+          "samples": 1,
+          "word_bits": 34
+        },
         "yosys_sat_checks": 4
       },
       "replayed": true,
@@ -1218,164 +1340,164 @@
       },
       "methods": {
         "wirewitness": {
-          "median_cpu_ms": 120.133,
-          "median_ms": 1169.136,
+          "median_cpu_ms": 114.913,
+          "median_ms": 1697.562,
           "runs": [
             {
               "cost": 33,
               "sat_calls": 41,
               "maxsmt_calls": 0,
-              "cpu_ms": 120.133,
-              "wall_ms": 1169.136
+              "cpu_ms": 114.913,
+              "wall_ms": 1351.737
             },
             {
               "cost": 33,
               "sat_calls": 41,
               "maxsmt_calls": 0,
-              "cpu_ms": 122.166,
-              "wall_ms": 1327.227
+              "cpu_ms": 109.485,
+              "wall_ms": 1697.562
             },
             {
               "cost": 33,
               "sat_calls": 41,
               "maxsmt_calls": 0,
-              "cpu_ms": 110.583,
-              "wall_ms": 1030.376
+              "cpu_ms": 115.954,
+              "wall_ms": 2208.496
             }
           ]
         },
         "maxsmt": {
-          "median_cpu_ms": 143.899,
-          "median_ms": 1363.48,
+          "median_cpu_ms": 154.831,
+          "median_ms": 1976.428,
           "runs": [
             {
               "cost": 33,
               "sat_calls": 41,
               "maxsmt_calls": 2,
-              "cpu_ms": 143.899,
-              "wall_ms": 1271.904
+              "cpu_ms": 154.831,
+              "wall_ms": 1449.041
             },
             {
               "cost": 33,
               "sat_calls": 41,
               "maxsmt_calls": 2,
-              "cpu_ms": 136.828,
-              "wall_ms": 1363.48
+              "cpu_ms": 141.133,
+              "wall_ms": 1976.428
             },
             {
               "cost": 33,
               "sat_calls": 41,
               "maxsmt_calls": 2,
-              "cpu_ms": 150.849,
-              "wall_ms": 1760.062
+              "cpu_ms": 155.653,
+              "wall_ms": 3620.58
             }
           ]
         },
         "exhaustive": {
-          "median_cpu_ms": 34.799,
-          "median_ms": 284.0,
+          "median_cpu_ms": 31.766,
+          "median_ms": 294.517,
           "runs": [
             {
               "cost": 33,
               "sat_calls": 11,
               "maxsmt_calls": 0,
-              "cpu_ms": 34.799,
-              "wall_ms": 369.414
+              "cpu_ms": 30.179,
+              "wall_ms": 294.517
             },
             {
               "cost": 33,
               "sat_calls": 11,
               "maxsmt_calls": 0,
-              "cpu_ms": 28.614,
-              "wall_ms": 157.483
+              "cpu_ms": 31.766,
+              "wall_ms": 425.091
             },
             {
               "cost": 33,
               "sat_calls": 11,
               "maxsmt_calls": 0,
-              "cpu_ms": 39.858,
-              "wall_ms": 284.0
+              "cpu_ms": 37.578,
+              "wall_ms": 289.549
             }
           ]
         },
         "price_first": {
-          "median_cpu_ms": 35.801,
-          "median_ms": 174.467,
+          "median_cpu_ms": 37.233,
+          "median_ms": 478.492,
           "runs": [
             {
               "cost": 34,
               "sat_calls": 7,
               "maxsmt_calls": 0,
-              "cpu_ms": 35.801,
-              "wall_ms": 346.072
+              "cpu_ms": 37.233,
+              "wall_ms": 357.695
             },
             {
               "cost": 34,
               "sat_calls": 7,
               "maxsmt_calls": 0,
-              "cpu_ms": 28.943,
-              "wall_ms": 101.023
+              "cpu_ms": 39.138,
+              "wall_ms": 490.01
             },
             {
               "cost": 34,
               "sat_calls": 7,
               "maxsmt_calls": 0,
-              "cpu_ms": 36.882,
-              "wall_ms": 174.467
+              "cpu_ms": 36.72,
+              "wall_ms": 478.492
             }
           ]
         },
         "source_order": {
-          "median_cpu_ms": 33.37,
-          "median_ms": 209.617,
+          "median_cpu_ms": 32.574,
+          "median_ms": 492.528,
           "runs": [
             {
               "cost": 34,
               "sat_calls": 7,
               "maxsmt_calls": 0,
-              "cpu_ms": 33.37,
-              "wall_ms": 209.617
+              "cpu_ms": 31.093,
+              "wall_ms": 340.772
             },
             {
               "cost": 34,
               "sat_calls": 7,
               "maxsmt_calls": 0,
-              "cpu_ms": 31.76,
-              "wall_ms": 170.526
+              "cpu_ms": 36.358,
+              "wall_ms": 492.528
             },
             {
               "cost": 34,
               "sat_calls": 7,
               "maxsmt_calls": 0,
-              "cpu_ms": 38.89,
-              "wall_ms": 254.669
+              "cpu_ms": 32.574,
+              "wall_ms": 543.741
             }
           ]
         },
         "no_shrink": {
-          "median_cpu_ms": 65.794,
-          "median_ms": 334.429,
+          "median_cpu_ms": 65.755,
+          "median_ms": 658.382,
           "runs": [
             {
               "cost": 33,
               "sat_calls": 7,
               "maxsmt_calls": 0,
-              "cpu_ms": 65.162,
-              "wall_ms": 367.461
+              "cpu_ms": 72.913,
+              "wall_ms": 852.287
             },
             {
               "cost": 33,
               "sat_calls": 7,
               "maxsmt_calls": 0,
-              "cpu_ms": 72.117,
-              "wall_ms": 334.429
+              "cpu_ms": 62.559,
+              "wall_ms": 658.382
             },
             {
               "cost": 33,
               "sat_calls": 7,
               "maxsmt_calls": 0,
-              "cpu_ms": 65.794,
-              "wall_ms": 303.194
+              "cpu_ms": 65.755,
+              "wall_ms": 495.519
             }
           ]
         }
@@ -1388,9 +1510,15 @@
         "sources": {
           "easyaxil.v": "e5cc2acfca9814c1bb17da869cca35097e799e711ea7d8e17463d89be176cd44"
         },
-        "netlist": "2d42d68fb97cdc532e16296057569d9664319477253b0fac04e6cda7db265b51"
+        "netlist": "7a0576c2ffbd47a2f257d6b30b239e907241b36761dad9e82fba56d26bf2c1ff"
       },
-      "import_ms": 1167.661,
+      "artifacts_sha256": {
+        "closed.ww": "dde6e88ccdb7aa88b731a87f1a142bdca6dff0b4f7c91689b7c886d70df76690",
+        "monitor.sv": "5997a25d5435c67e86aea8684b03188aa2061b7b631f01cffeb67e63437e3655",
+        "instrumented.sv": "e59f970620421f9ecfb3247e265f01ba06374aca2b3928e11fc13c42bdb23601",
+        "attached.sv": "8e19c44c8266ede7e51a1e1d5ab48e6c8900ed365238770af82a062c12a00cd4"
+      },
+      "import_ms": 2602.37,
       "state_bits": 163,
       "gates": 841,
       "cone_nodes": 25,
@@ -1403,18 +1531,32 @@
       ],
       "pairs": 3,
       "numeric_payments": 3,
-      "prepare_ms": 110.416,
-      "eda_ms": 7524.675,
-      "standalone_mapping_ms": 22191.438,
-      "replay_ms": 13120.262,
+      "prepare_ms": 118.215,
+      "eda_ms": 17449.8,
+      "standalone_mapping_ms": 26522.553,
+      "replay_ms": 10895.13,
       "rewrites": 0,
       "obligations": 7,
       "leaves": 18,
-      "proof_bytes": 4358,
-      "kernel_ms": 4419.025,
+      "proof_bytes": 4780,
+      "kernel_ms": 6037.773,
       "eda": {
         "monitor_replay": true,
         "integration_elaborated": true,
+        "dut_preservation": {
+          "state_bits": 163,
+          "dut_output_bits": 41,
+          "tap_bus_bits": 4
+        },
+        "observer_equivalence": {
+          "pin_bits": 4,
+          "samples": 2,
+          "word_bits": 8
+        },
+        "attachment": {
+          "dut_ports": 21,
+          "pin_bits": 4
+        },
         "yosys_sat_checks": 5
       },
       "replayed": true,
@@ -1447,164 +1589,164 @@
       },
       "methods": {
         "wirewitness": {
-          "median_cpu_ms": 79.031,
-          "median_ms": 815.551,
+          "median_cpu_ms": 78.128,
+          "median_ms": 814.547,
           "runs": [
             {
               "cost": 4,
               "sat_calls": 39,
               "maxsmt_calls": 0,
-              "cpu_ms": 77.244,
-              "wall_ms": 815.551
+              "cpu_ms": 96.496,
+              "wall_ms": 1253.195
             },
             {
               "cost": 4,
               "sat_calls": 39,
               "maxsmt_calls": 0,
-              "cpu_ms": 79.031,
-              "wall_ms": 824.894
+              "cpu_ms": 78.128,
+              "wall_ms": 814.547
             },
             {
               "cost": 4,
               "sat_calls": 39,
               "maxsmt_calls": 0,
-              "cpu_ms": 85.091,
-              "wall_ms": 712.903
+              "cpu_ms": 76.081,
+              "wall_ms": 609.091
             }
           ]
         },
         "maxsmt": {
-          "median_cpu_ms": 106.934,
-          "median_ms": 917.645,
+          "median_cpu_ms": 110.225,
+          "median_ms": 1051.742,
           "runs": [
             {
               "cost": 4,
               "sat_calls": 39,
               "maxsmt_calls": 3,
-              "cpu_ms": 106.934,
-              "wall_ms": 1028.355
+              "cpu_ms": 110.225,
+              "wall_ms": 1061.368
             },
             {
               "cost": 4,
               "sat_calls": 39,
               "maxsmt_calls": 3,
-              "cpu_ms": 102.464,
-              "wall_ms": 917.645
+              "cpu_ms": 113.761,
+              "wall_ms": 1051.742
             },
             {
               "cost": 4,
               "sat_calls": 39,
               "maxsmt_calls": 3,
-              "cpu_ms": 108.197,
-              "wall_ms": 863.897
+              "cpu_ms": 106.818,
+              "wall_ms": 789.523
             }
           ]
         },
         "exhaustive": {
-          "median_cpu_ms": 31.719,
-          "median_ms": 291.966,
+          "median_cpu_ms": 33.8,
+          "median_ms": 329.572,
           "runs": [
             {
               "cost": 4,
               "sat_calls": 18,
               "maxsmt_calls": 0,
-              "cpu_ms": 27.414,
-              "wall_ms": 313.942
+              "cpu_ms": 31.519,
+              "wall_ms": 352.824
             },
             {
               "cost": 4,
               "sat_calls": 18,
               "maxsmt_calls": 0,
-              "cpu_ms": 31.719,
-              "wall_ms": 291.966
+              "cpu_ms": 33.8,
+              "wall_ms": 329.572
             },
             {
               "cost": 4,
               "sat_calls": 18,
               "maxsmt_calls": 0,
-              "cpu_ms": 32.071,
-              "wall_ms": 247.838
+              "cpu_ms": 37.066,
+              "wall_ms": 319.148
             }
           ]
         },
         "price_first": {
-          "median_cpu_ms": 25.945,
-          "median_ms": 162.711,
+          "median_cpu_ms": 27.572,
+          "median_ms": 267.878,
           "runs": [
             {
               "cost": 5,
               "sat_calls": 8,
               "maxsmt_calls": 0,
-              "cpu_ms": 24.973,
-              "wall_ms": 162.711
+              "cpu_ms": 32.595,
+              "wall_ms": 267.878
             },
             {
               "cost": 5,
               "sat_calls": 8,
               "maxsmt_calls": 0,
-              "cpu_ms": 25.945,
-              "wall_ms": 173.051
+              "cpu_ms": 27.572,
+              "wall_ms": 351.967
             },
             {
               "cost": 5,
               "sat_calls": 8,
               "maxsmt_calls": 0,
-              "cpu_ms": 26.404,
-              "wall_ms": 133.819
+              "cpu_ms": 25.575,
+              "wall_ms": 152.526
             }
           ]
         },
         "source_order": {
-          "median_cpu_ms": 26.578,
-          "median_ms": 153.309,
+          "median_cpu_ms": 27.44,
+          "median_ms": 186.677,
           "runs": [
             {
               "cost": 4,
               "sat_calls": 8,
               "maxsmt_calls": 0,
-              "cpu_ms": 28.416,
-              "wall_ms": 153.309
+              "cpu_ms": 29.18,
+              "wall_ms": 363.365
             },
             {
               "cost": 4,
               "sat_calls": 8,
               "maxsmt_calls": 0,
-              "cpu_ms": 25.616,
-              "wall_ms": 153.979
+              "cpu_ms": 26.002,
+              "wall_ms": 186.677
             },
             {
               "cost": 4,
               "sat_calls": 8,
               "maxsmt_calls": 0,
-              "cpu_ms": 26.578,
-              "wall_ms": 149.905
+              "cpu_ms": 27.44,
+              "wall_ms": 141.144
             }
           ]
         },
         "no_shrink": {
-          "median_cpu_ms": 54.801,
-          "median_ms": 325.139,
+          "median_cpu_ms": 56.36,
+          "median_ms": 311.644,
           "runs": [
             {
               "cost": 4,
               "sat_calls": 11,
               "maxsmt_calls": 0,
-              "cpu_ms": 51.248,
-              "wall_ms": 263.125
+              "cpu_ms": 56.36,
+              "wall_ms": 328.429
             },
             {
               "cost": 4,
               "sat_calls": 11,
               "maxsmt_calls": 0,
-              "cpu_ms": 56.945,
-              "wall_ms": 451.978
+              "cpu_ms": 54.82,
+              "wall_ms": 311.644
             },
             {
               "cost": 4,
               "sat_calls": 11,
               "maxsmt_calls": 0,
-              "cpu_ms": 54.801,
-              "wall_ms": 325.139
+              "cpu_ms": 56.783,
+              "wall_ms": 282.548
             }
           ]
         }
@@ -1617,9 +1759,15 @@
         "sources": {
           "picorv32.v": "0836050971b3c6cdd28ac3b1e5719a67fb645161912bef1e472e63995ceb0622"
         },
-        "netlist": "a4199fd0cee43f78aa9c0ddf7d3d2bda5b9370d05900ae9dc55a02b633c518e8"
+        "netlist": "97670757ad89f3788676171f3b1299f0b4da648ee5712317a0e9bf2845dabcdc"
       },
-      "import_ms": 47236.33,
+      "artifacts_sha256": {
+        "closed.ww": "340194fde18499918a9ce3f5f582cd9d6f58096ecd711d0aa4b66590a0b9bcc5",
+        "monitor.sv": "04cf8d527c124d0d010b94f0db0972295324f32d740b0a99c22a5f60fbf56e44",
+        "instrumented.sv": "b923b24438c29018db2dc73e25b231828f641539dbedf54c3cd5df406d663f20",
+        "attached.sv": "8d8b19f3da320669a385f145b49ba4961670210fff8eba07912d19941ba35aa2"
+      },
+      "import_ms": 49013.283,
       "state_bits": 2410,
       "gates": 14417,
       "cone_nodes": 21,
@@ -1631,18 +1779,32 @@
       ],
       "pairs": 2,
       "numeric_payments": 1,
-      "prepare_ms": 3591.128,
-      "eda_ms": 446986.292,
-      "standalone_mapping_ms": 46658.225,
-      "replay_ms": 181056.259,
+      "prepare_ms": 1475.179,
+      "eda_ms": 321083.86,
+      "standalone_mapping_ms": 23657.356,
+      "replay_ms": 99070.694,
       "rewrites": 0,
       "obligations": 6,
       "leaves": 12,
-      "proof_bytes": 2592,
-      "kernel_ms": 7951.625,
+      "proof_bytes": 2845,
+      "kernel_ms": 6237.362,
       "eda": {
         "monitor_replay": true,
         "integration_elaborated": true,
+        "dut_preservation": {
+          "state_bits": 1727,
+          "dut_output_bits": 307,
+          "tap_bus_bits": 7
+        },
+        "observer_equivalence": {
+          "pin_bits": 7,
+          "samples": 1,
+          "word_bits": 7
+        },
+        "attachment": {
+          "dut_ports": 27,
+          "pin_bits": 7
+        },
         "yosys_sat_checks": 4
       },
       "replayed": true,
@@ -1673,164 +1835,164 @@
       },
       "methods": {
         "wirewitness": {
-          "median_cpu_ms": 85.743,
-          "median_ms": 973.614,
+          "median_cpu_ms": 76.639,
+          "median_ms": 864.923,
           "runs": [
             {
               "cost": 4,
               "sat_calls": 31,
               "maxsmt_calls": 0,
-              "cpu_ms": 100.86,
-              "wall_ms": 1726.63
+              "cpu_ms": 94.439,
+              "wall_ms": 1358.561
             },
             {
               "cost": 4,
               "sat_calls": 31,
               "maxsmt_calls": 0,
-              "cpu_ms": 79.003,
-              "wall_ms": 973.614
+              "cpu_ms": 71.882,
+              "wall_ms": 800.64
             },
             {
               "cost": 4,
               "sat_calls": 31,
               "maxsmt_calls": 0,
-              "cpu_ms": 85.743,
-              "wall_ms": 959.221
+              "cpu_ms": 76.639,
+              "wall_ms": 864.923
             }
           ]
         },
         "maxsmt": {
-          "median_cpu_ms": 115.508,
-          "median_ms": 1123.573,
+          "median_cpu_ms": 107.17,
+          "median_ms": 998.171,
           "runs": [
             {
               "cost": 4,
               "sat_calls": 31,
               "maxsmt_calls": 2,
-              "cpu_ms": 130.463,
-              "wall_ms": 1881.094
+              "cpu_ms": 108.385,
+              "wall_ms": 998.171
             },
             {
               "cost": 4,
               "sat_calls": 31,
               "maxsmt_calls": 2,
-              "cpu_ms": 115.508,
-              "wall_ms": 1123.573
+              "cpu_ms": 102.684,
+              "wall_ms": 1434.509
             },
             {
               "cost": 4,
               "sat_calls": 31,
               "maxsmt_calls": 2,
-              "cpu_ms": 105.449,
-              "wall_ms": 869.418
+              "cpu_ms": 107.17,
+              "wall_ms": 823.991
             }
           ]
         },
         "exhaustive": {
-          "median_cpu_ms": 40.018,
-          "median_ms": 740.137,
+          "median_cpu_ms": 36.659,
+          "median_ms": 361.562,
           "runs": [
             {
               "cost": 4,
               "sat_calls": 22,
               "maxsmt_calls": 0,
-              "cpu_ms": 40.018,
-              "wall_ms": 740.137
+              "cpu_ms": 32.44,
+              "wall_ms": 352.655
             },
             {
               "cost": 4,
               "sat_calls": 22,
               "maxsmt_calls": 0,
-              "cpu_ms": 43.666,
-              "wall_ms": 1335.02
+              "cpu_ms": 38.291,
+              "wall_ms": 682.431
             },
             {
               "cost": 4,
               "sat_calls": 22,
               "maxsmt_calls": 0,
-              "cpu_ms": 37.075,
-              "wall_ms": 352.164
+              "cpu_ms": 36.659,
+              "wall_ms": 361.562
             }
           ]
         },
         "price_first": {
-          "median_cpu_ms": 33.276,
-          "median_ms": 369.467,
+          "median_cpu_ms": 27.72,
+          "median_ms": 370.246,
           "runs": [
             {
               "cost": 4,
               "sat_calls": 9,
               "maxsmt_calls": 0,
-              "cpu_ms": 30.892,
-              "wall_ms": 369.467
+              "cpu_ms": 27.23,
+              "wall_ms": 260.15
             },
             {
               "cost": 4,
               "sat_calls": 9,
               "maxsmt_calls": 0,
-              "cpu_ms": 34.059,
-              "wall_ms": 727.072
+              "cpu_ms": 27.72,
+              "wall_ms": 527.923
             },
             {
               "cost": 4,
               "sat_calls": 9,
               "maxsmt_calls": 0,
-              "cpu_ms": 33.276,
-              "wall_ms": 243.347
+              "cpu_ms": 29.324,
+              "wall_ms": 370.246
             }
           ]
         },
         "source_order": {
-          "median_cpu_ms": 31.256,
-          "median_ms": 479.909,
+          "median_cpu_ms": 33.994,
+          "median_ms": 404.099,
           "runs": [
             {
               "cost": 4,
               "sat_calls": 9,
               "maxsmt_calls": 0,
-              "cpu_ms": 31.256,
-              "wall_ms": 479.909
+              "cpu_ms": 33.994,
+              "wall_ms": 292.149
             },
             {
               "cost": 4,
               "sat_calls": 9,
               "maxsmt_calls": 0,
-              "cpu_ms": 35.979,
-              "wall_ms": 892.423
+              "cpu_ms": 31.92,
+              "wall_ms": 404.099
             },
             {
               "cost": 4,
               "sat_calls": 9,
               "maxsmt_calls": 0,
-              "cpu_ms": 25.907,
-              "wall_ms": 156.517
+              "cpu_ms": 34.048,
+              "wall_ms": 525.382
             }
           ]
         },
         "no_shrink": {
-          "median_cpu_ms": 57.254,
-          "median_ms": 352.7,
+          "median_cpu_ms": 58.491,
+          "median_ms": 694.158,
           "runs": [
             {
               "cost": 4,
               "sat_calls": 9,
               "maxsmt_calls": 0,
-              "cpu_ms": 62.835,
-              "wall_ms": 445.258
+              "cpu_ms": 65.905,
+              "wall_ms": 708.176
             },
             {
               "cost": 4,
               "sat_calls": 9,
               "maxsmt_calls": 0,
-              "cpu_ms": 57.254,
-              "wall_ms": 352.7
+              "cpu_ms": 54.783,
+              "wall_ms": 694.158
             },
             {
               "cost": 4,
               "sat_calls": 9,
               "maxsmt_calls": 0,
-              "cpu_ms": 56.045,
-              "wall_ms": 332.956
+              "cpu_ms": 58.491,
+              "wall_ms": 406.612
             }
           ]
         }
@@ -1843,9 +2005,15 @@
         "sources": {
           "skidbuffer.v": "ed1fda9192563fd7fd7033b564e8cf47ad6cb63ba4f578ed2c302037d47a5389"
         },
-        "netlist": "effd45aded25a2f9873f305142820c430897817ba756084415a57c5c03df40be"
+        "netlist": "fb52a1aa4fe1fa25cb60ed014e9fe39bc9e06ba687d4c6a76ca29bf9e9ae48b0"
       },
-      "import_ms": 2183.908,
+      "artifacts_sha256": {
+        "closed.ww": "4607d5b7f266fe57c9a6a74e23fac0908da4156e39dac61357745444db61d08c",
+        "monitor.sv": "939a41913a1312439847fe74fcc28fc17c524b9c31333980db4c89ac451b3634",
+        "instrumented.sv": "35b01ded824c70ec609a557d9e371c73fae853081154f4ec247b1666c395e221",
+        "attached.sv": "6a940ccdde655f39d84a5068994b391603db3a54d961f7940729ae7a5645c5c7"
+      },
+      "import_ms": 538.051,
       "state_bits": 66,
       "gates": 237,
       "cone_nodes": 45,
@@ -1857,20 +2025,34 @@
       ],
       "pairs": 1,
       "numeric_payments": 1,
-      "prepare_ms": 7393.977,
-      "eda_ms": 9759.058,
-      "standalone_mapping_ms": 22860.758,
-      "replay_ms": 7014.489,
+      "prepare_ms": 3247.365,
+      "eda_ms": 10974.386,
+      "standalone_mapping_ms": 21369.34,
+      "replay_ms": 6399.105,
       "rewrites": 5,
       "obligations": 10,
       "leaves": 11,
-      "proof_bytes": 3744,
-      "kernel_ms": 11562.544,
+      "proof_bytes": 4299,
+      "kernel_ms": 8332.113,
       "eda": {
         "integration_replay": true,
         "source_replay": true,
         "monitor_replay": true,
         "integration_elaborated": true,
+        "dut_preservation": {
+          "state_bits": 66,
+          "dut_output_bits": 34,
+          "tap_bus_bits": 3
+        },
+        "observer_equivalence": {
+          "pin_bits": 3,
+          "samples": 5,
+          "word_bits": 15
+        },
+        "attachment": {
+          "dut_ports": 8,
+          "pin_bits": 3
+        },
         "yosys_sat_checks": 6
       },
       "replayed": true,
@@ -1905,164 +2087,164 @@
       },
       "methods": {
         "wirewitness": {
-          "median_cpu_ms": 114.951,
-          "median_ms": 4014.117,
+          "median_cpu_ms": 84.371,
+          "median_ms": 1096.049,
           "runs": [
             {
               "cost": 2,
               "sat_calls": 20,
               "maxsmt_calls": 0,
-              "cpu_ms": 124.018,
-              "wall_ms": 4014.117
+              "cpu_ms": 70.767,
+              "wall_ms": 829.6
             },
             {
               "cost": 2,
               "sat_calls": 20,
               "maxsmt_calls": 0,
-              "cpu_ms": 113.776,
-              "wall_ms": 3969.54
+              "cpu_ms": 84.371,
+              "wall_ms": 1258.307
             },
             {
               "cost": 2,
               "sat_calls": 20,
               "maxsmt_calls": 0,
-              "cpu_ms": 114.951,
-              "wall_ms": 6298.96
+              "cpu_ms": 87.746,
+              "wall_ms": 1096.049
             }
           ]
         },
         "maxsmt": {
-          "median_cpu_ms": 163.084,
-          "median_ms": 5912.497,
+          "median_cpu_ms": 118.362,
+          "median_ms": 1168.772,
           "runs": [
             {
               "cost": 2,
               "sat_calls": 20,
               "maxsmt_calls": 1,
-              "cpu_ms": 177.045,
-              "wall_ms": 5789.301
+              "cpu_ms": 123.605,
+              "wall_ms": 943.104
             },
             {
               "cost": 2,
               "sat_calls": 20,
               "maxsmt_calls": 1,
-              "cpu_ms": 163.084,
-              "wall_ms": 8080.799
+              "cpu_ms": 118.362,
+              "wall_ms": 1184.27
             },
             {
               "cost": 2,
               "sat_calls": 20,
               "maxsmt_calls": 1,
-              "cpu_ms": 152.585,
-              "wall_ms": 5912.497
+              "cpu_ms": 104.078,
+              "wall_ms": 1168.772
             }
           ]
         },
         "exhaustive": {
-          "median_cpu_ms": 50.977,
-          "median_ms": 1518.224,
+          "median_cpu_ms": 31.947,
+          "median_ms": 363.067,
           "runs": [
             {
               "cost": 2,
               "sat_calls": 6,
               "maxsmt_calls": 0,
-              "cpu_ms": 50.977,
-              "wall_ms": 1518.224
+              "cpu_ms": 26.211,
+              "wall_ms": 127.507
             },
             {
               "cost": 2,
               "sat_calls": 6,
               "maxsmt_calls": 0,
-              "cpu_ms": 44.07,
-              "wall_ms": 1743.31
+              "cpu_ms": 33.153,
+              "wall_ms": 363.067
             },
             {
               "cost": 2,
               "sat_calls": 6,
               "maxsmt_calls": 0,
-              "cpu_ms": 51.024,
-              "wall_ms": 1100.379
+              "cpu_ms": 31.947,
+              "wall_ms": 563.754
             }
           ]
         },
         "price_first": {
-          "median_cpu_ms": 49.391,
-          "median_ms": 1418.067,
+          "median_cpu_ms": 31.697,
+          "median_ms": 390.055,
           "runs": [
             {
               "cost": 2,
               "sat_calls": 8,
               "maxsmt_calls": 0,
-              "cpu_ms": 57.539,
-              "wall_ms": 3767.401
+              "cpu_ms": 31.697,
+              "wall_ms": 206.303
             },
             {
               "cost": 2,
               "sat_calls": 8,
               "maxsmt_calls": 0,
-              "cpu_ms": 49.391,
-              "wall_ms": 1418.067
+              "cpu_ms": 34.814,
+              "wall_ms": 521.672
             },
             {
               "cost": 2,
               "sat_calls": 8,
               "maxsmt_calls": 0,
-              "cpu_ms": 49.124,
-              "wall_ms": 1394.174
+              "cpu_ms": 31.624,
+              "wall_ms": 390.055
             }
           ]
         },
         "source_order": {
-          "median_cpu_ms": 49.388,
-          "median_ms": 2850.015,
+          "median_cpu_ms": 36.545,
+          "median_ms": 202.765,
           "runs": [
             {
               "cost": 3,
               "sat_calls": 8,
               "maxsmt_calls": 0,
-              "cpu_ms": 56.598,
-              "wall_ms": 2854.393
+              "cpu_ms": 36.545,
+              "wall_ms": 367.631
             },
             {
               "cost": 3,
               "sat_calls": 8,
               "maxsmt_calls": 0,
-              "cpu_ms": 47.679,
-              "wall_ms": 1527.633
+              "cpu_ms": 31.273,
+              "wall_ms": 202.765
             },
             {
               "cost": 3,
               "sat_calls": 8,
               "maxsmt_calls": 0,
-              "cpu_ms": 49.388,
-              "wall_ms": 2850.015
+              "cpu_ms": 40.786,
+              "wall_ms": 150.642
             }
           ]
         },
         "no_shrink": {
-          "median_cpu_ms": 102.539,
-          "median_ms": 2807.573,
+          "median_cpu_ms": 67.873,
+          "median_ms": 390.387,
           "runs": [
             {
               "cost": 2,
               "sat_calls": 7,
               "maxsmt_calls": 0,
-              "cpu_ms": 102.539,
-              "wall_ms": 4726.556
+              "cpu_ms": 59.42,
+              "wall_ms": 220.406
             },
             {
               "cost": 2,
               "sat_calls": 7,
               "maxsmt_calls": 0,
-              "cpu_ms": 97.87,
-              "wall_ms": 2682.859
+              "cpu_ms": 67.873,
+              "wall_ms": 390.387
             },
             {
               "cost": 2,
               "sat_calls": 7,
               "maxsmt_calls": 0,
-              "cpu_ms": 104.554,
-              "wall_ms": 2807.573
+              "cpu_ms": 71.547,
+              "wall_ms": 599.351
             }
           ]
         }
@@ -2075,9 +2257,15 @@
         "sources": {
           "easyaxil.v": "e5cc2acfca9814c1bb17da869cca35097e799e711ea7d8e17463d89be176cd44"
         },
-        "netlist": "2d42d68fb97cdc532e16296057569d9664319477253b0fac04e6cda7db265b51"
+        "netlist": "7a0576c2ffbd47a2f257d6b30b239e907241b36761dad9e82fba56d26bf2c1ff"
       },
-      "import_ms": 923.119,
+      "artifacts_sha256": {
+        "closed.ww": "9b665e0f03a7236f2e11dcb4691c834b95694f0e400917404d0b2bb65475e7d3",
+        "monitor.sv": "1a0ebc54b45a719cbf0cc3fb9645b7a9ea8e713810795222a7434249f5484ad9",
+        "instrumented.sv": "e59f970620421f9ecfb3247e265f01ba06374aca2b3928e11fc13c42bdb23601",
+        "attached.sv": "8e19c44c8266ede7e51a1e1d5ab48e6c8900ed365238770af82a062c12a00cd4"
+      },
+      "import_ms": 1807.551,
       "state_bits": 163,
       "gates": 841,
       "cone_nodes": 53,
@@ -2090,20 +2278,34 @@
       ],
       "pairs": 3,
       "numeric_payments": 3,
-      "prepare_ms": 97.526,
-      "eda_ms": 29552.347,
-      "standalone_mapping_ms": 57831.471,
-      "replay_ms": 19511.542,
+      "prepare_ms": 137.116,
+      "eda_ms": 30276.902,
+      "standalone_mapping_ms": 25326.293,
+      "replay_ms": 10236.202,
       "rewrites": 0,
       "obligations": 7,
       "leaves": 28,
-      "proof_bytes": 9673,
-      "kernel_ms": 6130.439,
+      "proof_bytes": 10527,
+      "kernel_ms": 5604.8,
       "eda": {
         "integration_replay": true,
         "source_replay": true,
         "monitor_replay": true,
         "integration_elaborated": true,
+        "dut_preservation": {
+          "state_bits": 163,
+          "dut_output_bits": 41,
+          "tap_bus_bits": 4
+        },
+        "observer_equivalence": {
+          "pin_bits": 4,
+          "samples": 5,
+          "word_bits": 20
+        },
+        "attachment": {
+          "dut_ports": 21,
+          "pin_bits": 4
+        },
         "yosys_sat_checks": 6
       },
       "replayed": true,
@@ -2137,164 +2339,164 @@
       },
       "methods": {
         "wirewitness": {
-          "median_cpu_ms": 86.325,
-          "median_ms": 1320.119,
+          "median_cpu_ms": 102.067,
+          "median_ms": 1073.382,
           "runs": [
             {
               "cost": 4,
               "sat_calls": 45,
               "maxsmt_calls": 0,
-              "cpu_ms": 86.325,
-              "wall_ms": 2237.183
+              "cpu_ms": 131.98,
+              "wall_ms": 1599.918
             },
             {
               "cost": 4,
               "sat_calls": 45,
               "maxsmt_calls": 0,
-              "cpu_ms": 87.127,
-              "wall_ms": 1320.119
+              "cpu_ms": 102.067,
+              "wall_ms": 901.188
             },
             {
               "cost": 4,
               "sat_calls": 45,
               "maxsmt_calls": 0,
-              "cpu_ms": 83.507,
-              "wall_ms": 1101.982
+              "cpu_ms": 100.673,
+              "wall_ms": 1073.382
             }
           ]
         },
         "maxsmt": {
-          "median_cpu_ms": 118.509,
-          "median_ms": 1965.292,
+          "median_cpu_ms": 137.826,
+          "median_ms": 1296.231,
           "runs": [
             {
               "cost": 4,
               "sat_calls": 45,
               "maxsmt_calls": 3,
-              "cpu_ms": 118.509,
-              "wall_ms": 3742.978
+              "cpu_ms": 156.034,
+              "wall_ms": 1625.053
             },
             {
               "cost": 4,
               "sat_calls": 45,
               "maxsmt_calls": 3,
-              "cpu_ms": 111.886,
-              "wall_ms": 1965.292
+              "cpu_ms": 137.826,
+              "wall_ms": 1296.231
             },
             {
               "cost": 4,
               "sat_calls": 45,
               "maxsmt_calls": 3,
-              "cpu_ms": 119.643,
-              "wall_ms": 1338.076
+              "cpu_ms": 133.91,
+              "wall_ms": 959.702
             }
           ]
         },
         "exhaustive": {
-          "median_cpu_ms": 31.894,
-          "median_ms": 350.348,
+          "median_cpu_ms": 39.467,
+          "median_ms": 355.913,
           "runs": [
             {
               "cost": 4,
               "sat_calls": 18,
               "maxsmt_calls": 0,
-              "cpu_ms": 37.531,
-              "wall_ms": 1506.831
+              "cpu_ms": 39.467,
+              "wall_ms": 379.005
             },
             {
               "cost": 4,
               "sat_calls": 18,
               "maxsmt_calls": 0,
-              "cpu_ms": 31.894,
-              "wall_ms": 350.348
+              "cpu_ms": 39.114,
+              "wall_ms": 355.913
             },
             {
               "cost": 4,
               "sat_calls": 18,
               "maxsmt_calls": 0,
-              "cpu_ms": 30.507,
-              "wall_ms": 291.73
+              "cpu_ms": 40.252,
+              "wall_ms": 341.611
             }
           ]
         },
         "price_first": {
-          "median_cpu_ms": 27.451,
-          "median_ms": 260.194,
+          "median_cpu_ms": 35.686,
+          "median_ms": 239.564,
           "runs": [
             {
               "cost": 5,
               "sat_calls": 8,
               "maxsmt_calls": 0,
-              "cpu_ms": 28.932,
-              "wall_ms": 616.816
+              "cpu_ms": 35.686,
+              "wall_ms": 270.046
             },
             {
               "cost": 5,
               "sat_calls": 8,
               "maxsmt_calls": 0,
-              "cpu_ms": 25.62,
-              "wall_ms": 260.194
+              "cpu_ms": 36.239,
+              "wall_ms": 239.564
             },
             {
               "cost": 5,
               "sat_calls": 8,
               "maxsmt_calls": 0,
-              "cpu_ms": 27.451,
-              "wall_ms": 171.701
+              "cpu_ms": 32.931,
+              "wall_ms": 169.632
             }
           ]
         },
         "source_order": {
-          "median_cpu_ms": 25.036,
-          "median_ms": 258.663,
+          "median_cpu_ms": 34.365,
+          "median_ms": 182.481,
           "runs": [
             {
               "cost": 4,
               "sat_calls": 8,
               "maxsmt_calls": 0,
-              "cpu_ms": 25.036,
-              "wall_ms": 480.127
+              "cpu_ms": 34.365,
+              "wall_ms": 182.481
             },
             {
               "cost": 4,
               "sat_calls": 8,
               "maxsmt_calls": 0,
-              "cpu_ms": 24.518,
-              "wall_ms": 258.663
+              "cpu_ms": 31.153,
+              "wall_ms": 255.632
             },
             {
               "cost": 4,
               "sat_calls": 8,
               "maxsmt_calls": 0,
-              "cpu_ms": 30.599,
-              "wall_ms": 205.517
+              "cpu_ms": 34.593,
+              "wall_ms": 162.955
             }
           ]
         },
         "no_shrink": {
-          "median_cpu_ms": 54.523,
-          "median_ms": 587.751,
+          "median_cpu_ms": 67.872,
+          "median_ms": 359.09,
           "runs": [
             {
               "cost": 4,
               "sat_calls": 9,
               "maxsmt_calls": 0,
-              "cpu_ms": 56.395,
-              "wall_ms": 780.43
+              "cpu_ms": 68.516,
+              "wall_ms": 359.09
             },
             {
               "cost": 4,
               "sat_calls": 9,
               "maxsmt_calls": 0,
-              "cpu_ms": 50.414,
-              "wall_ms": 266.138
+              "cpu_ms": 65.321,
+              "wall_ms": 321.605
             },
             {
               "cost": 4,
               "sat_calls": 9,
               "maxsmt_calls": 0,
-              "cpu_ms": 54.523,
-              "wall_ms": 587.751
+              "cpu_ms": 67.872,
+              "wall_ms": 555.727
             }
           ]
         }

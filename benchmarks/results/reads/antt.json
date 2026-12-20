@@ -1,0 +1,27 @@
+{
+  "adversary_sha256": "5eefbb93563581118d96119f9ff175d652fcbc99685ee4e70b043098adc1f6aa",
+  "antt": "46c1b25828eb2d09643bab32c779b337760c70de4d09ae9553b72efa208dcb94",
+  "antt-core": "c7c8e628373cb0877aa63f50e71c5e3bfe615955a4f35087f8e6be4310a46a70",
+  "axioms": [],
+  "content": {
+    "lines": 203,
+    "sha256": "0a667dc20c4b9e10b7f05fc4ce971392ba257e90693bfd4276460aec0029ae85"
+  },
+  "cost": 2,
+  "declarations": 161,
+  "extensions": [
+    "nat"
+  ],
+  "kernels": [
+    "new",
+    "proved"
+  ],
+  "source": "4d297741d90954a1756582981bd749cbd2e0623aa80cd3824256411e0db02858",
+  "statements": {
+    "adaptive-exact": "b8ab7b60aa3f7f10cd79d7c03f11b1f8ff4af56026e627d8f6c3462a6beb3989",
+    "adaptive-lower-bound": "bb81e7d53091298514102a4efc3f96b8ffd14d408eb0f07580d7433c74fb8cfa",
+    "adaptive-optimal": "9348835067c30ed2677a579791f9a04493169f4175f4a085ac157515275f9e1a",
+    "adaptive-upper-bound": "eb716561a24c73b3c703bf38260dd1e6472ff356cc3faad6299cd4e0ef651512",
+    "adaptive-witness": "177ad6ca9ed699b3b3559cf3d7f01b6fd3dd0851f075e5c01f3ebe78bd348d12"
+  }
+}

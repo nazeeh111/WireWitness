@@ -1,0 +1,19 @@
+{
+  "top": "sfifo",
+  "sources": ["sfifo.v"],
+  "parameters": {"BW": 1, "LGFLEN": 1, "OPT_WRITE_ON_FULL": 0},
+  "clock": "i_clk",
+  "reset": {"signal": "i_reset", "active": 1},
+  "start": "reset",
+  "history": 2,
+  "delay": 0,
+  "event": "i_wr && !i_rd && o_fill[0]",
+  "observed": ["i_wr", "o_full"],
+  "candidates": [
+    {"name": "Read", "signals": ["i_rd"], "cost": 1, "storage": 1},
+    {"name": "Fill low", "signals": ["o_fill[0]"], "cost": 2, "max_age": 0},
+    {"name": "Empty", "signals": ["o_empty"], "cost": 1, "max_age": 0},
+    {"name": "Data", "signals": ["i_data"], "cost": 1, "max_age": 0}
+  ],
+  "budget": 2
+}

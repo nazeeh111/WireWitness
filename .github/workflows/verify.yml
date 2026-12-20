@@ -32,6 +32,7 @@ jobs:
           node-version: "24"
       - run: python3 -m pip install .
       - run: wirewitness --version
+      - run: python3 benchmarks/audit
       - run: python3 -m unittest discover -s tests -p test_logic.py -v
       - run: make test-ui
       - name: Regenerate self-contained HTML and vector figures
@@ -69,6 +70,7 @@ jobs:
       - run: make test-all
       - run: make stress-observer
       - run: make test-live
+      - run: python3 benchmarks/reject.py build/wirewitness-kernel
       - run: make check-tour
       - name: Replay the round-robin arbiter across its full reachable transition table
         run: make arbiter
