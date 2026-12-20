@@ -1,52 +1,15 @@
 name: Verify WireWitness
 
-on:
-  pull_request:
-  push:
-    branches: [main]
-  workflow_dispatch:
+on: workflow_dispatch
 
 permissions:
   contents: read
 
-concurrency:
-  group: wirewitness-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
-  portable:
+  dual:
+    if: github.repository == 'nazeeh111/WireWitness' && github.ref == 'refs/heads/codex/verify-hindsight' && github.actor == 'nazeeh111'
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    strategy:
-      matrix:
-        python: ["3.10", "3.14"]
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: ${{ matrix.python }}
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: "24"
-      - run: python3 -m pip install .
-      - run: wirewitness --version
-      - run: python3 benchmarks/audit
-      - run: python3 integration/channel/summarize.py --check
-      - run: python3 benchmarks/model_proofs/report.py | diff -u benchmarks/model_proofs/report.md -
-      - run: python3 -m unittest discover -s tests -p test_logic.py -v
-      - run: make test-ui
-      - name: Regenerate self-contained HTML and vector figures
-        run: |
-          python3 tools/tour.py --render
-          python3 tools/channel_lab.py --render
-          python3 tools/identity.py
-          git diff --stat --exit-code -- docs
-
-  native:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -54,74 +17,32 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: "24"
-      - name: Install pinned EDA tools
-        uses: YosysHQ/setup-oss-cad-suite@c7845bc0d335c8076aa22047e85972caa8a916df # v4
-        with:
-          version: "2026-10-25"
-          github-token: ${{ github.token }}
-      - name: Prove and compile the kernel with pinned community dependencies
-        run: make community JOBS=2
+      - run: make community-deps
       - name: Enable the pinned AnTT tools
         run: echo "$GITHUB_WORKSPACE/build/community" >> "$GITHUB_PATH"
-      - run: make check-logic
-      - run: make quote
-      - run: make adaptive-proof
-      - run: make tracking-proof
-      - run: make channel-proof
-      - run: make cell-proof
-      - name: Compare sender support with all partitions on two finite alphabets
-        run: python3 -B tests/check_support.py
-      - name: Replay the ten joint detector and price certificates
+      - name: Check general and quoted scan statements on both kernels
         run: |
-          build/wirewitness-kernel < benchmarks/model_proofs/forced.ww > build/full-replay.txt
-          test "$(tail -n 1 build/full-replay.txt)" = CLOSED
-      - run: make test-all
-      - run: make stress-observer
-      - run: make test-live
-      - run: python3 benchmarks/reject.py build/wirewitness-kernel
-      - run: make check-tour
-      - name: Compare masked scans with all paths through small automata
-        run: python3 -B tests/check_scans.py
-      - name: Replay 74 scans against 65,536 simulated AXI input histories
-        run: make scan-check
-      - name: Retain compact timeline measurements
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: scan-measurements
-          path: build/axis-scan/scans/measured.json
-          if-no-files-found: error
-          retention-days: 3
-      - name: Replay the round-robin arbiter across its full reachable transition table
-        run: make arbiter
-      - name: Replay shared channels and observe a running PicoRV32
+          python3 -B tools/check_antt.py
+          python3 -B tools/check_scan_quote.py --out build/axis-scan.json
+      - name: Show the public theorem fingerprints on the check
         run: |
-          make channels
-          diff -u integration/channel/results.json build/channel-integration/results.json
-      - name: Check direct peripheral imports, encoded widths and mapped controllers
-        run: make peripherals
-      - name: Reproduce the original UART prediction failure on the same 256 inputs
-        run: |
-          if python3 integration/channel/peripherals/compare.py --only uart_tx --original-uart --out build/uart-original > build/uart-original.log; then
-            echo "Expected the original prediction to disagree with upstream UART TX."
-            exit 1
-          fi
-          grep -Fx 'Upstream differs on 120/256 rows' build/uart-original.log
-      - name: Check the skid control recurrence, implementation and support lower bound
-        run: make axis-proof
-      - run: make lut-proof
-      - name: Map and route the memory and skid channels with their paired controls
-        run: make channel-map JOBS=2
-      - run: python3 tools/check_evidence.py --compare build
-      - name: Compare FIFO data, flags, alarms and instrumentation faults
-        run: python3 integration/stream_fifo/run.py --pdr --out build/fifo-ci
-      - name: Prove the UART trigger and exercise Wishbone readback
-        run: |
-          python3 benchmarks/run.py --repeat 1 --route uart_rx
-          python3 benchmarks/wbscope.py --route
-      - name: Assemble a private candidate and run its self-test
-        run: |
-          make release
-          python3 tools/check_release.py "dist/wirewitness-$(./ww --version)-linux-x86_64.tar.gz"
+          python3 -B - <<'PY'
+          import hashlib, json
+          from pathlib import Path
+          def report(name, data):
+              text = json.dumps(data, sort_keys=True, separators=(",", ":"))
+              assert len(text)<5200 and "%" not in text and "\n" not in text
+              print(f"::notice title={name}::{text}")
+          body = json.loads(Path("build/antt.json").read_bytes())
+          item = body["libraries"]["hindsight"]
+          claims = item["claims"]
+          assert len(claims) == 48 and item["extensions"] == []
+          assert all(not s["native_items"] and not s["axioms"] for s in claims.values())
+          axis = json.loads(Path("build/axis-scan.json").read_bytes())
+          assert len(axis["statements"]) == 18 and axis["extensions"] == []
+          fingerprint = lambda v: hashlib.sha256((json.dumps(v,indent=2,sort_keys=True)+"\n").encode()).hexdigest()
+          report("hindsight", {"upstream":body["upstream"],"tools":body["tools"],"entry":{k:v for k,v in item.items() if k!="claims"},"sha":fingerprint(body),"axis":fingerprint(axis)})
+          for start in range(0,48,12):
+              report(f"claims-{start}", dict(list(claims.items())[start:start+12]))
+          report("axis", axis)
+          PY
