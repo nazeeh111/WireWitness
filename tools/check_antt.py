@@ -326,6 +326,41 @@ JOBS = [
         ),
     ),
     (
+        "payload",
+        "theory/payload/Lib.antt",
+        (),
+        (
+            "carry-path",
+            "carry-target",
+            "carry-eligible",
+            "carry-opposed",
+            "carry-pair",
+            "lift-decoder",
+            "lift-window",
+            "grounding",
+            "compact",
+            "include",
+            "opposed-iff",
+            "paired-iff",
+            "detectable-iff",
+            "window-iff",
+            "eligible-iff",
+            "retained-only",
+            "works-iff",
+            "best-iff",
+            "earliest-iff",
+            "budget-iff",
+            "realize",
+            "path-iff",
+            "compatible-iff",
+            "target-iff",
+            "same-verdict",
+            "tag-counterexample",
+            "tied-ground",
+            "capture-counterexample",
+        ),
+    ),
+    (
         "pending",
         "theory/pending/Lib.antt",
         (),
@@ -555,7 +590,7 @@ def check(args, folder):
             mounts["native"] = str(std / "native")
             settings["native-extensions"] = list(extensions)
         imported = {}
-        if name in ("pending", "window", "terminal", "interval"):
+        if name in ("pending", "window", "terminal", "interval", "payload"):
             # Use the same nominal History type as the rank proof, even
             # when checking only this job.
             dep = project / "horizon"
@@ -570,7 +605,11 @@ def check(args, folder):
             }
         # Mount each dependency once, in order, keeping the nominal
         # horizon row type and prior proof objects shared across imports.
-        chain = {"terminal": ("window",), "interval": ("window", "terminal")}
+        chain = {
+            "terminal": ("window",),
+            "interval": ("window", "terminal"),
+            "payload": ("window", "terminal", "interval"),
+        }
         for library in chain.get(name, ()):
             dep = project / library
             (dep / "src").mkdir(parents=True)

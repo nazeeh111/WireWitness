@@ -1,0 +1,371 @@
+-- A payload observation can be removed from a priced transition table
+-- when all its control moves have a simultaneous zero representative.
+-- Lifting an arbitrary recording needs the stronger, joint independence law.
+from std.Bool use Bool, true, false, beq, not, ◌&&◌, and-eq-true_iff, true≢false, false≢true
+from std.Logic use ◌↔◌, inl, inr
+from std.Nat use ℕ, zero, suc, ◌≤◌
+from std.Path use ap, refl, sym, subst, ◌≡◌, ◌∙◌
+from horizon.History use Seq, [], ◌∷◌, size, take, join, Listed, Row, Mask, ExactEq
+from horizon.History use Seen, Before, Path, Target, Compatible
+from horizon.History use Verdict, contradiction, ambiguous, certain, Valid, possible, analyze, exact-verdict
+from horizon.History use Reading, low, high, missing, matches
+from horizon use project-word, Opposed, Detectable
+from window use Window
+from terminal use Eligible
+from interval use Best
+
+abbrev pub Paired : {S W O : Type 0} → Seq (Row S W) → (O → W → Bool) → Mask S → ℕ → ℕ → Type 0
+Paired rows fits start h d = (p : Opposed rows fits start d) × (size p.0 ≡ h)
+
+-- A map of observations carries a physical transition to one with the
+-- same source, target event and destination. Its drive may change.
+mod _ {S W O : Type 0} (a b : Seq (Row S W)) (f g : O → W → Bool) where
+    abbrev pub Carries : (O → O) → Type 0
+    Carries u = (x : O) (r : Row S W) → Seen a f x r →
+        (w : W) × Seen b g (u x) (r.0, w, r.2, r.3)
+
+    mod _ (u : O → O) (step : Carries u) (start : Mask S) where
+        pub carry-path : (xs : Seq O) (s : S) → Path a f xs s → Path b g (project-word u xs) s
+        carry-path [] s p = tt
+        carry-path (x ∷ xs) s p =
+            let q = step x p.0 p.1 in
+            ((p.0.0, q.0, p.0.2, p.0.3), q.1, p.2, carry-path xs p.0.3 p.3)
+
+        carry-past : (xs : Seq O) (s : S) → Before a f start xs s →
+            Before b g start (project-word u xs) s
+        carry-past [] s p = p
+        carry-past (x ∷ xs) s p =
+            let q = step x p.0 p.1 in
+            ((p.0.0, q.0, p.0.2, p.0.3), q.1, p.2, carry-past xs p.0.0 p.3)
+
+        pub carry-target : (l : Seq O) (x : O) (r : Seq O) (e : Bool) →
+            Target a f start l x r e →
+            Target b g start (project-word u l) (u x) (project-word u r) e
+        carry-target l x r e p =
+            let q = step x p.0 p.1 in
+            ((p.0.0, q.0, p.0.2, p.0.3), q.1, p.2,
+                carry-past l p.0.0 p.3, carry-path r p.0.3 p.4)
+
+        length : (xs : Seq O) → size (project-word u xs) ≡ size xs
+        length [] = refl
+        length (x ∷ xs) = ap suc (length xs)
+
+        whole : (l r : Seq O) →
+            project-word u (join l r) ≡ join (project-word u l) (project-word u r)
+        whole [] r = refl
+        whole (x ∷ l) r = whole l (x ∷ r)
+
+        pub carry-eligible : (initial : Mask S) (h d : ℕ) →
+            Eligible a f initial start h d → Eligible b g initial start h d
+        carry-eligible initial h d p =
+            (project-word u p.0, u p.1, project-word u p.2, length p.0 ∙ p.3,
+             length p.2 ∙ p.4, p.5, carry-target p.0 p.1 p.2 p.5 p.6)
+
+        pub carry-opposed : (d : ℕ) → Opposed a f start d → Opposed b g start d
+        carry-opposed d p =
+            let map = carry-target p.0 p.1 p.2 in
+            (project-word u p.0, u p.1, project-word u p.2, length p.2 ∙ p.3,
+             map true p.4, map false p.5)
+
+        pub carry-pair : (h d : ℕ) → Paired a f start h d → Paired b g start h d
+        unfolding carry-opposed
+        carry-pair h d p = (carry-opposed d p.0, length p.0.0 ∙ p.1)
+
+        -- An observer on the image precomposes with the same per-clock
+        -- map. It gets neither hidden state nor the location of the mark.
+        pub lift-decoder : (d : ℕ) → Detectable b g start d → Detectable a f start d
+        lift-decoder d dec = (λ xs. dec.0 (project-word u xs),
+            λ l x r z e p. ap dec.0 (whole l (x ∷ r)) ∙
+                dec.1 (project-word u l) (u x) (project-word u r)
+                      (length r ∙ z) e (carry-target l x r e p))
+
+        pub lift-window : (h d : ℕ) → Window b g start h d → Window a f start h d
+        lift-window h d dec = (λ xs. dec.0 (project-word u xs),
+            λ l x r y z e p. ap dec.0 (whole l (x ∷ r)) ∙
+                dec.1 (project-word u l) (u x) (project-word u r)
+                      (length l ∙ y) (length r ∙ z) e (carry-target l x r e p))
+
+mod _ {S K X : Type 0} where
+    -- Alter only the vector of independent bits.
+    abbrev pub paint : Row S (K × X) → X → Row S (K × X)
+    paint a x = (a.0, (a.1.0, x), a.2, a.3)
+
+    mod _ (a b : Seq (Row S (K × X))) (z : X) where
+        abbrev pub Covers : Type 0
+        Covers = (r : Row S (K × X)) → Listed r a → Listed (paint r z) b
+
+        abbrev pub Ground : Type 0
+        Ground = Covers × ((r : Row S (K × X)) → Listed r b → Listed r a)
+
+        abbrev pub Independent : Type 0
+        Independent = Covers × ((r : Row S (K × X)) → Listed r b →
+            (r.1.1 ≡ z) × ((x : X) → Listed (paint r x) a))
+
+        pub grounding : Independent → Ground
+        grounding both = (both.0, λ r p. (both.1 r p).1 r.1.1)
+
+-- A plan is arbitrary and may buy a bundle spanning both kinds of
+-- signals. Only a projection of the payload travels on the new wires.
+mod _ {K X O Y : Type 0} (keep : O → K → Bool) (tap : X → Y) (eq : Y → Y → Bool) where
+    abbrev pub read : (O × Y) → (K × X) → Bool
+    read w pins = keep w.0 pins.0 && eq w.1 (tap pins.1)
+
+    mod _ {S : Type 0} (a b : Seq (Row S (K × X))) (z : X)
+          (ok : Ground a b z) (exact : ExactEq eq) where
+        pub compact : Carries a b read read (λ w. (w.0, tap z))
+        compact w r p = ((r.1.0, z), (ok.0 r p.0,
+            (and-eq-true_iff (keep w.0 r.1.0) (eq (tap z) (tap z))).1
+                (((and-eq-true_iff (keep w.0 r.1.0) (eq w.1 (tap r.1.1))).0 p.1).0,
+                 (exact (tap z) (tap z)).1 refl)))
+
+        pub include : Carries b a read read (λ w. w)
+        include w r p = (r.1, (ok.1 r p.0, p.1))
+
+        pub opposed-iff : (start : Mask S) (d : ℕ) → Opposed a read start d ↔ Opposed b read start d
+        opposed-iff start d =
+            (carry-opposed a b read read (λ w. (w.0, tap z)) compact start d, carry-opposed b a read read (λ w. w) include start d)
+
+        pub paired-iff : (start : Mask S) (h d : ℕ) → Paired a read start h d ↔ Paired b read start h d
+        paired-iff start h d =
+            (carry-pair a b read read (λ w. (w.0, tap z)) compact start h d,
+             carry-pair b a read read (λ w. w) include start h d)
+
+        pub detectable-iff : (start : Mask S) (d : ℕ) →
+            Detectable a read start d ↔ Detectable b read start d
+        detectable-iff start d =
+            (lift-decoder b a read read (λ w. w) include start d, lift-decoder a b read read (λ w. (w.0, tap z)) compact start d)
+
+        pub window-iff : (start : Mask S) (h d : ℕ) →
+            Window a read start h d ↔ Window b read start h d
+        window-iff start h d =
+            (lift-window b a read read (λ w. w) include start h d, lift-window a b read read (λ w. (w.0, tap z)) compact start h d)
+
+        pub eligible-iff : (initial start : Mask S) (h d : ℕ) →
+            Eligible a read initial start h d ↔ Eligible b read initial start h d
+        eligible-iff initial start h d =
+            (carry-eligible a b read read (λ w. (w.0, tap z)) compact start initial h d,
+             carry-eligible b a read read (λ w. w) include start initial h d)
+
+-- The effective input to a decoder lifted through compact is exactly
+-- the sequence of retained labels. The payload wires can be constants.
+mod _ {O Y : Type 0} (z : Y) where
+    pub retained-only : (xs : Seq (O × Y)) →
+        project-word {P = O × Y} (λ (w : O × Y). (w.0, z)) xs ≡
+        project-word {P = O × Y} (λ (x : O). (x, z)) (project-word {P = O} (λ (w : O × Y). w.0) xs)
+    retained-only [] = refl
+    retained-only (w ∷ xs) = λ i. (w.0, z) ∷ retained-only xs i
+
+-- The plan type and the cost of a plan are unchanged. The map may
+-- differ from one plan to another, including when a bundle is bought.
+mod _ {S W O P : Type 0} (rows : Seq (Row S W)) (initial start : Mask S)
+      (view : P → O → W → Bool) (price : P → ℕ) where
+    abbrev pub Works : P → ℕ → ℕ → Type 0
+    Works p h d = Eligible rows (view p) initial start h d × Window rows (view p) start h d
+
+    abbrev pub Earliest : ℕ → ℕ → Type 0
+    Earliest c d = ((p : P) × (h : ℕ) × (price p ≤ c) × Works p h d) ×
+        ((p : P) (h k : ℕ) → price p ≤ c → Works p h k → d ≤ k)
+
+mod _ {S K X O Y P : Type 0} (a b : Seq (Row S (K × X))) (z : X) (ok : Ground a b z)
+      (initial start : Mask S) (keep : P → O → K → Bool) (tap : P → X → Y)
+      (eq : Y → Y → Bool) (exact : ExactEq eq) (price : P → ℕ) where
+    abbrev view : P → (O × Y) → (K × X) → Bool
+    view p = read (keep p) (tap p) eq
+
+    pub works-iff : (p : P) (h d : ℕ) →
+        Works a initial start view price p h d ↔ Works b initial start view price p h d
+    works-iff p h d =
+        let legal = eligible-iff (keep p) (tap p) eq a b z ok exact initial start h d in
+        let dec = window-iff (keep p) (tap p) eq a b z ok exact start h d in
+        (λ w. (legal.0 w.0, dec.0 w.1), λ w. (legal.1 w.0, dec.1 w.1))
+
+    -- Best quantifies over all candidate purchases and all eligible
+    -- lookbacks at a fixed deadline. Its secondary minimum is over ties.
+    pub best-iff : (p : P) (h d : ℕ) →
+        Best a initial start view price p h d ↔ Best b initial start view price p h d
+    best-iff p h d =
+        (λ h1. let here = (works-iff p h d).0 (h1.0, h1.1) in
+            (here.0, here.1, λ q i available dec.
+                let there = (works-iff q i d).1 (available, dec) in h1.2 q i there.0 there.1),
+         λ h2. let here = (works-iff p h d).1 (h2.0, h2.1) in
+            (here.0, here.1, λ q i available dec.
+                let there = (works-iff q i d).0 (available, dec) in h2.2 q i there.0 there.1))
+
+    pub earliest-iff : (c d : ℕ) →
+        Earliest a initial start view price c d ↔ Earliest b initial start view price c d
+    earliest-iff c d =
+        (λ s. let x = s.0 in
+            ((x.0, x.1, x.2, (works-iff x.0 x.1 d).0 x.3),
+             λ p h k cheap w. s.1 p h k cheap ((works-iff p h k).1 w)),
+         λ s. let x = s.0 in
+            ((x.0, x.1, x.2, (works-iff x.0 x.1 d).1 x.3),
+             λ p h k cheap w. s.1 p h k cheap ((works-iff p h k).0 w)))
+
+    pub budget-iff : (h d c : ℕ) →
+        ((p : P) × (price p ≤ c) × Works a initial start view price p h d) ↔
+        ((p : P) × (price p ≤ c) × Works b initial start view price p h d)
+    budget-iff h d c =
+        (λ w. (w.0, w.1, (works-iff w.0 h d).0 w.2), λ w. (w.0, w.1, (works-iff w.0 h d).1 w.2))
+
+-- For a concrete waveform the retained word and *every* recorded
+-- payload value have to be realizable together. A masked observation
+-- names zero, one or X per independent bit.
+abbrev pub fill-bit : Reading → Bool
+fill-bit low = false
+fill-bit high = true
+fill-bit missing = false
+
+fill-ok : (r : Reading) → matches r (fill-bit r) ≡ true
+fill-ok low = refl
+fill-ok high = refl
+fill-ok missing = refl
+
+mod _ {I : Type 0} where
+    abbrev pub accepts : Seq I → (I → Reading) → (I → Bool) → Bool
+    accepts [] capture bits = true
+    accepts (i ∷ rest) capture bits = matches (capture i) (bits i) && accepts rest capture bits
+
+    pub realize : (pins : Seq I) (capture : I → Reading) →
+        accepts pins capture (λ i. fill-bit (capture i)) ≡ true
+    realize [] capture = refl
+    realize (i ∷ rest) capture =
+        let tail = accepts rest capture (λ j. fill-bit (capture j)) in
+        (and-eq-true_iff (matches (capture i) (fill-bit (capture i))) tail).1
+            (fill-ok (capture i), realize rest capture)
+
+mod _ {O : Type 0} where
+    same : (xs : Seq O) → project-word (λ x. x) xs ≡ xs
+    same [] = refl
+    same (x ∷ xs) = ap (λ ys. x ∷ ys) (same xs)
+
+    mod _ {S W : Type 0} (a b : Seq (Row S W)) (f g : O → W → Bool)
+          (step : Carries a b f g (λ x. x)) (start : Mask S) where
+        copy-path : (xs : Seq O) (s : S) → Path a f xs s → Path b g xs s
+        copy-path xs s p = subst (λ zs. Path b g zs s) (same xs)
+            (carry-path a b f g (λ x. x) step start xs s p)
+
+        copy-target : (l : Seq O) (w : O) (r : Seq O) (e : Bool) →
+            Target a f start l w r e → Target b g start l w r e
+        copy-target l w r e p = subst (λ zs. Target b g start l w zs e) (same r)
+            (subst (λ zs. Target b g start zs w (project-word (λ x. x) r) e) (same l)
+                (carry-target a b f g (λ x. x) step start l w r e p))
+
+transfer : (P Q : Bool → ℕ → Type 0) (law : (b : Bool) (j : ℕ) → P b j ↔ Q b j)
+           (n : ℕ) (v : Verdict) → Valid P n v → Valid Q n v
+transfer P Q law n contradiction v = λ b r. v b ((law b n).1 r)
+transfer P Q law n ambiguous v =
+    λ k ok. let p = v k ok in ((law false k).0 p.0, (law true k).0 p.1)
+transfer P Q law n (certain b d) v =
+    (v.0, λ k lt. let p = v.1 k lt in ((law false k).0 p.0, (law true k).0 p.1),
+     λ k lo hi. let p = v.2 k lo hi in
+         ((law b k).0 p.0, λ r. p.1 ((law (not b) k).1 r)))
+
+mod _ {S K O I : Type 0} (a b : Seq (Row S (K × (I → Bool)))) (z : I → Bool)
+      (ok : Independent a b z) (start : Mask S) (keep : O → K → Bool) (pins : Seq I) where
+    abbrev full : (O × (I → Reading)) → (K × (I → Bool)) → Bool
+    full w r = keep w.0 r.0 && accepts pins w.1 r.1
+
+    abbrev kept : (O × (I → Reading)) → (K × (I → Bool)) → Bool
+    kept w r = keep w.0 r.0
+
+    -- Copies of the payload are chosen separately at every sample.
+    down : Carries a b full kept (λ x. x)
+    down w r p = ((r.1.0, z), (ok.0 r p.0,
+        ((and-eq-true_iff (keep w.0 r.1.0) (accepts pins w.1 r.1.1)).0 p.1).0))
+
+    up : Carries b a kept full (λ x. x)
+    up w r p =
+        let x = λ (i : I). fill-bit (w.1 i) in
+        ((r.1.0, x), ((ok.1 r p.0).1 x,
+         (and-eq-true_iff (keep w.0 r.1.0) (accepts pins w.1 x)).1 (p.1, realize pins w.1)))
+
+    pub path-iff : (xs : Seq (O × (I → Reading))) (s : S) → Path a full xs s ↔ Path b kept xs s
+    path-iff xs s = (copy-path a b full kept down start xs s, copy-path b a kept full up start xs s)
+
+    pub compatible-iff : (xs : Seq (O × (I → Reading))) →
+        Compatible a full start xs ↔ Compatible b kept start xs
+    compatible-iff xs =
+        (λ p. (p.0, p.1, (path-iff xs p.0).0 p.2),
+         λ p. (p.0, p.1, (path-iff xs p.0).1 p.2))
+
+    pub target-iff : (l : Seq (O × (I → Reading))) (w : O × (I → Reading))
+        (r : Seq (O × (I → Reading))) (e : Bool) → Target a full start l w r e ↔
+            Target b kept start l w r e
+    target-iff l w r e =
+        (copy-target a b full kept down start l w r e, copy-target b a kept full up start l w r e)
+
+    -- Includes contradiction, persistent ambiguity, and the earliest
+    -- decisive delay for each marked sample of a capture.
+    pub same-verdict : (l : Seq (O × (I → Reading))) (w : O × (I → Reading))
+        (r : Seq (O × (I → Reading))) (eq : S → S → Bool) → ExactEq eq →
+        analyze a full start l w r eq ≡ analyze b kept start l w r eq
+    same-verdict l w r eq proof =
+        let v = analyze a full start l w r eq in
+        let first = (exact-verdict a full start l w r eq proof v).0 refl in
+        sym ((exact-verdict b kept start l w r eq proof v).1
+            (transfer (possible a full start l w r) (possible b kept start l w r)
+                (λ e k. target-iff l w (take k r) e) (size r) v first))
+
+-- One physical control state with two different input completions.
+-- If the event itself reads the discarded pin, treating it as a free
+-- nuisance can silently turn a conclusive reading into an ambiguity.
+abbrev singleton : Bool → Bool → Row Bool (Bool × Bool)
+singleton bit e = (false, (false, bit), e, false)
+
+abbrev raw-tag : Seq (Row Bool (Bool × Bool))
+raw-tag = singleton false false ∷ singleton true true ∷ []
+
+abbrev lost-tag : Seq (Row Bool (Bool × Bool))
+lost-tag = singleton false false ∷ singleton false true ∷ []
+
+abbrev reveal : Bool → (Bool × Bool) → Bool
+reveal x word = beq x word.1
+
+pub tag-counterexample :
+    (analyze raw-tag reveal not [] false [] beq ≡ certain false zero) ×
+    (analyze lost-tag reveal not [] false [] beq ≡ ambiguous) ×
+    (Ground raw-tag lost-tag false → ⊥)
+tag-counterexample = (refl, refl, λ h. impossible (h.1 (singleton false true) (inr (inl refl))))
+  where
+    impossible : Listed (singleton false true) raw-tag → ⊥
+    impossible (inl e) = true≢false (ap (λ (r : Row Bool (Bool × Bool)). r.2) e)
+    impossible (inr (inl e)) = false≢true (ap (λ (r : Row Bool (Bool × Bool)). r.1.1) e)
+    impossible (inr (inr p)) = p
+
+-- Even if zero is legal and each omitted bit can be one, they may be
+-- correlated. Both bits always agree here. A contradictory pair of
+-- known readings cannot just be dropped during capture analysis.
+abbrev wire : Bool → Row Bool (Bool × (Bool → Bool))
+wire x = (false, (false, λ i. x), false, false)
+
+abbrev tied : Seq (Row Bool (Bool × (Bool → Bool)))
+tied = wire false ∷ wire true ∷ []
+
+abbrev tied-compact : Seq (Row Bool (Bool × (Bool → Bool)))
+tied-compact = wire false ∷ []
+
+abbrev mismatch : Bool → Reading
+mismatch false = low
+mismatch true = high
+
+pub tied-ground : Ground tied tied-compact (λ i. false)
+tied-ground = (down', up')
+  where
+    down' : Covers tied tied-compact (λ i. false)
+    down' r (inl e) = inl (ap (λ a. paint a (λ i. false)) e)
+    down' r (inr (inl e)) = inl (ap (λ a. paint a (λ i. false)) e)
+    down' r (inr (inr p)) = absurd p
+    up' : (r : Row Bool (Bool × (Bool → Bool))) → Listed r tied-compact → Listed r tied
+    up' r (inl e) = inl e
+    up' r (inr p) = absurd p
+
+pub capture-counterexample :
+    (analyze tied (λ w r. accepts (false ∷ true ∷ []) w r.1) not [] mismatch [] beq ≡ contradiction) ×
+    (analyze tied-compact (λ w r. true) not [] mismatch [] beq ≡ certain false zero) ×
+    (Independent tied tied-compact (λ i. false) → ⊥)
+capture-counterexample = (refl, refl, λ h. absent ((h.1 (wire false) (inl refl)).1 (λ i. i)))
+  where
+    absent : Listed (paint (wire false) (λ i. i)) tied → ⊥
+    absent (inl e) = true≢false (ap (λ (r : Row Bool (Bool × (Bool → Bool))). r.1.1 true) e)
+    absent (inr (inl e)) = false≢true (ap (λ (r : Row Bool (Bool × (Bool → Bool))). r.1.1 false) e)
+    absent (inr (inr p)) = p
