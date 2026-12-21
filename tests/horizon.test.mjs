@@ -37,7 +37,8 @@ async function view(examples=cases){
 }
 
 test("offline delay explorer embeds checked transcripts and exact downloads",()=>{
-  assert.equal(cases.length,4);
+  assert.equal(cases.length,10);
+  assert.equal(new Set(cases.map(c=>c.report.binding.project)).size,6);
   assert.ok(html.includes("script-src 'sha256-"+createHash("sha256").update(js).digest("base64")+"'"));
   assert.equal(html.match(/<script\b/g).length,2);
   assert.ok(!html.includes("connect-src"));
@@ -146,4 +147,81 @@ test("the last legal deadline is selectable even if the price stopped changing",
   assert.match(el("#wait").textContent,/6 clocks/);
   assert.ok(el("#more").disabled);
   assert.match(el("#bounds").textContent,/beyond 6/);
+});
+
+test("three evidence-backed filter contracts preserve the selected delay",{skip},async()=>{
+  const {choose,el,click,document}=await view();
+  choose(4);
+  assert.equal(document.querySelectorAll("#modes button").length,3);
+  assert.equal(el("#price").textContent,"6");
+  assert.match(el("#history").textContent,/3 earlier readings/);
+  click("#showShort");
+  assert.match(el("#explain").textContent,/2 earlier readings.*all offered probes agree/);
+  assert.equal(el("#entries").hidden,false);
+  assert.match(el("#entries div").textContent,/A · S\d+/);
+  click("#modes button:nth-child(2)");
+  assert.equal(el("#price").textContent,"4");
+  assert.ok(el("#history").hidden);
+  assert.ok(el("#showShort").hidden);
+  click("#modes button:last-child");
+  assert.equal(el("#price").textContent,"Hidden");
+  assert.match(el("#history").textContent,/0 earlier/);
+  click("#more");
+  assert.equal(el("#price").textContent,"2");
+  click("#modes button:first-child");
+  assert.equal(el("#deadline").value,"1");
+  assert.match(el("#history").textContent,/0 earlier/);
+  assert.equal(el("#price").textContent,"2");
+  assert.match(el("#sampling").textContent,/reset cancels/);
+  assert.match(el("#hardware").textContent,/First valid sample 3/);
+  choose(0);
+  assert.ok(el("#timing").hidden);
+});
+
+test("fixed observation can cost more than continuous tracking",{skip},async()=>{
+  const {choose,click,el}=await view();
+  for(const [design, tracking, fixed] of [[1,"4","6"],[3,"1","3"]]){
+    choose(design);
+    assert.equal(el("#price").textContent,tracking);
+    click("#modes button:last-child");
+    assert.equal(el("#price").textContent,fixed);
+    assert.match(el("#history").textContent,/0 earlier/);
+  }
+});
+
+test("lookback and delay are independent on a single internal pipeline pin",{skip},async()=>{
+  const {el,click,choose}=await view();
+  choose(5);
+  assert.equal(el("#price").textContent,"Hidden");
+  assert.match(el("#witnessNote").textContent,/Repeat the first 1 clock/);
+  click("#more");
+  assert.equal(el("#price").textContent,"0");
+  assert.match(el("#history").textContent,/1 earlier reading$/);
+  assert.match(el("#explain").textContent,/0 earlier readings/);
+  assert.match(el("#hardware").textContent,/First valid sample 2/);
+});
+
+test("on terminal designs prices may rise, then all pins may fail",{skip},async()=>{
+  const c=structuredClone(cases[0]);
+  c.report.lookback="finite";
+  c.report.last_possible_sample=2;
+  c.report.last_eligible_delay=2;
+  c.report.bands=[
+    {...c.report.bands[3],start:0,end:0,minimum_history:1},
+    {...c.report.bands[0],start:1,end:1,minimum_history:0},
+    {start:2,end:2,cost:null,selected:null,proof_pairs:[0]},
+  ];
+  const {el,click}=await view([c]);
+  assert.match(el("#consequence").textContent,/rises to 8/);
+  click("#more");
+  assert.match(el("#consequence").textContent,/event is hidden/);
+  click("#more");
+  assert.doesNotMatch(el("#consequence").textContent,/null/);
+  assert.ok(el("#more").disabled);
+  c.report.lookback=1;
+  c.report.last_eligible_delay=1;
+  c.report.bands.pop();
+  const fixed=await view([c]);
+  assert.equal(Number(fixed.el("#deadline").max),1);
+  assert.match(fixed.el("#bounds").textContent,/beyond 1/);
 });

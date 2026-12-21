@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="@policy@">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="Compare FPGA probe prices at every reporting delay. See the two reset histories behind each price and replay the evidence locally.">
+<meta name="description" content="Compare FPGA probe prices at every reporting delay. See the two legal histories behind each price and replay the evidence locally.">
 <title>WireWitness · The price of a clock</title>
 <style>@css@</style>
 </head>
@@ -26,6 +26,10 @@
     <h1>What does waiting save?</h1>
     <div class="event">Event <code id="event"></code></div>
   </div>
+  <div id="timing" hidden>
+    <div id="modes" role="group" aria-label="Available history"></div>
+    <p id="contract"></p>
+  </div>
   <p id="assume" hidden></p>
   <div class="workbench">
     <section class="plan" aria-labelledby="priceHeading">
@@ -34,6 +38,7 @@
         <span id="badge"></span>
       </div>
       <div class="price" aria-live="polite"><output id="price"></output><span id="purchase"></span></div>
+      <p id="history" hidden></p>
       <div id="chart" aria-hidden="true"></div>
       <div class="controls">
         <button id="less" type="button" aria-label="One clock earlier">−</button>
@@ -43,6 +48,7 @@
       <input type="range" id="deadline" aria-label="Allowed delay in clocks" min="0" step="1" value="0">
       <p id="consequence"></p>
       <p id="budget"></p>
+      <button type="button" id="showShort" hidden>Why is this history necessary?</button>
     </section>
     <section class="scope" aria-labelledby="scopeHeading">
       <div class="scope-head">
@@ -63,12 +69,13 @@
         </div>
         <p id="explain" aria-live="polite"></p>
         <p id="witnessNote"></p>
+        <details id="entries" hidden><summary>Paths from reset to this window</summary><div></div></details>
       </div>
-      <p id="noPair" hidden>The original observations already suffice at the first sample. No lower-bound witness is needed.</p>
+      <p id="noPair" hidden>The original observations already suffice for every eligible target. No lower-bound witness is needed.</p>
     </section>
   </div>
   <section class="choices" aria-labelledby="deadlines">
-    <div><h2 id="deadlines">Every deadline</h2><p>Choose a row to inspect the earliest decision at that price.</p></div>
+    <div><h2 id="deadlines">Every deadline</h2><p>Choose an interval to inspect its first decision.</p></div>
     <div id="bands"></div>
     <p class="note" id="bounds"></p>
   </section>
@@ -94,7 +101,7 @@
     </details>
   </section>
 </main>
-<footer class="page">WireWitness · Delay from reset <a href="https://github.com/nazeeh111/WireWitness" rel="noreferrer">Project on GitHub ↗</a></footer>
+<footer class="page">WireWitness · Delay and history <a href="https://github.com/nazeeh111/WireWitness" rel="noreferrer">Project on GitHub ↗</a></footer>
 <noscript>Enable JavaScript to view this report or open report.json in the evidence bundle.</noscript>
 <!-- @licenses@ -->
 <script type="application/json" id="experiment">@payload@</script>

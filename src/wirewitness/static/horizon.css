@@ -36,6 +36,17 @@ header{border-bottom:1px solid var(--line)}
 .event{max-width:58%}
 .event code{margin-left:5px;color:var(--text)}
 #assume{color:var(--gold);margin-bottom:16px}
+#timing{display:flex;gap:12px 24px;align-items:center;margin-bottom:18px;flex-wrap:wrap}
+#modes{display:flex;gap:3px;padding:3px;background:var(--field);border-radius:9px;border:1px solid var(--line)}
+#modes button{border:0;background:transparent;color:var(--text);padding:6px 12px;font-size:13px}
+#modes button:enabled:hover{background:var(--surface)}
+#modes button[aria-pressed=true]{background:#21403a;color:var(--mint)}
+#contract{color:var(--text);flex:1;min-width:min(100%,310px);line-height:1.4}
+#history{font-size:14px;color:var(--gold);margin-top:10px}
+#showShort{margin-top:15px;color:var(--mint);text-align:left}
+#entries{color:var(--dim);margin-top:14px;font-size:13px}
+#entries p{margin-top:5px;font:12px/1.6 var(--mono)}
+.tick.past{background:#2e2825;color:var(--gold)}
 .workbench{display:grid;grid-template-columns:minmax(320px,0.81fr) minmax(0,1.48fr);gap:16px}
 .workbench>section{min-width:0;background:var(--surface);border:1px solid var(--edge);border-radius:12px;padding:clamp(16px,2.2vw,28px)}
 #badge{font-size:12px;font-weight:550;color:var(--mint)}
@@ -85,6 +96,7 @@ header{border-bottom:1px solid var(--line)}
 .band span:first-child{color:var(--dim);font-size:13px}
 .band strong{color:var(--mint);white-space:nowrap;font-size:14px}
 .band span:last-child{grid-column:1/-1}
+.band small{display:block;margin-top:4px;font-size:12px;color:var(--gold)}
 .band[aria-pressed="true"]{border-color:var(--gold);background:#27241e}
 .band[aria-pressed="true"] span:first-child{color:var(--gold)}
 .evidence-body{display:grid;grid-template-columns:1.2fr 1fr;gap:28px;padding:16px 0 20px}
@@ -103,7 +115,7 @@ footer.page{padding-block:24px}
   .plan{display:grid;grid-template-columns:1fr 1fr;gap:10px 20px;align-items:center}
   .price-head,.price,.controls,#deadline{margin:0;grid-column:1}
   #chart{grid-column:2;grid-row:1/5;margin:0}
-  #consequence,#budget{grid-column:1/-1;margin:0}
+  #consequence,#history,#showShort,#budget{grid-column:1/-1;margin:0}
   .event{max-width:none}
   .trace{grid-template-columns:156px minmax(0,1fr)}
   .evidence-body{grid-template-columns:1fr;gap:14px}
@@ -115,6 +127,11 @@ footer.page{padding-block:24px}
   .intro{margin:22px 0 14px}
   .event code{font-size:13px}
   .plan{display:block}
+  #timing{gap:9px}
+  #modes{width:100%}
+  #modes button{flex:1;padding:5px;font-size:12px;line-height:1.2;min-height:42px}
+  #contract{font-size:13px}
+  #history,#showShort{margin-top:8px}
   .price{margin:12px 0 0}
   #chart{margin:6px auto;max-width:330px}
   #deadline{margin:7px 0}

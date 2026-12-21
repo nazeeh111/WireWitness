@@ -26,6 +26,16 @@ MAX_SUPPORT = 512
 MAX_HORIZON = 512
 
 
+def last_sample(p):
+    """Last possible sample index on a finite domain, or None if a cycle exists."""
+    possible = set(p.initial)
+    for t in range(len(p.states)):
+        possible = {p.moves[j][3] for q in possible for j in p.out[q]}
+        if not possible:
+            return t - 1
+    return None
+
+
 def live_registers(window):
     """Follow next-state dependencies until no new current state bit appears."""
     g = window.graph

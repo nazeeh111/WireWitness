@@ -2659,6 +2659,481 @@
       "sha256": "3bc7022355b54269101ff0f758fe787a9f1284a06accce406897bde94a6a4f6e",
       "source": "theory/support/Lib.antt"
     },
+    "terminal": {
+      "claims": {
+        "adjacency": {
+          "axioms": [],
+          "content": {
+            "lines": 13,
+            "sha256": "51bfa4a02d83c48c41fc47abd5d5ed199c37b515d1e48b746f929d85655920db"
+          },
+          "dependencies": 28,
+          "kernels": [
+            "new",
+            "proved"
+          ],
+          "native_items": 0,
+          "statement": "c8bb64a3cd8f8d54418de45089c31c2f0429ff5fd37f39c1f6996f8dd986d450"
+        },
+        "all-lengths": {
+          "axioms": [],
+          "content": {
+            "lines": 15,
+            "sha256": "72ab4ecd123cdfef69e456df0f9fc49eb6c013b7eb87f8cb2f5183fb66bfc35c"
+          },
+          "dependencies": 155,
+          "kernels": [
+            "new",
+            "proved"
+          ],
+          "native_items": 0,
+          "statement": "bfc565424b75d8b559f6390ad2a0d860da3893576349f88dbac17525eabb62a1"
+        },
+        "check-iff": {
+          "axioms": [],
+          "content": {
+            "lines": 30,
+            "sha256": "2d649b2a047cdf7e97da616674488d1c27b0bcaac09584b84b0168b0c624dda1"
+          },
+          "dependencies": 180,
+          "kernels": [
+            "new",
+            "proved"
+          ],
+          "native_items": 0,
+          "statement": "6c4aad8b287ea387fda75c4812bcec39a487a391853c2908316dbfc74167bd12"
+        },
+        "checked": {
+          "axioms": [],
+          "content": {
+            "lines": 29,
+            "sha256": "fa73bdce0fadebb828d3e0f7416177c322a70e9bdf5c1c622c64605f123bd20a"
+          },
+          "dependencies": 119,
+          "kernels": [
+            "new",
+            "proved"
+          ],
+          "native_items": 0,
+          "statement": "63c5bcec75c265cf37efa2818c892f3966564679521591c4da2e2d2c1bebdd1b"
+        },
+        "clear-after-one": {
+          "axioms": [],
+          "content": {
+            "lines": 32,
+            "sha256": "5f24acd7dc466118b1fa7941ae0780ae1f9770d2840002fad97343ca8d430f69"
+          },
+          "dependencies": 220,
+          "kernels": [
+            "new",
+            "proved"
+          ],
+          "native_items": 0,
+          "statement": "c1dec7b61c1f61c7b82426f7717a7834998ef5d51398665a76d2c0324076f7f3"
+        },
+        "eligibility": {
+          "axioms": [],
+          "content": {
+            "lines": 29,
+            "sha256": "f364f2d9a0d968ed30bbddeb8cf92d83f5ff76ca6c627c25d118b7de02a0941b"
+          },
+          "dependencies": 123,
+          "kernels": [
+            "new",
+            "proved"
+          ],
+          "native_items": 0,
+          "statement": "2ef5982305b7b844b4f98ef1404bc8b235a0db3ce3609e46900bffedcaea627a"
+        },
+        "episode-checked": {
+          "axioms": [],
+          "content": {
+            "lines": 41,
+            "sha256": "dc2fcec84eeb42284d13de99e9ccde32093e480255f940fa3ad91eacdd9f5a17"
+          },
+          "dependencies": 43,
+          "kernels": [
+            "new",
+            "proved"
+          ],
+          "native_items": 0,
+          "statement": "3a3a67ab453ecb00018e3e5029d242ee3754d907abbd92eb62a0a8a0e3b16ff5"
+        },
+        "episode-duration": {
+          "axioms": [],
+          "content": {
+            "lines": 32,
+            "sha256": "a90e55d2fd77cb2908aa0a5b7f77435b0d6129ced76229845415b237ef404c90"
+          },
+          "dependencies": 200,
+          "kernels": [
+            "new",
+            "proved"
+          ],
+          "native_items": 0,
+          "statement": "8e670d9544bfe6e33a06618937654661fac887f787568a3eef61885cc5171e0f"
+        },
+        "finite-runs": {
+          "axioms": [],
+          "content": {
+            "lines": 13,
+            "sha256": "5d64e1d4eb4c88f6a6d5c94f3117487a2c84df1e4d6bf2805563c334fcc28c27"
+          },
+          "dependencies": 68,
+          "kernels": [
+            "new",
+            "proved"
+          ],
+          "native_items": 0,
+          "statement": "435985b11df0575564ed095d56d31565ef6a5a563c8bbcca1e0835a0dc4e5a71"
+        },
+        "first-missing": {
+          "axioms": [],
+          "content": {
+            "lines": 14,
+            "sha256": "09421cce3e27d82dff9290a537dfe88c760e011b0bfd732f15a28f1b5c6c73e8"
+          },
+          "dependencies": 73,
+          "kernels": [
+            "new",
+            "proved"
+          ],
+          "native_items": 0,
+          "statement": "3f835395c5b078dc5ce751ed9ceea0d20c223af5d0c454e2ca325f7c5c95b640"
+        },
+        "fixed-budget": {
+          "axioms": [],
+          "content": {
+            "lines": 31,
+            "sha256": "4a5d45dd33737cbbef560aa5de7c96f9fcc751ba8a842364d01deabc82fcb1ab"
+          },
+          "dependencies": 141,
+          "kernels": [
+            "new",
+            "proved"
+          ],
+          "native_items": 0,
+          "statement": "5ac9372a27abfea338062e05d43f9358ca8ac24769927a6fe2aff772855b0a5e"
+        },
+        "full-length": {
+          "axioms": [],
+          "content": {
+            "lines": 9,
+            "sha256": "597c238cd7e74362ebdf330ecb9638aaff9f2aa965c1139d40d52d9914bccd8a"
+          },
+          "dependencies": 25,
+          "kernels": [
+            "new",
+            "proved"
+          ],
+          "native_items": 0,
+          "statement": "478c644e0d809de92c40fb10ba8103ec30c4c25ae3a4b2bc61c5318a3efa3ce4"
+        },
+        "history-floor": {
+          "axioms": [],
+          "content": {
+            "lines": 24,
+            "sha256": "662668f748c129aaaff0b7fea7e4fa4de7a49b552d620f8b1db60cb41e4a4cda"
+          },
+          "dependencies": 152,
+          "kernels": [
+            "new",
+            "proved"
+          ],
+          "native_items": 0,
+          "statement": "5f377b32c4f99056a17b0e94d500f0cc01d01d1662e29f24c4cd6fe9b72bd8da"
+        },
+        "image-iff": {
+          "axioms": [],
+          "content": {
+            "lines": 10,
+            "sha256": "f97c6a52e5c5897c55f8ae4ce2e289c95fb34fc0386d274102e1918e0339ba8c"
+          },
+          "dependencies": 20,
+          "kernels": [
+            "new",
+            "proved"
+          ],
+          "native_items": 0,
+          "statement": "be1c3326b8afd770ed758284f1272f53e96cb0c7d7219d6632976f419729d5c4"
+        },
+        "immediate": {
+          "axioms": [],
+          "content": {
+            "lines": 39,
+            "sha256": "99c64398df3f575e3a34dda7b2e520840f8b4466da4b8a496b8a25d32dc27938"
+          },
+          "dependencies": 448,
+          "kernels": [
+            "new",
+            "proved"
+          ],
+          "native_items": 0,
+          "statement": "a9f728d18347a8afe2214ebb9d1a40e5a80645129893c59aec130fea4e742fb4"
+        },
+        "immediate-history": {
+          "axioms": [],
+          "content": {
+            "lines": 39,
+            "sha256": "f1d2d8f8c78afac8c657d861379801175215ddf8377a74707141bcb6f3bb9b69"
+          },
+          "dependencies": 457,
+          "kernels": [
+            "new",
+            "proved"
+          ],
+          "native_items": 0,
+          "statement": "05d036505130fc357e032053a38a303edae7c83dc87588a23b8552be75492268"
+        },
+        "late": {
+          "axioms": [],
+          "content": {
+            "lines": 40,
+            "sha256": "72b5c39f7a0523b0f848a3e998f1575afae618d3b759450fa8167681daa37a71"
+          },
+          "dependencies": 383,
+          "kernels": [
+            "new",
+            "proved"
+          ],
+          "native_items": 0,
+          "statement": "6f53aed2c8fafc3ab5bc47cec0c77d3d523a971da2af5504e7a45cae54f0e621"
+        },
+        "length-iff": {
+          "axioms": [],
+          "content": {
+            "lines": 10,
+            "sha256": "bc47e5afdff7cf31b9eabf7c8c79bbb05d5b5e51452f493cee33150941cc0d19"
+          },
+          "dependencies": 52,
+          "kernels": [
+            "new",
+            "proved"
+          ],
+          "native_items": 0,
+          "statement": "12095c172946ac0aa78a455927626529874822b110c5ecea18d92987856d7751"
+        },
+        "paid": {
+          "axioms": [],
+          "content": {
+            "lines": 38,
+            "sha256": "3f1df7da4a488fb123f6272912200e05d2d09c0c8d3657d37481842d04c0f649"
+          },
+          "dependencies": 379,
+          "kernels": [
+            "new",
+            "proved"
+          ],
+          "native_items": 0,
+          "statement": "ff7df67cc069689fb3b578d6a86eaa526601478fd1c96a218d144c015ceafabf"
+        },
+        "previous-fired": {
+          "axioms": [],
+          "content": {
+            "lines": 34,
+            "sha256": "376a2e6068906db7318e93e691d066985875a7dfdb6282e70f81ea2fe36ea0ba"
+          },
+          "dependencies": 63,
+          "kernels": [
+            "new",
+            "proved"
+          ],
+          "native_items": 0,
+          "statement": "23561483a767ba9e34ee986eb5b8b1183d9d4711e3d2ba76c3eb54ee1c6ebeca"
+        },
+        "reached-bound": {
+          "axioms": [],
+          "content": {
+            "lines": 10,
+            "sha256": "91e7da110adc45f61b6deaeeae3b0929695254079547f4009c2d310c6fa657a4"
+          },
+          "dependencies": 76,
+          "kernels": [
+            "new",
+            "proved"
+          ],
+          "native_items": 0,
+          "statement": "7eb4688e5f9f00bf3b9d28b222998758e3da1a7293313569143126bbaf205f41"
+        },
+        "report-index": {
+          "axioms": [],
+          "content": {
+            "lines": 6,
+            "sha256": "8d8822622b0d444974172640d2ff33dec3d3de4b49a963ee6ee6b5c5783d983c"
+          },
+          "dependencies": 17,
+          "kernels": [
+            "new",
+            "proved"
+          ],
+          "native_items": 0,
+          "statement": "a4a27290d6f664755a1c92503c16f7a5a9f0d86ef5a2c60daf48895e9b9cec4e"
+        },
+        "required": {
+          "axioms": [],
+          "content": {
+            "lines": 25,
+            "sha256": "7d69405a82510bd4b0650463169a0a490cba0807d15cc5965af3ea50aaa63e79"
+          },
+          "dependencies": 55,
+          "kernels": [
+            "new",
+            "proved"
+          ],
+          "native_items": 0,
+          "statement": "777226503148b06e5393bf166081334e2c8a2633cff7bf3392e2ce98e3d02148"
+        },
+        "run-iff": {
+          "axioms": [],
+          "content": {
+            "lines": 14,
+            "sha256": "b5e4fbd1c7fa930713d2b16e27d455fb67769b57831c5328f09c27e12208a855"
+          },
+          "dependencies": 65,
+          "kernels": [
+            "new",
+            "proved"
+          ],
+          "native_items": 0,
+          "statement": "f82961a62bdae03f2f5d55748a35c022a72cf37a49e6aa0513dd360d76e1edaf"
+        },
+        "segment-iff": {
+          "axioms": [],
+          "content": {
+            "lines": 26,
+            "sha256": "8fc9addca3d78f8b6789a3548f03dd91bab2c5f381bb02abaa21c29b9dce150c"
+          },
+          "dependencies": 68,
+          "kernels": [
+            "new",
+            "proved"
+          ],
+          "native_items": 0,
+          "statement": "8dfe4f00298cb2048b7f8e6b7f2a9f681d3078ad269d94c1d43b47ef74d7c222"
+        },
+        "sentinel": {
+          "axioms": [],
+          "content": {
+            "lines": 13,
+            "sha256": "9e644f01d159f00b11d32914c3d53aedaab7e856d8cfd9725e722f8d187e5a2e"
+          },
+          "dependencies": 68,
+          "kernels": [
+            "new",
+            "proved"
+          ],
+          "native_items": 0,
+          "statement": "41fcfe99a1c23ebc71abd49570f1cca1c0624168e703522b0347991442937762"
+        },
+        "supply": {
+          "axioms": [],
+          "content": {
+            "lines": 25,
+            "sha256": "77efd6e05e62fa10c9e609991ec8aab83a87cfd5249780f17945da9727d2be13"
+          },
+          "dependencies": 40,
+          "kernels": [
+            "new",
+            "proved"
+          ],
+          "native_items": 0,
+          "statement": "3ea05b62a1055e1cbc0eb5425cd2a58b4e2948b1a63fd5cd8dd1354dfee3f0ca"
+        },
+        "terminal-budget": {
+          "axioms": [],
+          "content": {
+            "lines": 31,
+            "sha256": "99ee75fc9f774ea91e0634a3d905355a62201f98534554b98e8cea70215afb4e"
+          },
+          "dependencies": 141,
+          "kernels": [
+            "new",
+            "proved"
+          ],
+          "native_items": 0,
+          "statement": "ab839609822bdbbe5736b73f3c6dea4e5e8d8c5b38714702b7327de370f92dfe"
+        },
+        "terminal-deadline": {
+          "axioms": [],
+          "content": {
+            "lines": 36,
+            "sha256": "658e2a4a3554556fcc4983cf4b9b6fb85fe93c08aca5c4b0190191743b556439"
+          },
+          "dependencies": 256,
+          "kernels": [
+            "new",
+            "proved"
+          ],
+          "native_items": 0,
+          "statement": "f74c6e8ade5a6a9331b939f330add502bf523be1264568c521d8f7fff60bd866"
+        },
+        "terminal-iff": {
+          "axioms": [],
+          "content": {
+            "lines": 8,
+            "sha256": "dff38c290e859a13a2635a6e3ae32d60715166511da5401b3783751234464d41"
+          },
+          "dependencies": 55,
+          "kernels": [
+            "new",
+            "proved"
+          ],
+          "native_items": 0,
+          "statement": "2e127b600270f966839b3d5a22127ca8dfeeeeddaac1128d5aceaaa0185dacae"
+        },
+        "unbounded-deadline": {
+          "axioms": [],
+          "content": {
+            "lines": 33,
+            "sha256": "07d46424f93e1f3db23b3cd0baa09283b42049c90b850182c12c1522ebdebdb9"
+          },
+          "dependencies": 280,
+          "kernels": [
+            "new",
+            "proved"
+          ],
+          "native_items": 0,
+          "statement": "8eb99e214fcead5d0dd7119fd8ffd5570fba7e10cb53ca1b2dbeacbfc4ff2df2"
+        },
+        "unique": {
+          "axioms": [],
+          "content": {
+            "lines": 6,
+            "sha256": "977af748da925d8bbda0228468eb97cd454c763527cf1b5194cc942fbe1d8dbb"
+          },
+          "dependencies": 62,
+          "kernels": [
+            "new",
+            "proved"
+          ],
+          "native_items": 0,
+          "statement": "25458110ac877da35a75157c9663985adc3007bbc6da8ef7780387e881c3d366"
+        },
+        "vacuity": {
+          "axioms": [],
+          "content": {
+            "lines": 38,
+            "sha256": "b921e5d315ab67ee3bd2a0c8939814cf3bb700bcaad69c4cfaa8ba85b8dd5400"
+          },
+          "dependencies": 451,
+          "kernels": [
+            "new",
+            "proved"
+          ],
+          "native_items": 0,
+          "statement": "6214f03501eec981017348589f1aecee20f249d14737bee95875c620800b1694"
+        }
+      },
+      "declarations": 106,
+      "extensions": [],
+      "imports": {
+        "theory/hindsight/Lib.antt": "f9a726ffecc34b7f55b6380e7755702ddfce182d38aa73a67aca8bf7bd8c1359",
+        "theory/horizon/Lib.antt": "7bc9f246306e7303d5e6f139e3157d6e8b13298ec2f3364b3942d0e98edb3e8a",
+        "theory/window/Lib.antt": "898104fa0a45f1e977674965d7d37c3cb27e43a5c19abec11759bf0ce9df35eb"
+      },
+      "sha256": "22902fb1ca7c3d713d834633efe5061822a99f6cc9810bf83e17ab5a03ef693f",
+      "source": "theory/terminal/Lib.antt"
+    },
     "transfer": {
       "claims": {
         "append-candidates": {

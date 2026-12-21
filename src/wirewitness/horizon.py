@@ -9,21 +9,11 @@ from . import horizon_claims, horizon_graph, horizon_witness, proof, stream_trac
 from .common import Budget, Limit, canonical
 from .engine import MAX_FILE_BYTES, Project, read_files, read_record, verify_artifacts, write_files
 from .horizon_rtl import DelayedMonitor
-from .plant import Plant, reuse
+from .plant import Plant, last_sample, reuse
 from .spec import integer, load_project, require
 from .validation import ice40
 
 FORMAT = "wirewitness.horizon/1"
-
-
-def last_sample(p):
-    """Last possible sample index on a finite domain, or None if a cycle exists."""
-    possible = set(p.initial)
-    for t in range(len(p.states)):
-        possible = {p.moves[j][3] for q in possible for j in p.out[q]}
-        if not possible:
-            return t - 1
-    return None
 
 
 def evidence(p, witnesses):
@@ -138,7 +128,7 @@ class Horizon:
         self.plant = plant
         fresh = record is None and frontier is None
         if fresh:
-            frontier = horizon_graph.discover(plant, budget, lookback=lookback, last=self.max_sample)
+            frontier = horizon_graph.discover(plant, budget, lookback=lookback)
         self.frontier = frontier
         self.costs, claims = horizon_claims.verify(
             plant, frontier, budget, lookback=lookback, last=self.max_sample

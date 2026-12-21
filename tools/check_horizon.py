@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Reconstruct the four public projects and recheck every embedded certificate."""
+"""Reconstruct the public projects and recheck every embedded certificate."""
 
 import argparse
 import base64
@@ -21,12 +21,27 @@ from wirewitness.spec import require
 from wirewitness.validation import ice40
 from wirewitness.viewer import zip_files
 
+# Keep alternative time contracts on the same project bytes and taps.
+# Names also serve as fresh --extract directory names.
 CASES = (
-    ("dispatch", "Dispatch · rejected offer", 4, True),
-    ("skid", "AXI stream · skid buffer", 1, True),
-    ("skid_hidden", "AXI stream · downstream only", 12, False),
-    ("fifo", "FIFO · write while full", 0, True),
+    ("dispatch", "Dispatch · rejected offer", 4, True, None),
+    ("skid", "AXI stream · skid buffer", 1, True, None),
+    ("skid_hidden", "AXI stream · downstream only", 12, False, None),
+    ("fifo", "FIFO · write while full", 0, True, None),
+    ("bypass", "OpenTitan · input filter", 0, True, "finite"),
+    ("alignment", "Pipeline · compare two samples", 1, True, "finite"),
+    ("bypass-reset", "OpenTitan · input filter", 0, False, None),
+    ("bypass-zero", "OpenTitan · input filter", 1, True, 0),
+    ("skid-window", "AXI stream · skid buffer", 0, True, "finite"),
+    ("fifo-window", "FIFO · write while full", 0, True, "finite"),
 )
+WINDOW = {
+    "bypass": [[0, 6, 3], [1, 2, 0]],
+    "bypass-zero": [[0, None, None], [1, 2, None]],
+    "skid-window": [[0, 6, 0], [1, 2, 0]],
+    "fifo-window": [[0, 3, 0]],
+    "alignment": [[0, None, None], [1, 0, 1]],
+}
 PAGE = ROOT / "docs/horizon.html"
 TIME = 480
 
@@ -41,6 +56,9 @@ def project(name, spec):
         "LICENSE": (ROOT / "LICENSE").read_bytes(),
         "NOTICE": (ROOT / "NOTICE").read_bytes(),
     }
+    if name == "bypass":
+        for suffix in ("LICENSE", "NOTICE"):
+            files["OPENTITAN-" + suffix] = (path.parent / suffix).read_bytes()
     return p, zip_files(files)
 
 
@@ -64,6 +82,10 @@ def unpack(payload, path):
 
 def check(build=None, *, eda=True, extract=None):
     plan = parse_json((ROOT / "benchmarks/horizon/protocol.json").read_text())["cases"]
+    plan["alignment"] = {
+        "project": parse_json((ROOT / "src/wirewitness/examples/alignment.json").read_text()),
+        "file": "src/wirewitness/examples/pipeline.sv",
+    }
     if build is None:
         saved = PAGE.read_text().split('id="experiment">', 1)[1].split("</script>", 1)[0]
         items = parse_json(saved)["cases"]
@@ -74,11 +96,12 @@ def check(build=None, *, eda=True, extract=None):
         extract.mkdir(parents=True)
     checked = []
     with tempfile.TemporaryDirectory(prefix="ww-price-") as tmp:
-        for i, (name, title, delay, compact) in enumerate(CASES):
-            p, sources = project(name, plan[name])
+        for i, (name, title, delay, compact, lookback) in enumerate(CASES):
+            base = name.partition("-")[0]
+            p, sources = project(base, plan[base])
             path = (build or extract or Path(tmp)) / name
             if build is not None:
-                result = Horizon(p, implement=delay, compact=compact, timeout=TIME)
+                result = Horizon(p, implement=delay, compact=compact, lookback=lookback, timeout=TIME)
                 result.certify(timeout=TIME)
                 if result.monitor:
                     result.validate(TIME)
@@ -87,11 +110,17 @@ def check(build=None, *, eda=True, extract=None):
             else:
                 unpack(items[i]["downloads"]["evidence.zip"], path)
             out = Horizon.replay(p, path, timeout=TIME, eda=eda and build is None)
-            actual = [[row["start"], row["cost"]] for row in out.intervals()]
+            actual = [[b["start"], b["cost"], b.get("minimum_history")] for b in out.intervals()]
+            expected = (
+                WINDOW[name]
+                if lookback is not None
+                else [[d, c, None] for d, c in plan[base]["prediction"]]
+            )
             require(
                 out.implement == delay
                 and bool(out.tail) == compact
-                and actual == plan[name]["prediction"],
+                and out.lookback == lookback
+                and actual == expected,
                 f"Unexpected delayed plan for {name}",
             )
             files = read_files(path, p.binding)

@@ -15,6 +15,7 @@ from . import packing
 from .causal import MAX_ARCS, MAX_PAIRS, direct
 from .common import Limit
 from .horizon_witness import history_depth
+from .plant import last_sample
 from .search import minimal_edges, weighted_cover
 from .spec import require
 
@@ -234,7 +235,7 @@ def lower(cuts, prices, end, cost, history):
     return pairs, charges
 
 
-def discover(p, budget, *, stats=None, lookback=None, last=None):
+def discover(p, budget, *, stats=None, lookback=None):
     """Price first, then minimize warm-up among the cheapest purchases.
 
     The only work shared between the searches is a pool of concrete
@@ -243,7 +244,8 @@ def discover(p, budget, *, stats=None, lookback=None, last=None):
     """
     cuts = []
     products = covers = 0
-    terminal = lookback == "finite" and last is not None
+    last = last_sample(p) if lookback == "finite" else None
+    terminal = last is not None
 
     def available(delay):
         return last - delay if terminal else lookback

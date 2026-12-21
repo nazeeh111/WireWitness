@@ -81,6 +81,8 @@ The commands in this section use the current checkout. The 0.2.0 release supplie
 
 [Horizon](docs/horizon.md) prices a continuous monitor from reset, including the first decision and idle edges. It covers every finite delay. A repeatable pair can show why waiting will never help. The [benchmark](benchmarks/horizon/README.md) includes an AXI stream, an OpenTitan filter, a FIFO and a circuit that changes its answer after 276 clocks.
 
+The [history selector](docs/horizon.md#decide-how-much-of-the-past-is-available) compares continuous tracking with a trace that starts late. On the OpenTitan filter, the immediate price is 4 from reset, 6 with a fixed window, and unattainable with only the target. One clock later all three need only the stored bit at cost 2. Use `--lookback finite` for the cheapest bus and the shortest previous history at that price.
+
 ## Three events over two wires
 
 [Step through a PicoRV32 simulation](https://nazeeh111.github.io/WireWitness/channel.html). Compare clocks 33 and 34. A byte store waits, then completes. The sender sees an address bit and four byte strobes. It transmits `10` on both clocks. The receiver knows when the bus is ready, so it can tell a stall from an accepted write.

@@ -27,7 +27,42 @@
   const clocks = n => n + (n === 1 ? " clock" : " clocks");
   const cost = n => n == null ? "Hidden" : String(n);
   const clamp = (v,max) => Math.max(0, Math.min(max,v));
-  let item, r, d, max, active, pair, offset;
+  const variants = new Map();
+  for (const [i,c] of cases.entries()) {
+    const key = c.report.binding?.project || String(i);
+    if (!variants.has(key)) variants.set(key, []);
+    variants.get(key).push(i);
+  }
+  const designs = Array.from(variants.values());
+  const limit = () => r.last_eligible_delay ?? r.last_possible_sample;
+  const previous = b => b.minimum_history ?? (typeof r.lookback==="number" ? r.lookback : null);
+  const readings = n => n+(n===1 ? " earlier reading" : " earlier readings");
+  const mode = c => c.lookback==="finite" ? "Best fixed window" :
+    c.lookback===0 ? "Target onward" : c.lookback==null ? "From reset" : readings(c.lookback);
+  function timing(index) {
+    const group=designs.find(ids=>ids.includes(index));
+    $("timing").hidden=group.length===1 && r.lookback==null;
+    $("modes").hidden=group.length===1;
+    $("modes").replaceChildren(...group.map(i=>{
+      const button=el("button",mode(cases[i].report));
+      button.type="button";
+      button.setAttribute("aria-pressed",String(index===i));
+      button.onclick=()=>{
+        if (index===i) return;
+        choose(i,d);
+        $("modes").querySelector('[aria-pressed="true"]').focus();
+      };
+      return button;
+    }));
+    $("contract").textContent=r.lookback==null ?
+      "Use all readings since reset, including the first active sample." :
+      r.lookback==="finite" ?
+      "Minimize probe cost, then find the shortest history at that cost. Ignore earlier samples." :
+      r.lookback===0 ?
+      "Use only the target and later readings. The state at the target can be any reachable state." :
+      "Use exactly "+readings(r.lookback)+", the target and the allowed delay.";
+  }
+  let item, r, d, max, active, pair, offset, shorter;
   const action = b => b.cost === null ? "All probes fail" :
     b.selected.length ? b.selected.map(j=>r.actions[j].name).join(" + ") : "No extra probes";
   const current = delay => r.bands.reduce((j,b,k) => b.start <= delay ? k : j, 0);
@@ -36,7 +71,7 @@
     box.replaceChildren();
     const svg = shape(box,"svg",{viewBox:"0 0 368 166"});
     const peak = Math.max(1,...r.bands.map(b=>b.cost || 0));
-    const top = r.bands[0].cost === null ? 46 : 19;
+    const top = r.bands.some(b=>b.cost===null) ? 46 : 19;
     const x = i => 20+304*i/Math.max(1,max);
     const y = v => v === null ? 16 : 126-(126-top)*v/peak;
     const at = i => r.bands[current(i)].cost;
@@ -48,7 +83,7 @@
     if (max) ticks.push(max);
     for (const j of ticks) {
       line(x(j),12,x(j),130,"#33333a",{"stroke-dasharray":"2 4"});
-      const more = j===max && r.last_possible_sample===null;
+      const more = j===max && limit()===null;
       shape(svg,"text",{x:x(j),y:154,"text-anchor":"middle",class:d===j?"now":""},j+(more?"+":""));
     }
     let path = "";
@@ -57,7 +92,7 @@
       if (b.cost === null) {
         line(start,h,end,h,"var(--coral)",{"stroke-width":2,"stroke-dasharray":"4 4"});
       } else {
-        path += (path ? " V" : "M"+start+" ")+h+" H"+end;
+        path += (k && r.bands[k-1].cost!==null ? " V" : " M"+start+" ")+h+" H"+end;
         shape(svg,"rect",{x:start,y:h,width:end-start,height:126-h,fill:"var(--mint)",opacity:.065});
       }
     }
@@ -84,7 +119,7 @@
     }
   }
 
-  function waveform(waves, signal, status, sideA, sideB, mark, due, extension, used) {
+  function waveform(waves, signal, status, sideA, sideB, mark, due, extension, used, begins) {
     const n = sideA.length;
     const row=el("div",undefined,"trace"+(used?" used":""));
     const label=el("div",signal,"label"+(status==="target"?" event-label":""));
@@ -94,6 +129,7 @@
       "aria-label":signal+" from sample "+offset+", A "+sideA+", B "+sideB});
     for (let i=0;i<n;i++) {
       const here=offset+i, xx=i*48;
+      if (here>=begins && here<mark) shape(svg,"rect",{x:xx,y:0,width:48,height:46,fill:"var(--gold)",opacity:.045});
       if (here===mark || here===due) shape(svg,"rect",{x:xx,y:0,width:48,height:46,fill:here===mark?"var(--gold)":"var(--mint)",opacity:.085});
       if (i) shape(svg,"line",{x1:xx,y1:0,x2:xx,y2:46,stroke:here===extension?"#83838e":"#303036","stroke-dasharray":here===extension?"2 3":"none"});
     }
@@ -113,9 +149,14 @@
     const exists = !!r.witnesses.length;
     $("compare").hidden=!exists;
     $("noPair").hidden=exists;
-    $("scopeHeading").textContent=exists?"Two legal histories":"Observable immediately";
+    $("scopeHeading").textContent=exists?"Two legal histories":"Existing readings suffice";
+    $("entries").hidden=true;
     if (!exists) return;
     const row=r.witnesses[pair], b=r.bands[active], focus=row.target, due=focus+d;
+    const short=shorter && b.shorter;
+    const back=short ? short.history : previous(b);
+    const begins=back===null?focus:Math.max(0,focus-back);
+    const visibleFrom=back===null?0:begins;
     const extra=item.extensions[pair];
     const [a,c]=row.paths.map((p,i)=>{
       const ids=p.moves.slice();
@@ -135,7 +176,7 @@
     const tickRow=el("div",undefined,"trace"), ticks=el("div",undefined,"ticks");
     tickRow.append(el("div","Sample","label"),ticks);
     for (let t=offset;t<offset+width;t++) {
-      const classes="tick"+(t===focus?" mark":"")+(t===due?" due":"")+(extra && t===n-1?" extra":"");
+      const classes="tick"+(t>=begins && t<focus?" past":"")+(t===focus?" mark":"")+(t===due?" due":"")+(extra && t===n-1?" extra":"");
       ticks.append(el("span",String(t),classes));
     }
     const waves=$("waves");
@@ -146,7 +187,7 @@
       const bad=sequence(a,j), clear=sequence(c,j);
       const seen=j>=0 && item.free[j]==="1";
       const bought=j>=0 && (b.selected||[]).some(k=>item.groups[k][j]==="1");
-      const first=Array.from(bad).findIndex((v,i)=>v!==clear[i]);
+      const first=Array.from(bad).findIndex((v,i)=>i>=visibleFrom && v!==clear[i]);
       const score=j===-1?-1:first<0?Infinity:first;
       return {bad,clear,first,score,seen,bought,name:j<0?"Event":signals[j],j};
     });
@@ -154,7 +195,13 @@
     for (const t of traces) {
       const what=t.j<0?"target":t.seen?"existing":t.bought?"selected":"optional";
       waveform(waves,t.name,what,t.bad.slice(offset,offset+width),t.clear.slice(offset,offset+width),
-        focus,due,extra?n-1:-1,t.bought);
+        focus,due,extra?n-1:-1,t.bought,begins);
+    }
+    if (row.paths.every(p=>p.entry_path)) {
+      $("entries").hidden=false;
+      $("entries").querySelector("div").replaceChildren(
+        ...row.paths.map((p,i)=>el("p",(i?"B":"A")+" · "+p.entry_path.map(s=>"S"+s).join(" → "))),
+        el("p","S numbers index the reachable states in horizon.json. The two prefixes can have different lengths."));
     }
     if (b.cost===null && !b.proof_pairs.includes(pair)) {
       $("explain").textContent="This pair is evidence for a different interval. Select pair "+(b.proof_pairs[0]+1)+" to inspect the full-menu obstruction.";
@@ -164,7 +211,15 @@
     const hit=traces.find(t=>t.j>=0 && (t.seen || t.bought) && t.first>=0 && t.first<=due);
     const next=traces.find(t=>t.j>=0 && t.first>due);
     let text;
-    if (hit) {
+    if (short) {
+      const what=short.hidden?"Even all offered probes agree":"The selected probes agree";
+      text="With "+readings(short.history)+", "+what.toLowerCase()+" through sample "+due+
+        " on this pair despite opposite events. "+
+        (short.hidden?"No purchase can fix that window.":
+          "The full set of pairs rules out every plan at cost "+b.cost+" or less.");
+    } else if (back!==null && back>focus && row.past_loop_end==null) {
+      text="This pair has only "+readings(focus)+". The selected window requires "+back+".";
+    } else if (hit) {
       text=hit.name+" first separates A and B at sample "+hit.first+".";
       if (hit.first<focus) text+=" Earlier readings matter here.";
       if (!hit.seen && next) text+=" Wait until sample "+next.first+" and "+next.name+" would also separate them.";
@@ -177,9 +232,21 @@
       text="This pair ends before the deadline. Other legal continuations are covered by the interval proof.";
     }
     $("explain").textContent=text;
-    $("witnessNote").textContent=row.loop!==null?
+    const left=row.past_loop_end!=null?"Repeat the first "+clocks(row.past_loop_end)+" for a longer past. ":"";
+    $("witnessNote").textContent=left+(row.loop!==null?
       "One extra lap is shown. The loop starts at sample "+row.loop+".":
-      extra?"The dashed divider marks one additional legal sample after the recorded witness.":"The pair ends at the last recorded sample.";
+      extra?"The dashed divider marks one additional legal sample after the recorded witness.":"The pair ends at the last recorded sample.");
+  }
+
+  function selectPair(index,why=false) {
+    if (!r.witnesses.length) return;
+    pair=index;
+    const b=r.bands[active];
+    shorter=why || (b.shorter?.proof_pairs.includes(pair) && !b.proof_pairs.includes(pair));
+    const opts=Array.from($("pairs").options);
+    opts.forEach((o,i)=>o.selected=i===pair);
+    offset=Math.max(0,r.witnesses[pair].target-3);
+    histories();
   }
 
   function jump(delay) {
@@ -187,12 +254,15 @@
     active=current(d);
     const b=r.bands[active];
     const following=r.bands[active+1];
-    pair=b.proof_pairs[0]??r.bands[active-1]?.proof_pairs[0]??0;
-    if (r.witnesses.length) {
-      const opts=Array.from($("pairs").options);
-      opts.forEach((o,i)=>o.selected=i===pair);
-    }
-    offset=Math.max(0,(r.witnesses[pair]?.target||0)-2);
+    const short=b.shorter;
+    const missing=short?.proof_pairs.find((_,i)=>!short.separators[i].some(k=>b.selected.includes(k)));
+    $("showShort").hidden=missing==null;
+    $("showShort").onclick=()=>selectPair(missing,true);
+    $("history").hidden=r.lookback==null;
+    const h=previous(b);
+    $("history").textContent=h==null?"No finite history works.":
+      (r.lookback==="finite"?"Shortest at this price · ":"Fixed window · ")+readings(h);
+    $("entries").open=false;
     $("deadline").value=String(d);
     $("deadline").setAttribute("aria-valuetext",clocks(d));
     $("less").disabled=!d;
@@ -204,26 +274,32 @@
     $("purchase").textContent=action(b);
     let msg;
     if (following) {
-      const gain=b.cost===null ? "a decision becomes possible" : "the cost drops to "+following.cost;
+      const gain=following.cost===null?"the event is hidden":
+        b.cost===null?"a decision becomes possible":
+        b.cost===following.cost?"the same cost needs "+readings(previous(following)):
+        "the cost "+(b.cost>following.cost?"drops":"rises")+" to "+following.cost;
       msg="Wait "+clocks(following.start-d)+" longer and "+gain+".";
+      if (limit()!==null && r.lookback==="finite") msg+=" Longer delays leave less room for history.";
     } else if (b.cost===null) {
-      msg=b.end===null?"No finite delay suffices, even with all offered probes.":"No available deadline suffices.";
+      msg=b.end===null?"No finite delay suffices, even with all offered probes.":"No later eligible deadline suffices.";
     } else if (!b.cost) {
       msg="The existing signals suffice. "+(d>b.start?"They already work after "+clocks(b.start)+".":"");
     } else {
-      msg=b.end===null?"Waiting longer can never lower this price.":"This is the lowest attainable price.";
+      msg=b.end===null?"Waiting longer can never lower this price.":"This is the final eligible price.";
     }
     $("consequence").textContent=msg;
     $("budget").textContent=r.budget===null?"":"Budget "+r.budget+" · "+
       (b.within_budget?"within budget":r.earliest_in_budget===null?"unattainable":"first met after "+clocks(r.earliest_in_budget));
     for (const [i,button] of Array.from($("bands").children).entries()) button.setAttribute("aria-pressed",String(i===active));
     chart();
-    histories();
+    if (r.witnesses.length) selectPair(b.proof_pairs[0]??missing??r.bands[active-1]?.proof_pairs[0]??0);
+    else histories();
     const people=b.proof_pairs.length;
     const proof=b.cost===null?"A full-menu witness prevents a decision.":
-      (b.induction==="direct"?"The current readings determine the event.":b.rank_rows+" state pairs certify sufficiency.")+
+      (b.induction==="direct"?"The current readings determine the event.":(b.rank_rows+(b.past_rank_rows||0))+" state pairs certify sufficiency.")+
       (people?" The price follows from "+people+" opposing "+(people===1?"pair":"pairs")+".":"");
-    $("bounds").textContent=proof+(r.last_possible_sample===null?"":" No legal target survives a delay beyond "+r.last_possible_sample+".");
+    const detail=short?" The shorter window "+(short.hidden?"fails even with all probes.":"costs at least "+short.lower_bound+"."):"";
+    $("bounds").textContent=proof+detail+(limit()===null?"":" No legal target survives a delay beyond "+limit()+".");
   }
 
   function download(name,data) {
@@ -237,10 +313,11 @@
     setTimeout(()=>URL.revokeObjectURL(target.href),2000);
   }
 
-  function choose(index) {
+  function choose(index,delay=0) {
     item=cases[index]; r=item.report;
+    timing(index);
     max=Math.max(r.bands[r.bands.length-1].start,r.implement||0,4);
-    if (r.last_possible_sample!==null) max=r.last_possible_sample;
+    if (limit()!==null) max=limit();
     $("deadline").max=String(max);
     $("deadline").disabled=max===0;
     $("event").textContent=r.event;
@@ -251,6 +328,7 @@
       const button=el("button",undefined,"band");
       const span=b.end===null?b.start+"+ clocks":b.start===b.end?clocks(b.start):b.start+"–"+b.end+" clocks";
       button.append(el("span",span),el("strong",b.cost===null?"Hidden":"Cost "+b.cost),el("span",action(b)));
+      if (b.minimum_history!=null) button.lastChild.append(el("small",readings(b.minimum_history)));
       button.onclick=()=>jump(b.start);
       return button;
     }));
@@ -261,12 +339,12 @@
     $("hardware").hidden=!m;
     if (m) {
       const area = r.mapping ? " Standalone iCE40 estimate of "+r.mapping.lut4+" LUT4 and "+r.mapping.ff+" FF." : "";
-      const valid=m.kind==="window"?"Valid indicates warm-up only. Assume a legal stream.":"Impossible readings suppress valid until reset.";
+      const valid=m.kind==="window"?"First valid sample "+((m.previous_samples||0)+m.delay)+". Valid indicates warm-up only. Assume a legal stream.":"Impossible readings suppress valid until reset.";
       $("hardware").textContent="The hardware file reports after "+clocks(m.delay)+" using "+
         (m.pins.map(p=>p.net).join(", ")||"no data pins")+". "+valid+area;
     }
     $("sampling").textContent="Start after "+r.reset.signal+" = "+r.reset.active+" spans a rising edge of "+
-      r.clock+". Sample just before every active rising edge, including idle cycles.";
+      r.clock+". Sample just before every active rising edge, including idle cycles. A new reset cancels reports still waiting for later samples.";
     const hashes=["closed.ww  "+item.transcript];
     $("downloads").replaceChildren(...Object.entries(item.downloads).sort(([a],[b])=>Number(b==="evidence.zip")-Number(a==="evidence.zip")).map(([name,data])=>{
       const button=el("button",name+" ↓");
@@ -279,14 +357,14 @@
       "Unzip project.zip here and evidence.zip into an empty evidence directory. Run with WireWitness on your PATH.":
       "Use this report’s evidence directory and the matching project and source files.";
     $("hashes").textContent="SHA-256\n"+hashes.join("\n");
-    jump(0);
+    jump(delay);
   }
-  options("cases",cases.map(c=>c.label));
-  $("cases").onchange=()=>choose(Number($("cases").value));
+  options("cases",designs.map(group=>cases[group[0]].label));
+  $("cases").onchange=()=>choose(designs[Number($("cases").value)][0]);
   $("deadline").oninput=()=>jump(Number($("deadline").value));
   $("more").onclick=()=>jump(d+1);
   $("less").onclick=()=>jump(d-1);
-  $("pairs").onchange=()=>{pair=Number($("pairs").value);offset=Math.max(0,r.witnesses[pair].target-2);histories();};
+  $("pairs").onchange=()=>selectPair(Number($("pairs").value));
   $("prev").onclick=()=>{offset-=6;histories();};
   $("next").onclick=()=>{offset+=6;histories();};
   choose(0);

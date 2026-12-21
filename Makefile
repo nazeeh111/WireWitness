@@ -34,7 +34,7 @@ help:
 	  'make tour          Rebuild all six recorded experiments for the offline studio' \
 	  'make scan-proof    Recheck four whole AXI timelines and reading advice with both AnTT kernels' \
 	  'make horizon-study Compare delay frontiers, AXI implementations and the 24-state chain' \
-	  'make horizon-proof Replay four downloads, then prove the AXI price curve and reading' \
+	  'make horizon-proof Replay ten downloads, then prove the AXI price curve and reading' \
 	  'make tape-proof    Prove the 380-gate arithmetic update from its actual replay tree in AnTT' \
 	  'make recurrence    Compare tables with recovered arithmetic through iCE40 mapping and routing' \
 	  'make filters       Compare both OpenTitan filters and two monitor reset styles' \

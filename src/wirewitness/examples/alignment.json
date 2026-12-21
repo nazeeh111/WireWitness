@@ -1,0 +1,17 @@
+{
+  "top": "pipeline",
+  "clock": "clk",
+  "reset": {
+    "signal": "rst",
+    "active": 1
+  },
+  "start": "reachable",
+  "sources": [
+    "pipeline.sv"
+  ],
+  "event": "response != request",
+  "observed": [
+    "pending"
+  ],
+  "candidates": []
+}
