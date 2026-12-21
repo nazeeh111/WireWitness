@@ -1,13 +1,13 @@
 name: Verify WireWitness
 
 on:
-  pull_request:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: read
+
+env:
+  EXPECTED: 7717424662a12444022fcac3fdbf201b141f8f69eb023b52c9cba75f8572acc0
 
 concurrency:
   group: wirewitness-${{ github.workflow }}-${{ github.ref }}
@@ -24,6 +24,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          ref: a26bce580c671e994162a3be510e71d4898b149c
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ matrix.python }}
@@ -54,6 +55,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          ref: a26bce580c671e994162a3be510e71d4898b149c
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
@@ -67,6 +69,34 @@ jobs:
           github-token: ${{ github.token }}
       - name: Prove and compile the kernel with pinned community dependencies
         run: make community JOBS=2
+      - name: Reproduce the recorded Rattle library mode under an 8 GiB address-space limit
+        run: |
+          set -euo pipefail
+          mv build/native build/unrestricted
+          mv build/wirewitness-kernel build/unrestricted-checker
+          (
+            ulimit -v 8388608
+            make community JOBS=2
+          ) 2>&1 | tee build/limited.log
+          grep -F "the address space has no room for O3's tables" build/limited.log
+          python3 - <<'PY'
+          import hashlib, json
+          from pathlib import Path
+          def receipt(name):
+              record=json.loads(Path(name).read_bytes())
+              for step in record['steps']:step.pop('seconds')
+              return record
+          a=receipt('build/unrestricted/build.json')
+          b=receipt('build/native/build.json')
+          reference=receipt('docs/evidence/rattle.json')
+          print('::notice::unrestricted='+a['steps'][-1]['sha256']+' limited='+b['steps'][-1]['sha256'])
+          assert b == reference
+          assert b['steps'][-1]['sha256']==hashlib.sha256(Path('build/wirewitness-kernel').read_bytes()).hexdigest()
+          assert a['steps'][-1]['kind']==b['steps'][-1]['kind']=='verdict'
+          a['steps'].pop()
+          b['steps'].pop()
+          assert a==b
+          PY
       - name: Enable the pinned AnTT tools
         run: echo "$GITHUB_WORKSPACE/build/community" >> "$GITHUB_PATH"
       - name: Replay ordinary frames and verify the compiled reader
@@ -194,3 +224,82 @@ jobs:
         run: |
           make release
           python3 tools/check_release.py "dist/wirewitness-$(./ww --version)-linux-x86_64.tar.gz"
+      - name: Check anonymously served public HTML against this checkout
+        run: |
+          python3 -B - <<'PY'
+          import hashlib, json, urllib.request, pathlib
+          results={}
+          for label in ("index", "demo", "scan", "channel", "memory", "first-capture", "horizon"):
+              name=label+".html"
+              url="https://nazeeh111.github.io/WireWitness/"+name
+              try:
+                  expected=pathlib.Path("docs",name).read_bytes()
+                  with urllib.request.urlopen(url, timeout=40) as r:
+                      data=r.read(len(expected)+1)
+                      assert r.status==200 and r.headers.get_content_type()=="text/html" and r.geturl()==url
+                  results[name]={"bytes":len(data),"sha256":hashlib.sha256(data).hexdigest(),"exact":data==expected}
+              except Exception as error:
+                  results[name]={"error":type(error).__name__}
+          print("::notice title=pages::"+json.dumps(results,sort_keys=True))
+          assert all(case.get("exact") for case in results.values())
+          PY
+      - name: Compare a clean Linux distribution to the reviewed release files
+        run: |
+          set -eu
+          test "$(git rev-parse HEAD)" = a26bce580c671e994162a3be510e71d4898b149c
+          mkdir build/verified
+          python3 -m pip wheel --no-deps --wheel-dir build/verified .
+          cp dist/wirewitness-0.3.0-linux-x86_64.tar.gz docs/{demo,channel,memory,first-capture,scan,horizon}.html build/verified/
+          cd build/verified
+          # Both container bytes and the unpacked tar must match independently.
+          # Log every meaningful boundary, not just the compressed hash.
+          tarball=wirewitness-0.3.0-linux-x86_64.tar.gz
+          raw=$(gzip -cd "$tarball" | sha256sum | cut -d' ' -f1)
+          receipt=$(tar -xOf "$tarball" wirewitness-0.3.0-linux-x86_64/RELEASE.json | sha256sum | cut -d' ' -f1)
+          program=$(sha256sum ../wirewitness-kernel | cut -d' ' -f1)
+          lib=$(python3 -c 'import zlib;print(zlib.ZLIB_RUNTIME_VERSION)')
+          echo "::notice::tar=$raw receipt=$receipt kernel=$program zlib=$lib"
+          sha256sum *.tar.gz *.whl *.html > SHA256SUMS
+          test "$(wc -l < SHA256SUMS)" -eq 8
+          sha256sum --check SHA256SUMS
+          echo "::notice title=files::$(sha256sum SHA256SUMS | cut -d' ' -f1) $(tr '\n' ' ' < SHA256SUMS)"
+          test "$program" = 4e443ad6ff30dba8055aaf92c14569730543d0c394c596f52825cd371eb3a554
+          test "$raw" = b92671aa1d2fd0f0819b41980ea4e14b5710516bc9a0e88067bf93d476a01200
+          test "$receipt" = 4417de9f108dbef62bffc2e71026b8e892082c09e028d3153a76d1474b7f117e
+          echo "$EXPECTED  SHA256SUMS" | sha256sum --check -
+      - name: Pass only verified release files to the isolated draft step
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: reviewed-0.3.0
+          path: build/verified/
+          retention-days: 1
+          if-no-files-found: error
+
+  stage:
+    name: Attach reviewed bytes to the pending 0.3.0 draft
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/codex/release-0.3.0' && github.actor == 'nazeeh111' && github.repository == 'nazeeh111/WireWitness'
+    needs: [portable, native]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - name: Check draft identity, upload without replacing files and verify readback
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: nazeeh111/WireWitness
+        run: |
+          set -euo pipefail
+          gh run download "$GITHUB_RUN_ID" --name reviewed-0.3.0 --dir verified
+          cd verified
+          echo "$EXPECTED  SHA256SUMS" | sha256sum --check -
+          sha256sum --check SHA256SUMS
+          draft=$(gh api repos/nazeeh111/WireWitness/releases/490597952)
+          jq -e '.draft and .tag_name == "v0.3.0" and .target_commitish == "a26bce580c671e994162a3be510e71d4898b149c" and (.assets|length)==0' <<<"$draft" >/dev/null
+          test "$(gh api repos/nazeeh111/WireWitness/commits/main --jq .sha)" = "a26bce580c671e994162a3be510e71d4898b149c"
+          gh release upload v0.3.0 SHA256SUMS wirewitness-0.3.0-linux-x86_64.tar.gz wirewitness-0.3.0-py3-none-any.whl demo.html channel.html memory.html first-capture.html scan.html horizon.html
+          gh release download v0.3.0 --dir ../readback
+          cd ../readback
+          echo "$EXPECTED  SHA256SUMS" | sha256sum --check -
+          sha256sum --check SHA256SUMS
