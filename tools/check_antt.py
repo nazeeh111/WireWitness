@@ -273,6 +273,39 @@ JOBS = [
         ),
     ),
     (
+        "interval",
+        "theory/interval/Lib.antt",
+        (),
+        (
+            "clip-pair",
+            "mask-law",
+            "refinement",
+            "must-hit",
+            "hidden",
+            "cover-bound",
+            "missed-cut",
+            "inward",
+            "shortest",
+            "unique",
+            "band",
+            "terminal-band",
+            "interval",
+            "progress",
+            "packing",
+            "previous",
+            "next",
+            "no-wait-price",
+            "no-wait-shorter",
+            "tail-price",
+            "now-optimal",
+            "later-optimal",
+            "alternative",
+            "tie-break",
+            "request-readout",
+            "response-readout",
+        ),
+    ),
+    (
         "pending",
         "theory/pending/Lib.antt",
         (),
@@ -502,7 +535,7 @@ def check(args, folder):
             mounts["native"] = str(std / "native")
             settings["native-extensions"] = list(extensions)
         imported = {}
-        if name in ("pending", "window", "terminal"):
+        if name in ("pending", "window", "terminal", "interval"):
             # Use the same nominal History type as the rank proof, even
             # when checking only this job.
             dep = project / "horizon"
@@ -515,14 +548,15 @@ def check(args, folder):
                 dep / "src/Lib.antt": "theory/horizon/Lib.antt",
                 dep / "src/History.antt": "theory/hindsight/Lib.antt",
             }
-        if name == "terminal":
-            # Both the window lemma and the duration proof share that
-            # same horizon mount, including its nominal table and paths.
-            window = project / "window"
-            (window / "src").mkdir(parents=True)
-            (window / "antt-project.json").write_text(json.dumps({"name": "window", "mounts": mounts}))
-            mounts["window"] = str(window.resolve())
-            imported[window / "src/Lib.antt"] = "theory/window/Lib.antt"
+        # Mount each dependency once, in order, keeping the nominal
+        # horizon row type and prior proof objects shared across imports.
+        chain = {"terminal": ("window",), "interval": ("window", "terminal")}
+        for library in chain.get(name, ()):
+            dep = project / library
+            (dep / "src").mkdir(parents=True)
+            (dep / "antt-project.json").write_text(json.dumps({"name": library, "mounts": mounts}))
+            mounts[library] = str(dep.resolve())
+            imported[dep / "src/Lib.antt"] = f"theory/{library}/Lib.antt"
         (project / "antt-project.json").write_text(json.dumps(settings))
         bindings = {"Lib.antt": source}
         if name in ("phase", "pulse", "transfer"):

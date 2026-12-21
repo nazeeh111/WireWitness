@@ -168,6 +168,38 @@ class SlidingHistory(unittest.TestCase):
         altered.seeds[altered.inputs.index("length:0:2")] = 0
         self.reject(altered)
 
+    def test_same_price_switches_probe_for_a_shorter_window(self):
+        # Same table, cuts and prices as theory/interval. One witness
+        # supplies all three lower bounds by clipping the two arms.
+        cfg, src = load_project(EXAMPLES / "pipeline.json")
+        cfg.update(
+            event="pending",
+            observed=[],
+            candidates=[{"name": k, "signals": [k], "cost": 1} for k in ("request", "response")],
+            budget=1,
+        )
+        p = Project(cfg, src, seconds=TIME)
+        for delay, net, age in ((0, "request", 1), (1, "response", 0), (3, "response", 2)):
+            h = Horizon(p, lookback="finite", implement=delay, timeout=TIME)
+            self.assertEqual(signature(h), [(0, 0, 1, 1), (1, None, 1, 0)])
+            self.assertEqual(h.monitor.pins, [{"net": net, "oldest": age, "index": 0}])
+            if NATIVE:
+                h.certify(timeout=TIME)
+            if EDA:
+                h.validate(TIME)
+        now, later = h.intervals()
+        short = now["shorter"]
+        self.assertTrue(short["hidden"])
+        for bound, diff in ((now, [0]), (short, []), (later, [0, 1])):
+            self.assertEqual(bound["proof_pairs"], [0])
+            self.assertEqual(bound["separators"], [diff])
+        # Request remains cheapest forever. Its proof that history zero
+        # is impossible expires immediately when response can be used.
+        stale = deepcopy(h.record)
+        stale["frontier"]["bands"].pop()
+        with self.assertRaisesRegex(Error, "Hidden interval"):
+            Horizon(p, stale)
+
     def test_finite_duration_changes_the_eligible_targets(self):
         for paid in (False, True):
             p = terminal(paid)

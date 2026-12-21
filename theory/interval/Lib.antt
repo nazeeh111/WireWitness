@@ -1,0 +1,532 @@
+-- A fixed purchase over an inclusive delay band. Every candidate may
+-- have its own decoder and its own eligible length of preceding history.
+from std.Bool use Bool, true, false, beq, not, cond, ◌&&◌, ◌||◌, true≢false, false≢true
+from std.Logic use inl, inr
+from std.Nat use ℕ, zero, suc, ◌≤◌, ◌<◌, ◌+◌, zero-le, le_refl, le_trans, le_antisymm
+from std.Nat use suc-le-suc, le_of_suc-le-suc, lt_of_not-le, not-le_of_lt, le_of_eq, not-suc-le-zero
+from std.Nat use add_assoc, add_left_comm, le-add_right, le-add_left, add-le-add
+from std.Path use ap, refl, sym, subst, ◌≡◌, ◌∙◌
+from horizon.History use Seq, [], ◌∷◌, Listed, size, join, any, Row, Mask, ExactEq, Target
+from horizon use Continue, shorten, project-word, relabel, projection-meet, observer
+from window use flip, Window, Sources, Fork, Clash, Lasso, reverse, pump, larger, obstruct
+from window use state-eq, checked-window
+from terminal use Arrives, checked, successors, adjacency
+from terminal use Domain, Eligible, Local, Edge, Peak, eligibility, room, terminal-budget
+
+-- A finite edge needs one witness at exactly n. A repeated arm supports
+-- every finite request, including those ending within its stem.
+pub data End : Type 0 where
+    last : ℕ → End
+    forever : End
+
+abbrev pub Within : End → ℕ → Type 0
+Within (last n) k = k ≤ n
+Within forever k = Unit {0}
+
+abbrev pub Boundary : End → ℕ → Type 0
+Boundary (last n) k = k ≡ n
+Boundary forever k = Unit {0}
+
+inside : (limit : End) (k : ℕ) → Boundary limit k → Within limit k
+inside (last n) k e = le_of_eq e
+inside forever k e = tt
+
+extend : (limit : End) (k : ℕ) → Within limit k → (n : ℕ) × (k ≤ n) × Boundary limit n
+extend (last n) k le = (n, le, refl)
+extend forever k u = (k, le_refl k, tt)
+
+mod _ {S W O : Type 0} (rows : Seq (Row S W)) (fits : O → W → Bool) (start : Mask S) where
+    abbrev pub Arm : End → S → S → Type 0
+    Arm (last n) = Continue rows fits start n
+    Arm forever = Lasso rows fits start
+
+    clip : (limit : End) (x y : S) → Arm limit x y → (k : ℕ) →
+        Within limit k → Continue rows fits start k x y
+    clip (last n) x y w k le = shorten rows fits start k n x y le w
+    clip forever x y w k u = pump rows fits start x y w k
+
+mod _ {S W O : Type 0} (rows : Seq (Row S W)) (fits : O → W → Bool) (start : Mask S) where
+    abbrev pub Conflict : End → End → Type 0
+    Conflict l r = Fork rows fits start (Arm (reverse rows) fits start l) (Arm rows fits start r)
+
+    pub clip-pair : (l r : End) → Conflict l r → (h d : ℕ) → Within l h → Within r d →
+        Clash rows fits start h d
+    clip-pair l r c h d left right =
+        (c.0, c.1, c.2, c.3, c.4, c.5, c.6,
+         clip (reverse rows) fits start l c.1.0 c.2.0 c.7 h left,
+         clip rows fits start r c.1.3 c.2.3 c.8 d right)
+
+-- A witness records all pins that agree. A purchase missing the
+-- separator can recover its entire observation by discarding pins.
+abbrev pub Forgets : {W O : Type 0} → (O → W → Bool) → (O → W → Bool) → Type 0
+Forgets {W} {O} fine coarse = (f : O → O) ×
+    ((w : O) (x : W) → fine w x ≡ true → coarse (f w) x ≡ true)
+
+pub mask-law : {W : Type 0} (eq : W → W → Bool) → ExactEq eq →
+    (fine coarse : W → W) → ((x : W) → coarse (fine x) ≡ coarse x) →
+    Forgets (λ w x. eq w (fine x)) (λ w x. eq w (coarse x))
+mask-law eq correct fine coarse absorbs =
+    (coarse, λ w x h. (correct (coarse w) (coarse x)).1
+        (ap coarse ((correct w (fine x)).0 h) ∙ absorbs x))
+
+pub refinement : {S W O : Type 0} (rows : Seq (Row S W)) (start : Mask S)
+    (fine coarse : O → W → Bool) → Forgets fine coarse → (h d : ℕ) →
+    Window rows coarse start h d → Window rows fine start h d
+refinement {S} {W} {O} rows start fine coarse f h d dec =
+    ((λ xs. dec.0 (project-word f.0 xs)), λ l w r a b bit trace.
+        ap dec.0 (whole l (w ∷ r)) ∙
+        dec.1 (project-word f.0 l) (f.0 w) (project-word f.0 r)
+            (length l ∙ a) (length r ∙ b) bit
+            (relabel f.0 rows start fine coarse f.1 l w r bit trace))
+  where
+    length : (xs : Seq O) → size (project-word f.0 xs) ≡ size xs
+    length [] = refl
+    length (w ∷ xs) = ap suc (length xs)
+    whole : (l r : Seq O) → project-word f.0 (join l r) ≡ join (project-word f.0 l) (project-word f.0 r)
+    whole [] r = refl
+    whole (x ∷ l) r = whole l (x ∷ r)
+
+mod _ {S W O P : Type 0} (rows : Seq (Row S W)) (start : Mask S)
+      (view : P → O → W → Bool) (price : P → ℕ) where
+    -- Test a finite boundary at the largest history or delay only.
+    abbrev pub Lower : End → End → ℕ → Type 0
+    Lower l r c = (p : P) (h d : ℕ) → Boundary l h → Boundary r d →
+        Window rows (view p) start h d → c ≤ price p
+
+    abbrev pub Shorter : ℕ → End → ℕ → Type 0
+    Shorter zero r c = Unit {0}
+    Shorter (suc h) r c = Lower (last h) r (suc c)
+
+    -- A cut is backed by one concrete pair. Its valid projections are
+    -- shared across all purchases that miss that cut.
+    abbrev pub Cut : End → End → (P → Bool) → Type 0
+    Cut l r hit = (fine : O → W → Bool) × Conflict rows fine start l r ×
+        ((p : P) → hit p ≡ false → Forgets fine (view p))
+
+    mod _ (sources : (p : P) → Sources rows (view p) start) where
+        pub must-hit : (l r : End) (hit : P → Bool) → Cut l r hit →
+            (p : P) (h d : ℕ) → Within l h → Within r d →
+            Window rows (view p) start h d → hit p ≡ true
+        must-hit l r hit cut p h d left right dec = force (hit p) refl
+          where
+            force : (b : Bool) → hit p ≡ b → b ≡ true
+            force true e = refl
+            force false e = absurd (obstruct rows cut.0 start (sources p) h d
+                (clip-pair rows cut.0 start l r cut.1 h d left right)
+                (refinement rows start cut.0 (view p) (cut.2 p e) h d dec))
+
+        pub hidden : (l r : End) → Cut l r (λ p. false) → (c : ℕ) → Lower l r c
+        hidden l r cut c p h d left right dec =
+            absurd (false≢true (must-hit l r (λ p. false) cut p h d
+                (inside l h left) (inside r d right) dec))
+
+        mod _ {K : Type 0} (ids : Seq K) (hit : K → P → Bool) (l r : End)
+              (proof : (k : K) → Listed k ids → Cut l r (hit k)) where
+            pub cover-bound : (c : ℕ) →
+                ((p : P) → ((k : K) → Listed k ids → hit k p ≡ true) → c ≤ price p) →
+                Lower l r c
+            cover-bound c cost p h d left right dec = cost p (λ k m.
+                must-hit l r (hit k) (proof k m) p h d (inside l h left) (inside r d right) dec)
+
+            pub missed-cut : (c : ℕ) →
+                ((p : P) → price p < c → (k : K) × Listed k ids × (hit k p ≡ false)) →
+                Lower l r c
+            missed-cut c miss = cover-bound c (λ p covers.
+                le_of_suc-le-suc (lt_of_not-le (λ cheap.
+                    let k = miss p cheap in true≢false (sym (covers k.0 k.1) ∙ k.2))))
+
+    mod _ (sources : (p : P) → Sources rows (view p) start)
+          (eq : S → S → Bool) (correct : ExactEq eq) where
+        pub inward : (l r : End) (c : ℕ) → Lower l r c →
+            (p : P) (h d : ℕ) → Within l h → Within r d →
+            Window rows (view p) start h d → c ≤ price p
+        inward l r c lower p h d a b dec =
+            let left = extend l h a in
+            let right = extend r d b in
+            lower p left.0 right.0 left.2 right.2
+                (larger rows (view p) start (sources p) eq correct
+                    h d dec left.0 right.0 left.1 right.1)
+
+        pub shortest : (h : ℕ) (r : End) (c : ℕ) → Shorter h r c →
+            (p : P) (i d : ℕ) → Within r d → Window rows (view p) start i d →
+            price p ≤ c → h ≤ i
+        shortest zero r c sub p i d le dec cheap = zero-le
+        shortest (suc h) r c sub p i d le dec cheap = lt_of_not-le (λ too-short.
+            not-le_of_lt (inward (last h) r (suc c) sub p i d too-short le dec) cheap)
+
+mod _ {S W O P : Type 0} (rows : Seq (Row S W)) (initial start : Mask S)
+      (view : P → O → W → Bool) (price : P → ℕ) where
+    -- Feasibility includes a realized target. The tie-break is across
+    -- all affordable plans, including different plans at the same price.
+    abbrev pub Best : P → ℕ → ℕ → Type 0
+    Best p h d = Eligible rows (view p) initial start h d × Window rows (view p) start h d ×
+        ((q : P) (i : ℕ) → Eligible rows (view q) initial start i d →
+            Window rows (view q) start i d →
+            (price p ≤ price q) × (price q ≤ price p → h ≤ i))
+
+    pub unique : (p q : P) (h k d : ℕ) → Best p h d → Best q k d →
+        (price p ≡ price q) × (h ≡ k)
+    unique p q h k d a b =
+        let x = a.2 q k b.0 b.1 in
+        let y = b.2 p h a.0 a.1 in
+        (le_antisymm x.0 y.0, le_antisymm (x.1 y.0) (y.1 x.0))
+
+    mod _ (domain : (p : P) → Domain rows (view p) initial start)
+          (eq : S → S → Bool) (correct : ExactEq eq) where
+        abbrev sources : (p : P) → Sources rows (view p) start
+        sources p = (domain p).0
+
+        -- Upper proof at the left edge, lower proofs at the right.
+        -- The only delay-specific premises are the actual eligible
+        -- history of the winner and a cap on the histories of competitors.
+        pub band : (l r : End) (p : P) (h lo : ℕ) →
+            Window rows (view p) start h lo →
+            Lower rows start view price l r (price p) →
+            Shorter rows start view price h r (price p) →
+            (d : ℕ) → lo ≤ d → Within r d →
+            Eligible rows (view p) initial start h d →
+            ((q : P) (i : ℕ) → Eligible rows (view q) initial start i d → Within l i) →
+            Best p h d
+        band l r p h lo upper primary secondary d begin finish allowed cap =
+            (allowed, larger rows (view p) start (sources p) eq correct
+                h lo upper h d (le_refl h) begin,
+             λ q i valid dec.
+                (inward rows start view price sources eq correct l r (price p) primary
+                    q i d (cap q i valid) finish dec,
+                 shortest rows start view price sources eq correct h r (price p) secondary
+                    q i d finish dec))
+
+        mod _ (N : ℕ) (label : S → ℕ) (local : Local (Edge rows) N label) where
+            -- A finite run budget shrinks with delay. Compare each
+            -- eligible deadline separately at its own largest history.
+            pub terminal-band : (M : ℕ) → Peak initial label M → M < N →
+                (p : P) (h d : ℕ) → d < M → h ≤ room M d →
+                Window rows (view p) start h d →
+                Lower rows start view price (last (room M d)) (last d) (price p) →
+                Shorter rows start view price h (last d) (price p) → Best p h d
+            terminal-band M peak finite p h d possible valid upper primary secondary =
+                let slots = λ (q : P) (i : ℕ). terminal-budget rows (view q) initial start
+                    (domain q) N label local M peak finite i d in
+                band (last (room M d)) (last d) p h d upper primary secondary d
+                    (le_refl d) (le_refl d) ((slots p h).1 (possible, valid))
+                    (λ q i e. ((slots q i).0 e).1)
+
+            mod _ (unbounded : Peak initial label N) where
+                allowed : (p : P) (h d : ℕ) → Eligible rows (view p) initial start h d
+                allowed p h d = (eligibility rows (view p) initial start (domain p)
+                    N label local N unbounded h d).1 (inr refl)
+
+                pub interval : (p : P) (h lo : ℕ) (end : End) →
+                    Window rows (view p) start h lo →
+                    Lower rows start view price forever end (price p) →
+                    Shorter rows start view price h end (price p) →
+                    (d : ℕ) → lo ≤ d → Within end d → Best p h d
+                interval p h lo end upper primary secondary d begin finish =
+                    band forever end p h lo upper primary secondary d begin finish
+                        (allowed p h d) (λ q i valid. tt)
+
+                -- At equal minimum price the minimum history cannot rise.
+                -- If the price falls there is no such implication.
+                pub progress : (p q : P) (h k d e : ℕ) → d ≤ e →
+                    Best p h d → Best q k e →
+                    (price q ≤ price p) × (price p ≤ price q → k ≤ h)
+                progress p q h k d e le a b =
+                    b.2 p h (allowed p h e)
+                        (larger rows (view p) start (sources p) eq correct h d a.1 h e (le_refl h) le)
+
+-- An integral payment proof supplies the numerical premise of cover-bound.
+-- Charge a witness just once even when several bought groups hit it.
+-- The total charged to a single group must fit that group's price.
+abbrev pub bill : {A : Type 0} → (A → ℕ) → Seq A → ℕ
+bill price [] = zero
+bill price (a ∷ xs) = price a + bill price xs
+
+piece : (x y : Bool) (v : ℕ) →
+    cond (x || y) v zero ≤ cond (x || false) v zero + cond y v zero
+piece true y v = le-add_right v (cond y v zero)
+piece false y v = le-add_left (cond y v zero) zero
+
+shuffle : (a b c d : ℕ) → a + b + (c + d) ≡ a + c + (b + d)
+shuffle a b c d = add_assoc a b (c + d) ∙
+    ap (λ x. a + x) (add_left_comm b c d) ∙ sym (add_assoc a c (b + d))
+
+mod _ {A K : Type 0} (price : A → ℕ) (debit : K → ℕ) (hit : K → A → Bool) where
+    abbrev take : Seq A → K → ℕ
+    take plan k = cond (any plan (hit k)) (debit k) zero
+
+    abbrev pub paid : Seq K → Seq A → ℕ
+    paid ids plan = bill (take plan) ids
+
+    unpaid : (ids : Seq K) → paid ids [] ≡ zero
+    unpaid [] = refl
+    unpaid (k ∷ ids) = ap (λ x. zero + x) (unpaid ids)
+
+    split : (ids : Seq K) (x : A) (xs : Seq A) →
+        paid ids (x ∷ xs) ≤ paid ids (x ∷ []) + paid ids xs
+    split [] x xs = zero-le
+    split (k ∷ ids) x xs =
+        let join = piece (hit k x) (any xs (hit k)) (debit k) in
+        let order = shuffle (take (x ∷ []) k) (take xs k) (paid ids (x ∷ [])) (paid ids xs) in
+        le_trans (add-le-add join (split ids x xs)) (le_of_eq order)
+
+    settled : (ids : Seq K) (p : Seq A) →
+        ((k : K) → Listed k ids → any p (hit k) ≡ true) → bill debit ids ≡ paid ids p
+    settled [] p all = refl
+    settled (k ∷ ids) p all =
+        let first = sym (all k (inl refl)) in
+        let rest = settled ids p (λ j m. all j (inr m)) in
+        λ i. cond (first i) (debit k) zero + rest i
+
+    pub packing : (ids : Seq K) → ((a : A) → paid ids (a ∷ []) ≤ price a) →
+        (p : Seq A) → ((k : K) → Listed k ids → any p (hit k) ≡ true) →
+        bill debit ids ≤ bill price p
+    packing ids cap p all = le_trans (le_of_eq (settled ids p all)) (budget p)
+      where
+        budget : (xs : Seq A) → paid ids xs ≤ bill price xs
+        budget [] = le_of_eq (unpaid ids)
+        budget (x ∷ xs) = le_trans (split ids x xs) (add-le-add (cap x) (budget xs))
+
+-- pipeline.sv. The event is pending. Sample request or response for
+-- one unit each. The same pair of paths will certify three different
+-- cuts as their pre- and post-target arms are shortened.
+abbrev Bits : Type 0
+Bits = Bool × Bool
+abbrev eq : Bits → Bits → Bool
+eq x y = beq x.0 y.0 && beq x.1 y.1
+abbrev zeros : Bits
+zeros = (false, false)
+abbrev reset : Mask Bits
+reset x = eq x zeros
+abbrev any-state : Mask Bits
+any-state x = true
+
+-- State order is response, pending. Physical word order is request,
+-- response. The hidden input z becomes pending on the next edge.
+abbrev move : Bool → Bool → Bool → Row Bits Bits
+move x y z = ((x, y), (z, x), y, (y, z))
+abbrev idle : Row Bits Bits
+idle = move false false false
+abbrev load : Row Bits Bits
+load = move false false true
+abbrev event : Row Bits Bits
+event = move false true false
+abbrev drain : Row Bits Bits
+drain = move true false false
+abbrev pub pipeline : Seq (Row Bits Bits)
+pipeline = idle ∷ load ∷ event ∷ move false true true ∷
+    drain ∷ move true false true ∷ move true true false ∷ move true true true ∷ []
+
+abbrev one : ℕ
+one = suc zero
+abbrev four : ℕ
+four = suc (suc (suc one))
+abbrev duration : Bits → ℕ
+duration x = four
+abbrev states : Seq Bits
+states = zeros ∷ (false, true) ∷ (true, false) ∷ (true, true) ∷ []
+lifetime : Local (Edge pipeline) four duration × Peak reset duration four
+lifetime = checked states (successors eq pipeline) reset four duration four
+    (Edge pipeline) listed (adjacency eq state-eq pipeline) refl
+  where
+    listed : (b : Bits) → Listed b states
+    listed (false, false) = inl refl
+    listed (false, true) = inr (inl refl)
+    listed (true, false) = inr (inr (inl refl))
+    listed (true, true) = inr (inr (inr (inl refl)))
+
+-- A list of purchases. Even permitting duplicate purchases at their
+-- full price cannot improve the optimum.
+abbrev Plan : Type 0
+Plan = Seq Bool
+abbrev pub request : Plan
+request = false ∷ []
+abbrev pub response : Plan
+response = true ∷ []
+abbrev both : Plan
+both = false ∷ response
+abbrev project : Plan → Bits → Bits
+project p x = (any p not && x.0, any p (λ b. b) && x.1)
+abbrev pub read : Plan → Bits → Bits → Bool
+read p w x = eq w (project p x)
+abbrev paired : Plan → Bits → Bits → Bool
+paired p x y = eq (project p x) (project p y)
+abbrev fee : Bool → ℕ
+fee x = one
+abbrev pub cost : Plan → ℕ
+cost = bill fee
+
+entry : (x y : Bool) → Listed (move false x y) pipeline
+entry false false = inl refl
+entry false true = inr (inl refl)
+entry true false = inr (inr (inl refl))
+entry true true = inr (inr (inr (inl refl)))
+
+domain : (p : Plan) → Domain pipeline (read p) reset any-state
+domain p =
+    (λ a h. refl, λ a h. reached a.0,
+     λ a h. (project p a.1, (state-eq (project p a.1) (project p a.1)).1 refl))
+  where
+    reached : (x : Bits) → (n : ℕ) × Arrives (Edge pipeline) reset n x
+    reached (x, y) =
+        (suc one, ((false, x), (move false x y, entry x y, refl, refl),
+            (zeros, (move false false x, entry false x, refl, refl), refl)))
+
+abbrev before : Bits → Bits → ℕ
+before s t = cond (beq s.1 t.1) zero one
+abbrev after : Bits → Bits → ℕ
+after s t = cond (beq s.0 t.0) zero one
+abbrev none : Bits → Bits → ℕ
+none s t = zero
+
+pub previous : Window pipeline (read request) any-state one zero
+previous =
+    (observer pipeline (read request) any-state eq zero,
+     checked-window (paired request) one zero before none pipeline (read request) any-state
+        (projection-meet (project request) eq state-eq) eq state-eq refl one zero (le_refl one) zero-le)
+
+pub next : Window pipeline (read response) any-state zero one
+next =
+    (observer pipeline (read response) any-state eq one,
+     checked-window (paired response) zero one none after pipeline (read response) any-state
+        (projection-meet (project response) eq state-eq) eq state-eq refl zero one zero-le (le_refl one))
+
+
+-- On the positive side an input pulse is followed by the marked event
+-- and then the response. The other execution stays idle. The ordered
+-- pair at both ends of this three-step segment is the pair of zero states.
+abbrev silence : Plan → Bits
+silence p = project p zeros
+
+quiet : (p : Plan) → read p (silence p) zeros ≡ true
+quiet p = (state-eq (silence p) (silence p)).1 refl
+
+leading : (p : Plan) → read p (silence p) load.1 ≡ true →
+    Lasso (reverse pipeline) (read p) any-state event.0 idle.0
+leading p agree =
+    (silence p ∷ [], zeros, zeros,
+     (flip load, idle, (inr (inl refl), agree), (inl refl, quiet p), refl, refl, (refl, refl)),
+     silence p, [], (idle, idle, (inl refl, quiet p), (inl refl, quiet p), refl, refl, (refl, refl)))
+
+trailing : (p : Plan) → read p (silence p) drain.1 ≡ true →
+    Lasso pipeline (read p) any-state event.3 idle.3
+trailing p agree =
+    (silence p ∷ [], zeros, zeros,
+     (drain, idle, (inr (inr (inr (inr (inl refl)))), agree),
+        (inl refl, quiet p), refl, refl, (refl, refl)),
+     silence p, [], (idle, idle, (inl refl, quiet p), (inl refl, quiet p), refl, refl, (refl, refl)))
+
+pair : (p : Plan) (l r : End) →
+    Arm (reverse pipeline) (read p) any-state l event.0 idle.0 →
+    Arm pipeline (read p) any-state r event.3 idle.3 → Conflict pipeline (read p) any-state l r
+pair p l r past future =
+    (silence p, event, idle, (entry true false, quiet p), (inl refl, quiet p),
+     refl, refl, past, future)
+
+-- The one charged witness fits either unit price, even if both actions
+-- separate it. The short-history lower bound can instead be hidden.
+unit-bound : (l r : End) (separator : Bool → Bool) →
+    Cut pipeline any-state read cost l r (λ p. any p separator) →
+    Lower pipeline any-state read cost l r one
+unit-bound l r separator cut =
+    cover-bound pipeline any-state read cost (λ p. (domain p).0)
+        (false ∷ []) (λ k p. any p separator) l r (λ k m. cut) one
+        (packing fee fee (λ k. separator) (false ∷ []) (λ x. fits (separator x)))
+  where
+    fits : (b : Bool) → cond (b || false) one zero ≤ one
+    fits false = zero-le
+    fits true = le_refl one
+
+-- Clipping at delay zero removes the response difference. Only buying
+-- request can distinguish the pair.
+pub no-wait-price : Lower pipeline any-state read cost forever (last zero) one
+no-wait-price = unit-bound forever (last zero) not
+    (read response, pair response forever (last zero) (leading response refl) ([], refl, tt, tt),
+     λ p miss. mask-law eq state-eq (project response) (project p) (λ x.
+        let second = any p (λ b. b) && x.1 in
+        (λ i. (miss i && false, second)) ∙ sym (λ i. (miss i && x.0, second))))
+
+-- Clipping both arms leaves the identical marked word on the full bus.
+pub no-wait-shorter : Shorter pipeline any-state read cost one (last zero) one
+no-wait-shorter = hidden pipeline any-state read cost (λ p. (domain p).0)
+    (last zero) (last zero)
+    (read both, pair both (last zero) (last zero) ([], refl, tt, tt) ([], refl, tt, tt),
+     λ p miss. mask-law eq state-eq (project both) (project p) (λ x. refl)) (suc one)
+
+-- With both loops kept, only the empty purchase misses this cut.
+pub tail-price : Lower pipeline any-state read cost forever forever one
+tail-price = unit-bound forever forever (λ b. true)
+    (read [], pair [] forever forever (leading [] refl) (trailing [] refl), missed)
+  where
+    missed : (p : Plan) → any p (λ b. true) ≡ false → Forgets (read []) (read p)
+    missed [] h = ((λ w. w), λ w x agree. agree)
+    missed (x ∷ xs) h = absurd (true≢false h)
+
+pub now-optimal : Best pipeline reset any-state read cost request one zero
+now-optimal = interval pipeline reset any-state read cost domain eq state-eq
+    four duration lifetime.0 lifetime.1 request one zero (last zero)
+    previous no-wait-price no-wait-shorter zero zero-le zero-le
+
+pub later-optimal : (d : ℕ) → Best pipeline reset any-state read cost response zero (suc d)
+later-optimal d = interval pipeline reset any-state read cost domain eq state-eq
+    four duration lifetime.0 lifetime.1 response zero one forever
+    next tail-price tt (suc d) (suc-le-suc zero-le) tt
+
+-- The old plan still works, at the same minimum price, at every later
+-- deadline. Its required history stays strictly longer.
+pub alternative : (d : ℕ) → Window pipeline (read request) any-state one d ×
+    (Window pipeline (read request) any-state zero d → ⊥)
+alternative d =
+    (larger pipeline (read request) any-state (domain request).0 eq state-eq
+        one zero previous one d (le_refl one) zero-le,
+     obstruct pipeline (read request) any-state (domain request).0 zero d
+        (clip-pair pipeline (read request) any-state (last zero) forever
+            (pair request (last zero) forever ([], refl, tt, tt) (trailing request refl))
+            zero d zero-le tt))
+
+
+pub tie-break : (d : ℕ) → (cost request ≡ cost response) ×
+    Eligible pipeline (read request) reset any-state one (suc d) ×
+    Window pipeline (read request) any-state one (suc d) ×
+    (Best pipeline reset any-state read cost request one (suc d) → ⊥)
+tie-break d =
+    let win = later-optimal d in
+    (refl, (eligibility pipeline (read request) reset any-state (domain request)
+        four duration lifetime.0 four lifetime.1 one (suc d)).1 (inr refl),
+     (alternative (suc d)).0,
+     λ old. not-suc-le-zero ((old.2 response zero win.0 win.1).1 (le_refl one)))
+
+-- The two concrete readouts also agree with the event on longer
+-- captures. They use the readings immediately before and after the mark.
+abbrev Rule : Row Bits Bits → Type 0
+Rule a = (a.1.0 ≡ a.3.1) × (a.1.1 ≡ a.0.0) × (a.2 ≡ a.0.1) × (a.2 ≡ a.3.0)
+
+abbrev Rules : Seq (Row Bits Bits) → Type 0
+Rules [] = Unit {0}
+Rules (a ∷ xs) = Rule a × Rules xs
+
+all-rules : Rules pipeline
+all-rules =
+    ((refl, refl, refl, refl), ((refl, refl, refl, refl), ((refl, refl, refl, refl),
+     ((refl, refl, refl, refl), ((refl, refl, refl, refl), ((refl, refl, refl, refl),
+      ((refl, refl, refl, refl), ((refl, refl, refl, refl), tt))))))))
+
+rule : (xs : Seq (Row Bits Bits)) → Rules xs → (a : Row Bits Bits) → Listed a xs → Rule a
+rule [] rules a hit = absurd hit
+rule (x ∷ xs) rules a (inl e) = subst Rule (sym e) rules.0
+rule (x ∷ xs) rules a (inr m) = rule xs rules.1 a m
+
+pub request-readout : (l r : Seq Bits) (x w : Bits) (b : Bool) →
+    Target pipeline (read request) any-state (x ∷ l) w r b → x.0 ≡ b
+request-readout l r x w b h =
+    let a = h.3.0 in
+    let prev = (state-eq x (project request a.1)).0 h.3.1.1 in
+    (λ i. (prev i).0) ∙ (rule pipeline all-rules a h.3.1.0).0 ∙
+    (λ i. (h.3.2 i).1) ∙ sym (rule pipeline all-rules h.0 h.1.0).2 ∙ h.2
+
+pub response-readout : (l r : Seq Bits) (w x : Bits) (b : Bool) →
+    Target pipeline (read response) any-state l w (x ∷ r) b → x.1 ≡ b
+response-readout l r w x b h =
+    let a = h.4.0 in
+    let later = (state-eq x (project response a.1)).0 h.4.1.1 in
+    (λ i. (later i).1) ∙ (rule pipeline all-rules a h.4.1.0).1 ∙
+    (λ i. (h.4.2 i).0) ∙ sym (rule pipeline all-rules h.0 h.1.0).3 ∙ h.2
