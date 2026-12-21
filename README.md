@@ -13,6 +13,8 @@ The solver proposes a design. A local [Rattle checker](kernel/src/main.rt) repla
 
 [![An AXI stream loses input valid at sample 2. Output valid at 6 reveals that the skid buffer accepted a second beat.](docs/media/scan.svg)](https://nazeeh111.github.io/WireWitness/scan.html)
 
+Using a tracker from 0.1.x or 0.2.0? [Check for a duplicate bus bit that could change its price](docs/projects.md#probe-pricing-correction-in-030).
+
 ## Find the missing beat
 
 1. [Open the eight-clock recording](https://nazeeh111.github.io/WireWitness/scan.html). Select **Stop at 5**, then **Two histories**. Only one history puts a second beat in the buffer.

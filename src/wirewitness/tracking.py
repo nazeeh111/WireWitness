@@ -96,6 +96,7 @@ class Tracker:
             self.monitor = Monitor(
                 w, chosen, machine, async_clear=async_clear, recurrence=self.recurrence
             )
+            plant.check_pins(plan["selected"], self.monitor.pins)
         self.lookback = lookback
         self.record = {
             "format": FORMAT,

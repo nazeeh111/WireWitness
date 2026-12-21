@@ -148,8 +148,22 @@ class Plant:
             "An input is outside the one-step model",
         )
         by_key = {t.key: i for i, t in enumerate(w.all_taps)}
-        self.free = sum(1 << by_key[t.key] for t in w.observed)
-        self.groups = [sum(1 << by_key[t.key] for t in a.taps) for a in w.actions]
+
+        def encode(taps, signals):
+            # A menu is a set. Carrying into the next column would silently
+            # give the plan a wire absent from this purchase.
+            mask = 0
+            for t in taps:
+                mask |= 1 << by_key[t.key]
+            actual = {t.label for i, t in enumerate(w.all_taps) if mask >> i & 1}
+            require(
+                actual == {name for name, _ in w.circuit.expand(signals)},
+                "Packed probe menu differs from the named signals",
+            )
+            return mask
+
+        self.free = encode(w.observed, s.observed)
+        self.groups = [encode(a.taps, s.candidates[a.group].signals) for a in w.actions]
         self.costs = [a.cost for a in w.actions]
         if record is not None and "independent" in record:
             integer(record["independent"], "independent input mask", 1, (1 << len(self.ports)) - 1)
@@ -211,6 +225,14 @@ class Plant:
         # The complete pin menu is still used for counterexamples and prices.
         # Detectors and positive proofs need only the retained projection.
         return mask & ~self.independent
+
+    def check_pins(self, selected, pins):
+        """Check the implemented bus directly against purchases, without bit masks."""
+        available = {t.label for t in self.w.bought(selected)}
+        require(
+            all(pin["net"] in available for pin in pins),
+            "Monitor uses a signal outside the purchased menu",
+        )
 
     def enumerate(self, budget):
         g = self.w.graph

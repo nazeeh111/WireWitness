@@ -77,6 +77,8 @@ For the chosen ambiguous prefix, condition the two passes on each target value i
 
 ## Prove a short capture in AnTT
 
+This exporter accepts **explicit tables only** (`wirewitness.scan/1`). For a symbolic scan (`wirewitness.scan/2`), including an automatic projection, use `ww scan --replay`. The general [input-substitution theorem](verification.md#independent-payloads) is separate from a quotation of your recording.
+
 Run two checks on a small capture. First replay it with `ww scan --replay` against the original RTL and VCD. Next use the same saved directory as an argument to [the quotation tool](../tools/check_scan_quote.py). This second check takes the projected transition table, sampled words and reported answers as the mathematical problem.
 
 ```sh

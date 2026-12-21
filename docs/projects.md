@@ -94,6 +94,20 @@ A group may specify `max_age` and `storage`. With a nonzero storage price the co
 
 For a four-bit payload costing four units plus one per stored bit, the options at depths 0, 1 and 2 cost 4, 8 and 12. A separate `moved` flag can be less expensive. The [compiler](architecture.md) proves the minimum **stated purchase price**. It heuristically optimizes circuit size among implementations it finds. Use `--synth` or `--route` to obtain design-specific estimates.
 
+## Probe pricing correction in 0.3.0
+
+**Check earlier `ww track` projects that list both a bus and a bit of that bus in the same observation list or purchase.** Affected inputs can produce a wrong minimum price and a monitor that reads an unpurchased signal. This also affects pre-release delay plans built with the old menu code.
+
+The [regression](../tests/test_probe_pricing.py) models a two-bit `flags` bus tied to zero. The event is an independent `write` input costing 7. Observing both `flags` and `flags[1]` lists the second bit twice. The previous host added the bit masks 1, 2 and 2 and got 5. Bit 2 of that number selects `write`, which should have stayed unavailable. The resulting monitor really could detect the event, so its native circuit evidence and EDA checks passed on the wrong menu.
+
+We reproduced cost 0 on `v0.1.0`, `v0.1.1` and `v0.2.0`. A second example on `v0.2.0` put the duplicate inside a group costing 1 and obtained a false minimum of 1. Both projects cost 7 after removing the duplicate. Distinct bits tied to identical constants and legitimate overlaps across different purchases remain supported.
+
+1. Keep your old evidence. Use the current `ww track PROJECT --replay OLD_DIR`. The corrected reader rejects the repeated bit even on replay or model reuse.
+2. If you see `duplicates a probe bit in the same bundle`, remove the redundant scalar spelling. If the group was meant to buy only one bit, remove the full vector instead.
+3. Compile into a fresh directory. Recheck the selected groups, prices and hardware pin map before using the generated wiring.
+
+The new host takes a set union, checks each resulting mask against the expanded signal names and checks every installed monitor pin against its purchases. These translation checks complement the Rattle proofs. The names and prices an engineer meant to specify still have to be reviewed.
+
 ## Source requirements
 
 - Use ordered, self-contained `.v`, `.sv`, `.vh` or `.svh` files inside the project. Relative paths only. Provide preprocessed sources for include-heavy designs. The importer rejects common external file operations. Compile only trusted RTL.

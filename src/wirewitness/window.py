@@ -81,12 +81,19 @@ class Window:
 
     def taps(self, signals, depth):
         bits = self.circuit.expand(signals)
-        seen = set()
+        labels, wires = set(), set()
         for label, w in bits:
             require(w != self.circuit.rst and w != self.circuit.clk, f"{label} is a control input")
+            # Different bits can legitimately both be tied to zero or one.
+            # Expanding a vector and naming one of its bits again is a duplicate
+            # even when synthesis has replaced that bit by a constant.
+            require(
+                label not in labels and w not in wires,
+                f"{label} duplicates a probe bit in the same bundle",
+            )
+            labels.add(label)
             if type(w) is int:
-                require(w not in seen, f"{label} duplicates a probe bit in the same bundle")
-                seen.add(w)
+                wires.add(w)
         return [
             Tap(name, w, age, guarded_read(self.circuit, w, self.spec.last - age))
             for age in range(depth + 1)
