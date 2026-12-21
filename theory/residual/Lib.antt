@@ -1,0 +1,819 @@
+-- Exact state complexity of a *total* sliding-window Boolean function.
+-- Lists are newest first. h is the largest input age and excludes today's
+-- word. A sampled clear consumes no word and cancels the preceding epoch.
+pub mod Observer
+pub mod Counts
+from std.Bool use Bool, true, false, true≢false, false≢true, cond, ◌&&◌
+from std.Logic use ◌↔◌, ◌≢◌, inl, inr, ◌⊎◌
+from std.List use List, [], ◌∷◌, length, ◌++◌, replicate, length-append, length-replicate
+from std.Nat use ℕ, zero, suc, one, two, ◌^◌, two-pow-succ, ◌≤◌, ◌<◌, ◌+◌, ◌-◌, zero-le, suc-le-suc
+from std.Nat use dec_le, le_refl, le_trans, le_of_suc-le-suc, not-suc-le-zero, lt_of_not-le
+from std.Nat use le-add_left, add-sub_of_le, le_of_eq, suc-add, add-le-add
+from std.Nat use le_of_lt, not-le_of_lt, add-lt-add_of_lt_of_le
+from std.Path use ap, sym, refl, subst, ◌≡◌, ◌∙◌
+from residual.Observer use Mealy, memory
+from residual.Counts use Injective, Slots, count, capacity
+
+abbrev pub Tape : Type 0 → ℕ → Type 0
+Tape W zero = Unit {0}
+Tape W (suc h) = W × Tape W h
+
+mod _ {W : Type 0} where
+    abbrev pub pad : (h : ℕ) → W → Tape W h
+    pad zero z = tt
+    pad (suc h) z = (z, pad h z)
+
+    abbrev pub digits : (h : ℕ) → Tape W h → List W
+    digits zero u = []
+    digits (suc h) u = u.0 ∷ digits h u.1
+
+    abbrev crop : (h : ℕ) → Tape W (suc h) → Tape W h
+    crop zero u = tt
+    crop (suc h) u = (u.0, crop h u.1)
+
+    abbrev pub push : (h : ℕ) → Tape W h → W → Tape W h
+    push zero u x = tt
+    push (suc h) u x = (x, crop h u)
+
+    abbrev pub roll : (h : ℕ) → Tape W h → List W → Tape W h
+    roll h u [] = u
+    roll h u (x ∷ xs) = push h (roll h u xs) x
+
+    crop-step : (h : ℕ) (u : Tape W (suc h)) (x : W) →
+        crop h (push (suc h) u x) ≡ push h (crop h u) x
+    crop-step zero u x = refl
+    crop-step (suc h) u x = refl
+
+    crop-roll : (h : ℕ) (u : Tape W (suc h)) (xs : List W) →
+        crop h (roll (suc h) u xs) ≡ roll h (crop h u) xs
+    crop-roll h u [] = refl
+    crop-roll h u (x ∷ xs) =
+        crop-step h (roll (suc h) u xs) x ∙ ap (λ s. push h s x) (crop-roll h u xs)
+
+    pub forget : (h : ℕ) (xs : List W) → h ≤ length xs → (u v : Tape W h) →
+        roll h u xs ≡ roll h v xs
+    forget zero xs ok u v = refl
+    forget (suc h) [] ok u v = absurd (not-suc-le-zero ok)
+    forget (suc h) (x ∷ xs) ok u v =
+        let tail = crop-roll h u xs ∙ forget h xs (le_of_suc-le-suc ok) (crop h u) (crop h v)
+            ∙ sym (crop-roll h v xs) in
+        λ i. (x, tail i)
+
+    size : (h : ℕ) (u : Tape W h) → length (digits h u) ≡ h
+    size zero u = refl
+    size (suc h) u = ap suc (size h u.1)
+
+    pub write : (h : ℕ) (u : Tape W h) (older : Tape W h) → roll h older (digits h u) ≡ u
+    write zero u older = refl
+    write (suc h) u older =
+        let tail = crop-roll h older (digits h u.1) ∙ write h u.1 (crop h older) in
+        λ i. (u.0, tail i)
+
+    pub roll-append : (h : ℕ) (u : Tape W h) (ys xs : List W) →
+        roll h u (ys ++ xs) ≡ roll h (roll h u xs) ys
+    roll-append h u [] xs = refl
+    roll-append h u (y ∷ ys) xs = ap (λ v. push h v y) (roll-append h u ys xs)
+
+    -- Supply any requested history at one common age, even when the
+    -- acquisition delay keeps valid low for longer than the tape depth.
+    abbrev pub access : (h fill : ℕ) → W → Tape W h → List W
+    access h fill z u = digits h u ++ replicate (fill - h) z
+
+    pub aligned : (h fill : ℕ) → h ≤ fill → (z : W) (u : Tape W h) →
+        (length (access h fill z u) ≡ fill) ×
+        ((v : Tape W h) → roll h v (access h fill z u) ≡ u)
+    aligned h fill ok z u =
+        (length-append (digits h u) (replicate (fill - h) z) ∙
+            (λ i. size h u i + length-replicate (fill - h) z i) ∙ add-sub_of_le ok,
+         λ v. roll-append h v (digits h u) (replicate (fill - h) z)
+            ∙ write h u (roll h v (replicate (fill - h) z)))
+
+-- One experiment asks for an output after strictly fewer than h fresh
+-- words. Including the final current word, its length is in [1,h].
+abbrev pub Test : Type 0 → ℕ → Type 0
+Test W h = (xs : List W) × (length xs < h) × W
+
+mod _ {W : Type 0} (h : ℕ) (f : Tape W h → W → Bool) where
+    abbrev pub response : Tape W h → List W → W → Bool
+    response u xs w = f (roll h u xs) w
+
+    abbrev pub signature : Tape W h → Test W h → Bool
+    signature u q = response u q.0 q.2
+
+    abbrev pub Same : Tape W h → Tape W h → Type 0
+    Same u v = signature u ≡ signature v
+
+    pub all-times : (u v : Tape W h) → Same u v →
+        (xs : List W) (w : W) → response u xs w ≡ response v xs w
+    all-times u v same xs w = elim (dec_le h (length xs))
+        [ yes enough ↦ ap (λ s. f s w) (forget h xs enough u v)
+        | no early ↦ ap (λ r. r (xs, lt_of_not-le early, w)) same ]
+
+    pub same-iff : (u v : Tape W h) → Same u v ↔
+        ((xs : List W) (w : W) → response u xs w ≡ response v xs w)
+    same-iff u v = (all-times u v, λ e i q. e q.0 q.2 i)
+
+    pub same-output : (u v : Tape W h) → Same u v → (x : W) → f u x ≡ f v x
+    same-output u v same x = all-times u v same [] x
+
+    pub successor : (u v : Tape W h) → Same u v → (x : W) →
+        Same (push h u x) (push h v x)
+    successor u v same x = (same-iff (push h u x) (push h v x)).1
+        (λ xs w. ap (λ s. f s w) (sym (roll-append h u xs [ x ])) ∙
+            all-times u v same (xs ++ [ x ]) w ∙
+            ap (λ s. f s w) (roll-append h v xs [ x ]))
+
+-- A compiler can supply either a single code per tape or a relation
+-- between the tape and its current register state. Neither form assumes
+-- any bound on the number of future clocks.
+mod _ {W : Type 0} (h : ℕ) (f : Tape W h → W → Bool) (z : W) where
+    mod _ {M : Type 0} (m : Mealy M W) where
+        abbrev pub Exact : ℕ → Type 0
+        Exact fill = (xs : List W) → fill ≤ length xs → (x : W) →
+            m.output (memory m xs) x ≡ f (roll h (pad h z) xs) x
+
+        abbrev pub Simulates : (Tape W h → M → Type 0) → Type 0
+        Simulates R = R (pad h z) m.initial ×
+            ((u : Tape W h) (q : M) → R u q → (x : W) →
+                (m.output q x ≡ f u x) × R (push h u x) (m.update q x))
+
+        mod _ (R : Tape W h → M → Type 0) (proof : Simulates R) where
+            pub related : (xs : List W) → R (roll h (pad h z) xs) (memory m xs)
+            related [] = proof.0
+            related (x ∷ xs) =
+                (proof.1 (roll h (pad h z) xs) (memory m xs) (related xs) x).1
+
+            pub simulation : (fill : ℕ) → Exact fill
+            simulation fill xs ready x =
+                (proof.1 (roll h (pad h z) xs) (memory m xs) (related xs) x).0
+
+        abbrev pub Checked : (Tape W h → M) → Type 0
+        Checked code = (m.initial ≡ code (pad h z)) ×
+            ((u : Tape W h) (x : W) → (m.output (code u) x ≡ f u x) ×
+                (m.update (code u) x ≡ code (push h u x)))
+
+        mod _ (code : Tape W h → M) (ok : Checked code) where
+            pub check-simulates : Simulates (λ u q. q ≡ code u)
+            check-simulates =
+                (ok.0, λ u q agree x.
+                    (ap (λ s. m.output s x) agree ∙ (ok.1 u x).0,
+                     ap (λ s. m.update s x) agree ∙ (ok.1 u x).1))
+
+            pub checked : (fill : ℕ) → Exact fill
+            checked = simulation (λ u q. q ≡ code u) check-simulates
+
+            pub reached : (fill : ℕ) → h ≤ fill → (u : Tape W h) →
+                memory m (access h fill z u) ≡ code u
+            reached fill bound u =
+                related (λ v q. q ≡ code v) check-simulates (access h fill z u)
+                ∙ ap code ((aligned h fill bound z u).1 (pad h z))
+
+    -- A constructive residual machine. Its state stores precisely the
+    -- bounded responses. Longer experiments use only their new words.
+    abbrev extend : (Test W h → Bool) → (xs : List W) → W → Dec (h ≤ length xs) → Bool
+    extend state xs x (yes enough) = response h f (pad h z) xs x
+    extend state xs x (no early) = state (xs, lt_of_not-le early, x)
+
+    pub extend-correct : (u : Tape W h) (xs : List W) (x : W) (p : Dec (h ≤ length xs)) →
+        extend (signature h f u) xs x p ≡ response h f u xs x
+    extend-correct u xs x (yes enough) = ap (λ s. f s x) (forget h xs enough (pad h z) u)
+    extend-correct u xs x (no early) = refl
+
+    abbrev pub canonical : Mealy (Test W h → Bool) W
+    canonical = record {
+        initial = signature h f (pad h z);
+        output = λ s x. extend s [] x (dec_le h zero);
+        update = λ s x q. extend s (q.0 ++ [ x ]) q.2 (dec_le h (length (q.0 ++ [ x ])))
+    }
+
+    pub canonical-check : Checked canonical (signature h f)
+    canonical-check =
+        (refl, λ u x. (extend-correct u [] x (dec_le h zero),
+            λ i q. (extend-correct u (q.0 ++ [ x ]) q.2 (dec_le h (length (q.0 ++ [ x ])))
+                ∙ ap (λ v. f v q.2) (roll-append h u q.0 [ x ])) i))
+
+    -- Any assignment of names to signatures with one representative per
+    -- name gives the same residual machine, now with explicit state codes.
+    mod _ {M : Type 0} (code : Tape W h → M) (rep : M → Tape W h) where
+        abbrev pub Names : Type 0
+        Names = ((c : M) → code (rep c) ≡ c) ×
+            ((u v : Tape W h) → (code u ≡ code v) ↔ Same h f u v)
+
+        abbrev pub table : Mealy M W
+        table = record {
+            initial = code (pad h z);
+            output = λ c x. f (rep c) x;
+            update = λ c x. code (push h (rep c) x)
+        }
+
+        pub table-check : Names → Checked table code
+        table-check names = (refl, λ u x.
+            let v = rep (code u) in
+            let e = (names.1 v u).0 (names.0 (code u)) in
+            (same-output h f v u e x,
+             (names.1 (push h v x) (push h u x)).1 (successor h f v u e x)))
+
+-- The words of a continuation precede the old history in our
+-- newest-first representation. Its final output needs one more word.
+mod _ {M W : Type 0} (m : Mealy M W) where
+    abbrev pub run : M → List W → M
+    run q [] = q
+    run q (x ∷ xs) = m.update (run q xs) x
+
+    pub resume : (ys xs : List W) → run (memory m xs) ys ≡ memory m (ys ++ xs)
+    resume [] xs = refl
+    resume (y ∷ ys) xs = ap (λ q. m.update q y) (resume ys xs)
+
+    abbrev pub test : (h : ℕ) → M → Test W h → Bool
+    test h q a = m.output (run q a.0) a.2
+
+mod _ {W : Type 0} (h : ℕ) (f : Tape W h → W → Bool) (z : W) (fill : ℕ) where
+    mod _ {M : Type 0} (m : Mealy M W) (right : Exact h f z m fill) where
+        pub responses : (xs : List W) → fill ≤ length xs →
+            test m h (memory m xs) ≡ signature h f (roll h (pad h z) xs)
+        responses xs ready = λ i a.
+            let whole = a.0 ++ xs in
+            let live = subst (λ n. fill ≤ n) (sym (length-append a.0 xs))
+                (le_trans ready (le-add_left (length xs) (length a.0))) in
+            (ap (λ q. m.output q a.2) (resume m a.0 xs) ∙ right whole live a.2 ∙
+             ap (λ v. f v a.2) (roll-append h (pad h z) a.0 xs)) i
+
+        pub access-signature : h ≤ fill → (u : Tape W h) →
+            test m h (memory m (access h fill z u)) ≡ signature h f u
+        access-signature ok u =
+            let a = aligned h fill ok z u in
+            responses (access h fill z u) (le_of_eq (sym a.0)) ∙
+                ap (signature h f) (a.1 (pad h z))
+
+        -- Every correct implementation refines the signature partition
+        -- on warm histories. This comparison permits arbitrary encodings.
+        pub refines : h ≤ fill → (u v : Tape W h) →
+            memory m (access h fill z u) ≡ memory m (access h fill z v) → Same h f u v
+        refines ok u v e =
+            sym (access-signature ok u) ∙ ap (test m h) e ∙ access-signature ok v
+
+-- Every internal node retests the *same* state with its own experiment.
+-- The observations at nodes are independent suffixes, not concatenated.
+pub data Tree (C T : Type 0) : Type 0 where
+    leaf : C → Tree C T
+    ask : T → Tree C T → Tree C T → Tree C T
+
+mod _ {C T : Type 0} where
+    abbrev pub classify : Tree C T → (T → Bool) → C
+    classify (leaf c) ans = c
+    classify (ask q low high) ans = cond (ans q) (classify high ans) (classify low ans)
+
+    abbrev pub leaves : Tree C T → ℕ
+    leaves (leaf c) = one
+    leaves (ask q a b) = leaves a + leaves b
+
+    abbrev pub questions : Tree C T → ℕ
+    questions (leaf c) = zero
+    questions (ask q a b) = suc (questions a + questions b)
+
+    pub tree-count : (t : Tree C T) → leaves t ≡ suc (questions t)
+    tree-count (leaf c) = refl
+    tree-count (ask q a b) = (λ i. tree-count a i + tree-count b i)
+        ∙ ap suc (suc-add (questions a) (questions b))
+
+    pub identified : (t : Tree C T) (answers : C → T → Bool) →
+        ((c : C) → classify t (answers c) ≡ c) → Injective answers
+    identified t answers ok i j e = sym (ok i) ∙ ap (classify t) e ∙ ok j
+
+-- The witnesses may name arbitrary warm prefixes of one common
+-- length. They need not account for spare bit patterns of the machine.
+mod _ {C W : Type 0} (h : ℕ) (seen : C → Test W h → Bool) where
+    abbrev pub Suffixes : Type 0
+    Suffixes = (i j : C) → (i ≡ j) ⊎ ((a : Test W h) × (seen i a ≢ seen j a))
+
+    pub distinct : Suffixes → Injective seen
+    distinct law i j e = elim (law i j)
+        [ inl same ↦ same
+        | inr witness ↦ absurd (witness.1 (ap (λ ans. ans witness.0) e)) ]
+
+mod _ {W : Type 0} (h : ℕ) (f : Tape W h → W → Bool) (z : W) (fill : ℕ)
+      {M : Type 0} (m : Mealy M W) (right : Exact h f z m fill) where
+    -- Distinguishing suffixes or a shared classification tree each
+    -- suffice. Timing is measured at the common pre-edge instant.
+    mod _ {C : Type 0} (xs : C → List W) (long : (i : C) → length (xs i) ≡ fill) where
+        abbrev pub observations : C → Test W h → Bool
+        observations i = test m h (memory m (xs i))
+
+        -- At this common age a competitor can even choose an arbitrary
+        -- state encoding and an arbitrary interpreter of the *whole*
+        -- future test. No test can consult any other stored input data.
+        pub snapshot : Injective observations → {N : Type 0} (save : List W → N)
+            (predict : N → Test W h → Bool) →
+            ((ys : List W) → length ys ≡ fill →
+                predict (save ys) ≡ signature h f (roll h (pad h z) ys)) →
+            Injective (λ i. save (xs i))
+        snapshot distinguish save predict agrees i j e =
+            distinguish i j (link i ∙ ap predict e ∙ sym (link j))
+          where
+            link : (i : C) → observations i ≡ predict (save (xs i))
+            link i =
+                responses h f z fill m right (xs i) (le_of_eq (sym (long i))) ∙
+                sym (agrees (xs i) (long i))
+
+        pub embeds : Injective observations → {N : Type 0} (n : Mealy N W) →
+            Exact h f z n fill → Injective (λ i. memory n (xs i))
+        embeds distinguish n agrees = snapshot distinguish (memory n) (test n h)
+            (λ ys at-fill. responses h f z fill n agrees ys (le_of_eq (sym at-fill)))
+
+-- Build a shared decision tree directly from pairwise distinguishing
+-- suffixes. Insert one point at its current leaf. At most one new
+-- experiment is needed and all previously correct answers are retained.
+mod _ {C W : Type 0} (h : ℕ) (ans : C → Test W h → Bool) (sep : Suffixes h ans) where
+    abbrev Node : Type 0
+    Node = Tree C (Test W h)
+
+    abbrev Gives : Node → C → Type 0
+    Gives t i = classify t (ans i) ≡ i
+
+    abbrev Adds : Node → C → Type 0
+    Adds t c = (u : Node) × (questions u ≤ suc (questions t)) × Gives u c ×
+        ((i : C) → Gives t i → Gives u i)
+
+    -- A selector lemma lets us rewrite a node without deciding
+    -- equality of abstract code names.
+    left : (q : Test W h) (a b : Node) (i : C) → ans i q ≡ false →
+        classify (ask q a b) (ans i) ≡ classify a (ans i)
+    left q a b i e = ap (λ p. cond p (classify b (ans i)) (classify a (ans i))) e
+
+    right : (q : Test W h) (a b : Node) (i : C) → ans i q ≡ true →
+        classify (ask q a b) (ans i) ≡ classify b (ans i)
+    right q a b i e = ap (λ p. cond p (classify b (ans i)) (classify a (ans i))) e
+
+    refine : (c d : C) (q : Test W h) (a b : Bool) →
+        ans c q ≡ a → ans d q ≡ b → a ≢ b → Adds (leaf d) c
+    refine c d q false false e f neq = absurd (neq refl)
+    refine c d q true true e f neq = absurd (neq refl)
+    refine c d q false true e f neq =
+        let t = ask q (leaf c) (leaf d) in
+        (t, le_refl one, left q (leaf c) (leaf d) c e,
+         λ i eq. subst (Gives t) eq (right q (leaf c) (leaf d) d f))
+    refine c d q true false e f neq =
+        let t = ask q (leaf d) (leaf c) in
+        (t, le_refl one, right q (leaf d) (leaf c) c e,
+         λ i eq. subst (Gives t) eq (left q (leaf d) (leaf c) d f))
+
+    older-left : (q : Test W h) (a b u : Node) →
+        ((i : C) → Gives a i → Gives u i) → (i : C) (p : Bool) → ans i q ≡ p →
+        Gives (ask q a b) i → Gives (ask q u b) i
+    older-left q a b u preserve i false e done =
+        left q u b i e ∙ preserve i (sym (left q a b i e) ∙ done)
+    older-left q a b u preserve i true e done =
+        right q u b i e ∙ sym (right q a b i e) ∙ done
+
+    older-right : (q : Test W h) (a b u : Node) →
+        ((i : C) → Gives b i → Gives u i) → (i : C) (p : Bool) → ans i q ≡ p →
+        Gives (ask q a b) i → Gives (ask q a u) i
+    older-right q a b u preserve i false e done =
+        left q a u i e ∙ sym (left q a b i e) ∙ done
+    older-right q a b u preserve i true e done =
+        right q a u i e ∙ preserve i (sym (right q a b i e) ∙ done)
+
+    grow : (q : Test W h) (a b : Node) (c : C) (p : Bool) → ans c q ≡ p →
+        Adds a c → Adds b c → Adds (ask q a b) c
+    grow q a b c false e x y =
+        (ask q x.0 b, suc-le-suc (le_trans (add-le-add x.1 (le_refl (questions b)))
+            (le_of_eq (suc-add (questions a) (questions b)))),
+         left q x.0 b c e ∙ x.2,
+         λ i. older-left q a b x.0 x.3 i (ans i q) refl)
+    grow q a b c true e x y =
+        (ask q a y.0, suc-le-suc (add-le-add (le_refl (questions a)) y.1),
+         right q a y.0 c e ∙ y.2,
+         λ i. older-right q a b y.0 y.3 i (ans i q) refl)
+
+    insert : (t : Node) (c : C) → Adds t c
+    insert (leaf d) c = elim (sep c d)
+        [ inl same ↦ (leaf d, zero-le, sym same, λ i done. done)
+        | inr test ↦ refine c d test.0 (ans c test.0) (ans d test.0) refl refl test.1 ]
+    insert (ask q a b) c = grow q a b c (ans c q) refl (insert a c) (insert b c)
+
+    pub train : (n : ℕ) (label : Slots (suc n) → C) → (t : Tree C (Test W h)) ×
+        (questions t ≤ n) × ((i : Slots (suc n)) → classify t (ans (label i)) ≡ label i)
+    train zero label = (leaf (label (inl tt)), zero-le, hit)
+      where
+        hit : (i : Slots one) → label (inl tt) ≡ label i
+        hit (inl value) = refl
+        hit (inr e) = absurd e
+    train (suc n) label =
+        let old = train n (λ i. label (inr i)) in
+        let more = insert old.0 (label (inl tt)) in
+        (more.0, le_trans more.1 (suc-le-suc old.1),
+         hit more.0 more.2 (λ i. more.3 (label (inr i)) (old.2 i)))
+      where
+        hit : (t : Node) → Gives t (label (inl tt)) →
+            ((i : Slots (suc n)) → Gives t (label (inr i))) →
+            (i : Slots (suc (suc n))) → Gives t (label i)
+        hit t newest prior (inl p) = newest
+        hit t newest prior (inr j) = prior j
+
+mod _ {W M : Type 0} (h : ℕ) (f : Tape W h → W → Bool) (z : W)
+      (m : Mealy M W) (code : Tape W h → M) (ok : Checked h f z m code) where
+    pub exact-code : (u : Tape W h) → test m h (code u) ≡ signature h f u
+    exact-code u =
+        ap (test m h) (sym (reached h f z m code ok h (le_refl h) u)) ∙
+        access-signature h f z h m (checked h f z m code ok h) (le_refl h) u
+
+    -- When every code can be identified by its responses and every
+    -- code has a representative, this is exactly the signature quotient.
+    pub minimal-codes : (rep : M → Tape W h) → ((c : M) → code (rep c) ≡ c) →
+        Injective (test m h) → Names h f z code rep
+    minimal-codes rep cover distinguish =
+        (cover, λ u v.
+            (λ e. sym (exact-code u) ∙ ap (test m h) e ∙ exact-code v,
+             λ e. distinguish (code u) (code v) (exact-code u ∙ e ∙ sym (exact-code v))))
+
+    mod _ {C : Type 0} (point : C → M) (rep : C → Tape W h)
+          (hit : (i : C) → code (rep i) ≡ point i) where
+        pub reach-code : (fill : ℕ) → h ≤ fill → (i : C) →
+            memory m (access h fill z (rep i)) ≡ point i
+        reach-code fill bound i = reached h f z m code ok fill bound (rep i) ∙ hit i
+
+        mod _ (tree : Tree C (Test W h))
+              (classifies : (i : C) → classify tree (test m h (point i)) ≡ i) where
+            pub lower : (fill : ℕ) → h ≤ fill → {N : Type 0} (n : Mealy N W) →
+                Exact h f z n fill → Injective (λ i. memory n (access h fill z (rep i)))
+            lower fill bound =
+                let xs = λ (i : C). access h fill z (rep i) in
+                let warm = λ (i : C). (aligned h fill bound z (rep i)).0 in
+                let ans = λ (i : C). test m h (memory m (xs i)) in
+                let proves = λ (i : C). ap (λ q. classify tree (test m h q))
+                        (reach-code fill bound i) ∙ classifies i in
+                embeds h f z fill m (checked h f z m code ok fill) xs warm
+                    (identified tree ans proves)
+
+-- The valid generator is shared and uses only the active age since
+-- the last sampled clear. Its storage is separate from the data state.
+pub data Clock (W : Type 0) : Type 0 where
+    clear : Clock W
+    sample : W → Clock W
+
+abbrev pub gate : {P : Type 0} → Dec P → Bool → Bool × Bool
+gate (yes on) bit = (true, bit)
+gate (no off) bit = (false, false)
+
+mod _ {W : Type 0} where
+    abbrev pub epoch : List (Clock W) → List W
+    epoch [] = []
+    epoch (clear ∷ xs) = []
+    epoch (sample x ∷ xs) = x ∷ epoch xs
+
+    mod _ {M : Type 0} (m : Mealy M W) where
+        abbrev pub state : List (Clock W) → M
+        state [] = m.initial
+        state (clear ∷ xs) = m.initial
+        state (sample x ∷ xs) = m.update (state xs) x
+
+        pub restart : (xs : List (Clock W)) → state xs ≡ memory m (epoch xs)
+        restart [] = refl
+        restart (clear ∷ xs) = refl
+        restart (sample x ∷ xs) = ap (λ q. m.update q x) (restart xs)
+
+        abbrev pub report : ℕ → List (Clock W) → Bool × Bool
+        report fill [] = (false, false)
+        report fill (clear ∷ xs) = (false, false)
+        report fill (sample x ∷ xs) =
+            gate (dec_le fill (length (epoch xs))) (m.output (state xs) x)
+
+mod _ {W : Type 0} (h : ℕ) (f : Tape W h → W → Bool) (fill : ℕ) where
+    abbrev pub ideal : Tape W h → List (Clock W) → Bool × Bool
+    ideal seed [] = (false, false)
+    ideal seed (clear ∷ xs) = (false, false)
+    ideal seed (sample x ∷ xs) = gate (dec_le fill (length (epoch xs))) (f (roll h seed (epoch xs)) x)
+
+    mod _ (ok : h ≤ fill) (z : W) {M : Type 0} (m : Mealy M W) (exact : Exact h f z m fill) where
+        pub every-clock : (seed : Tape W h) (xs : List (Clock W)) →
+            report m fill xs ≡ ideal seed xs
+        every-clock seed [] = refl
+        every-clock seed (clear ∷ xs) = refl
+        every-clock seed (sample x ∷ xs) = agree (dec_le fill (length (epoch xs)))
+          where
+            agree : (on : Dec (fill ≤ length (epoch xs))) →
+                gate on (m.output (state m xs) x) ≡ gate on (f (roll h seed (epoch xs)) x)
+            agree (no off) = refl
+            agree (yes warm) =
+                let same = forget h (epoch xs) (le_trans ok warm) (pad h z) seed in
+                ap (λ b. (true, b)) (ap (λ q. m.output q x) (restart m xs) ∙
+                    exact (epoch xs) warm x ∙ ap (λ v. f v x) same)
+
+-- Split and combine two blocks of slots to interpret a w-bit register.
+abbrev merge : (n m : ℕ) → (Slots n ⊎ Slots m) → Slots (m + n)
+merge zero m (inl x) = absurd x
+merge zero m (inr x) = x
+merge (suc n) m (inl (inl x)) = inl x
+merge (suc n) m (inl (inr x)) = inr (merge n m (inl x))
+merge (suc n) m (inr x) = inr (merge n m (inr x))
+
+abbrev bump : (n m : ℕ) → (Slots n ⊎ Slots m) → (Slots (suc n) ⊎ Slots m)
+bump n m (inl x) = inl (inr x)
+bump n m (inr x) = inr x
+
+abbrev split : (n m : ℕ) → Slots (m + n) → (Slots n ⊎ Slots m)
+split zero m x = inr x
+split (suc n) m (inl x) = inl (inl x)
+split (suc n) m (inr x) = bump n m (split n m x)
+
+split-merge : (n m : ℕ) (x : Slots n ⊎ Slots m) → split n m (merge n m x) ≡ x
+split-merge zero m (inl x) = absurd x
+split-merge zero m (inr x) = refl
+split-merge (suc n) m (inl (inl x)) = refl
+split-merge (suc n) m (inl (inr x)) = ap (bump n m) (split-merge n m (inl x))
+split-merge (suc n) m (inr x) = ap (bump n m) (split-merge n m (inr x))
+
+merge-bump : (n m : ℕ) (x : Slots n ⊎ Slots m) →
+    merge (suc n) m (bump n m x) ≡ inr (merge n m x)
+merge-bump n m (inl x) = refl
+merge-bump n m (inr x) = refl
+
+merge-split : (n m : ℕ) (x : Slots (m + n)) → merge n m (split n m x) ≡ x
+merge-split zero m x = refl
+merge-split (suc n) m (inl x) = refl
+merge-split (suc n) m (inr x) =
+    merge-bump n m (split n m x) ∙ ap inr (merge-split n m x)
+
+abbrev tag : (n : ℕ) → Bool → Slots n → (Slots n ⊎ Slots n)
+tag n false i = inl i
+tag n true i = inr i
+
+abbrev pub number : (w : ℕ) → Tape Bool w → Slots (capacity w)
+number zero t = inl tt
+number (suc w) t =
+    let k = capacity w in
+    merge k k (tag k t.0 (number w t.1))
+
+abbrev pair : (w : ℕ) → (Slots (capacity w) → Tape Bool w) →
+    (Slots (capacity w) ⊎ Slots (capacity w)) → Tape Bool (suc w)
+pair w bits (inl i) = (false, bits i)
+pair w bits (inr i) = (true, bits i)
+
+abbrev pub bits : (w : ℕ) → Slots (capacity w) → Tape Bool w
+bits zero i = tt
+bits (suc w) i = pair w (bits w) (split (capacity w) (capacity w) i)
+
+pub bits-number : (w : ℕ) (t : Tape Bool w) → bits w (number w t) ≡ t
+bits-number zero t = refl
+bits-number (suc w) (false, t) =
+    ap (pair w (bits w)) (split-merge (capacity w) (capacity w) (inl (number w t)))
+    ∙ (λ i. (false, bits-number w t i))
+bits-number (suc w) (true, t) =
+    ap (pair w (bits w)) (split-merge (capacity w) (capacity w) (inr (number w t)))
+    ∙ (λ i. (true, bits-number w t i))
+
+pub number-bits : (w : ℕ) (i : Slots (capacity w)) → number w (bits w i) ≡ i
+number-bits zero (inl x) = refl
+number-bits zero (inr x) = absurd x
+number-bits (suc w) i =
+    let n = capacity w in
+    compose (number-bits w) (split n n i) ∙ merge-split n n i
+  where
+    compose : ((i : Slots (capacity w)) → number w (bits w i) ≡ i) →
+        (z : Slots (capacity w) ⊎ Slots (capacity w)) →
+        number (suc w) (pair w (bits w) z) ≡ merge (capacity w) (capacity w) z
+    compose ih (inl x) = ap (merge (capacity w) (capacity w)) (ap inl (ih x))
+    compose ih (inr x) = ap (merge (capacity w) (capacity w)) (ap inr (ih x))
+
+abbrev widen : (k n : ℕ) → k ≤ n → Slots k → Slots n
+widen zero n ok i = absurd i
+widen (suc k) zero ok i = absurd (not-suc-le-zero ok)
+widen (suc k) (suc n) ok (inl x) = inl x
+widen (suc k) (suc n) ok (inr i) = inr (widen k n (le_of_suc-le-suc ok) i)
+
+mod _ {C : Type 0} where
+    abbrev lookup : (k n : ℕ) → k ≤ n → (Slots k → C) → C → Slots n → C
+    lookup zero n ok f miss j = miss
+    lookup (suc k) zero ok f miss j = absurd j
+    lookup (suc k) (suc n) ok f miss (inl x) = f (inl x)
+    lookup (suc k) (suc n) ok f miss (inr j) =
+        lookup k n (le_of_suc-le-suc ok) (λ i. f (inr i)) miss j
+
+    lookup-wide : (k n : ℕ) (ok : k ≤ n) (f : Slots k → C) (miss : C) (i : Slots k) →
+        lookup k n ok f miss (widen k n ok i) ≡ f i
+    lookup-wide zero n ok f miss i = absurd i
+    lookup-wide (suc k) zero ok f miss i = absurd (not-suc-le-zero ok)
+    lookup-wide (suc k) (suc n) ok f miss (inl x) = refl
+    lookup-wide (suc k) (suc n) ok f miss (inr i) =
+        lookup-wide k n (le_of_suc-le-suc ok) (λ j. f (inr j)) miss i
+
+mod _ {W : Type 0} (k : ℕ) (m : Mealy (Slots k) W) (w : ℕ) (fits : k ≤ capacity w) where
+    abbrev pub encode : Slots k → Tape Bool w
+    encode i = bits w (widen k (capacity w) fits i)
+    abbrev pub decode : Tape Bool w → Slots k
+    decode q = lookup k (capacity w) fits (λ i. i) m.initial (number w q)
+
+    pub roundtrip : (i : Slots k) → decode (encode i) ≡ i
+    roundtrip i = ap (lookup k (capacity w) fits (λ j. j) m.initial)
+        (number-bits w (widen k (capacity w) fits i))
+        ∙ lookup-wide k (capacity w) fits (λ j. j) m.initial i
+
+    -- Assign a total meaning even to the bit strings not in the image.
+    abbrev pub packed : Mealy (Tape Bool w) W
+    packed = record {
+        initial = encode m.initial;
+        output = λ q x. m.output (decode q) x;
+        update = λ q x. encode (m.update (decode q) x)
+    }
+
+    pub packed-memory : (xs : List W) → decode (memory packed xs) ≡ memory m xs
+    packed-memory [] = roundtrip m.initial
+    packed-memory (x ∷ xs) =
+        roundtrip (m.update (decode (memory packed xs)) x) ∙ ap (λ q. m.update q x) (packed-memory xs)
+
+    pub packed-exact : (h : ℕ) (f : Tape W h → W → Bool) (z : W) (fill : ℕ) →
+        Exact h f z m fill → Exact h f z packed fill
+    packed-exact h f z fill right xs ready x =
+        ap (λ q. m.output q x) (packed-memory xs) ∙ right xs ready x
+
+-- A machine with k named states can be recoded into any sufficiently
+-- wide binary register. The converse quantifies over *every* alternate
+-- next-state and output function, even if the alternate codes have no
+-- decoding back to the submitted machine.
+mod _ {W : Type 0} (h : ℕ) (f : Tape W h → W → Bool) (z : W) (fill : ℕ)
+      (bound : h ≤ fill) (k : ℕ) (m : Mealy (Slots k) W)
+      (code : Tape W h → Slots k) (ok : Checked h f z m code)
+      (rep : Slots k → Tape W h) (hit : (i : Slots k) → code (rep i) ≡ i)
+      (tree : Tree (Slots k) (Test W h))
+      (classifies : (i : Slots k) → classify tree (test m h i) ≡ i) where
+    pub states : (j : ℕ) (n : Mealy (Slots j) W) → Exact h f z n fill → k ≤ j
+    states j n right = count k j (λ i. memory n (access h fill z (rep i)))
+        (lower h f z m code ok (λ i. i) rep hit tree classifies fill bound n right)
+
+    pub bits-needed : (w : ℕ) (n : Mealy (Tape Bool w) W) → Exact h f z n fill → k ≤ capacity w
+    bits-needed w n right =
+        let state-of = λ (i : Slots k). memory n (access h fill z (rep i)) in
+        let inj = lower h f z m code ok (λ i. i) rep hit tree classifies fill bound n right in
+        count k (capacity w) (λ i. number w (state-of i)) (λ i j e. inj i j
+            (sym (bits-number w (state-of i)) ∙ ap (bits w) e ∙ bits-number w (state-of j)))
+
+    pub width-iff : (w : ℕ) →
+        ((n : Mealy (Tape Bool w) W) × Exact h f z n fill) ↔ (k ≤ capacity w)
+    width-iff w =
+        (λ x. bits-needed w x.0 x.1, λ fits. (packed k m w fits,
+            packed-exact k m w fits h f z fill (checked h f z m code ok fill)))
+
+pub power : (w : ℕ) → capacity w ≡ two ^ w
+power zero = refl
+power (suc w) = (λ i. power w i + power w i) ∙ sym (two-pow-succ w)
+
+-- A four-sample qualifier. The reference stores three input bits.
+-- A saturated counter has four different residuals at every age ≥ 3.
+abbrev pub three : ℕ
+three = suc two
+abbrev pub four : ℕ
+four = suc three
+
+abbrev pub c0 : Slots four
+c0 = inl tt
+abbrev pub c1 : Slots four
+c1 = inr (inl tt)
+abbrev pub c2 : Slots four
+c2 = inr (inr (inl tt))
+abbrev pub c3 : Slots four
+c3 = inr (inr (inr (inl tt)))
+
+abbrev pub qualify : Tape Bool three → Bool → Bool
+qualify u x = x && (u.0 && (u.1.0 && u.1.1.0))
+
+abbrev pub streak : Tape Bool three → Slots four
+streak (false, a) = c0
+streak (true, (false, a)) = c1
+streak (true, (true, (false, t))) = c2
+streak (true, (true, (true, t))) = c3
+
+abbrev pub representative : Slots four → Tape Bool three
+representative (inl p) = (false, (false, (false, tt)))
+representative (inr (inl p)) = (true, (false, (false, tt)))
+representative (inr (inr (inl p))) = (true, (true, (false, tt)))
+representative (inr (inr (inr (inl p)))) = (true, (true, (true, tt)))
+representative (inr (inr (inr (inr p)))) = absurd p
+
+pub four-reached : (c : Slots four) → streak (representative c) ≡ c
+four-reached (inl p) = refl
+four-reached (inr (inl p)) = refl
+four-reached (inr (inr (inl p))) = refl
+four-reached (inr (inr (inr (inl p)))) = refl
+four-reached (inr (inr (inr (inr p)))) = absurd p
+
+abbrev high : Slots four → Bool → Bool
+high s false = false
+high (inl p) true = false
+high (inr (inl p)) true = false
+high (inr (inr (inl p))) true = false
+high (inr (inr (inr p))) true = true
+
+abbrev advance : Slots four → Bool → Slots four
+advance s false = c0
+advance (inl p) true = c1
+advance (inr (inl p)) true = c2
+advance (inr (inr p)) true = c3
+
+abbrev pub counter : Mealy (Slots four) Bool
+counter = record { initial = c0; output = high; update = advance }
+
+pub four-checked : Checked three qualify false counter streak
+four-checked = (refl, step)
+  where
+    step : (u : Tape Bool three) (x : Bool) →
+        (high (streak u) x ≡ qualify u x) ×
+        (advance (streak u) x ≡ streak (push three u x))
+    step u false = (refl, refl)
+    step (false, rest) true = (refl, refl)
+    step (true, (false, rest)) true = (refl, refl)
+    step (true, (true, (false, end))) true = (refl, refl)
+    step (true, (true, (true, end))) true = (refl, refl)
+
+abbrev pub split-four : Tree (Slots four) (Test Bool three)
+split-four = ask ([ true ], suc-le-suc (suc-le-suc zero-le), true)
+        (ask ([ true, true ], le_refl three, true) (leaf c0) (leaf c1))
+        (ask ([], suc-le-suc zero-le, true) (leaf c2) (leaf c3))
+
+pub four-tested : (i : Slots four) → classify split-four (test counter three i) ≡ i
+four-tested (inl p) = refl
+four-tested (inr (inl p)) = refl
+four-tested (inr (inr (inl p))) = refl
+four-tested (inr (inr (inr (inl p)))) = refl
+four-tested (inr (inr (inr (inr p)))) = absurd p
+
+pub qualify-width : (fill : ℕ) → three ≤ fill → (w : ℕ) →
+    ((n : Mealy (Tape Bool w) Bool) × Exact three qualify false n fill) ↔ (four ≤ capacity w)
+qualify-width fill bound = width-iff three qualify false fill bound four counter streak
+    four-checked representative four-reached split-four four-tested
+
+pub qualify-two : (fill : ℕ) → three ≤ fill →
+    ((n : Mealy (Tape Bool two) Bool) × Exact three qualify false n fill) ×
+    (((n : Mealy (Tape Bool one) Bool) × Exact three qualify false n fill) → ⊥)
+qualify-two fill bound =
+    ((qualify-width fill bound two).1 (le_refl four),
+     λ x. not-suc-le-zero (le_of_suc-le-suc (le_of_suc-le-suc ((qualify-width fill bound one).0 x))))
+
+-- A zero-depth observer has no experiments and needs no data registers.
+pub instant : {W : Type 0} (f : Tape W zero → W → Bool) (z : W) (fill : ℕ) →
+    (m : Mealy (Tape Bool zero) W) × Exact zero f z m fill
+instant f z fill =
+    (record { initial = tt; output = λ q x. f tt x; update = λ q x. tt },
+     λ xs ready x. refl)
+
+-- A total binary decoder that reports one input exactly h clocks later
+-- cannot reuse any history code. This tests the tight, no-saving case.
+abbrev pub lag : (h : ℕ) → Tape Bool h → Bool → Bool
+lag zero u x = x
+lag (suc h) u x = lag h u.1 u.0
+
+rebuild : (h : ℕ) (u v : Tape Bool (suc h)) → crop h u ≡ crop h v →
+    (x y : Bool) → lag (suc h) u x ≡ lag (suc h) v y → u ≡ v
+rebuild zero u v prefix x y end = λ i. (end i, tt)
+rebuild (suc h) u v prefix x y end =
+    let tail = rebuild h u.1 v.1 (λ i. (prefix i).1) u.0 v.0 end in
+    λ i. ((prefix i).0, tail i)
+
+pub lag-unique : (h : ℕ) → Injective (signature h (lag h))
+lag-unique zero u v same = refl
+lag-unique (suc h) u v same =
+    let all = all-times (suc h) (lag (suc h)) u v same in
+    let cut = (same-iff h (lag h) (crop h u) (crop h v)).1
+        (λ xs x. ap (λ q. lag h q x) (sym (crop-roll h u xs))
+            ∙ all (x ∷ xs) false ∙ ap (λ q. lag h q x) (crop-roll h v xs)) in
+    rebuild h u v (lag-unique h (crop h u) (crop h v) cut) false false (all [] false)
+
+undouble : (a b : ℕ) → a + a ≤ b + b → a ≤ b
+undouble a b le = elim (dec_le a b)
+    [ yes ok ↦ ok
+    | no larger ↦ absurd (not-le_of_lt
+        (add-lt-add_of_lt_of_le (lt_of_not-le larger) (le_of_lt (lt_of_not-le larger))) le) ]
+
+pub bit-injection : (h w : ℕ) (f : Tape Bool h → Tape Bool w) → Injective f → h ≤ w
+bit-injection h w f inj =
+    let coded = λ (i : Slots (capacity h)). number w (f (bits h i)) in
+    reflect h w (count (capacity h) (capacity w) coded
+        (λ i j e. sym (number-bits h i) ∙ ap (number h)
+            (inj (bits h i) (bits h j) (sym (bits-number w (f (bits h i)))
+                ∙ ap (bits w) e ∙ bits-number w (f (bits h j)))) ∙ number-bits h j))
+  where
+    positive : (n : ℕ) → one ≤ capacity n
+    positive zero = le_refl one
+    positive (suc n) = le_trans (positive n) (le-add_left (capacity n) (capacity n))
+
+    reflect : (n m : ℕ) → capacity n ≤ capacity m → n ≤ m
+    reflect zero m le = zero-le
+    reflect (suc n) zero le = absurd (not-suc-le-zero (le_of_suc-le-suc
+        (le_trans (add-le-add (positive n) (positive n)) le)))
+    reflect (suc n) (suc m) le = suc-le-suc (reflect n m (undouble (capacity n) (capacity m) le))
+
+pub lag-lower : (h fill : ℕ) → h ≤ fill → (w : ℕ) (m : Mealy (Tape Bool w) Bool) →
+    Exact h (lag h) false m fill → h ≤ w
+lag-lower h fill bound w m right = bit-injection h w (λ u. memory m (access h fill false u))
+    (λ u v e. lag-unique h u v (refines h (lag h) false fill m right bound u v e))
+
+pub tape-upper : {W : Type 0} (h : ℕ) (f : Tape W h → W → Bool) (z : W) (fill : ℕ) →
+    (m : Mealy (Tape W h) W) × Exact h f z m fill
+tape-upper {W} h f z fill =
+    let m : Mealy (Tape W h) W =
+        record { initial = pad h z; output = f; update = push h } in
+    (m, checked h f z m (λ u. u) (refl, λ u x. (refl, refl)) fill)
+
+pub lag-optimum : (h fill : ℕ) → h ≤ fill →
+    ((m : Mealy (Tape Bool h) Bool) × Exact h (lag h) false m fill) ×
+    ((w : ℕ) (m : Mealy (Tape Bool w) Bool) → Exact h (lag h) false m fill → h ≤ w)
+lag-optimum h fill bound = (tape-upper h (lag h) false fill, lag-lower h fill bound)

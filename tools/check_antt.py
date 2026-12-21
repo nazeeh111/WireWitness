@@ -44,6 +44,65 @@ JOBS = [
         ),
     ),
     (
+        "residual",
+        "theory/residual/Lib.antt",
+        (),
+        (
+            "forget",
+            "write",
+            "roll-append",
+            "aligned",
+            "all-times",
+            "same-iff",
+            "same-output",
+            "successor",
+            "related",
+            "simulation",
+            "check-simulates",
+            "checked",
+            "reached",
+            "extend-correct",
+            "canonical-check",
+            "table-check",
+            "resume",
+            "responses",
+            "access-signature",
+            "refines",
+            "tree-count",
+            "identified",
+            "distinct",
+            "snapshot",
+            "embeds",
+            "train",
+            "exact-code",
+            "minimal-codes",
+            "reach-code",
+            "lower",
+            "restart",
+            "every-clock",
+            "bits-number",
+            "number-bits",
+            "roundtrip",
+            "packed-memory",
+            "packed-exact",
+            "states",
+            "bits-needed",
+            "width-iff",
+            "power",
+            "four-reached",
+            "four-checked",
+            "four-tested",
+            "qualify-width",
+            "qualify-two",
+            "instant",
+            "lag-unique",
+            "bit-injection",
+            "lag-lower",
+            "tape-upper",
+            "lag-optimum",
+        ),
+    ),
+    (
         "ww",
         "kernel/specs/Lib.antt",
         ("nat",),
@@ -620,7 +679,9 @@ def check(args, folder):
         bindings = {"Lib.antt": source}
         if name in ("phase", "pulse", "transfer"):
             bindings["Nand.antt"] = "kernel/specs/Lib.antt"
-        if name in ("phase", "pulse"):
+        if name == "residual":
+            bindings["Counts.antt"] = "theory/channel/Lib.antt"
+        if name in ("phase", "pulse", "residual"):
             bindings["Observer.antt"] = "theory/src/Lib.antt"
         if name == "horizon":
             bindings["History.antt"] = "theory/hindsight/Lib.antt"
