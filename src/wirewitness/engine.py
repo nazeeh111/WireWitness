@@ -334,13 +334,19 @@ def verify_artifacts(result, data, timeout, *, measurements=False, viewer=False)
         # The producer version is historical metadata. Keep the recorded
         # tag only for a known compatible report format. Never change the
         # import, binding, checked questions or regenerated files for it.
-        if "version" in regenerated and saved.get("version") in ("0.1.0", "0.1.1"):
+        if "version" in regenerated and saved.get("version") in ("0.1.0", "0.1.1", "0.2.0"):
             regenerated["version"] = saved["version"]
         expected["report.json"] = canonical(
             {**regenerated, "eda": saved.get("eda"), "mapping": saved.get("mapping")}
         )
     if viewer and "report.html" in data:
-        expected["report.html"] = result.render(expected)
+        page = result.render(expected)
+        if "horizon.json" in expected and page != data["report.html"]:
+            from .horizon_viewer import earlier_view
+
+            if earlier_view(data["report.html"], page):
+                page = data["report.html"]
+        expected["report.html"] = page
     require(set(data) == set(expected), "Missing or unexpected files in bundle")
     for name, content in expected.items():
         require(data[name] == content, f"Regenerated {name} does not match the bundle")

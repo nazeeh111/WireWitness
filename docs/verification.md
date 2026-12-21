@@ -69,6 +69,8 @@ python3 tests/frames/vectors.py build/wirewitness-kernel --corpus . --out build/
 python3 tests/frames/mutations.py --out build/reader-mutations.json
 ```
 
+The fourteen archived example bundles in `docs/evidence` retain their [0.2.0 producer identity](evidence/rattle-0.2.0.json). [The evidence audit](../tools/check_evidence.py) checks that identity against the archived build, then uses the new reader record to check each input hash, exit status and the expected output reconstructed from all of the saved trees. The [mailbox and packed FIFO](https://github.com/nazeeh111/WireWitness/actions/runs/50703228354) and [adaptive policy](https://github.com/nazeeh111/WireWitness/actions/runs/50703511481) quotations use the current specification. Their statement digests are unchanged.
+
 ### Boolean claims
 
 The checker numbers primary inputs first and appends the output of each NAND gate. Each input has two rails, meaning that 0 or 1 is possible. A definite false input admits only 0, a definite true input only 1, and a free input both. For NAND, 0 is possible if both arguments can be 1. A 1 is possible if either can be 0. Lost correlations may keep an impossible 1 alive. The abstract evaluation may then need a split.
@@ -274,6 +276,6 @@ The host regenerates the HDL and test files before comparing their bytes. Where 
 
 ## Validation environment
 
-The recorded development run used an Apple Silicon host with an x86-64 Linux compatibility layer. The Rattle compiler, AnTT tools, upstream revision and dependency provenance matter. [The direct build record](evidence/rattle.json) includes the source digests and the theorem and verdict outputs. [The direct build driver](../tools/build_kernel.py) uses the pinned community kit for its theorem and verdict steps. Rattle reported that the guest address space could not fit the O3 library tables, so it used an unoptimized library. Other hosts can legitimately produce different binaries.
+The [recorded build](evidence/rattle.json) ran on an [Ubuntu 24.04 x86-64 runner](https://github.com/nazeeh111/WireWitness/actions/runs/50697790153) using the pinned community kit, two threads and `ulimit -v 8388608`. The [build driver](../tools/build_kernel.py) records the compiler, upstream revision, source digests and separate theorem and verdict outputs. Rattle may choose a different library implementation when given more virtual memory. Compare the actual executable digest as well as the source and theorem records. Earlier receipts include runs under an x86-64 Linux compatibility layer on Apple Silicon.
 
 The build used cached upstream logic and standard-library theorems. Content checks on inputs and matching file digests establish identity for the files compared. They cannot replace the independent derivation of those upstream theorems. Full compiler bootstrap and independent backend rechecking remain outside the recorded result.

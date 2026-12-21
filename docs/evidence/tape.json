@@ -6,7 +6,7 @@
     "lines": 430,
     "sha256": "50902fee63cc40ac20de1f11525ed95048f25d5caf1322492731877b20d4e35c"
   },
-  "declarations": 287,
+  "declarations": 333,
   "extensions": [
     "nat"
   ],
@@ -19,7 +19,7 @@
   ],
   "leaves": 152,
   "root": 388,
-  "source": "1b2d6be418580f89a4bc852b8adf7e8112723a2e986105a18e559630a4a47dff",
+  "source": "03d1332cf48b46059d7682556b228c8eb7e8b79ca195aec86ea5dacc04be74e3",
   "statements": {
     "checked-join": "0e85ba5c5735439d8b6f27fd6b753c7e071839351b8a4c8ae45eb0285487e261",
     "checked-replay": "d9424fad3517148a0c502618384799fe870153b61b53f40bd035d7b73015f5f8",

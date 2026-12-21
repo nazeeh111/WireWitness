@@ -9,6 +9,27 @@ from .viewer import STATIC, archive, document, encoded
 MAX_ARCHIVE = 4 * 1024 * 1024
 
 
+# Hash the HTML, styles, script and policy with only the canonical payload removed.
+# Both historical shells were shipped on main before 0.3.0.
+EARLIER_SHELLS = {
+    "44040df29838800b350cd992f895c07d93a7ac43ee0b9b9b2045d3c375c0bf8d",  # 555b7e2
+    "bdb28c3d7e41c072d1b25ca75fc46f8b9b271db47ef956e922963708bdc1973a",  # e57e519
+}
+
+
+def earlier_view(saved, rebuilt):
+    """Allow only a known viewer with exactly the regenerated payload."""
+
+    def split(page):
+        before, marker, body = page.partition(b'id="experiment">')
+        payload, close, after = body.partition(b"</script>")
+        require(marker and close, "Invalid horizon viewer")
+        return payload, digest(before + marker + close + after)
+
+    payload, identity = split(saved)
+    return identity in EARLIER_SHELLS and payload == split(rebuilt)[0]
+
+
 def case(files, label=None, *, sources=None):
     r = parse_json(files["report.json"].decode())
     model = parse_json(files["horizon.json"].decode())

@@ -64,6 +64,16 @@ class IssuanceTests(unittest.TestCase):
             ):
                 proof.check([self.p])
 
+    def test_mutated_checked_list_cannot_issue_an_unreplayable_receipt(self):
+        self.p.advice = SPLIT
+        for replacement in ([], [SPLIT, [0]], [None], [SPLIT[:-1]], [[0]]):
+            with self.subTest(replacement=replacement):
+                with patch.object(proof, "execute", return_value=ACCEPT):
+                    checked = proof.check([self.p], [SPLIT])
+                checked[:] = replacement
+                with self.assertRaises(Error):
+                    proof.artifacts([self.p], checked)
+
     def test_changed_kernel_during_publication(self):
         with tempfile.TemporaryDirectory() as td:
             path = Path(td) / "comparison"

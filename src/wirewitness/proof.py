@@ -60,6 +60,7 @@ def words(problem, tree=None, limit=100000):
 
 
 def frame(problems, trees=None, limit=100000):
+    require(trees is None or len(trees) == len(problems), "Wrong number of proofs")
     lines = [f"771 {len(problems)}"]
     for i, p in enumerate(problems):
         values = words(p, trees[i] if trees is not None else None, limit)
@@ -84,6 +85,15 @@ def shape(tokens, num_seeds):
             out.append(i)
             stack.extend((depth + 1, depth + 1))
     return out
+
+
+def valid_tree(problem, tree):
+    if not isinstance(tree, list) or len(tree) > 600000:
+        return False
+    try:
+        return shape(iter(tree), inputs(problem)) == tree
+    except StopIteration:
+        return False
 
 
 class Checked(list):
@@ -112,10 +122,7 @@ def check(problems, trees=None, timeout=90, limit=100000, *, prefix=None):
             require(isinstance(trees, list) and len(trees) == len(problems), "Wrong number of proofs")
         supplied = prefix if prefix is not None else trees
         for p, t in zip(problems, supplied or []):
-            require(
-                isinstance(t, list) and len(t) <= 600000 and shape(iter(t), inputs(p)) == t,
-                "Malformed proof tree",
-            )
+            require(valid_tree(p, t), "Malformed proof tree")
         submitted = trees
         if prefix is not None:
             submitted = [*prefix, *([None] * (len(problems) - len(prefix)))]
@@ -174,7 +181,10 @@ def check(problems, trees=None, timeout=90, limit=100000, *, prefix=None):
 
 def receipt(problems, trees):
     require(
-        isinstance(trees, Checked) and trees.transcript_hash == digest(frame(problems, trees)),
+        isinstance(trees, Checked)
+        and len(trees) == len(problems)
+        and all(valid_tree(p, t) for p, t in zip(problems, trees, strict=True))
+        and trees.transcript_hash == digest(frame(problems, trees)),
         "Question or proof changed since native checking",
     )
     return {

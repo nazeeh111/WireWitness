@@ -43,6 +43,42 @@ def hash_bytes(data):
     return hashlib.sha256(data).hexdigest()
 
 
+def archived_examples(current):
+    """Retain the original producer and check the new replay independently."""
+    source = EVIDENCE / "rattle-0.2.0.json"
+    ensure(
+        sha(source) == "f4cfa6dc4e5de526669621a373af167d19be6226ba51b6a6ce521023589cf7a0",
+        "Changed build receipt from v0.2.0",
+    )
+    producer = read(source)["steps"][-1]["sha256"]
+    fresh = read(EVIDENCE / "reader.json")
+    ensure(fresh["kernel"] == current and fresh["runner"] is False, "Wrong replay checker")
+    answers = {c["name"]: c for c in fresh["tests"]}
+    ensure(len(answers) == len(fresh["tests"]), "Duplicated native transcript")
+    outputs = {}
+    for path in EVIDENCE.rglob("proof.json"):
+        receipt = read(path)
+        relative = path.with_name("closed.ww").relative_to(ROOT).as_posix()
+        actual = answers[relative]
+        expected = []
+        for tree in receipt["trees"]:
+            tokens = iter(tree)
+            for tag in tokens:
+                ensure(type(tag) is int and tag in (0, 1), "Wrong replay tag")
+                expected.append(f"1 {next(tokens)}\n" if tag else "0\n")
+        expected.append("CLOSED\n")
+        ensure(
+            receipt["kernel_sha256"] == producer
+            and receipt["transcript_sha256"] == actual["input"] == sha(path.with_name("closed.ww"))
+            and actual["exit"] == 0
+            and len(receipt["questions"]) == len(receipt["trees"])
+            and hash_bytes("".join(expected).encode()) == actual["stdout"],
+            f"Mismatch between saved trees, producer and new replay for {relative}",
+        )
+        outputs[path.parent] = receipt
+    return outputs
+
+
 def check(compared=None):
     recorded = read(EVIDENCE / "rattle.json")
     tree = {
@@ -79,14 +115,10 @@ def check(compared=None):
                 and claim["content"]["lines"] > 0,
                 f"Missing two-kernel check for {name}.{key}",
             )
+    samples = archived_examples(recorded["steps"][-1]["sha256"])
     for name in ("phase", "mailbox", "router/bundle", "stream_fifo/bundle", "pipeline/bundle"):
         folder = EVIDENCE / name
-        proof = read(folder / "proof.json")
-        ensure(
-            proof["transcript_sha256"] == sha(folder / "closed.ww")
-            and proof["kernel_sha256"] == recorded["steps"][-1]["sha256"],
-            f"Stale native receipt for {name}",
-        )
+        ensure(folder in samples, f"Missing native receipt for {name}")
         binding = read(folder / "report.json")["binding"]
         inputs = ROOT / (
             "integration/stream_fifo" if name == "stream_fifo/bundle" else "src/wirewitness/examples"
@@ -157,7 +189,7 @@ def check(compared=None):
         "Stale arithmetic implementation or conflicting table proof",
     )
     receipts["fifo-arithmetic"] = hw
-    proof = read(ranked / "proof.json")
+    proof = samples[ranked]
     packed = read(EVIDENCE / "tape.json")
     text, names, meta = packed_source((ranked / "closed.ww").read_bytes(), 75)
     result = read(ROOT / "integration/recurrence/results.json")["cases"]["fifo8"]
@@ -215,7 +247,6 @@ def check(compared=None):
         channel = EVIDENCE / "channel" / case
         folder = channel / "bundle"
         receipt = read(channel / "antt.json")
-        proof = read(folder / "proof.json")
         report = read(folder / "report.json")
         table = folder / "channel.json"
         term, claims = channel_source(table.read_bytes())
@@ -224,8 +255,7 @@ def check(compared=None):
             and receipt["source"] == hash_bytes(term.encode())
             and set(receipt["statements"]) == set(claims)
             and receipt["extensions"] == []
-            and proof["transcript_sha256"] == sha(folder / "closed.ww")
-            and proof["kernel_sha256"] == recorded["steps"][-1]["sha256"],
+            and folder in samples,
             f"Outdated channel proof for {case}",
         )
         if case == "hidden":
@@ -286,12 +316,7 @@ def check(compared=None):
     )
     for case in SCAN_CASES:
         folder = EVIDENCE / "axis_scan" / case
-        proof = read(folder / "proof.json")
-        ensure(
-            proof["transcript_sha256"] == sha(folder / "closed.ww")
-            and proof["kernel_sha256"] == recorded["steps"][-1]["sha256"],
-            f"Stale AXI scan transcript for {case}",
-        )
+        ensure(folder in samples, f"Missing AXI scan transcript for {case}")
     receipts["axis-scan"] = scan
     exported = read(EVIDENCE / "axis_scan/export.json")
     text, heads, subjects = bundled_scan_source(EVIDENCE / "axis_scan/refill")

@@ -6,6 +6,7 @@ import gzip
 import json
 import os
 import subprocess
+import sys
 import tarfile
 import tempfile
 import zlib
@@ -107,6 +108,40 @@ def smoke(root, work):
     result = json.loads(run("verify", "project/project.json", "result", "--json", "--timeout", "300"))
     if result["cost"] != 2 or result["proof"] != "rattle" or not result["eda"]["monitor_replay"]:
         raise SystemExit("Unexpected installed smoke test result")
+
+    run("init", "timing", "--example", "alignment")
+    args = ["horizon", "timing/project.json", "--json", "--timeout", "300"]
+    plan = json.loads(
+        run(*args, "--lookback", "finite", "--implement", "1", "--synth", "-o", "window")
+    )
+    proof("window")
+    checked = json.loads(run(*args, "--replay", "window"))
+    mapped = plan.pop("mapping")
+    if (
+        checked.pop("mapping") is not None
+        or plan != checked
+        or not mapped["lut4"]
+        or plan["proof"] != "rattle"
+        or [(b["start"], b["cost"], b["minimum_history"]) for b in plan["bands"]]
+        != [(0, None, None), (1, 0, 1)]
+        or plan["monitor"]["history_bits"] != 2
+        or not plan["eda"]["monitor_replay"]
+        or not (work / "window/report.html").is_file()
+    ):
+        raise SystemExit("Unexpected history or delay in the pipeline example")
+    print(f"horizon replayed {plan['questions']} native obligations", flush=True)
+
+    subprocess.run(
+        [sys.executable, root / "integration/dispatch/check.py", "--out", work / "bus"],
+        env=env,
+        cwd=work,
+        check=True,
+        stdout=subprocess.PIPE,
+        timeout=900,
+    )
+    for key in ("monitor", "dut.ww_taps", "ascending", "shifted", "obscured"):
+        proof("bus/" + key)
+    print("Packed bus captured, decoded and replayed", flush=True)
 
     pipe, mapping = compile_and_replay("track", "pipeline")
     if (
@@ -235,7 +270,7 @@ def smoke(root, work):
     if (work / "tour.html").read_bytes() != (root / "docs/demo.html").read_bytes():
         raise SystemExit("The packaged demo differs from its sources")
     print(
-        "Verified archive members, checker, mailbox, tracking, channel, capture, policy, scan and studio"
+        "Verified archive, checker, mailbox, delay, bus, tracking, channel, capture, policy, scan and studio"
     )
 
 

@@ -35,6 +35,24 @@ def eval_fixed(problem):
     return slots[problem.root]
 
 
+class EarlierViewer(unittest.TestCase):
+    def test_only_exact_payload_and_known_code(self):
+        from wirewitness import horizon_viewer as viewer
+        from wirewitness.common import digest
+
+        head = b'<script id="experiment">'
+        tail = b"</script><script>trusted()</script>"
+        page = head + b'{"price":2}' + tail
+        rebuilt = page.replace(b"trusted()", b"updated()")
+        self.assertFalse(viewer.earlier_view(page, rebuilt))
+        with patch.object(viewer, "EARLIER_SHELLS", {digest(head + tail)}):
+            self.assertTrue(viewer.earlier_view(page, rebuilt))
+            self.assertFalse(viewer.earlier_view(page.replace(b"2", b"1"), rebuilt))
+            self.assertFalse(viewer.earlier_view(page + b"<script>extra()</script>", rebuilt))
+            with self.assertRaises(Error):
+                viewer.earlier_view(b"truncated", rebuilt)
+
+
 @unittest.skipUnless(shutil.which("yosys") and shutil.which("z3"), "needs Yosys and Z3")
 class HorizonTests(unittest.TestCase):
     @classmethod
