@@ -12,6 +12,10 @@ Each RTL observation result has a specified sampling window and entry condition.
 
 [Compare every fixed reporting delay](horizon/README.md) on eleven profiles. The experiment independently enumerates all 50 priced menus, then compiles default and compact observers at the feasible price changes. It includes cases where a smaller price costs more logic and cases where no later sample can help.
 
+[How much earlier history do I need?](horizon/windows.md) compares fixed and arbitrary lookback, reports where enumeration wins, and measures two implementations of the paired-state search on eight RTL profiles. It includes a [concrete proof](../docs/verification.md#an-implemented-opentitan-window-from-reset-to-sticky) of both OpenTitan window monitors.
+
+[Keep the data bus](../integration/axil_write/payload.md) compares three ways to analyze a real AXI-Lite write interface. Only two finish within the test budget. The wide run also checks five captured timelines, including a missing control reading.
+
 ## How long can the trace be?
 
 [The FIFO capture study](scan/README.md) follows a missing write decision through 200,015 samples, checks a separate arithmetic model, and measures how changing the observation mask affects proof size. [The AXI experiment](../integration/axis_scan/README.md) compares 74 shorter traces with every eight-edge binary input sequence. They are separate experiments from the original twelve-suite inventory below.

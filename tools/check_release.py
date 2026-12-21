@@ -143,6 +143,42 @@ def smoke(root, work):
         proof("bus/" + key)
     print("Packed bus captured, decoded and replayed", flush=True)
 
+    wide = root / "integration/axil_write"
+    args = ["horizon", wide / "payload.json", "--json", "--timeout", "600"]
+    model = json.loads(run(*args, "--lookback", "finite", "--implement", "1", "-o", "wide"))
+    proof("wide")
+    if (
+        model != json.loads(run(*args, "--replay", "wide"))
+        or len(model["control"]["independent_inputs"]) != 71
+        or model["control"]["concrete_moves"] != str(208 << 71)
+        or [(b["start"], b["cost"]) for b in model["bands"]] != [(0, 5), (1, 2)]
+        or model["eda"]["dut_preservation"]["dut_output_bits"] != 74
+    ):
+        raise SystemExit("Unexpected projected AXI-Lite horizon")
+    subprocess.run(
+        [
+            sys.executable,
+            wide / "check_wide_axi.py",
+            work / "wide",
+            "--out",
+            work / "writes",
+            "--native",
+        ],
+        env=env,
+        cwd=work,
+        check=True,
+        stdout=subprocess.PIPE,
+        timeout=1800,
+    )
+    for name in ("complete", "complete-controls", "masked", "masked-controls", "masked-partial"):
+        proof("writes/" + name)
+    observation = work / "writes"
+    observed = json.loads((observation / "results.json").read_bytes())
+    expected = json.loads((wide / "payload-results.json").read_bytes())["capture"]
+    if observed != expected:
+        raise SystemExit("Different witnesses, transfer checks or simulation in the wide capture")
+    print("Five projected captures and six physical histories replayed", flush=True)
+
     pipe, mapping = compile_and_replay("track", "pipeline")
     if (
         pipe["cost"] != 0

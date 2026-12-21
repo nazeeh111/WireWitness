@@ -10,12 +10,13 @@ from unittest.mock import patch
 
 from wirewitness import proof, scan_viewer
 from wirewitness.capture import options
-from wirewitness.common import Error
+from wirewitness.common import Error, Limit
 from wirewitness.engine import Project
 from wirewitness.hindsight import Sweep
 from wirewitness.horizon import Horizon
 from wirewitness.scan import Scan, _fills, _project
 from wirewitness.scan_transfer import Transfers
+from wirewitness.tracking import Tracker
 
 
 def recording():
@@ -74,6 +75,14 @@ class IndependentCapture(unittest.TestCase):
             self.assertIsNone(scan.report()["first_conflict"])
             timelines.append(scan.timeline())
         self.assertEqual(timelines[0], timelines[1])
+        # Three independent bits force at least 8 moves. The checked
+        # projection still fits in 4. Track remains explicit.
+        with patch("wirewitness.plant.MAX_MOVES", 4):
+            selected = Horizon(project)
+            self.assertEqual(selected.record, plan.record)
+            self.assertEqual(Scan(project, trace, cfg, anchor="reset", target=1).record, scan.record)
+            with self.assertRaisesRegex(Limit, "at least 8"):
+                Tracker(project)
 
     def test_no_control_pins_and_unique_data_words(self):
         plant = SimpleNamespace(

@@ -143,7 +143,7 @@ class Scan:
             require(isinstance(record.get("plant"), dict), "Missing transition certificate")
             plant = Plant(self.project, record=record["plant"])
         else:
-            plant = Plant(self.project, budget=budget, independent=independent)
+            plant = Plant(self.project, budget=budget, independent=independent, auto_project=True)
         budget.remaining()
         self.plant = plant
         self.signals = [t.label for t in w.all_taps]

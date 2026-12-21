@@ -7,6 +7,8 @@
 
 **Find the least expensive probes that can tell two executions apart.** WireWitness takes your RTL, a Boolean event and a priced menu of signals. It compiles a synthesizable SystemVerilog monitor or shows two legal executions with identical observations and opposite answers. After capture, it can tell you exactly when the waveform settled the question.
 
+The solver proposes a design. A local [Rattle checker](kernel/src/main.rt) replays the evidence. [AnTT theorems](docs/verification.md) explain when those checks establish detection, an impossibility result or a minimum price. Both tools come from [Anthropic’s Rattle project](https://github.com/anthropics/rattle).
+
 [**Explore delay and price**](https://nazeeh111.github.io/WireWitness/horizon.html) · [**Try the waveform**](https://nazeeh111.github.io/WireWitness/scan.html) · [**Get the Linux compiler**](docs/install.md#linux-download-with-native-checker) · [Bring your RTL](docs/projects.md) · [Check the proofs](docs/verification.md) · [Read the measurements](benchmarks/README.md)
 
 [![An AXI stream loses input valid at sample 2. Output valid at 6 reveals that the skid buffer accepted a second beat.](docs/media/scan.svg)](https://nazeeh111.github.io/WireWitness/scan.html)
@@ -31,7 +33,7 @@ Open `studio.html` or [docs/demo.html](docs/demo.html) in a browser. The file co
 
 ## Compile a monitor
 
-For new hardware, use Python 3.10+, Yosys, Z3, Icarus Verilog and the [native Rattle checker](docs/install.md#linux-download-with-native-checker). The host has no third-party Python runtime dependencies. The [Linux download](https://github.com/nazeeh111/WireWitness/releases/tag/v0.2.0) includes the checker and its build receipt. A source build starts with `make source`, `make bootstrap` and `make kernel` on x86-64 Linux. There is also an [explicit community bootstrap option](docs/install.md#community-bootstrap).
+For new hardware, use Python 3.10+, Yosys, Z3, Icarus Verilog and the [native Rattle checker](docs/install.md#linux-download-with-native-checker). The host has no third-party Python runtime dependencies. The [Linux download](https://github.com/nazeeh111/WireWitness/releases/latest) includes the checker and its build receipt. A source build starts with `make source`, `make bootstrap` and `make kernel` on x86-64 Linux. There is also an [explicit community bootstrap option](docs/install.md#community-bootstrap).
 
 ```sh
 ./ww doctor
@@ -68,7 +70,7 @@ Those prices come from the [mailbox project](src/wirewitness/examples/mailbox.js
 
 ## Find the price of every deadline
 
-The commands in this section use the current checkout. The 0.2.0 release supplies a compatible checker and predates the `horizon` command.
+Use WireWitness 0.3.0 or newer for `horizon`.
 
 [Move the deadline](https://nazeeh111.github.io/WireWitness/horizon.html) from zero to four clocks. An offer is rejected in one execution and succeeds in another. The price of observing that event falls from **8 → 5 → 2 → 0**. One pair of histories explains all three positive prices. At four clocks, two consecutive status readings suffice.
 
@@ -82,6 +84,14 @@ The commands in this section use the current checkout. The 0.2.0 release supplie
 [Horizon](docs/horizon.md) prices a continuous monitor from reset, including the first decision and idle edges. It covers every finite delay. A repeatable pair can show why waiting will never help. The [benchmark](benchmarks/horizon/README.md) includes an AXI stream, an OpenTitan filter, a FIFO and a circuit that changes its answer after 276 clocks.
 
 The [history selector](docs/horizon.md#decide-how-much-of-the-past-is-available) compares continuous tracking with a trace that starts late. On the OpenTitan filter, the immediate price is 4 from reset, 6 with a fixed window, and unattainable with only the target. One clock later all three need only the stored bit at cost 2. Use `--lookback finite` for the cheapest bus and the shortest previous history at that price.
+
+In [a proof of the emitted filter hardware](docs/verification.md#an-implemented-opentitan-window-from-reset-to-sticky), both AnTT kernels check the two price optima and the valid, alarm and sticky outputs after sampled resets. The proof also gives a counterexample for a reset pulse between edges.
+
+## Keep the bus, find the missing bit
+
+The [AXI-Lite write example](integration/axil_write/payload.md) logs 71 payload bits. Even with every one of those readings, the recording cannot answer a question about sample 128 when a single write-enable reading goes missing. WireWitness reconstructs both histories, preserves the payload in each, and finds three readings that would settle the event. Run `make wide-axi` to replay the example from RTL.
+
+Only **208 control moves** are needed. [Checked input substitutions](docs/verification.md#independent-payloads) let each move stand for every joint choice of payload. On the measured Linux runner, planning, verification and mapping took 2.37 seconds. Explicit discovery on the same profile exhausted 90 seconds without reaching a verdict.
 
 ## Three events over two wires
 
@@ -140,7 +150,7 @@ A native [Rattle program](kernel/src/main.rt) checks Boolean obligations. After 
 
 For the recovered FIFO counter, [`make tape-proof`](docs/verification.md#check-the-recovered-fifos-actual-proof-tree) checks all 152 leaves of the exported 380-gate comparison in AnTT. It also checks the reindexed observer table and a separate [arithmetic model of the generated SystemVerilog](docs/evidence/fifo-arithmetic.json) on all 256 binary input and register combinations. For the OpenTitan filters, [`make restart-proof`](docs/tracking.md#check-the-exported-monitor-and-later-resets) connects the generated case items to alarm and sticky behavior on legal command streams.
 
-WireWitness uses [Anthropic’s Rattle and AnTT](https://github.com/anthropics/rattle) at a [pinned revision](docs/install.md#build-from-source). The checker, studio and CLI run locally. [How it works](docs/architecture.md) covers the compiler, certificate construction and failure modes. [Related work](docs/research.md) places the design alongside existing SAT techniques and on-chip scopes.
+The checker, studio and CLI run locally. The [installation guide](docs/install.md#build-from-source) pins the upstream revision. [How it works](docs/architecture.md) covers the compiler, certificate construction and failure modes. [Related work](docs/research.md) places the design alongside existing SAT techniques and on-chip scopes.
 
 ## Evidence and limits
 

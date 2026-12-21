@@ -97,7 +97,7 @@ def reuse(project, path, kind):
 class Plant:
     """Build or reconstruct a certified transition table for a trusted circuit."""
 
-    def __init__(self, project, *, budget=None, record=None, independent=False):
+    def __init__(self, project, *, budget=None, record=None, independent=False, auto_project=False):
         w, s = project.window, project.spec
         require(s.start == "reachable", "Tracking requires start=reachable and a declared reset")
         require(
@@ -154,9 +154,23 @@ class Plant:
         if record is not None and "independent" in record:
             integer(record["independent"], "independent input mask", 1, (1 << len(self.ports)) - 1)
             independent = True
-        self.replacements = (
-            independent_inputs(w, self.ports, self.after, self.inputs) if independent else {}
+        # Each reachable state outside the reset image needs a distinct
+        # incoming control move. Any nonempty model needs at least one.
+        # Jointly free pins multiply this lower bound, even for a terminal
+        # design. Discovery can change representation. Replay never does.
+        replacements = (
+            independent_inputs(w, self.ports, self.after, self.inputs)
+            if independent or record is None
+            else {}
         )
+        minimum = max(1, len(self.states) - len(self.initial)) << len(replacements)
+        overflow = record is None and bool(replacements) and minimum > MAX_MOVES
+        if overflow and not (auto_project or independent):
+            raise Limit(
+                f"Every nonempty explicit table needs at least {minimum:,} moves. "
+                "Use horizon or scan with --independent for this bus."
+            )
+        self.replacements = replacements if independent or overflow else {}
         self.independent = sum(1 << tap for tap in self.replacements)
         self.input_mask = sum(1 << drive for drive in self.replacements.values())
         if self.independent:
@@ -196,7 +210,7 @@ class Plant:
             mask |= self.groups[j]
         # The complete pin menu is still used for counterexamples and prices.
         # Detectors and positive proofs need only the retained projection.
-        return mask & ~getattr(self, "independent", 0)
+        return mask & ~self.independent
 
     def enumerate(self, budget):
         g = self.w.graph

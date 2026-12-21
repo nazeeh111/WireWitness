@@ -202,6 +202,7 @@ def synthetic(rows, init, free, groups, costs):
         states=range(1 + max(max(s, t) for s, w, b, t in rows)),
         moves=[(*r, i) for i, r in enumerate(rows)],
         initial=init,
+        independent=0,
         free=free,
         groups=groups,
         costs=costs,

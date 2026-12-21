@@ -15,6 +15,7 @@ def find(rows, initial, free, costs):
     p = SimpleNamespace(
         moves=[(*r, i) for i, r in enumerate(rows)],
         free=free,
+        independent=0,
         costs=costs,
         initial=initial,
         states=range(1 + max(max(src, dst) for src, _, _, dst in rows)),

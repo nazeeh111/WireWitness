@@ -15,14 +15,15 @@ Run `./ww` directly from this checkout. The host uses the Python standard librar
 
 ## Linux download with native checker
 
-The [v0.2.0 release](https://github.com/nazeeh111/WireWitness/releases/tag/v0.2.0) includes a compact source archive with the checked x86-64 Linux program, redistribution notices and build receipt. Use an AVX2-capable Linux host with Python 3.10+ and the EDA tools above. The archive omits the bootstrap kit and proof caches. The separate wheel contains the Python host only. GitHub's automatic source snapshots omit the native executable.
+The [Linux release](https://github.com/nazeeh111/WireWitness/releases/latest) includes a compact source archive with the checked x86-64 Linux program, redistribution notices and build receipt. Use an AVX2-capable Linux host with Python 3.10+ and the EDA tools above. The archive omits the bootstrap kit and proof caches. The separate wheel contains the Python host only. GitHub's automatic source snapshots omit the native executable.
 
 Start in an empty directory. This example verifies the download against the published checksum, selects the included checker explicitly and replays a generated mailbox trigger. It needs `curl`, `sha256sum` and `tar`.
 
 ```sh
 set -eu
-base=https://github.com/nazeeh111/WireWitness/releases/download/v0.2.0
-pkg=wirewitness-0.2.0-linux-x86_64
+version=0.3.0
+base=https://github.com/nazeeh111/WireWitness/releases/download/v$version
+pkg=wirewitness-$version-linux-x86_64
 curl -fLO "$base/$pkg.tar.gz"
 curl -fLO "$base/SHA256SUMS"
 awk -v file="$pkg.tar.gz" '$2 == file' SHA256SUMS | sha256sum --check -
@@ -38,6 +39,8 @@ export WIREWITNESS_KERNEL="$PWD/build/wirewitness-kernel"
 Open `trigger/report.html`. The immediate alarm costs two units. Add `--delay 1` and a fresh output path to the build command, then use the same delay on replay. No paid service or FPGA board is required.
 
 The checksum detects transfer errors. It cannot independently authenticate the release or the community compiler. `RELEASE.json` records the source commit, build inputs and individual file hashes. The [verification guide](verification.md) explains the remaining trust assumptions. To reproduce the native build yourself, follow the [community bootstrap](#community-bootstrap) or [upstream build](#build-from-source) below.
+
+**Upgrading from 0.2.0** · The new [proof reader](verification.md#exact-consumption-of-boolean-proof-words) checks proof-word consumption. Keep the original files and verify them with the new executable. A successful replay certifies the regenerated questions under the current checker. It does not change the original producer’s identity. The [archived test inputs](evidence/reader.json) include earlier transcripts. `horizon` and symbolic input substitution require 0.3.0. A symbolic certificate names version 2 of its format so older readers cannot mistake one representative for an exhaustive input listing.
 
 **Upgrading to 0.2.0** · Replay existing bundles before using them on a new design. This release rejects ambiguous VCD aliases and selected event variables. For measured asynchronous reset it checks the skipped prefix for unclocked assertions before reachable entry. If an old capture fails that check, retain the original capture and restart at a full reset edge. Rebuild earlier HTML reports of counters with ascending or partial packed vectors to obtain corrected state labels. Saved checker and mapping identities describe their own run.
 

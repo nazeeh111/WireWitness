@@ -1,0 +1,675 @@
+{
+  "capture": {
+    "complemented_payload_bits": 71,
+    "coverage": {
+      "address_accepts": 34,
+      "address_only": 10,
+      "alarms": 9,
+      "both": 24,
+      "data_accepts": 34,
+      "data_only": 10,
+      "distinct_payload_words": 52,
+      "events": 9,
+      "payload_bits_varied": 71,
+      "protection_patterns": 8,
+      "samples": 130,
+      "states_seen": 11,
+      "strobe_patterns": 16,
+      "timeouts": 4
+    },
+    "miswired_alarms": 24,
+    "native_scans": true,
+    "reset_images": 4,
+    "rtl": {
+      "attached.sv": "c077db2742ea47ceb7462664064d6107559b33873cde75ce85fcb6c244c573b2",
+      "instrumented.sv": "b6cb287add15cbf2f73097a91b94b5223255f9e7263a79286b2a23ae1c80472c",
+      "monitor.sv": "73ea53b47b98f550ed7a87c4bb4b2fcd22e3e685176b428e861d158342fbded4"
+    },
+    "scans": {
+      "complete": {
+        "focus": {
+          "decided_at": 129,
+          "delay": 1,
+          "nearest": [],
+          "online": "ambiguous",
+          "opposed_through": 128,
+          "sample": 128,
+          "single_reads": 0,
+          "time": 524000,
+          "verdict": "failure"
+        },
+        "known": 9620,
+        "known_payload_bits_replayed": 18318,
+        "local_frames": "7f2cd23eb8c86ace13b43a4df85e10d7cde8c86beb9ce50bcb0cff3c4d6a1aa0",
+        "replayed_steps": 258,
+        "transfers": 71,
+        "unknown": 0
+      },
+      "complete-controls": {
+        "focus": {
+          "decided_at": 129,
+          "delay": 1,
+          "nearest": [],
+          "online": "ambiguous",
+          "opposed_through": 128,
+          "sample": 128,
+          "single_reads": 0,
+          "time": 524000,
+          "verdict": "failure"
+        },
+        "known": 390,
+        "local_frames": "7f2cd23eb8c86ace13b43a4df85e10d7cde8c86beb9ce50bcb0cff3c4d6a1aa0",
+        "transfers": 71,
+        "unknown": 0
+      },
+      "masked": {
+        "focus": {
+          "decided_at": null,
+          "delay": null,
+          "nearest": [
+            {
+              "failure_if": 0,
+              "sample": 128,
+              "signal": "s_axil_bready"
+            },
+            {
+              "failure_if": 0,
+              "sample": 129,
+              "signal": "reg_wr_en"
+            },
+            {
+              "failure_if": 1,
+              "sample": 129,
+              "signal": "s_axil_bvalid"
+            }
+          ],
+          "online": "ambiguous",
+          "opposed_through": 129,
+          "sample": 128,
+          "single_reads": 3,
+          "time": 524000,
+          "verdict": "ambiguous"
+        },
+        "known": 9619,
+        "known_payload_bits_replayed": 18460,
+        "local_frames": "03256c121edcdac8f998d73eb3a4f1e68aa3646b292d0c58925d3a1bed2ec8cf",
+        "replayed_steps": 260,
+        "transfers": 80,
+        "unknown": 1
+      },
+      "masked-controls": {
+        "focus": {
+          "decided_at": null,
+          "delay": null,
+          "nearest": [
+            {
+              "failure_if": 0,
+              "sample": 128,
+              "signal": "s_axil_bready"
+            },
+            {
+              "failure_if": 0,
+              "sample": 129,
+              "signal": "reg_wr_en"
+            },
+            {
+              "failure_if": 1,
+              "sample": 129,
+              "signal": "s_axil_bvalid"
+            }
+          ],
+          "online": "ambiguous",
+          "opposed_through": 129,
+          "sample": 128,
+          "single_reads": 3,
+          "time": 524000,
+          "verdict": "ambiguous"
+        },
+        "known": 389,
+        "local_frames": "03256c121edcdac8f998d73eb3a4f1e68aa3646b292d0c58925d3a1bed2ec8cf",
+        "transfers": 80,
+        "unknown": 1
+      },
+      "masked-partial": {
+        "focus": {
+          "decided_at": null,
+          "delay": null,
+          "nearest": [
+            {
+              "failure_if": 0,
+              "sample": 128,
+              "signal": "s_axil_bready"
+            },
+            {
+              "failure_if": 0,
+              "sample": 129,
+              "signal": "reg_wr_en"
+            },
+            {
+              "failure_if": 1,
+              "sample": 129,
+              "signal": "s_axil_bvalid"
+            }
+          ],
+          "online": "ambiguous",
+          "opposed_through": 129,
+          "sample": 128,
+          "single_reads": 3,
+          "time": 524000,
+          "verdict": "ambiguous"
+        },
+        "known": 9618,
+        "known_payload_bits_replayed": 18458,
+        "local_frames": "03256c121edcdac8f998d73eb3a4f1e68aa3646b292d0c58925d3a1bed2ec8cf",
+        "replayed_steps": 260,
+        "transfers": 80,
+        "unknown": 2
+      }
+    }
+  },
+  "limit": "Limit reached \u2014 Analysis exceeded 90 seconds. No verdict.",
+  "records": {
+    "capture/complete": {
+      "artifacts": {
+        "closed.ww": {
+          "bytes": 693865,
+          "sha256": "6f9d251f9fe993dbc9e40e772b33e3812a1fca2ead13f798dcd1477b9c928e28"
+        },
+        "report.json": {
+          "bytes": 8706,
+          "sha256": "b851befcb8989cdd105fa89c19407e04bf7a8977115a995ad5db99f929c18652"
+        },
+        "scan.json": {
+          "bytes": 24010,
+          "sha256": "e9e5366aeaa2c300d2bd0cfd0782ad65085fc7f599ea11b0ab0b013c53daf195"
+        },
+        "timeline.csv": {
+          "bytes": 10673,
+          "sha256": "58ff6e66e2c04d3123bdc6ee18f596f9a40cabc92918143cece5c059369624ca"
+        }
+      },
+      "binding": {
+        "capture": "ea6495b384c61170c809b757e6225fd29f5fab60ca0da04e68f573364182426b",
+        "netlist": "de6d4ebd0c9439c2f0f317dca18c93c1e80dc075acf67f707157781cf7617360",
+        "project": "b9c4c63cca70e6ff410ed4b1b49ec5c0a012cc35597abac6746f0967b41cd776",
+        "scan": "385bbd47c8601320f5951adf83cdaf3d85d3177b692849f42efdff11ed225bab",
+        "sources": {
+          "axil_reg_if_wr.v": "ec2f3d3d97b694dd4ff046d791fc7a0f95856c41049a107eac1aa3b3daab7412"
+        }
+      },
+      "counts": {
+        "ambiguous": 0,
+        "clear": 121,
+        "failure": 9,
+        "inconsistent": 0
+      },
+      "delayed": 49,
+      "format": "wirewitness.scan/2",
+      "known": 9620,
+      "questions": 403,
+      "transfers": 71,
+      "unknown": 0
+    },
+    "capture/complete-controls": {
+      "artifacts": {
+        "closed.ww": {
+          "bytes": 693865,
+          "sha256": "6f9d251f9fe993dbc9e40e772b33e3812a1fca2ead13f798dcd1477b9c928e28"
+        },
+        "report.json": {
+          "bytes": 8532,
+          "sha256": "007f896f1610c4cc180c581f0fd13aeb2e337042a4a856dc31dcb7d14e9305f7"
+        },
+        "scan.json": {
+          "bytes": 18344,
+          "sha256": "fdf631c985c61fa4ab7a5ed9aa1c69b2ed693bfc2fda926c4be0d867abbdef91"
+        },
+        "timeline.csv": {
+          "bytes": 9178,
+          "sha256": "1e60471333f46cb6df11819e6479647cc7ac1efc4ca1a8cced09018003f97ac1"
+        }
+      },
+      "binding": {
+        "capture": "ea6495b384c61170c809b757e6225fd29f5fab60ca0da04e68f573364182426b",
+        "netlist": "de6d4ebd0c9439c2f0f317dca18c93c1e80dc075acf67f707157781cf7617360",
+        "project": "b9c4c63cca70e6ff410ed4b1b49ec5c0a012cc35597abac6746f0967b41cd776",
+        "scan": "9127fa4ffbe310275df08ebcbc2c0593ee8f15b3d26bcb64a17b42a684629bd3",
+        "sources": {
+          "axil_reg_if_wr.v": "ec2f3d3d97b694dd4ff046d791fc7a0f95856c41049a107eac1aa3b3daab7412"
+        }
+      },
+      "counts": {
+        "ambiguous": 0,
+        "clear": 121,
+        "failure": 9,
+        "inconsistent": 0
+      },
+      "delayed": 49,
+      "format": "wirewitness.scan/2",
+      "known": 390,
+      "questions": 403,
+      "transfers": 71,
+      "unknown": 0
+    },
+    "capture/masked": {
+      "artifacts": {
+        "closed.ww": {
+          "bytes": 770908,
+          "sha256": "3e6b57c153e295d8e886a3d255826ac27c26c3300261a6de9f6d8f2f15e17b46"
+        },
+        "report.json": {
+          "bytes": 8873,
+          "sha256": "f39faafb44718d38b18d01ff9467ceb38781cd591b71cbd7e55284a98d94aa8f"
+        },
+        "scan.json": {
+          "bytes": 24181,
+          "sha256": "6b087171f6cfd01f13f4ebe421ed9df26155f9ea0658327343cfd3778a828d80"
+        },
+        "timeline.csv": {
+          "bytes": 10671,
+          "sha256": "c68704bdbbdbf465bab95c73bdfdd63c80fd116d5830185caffd14754ca019bb"
+        }
+      },
+      "binding": {
+        "capture": "ea6495b384c61170c809b757e6225fd29f5fab60ca0da04e68f573364182426b",
+        "netlist": "de6d4ebd0c9439c2f0f317dca18c93c1e80dc075acf67f707157781cf7617360",
+        "project": "b9c4c63cca70e6ff410ed4b1b49ec5c0a012cc35597abac6746f0967b41cd776",
+        "scan": "89816da11c7f67cd3af08064db173060951a5f045f705ff74e09fbed0f525c1c",
+        "sources": {
+          "axil_reg_if_wr.v": "ec2f3d3d97b694dd4ff046d791fc7a0f95856c41049a107eac1aa3b3daab7412"
+        }
+      },
+      "counts": {
+        "ambiguous": 1,
+        "clear": 121,
+        "failure": 8,
+        "inconsistent": 0
+      },
+      "delayed": 48,
+      "format": "wirewitness.scan/2",
+      "known": 9619,
+      "questions": 412,
+      "transfers": 80,
+      "unknown": 1
+    },
+    "capture/masked-controls": {
+      "artifacts": {
+        "closed.ww": {
+          "bytes": 770908,
+          "sha256": "3e6b57c153e295d8e886a3d255826ac27c26c3300261a6de9f6d8f2f15e17b46"
+        },
+        "report.json": {
+          "bytes": 8699,
+          "sha256": "248bcae195a2b14c70757250a184b4153acc03eceb4d59f52bcb3e499f35a173"
+        },
+        "scan.json": {
+          "bytes": 18472,
+          "sha256": "a957101e3ea0c9b635c82f08b1074642263495caf1ac38b95e57ab594c7e3173"
+        },
+        "timeline.csv": {
+          "bytes": 9176,
+          "sha256": "b161382d66698441ebdbf6cb379ace00f52263ea9b2b23a8f1712cc62e3c45cc"
+        }
+      },
+      "binding": {
+        "capture": "ea6495b384c61170c809b757e6225fd29f5fab60ca0da04e68f573364182426b",
+        "netlist": "de6d4ebd0c9439c2f0f317dca18c93c1e80dc075acf67f707157781cf7617360",
+        "project": "b9c4c63cca70e6ff410ed4b1b49ec5c0a012cc35597abac6746f0967b41cd776",
+        "scan": "9fdc9a8bc55ee82875ded478a88cd0161a1a576fe96d7e180d05e44ea06eae7d",
+        "sources": {
+          "axil_reg_if_wr.v": "ec2f3d3d97b694dd4ff046d791fc7a0f95856c41049a107eac1aa3b3daab7412"
+        }
+      },
+      "counts": {
+        "ambiguous": 1,
+        "clear": 121,
+        "failure": 8,
+        "inconsistent": 0
+      },
+      "delayed": 48,
+      "format": "wirewitness.scan/2",
+      "known": 389,
+      "questions": 412,
+      "transfers": 80,
+      "unknown": 1
+    },
+    "capture/masked-partial": {
+      "artifacts": {
+        "closed.ww": {
+          "bytes": 770908,
+          "sha256": "3e6b57c153e295d8e886a3d255826ac27c26c3300261a6de9f6d8f2f15e17b46"
+        },
+        "report.json": {
+          "bytes": 8873,
+          "sha256": "9fe7798f199d9692fc357a3230bfdf11160d639186dfbbdf9ff8da66546dbd6c"
+        },
+        "scan.json": {
+          "bytes": 24181,
+          "sha256": "1eb769b230f55194587158c4643cb65bdbe5765b5d1de60f8c8fa59d91d386a9"
+        },
+        "timeline.csv": {
+          "bytes": 10671,
+          "sha256": "15891cc7f5ab8b0a9fb8c64d768632efaacf2253ae54dad95c9118c814644bc6"
+        }
+      },
+      "binding": {
+        "capture": "ea6495b384c61170c809b757e6225fd29f5fab60ca0da04e68f573364182426b",
+        "netlist": "de6d4ebd0c9439c2f0f317dca18c93c1e80dc075acf67f707157781cf7617360",
+        "project": "b9c4c63cca70e6ff410ed4b1b49ec5c0a012cc35597abac6746f0967b41cd776",
+        "scan": "c3c6d8b936e4cb6de391df0d2b0b41d7bae23b0e2b0ec3e3b5f01780df106843",
+        "sources": {
+          "axil_reg_if_wr.v": "ec2f3d3d97b694dd4ff046d791fc7a0f95856c41049a107eac1aa3b3daab7412"
+        }
+      },
+      "counts": {
+        "ambiguous": 1,
+        "clear": 121,
+        "failure": 8,
+        "inconsistent": 0
+      },
+      "delayed": 48,
+      "format": "wirewitness.scan/2",
+      "known": 9618,
+      "questions": 412,
+      "transfers": 80,
+      "unknown": 2
+    },
+    "control": {
+      "artifacts": {
+        "closed.ww": {
+          "bytes": 2223013,
+          "sha256": "ab46f7dd83835f6c92ce0e07d31bd593d98d1177a6b99b638a6bb561a569bf09"
+        },
+        "horizon.json": {
+          "bytes": 12192,
+          "sha256": "8c47d1648c2d222feea8626b907a8f6048c626e2919c40726e25415956544c83"
+        },
+        "monitor.sv": {
+          "bytes": 1006,
+          "sha256": "73ea53b47b98f550ed7a87c4bb4b2fcd22e3e685176b428e861d158342fbded4"
+        },
+        "report.json": {
+          "bytes": 5300,
+          "sha256": "74376143195f4e5f3a3c01c51a13888884f5470cf5920b4e27ef95069565192e"
+        }
+      },
+      "bands": [
+        {
+          "cost": 5,
+          "end": 0,
+          "minimum_history": 0
+        },
+        {
+          "cost": 2,
+          "end": null,
+          "minimum_history": 0
+        }
+      ],
+      "binding": {
+        "netlist": "de6d4ebd0c9439c2f0f317dca18c93c1e80dc075acf67f707157781cf7617360",
+        "project": "ba56de46221bb1dc1ac6593c27fb359cf8877f4aca13087f3ae519e1623a3f4a",
+        "sources": {
+          "axil_reg_if_wr.v": "ec2f3d3d97b694dd4ff046d791fc7a0f95856c41049a107eac1aa3b3daab7412"
+        }
+      },
+      "control": {
+        "moves": 208,
+        "states": 17
+      },
+      "eda": {
+        "attachment": {
+          "dut_ports": 19,
+          "pin_bits": 3
+        },
+        "dut_preservation": {
+          "dut_output_bits": 74,
+          "state_bits": 74,
+          "tap_bus_bits": 3
+        },
+        "integration_elaborated": true,
+        "monitor_replay": true,
+        "observer_equivalence": {
+          "pin_bits": 3,
+          "samples": 2,
+          "word_bits": 6
+        },
+        "yosys_sat_checks": 5
+      },
+      "format": "wirewitness.horizon/1",
+      "mapping": {
+        "carry": 0,
+        "cells": {
+          "SB_DFF": 3,
+          "SB_DFFESR": 1,
+          "SB_LUT4": 6
+        },
+        "ff": 4,
+        "lut4": 6,
+        "ram": 0
+      },
+      "monitor": {
+        "band": 1,
+        "delay": 1,
+        "history_bits": 2,
+        "kind": "window",
+        "pins": [
+          {
+            "index": 0,
+            "net": "reg_wr_en",
+            "oldest": 0
+          },
+          {
+            "index": 1,
+            "net": "s_axil_awready",
+            "oldest": 1
+          },
+          {
+            "index": 2,
+            "net": "s_axil_wready",
+            "oldest": 1
+          }
+        ],
+        "startup_bits": 1,
+        "state_bits": 4,
+        "sticky_bits": 1,
+        "valid": "warm"
+      },
+      "questions": 273
+    },
+    "direct": {
+      "artifacts": {
+        "closed.ww": {
+          "bytes": 770908,
+          "sha256": "3e6b57c153e295d8e886a3d255826ac27c26c3300261a6de9f6d8f2f15e17b46"
+        },
+        "report.json": {
+          "bytes": 8873,
+          "sha256": "f39faafb44718d38b18d01ff9467ceb38781cd591b71cbd7e55284a98d94aa8f"
+        },
+        "scan.json": {
+          "bytes": 24181,
+          "sha256": "6b087171f6cfd01f13f4ebe421ed9df26155f9ea0658327343cfd3778a828d80"
+        },
+        "timeline.csv": {
+          "bytes": 10671,
+          "sha256": "c68704bdbbdbf465bab95c73bdfdd63c80fd116d5830185caffd14754ca019bb"
+        }
+      },
+      "binding": {
+        "capture": "ea6495b384c61170c809b757e6225fd29f5fab60ca0da04e68f573364182426b",
+        "netlist": "de6d4ebd0c9439c2f0f317dca18c93c1e80dc075acf67f707157781cf7617360",
+        "project": "b9c4c63cca70e6ff410ed4b1b49ec5c0a012cc35597abac6746f0967b41cd776",
+        "scan": "89816da11c7f67cd3af08064db173060951a5f045f705ff74e09fbed0f525c1c",
+        "sources": {
+          "axil_reg_if_wr.v": "ec2f3d3d97b694dd4ff046d791fc7a0f95856c41049a107eac1aa3b3daab7412"
+        }
+      },
+      "counts": {
+        "ambiguous": 1,
+        "clear": 121,
+        "failure": 8,
+        "inconsistent": 0
+      },
+      "delayed": 48,
+      "format": "wirewitness.scan/2",
+      "known": 9619,
+      "questions": 412,
+      "transfers": 80,
+      "unknown": 1
+    },
+    "observer": {
+      "artifacts": {
+        "closed.ww": {
+          "bytes": 2385030,
+          "sha256": "662fc45d5ba6db71f38106c69836dc2f9e27872030e6e02eda6561f8800c1310"
+        },
+        "horizon.json": {
+          "bytes": 21990,
+          "sha256": "aa3023b12d249e4edb576c1ee5171e00e7b13ad9c51808a8446aa3f630555bbd"
+        },
+        "monitor.sv": {
+          "bytes": 1006,
+          "sha256": "73ea53b47b98f550ed7a87c4bb4b2fcd22e3e685176b428e861d158342fbded4"
+        },
+        "report.json": {
+          "bytes": 14177,
+          "sha256": "15e3c90dc33d7842db689ecbad8cf85f2ae32b4902eab5b61836aa886d6c137c"
+        }
+      },
+      "bands": [
+        {
+          "cost": 5,
+          "end": 0,
+          "minimum_history": 0
+        },
+        {
+          "cost": 2,
+          "end": null,
+          "minimum_history": 0
+        }
+      ],
+      "binding": {
+        "netlist": "de6d4ebd0c9439c2f0f317dca18c93c1e80dc075acf67f707157781cf7617360",
+        "project": "b9c4c63cca70e6ff410ed4b1b49ec5c0a012cc35597abac6746f0967b41cd776",
+        "sources": {
+          "axil_reg_if_wr.v": "ec2f3d3d97b694dd4ff046d791fc7a0f95856c41049a107eac1aa3b3daab7412"
+        }
+      },
+      "control": {
+        "concrete_moves": "491126114218443102224384",
+        "moves": 208,
+        "states": 17
+      },
+      "eda": {
+        "attachment": {
+          "dut_ports": 19,
+          "pin_bits": 3
+        },
+        "dut_preservation": {
+          "dut_output_bits": 74,
+          "state_bits": 74,
+          "tap_bus_bits": 3
+        },
+        "integration_elaborated": true,
+        "monitor_replay": true,
+        "observer_equivalence": {
+          "pin_bits": 3,
+          "samples": 2,
+          "word_bits": 6
+        },
+        "yosys_sat_checks": 5
+      },
+      "format": "wirewitness.horizon/2",
+      "mapping": {
+        "carry": 0,
+        "cells": {
+          "SB_DFF": 3,
+          "SB_DFFESR": 1,
+          "SB_LUT4": 6
+        },
+        "ff": 4,
+        "lut4": 6,
+        "ram": 0
+      },
+      "monitor": {
+        "band": 1,
+        "delay": 1,
+        "history_bits": 2,
+        "kind": "window",
+        "pins": [
+          {
+            "index": 0,
+            "net": "reg_wr_en",
+            "oldest": 0
+          },
+          {
+            "index": 1,
+            "net": "s_axil_awready",
+            "oldest": 1
+          },
+          {
+            "index": 2,
+            "net": "s_axil_wready",
+            "oldest": 1
+          }
+        ],
+        "startup_bits": 1,
+        "state_bits": 4,
+        "sticky_bits": 1,
+        "valid": "warm"
+      },
+      "questions": 344
+    }
+  },
+  "timings": {
+    "capture": {
+      "exit": 0,
+      "peak_kib": 68688,
+      "real_s": 4.74,
+      "system_s": 0.28,
+      "user_s": 4.49
+    },
+    "control": {
+      "exit": 0,
+      "peak_kib": 75468,
+      "real_s": 2.2,
+      "system_s": 0.44,
+      "user_s": 1.79
+    },
+    "explicit": {
+      "exit": 3,
+      "peak_kib": 90644,
+      "real_s": 90.49,
+      "system_s": 0.48,
+      "user_s": 90.25
+    },
+    "fresh": {
+      "exit": 0,
+      "peak_kib": 42124,
+      "real_s": 0.94,
+      "system_s": 0.11,
+      "user_s": 0.83
+    },
+    "observer": {
+      "exit": 0,
+      "peak_kib": 84468,
+      "real_s": 2.37,
+      "system_s": 0.47,
+      "user_s": 1.93
+    },
+    "replay": {
+      "exit": 0,
+      "peak_kib": 96052,
+      "real_s": 1.27,
+      "system_s": 0.23,
+      "user_s": 1.06
+    }
+  },
+  "tools": {
+    "checker_sha256": "98c018647dde8e320357c369ea52dcd4dc71af0854178f728311fa85912db9ee",
+    "iverilog": "Icarus Verilog version 14.0 (devel) (s20260301-670-g2b8d42dc0-dirty)",
+    "python": "3.13.18",
+    "yosys": "Yosys 0.70+219 (git sha1 5053d0e26, Release, Clang /usr/bin/clang++ 21.1.8)",
+    "z3": "Z3 version 4.15.5 - 64 bit"
+  }
+}

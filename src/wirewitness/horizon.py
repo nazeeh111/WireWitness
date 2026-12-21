@@ -120,7 +120,7 @@ class Horizon:
             if track is not None:
                 plant, _, previous = reuse(self.project, track, "track")
             else:
-                plant = Plant(self.project, budget=budget, independent=independent)
+                plant = Plant(self.project, budget=budget, independent=independent, auto_project=True)
             frontier = None
         if lookback == "reset" and record is None:
             lookback = None

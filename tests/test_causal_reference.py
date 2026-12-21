@@ -12,6 +12,7 @@ class Tiny:
 
     ports = (0, 1)
     free = 0
+    independent = 0
     groups = (1, 2, 3)
     costs = (2, 3, 4)
     mask = plant.Plant.mask

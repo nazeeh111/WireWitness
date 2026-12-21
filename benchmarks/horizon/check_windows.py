@@ -22,6 +22,7 @@ from wirewitness.plant import Plant, last_sample
 
 
 class Table:
+    independent = 0
     mask = Plant.mask
 
     def __init__(self, rows, initial, free, groups, costs):

@@ -49,7 +49,7 @@ With `--tap-bus PATH`, give the complete VCD name of the packed monitor input an
 
 `--anchor reset` uses **every possible reset state**. It checks the reset level on the skipped edge and discards the other readings there. For example, if reset loads a register from a data pin, a one on the first retained clock may still be consistent even if the skipped data pin was zero. The certificate binds the bytes of the entire recording, but the diagnosis concerns the retained segment.
 
-For a wide recording, [`--independent`](horizon.md#already-recording-an-entire-data-bus) can share a transition across arbitrary words of verified input buses. Replay retains your known readings in **both** concrete histories. See [a 71-bit AXI-Lite capture](../integration/axil_write/payload.md).
+For a wide recording, [`--independent`](horizon.md#already-recording-an-entire-data-bus) can share a transition across arbitrary words of verified input buses. Fresh scans choose this automatically when the structural lower bound exceeds the table limit. Replay retains your known readings in **both** concrete histories. See [a 71-bit AXI-Lite capture](../integration/axil_write/payload.md).
 
 **Phase matters.** A sample sees values just before all changes at a rising edge's timestamp, even when the dump lists a data update before the clock. In [refill.vcd](../integration/axis_scan/refill.vcd) the clock and output valid change at tick 22000. The sampled value is still 1. X and Z on data pins are missing measurements. Clock gaps, ambiguous edge changes and selected named events are rejected. Correct probe wiring, a complete clock record and the [two-state RTL interpretation](projects.md#unknowns-during-rtl-import) remain assumptions.
 

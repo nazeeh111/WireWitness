@@ -2,6 +2,18 @@
 
 This is an index of decisions that affect interpretation of evidence. For commands, start at [installation](install.md) and [replay](verification.md). Each receipt describes one run. Build locally to check it again.
 
+## 2026-12-21 · Preserve the recorded payload
+
+A control projection with one zero payload per move is enough for some questions about a priced menu. A specific trace also needs *joint* freedom. The [counterexample](verification.md#independent-payloads) with a bus restricted to 00 and 11 explains the difference. Check every omitted bit and leave them free simultaneously for each retained row. Preserve both concrete input histories when a reading is missing.
+
+On the [wide AXI-Lite profile](../integration/axil_write/payload.md) explicit discovery exhausted 90 seconds. Fresh horizon and scan runs now try the reduction automatically when a simple lower bound exceeds capacity. Earlier bundles retain their original representation. Full-table and reduced scans use the same reset image. The data on a skipped reset edge is outside the diagnosed interval.
+
+## 2026-12-21 · Check the capture contract and the reader
+
+A fixed window may start at any reachable state. Treat its history requirement as a second optimization after price, including ties between purchases. Check that enough clocks exist to report a real target. The [OpenTitan proof](verification.md#an-implemented-opentitan-window-from-reset-to-sticky) links the capture contract to the two generated detectors. A sampled clear is required, even when the DUT and monitor share the same reset wire.
+
+[Replay old evidence](verification.md#exact-consumption-of-boolean-proof-words) with the revised Rattle proof reader while keeping the original producer receipts. A compiler build or restored executable is identified separately from the verdicts and theorem digests.
+
 ## 2026-12-20 · Give every deadline two endpoints
 
 [The initial comparison](../benchmarks/horizon/README.md) showed that one marked pair can justify three different prices. Record the first differing clock for each group. Check a positive plan at the earliest delay in its interval and a lower bound at the last one. Omit deadlines after all legal executions end. The bounds are prices for a fixed menu, independent of its realization.
