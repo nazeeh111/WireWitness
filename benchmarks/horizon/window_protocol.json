@@ -1,0 +1,15 @@
+{
+  "scope": "Follow-up on the delay study. Profiles and expected results were known before the Linux comparison. No new held-out claim.",
+  "order": ["first delay", "minimum additive price", "shortest preceding history at that price"],
+  "repeats": 9,
+  "profiles": {
+    "axil": {"file":"integration/axil_write/project.json","emit":[0,1],"expected":[[0,5,0],[1,2,0]]},
+    "alignment": {"file":"src/wirewitness/examples/alignment.json","emit":[1],"expected":[[0,null,null],[1,0,1]]},
+    "bypass": {"emit":[0,1],"expected":[[0,6,3],[1,2,0]]},
+    "enabled": {"emit":[0,1],"expected":[[0,4,3],[1,0,0]]},
+    "dispatch": {"file":"src/wirewitness/examples/dispatch.sv","expected":[[0,8,0],[1,5,0],[2,2,0],[4,0,0]]},
+    "fifo": {"expected":[[0,3,0]]},
+    "skid": {"expected":[[0,6,0],[1,2,0]]},
+    "skid_hidden": {"expected":[[0,null,null]]}
+  }
+}
