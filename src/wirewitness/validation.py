@@ -233,7 +233,7 @@ def _reachable(graph):
     return {i: node for i, node in enumerate(graph["nodes"], 2) if i in live}
 
 
-def _word_miter(circuit, record, guard, taps):
+def _word_miter(circuit, record, guard, taps, *, reference=False):
     """Build a second reference straight from the proof record.
 
     Compare against the two original guard images before they are merged
@@ -298,7 +298,8 @@ def _word_miter(circuit, record, guard, taps):
     else:
         code += [
             "wire alarm, sticky;",
-            "ww_monitor subject(clk, clear, probe, valid, alarm, sticky);",
+            ("ww_reference" if reference else "ww_monitor")
+            + " subject(clk, clear, probe, valid, alarm, sticky);",
             "assign equal = valid && (alarm == class_0);",
         ]
     return "\n".join([*code, "endmodule", ""]), len(pins)
@@ -306,8 +307,10 @@ def _word_miter(circuit, record, guard, taps):
 
 def check_observer(job, circuit, rtl, record, timeout, taps):
     """Check all probe histories at the decision edge with no DUT assumptions."""
-    require(rtl in ("monitor.sv", "guard.sv"), "Unexpected observer file")
-    text, pins = _word_miter(circuit, record, rtl == "guard.sv", taps["bits"])
+    require(rtl in ("monitor.sv", "guard.sv", "reference.sv"), "Unexpected observer file")
+    text, pins = _word_miter(
+        circuit, record, rtl == "guard.sv", taps["bits"], reference=rtl == "reference.sv"
+    )
     (job / "word.sv").write_text(text)
     count = circuit.spec.last + 1
     reset = circuit.spec.start == "reset"
@@ -370,7 +373,19 @@ def check_eda(files, sources, timeout=120, *, circuit=None, observer=None, pins=
             # used by the bounded property miter, with no DUT assumptions here.
             taps = json.loads(files["miter.json"])["modules"]["ww_exposed"]["ports"]["ww_taps"]
             result["dut_preservation"] = check_preservation(job, circuit, rtl, timeout, taps)
-            result["observer_equivalence"] = check_observer(job, circuit, rtl, observer, timeout, taps)
+            if "memory" in observer:
+                require(
+                    rtl == "monitor.sv" and {"relation.sv", "reference.sv"} <= files.keys(),
+                    "Missing memory reference or state relation",
+                )
+                result["window_equivalence"] = check_observer(
+                    job, circuit, "reference.sv", observer, timeout, taps
+                )
+                result["state_relation"] = "all_binary_transitions"
+            else:
+                result["observer_equivalence"] = check_observer(
+                    job, circuit, rtl, observer, timeout, taps
+                )
             if "attached.sv" in files:
                 require(pins is not None, "Missing pin map for source attachment")
                 result["attachment"] = check_attachment(

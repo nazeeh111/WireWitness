@@ -5,14 +5,14 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-from .common import Error
+from .common import Error, Limit
 from .logic import FALSE, TRUE
 from .rtl import guarded_read
 from .spec import NET, require
 
 TOKEN = re.compile(rf"\s*({NET}|\d+'[dDhHbB][a-fA-F0-9_]+|\d+|&&|\|\||==|!=|[(),!~&|^])")
 PRECEDENCE = {"||": 1, "&&": 2, "|": 3, "^": 4, "&": 5, "==": 6, "!=": 6}
-FUNCTIONS = {"rose", "fell", "changed", "stable", "past", "any", "all"}
+FUNCTIONS = {"rose", "fell", "changed", "stable", "past", "held", "any", "all"}
 
 
 @dataclass(frozen=True)
@@ -34,6 +34,9 @@ class Expr:
             return tuple(TRUE if (n >> i) & 1 else FALSE for i in range(w))
         if self.op == "past":
             return self.args[0].evaluate(circuit, time - self.args[1], sample=sample)
+        if self.op == "held":
+            test, samples = self.args
+            return (g.all(test.predicate(circuit, time - j, sample=sample) for j in range(samples)),)
         a = self.args[0].evaluate(circuit, time, sample=sample)
         op = self.op
         if op == "!":
@@ -145,6 +148,14 @@ def parse(text):
                     )
                     distance = int(count)
                 args = (arg, distance)
+            elif x == "held":
+                take(",")
+                count = take()
+                require(
+                    count.isdigit() and 1 <= int(count) <= 65,
+                    "held needs 1 to 65 samples including the target",
+                )
+                args = (arg, int(count))
             else:
                 args = (arg,)
             take(")")
@@ -162,4 +173,15 @@ def parse(text):
     out = expr()
     if peek() is not None:
         raise Error(f"Unexpected token {peek()!r}")
+
+    # Both the Boolean interpreter and independent RTL miter expand temporal
+    # operators. A short expression can encode an exponential expansion.
+    def expanded(e):
+        copies = 2 if e.op in ("rose", "fell", "changed", "stable") else 1
+        if e.op == "held":
+            copies = e.args[1]
+        return 1 + copies * sum(expanded(x) for x in e.args if isinstance(x, Expr))
+
+    if expanded(out) > 16384:
+        raise Limit("Temporal expansion exceeds 16,384 expression nodes")
     return out

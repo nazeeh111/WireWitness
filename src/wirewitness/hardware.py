@@ -22,7 +22,7 @@ def probe_map(w, d):
 GUARD_OUTPUTS = ("possible", "certain", "ambiguous", "inconsistent")
 
 
-def monitor(w, d, *, guard=False, direct_start=False):
+def monitor(w, d, *, guard=False, direct_start=False, memory=None, reference=False):
     pins = probe_map(w, d)
     horizon = w.spec.last
     once = w.spec.start == "reset"
@@ -38,7 +38,11 @@ def monitor(w, d, *, guard=False, direct_start=False):
         if once
         else "// Assert synchronous clear for at least one edge before use.",
         *[f"// probe[{p['index']}] = {p['net']}" for p in pins],
-        "module ww_guard (" if guard else "module ww_monitor (",
+        "module ww_guard ("
+        if guard
+        else "module ww_reference ("
+        if reference
+        else "module ww_monitor (",
         "    input  wire clk,",
         "    input  wire clear,",
         f"    input  wire [{width - 1}:0] probe,",
@@ -67,6 +71,11 @@ def monitor(w, d, *, guard=False, direct_start=False):
             "    end",
         ]
     code.append(f"    assign valid = !clear && {valid};")
+    if memory is not None:
+        from .residual_rtl import logic
+
+        require(not guard and not once, "State encoding requires a sliding detector")
+        return _latch([*code, *logic(memory)], "update[0]")
     refs = {}
     for p in pins:
         i, label, age = p["index"], p["net"], p["oldest"]
@@ -105,8 +114,12 @@ def monitor(w, d, *, guard=False, direct_start=False):
             "",
         ]
         return "\n".join(code)
+    return _latch(code, ref(d.root))
+
+
+def _latch(code, hit):
     code += [
-        f"    assign alarm = valid && {ref(d.root)};",
+        f"    assign alarm = valid && {hit};",
         "    always @(posedge clk) begin",
         "        if (clear) sticky <= 1'b0;",
         "        else if (alarm) sticky <= 1'b1;",
@@ -267,6 +280,8 @@ def property_sv(expr, sample, age):
         return f"{args[1]}'d{args[0]}"
     if op == "past":
         return property_sv(args[0], sample, age + args[1])
+    if op == "held":
+        return "(" + " && ".join(property_sv(args[0], sample, age + j) for j in range(args[1])) + ")"
     a = property_sv(args[0], sample, age)
     if op in ("~", "!", "all", "any"):
         symbol = {"all": "&", "any": "|"}.get(op, op)
@@ -282,7 +297,7 @@ def property_sv(expr, sample, age):
     return f"({a} {op} {b})"
 
 
-def hardware_miter(w, d, *, guard=False):
+def hardware_miter(w, d, *, guard=False, reference=False):
     """Equivalence at the final sample, with arbitrary input and DUT initial state."""
     s, c = w.spec, w.circuit
     pins = probe_map(w, d)
@@ -333,6 +348,7 @@ def hardware_miter(w, d, *, guard=False):
         legal.append("(" + membership + ")")
     code.append(instance(c, extra=extra))
     obs = local_name(c, "obs")
+    subject = "ww_reference" if reference else "ww_monitor"
     if guard:
         can_fail, sure, uncertain, impossible, actual = (
             local_name(c, key) for key in ("can_fail", "sure", "uncertain", "impossible", "actual")
@@ -355,13 +371,13 @@ def hardware_miter(w, d, *, guard=False):
             f"    always @(posedge {s.clock}) ww_expected_sticky <= !ww_start && (ww_alarm || ww_sticky);",
             "    assign ww_sticky_ok = (ww_expected_sticky == ww_sticky);",
             "    assign ww_quiet = (!ww_start || !ww_valid) && (ww_valid || !ww_alarm);",
-            f"    ww_monitor {obs} (.clk({s.clock}), .clear(ww_start), .probe(ww_taps),",
+            f"    {subject} {obs} (.clk({s.clock}), .clear(ww_start), .probe(ww_taps),",
             "                    .alarm(ww_alarm), .valid(ww_valid), .sticky(ww_sticky));",
             f"    assign ww_ok = ww_valid && (ww_alarm == ({expected}));",
         ]
     code += ["    assign ww_legal = " + (" && ".join(legal) or "1'b1") + ";", "endmodule", ""]
     n = s.last + 1
-    filename = "guard.sv" if guard else "monitor.sv"
+    filename = "guard.sv" if guard else "reference.sv" if reference else "monitor.sv"
     checks = [
         "read_json miter.json",
         f"read_verilog -sv {filename} check.sv",

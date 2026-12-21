@@ -73,6 +73,7 @@ class Horizon:
         source=None,
         implement=None,
         compact=False,
+        min_data=False,
         lookback=None,
         independent=False,
     ):
@@ -80,7 +81,9 @@ class Horizon:
             sum(v is not None for v in (record, track, source)) <= 1, "Choose a single input bundle"
         )
         require(
-            type(compact) is bool and (not compact or (implement is not None and record is None)),
+            type(compact) is bool
+            and type(min_data) is bool
+            and (not (compact or min_data) or (implement is not None and record is None)),
             "Compact synthesis requires --implement D and a fresh output",
         )
         require(
@@ -91,14 +94,19 @@ class Horizon:
         require(record is None or lookback is None, "Replay uses the saved lookback contract")
         self.project = project.fresh()
         budget = Budget(timeout)
-        previous = None
+        previous = saved_window = None
+        compact = compact or min_data
         if record is not None:
             require(implement is None, "Replay uses the implementation in the bundle")
             require(
                 isinstance(record, dict)
-                and set(record) - {"compact", "lookback"}
+                and set(record) - {"compact", "lookback", "memory"}
                 == {"format", "menu", "plant", "frontier", "implement"}
                 and ("compact" not in record or isinstance(record["compact"], dict))
+                and (
+                    "memory" not in record
+                    or ("compact" in record and isinstance(record["memory"], dict))
+                )
                 and record["format"] in (FORMAT, SYMBOLIC)
                 and isinstance(record["plant"], dict),
                 "Invalid horizon certificate",
@@ -107,6 +115,8 @@ class Horizon:
             frontier = record["frontier"]
             implement = record["implement"]
             compact = "compact" in record
+            min_data = "memory" in record
+            saved_window = record.get("compact")
             lookback = record.get("lookback")
         elif source is not None:
             plant, old, previous = reuse(self.project, source, "horizon")
@@ -116,6 +126,10 @@ class Horizon:
             elif lookback == "reset":
                 lookback = None
             frontier = old["frontier"] if lookback == old.get("lookback") else None
+            if min_data and frontier is not None and old.get("implement") == implement:
+                # Recheck the exact prior completion, including answers on
+                # words the design cannot produce.
+                saved_window = old.get("compact")
         else:
             if track is not None:
                 plant, _, previous = reuse(self.project, track, "track")
@@ -180,9 +194,11 @@ class Horizon:
                         chosen,
                         implement,
                         budget,
-                        None if record is None else record["compact"],
+                        saved_window,
                         prior=prior,
                     )
+                    if min_data:
+                        self.tail.minimize(budget, record["memory"] if record is not None else None)
                     self.problems.extend(self.tail.problems)
                     require(
                         lookback is None or self.tail.result.detector is not None,
@@ -197,6 +213,7 @@ class Horizon:
         self.record = {
             "format": SYMBOLIC if plant.independent else FORMAT,
             **({"compact": self.tail.record} if self.tail else {}),
+            **({"memory": self.tail.memory.record} if self.tail and self.tail.memory else {}),
             **({"lookback": lookback} if lookback is not None else {}),
             "menu": {
                 "signals": [t.label for t in plant.w.all_taps],
@@ -376,6 +393,10 @@ class Horizon:
         return out
 
 
+def _count(n, unit):
+    return f"{n} {unit}" if n == 1 else f"{n} {unit}s"
+
+
 def run(args):
     require(proof.executable(), "Horizon needs a native checker. Run ww doctor.")
     project = Project(*load_project(args.project), seconds=args.timeout)
@@ -387,6 +408,7 @@ def run(args):
                 or args.from_track
                 or args.from_horizon
                 or args.compact
+                or args.min_data
                 or args.independent
             )
             and args.implement is None
@@ -406,6 +428,7 @@ def run(args):
             source=args.from_horizon,
             implement=args.implement,
             compact=args.compact,
+            min_data=args.min_data,
             lookback=args.lookback,
             independent=args.independent,
         )
@@ -460,21 +483,27 @@ def run(args):
         d = r["earliest_in_budget"]
         print(
             f"  Budget {r['budget']}  ·  "
-            + ("unattainable" if d is None else f"first met after {d} clocks")
+            + ("unattainable" if d is None else f"first met after {_count(d, 'clock')}")
         )
     if result.last is not None:
         print(f"  No eligible targets after {result.last} clocks of delay under these assumptions")
     if result.monitor:
         m = r["monitor"]
         if result.tail:
-            if result.monitor is result.tail:
+            if result.tail.memory:
                 print(
-                    f"  Direct window  ·  minimum history {m['history_bits']} bit{'s' if m['history_bits'] != 1 else ''} on this plan  ·  valid indicates warm-up only"
+                    f"  Data memory  ·  {_count(m['data_states'], 'distinguishable state')}, "
+                    f"{_count(m['data_bits'], 'bit')}  ·  direct shift uses {_count(m['history_bits'], 'bit')}"
+                )
+                print("  Minimum for this total window function. Valid measures warm-up only.")
+            elif result.monitor is result.tail:
+                print(
+                    f"  Direct window  ·  minimum history {_count(m['history_bits'], 'bit')} on this plan  ·  valid indicates warm-up only"
                 )
             else:
                 print("  Target through report is insufficient. Tracking earlier history from reset.")
         print(
-            f"  Hardware  ·  delay {m['delay']}  ·  {m['state_bits']} register bits including sticky"
+            f"  Hardware  ·  delay {m['delay']}  ·  {_count(m['state_bits'], 'register bit')} including sticky"
         )
         print("  Pins  " + (", ".join(p["net"] for p in m["pins"]) or "none"))
         if result.lookback is not None:
@@ -528,6 +557,11 @@ def add_parser(sub):
         "--compact",
         action="store_true",
         help="minimize history bits in a direct window on the chosen bus, assuming legal streams",
+    )
+    p.add_argument(
+        "--min-data",
+        action="store_true",
+        help="minimize data bits for this direct detector on all binary probe streams (implies --compact)",
     )
     p.add_argument("--no-eda", action="store_true", help="skip independent simulation and Yosys SAT")
     p.add_argument("--synth", action="store_true", help="map the standalone observer to iCE40")

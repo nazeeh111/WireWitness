@@ -1,0 +1,19 @@
+{
+  "top": "link",
+  "sources": [
+    "link.sv"
+  ],
+  "clock": "clk",
+  "reset": {
+    "signal": "rst",
+    "active": 1
+  },
+  "start": "any",
+  "event": "held(valid && !error, 64)",
+  "history": 63,
+  "observed": [
+    "valid",
+    "error"
+  ],
+  "candidates": []
+}

@@ -1,0 +1,137 @@
+-- Concrete quotient of one total window Boolean function. A word
+-- lists probe bits in ascending pin order. Tapes are newest first.
+-- No protocol assumptions restrict the possible words or histories.
+from std.Bool use Bool, false, true, not, cond, ◌&&◌
+from std.Logic use inl, inr, ◌↔◌
+from std.List use List, [], ◌∷◌, length
+from std.Nat use ℕ, zero, suc, ◌≤◌, ◌<◌, zero-le, suc-le-suc, le_refl
+from std.Nat use le_trans, le_ind, le-add_right, lt_of_not-le, not-le_of_lt
+from std.Path use ap, refl, sym, ◌≡◌, ◌∙◌
+from residual.Observer use Mealy, memory
+from residual.Counts use Slots, Injective, capacity
+from residual use Tape, pad, roll, signature, aligned, snapshot, access, Exact, Checked, checked, reached
+from residual use Test, test, Tree, ask, leaf, classify, questions, leaves, identified
+from residual use Names, minimal-codes, lower, states, width-iff
+from residual use Clock, ideal, report, every-clock
+
+-- @rtl-use
+
+-- @sizes
+
+abbrev Word : Type 0
+Word = Tape Bool pins
+abbrev Bank : Type 0
+Bank = Tape Bool cells
+abbrev Code : Type 0
+Code = Slots count
+abbrev empty : Word
+empty = pad pins false
+
+-- Each pin has its own shift depth. A complete tape contains ages
+-- skipped by some pins. Discard them before reading the original AIG.
+-- @bank
+
+-- @graph
+
+abbrev pub detector : Tape Word h → Word → Bool
+detector u x = raw (extract u) x
+
+abbrev pub original : Mealy Bank Word
+original = record { initial = pad cells false; output = raw; update = shift }
+
+pub shift-checked : Checked h detector empty original extract
+shift-checked = (refl, λ u x. (refl, refl))
+
+-- Every old register pattern occurs by the same warm instant.
+pub bank-reached : (b : Bank) → memory original (access h fill empty (expand b)) ≡ b
+bank-reached b = reached h detector empty original extract shift-checked fill enough (expand b)
+
+-- The step DAG returns (raw alarm, next name). The low branch of
+-- every decision corresponds to a zero bit.
+-- @machine
+
+abbrev pub code : Tape Word h → Code
+code u = encode (extract u)
+
+pub one-step : (b : Bank) (x : Word) →
+    (machine.output (encode b) x ≡ raw b x) ×
+    (machine.update (encode b) x ≡ encode (shift b x))
+-- @steps
+
+pub accepted : Checked h detector empty machine code
+accepted = (refl, λ u x. one-step (extract u) x)
+
+-- @representatives
+
+-- Independent continuations. Every question restarts at the same
+-- code. Only the raw alarm on the last word controls the branch.
+-- @tests
+
+pub tree-size : (leaves tree ≡ count) × (suc (questions tree) ≡ count)
+tree-size = (refl, refl)
+
+pub quotient : Names h detector empty code rep
+quotient = minimal-codes h detector empty machine code accepted rep covered
+    (identified tree (test machine h) tested)
+
+pub exact : Exact h detector empty machine fill
+exact = checked h detector empty machine code accepted fill
+
+-- Every sample and clear, including arbitrary old history before fill.
+pub clocks : (seed : Tape Word h) (xs : List (Clock Word)) →
+    report machine fill xs ≡ ideal h detector fill seed xs
+clocks = every-clock h detector fill enough empty machine exact
+
+pub unchanged : (xs : List (Clock Word)) → report machine fill xs ≡ report original fill xs
+unchanged xs =
+    let exact-old = checked h detector empty original extract shift-checked fill in
+    clocks (pad h empty) xs ∙
+        sym (every-clock h detector fill enough empty original exact-old (pad h empty) xs)
+
+-- All named states have co-aged witnesses. Even an arbitrary
+-- encoding of each such prefix must distinguish them if it can
+-- answer a whole future experiment, with the age given for free.
+pub arrivals : (i : Code) → memory machine (access h fill empty (rep i)) ≡ i
+arrivals i = reached h detector empty machine code accepted fill enough (rep i) ∙ covered i
+
+pub information : {N : Type 0} (save : List Word → N) (predict : N → Test Word h → Bool) →
+    ((xs : List Word) → length xs ≡ fill →
+        predict (save xs) ≡ signature h detector (roll h (pad h empty) xs)) →
+    Injective (λ i. save (access h fill empty (rep i)))
+information =
+    let xs = λ (i : Code). access h fill empty (rep i) in
+    let warm = λ (i : Code). (aligned h fill enough empty (rep i)).0 in
+    let read = λ (i : Code). test machine h (memory machine (xs i)) in
+    let ids = λ (i : Code). ap (λ q. classify tree (test machine h q)) (arrivals i) ∙ tested i in
+    snapshot h detector empty fill machine exact xs warm (identified tree read ids)
+
+-- An injection into the states of *any* deterministic competitor.
+pub separation : {N : Type 0} (n : Mealy N Word) → Exact h detector empty n fill →
+    Injective (λ i. memory n (access h fill empty (rep i)))
+separation = lower h detector empty machine code accepted (λ i. i) rep covered tree tested fill enough
+
+pub state-minimum : (j : ℕ) (n : Mealy (Slots j) Word) → Exact h detector empty n fill → count ≤ j
+state-minimum = states h detector empty fill enough count machine code accepted rep covered tree tested
+
+abbrev pub Fits : ℕ → ℕ → Type 0
+Fits a w = (n : Mealy (Tape Bool w) Word) × Exact h detector empty n a
+
+pub bank-iff : (a : ℕ) → h ≤ a → (w : ℕ) → Fits a w ↔ (count ≤ capacity w)
+bank-iff a warm = width-iff h detector empty a warm count machine code accepted rep covered tree tested
+
+grow : (a b : ℕ) → a ≤ b → capacity a ≤ capacity b
+grow a = le_ind (λ b. capacity a ≤ capacity b) (le_refl (capacity a))
+    (λ k ready ih. le_trans ih (le-add_right (capacity k) (capacity k)))
+
+-- This is a width in data bits. Age and sticky are separate.
+-- Extra warm-up never buys a narrower bank on this total function.
+pub width : (a : ℕ) → h ≤ a → (w : ℕ) → Fits a w ↔ (suc smaller ≤ w)
+width a warm w =
+    (λ impl. lt_of_not-le (λ narrow. not-le_of_lt gap
+        (le_trans ((bank-iff a warm w).0 impl) (grow w smaller narrow))),
+     λ room. (bank-iff a warm w).1 (le_trans fits (grow (suc smaller) w room)))
+
+pub optimum : Fits fill (suc smaller) × (Fits fill smaller → ⊥)
+optimum =
+    ((width fill enough (suc smaller)).1 (le_refl (suc smaller)),
+     λ x. not-le_of_lt gap ((bank-iff fill enough smaller).0 x))

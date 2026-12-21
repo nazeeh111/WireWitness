@@ -1,0 +1,104 @@
+-- The SystemVerilog reader preserves choice wires, case arms, fill,
+-- reset and sticky equations. Register vectors below are MSB first.
+-- Probe words remain in physical pin order, starting at probe[0].
+-- @ages
+
+abbrev Data : Type 0
+Data = Tape Bool (suc smaller)
+abbrev Regs : Type 0
+Regs = Age × Data × Bool
+
+-- Declared register bits, including the shared age and sticky fields.
+-- @resources
+
+abbrev ge : (n : ℕ) → Tape Bool n → Tape Bool n → Bool
+ge zero a b = true
+ge (suc n) a b = cond (beq a.0 b.0) (ge n a.1 b.1) a.0
+
+abbrev inc : (n : ℕ) → Tape Bool n → Tape Bool n
+inc zero a = tt
+inc (suc n) a =
+    (cond (ge n a.1 (pad n true)) (not a.0) a.0, inc n a.1)
+
+-- @logic
+
+-- Compare the physically encoded case statement to the mathematical
+-- packed implementation. Include all register patterns, even spares.
+abbrev pub physical : Mealy Data Word
+physical = packed count machine (suc smaller) fits
+
+pub wired : (q : Data) (x : Word) →
+    update q x ≡ (physical.output q x, physical.update q x)
+-- @wired
+
+pub installed : Exact h detector empty physical fill
+installed = packed-exact count machine (suc smaller) fits h detector empty fill exact
+
+abbrev pub observe : Regs → Bool → Word → Bool × Bool
+observe r c x = pins-out r.0 c (update r.1 x).0
+
+abbrev pub advance : Regs → Bool → Word → Regs
+advance r c x =
+    (next-age r.0 c, next-code c (update r.1 x).1, latch c (observe r c x).1 r.2)
+
+abbrev initial : Regs
+initial = (pad startup false, physical.initial, false)
+
+pub sampled-reset : (r : Regs) (x : Word) →
+    (observe r true x ≡ (false, false)) × (advance r true x ≡ initial)
+sampled-reset r x = (refl, refl)
+
+pub sticky-law : (a b : Bool) → latch false a b ≡ (a || b)
+sticky-law false b = refl
+sticky-law true b = refl
+
+-- @fill
+
+-- Just after a sampled clear the registers are initial regardless
+-- of power-up state or probe values. Prefixes are newest first.
+abbrev pub hardware : List (Clock Word) → Regs
+hardware [] = initial
+hardware (clear ∷ xs) = advance (hardware xs) true empty
+hardware (sample x ∷ xs) = advance (hardware xs) false x
+
+pub registers : (xs : List (Clock Word)) →
+    ((hardware xs).0 ≡ stamp (epoch xs)) × ((hardware xs).1 ≡ state physical xs)
+registers [] = (refl, refl)
+registers (clear ∷ xs) = (refl, refl)
+registers (sample x ∷ xs) =
+    let prev = registers xs in
+    (ap (λ a. next-age a false) prev.0 ∙ (counter (epoch xs) x).0,
+     (λ i. (wired (hardware xs).1 x i).1) ∙ ap (λ q. physical.update q x) prev.1)
+
+abbrev pub outputs : List (Clock Word) → Bool × Bool
+outputs [] = (false, false)
+outputs (clear ∷ xs) = observe (hardware xs) true empty
+outputs (sample x ∷ xs) = observe (hardware xs) false x
+
+pub pre-edge : (xs : List (Clock Word)) → outputs xs ≡ report physical fill xs
+pre-edge [] = refl
+pre-edge (clear ∷ xs) = refl
+pre-edge (sample x ∷ xs) =
+    let prev = registers xs in
+    (λ i. pins-out (prev.0 i) false (update (prev.1 i) x).0) ∙
+    (λ i. pins-out (stamp (epoch xs)) false (wired (state physical xs) x i).0) ∙
+    (counter (epoch xs) x).1 (physical.output (state physical xs) x)
+
+pub rtl-exact : (seed : Tape Word h) (xs : List (Clock Word)) →
+    outputs xs ≡ ideal h detector fill seed xs
+rtl-exact seed xs = pre-edge xs ∙ every-clock h detector fill enough empty physical installed seed xs
+
+abbrev pub fired : Tape Word h → List (Clock Word) → Bool
+fired seed [] = false
+fired seed (clear ∷ xs) = false
+fired seed (sample x ∷ xs) =
+    (ideal h detector fill seed (sample x ∷ xs)).1 || fired seed xs
+
+-- Sticky includes the latest alarm immediately after its reporting edge.
+pub sticky-exact : (seed : Tape Word h) (xs : List (Clock Word)) →
+    (hardware xs).2 ≡ fired seed xs
+sticky-exact seed [] = refl
+sticky-exact seed (clear ∷ xs) = refl
+sticky-exact seed (sample x ∷ xs) =
+    sticky-law (outputs (sample x ∷ xs)).1 (hardware xs).2 ∙
+    (λ i. (rtl-exact seed (sample x ∷ xs) i).1 || sticky-exact seed xs i)

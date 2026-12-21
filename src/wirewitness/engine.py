@@ -7,7 +7,7 @@ from pathlib import Path
 
 from . import __version__, proof, reach
 from .attachment import source_attachment
-from .common import Error, Limit, canonical, digest, parse_json
+from .common import Budget, Error, Limit, canonical, digest, parse_json
 from .hardware import hardware_miter, instrumented, monitor, probe_map
 from .model_claim import ModelClaim
 from .obligations import FORMAT, materialize, prepare
@@ -51,14 +51,27 @@ class Project(Netlist):
         """Rebuild just the lazy graph. Source elaboration can be safely reused."""
         return Project(deepcopy(self.cfg), self.sources, design=self.design)
 
-    def search(self, budget, shrink=True, *, full_model=False):
+    def search(self, budget, shrink=True, *, full_model=False, min_data=False):
         w = self.window
         plan = find_plan(w, budget, shrink=shrink)
         candidate = synthesize(w, plan, budget)
         record, d, cost, problems = prepare(w, plan, candidate, budget, full_model=full_model)
-        return Result(self, record, d, cost, problems)
+        result = Result(self, record, d, cost, problems)
+        if min_data and d:
+            result.minimize(budget)
+        return result
 
     def reconstruct(self, record):
+        if isinstance(record, dict) and "memory" in record:
+            base = dict(record)
+            memory = base.pop("memory")
+            require(
+                base.get("format") == FORMAT and isinstance(memory, dict),
+                "Invalid data memory certificate",
+            )
+            result = Result(self, base, *materialize(self.window, base))
+            result.minimize(Budget(), memory)
+            return result
         return Result(self, record, *materialize(self.window, record))
 
 
@@ -75,6 +88,7 @@ class Result:
         self.eda = {}
         self.mapping = None
         self._hardware = None
+        self.memory = None
 
     @property
     def status(self):
@@ -90,16 +104,47 @@ class Result:
     def certify(self, trees=None, timeout=120, limit=100000):
         self.proofs = proof.check(self.problems, trees, timeout=timeout, limit=limit)
 
+    def minimize(self, budget, record=None):
+        from .residual import Memory
+
+        require(self.detector, "Data minimization needs an exact window detector")
+        require(
+            self.w.spec.start != "reset",
+            "Data minimization compares all sliding windows. Use start=any or reachable.",
+        )
+        require(
+            self.memory is None and self.proofs is None and self._hardware is None,
+            "Choose data minimization before certification and hardware export",
+        )
+        pins = probe_map(self.w, self.detector)
+        self.memory = Memory(self.detector, pins, self.w.spec.last, budget, record)
+        self.problems.extend(self.memory.problems)
+        self.record = {**self.record, "memory": self.memory.record}
+
     def hardware(self):
         if self._hardware is None:
             files = {}
             if self.detector:
-                files["monitor.sv"] = monitor(self.w, self.detector)
+                files["monitor.sv"] = monitor(
+                    self.w, self.detector, memory=self.memory, direct_start=self.memory is not None
+                )
                 files["instrumented.sv"] = instrumented(self.w, self.detector)
                 if wrapper := source_attachment(self.w.circuit, probe_map(self.w, self.detector)):
                     files["attached.sv"] = wrapper
                 files["replay_tb.sv"] = monitor_tb(self.w, self.detector, self.traces)
-                files.update(hardware_miter(self.w, self.detector))
+                # For encoded data, compose a bounded RTL check of the exact
+                # reference window with an all-word induction step for the
+                # installed monitor. Never unroll a case table for every age.
+                files.update(hardware_miter(self.w, self.detector, reference=self.memory is not None))
+                if self.memory:
+                    from .residual_rtl import relation
+
+                    files["reference.sv"] = monitor(
+                        self.w, self.detector, direct_start=True, reference=True
+                    )
+                    miter, script = relation(self.memory, self.w.spec.last)
+                    files["relation.sv"] = miter
+                    files["check.ys"] += "\n" + script
             tb = source_tb(self.w, self.traces, integration=bool(self.detector))
             if tb:
                 files["source_tb.sv"] = tb
@@ -174,6 +219,7 @@ class Result:
             "actions": w.public_actions(),
             "observed": list(s.observed),
             "metrics": d.metrics(w) if d else None,
+            **({"memory": self.memory.stats()} if self.memory else {}),
             "pins": probe_map(w, d) if d else [],
             "method": d.method if d else None,
             "constant": ("bad" in self.record["samples"])
@@ -334,7 +380,7 @@ def verify_artifacts(result, data, timeout, *, measurements=False, viewer=False)
         # The producer version is historical metadata. Keep the recorded
         # tag only for a known compatible report format. Never change the
         # import, binding, checked questions or regenerated files for it.
-        if "version" in regenerated and saved.get("version") in ("0.1.0", "0.1.1", "0.2.0"):
+        if "version" in regenerated and saved.get("version") in ("0.1.0", "0.1.1", "0.2.0", "0.3.0"):
             regenerated["version"] = saved["version"]
         expected["report.json"] = canonical(
             {**regenerated, "eda": saved.get("eda"), "mapping": saved.get("mapping")}

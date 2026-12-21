@@ -143,6 +143,11 @@ def show(result, as_json=False, out=None):
             + ("  ·  " + ", ".join(names) if names else "")
         )
         print("  Monitor inputs  " + (", ".join(p["net"] for p in report["pins"]) or "constant"))
+    if memory := report.get("memory"):
+        print(
+            f"  Total window function  ·  {memory['data_states']} states"
+            f"  ·  stored data bits {memory['data_bits']}  ·  direct history {report['metrics']['history_ff']}"
+        )
     if report["traces"]["pairs"]:
         pairs = len(report["traces"]["pairs"])
         where = f"  ·  see {out / 'witnesses.vcd'}" if out else ""
@@ -176,7 +181,7 @@ def build(args):
     cfg, sources = load(args)
     project = Project(cfg, sources, seconds=args.timeout)
     budget = Budget(seconds=args.timeout, max_calls=args.calls, max_leaves=args.fuel)
-    result = project.search(budget, full_model=args.full_model)
+    result = project.search(budget, full_model=args.full_model, min_data=args.min_data)
     if not args.explore:
         result.certify(timeout=args.timeout, limit=budget.max_leaves)
     if not args.no_eda:
@@ -500,6 +505,11 @@ def parser():
             c.add_argument("--synth", action="store_true", help="map the standalone monitor to iCE40")
             c.add_argument("--route", action="store_true", help="run standalone HX8K place and route")
             if name != "guard":
+                c.add_argument(
+                    "--min-data",
+                    action="store_true",
+                    help="minimize stored data for the total sliding detector over all binary words",
+                )
                 c.add_argument("--calls", type=int, default=8000, help="maximum SAT queries")
             c.add_argument(
                 "--fuel", type=int, default=100000, help="maximum native search nodes per obligation"

@@ -18,6 +18,7 @@ from .validation import check_eda
 
 class Tail:
     def __init__(self, project, plant, chosen, delay, budget, record=None, *, prior=0):
+        self.memory = None
         self.prior = prior
         self.fill = prior + delay
         if prior > 64 or delay > 64 or (self.fill + 1) * len(chosen) > 512:
@@ -55,7 +56,8 @@ class Tail:
             result = direct.search(budget)
         else:
             require(
-                isinstance(record, dict) and reach.FIELD not in record, "Invalid compact certificate"
+                isinstance(record, dict) and reach.FIELD not in record and "memory" not in record,
+                "Invalid compact certificate",
             )
             result = direct.reconstruct({**record, **reach.evidence(w)})
         self.record = {k: v for k, v in result.record.items() if k != reach.FIELD}
@@ -72,10 +74,15 @@ class Tail:
                 "Decoder does not use the claimed minimum storage and pin count",
             )
 
+    def minimize(self, budget, record=None):
+        self.result.minimize(budget, record)
+        self.memory = self.result.memory
+        self.problems.extend(self.memory.problems)
+
     def files(self, project):
         files = self.result.hardware()
-        if self.fill == 1:
-            return {
+        if self.fill == 1 and not self.memory:
+            files = {
                 **files,
                 "monitor.sv": monitor(self.result.w, self.result.detector, direct_start=True),
             }
@@ -92,12 +99,14 @@ class Tail:
         )
 
     def stats(self):
+        bits = self.memory.bits if self.memory else self.cells
         return {
             "kind": "window",
             "valid": "warm",
             "delay": self.delay,
             **({"previous_samples": self.prior} if self.prior else {}),
-            "state_bits": self.cells + self.fill.bit_length() + 1,
+            "state_bits": bits + self.fill.bit_length() + 1,
+            **(self.memory.stats() if self.memory else {}),
             "history_bits": self.cells,
             "startup_bits": self.fill.bit_length(),
             "sticky_bits": 1,

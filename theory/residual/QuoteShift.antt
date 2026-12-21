@@ -1,0 +1,61 @@
+-- Independent reading of the direct shift implementation.
+-- Its fill, valid and sticky circuitry is the same as in the new RTL.
+-- @legacy
+
+pub shift-wiring : (b : Bank) (x : Word) →
+    (old-output b x ≡ raw b x) × (old-next b x ≡ shift b x)
+shift-wiring b x = (refl, refl)
+
+abbrev Previous : Type 0
+Previous = Age × Bank × Bool
+
+abbrev old-pins : Previous → Bool → Word → Bool × Bool
+old-pins q c x = pins-out q.0 c (old-output q.1 x)
+
+-- The old shifts do not reset. Permit *any* contents immediately
+-- after each clear, including the data shifted in on that edge.
+mod _ (unknown : List (Clock Word) → Bank) where
+    abbrev pub previous : List (Clock Word) → Previous
+    previous [] = (pad startup false, unknown [], false)
+    previous (clear ∷ xs) =
+        let q = previous xs in
+        (next-age q.0 true, unknown (clear ∷ xs), latch true (old-pins q true empty).1 q.2)
+    previous (sample x ∷ xs) =
+        let q = previous xs in
+        (next-age q.0 false, old-next q.1 x, latch false (old-pins q false x).1 q.2)
+
+    abbrev seed : List (Clock Word) → Tape Word h
+    seed [] = expand (unknown [])
+    seed (clear ∷ xs) = expand (unknown (clear ∷ xs))
+    seed (sample x ∷ xs) = seed xs
+
+    pub bank-aligned : (xs : List (Clock Word)) →
+        ((previous xs).0 ≡ stamp (epoch xs)) ×
+        ((previous xs).1 ≡ extract (roll h (seed xs) (epoch xs)))
+    bank-aligned [] = (refl, refl)
+    bank-aligned (clear ∷ xs) = (refl, refl)
+    bank-aligned (sample x ∷ xs) =
+        let prev = bank-aligned xs in
+        (ap (λ a. next-age a false) prev.0 ∙ (counter (epoch xs) x).0,
+         (shift-wiring (previous xs).1 x).1 ∙ ap (λ b. shift b x) prev.1)
+
+    abbrev pub previous-pins : List (Clock Word) → Bool × Bool
+    previous-pins [] = (false, false)
+    previous-pins (clear ∷ xs) = old-pins (previous xs) true empty
+    previous-pins (sample x ∷ xs) = old-pins (previous xs) false x
+
+    pub replacement : (xs : List (Clock Word)) → previous-pins xs ≡ outputs xs
+    replacement [] = refl
+    replacement (clear ∷ xs) = refl
+    replacement (sample x ∷ xs) =
+        let prev = bank-aligned xs in
+        let b = extract (roll h (seed xs) (epoch xs)) in
+        (λ i. pins-out (prev.0 i) false (old-output (prev.1 i) x)) ∙
+        ap (pins-out (stamp (epoch xs)) false) (shift-wiring b x).0 ∙
+        (counter (epoch xs) x).1 (raw b x) ∙ sym (rtl-exact (seed xs) (sample x ∷ xs))
+
+    pub replacement-sticky : (xs : List (Clock Word)) → (previous xs).2 ≡ (hardware xs).2
+    replacement-sticky [] = refl
+    replacement-sticky (clear ∷ xs) = refl
+    replacement-sticky (sample x ∷ xs) =
+        λ i. latch false ((replacement (sample x ∷ xs) i).1) (replacement-sticky xs i)

@@ -8,7 +8,7 @@ KIT = build/community
 export PYTHONDONTWRITEBYTECODE := 1
 export PYTHONPATH := $(CURDIR)/src
 
-.PHONY: help wide-axi window-proof window-study horizon-study horizon-proof tape-proof recurrence filters filter-proof restart-proof scan-study scan-proof scan-check source bootstrap kernel community community-deps check-logic quote adaptive-proof tracking-proof channel-proof axis-proof cell-proof channels peripherals channel-map lut-proof check-tour doctor test test-all test-ui test-live test-portable stress-observer demo studio tour bench integrated scaling scope arbiter fifo wheel release
+.PHONY: help memory-study memory-proof wide-axi window-proof window-study horizon-study horizon-proof tape-proof recurrence filters filter-proof restart-proof scan-study scan-proof scan-check source bootstrap kernel community community-deps check-logic quote adaptive-proof tracking-proof channel-proof axis-proof cell-proof channels peripherals channel-map lut-proof check-tour doctor test test-all test-ui test-live test-portable stress-observer demo studio tour bench integrated scaling scope arbiter fifo wheel release
 
 help:
 	@printf '%s\n' \
@@ -33,6 +33,8 @@ help:
 	  'make test-live     Exercise a real local HTTP studio from inspection to replay evidence' \
 	  'make tour          Rebuild all six recorded experiments for the offline studio' \
 	  'make scan-proof    Recheck four whole AXI timelines and reading advice with both AnTT kernels' \
+	  'make memory-study  Check minimum data states on three CLI projects and eight decoders' \
+	  'make memory-proof  Compare encoded and shift RTL in AnTT after make memory-study' \
 	  'make wide-axi      Prove a 71-bit payload projection and diagnose five AXI recordings' \
 	  'make window-proof  Prove the two OpenTitan prices and emitted filter monitors after window-study' \
 	  'make window-study  Check minimum history, independent methods and four filter monitors' \
@@ -159,6 +161,19 @@ check-tour:
 	$(PYTHON) tools/check_scan.py
 	$(PYTHON) tools/channel_lab.py --replay
 	$(WW) track src/wirewitness/examples/pipeline.json --replay docs/evidence/pipeline/bundle --timeout 420
+
+MEMORY_ROOT ?= build/window-memory
+memory-study:
+	$(PYTHON) benchmarks/residual/profiles.py --out "$(MEMORY_ROOT)"
+	$(PYTHON) benchmarks/residual/anchors.py --axil "$(MEMORY_ROOT)/axil_d1"
+	$(PYTHON) -m unittest discover -s benchmarks/residual -p test_oracle.py -v
+	$(PYTHON) benchmarks/residual/study.py --out "$(MEMORY_ROOT)/comparison" $(MEMORY_ROUTE)
+
+memory-proof:
+	$(PYTHON) tools/check_residual_quote.py "$(MEMORY_ROOT)/axil_d1" --out "$(MEMORY_ROOT)/axil-proof.json"
+	$(PYTHON) tools/check_residual_quote.py "$(MEMORY_ROOT)/filter_rise" --out "$(MEMORY_ROOT)/filter-proof.json"
+	$(PYTHON) tests/check_residual_rejections.py "$(MEMORY_ROOT)/axil_d1"
+	$(PYTHON) tests/check_residual_rejections.py "$(MEMORY_ROOT)/filter_rise"
 
 WIDE_ROOT ?= build/wide-axi
 WIDE_PROJECT = integration/axil_write/payload.json
