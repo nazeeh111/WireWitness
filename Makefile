@@ -165,7 +165,7 @@ window-study:
 	$(PYTHON) benchmarks/horizon/check_filter_window.py "$(WINDOW_ROOT)" --out "$(WINDOW_ROOT)/simulation"
 
 window-proof:
-	$(PYTHON) tools/check_filter_quote.py "$(WINDOW_ROOT)" --out "$(WINDOW_ROOT)/filter.json"
+	$(PYTHON) tools/check_filter_quote.py "$(WINDOW_ROOT)" --out "$(WINDOW_ROOT)-proof.json"
 	$(PYTHON) tests/check_filter_rejections.py "$(WINDOW_ROOT)"
 
 HORIZON_ROOT ?= build/horizon
