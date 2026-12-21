@@ -18,6 +18,8 @@ from check_antt import JOBS, sha
 from check_axis import CLAIMS as AXIS_CLAIMS
 from check_cells import source as cell_source
 from check_channel import source as channel_source
+from check_filter_quote import CLAIMS as FILTER_CLAIMS
+from check_filter_quote import LIBRARIES as FILTER_IMPORTS
 from check_scan_quote import CASES as SCAN_CASES
 from check_scan_quote import source as scan_source
 from check_tape import source as packed_source
@@ -328,6 +330,21 @@ def check(compared=None):
         "Outdated scan export proof",
     )
     receipts["scan-export"] = exported
+    windows = read(EVIDENCE / "filter-window.json")
+    decisions = read(ROOT / "benchmarks/horizon/window_compact.json")["simulation"]
+    ensure(
+        windows["upstream"] == REVISION
+        and windows["extensions"] == []
+        and set(windows["statements"]) == set(FILTER_CLAIMS)
+        and windows["imports"] == {f: sha(ROOT / f) for f in FILTER_IMPORTS.values()}
+        and all(
+            windows["inputs"][label][f] == decisions[label]["sha256"][f]
+            for label in ("bypass0", "bypass1")
+            for f in ("monitor.sv", "instrumented.sv")
+        ),
+        "Changed OpenTitan sources, hardware or statement list",
+    )
+    receipts["windows-proof"] = windows
     for receipt in receipts.values():
         ensure(
             receipt["axioms"] == [] and receipt["kernels"] == ["new", "proved"],
@@ -346,6 +363,12 @@ def check(compared=None):
             for key in strip:
                 actual.pop(key, None)
                 reference.pop(key, None)
+            if name == "windows-proof":
+                # The verified manifests also bind the viewer and checker build.
+                # Compare all quoted subjects, including reports, RTL and models.
+                for item in (actual, reference):
+                    for label in ("bypass0", "bypass1"):
+                        item["inputs"][label].pop("manifest")
             ensure(actual == reference, f"Fresh {name} results differ from the published claims")
         print("Fresh kernel build and both AnTT kernels match the published claims.")
 

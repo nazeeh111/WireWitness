@@ -82,8 +82,26 @@ Both references construct a table per distinct projection, enumerate every purch
 | Ten-position ring | 1.153 | 20.710 | 1.304 |
 | Twelve separate required pins | 53.348 | 93.495 | 1.076 |
 
-**Negative result.** On all eight RTL profiles at least one reference used less CPU for discovery. With only a few candidate groups, enumeration is a strong baseline. The rank implementation allocated about 1.0 MB of traced Python objects on AXI-Lite, against about 0.13 MB for the set method. These measurements include the work of proposing witnesses, before proof construction. On that design the separate native step alone took approximately 152 ms.
+**Negative result for the initial implementation.** On all eight RTL profiles at least one reference used less CPU for discovery. With only a few candidate groups, enumeration is a strong baseline. The rank implementation allocated about 1.0 MB of traced Python objects on AXI-Lite, against about 0.13 MB for the set method. These measurements include the work of proposing witnesses, before proof construction. On that design the separate native step alone took approximately 152 ms.
 
 **Two different scaling limits.** A ring position carries a hidden bit. Wrapping around replaces it with the current input. Ten positions yield 1,024 incomparable maximal images, costing the set solver about 3.7 MB in traced allocations. Conversely, on the required-pins family each individual pin distinguishes one event from the all-zero case. The correct answer is all pins. The references enumerate 4,096 purchases at twelve pins. We explicitly skip them above that point. The rank search used 97 products and 79.326 ms of median CPU time at 96 pins. This favorable one-state construction says little about difficult weighted covers. The larger synthetic cases compare algorithms without native proofs.
 
 The `last` control has two legal clocks and can report the second event for free. Delaying one clock forces it to report the first, which costs two. At the next deadline there is no target. In the `split` control a single opposed edge separates two repeatable idle regions. Rejecting only cycles through an opposed edge would miss this permanent ambiguity.
+
+### Compact products in the release candidate
+
+A fixed window can start in any pair of reachable states. The [revised search](https://github.com/nazeeh111/WireWitness/commit/05fa5a0fcb617c2a9096cb4f2a62bd2de0c61ba8) numbers each ordered pair once, keeps projected effects in integer adjacency lists and looks up physical input moves only along returned witnesses. It preserves the order of both executions. A pair that swaps its two states every step needs two steps to close. The move reader checks the event tags again at the marked edge because the same endpoints can admit both agreeing and disagreeing events.
+
+The [repeat on Linux](https://github.com/nazeeh111/WireWitness/actions/runs/50704047737) used the same protocol. The [raw second run](window_compact.json) reproduces every original price, attainable tie at the shortest history, all eight proof transcript hashes and the seven monitor digests. Both hardware simulations under both enable policies returned identical counts. These are separate jobs on shared runners, so the differences include machine and load effects. Compare methods within the same job.
+
+| CPU median, ms | Paired layers | State sets | Compact product | Peak traced bytes for compact product |
+| --- | ---: | ---: | ---: | ---: |
+| AXI-Lite | 52.497 | 18.944 | 5.401 | 178,004 |
+| Filter, bypass permitted | 1.829 | 1.453 | 3.755 | 169,304 |
+| Dispatch | 7.474 | 5.750 | 5.383 | 360,940 |
+| FIFO | 0.793 | 0.381 | 0.313 | 38,952 |
+| Ten-position ring | 1.604 | 25.107 | 0.724 | 148,872 |
+| Twelve required pins | 70.927 | 121.555 | 1.269 | 60,312 |
+
+
+Of eight RTL profiles the compact search had the lowest median CPU time on three. At four required pins paired layers still won, 0.239 ms to 0.346 ms. At 96 pins the compiler alone took 51.460 ms and 1,270,196 traced bytes. Neither experiment includes a physical board. See the [concrete proof of the filter optima and two generated monitors](../../docs/verification.md#an-implemented-opentitan-window-from-reset-to-sticky).

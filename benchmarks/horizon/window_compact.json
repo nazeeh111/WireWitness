@@ -1,0 +1,2763 @@
+{
+  "differential": {
+    "bands": 8642,
+    "clip_left": 76,
+    "clip_right": 123,
+    "cuts": 6124,
+    "deadlines": 17518,
+    "empty": 150,
+    "history_changes": 19,
+    "packed": 254,
+    "price_changes": 44,
+    "secondary": 639,
+    "tiny": 8214,
+    "weighted": 256
+  },
+  "simulation": {
+    "bypass0": {
+      "counts": {
+        "bypassed": 840,
+        "canceled": 0,
+        "decisions": 149760,
+        "falls": 1568,
+        "reports": 9872,
+        "rises": 9872,
+        "runs": 17749,
+        "samples": 202980
+      },
+      "gated_alarm_rejected": true,
+      "sha256": {
+        "instrumented.sv": "14f678ac92b8585b1ac3f232891605b946053f2b0978344dfd1d0104e9681d11",
+        "monitor.sv": "5b35cff34ff2acbb17396827ebf4ad166f3327c2634c7b74dc9ceed8aaa1e30f",
+        "report.json": "513a25c568c3094ca293fb2d5bd84034a7919ca0d7ed9b749437a151d1a6c805"
+      }
+    },
+    "bypass1": {
+      "counts": {
+        "bypassed": 840,
+        "canceled": 336,
+        "decisions": 185232,
+        "falls": 1568,
+        "reports": 9536,
+        "rises": 9872,
+        "runs": 17749,
+        "samples": 202980
+      },
+      "gated_alarm_rejected": true,
+      "sha256": {
+        "instrumented.sv": "0cc6eab410c760216aa47baa1255ab22ba7e9c1a88ec49082577816083824f74",
+        "monitor.sv": "5b6506ff3698b23cbcf7f377b02b9ae7ab663c4031220e69d52806d4077f63ad",
+        "report.json": "50e2b58334f3fd1d2984716da79255d65ef6d46480137e7d67f7a8633c06b58c"
+      }
+    },
+    "enabled0": {
+      "counts": {
+        "bypassed": 0,
+        "canceled": 0,
+        "decisions": 4688,
+        "falls": 49,
+        "reports": 309,
+        "rises": 309,
+        "runs": 575,
+        "samples": 6402
+      },
+      "gated_alarm_rejected": null,
+      "sha256": {
+        "attached.sv": "1a556236d313bdf8779f57f097efc5ef69793982b6969a683fa97b13bcf6f097",
+        "instrumented.sv": "500458743db0c4e0c1bb28be9831bf892a3f38bb114419efcddba059ede80ab5",
+        "monitor.sv": "51f97bb0a103cb3c3af1529e64311ba53c92deb373d3bb6b4400f3ab5485ec05",
+        "report.json": "557c66a39bfcdf4a5a3e5f643dffe44407e7518734ad4e405ec0b72368d1e415"
+      }
+    },
+    "enabled1": {
+      "counts": {
+        "bypassed": 0,
+        "canceled": 11,
+        "decisions": 5828,
+        "falls": 49,
+        "reports": 298,
+        "rises": 309,
+        "runs": 575,
+        "samples": 6402
+      },
+      "gated_alarm_rejected": null,
+      "sha256": {
+        "attached.sv": "551b85b1ffa4295251e7608a7858c947428024abc9f9eac72bffb5541b1724df",
+        "instrumented.sv": "deeeb9f809474618070b50e2db9b17c374f973287ddb177b36a4b38e0fa30fc9",
+        "monitor.sv": "ced179d149fe94986f2114955dd2db4d1b085fcbe050f13ac8e7771ba2f2e0f5",
+        "report.json": "436333ddf3fa9d7b56bb466d55f7a807186b9393f6fbb5acaa401836fe493ec4"
+      }
+    }
+  },
+  "study": {
+    "child_peak_bytes": 131710976,
+    "controls": {
+      "last": {
+        "counts": {
+          "covers": 5,
+          "learned": 1,
+          "products": 3
+        },
+        "frontier": [
+          [
+            0,
+            0,
+            1
+          ],
+          [
+            1,
+            2,
+            0
+          ]
+        ],
+        "mask_cells": 32,
+        "masks": 2,
+        "measurements": {
+          "paired": {
+            "cpu_ns": [
+              117450,
+              112510,
+              108533,
+              110286,
+              128239,
+              108773,
+              108793,
+              109324,
+              104565
+            ],
+            "peak_python_bytes": 7568,
+            "wall_ns": [
+              121616,
+              114884,
+              110626,
+              112569,
+              130543,
+              110987,
+              111548,
+              111447,
+              106649
+            ]
+          },
+          "ranked": {
+            "cpu_ns": [
+              248575,
+              251590,
+              229299,
+              252482,
+              236442,
+              258954,
+              246741,
+              250969,
+              230110
+            ],
+            "peak_python_bytes": 15784,
+            "wall_ns": [
+              250866,
+              254002,
+              231510,
+              254704,
+              238674,
+              261456,
+              249183,
+              253411,
+              232342
+            ]
+          },
+          "subsets": {
+            "cpu_ns": [
+              187110,
+              180418,
+              188983,
+              177121,
+              182661,
+              185687,
+              177972,
+              196217,
+              183393
+            ],
+            "peak_python_bytes": 12416,
+            "wall_ns": [
+              189703,
+              182530,
+              191486,
+              179534,
+              184724,
+              187930,
+              180165,
+              198499,
+              185364
+            ]
+          }
+        },
+        "moves": 4,
+        "paired_limits": [
+          3,
+          3
+        ],
+        "projections": 2,
+        "states": 3,
+        "subset_limits": [
+          3,
+          3
+        ],
+        "subset_width": 1,
+        "ties": [
+          [
+            0
+          ],
+          [
+            1
+          ]
+        ]
+      },
+      "pins12": {
+        "counts": {
+          "covers": 13,
+          "learned": 12,
+          "products": 13
+        },
+        "frontier": [
+          [
+            0,
+            12,
+            0
+          ]
+        ],
+        "mask_cells": 4096,
+        "masks": 4096,
+        "measurements": {
+          "paired": {
+            "cpu_ns": [
+              70595852,
+              70450542,
+              71208748,
+              74936751,
+              71729220,
+              72575352,
+              70312864,
+              70927111,
+              70282867
+            ],
+            "peak_python_bytes": 1706140,
+            "wall_ns": [
+              70600493,
+              70467446,
+              71212591,
+              74996035,
+              71732848,
+              72579312,
+              70316565,
+              70939032,
+              70372436
+            ]
+          },
+          "ranked": {
+            "cpu_ns": [
+              1262790,
+              1275334,
+              1309938,
+              1267539,
+              1284932,
+              1239667,
+              1266458,
+              1268911,
+              1272929
+            ],
+            "peak_python_bytes": 60312,
+            "wall_ns": [
+              1265573,
+              1279408,
+              1313893,
+              1270762,
+              1288976,
+              1242560,
+              1269611,
+              1271955,
+              1276092
+            ]
+          },
+          "subsets": {
+            "cpu_ns": [
+              120995949,
+              125370124,
+              119624786,
+              121554643,
+              121608434,
+              122295228,
+              120749288,
+              120812846,
+              122146700
+            ],
+            "peak_python_bytes": 1078096,
+            "wall_ns": [
+              121006592,
+              125372840,
+              119628761,
+              121566233,
+              121612109,
+              122307542,
+              120752831,
+              120815717,
+              122160237
+            ]
+          }
+        },
+        "moves": 13,
+        "paired_limits": [
+          0,
+          0
+        ],
+        "projections": 4096,
+        "states": 1,
+        "subset_limits": [
+          0,
+          0
+        ],
+        "subset_width": 1,
+        "ties": [
+          [
+            4095
+          ]
+        ]
+      },
+      "pins24": {
+        "counts": {
+          "covers": 25,
+          "learned": 24,
+          "products": 25
+        },
+        "excluded": "more than 4096 purchases",
+        "frontier": [
+          [
+            0,
+            24,
+            0
+          ]
+        ],
+        "masks": 16777216,
+        "measurements": {
+          "ranked": {
+            "cpu_ns": [
+              3374858,
+              3333601,
+              3314315,
+              3284509,
+              3368476,
+              3355401,
+              3329844,
+              3328070,
+              3297153
+            ],
+            "peak_python_bytes": 174640,
+            "wall_ns": [
+              3379333,
+              3335982,
+              3316696,
+              3287131,
+              3371578,
+              3358203,
+              3332425,
+              3330422,
+              3299704
+            ]
+          }
+        }
+      },
+      "pins4": {
+        "counts": {
+          "covers": 5,
+          "learned": 4,
+          "products": 5
+        },
+        "frontier": [
+          [
+            0,
+            4,
+            0
+          ]
+        ],
+        "mask_cells": 16,
+        "masks": 16,
+        "measurements": {
+          "paired": {
+            "cpu_ns": [
+              250237,
+              235720,
+              246901,
+              229329,
+              238987,
+              234288,
+              233366,
+              250488,
+              239007
+            ],
+            "peak_python_bytes": 12616,
+            "wall_ns": [
+              254423,
+              237582,
+              249063,
+              231500,
+              240928,
+              236229,
+              235267,
+              252971,
+              241098
+            ]
+          },
+          "ranked": {
+            "cpu_ns": [
+              355364,
+              334045,
+              346267,
+              355644,
+              330899,
+              334866,
+              355594,
+              494644,
+              344393
+            ],
+            "peak_python_bytes": 18360,
+            "wall_ns": [
+              357775,
+              336285,
+              348848,
+              358076,
+              333300,
+              337247,
+              358156,
+              497775,
+              346815
+            ]
+          },
+          "subsets": {
+            "cpu_ns": [
+              381814,
+              381353,
+              378828,
+              374230,
+              379709,
+              381042,
+              371845,
+              369972,
+              378978
+            ],
+            "peak_python_bytes": 14120,
+            "wall_ns": [
+              384054,
+              383543,
+              380928,
+              376450,
+              381901,
+              383272,
+              374095,
+              371962,
+              381018
+            ]
+          }
+        },
+        "moves": 5,
+        "paired_limits": [
+          0,
+          0
+        ],
+        "projections": 16,
+        "states": 1,
+        "subset_limits": [
+          0,
+          0
+        ],
+        "subset_width": 1,
+        "ties": [
+          [
+            15
+          ]
+        ]
+      },
+      "pins48": {
+        "counts": {
+          "covers": 49,
+          "learned": 48,
+          "products": 49
+        },
+        "excluded": "more than 4096 purchases",
+        "frontier": [
+          [
+            0,
+            48,
+            0
+          ]
+        ],
+        "masks": 281474976710656,
+        "measurements": {
+          "ranked": {
+            "cpu_ns": [
+              11754049,
+              11736084,
+              11803741,
+              11659451,
+              11657899,
+              12113870,
+              11764789,
+              11753327,
+              11652208
+            ],
+            "peak_python_bytes": 413672,
+            "wall_ns": [
+              11759172,
+              11739084,
+              11806839,
+              11662412,
+              11660408,
+              12117557,
+              11768158,
+              11756136,
+              11654817
+            ]
+          }
+        }
+      },
+      "pins8": {
+        "counts": {
+          "covers": 9,
+          "learned": 8,
+          "products": 9
+        },
+        "frontier": [
+          [
+            0,
+            8,
+            0
+          ]
+        ],
+        "mask_cells": 256,
+        "masks": 256,
+        "measurements": {
+          "paired": {
+            "cpu_ns": [
+              3709974,
+              3683034,
+              3674518,
+              3664329,
+              3619605,
+              3617521,
+              3660652,
+              3674748,
+              3619224
+            ],
+            "peak_python_bytes": 106632,
+            "wall_ns": [
+              3714937,
+              3685222,
+              3676906,
+              3666578,
+              3622184,
+              3619640,
+              3663241,
+              3677147,
+              3621433
+            ]
+          },
+          "ranked": {
+            "cpu_ns": [
+              740464,
+              722821,
+              740975,
+              777022,
+              734062,
+              719104,
+              760541,
+              698916,
+              749480
+            ],
+            "peak_python_bytes": 35672,
+            "wall_ns": [
+              742952,
+              725269,
+              744916,
+              779649,
+              736760,
+              721512,
+              763370,
+              701334,
+              752358
+            ]
+          },
+          "subsets": {
+            "cpu_ns": [
+              6207482,
+              6192123,
+              6367671,
+              6213533,
+              6163870,
+              6186382,
+              6117494,
+              6153952,
+              6202523
+            ],
+            "peak_python_bytes": 75864,
+            "wall_ns": [
+              6209935,
+              6194617,
+              6370234,
+              6216418,
+              6166606,
+              6188666,
+              6121001,
+              6156326,
+              6205057
+            ]
+          }
+        },
+        "moves": 9,
+        "paired_limits": [
+          0,
+          0
+        ],
+        "projections": 256,
+        "states": 1,
+        "subset_limits": [
+          0,
+          0
+        ],
+        "subset_width": 1,
+        "ties": [
+          [
+            255
+          ]
+        ]
+      },
+      "pins96": {
+        "counts": {
+          "covers": 97,
+          "learned": 96,
+          "products": 97
+        },
+        "excluded": "more than 4096 purchases",
+        "frontier": [
+          [
+            0,
+            96,
+            0
+          ]
+        ],
+        "masks": 79228162514264337593543950336,
+        "measurements": {
+          "ranked": {
+            "cpu_ns": [
+              52180244,
+              50796949,
+              50999667,
+              51370851,
+              51518758,
+              51555035,
+              51459667,
+              51480746,
+              51153394
+            ],
+            "peak_python_bytes": 1270196,
+            "wall_ns": [
+              52184746,
+              50799972,
+              51002528,
+              51384780,
+              51530970,
+              51557661,
+              51463025,
+              51499031,
+              51156104
+            ]
+          }
+        }
+      },
+      "ring10": {
+        "counts": {
+          "covers": 2,
+          "learned": 1,
+          "products": 1
+        },
+        "frontier": [
+          [
+            0,
+            null,
+            null
+          ]
+        ],
+        "mask_cells": 11,
+        "masks": 1,
+        "measurements": {
+          "paired": {
+            "cpu_ns": [
+              1604378,
+              1671544,
+              1549356,
+              1611903,
+              2137975,
+              1551600,
+              1624055,
+              1590523,
+              1566768
+            ],
+            "peak_python_bytes": 106992,
+            "wall_ns": [
+              1609222,
+              1674032,
+              1551555,
+              1615163,
+              2141372,
+              1553899,
+              1627125,
+              1592871,
+              1569178
+            ]
+          },
+          "ranked": {
+            "cpu_ns": [
+              731517,
+              716108,
+              721859,
+              754320,
+              773545,
+              718773,
+              723602,
+              765441,
+              684941
+            ],
+            "peak_python_bytes": 148872,
+            "wall_ns": [
+              734446,
+              719498,
+              724667,
+              757338,
+              777756,
+              722494,
+              726691,
+              768930,
+              687849
+            ]
+          },
+          "subsets": {
+            "cpu_ns": [
+              25106784,
+              25104239,
+              25361991,
+              25404560,
+              25308701,
+              25341323,
+              25015995,
+              24972733,
+              24892383
+            ],
+            "peak_python_bytes": 3678596,
+            "wall_ns": [
+              25110998,
+              25108363,
+              25365902,
+              25408993,
+              25313385,
+              25345995,
+              25020760,
+              24990434,
+              24896800
+            ]
+          }
+        },
+        "moves": 40,
+        "paired_limits": [
+          10,
+          0
+        ],
+        "projections": 1,
+        "states": 20,
+        "subset_limits": [
+          10,
+          0
+        ],
+        "subset_width": 1024,
+        "ties": [
+          []
+        ]
+      },
+      "ring4": {
+        "counts": {
+          "covers": 2,
+          "learned": 1,
+          "products": 1
+        },
+        "frontier": [
+          [
+            0,
+            null,
+            null
+          ]
+        ],
+        "mask_cells": 5,
+        "masks": 1,
+        "measurements": {
+          "paired": {
+            "cpu_ns": [
+              213329,
+              236783,
+              222907,
+              205194,
+              208790,
+              202327,
+              214621,
+              212137,
+              206546
+            ],
+            "peak_python_bytes": 19756,
+            "wall_ns": [
+              217705,
+              239766,
+              225078,
+              207266,
+              210772,
+              204300,
+              216763,
+              214338,
+              208508
+            ]
+          },
+          "ranked": {
+            "cpu_ns": [
+              204833,
+              193943,
+              204102,
+              202187,
+              196437,
+              192320,
+              216865,
+              197440,
+              196428
+            ],
+            "peak_python_bytes": 30360,
+            "wall_ns": [
+              207105,
+              196044,
+              206544,
+              204531,
+              198689,
+              194351,
+              219057,
+              199510,
+              198639
+            ]
+          },
+          "subsets": {
+            "cpu_ns": [
+              317503,
+              309979,
+              329456,
+              311302,
+              309649,
+              325538,
+              326379,
+              324937,
+              315480
+            ],
+            "peak_python_bytes": 42632,
+            "wall_ns": [
+              320226,
+              312251,
+              331727,
+              313624,
+              311900,
+              327879,
+              328721,
+              327059,
+              317540
+            ]
+          }
+        },
+        "moves": 16,
+        "paired_limits": [
+          4,
+          0
+        ],
+        "projections": 1,
+        "states": 8,
+        "subset_limits": [
+          4,
+          0
+        ],
+        "subset_width": 16,
+        "ties": [
+          []
+        ]
+      },
+      "ring6": {
+        "counts": {
+          "covers": 2,
+          "learned": 1,
+          "products": 1
+        },
+        "frontier": [
+          [
+            0,
+            null,
+            null
+          ]
+        ],
+        "mask_cells": 7,
+        "masks": 1,
+        "measurements": {
+          "paired": {
+            "cpu_ns": [
+              477783,
+              469988,
+              445472,
+              468746,
+              464488,
+              458026,
+              456242,
+              496699,
+              445092
+            ],
+            "peak_python_bytes": 35828,
+            "wall_ns": [
+              481695,
+              472489,
+              447712,
+              471196,
+              466668,
+              460145,
+              458733,
+              737963,
+              447081
+            ]
+          },
+          "ranked": {
+            "cpu_ns": [
+              312354,
+              306422,
+              305311,
+              359071,
+              306052,
+              318225,
+              330918,
+              306172,
+              303126
+            ],
+            "peak_python_bytes": 56744,
+            "wall_ns": [
+              314715,
+              308724,
+              307562,
+              361663,
+              308373,
+              320456,
+              333410,
+              308393,
+              305167
+            ]
+          },
+          "subsets": {
+            "cpu_ns": [
+              1184204,
+              1179524,
+              1202076,
+              1187148,
+              1205733,
+              1187690,
+              1196364,
+              1174375,
+              1228545
+            ],
+            "peak_python_bytes": 168648,
+            "wall_ns": [
+              1186806,
+              1182228,
+              1204520,
+              1189422,
+              1208367,
+              1190043,
+              1219568,
+              1176678,
+              1231119
+            ]
+          }
+        },
+        "moves": 24,
+        "paired_limits": [
+          6,
+          0
+        ],
+        "projections": 1,
+        "states": 12,
+        "subset_limits": [
+          6,
+          0
+        ],
+        "subset_width": 64,
+        "ties": [
+          []
+        ]
+      },
+      "ring8": {
+        "counts": {
+          "covers": 2,
+          "learned": 1,
+          "products": 1
+        },
+        "frontier": [
+          [
+            0,
+            null,
+            null
+          ]
+        ],
+        "mask_cells": 9,
+        "masks": 1,
+        "measurements": {
+          "paired": {
+            "cpu_ns": [
+              898479,
+              913016,
+              892388,
+              887789,
+              915831,
+              898700,
+              918697,
+              887920,
+              882329
+            ],
+            "peak_python_bytes": 61928,
+            "wall_ns": [
+              903880,
+              915822,
+              896076,
+              890206,
+              918317,
+              901085,
+              922045,
+              890166,
+              884574
+            ]
+          },
+          "ranked": {
+            "cpu_ns": [
+              481329,
+              482271,
+              449830,
+              497339,
+              466772,
+              455271,
+              493523,
+              488313,
+              482222
+            ],
+            "peak_python_bytes": 91864,
+            "wall_ns": [
+              484000,
+              484681,
+              452160,
+              499889,
+              469202,
+              457581,
+              496654,
+              490743,
+              485012
+            ]
+          },
+          "subsets": {
+            "cpu_ns": [
+              5378642,
+              5295537,
+              5407487,
+              5368553,
+              5328098,
+              5385556,
+              5378693,
+              5332557,
+              5400393
+            ],
+            "peak_python_bytes": 832504,
+            "wall_ns": [
+              5381917,
+              5298351,
+              5410089,
+              5371818,
+              5331312,
+              5399078,
+              5381666,
+              5335240,
+              5403116
+            ]
+          }
+        },
+        "moves": 32,
+        "paired_limits": [
+          8,
+          0
+        ],
+        "projections": 1,
+        "states": 16,
+        "subset_limits": [
+          8,
+          0
+        ],
+        "subset_width": 256,
+        "ties": [
+          []
+        ]
+      },
+      "split": {
+        "counts": {
+          "covers": 2,
+          "learned": 1,
+          "products": 2
+        },
+        "frontier": [
+          [
+            0,
+            7,
+            0
+          ]
+        ],
+        "mask_cells": 8,
+        "masks": 2,
+        "measurements": {
+          "paired": {
+            "cpu_ns": [
+              90970,
+              100437,
+              84849,
+              84178,
+              100117,
+              83877,
+              82214,
+              91531,
+              84117
+            ],
+            "peak_python_bytes": 7272,
+            "wall_ns": [
+              95297,
+              102881,
+              86931,
+              88545,
+              102320,
+              85910,
+              84337,
+              93394,
+              86070
+            ]
+          },
+          "ranked": {
+            "cpu_ns": [
+              139661,
+              132969,
+              132598,
+              139881,
+              131496,
+              128531,
+              141144,
+              133118,
+              131546
+            ],
+            "peak_python_bytes": 8976,
+            "wall_ns": [
+              141995,
+              135102,
+              134771,
+              142155,
+              133578,
+              130663,
+              143376,
+              135462,
+              133768
+            ]
+          },
+          "subsets": {
+            "cpu_ns": [
+              144891,
+              154770,
+              149018,
+              140102,
+              144981,
+              148798,
+              141355,
+              145422,
+              152946
+            ],
+            "peak_python_bytes": 12216,
+            "wall_ns": [
+              147014,
+              156721,
+              151191,
+              142225,
+              147074,
+              151021,
+              143457,
+              147444,
+              155439
+            ]
+          }
+        },
+        "moves": 4,
+        "paired_limits": [
+          1,
+          1
+        ],
+        "projections": 2,
+        "states": 2,
+        "subset_limits": [
+          1,
+          1
+        ],
+        "subset_width": 2,
+        "ties": [
+          [
+            1
+          ]
+        ]
+      }
+    },
+    "host_peak_bytes": 131710976,
+    "kernel": "98c018647dde8e320357c369ea52dcd4dc71af0854178f728311fa85912db9ee",
+    "machine": "x86_64",
+    "platform": "linux",
+    "profiles": {
+      "alignment": {
+        "binding": {
+          "netlist": "9fc5f8149f4d87bdad140ee965dc3993104ddb211e0b8de45f9b6d3a4f9c66c5",
+          "project": "2baba762f8c40a2a8388c043fe3d543900584ddb0e53a5ebc0d38489bd49c60e",
+          "sources": {
+            "pipeline.sv": "28a7ef0d27e611c85821199b299b1254d4a89392e505c89cbfb984283b3045ae"
+          }
+        },
+        "closed_bytes": 11865,
+        "closed_sha256": "a99d64c487f0d41fbc15fccac8f10f6f6a5d16c8d89c6cdc4dc1efeb0cc919a4",
+        "counts": {
+          "covers": 8,
+          "learned": 2,
+          "products": 3
+        },
+        "frontier": [
+          [
+            0,
+            null,
+            null
+          ],
+          [
+            1,
+            0,
+            1
+          ]
+        ],
+        "hardware": [
+          {
+            "eda": {
+              "dut_preservation": {
+                "dut_output_bits": 1,
+                "state_bits": 2,
+                "tap_bus_bits": 1
+              },
+              "integration_elaborated": true,
+              "integration_replay": true,
+              "monitor_replay": true,
+              "observer_equivalence": {
+                "pin_bits": 1,
+                "samples": 3,
+                "word_bits": 3
+              },
+              "source_replay": true,
+              "yosys_sat_checks": 5
+            },
+            "mapping": {
+              "carry": 0,
+              "cells": {
+                "SB_DFF": 2,
+                "SB_DFFESR": 3,
+                "SB_LUT4": 6
+              },
+              "ff": 5,
+              "lut4": 6,
+              "ram": 0
+            },
+            "monitor": {
+              "band": 1,
+              "delay": 1,
+              "history_bits": 2,
+              "kind": "window",
+              "pins": [
+                {
+                  "index": 0,
+                  "net": "pending",
+                  "oldest": 2
+                }
+              ],
+              "previous_samples": 1,
+              "startup_bits": 2,
+              "state_bits": 5,
+              "sticky_bits": 1,
+              "valid": "warm"
+            },
+            "monitor_sha256": "359306e1ccb1539c17d13aa5aad33e6cc44f367e838a6b3d21bedcf1158dae36",
+            "questions": 31,
+            "time_ns": {
+              "eda": 216633423,
+              "mapping": 615191234,
+              "native": 4220327,
+              "plan": 69982171,
+              "replay": 219983869
+            }
+          }
+        ],
+        "mask_cells": 4,
+        "masks": 1,
+        "measurements": {
+          "paired": {
+            "cpu_ns": [
+              109334,
+              94276,
+              88565,
+              86322,
+              96991,
+              119042,
+              91220,
+              92654,
+              94496
+            ],
+            "peak_python_bytes": 8808,
+            "wall_ns": [
+              113310,
+              96450,
+              90829,
+              88414,
+              99274,
+              121716,
+              93795,
+              95137,
+              96810
+            ]
+          },
+          "ranked": {
+            "cpu_ns": [
+              305070,
+              278480,
+              265136,
+              270335,
+              269383,
+              291485,
+              275515,
+              263413,
+              265846
+            ],
+            "peak_python_bytes": 14968,
+            "wall_ns": [
+              307682,
+              280993,
+              267367,
+              272707,
+              271836,
+              294007,
+              277716,
+              265414,
+              268329
+            ]
+          },
+          "subsets": {
+            "cpu_ns": [
+              116106,
+              141184,
+              107781,
+              102972,
+              130493,
+              112119,
+              108272,
+              107962,
+              121437
+            ],
+            "peak_python_bytes": 12080,
+            "wall_ns": [
+              118440,
+              143858,
+              110095,
+              105085,
+              133258,
+              114483,
+              110566,
+              110104,
+              123840
+            ]
+          }
+        },
+        "moves": 8,
+        "paired_limits": [
+          1,
+          1
+        ],
+        "projections": 1,
+        "questions": 26,
+        "states": 4,
+        "subset_limits": [
+          1,
+          1
+        ],
+        "subset_width": 2,
+        "ties": [
+          [],
+          [
+            0
+          ]
+        ],
+        "time_ns": {
+          "build": 69276756,
+          "import": 38255588,
+          "native": 3793944,
+          "replay": 11565511
+        }
+      },
+      "axil": {
+        "binding": {
+          "netlist": "de6d4ebd0c9439c2f0f317dca18c93c1e80dc075acf67f707157781cf7617360",
+          "project": "ba56de46221bb1dc1ac6593c27fb359cf8877f4aca13087f3ae519e1623a3f4a",
+          "sources": {
+            "axil_reg_if_wr.v": "ec2f3d3d97b694dd4ff046d791fc7a0f95856c41049a107eac1aa3b3daab7412"
+          }
+        },
+        "closed_bytes": 2215802,
+        "closed_sha256": "413478613c596a0b4287dfe3b81473b74ecea6e46cb3b3e4b6608ff591c0b799",
+        "counts": {
+          "covers": 9,
+          "learned": 6,
+          "products": 8
+        },
+        "frontier": [
+          [
+            0,
+            5,
+            0
+          ],
+          [
+            1,
+            2,
+            0
+          ]
+        ],
+        "hardware": [
+          {
+            "eda": {
+              "attachment": {
+                "dut_ports": 19,
+                "pin_bits": 6
+              },
+              "dut_preservation": {
+                "dut_output_bits": 74,
+                "state_bits": 74,
+                "tap_bus_bits": 6
+              },
+              "integration_elaborated": true,
+              "monitor_replay": true,
+              "observer_equivalence": {
+                "pin_bits": 6,
+                "samples": 1,
+                "word_bits": 6
+              },
+              "yosys_sat_checks": 4
+            },
+            "mapping": {
+              "carry": 0,
+              "cells": {
+                "SB_DFFESR": 1,
+                "SB_LUT4": 5
+              },
+              "ff": 1,
+              "lut4": 5,
+              "ram": 0
+            },
+            "monitor": {
+              "band": 0,
+              "delay": 0,
+              "history_bits": 0,
+              "kind": "window",
+              "pins": [
+                {
+                  "index": 0,
+                  "net": "s_axil_awready",
+                  "oldest": 0
+                },
+                {
+                  "index": 1,
+                  "net": "s_axil_awvalid",
+                  "oldest": 0
+                },
+                {
+                  "index": 2,
+                  "net": "s_axil_bready",
+                  "oldest": 0
+                },
+                {
+                  "index": 3,
+                  "net": "s_axil_bvalid",
+                  "oldest": 0
+                },
+                {
+                  "index": 4,
+                  "net": "s_axil_wready",
+                  "oldest": 0
+                },
+                {
+                  "index": 5,
+                  "net": "s_axil_wvalid",
+                  "oldest": 0
+                }
+              ],
+              "startup_bits": 0,
+              "state_bits": 1,
+              "sticky_bits": 1,
+              "valid": "warm"
+            },
+            "monitor_sha256": "0c1d7300dec5252798b75ee92fa1419aedbc8f947c14e37af545209973e445b1",
+            "questions": 276,
+            "time_ns": {
+              "eda": 262374405,
+              "mapping": 598242186,
+              "native": 188229265,
+              "plan": 380832704,
+              "replay": 993132800
+            }
+          },
+          {
+            "eda": {
+              "attachment": {
+                "dut_ports": 19,
+                "pin_bits": 3
+              },
+              "dut_preservation": {
+                "dut_output_bits": 74,
+                "state_bits": 74,
+                "tap_bus_bits": 3
+              },
+              "integration_elaborated": true,
+              "monitor_replay": true,
+              "observer_equivalence": {
+                "pin_bits": 3,
+                "samples": 2,
+                "word_bits": 6
+              },
+              "yosys_sat_checks": 5
+            },
+            "mapping": {
+              "carry": 0,
+              "cells": {
+                "SB_DFF": 3,
+                "SB_DFFESR": 1,
+                "SB_LUT4": 6
+              },
+              "ff": 4,
+              "lut4": 6,
+              "ram": 0
+            },
+            "monitor": {
+              "band": 1,
+              "delay": 1,
+              "history_bits": 2,
+              "kind": "window",
+              "pins": [
+                {
+                  "index": 0,
+                  "net": "reg_wr_en",
+                  "oldest": 0
+                },
+                {
+                  "index": 1,
+                  "net": "s_axil_awready",
+                  "oldest": 1
+                },
+                {
+                  "index": 2,
+                  "net": "s_axil_wready",
+                  "oldest": 1
+                }
+              ],
+              "startup_bits": 1,
+              "state_bits": 4,
+              "sticky_bits": 1,
+              "valid": "warm"
+            },
+            "monitor_sha256": "73ea53b47b98f550ed7a87c4bb4b2fcd22e3e685176b428e861d158342fbded4",
+            "questions": 273,
+            "time_ns": {
+              "eda": 287237580,
+              "mapping": 615890617,
+              "native": 181021871,
+              "plan": 353861597,
+              "replay": 1017456485
+            }
+          }
+        ],
+        "mask_cells": 384,
+        "masks": 64,
+        "measurements": {
+          "paired": {
+            "cpu_ns": [
+              52128888,
+              52497036,
+              52340373,
+              52563661,
+              52481387,
+              52578508,
+              51613795,
+              52781858,
+              52539936
+            ],
+            "peak_python_bytes": 153112,
+            "wall_ns": [
+              52144947,
+              52501951,
+              52345229,
+              52569206,
+              52487264,
+              52583162,
+              51639126,
+              52787593,
+              52543919
+            ]
+          },
+          "ranked": {
+            "cpu_ns": [
+              5362522,
+              5381698,
+              5538962,
+              5400644,
+              5483639,
+              5419599,
+              5364837,
+              5411784,
+              5345491
+            ],
+            "peak_python_bytes": 178004,
+            "wall_ns": [
+              5367478,
+              5386813,
+              5543745,
+              5405167,
+              5489083,
+              5424334,
+              5369050,
+              5416679,
+              5350405
+            ]
+          },
+          "subsets": {
+            "cpu_ns": [
+              19018535,
+              18834291,
+              19082806,
+              18977639,
+              19061075,
+              18818211,
+              18885707,
+              18942453,
+              18943585
+            ],
+            "peak_python_bytes": 129440,
+            "wall_ns": [
+              19071627,
+              18952395,
+              19089480,
+              18995154,
+              19065686,
+              18823305,
+              18890220,
+              18947556,
+              18949199
+            ]
+          }
+        },
+        "moves": 208,
+        "paired_limits": [
+          1,
+          2
+        ],
+        "projections": 64,
+        "questions": 266,
+        "states": 17,
+        "subset_limits": [
+          1,
+          2
+        ],
+        "subset_width": 8,
+        "ties": [
+          [
+            61
+          ],
+          [
+            3,
+            5
+          ]
+        ],
+        "time_ns": {
+          "build": 629684992,
+          "import": 77278353,
+          "native": 182179454,
+          "replay": 696576365
+        }
+      },
+      "bypass": {
+        "binding": {
+          "netlist": "d8110a532508f8f456cf59112cc43be817e9369056d24b7449b680c089cc3171",
+          "project": "2e2394d905415abf6798db68c2e95135e02335ecce8d4efe61fea11595af69dc",
+          "sources": {
+            "prim_filter.sv": "a93454041ca882103395f8b1ce418591368de67b6e60edd395a8a158494c554a"
+          }
+        },
+        "closed_bytes": 378225,
+        "closed_sha256": "72ecaf043fd08ef11167731675ea5d4a2ab60bc3717d49dbe650179bff593d01",
+        "counts": {
+          "covers": 17,
+          "learned": 5,
+          "products": 7
+        },
+        "frontier": [
+          [
+            0,
+            6,
+            3
+          ],
+          [
+            1,
+            2,
+            0
+          ]
+        ],
+        "hardware": [
+          {
+            "eda": {
+              "dut_preservation": {
+                "dut_output_bits": 1,
+                "state_bits": 4,
+                "tap_bus_bits": 2
+              },
+              "integration_elaborated": true,
+              "integration_replay": true,
+              "monitor_replay": true,
+              "observer_equivalence": {
+                "pin_bits": 2,
+                "samples": 4,
+                "word_bits": 8
+              },
+              "source_replay": true,
+              "yosys_sat_checks": 5
+            },
+            "mapping": {
+              "carry": 0,
+              "cells": {
+                "SB_DFF": 3,
+                "SB_DFFESR": 3,
+                "SB_LUT4": 8
+              },
+              "ff": 6,
+              "lut4": 8,
+              "ram": 0
+            },
+            "monitor": {
+              "band": 0,
+              "delay": 0,
+              "history_bits": 3,
+              "kind": "window",
+              "pins": [
+                {
+                  "index": 0,
+                  "net": "filter_i",
+                  "oldest": 3
+                },
+                {
+                  "index": 1,
+                  "net": "stored_value_q",
+                  "oldest": 0
+                }
+              ],
+              "previous_samples": 3,
+              "startup_bits": 2,
+              "state_bits": 6,
+              "sticky_bits": 1,
+              "valid": "warm"
+            },
+            "monitor_sha256": "5b35cff34ff2acbb17396827ebf4ad166f3327c2634c7b74dc9ceed8aaa1e30f",
+            "questions": 127,
+            "time_ns": {
+              "eda": 230073309,
+              "mapping": 610709141,
+              "native": 39534656,
+              "plan": 162029340,
+              "replay": 364162593
+            }
+          },
+          {
+            "eda": {
+              "dut_preservation": {
+                "dut_output_bits": 1,
+                "state_bits": 4,
+                "tap_bus_bits": 1
+              },
+              "integration_elaborated": true,
+              "integration_replay": true,
+              "monitor_replay": true,
+              "observer_equivalence": {
+                "pin_bits": 1,
+                "samples": 2,
+                "word_bits": 2
+              },
+              "source_replay": true,
+              "yosys_sat_checks": 5
+            },
+            "mapping": {
+              "carry": 0,
+              "cells": {
+                "SB_DFF": 2,
+                "SB_DFFESR": 1,
+                "SB_LUT4": 4
+              },
+              "ff": 3,
+              "lut4": 4,
+              "ram": 0
+            },
+            "monitor": {
+              "band": 1,
+              "delay": 1,
+              "history_bits": 1,
+              "kind": "window",
+              "pins": [
+                {
+                  "index": 0,
+                  "net": "stored_value_q",
+                  "oldest": 1
+                }
+              ],
+              "startup_bits": 1,
+              "state_bits": 3,
+              "sticky_bits": 1,
+              "valid": "warm"
+            },
+            "monitor_sha256": "5b6506ff3698b23cbcf7f377b02b9ae7ab663c4031220e69d52806d4077f63ad",
+            "questions": 125,
+            "time_ns": {
+              "eda": 202044972,
+              "mapping": 600679398,
+              "native": 39480406,
+              "plan": 141600608,
+              "replay": 328612267
+            }
+          }
+        ],
+        "mask_cells": 40,
+        "masks": 4,
+        "measurements": {
+          "paired": {
+            "cpu_ns": [
+              1859656,
+              1820322,
+              1846431,
+              1807959,
+              1894751,
+              1813048,
+              1828648,
+              1853043,
+              1827395
+            ],
+            "peak_python_bytes": 55532,
+            "wall_ns": [
+              1864897,
+              1823199,
+              1848838,
+              1810496,
+              1897758,
+              1815505,
+              1831545,
+              1855780,
+              1830013
+            ]
+          },
+          "ranked": {
+            "cpu_ns": [
+              3755028,
+              3708041,
+              3733378,
+              3796916,
+              3700997,
+              3705435,
+              3779273,
+              3772891,
+              3786837
+            ],
+            "peak_python_bytes": 169304,
+            "wall_ns": [
+              3769559,
+              3710419,
+              3735836,
+              3799704,
+              3705129,
+              3707764,
+              3782763,
+              3776342,
+              3789606
+            ]
+          },
+          "subsets": {
+            "cpu_ns": [
+              1435313,
+              1465640,
+              1452765,
+              1440102,
+              1431675,
+              1430583,
+              1453126,
+              1455901,
+              1456231
+            ],
+            "peak_python_bytes": 71680,
+            "wall_ns": [
+              1438094,
+              1468690,
+              1455657,
+              1442762,
+              1434287,
+              1433035,
+              1456188,
+              1459464,
+              1459023
+            ]
+          }
+        },
+        "moves": 64,
+        "paired_limits": [
+          4,
+          1
+        ],
+        "projections": 4,
+        "questions": 120,
+        "states": 16,
+        "subset_limits": [
+          4,
+          1
+        ],
+        "subset_width": 16,
+        "ties": [
+          [
+            3
+          ],
+          [
+            1
+          ]
+        ],
+        "time_ns": {
+          "build": 162781667,
+          "import": 44376259,
+          "native": 41093535,
+          "replay": 136117002
+        }
+      },
+      "dispatch": {
+        "binding": {
+          "netlist": "ec28c830abad9bcc1db2492eeb5b2dd37b8a741e523b47598f146f7ed7794238",
+          "project": "6d012fe477a6c663cf0ebf1049a0fe313f8091b66fab20fe5d7070af76b4b42e",
+          "sources": {
+            "dispatch.sv": "08bd88428c3e2f875db7c45e203817ccf9d969f1a09d17af2baec29abd2b9128"
+          }
+        },
+        "closed_bytes": 1743939,
+        "closed_sha256": "a03524c015826824a7acd1ce6ce0dda838b141d26203f2bf98fbe8657b6e1acc",
+        "counts": {
+          "covers": 10,
+          "learned": 1,
+          "products": 5
+        },
+        "frontier": [
+          [
+            0,
+            8,
+            0
+          ],
+          [
+            1,
+            5,
+            0
+          ],
+          [
+            2,
+            2,
+            0
+          ],
+          [
+            4,
+            0,
+            0
+          ]
+        ],
+        "hardware": [],
+        "mask_cells": 400,
+        "masks": 16,
+        "measurements": {
+          "paired": {
+            "cpu_ns": [
+              7358283,
+              7502843,
+              7409679,
+              7400812,
+              7489828,
+              7509816,
+              7521347,
+              7373270,
+              7474018
+            ],
+            "peak_python_bytes": 147104,
+            "wall_ns": [
+              7364934,
+              7507799,
+              7414806,
+              7405098,
+              7494233,
+              7513920,
+              7525151,
+              7377126,
+              7477422
+            ]
+          },
+          "ranked": {
+            "cpu_ns": [
+              5319241,
+              5382911,
+              5303392,
+              5344008,
+              5384334,
+              5496131,
+              5543690,
+              5578016,
+              5379164
+            ],
+            "peak_python_bytes": 360940,
+            "wall_ns": [
+              5323437,
+              5387677,
+              5307548,
+              5348034,
+              5389110,
+              5513470,
+              5548196,
+              5582199,
+              5382898
+            ]
+          },
+          "subsets": {
+            "cpu_ns": [
+              5770666,
+              5776686,
+              5676719,
+              5687550,
+              5750347,
+              5755187,
+              5717786,
+              5813475,
+              5748243
+            ],
+            "peak_python_bytes": 93328,
+            "wall_ns": [
+              5775779,
+              5781629,
+              5681384,
+              5692032,
+              5754589,
+              5758898,
+              5721728,
+              5818017,
+              5751944
+            ]
+          }
+        },
+        "moves": 96,
+        "paired_limits": [
+          4,
+          4
+        ],
+        "projections": 8,
+        "questions": 178,
+        "states": 24,
+        "subset_limits": [
+          4,
+          4
+        ],
+        "subset_width": 24,
+        "ties": [
+          [
+            1,
+            8
+          ],
+          [
+            2
+          ],
+          [
+            4
+          ],
+          [
+            0
+          ]
+        ],
+        "time_ns": {
+          "build": 329707545,
+          "import": 41003016,
+          "native": 142106223,
+          "replay": 531565810
+        }
+      },
+      "enabled": {
+        "binding": {
+          "netlist": "d8110a532508f8f456cf59112cc43be817e9369056d24b7449b680c089cc3171",
+          "project": "cea0105222e6198a01ea473e0abb57cb1ac5e636a23f6982408ab7886fa74637",
+          "sources": {
+            "prim_filter.sv": "a93454041ca882103395f8b1ce418591368de67b6e60edd395a8a158494c554a"
+          }
+        },
+        "closed_bytes": 291485,
+        "closed_sha256": "87cba62c3945258904dcdbb212c8efcd110cc4787e2933995fa5ba7de65a86c9",
+        "counts": {
+          "covers": 16,
+          "learned": 4,
+          "products": 6
+        },
+        "frontier": [
+          [
+            0,
+            4,
+            3
+          ],
+          [
+            1,
+            0,
+            0
+          ]
+        ],
+        "hardware": [
+          {
+            "eda": {
+              "attachment": {
+                "dut_ports": 5,
+                "pin_bits": 2
+              },
+              "dut_preservation": {
+                "dut_output_bits": 1,
+                "state_bits": 4,
+                "tap_bus_bits": 2
+              },
+              "integration_elaborated": true,
+              "integration_replay": true,
+              "monitor_replay": true,
+              "observer_equivalence": {
+                "pin_bits": 2,
+                "samples": 4,
+                "word_bits": 8
+              },
+              "source_replay": true,
+              "yosys_sat_checks": 5
+            },
+            "mapping": {
+              "carry": 0,
+              "cells": {
+                "SB_DFF": 3,
+                "SB_DFFESR": 3,
+                "SB_LUT4": 8
+              },
+              "ff": 6,
+              "lut4": 8,
+              "ram": 0
+            },
+            "monitor": {
+              "band": 0,
+              "delay": 0,
+              "history_bits": 3,
+              "kind": "window",
+              "pins": [
+                {
+                  "index": 0,
+                  "net": "filter_i",
+                  "oldest": 3
+                },
+                {
+                  "index": 1,
+                  "net": "filter_o",
+                  "oldest": 0
+                }
+              ],
+              "previous_samples": 3,
+              "startup_bits": 2,
+              "state_bits": 6,
+              "sticky_bits": 1,
+              "valid": "warm"
+            },
+            "monitor_sha256": "51f97bb0a103cb3c3af1529e64311ba53c92deb373d3bb6b4400f3ab5485ec05",
+            "questions": 93,
+            "time_ns": {
+              "eda": 230058269,
+              "mapping": 613340998,
+              "native": 33858011,
+              "plan": 136888281,
+              "replay": 346637384
+            }
+          },
+          {
+            "eda": {
+              "attachment": {
+                "dut_ports": 5,
+                "pin_bits": 1
+              },
+              "dut_preservation": {
+                "dut_output_bits": 1,
+                "state_bits": 4,
+                "tap_bus_bits": 1
+              },
+              "integration_elaborated": true,
+              "integration_replay": true,
+              "monitor_replay": true,
+              "observer_equivalence": {
+                "pin_bits": 1,
+                "samples": 2,
+                "word_bits": 2
+              },
+              "source_replay": true,
+              "yosys_sat_checks": 5
+            },
+            "mapping": {
+              "carry": 0,
+              "cells": {
+                "SB_DFF": 2,
+                "SB_DFFESR": 1,
+                "SB_LUT4": 4
+              },
+              "ff": 3,
+              "lut4": 4,
+              "ram": 0
+            },
+            "monitor": {
+              "band": 1,
+              "delay": 1,
+              "history_bits": 1,
+              "kind": "window",
+              "pins": [
+                {
+                  "index": 0,
+                  "net": "filter_o",
+                  "oldest": 1
+                }
+              ],
+              "startup_bits": 1,
+              "state_bits": 3,
+              "sticky_bits": 1,
+              "valid": "warm"
+            },
+            "monitor_sha256": "ced179d149fe94986f2114955dd2db4d1b085fcbe050f13ac8e7771ba2f2e0f5",
+            "questions": 92,
+            "time_ns": {
+              "eda": 205430960,
+              "mapping": 597380376,
+              "native": 32925277,
+              "plan": 129811212,
+              "replay": 320334063
+            }
+          }
+        ],
+        "mask_cells": 40,
+        "masks": 4,
+        "measurements": {
+          "paired": {
+            "cpu_ns": [
+              1318725,
+              1316841,
+              1288849,
+              1272739,
+              1254825,
+              1258663,
+              1248354,
+              1292366,
+              1264824
+            ],
+            "peak_python_bytes": 38216,
+            "wall_ns": [
+              1325244,
+              1319373,
+              1291471,
+              1275041,
+              1257038,
+              1261084,
+              1250615,
+              1294557,
+              1267757
+            ]
+          },
+          "ranked": {
+            "cpu_ns": [
+              2568330,
+              2582687,
+              2553022,
+              2480346,
+              2456871,
+              2544486,
+              2509320,
+              2457985,
+              2439760
+            ],
+            "peak_python_bytes": 149456,
+            "wall_ns": [
+              2570870,
+              2585728,
+              2556013,
+              2482806,
+              2459553,
+              2547055,
+              2511930,
+              2460614,
+              2442301
+            ]
+          },
+          "subsets": {
+            "cpu_ns": [
+              975944,
+              965966,
+              968991,
+              950186,
+              973620,
+              965565,
+              960525,
+              1425354,
+              956648
+            ],
+            "peak_python_bytes": 47680,
+            "wall_ns": [
+              979020,
+              968701,
+              971376,
+              952421,
+              976045,
+              967870,
+              963071,
+              1428106,
+              958753
+            ]
+          }
+        },
+        "moves": 32,
+        "paired_limits": [
+          4,
+          1
+        ],
+        "projections": 4,
+        "questions": 87,
+        "states": 16,
+        "subset_limits": [
+          4,
+          1
+        ],
+        "subset_width": 16,
+        "ties": [
+          [
+            2
+          ],
+          [
+            0
+          ]
+        ],
+        "time_ns": {
+          "build": 114115201,
+          "import": 39765263,
+          "native": 33178498,
+          "replay": 107281815
+        }
+      },
+      "fifo": {
+        "binding": {
+          "netlist": "380942eb984e61d4f75db01912fff4dfa740c703960aaea86f78b83f7bae775d",
+          "project": "be8aae6b337c0078d9d5f9a77131e0ac465e0c25ac52ac14cb1dffe99161bb5d",
+          "sources": {
+            "sfifo.v": "76a653781f1ecca1c1da92c4e5105ecd5d0f832b13cbfd31300ec88d9947e0c1"
+          }
+        },
+        "closed_bytes": 88238,
+        "closed_sha256": "1f7ff1e56293d6c64a9983a2ede84ecab71137ac5f2c095e4ead51e9e682d074",
+        "counts": {
+          "covers": 2,
+          "learned": 1,
+          "products": 2
+        },
+        "frontier": [
+          [
+            0,
+            3,
+            0
+          ]
+        ],
+        "hardware": [],
+        "mask_cells": 16,
+        "masks": 4,
+        "measurements": {
+          "paired": {
+            "cpu_ns": [
+              804373,
+              792361,
+              797130,
+              792180,
+              801317,
+              784636,
+              827206,
+              783845,
+              792591
+            ],
+            "peak_python_bytes": 26660,
+            "wall_ns": [
+              808463,
+              794558,
+              799306,
+              795800,
+              803765,
+              786582,
+              829913,
+              786413,
+              794748
+            ]
+          },
+          "ranked": {
+            "cpu_ns": [
+              328514,
+              312865,
+              302736,
+              320789,
+              290012,
+              291064,
+              340156,
+              293198,
+              312604
+            ],
+            "peak_python_bytes": 38952,
+            "wall_ns": [
+              330916,
+              315237,
+              304987,
+              323582,
+              292484,
+              293506,
+              343078,
+              295749,
+              315407
+            ]
+          },
+          "subsets": {
+            "cpu_ns": [
+              382295,
+              371835,
+              383236,
+              378908,
+              379599,
+              442157,
+              381674,
+              376705,
+              381223
+            ],
+            "peak_python_bytes": 41688,
+            "wall_ns": [
+              384685,
+              373995,
+              385467,
+              381409,
+              381650,
+              445609,
+              384454,
+              378944,
+              383333
+            ]
+          }
+        },
+        "moves": 36,
+        "paired_limits": [
+          1,
+          1
+        ],
+        "projections": 4,
+        "questions": 68,
+        "states": 9,
+        "subset_limits": [
+          1,
+          1
+        ],
+        "subset_width": 2,
+        "ties": [
+          [
+            2
+          ]
+        ],
+        "time_ns": {
+          "build": 113485522,
+          "import": 101003239,
+          "native": 14055874,
+          "replay": 50135793
+        }
+      },
+      "skid": {
+        "binding": {
+          "netlist": "2b38ccacfbcb791c867dfb64b4d1ffcb590ee06c173c4ab4080972b3f15a6203",
+          "project": "c6d1ec80dcf023dca74827f26d89a3dd6d792c292df921e04fd1f442f2aa5829",
+          "sources": {
+            "axis_register.v": "599fde2d6c2d806643bbffb7c444297e69a71871f962d4b741ec1914342e0d39"
+          }
+        },
+        "closed_bytes": 31744,
+        "closed_sha256": "5ae74514e203dcf22dabbd031d2ce76f25b7a2175f95f23a04b8882089682e75",
+        "counts": {
+          "covers": 5,
+          "learned": 2,
+          "products": 4
+        },
+        "frontier": [
+          [
+            0,
+            6,
+            0
+          ],
+          [
+            1,
+            2,
+            0
+          ]
+        ],
+        "hardware": [],
+        "mask_cells": 16,
+        "masks": 4,
+        "measurements": {
+          "paired": {
+            "cpu_ns": [
+              222185,
+              215202,
+              226603,
+              210644,
+              234127,
+              215393,
+              210003,
+              228758,
+              219310
+            ],
+            "peak_python_bytes": 15340,
+            "wall_ns": [
+              226000,
+              217224,
+              228715,
+              212665,
+              236590,
+              217655,
+              212034,
+              231240,
+              221772
+            ]
+          },
+          "ranked": {
+            "cpu_ns": [
+              398945,
+              391972,
+              383557,
+              405879,
+              381272,
+              383046,
+              415477,
+              389107,
+              396541
+            ],
+            "peak_python_bytes": 22208,
+            "wall_ns": [
+              401476,
+              394233,
+              385998,
+              408269,
+              383613,
+              385407,
+              417946,
+              391939,
+              398992
+            ]
+          },
+          "subsets": {
+            "cpu_ns": [
+              432658,
+              447176,
+              416399,
+              409275,
+              422790,
+              440303,
+              415036,
+              418221,
+              417570
+            ],
+            "peak_python_bytes": 23288,
+            "wall_ns": [
+              435179,
+              449806,
+              418357,
+              411595,
+              425031,
+              443995,
+              417436,
+              420542,
+              419901
+            ]
+          }
+        },
+        "moves": 16,
+        "paired_limits": [
+          1,
+          1
+        ],
+        "projections": 4,
+        "questions": 35,
+        "states": 4,
+        "subset_limits": [
+          1,
+          1
+        ],
+        "subset_width": 4,
+        "ties": [
+          [
+            3
+          ],
+          [
+            1
+          ]
+        ],
+        "time_ns": {
+          "build": 82678394,
+          "import": 64281586,
+          "native": 6382216,
+          "replay": 25366303
+        }
+      },
+      "skid_hidden": {
+        "binding": {
+          "netlist": "2b38ccacfbcb791c867dfb64b4d1ffcb590ee06c173c4ab4080972b3f15a6203",
+          "project": "bfe214e0b2ffdcb3d5423768035906be2260248569c02d00e2f8392ca0836d61",
+          "sources": {
+            "axis_register.v": "599fde2d6c2d806643bbffb7c444297e69a71871f962d4b741ec1914342e0d39"
+          }
+        },
+        "closed_bytes": 15424,
+        "closed_sha256": "5a792ab85c79700f32d8a843e5526799ca516dc5732c6770173e7c0cda735cae",
+        "counts": {
+          "covers": 2,
+          "learned": 1,
+          "products": 1
+        },
+        "frontier": [
+          [
+            0,
+            null,
+            null
+          ]
+        ],
+        "hardware": [],
+        "mask_cells": 4,
+        "masks": 1,
+        "measurements": {
+          "paired": {
+            "cpu_ns": [
+              95759,
+              92022,
+              87483,
+              84027,
+              89768,
+              88105,
+              84107,
+              90419,
+              123862
+            ],
+            "peak_python_bytes": 9984,
+            "wall_ns": [
+              99735,
+              94385,
+              89747,
+              86010,
+              92011,
+              90268,
+              86251,
+              92742,
+              126936
+            ]
+          },
+          "ranked": {
+            "cpu_ns": [
+              126135,
+              124302,
+              121898,
+              120906,
+              116308,
+              114014,
+              119624,
+              116107,
+              112470
+            ],
+            "peak_python_bytes": 11848,
+            "wall_ns": [
+              128399,
+              126776,
+              124642,
+              123029,
+              118580,
+              116356,
+              122007,
+              118491,
+              114753
+            ]
+          },
+          "subsets": {
+            "cpu_ns": [
+              122719,
+              116238,
+              119714,
+              111148,
+              115085,
+              115496,
+              111498,
+              113472,
+              137517
+            ],
+            "peak_python_bytes": 14040,
+            "wall_ns": [
+              125242,
+              118651,
+              121916,
+              113170,
+              117418,
+              117599,
+              113631,
+              115896,
+              139991
+            ]
+          }
+        },
+        "moves": 12,
+        "paired_limits": [
+          1,
+          1
+        ],
+        "projections": 1,
+        "questions": 28,
+        "states": 4,
+        "subset_limits": [
+          1,
+          1
+        ],
+        "subset_width": 2,
+        "ties": [
+          []
+        ],
+        "time_ns": {
+          "build": 77187582,
+          "import": 63999963,
+          "native": 4277693,
+          "replay": 17468128
+        }
+      }
+    },
+    "python": "3.13.18"
+  },
+  "tools": {
+    "checker_sha256": "98c018647dde8e320357c369ea52dcd4dc71af0854178f728311fa85912db9ee",
+    "iverilog": "Icarus Verilog version 14.0 (devel) (s20260301-670-g2b8d42dc0-dirty)",
+    "python": "3.13.18",
+    "yosys": "Yosys 0.70+219 (git sha1 5053d0e26, Release, Clang /usr/bin/clang++ 21.1.8)",
+    "z3": "Z3 version 4.15.5 - 64 bit"
+  }
+}
