@@ -91,7 +91,7 @@ test("changing designs resets the requested delay and identifies a repeating obs
   assert.equal(el("#hardware").hidden,true);
   choose(3);
   assert.equal(el("#price").textContent,"1");
-  assert.match(el("#explain").textContent,/Earlier readings matter/);
+  assert.match(el("#explain").textContent,/Only earlier readings distinguish this pair/);
   assert.match(el("#hardware").textContent,/Impossible readings/);
   click("#prev");
   assert.ok(el("#prev").disabled);
@@ -155,7 +155,10 @@ test("three evidence-backed filter contracts preserve the selected delay",{skip}
   assert.equal(document.querySelectorAll("#modes button").length,3);
   assert.equal(el("#price").textContent,"6");
   assert.match(el("#history").textContent,/3 earlier readings/);
+  assert.doesNotMatch(el("#explain").textContent,/Only earlier readings/);
   click("#showShort");
+  assert.equal(el("#scopeHeading").textContent,"One fewer reading");
+  assert.equal(el(".legend .a").textContent,"A · event");
   assert.match(el("#explain").textContent,/2 earlier readings.*all offered probes agree/);
   assert.equal(el("#entries").hidden,false);
   assert.match(el("#entries div").textContent,/A · S\d+/);

@@ -2,6 +2,8 @@
 
 [Try the interactive comparison](https://nazeeh111.github.io/WireWitness/horizon.html) or [read the contract](../../docs/horizon.md).
 
+For a capture that starts late, see the [fixed-window follow-up](windows.md). It compares continuous observation with a priced window of earlier and later readings, including four generated OpenTitan monitors and two independent reference algorithms.
+
 This study prices a fixed set of live probe groups for **every** finite detection delay. A monitor sees every clock from a common reset. A price of zero allows existing observations and arbitrary state. A hidden interval means the full menu is insufficient. One clock of delay can make a cheaper tap useful. It can also do nothing.
 
 | Design | Minimum price as the deadline moves | What changes |

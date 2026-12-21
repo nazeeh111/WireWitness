@@ -149,7 +149,7 @@
     const exists = !!r.witnesses.length;
     $("compare").hidden=!exists;
     $("noPair").hidden=exists;
-    $("scopeHeading").textContent=exists?"Two legal histories":"Existing readings suffice";
+    $("scopeHeading").textContent=shorter && exists?"One fewer reading":exists?"Two legal histories":"Existing readings suffice";
     $("entries").hidden=true;
     if (!exists) return;
     const row=r.witnesses[pair], b=r.bands[active], focus=row.target, due=focus+d;
@@ -221,7 +221,7 @@
       text="This pair has only "+readings(focus)+". The selected window requires "+back+".";
     } else if (hit) {
       text=hit.name+" first separates A and B at sample "+hit.first+".";
-      if (hit.first<focus) text+=" Earlier readings matter here.";
+      if (hit.first<focus && !traces.some(t=>t.j>=0 && (t.seen || t.bought) && t.bad.slice(focus,due+1)!==t.clear.slice(focus,due+1))) text+=" Only earlier readings distinguish this pair on these probes.";
       if (!hit.seen && next) text+=" Wait until sample "+next.first+" and "+next.name+" would also separate them.";
     } else if (b.cost===null && b.end===null && row.loop!==null) {
       text="Both histories can repeat from sample "+row.loop+". Every offered reading stays identical while the marked events disagree.";
@@ -257,11 +257,17 @@
     const short=b.shorter;
     const missing=short?.proof_pairs.find((_,i)=>!short.separators[i].some(k=>b.selected.includes(k)));
     $("showShort").hidden=missing==null;
-    $("showShort").onclick=()=>selectPair(missing,true);
+    $("showShort").onclick=()=>{
+      selectPair(missing,true);
+      const title=$("scopeHeading");
+      title.focus({preventScroll:true});
+      $("compare").parentElement.scrollIntoView?.({block:"nearest"});
+    };
     $("history").hidden=r.lookback==null;
     const h=previous(b);
     $("history").textContent=h==null?"No finite history works.":
       (r.lookback==="finite"?"Shortest at this price · ":"Fixed window · ")+readings(h);
+    shorter=false;
     $("entries").open=false;
     $("deadline").value=String(d);
     $("deadline").setAttribute("aria-valuetext",clocks(d));
