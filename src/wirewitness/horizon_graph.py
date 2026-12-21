@@ -35,35 +35,21 @@ def peel(edges, inverse):
     return ranks
 
 
-def walk(edges, ranks, pair, stop=None):
+def walk(edges, rank, pair, stop=None):
     """Return a longest matched path, truncating at a requested depth or one lap."""
     path, visited = [], {}
     while pair not in visited and edges[pair] and len(path) != stop:
         visited[pair] = len(path)
-        wanted = max(0, ranks.get(pair, 0) - 1)
-        nxt = next(q for q in edges[pair] if ranks.get(q, 0) == wanted)
-        path.append(edges[pair][nxt])
+        wanted = max(0, rank(pair) - 1)
+        nxt = next(q for q in edges[pair] if rank(q) == wanted)
+        path.append((pair, nxt))
         pair = nxt
     return path, visited.get(pair)
 
 
-def obstruction(p, parent, edges, ranks, seed, lookback, reverse, past):
-    source, mark_edge, pair = seed
-    path = []
-    entry = None
-    if lookback is None:
-        while parent[source] is not None:
-            source, edge = parent[source]
-            path.append(edge)
-    else:
-        stop = None if lookback == "finite" else lookback
-        path, cycle = walk(reverse, past, source, stop)
-        if cycle is not None:
-            entry = len(path) - cycle
-    path.reverse()
+def obstruction(p, path, mark_edge, future, cycle):
     mark = len(path)
     path.append(mark_edge)
-    future, cycle = walk(edges, ranks, pair)
     path.extend(future)
     if not p.moves[path[mark][0]][2]:
         path = [(j, i) for i, j in path]
@@ -72,8 +58,105 @@ def obstruction(p, parent, edges, ranks, seed, lookback, reverse, past):
         "clear": [y for x, y in path],
         "mark": mark,
         "loop": None if cycle is None else mark + 1 + cycle,
-        **({"past_loop_end": entry} if lookback is not None else {}),
     }
+
+
+def depths(edges, inverse):
+    """One plus the maximum run length, with zero for every pumpable pair."""
+    left = list(map(len, edges))
+    rank = [0] * len(edges)
+    queue = [q for q, count in enumerate(left) if not count]
+    for q in queue:
+        rank[q] = 1
+    # FIFO processes ranks in ascending order. The last edge consumed
+    # attains the maximum, even if the same pair occurs more than once.
+    for q in queue:
+        for a in inverse[q]:
+            left[a] -= 1
+            if not left[a]:
+                rank[a] = rank[q] + 1
+                queue.append(a)
+    return rank
+
+
+def sliding(p, mask, budget, lookback, stretch):
+    """Every ordered pair is eligible at window start. Encode (a,b) as a*n+b."""
+    n = len(p.states)
+    size = n * n
+    counts = defaultdict(int)
+    groups = [{} for _ in range(n)]
+    for i, (a, word, event, t, _) in enumerate(p.moves):
+        counts[word & mask] += 1
+        # Keep the first concrete move of each projected effect.
+        groups[a].setdefault(word & mask, {}).setdefault((t, event), i)
+    if sum(x * x for x in counts.values()) > MAX_ARCS:
+        raise Limit("Too many matched move pairs for the delay analysis")
+    edges = [[] for _ in range(size)]
+    reverse = [[] for _ in range(size)]
+    marked = []
+    for a, left in enumerate(groups):
+        budget.remaining()
+        for b, right in enumerate(groups):
+            q = a * n + b
+            for word, xs in left.items():
+                if ys := right.get(word):
+                    for c, hit in xs:
+                        base = c * n
+                        for d, event in ys:
+                            v = base + d
+                            edges[q].append(v)
+                            reverse[v].append(q)
+                            if hit != event:
+                                marked.append((q, v))
+
+    def move(q, v, mark=False):
+        # Only a witness needs concrete moves. An ordinary edge with the
+        # same endpoints might have equal event bits at the marked step.
+        a, b = divmod(q, n)
+        c, d = divmod(v, n)
+        return next(
+            (x, y)
+            for word, xs in groups[a].items()
+            for (t, h), x in xs.items()
+            if t == c
+            for (u, k), y in groups[b].get(word, {}).items()
+            if u == d and (not mark or h != k)
+        )
+
+    past = depths(reverse, edges)
+    ranks = depths(edges, reverse)
+    budget.remaining()
+    cap = size if lookback == "finite" else lookback
+    worst = None
+    delay = 0
+    for s, t in marked:
+        if not past[s] or past[s] > cap:
+            if not ranks[t]:
+                worst, delay = (s, t), None
+                break
+            if ranks[t] > delay:
+                worst, delay = (s, t), ranks[t]
+    pair = None
+    if worst:
+        s, t = worst
+        stop = None if stretch or lookback == "finite" else lookback
+        before, cycle = walk(reverse, past.__getitem__, s, stop)
+        path = [move(q, v) for v, q in reversed(before)]
+        entry = None if cycle is None else len(path) - cycle
+        after, cycle = walk(edges, ranks.__getitem__, t)
+        pair = obstruction(p, path, move(s, t, True), [move(q, v) for q, v in after], cycle)
+        pair["past_loop_end"] = entry
+    if delay is None:
+        return None, None, pair
+    threshold = max((past[q] for q, v in marked if not ranks[v] or ranks[v] > delay), default=0)
+    front, back = [], []
+    for q, rank in enumerate(ranks):
+        a, b = divmod(q, n)
+        if 0 < past[q] <= threshold:
+            back.append([a, b, past[q]])
+        else:
+            front.append([a, b, rank if rank <= delay else 0])
+    return delay, {"past": back, "future": front}, pair
 
 
 def analyze(p, mask, budget, *, lookback=None, stretch=False):
@@ -88,11 +171,12 @@ def analyze(p, mask, budget, *, lookback=None, stretch=False):
     budget.remaining()
     if direct(p, (row[1] & mask for row in p.moves)) is not None:
         return 0, "direct", None
+    if lookback is not None:
+        return sliding(p, mask, budget, lookback, stretch)
     groups = defaultdict(lambda: defaultdict(list))
     for i, (a, word, _, _, _) in enumerate(p.moves):
         groups[a][word & mask].append(i)
-    starts = p.initial if lookback is None else range(len(p.states))
-    parent = dict.fromkeys(product(starts, repeat=2))
+    parent = dict.fromkeys(product(p.initial, repeat=2))
     todo = deque(parent)
     seeds = {}
     edges = {}
@@ -121,37 +205,25 @@ def analyze(p, mask, budget, *, lookback=None, stretch=False):
                     todo.append(target)
 
     ranks = peel(edges, reverse)
-    past = {}
-    if lookback is not None:
-        for q in edges:
-            reverse.setdefault(q, {})
-        past = peel(reverse, edges)
-    cap = len(edges) if lookback == "finite" else lookback
-    live = (s for s in seeds.values() if s[0] not in past or past[s[0]] > cap)
-    worst = max(live, key=lambda s: ranks.get(s[2], len(edges) + 1), default=None)
-    delay = 0 if worst is None else ranks.get(worst[2])
-    arm = "finite" if stretch else lookback
-    pair = obstruction(p, parent, edges, ranks, worst, arm, reverse, past) if worst else None
-    if delay is None:
-        return None, None, pair
-    # Maximal depth of a prefix that can still feed a too-long suffix.
-    # At this many earlier samples none of those sources can be reached.
-    threshold = (
-        0
-        if not past
-        else max(
-            (past[src] for src, dst in seeds if dst not in ranks or ranks[dst] > delay), default=0
-        )
-    )
-    front, back = [], []
+    worst = max(seeds.values(), key=lambda s: ranks.get(s[2], len(edges) + 1), default=None)
+    pair = None
+    delay = 0
+    if worst:
+        source, edge, target = worst
+        path = []
+        while parent[source] is not None:
+            source, label = parent[source]
+            path.append(label)
+        after, cycle = walk(edges, lambda q: ranks.get(q, 0), target)
+        pair = obstruction(p, path[::-1], edge, [edges[q][v] for q, v in after], cycle)
+        if target not in ranks:
+            return None, None, pair
+        delay = ranks[target]
+    front = []
     for a, b in sorted(edges):
-        depth = past.get((a, b))
-        if depth is not None and depth <= threshold:
-            back.append([a, b, depth])
-        else:
-            n = ranks.get((a, b), 0)
-            front.append([a, b, n if n <= delay else 0])
-    return delay, front if lookback is None else {"past": back, "future": front}, pair
+        n = ranks.get((a, b), 0)
+        front.append([a, b, n if n <= delay else 0])
+    return delay, front, pair
 
 
 @dataclass
