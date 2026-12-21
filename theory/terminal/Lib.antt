@@ -1,0 +1,710 @@
+-- A length counts active samples (= transitions), starting at one of the
+-- reset successors. A terminal destination needs no additional step.
+from std.Bool use Bool, true, false, beq, not, cond, ◌&&◌, ◌||◌, and-eq-true_iff, false≢true, or-true
+from std.Logic use ◌↔◌, ◌⊎◌, inl, inr, ⊎_elim
+from std.Nat use ℕ, zero, suc, ◌≤◌, ◌<◌, zero-le, suc-le-suc, le_of_suc-le-suc
+from std.Nat use le_refl, le_trans, le_antisymm, le_of_eq, eq-or-lt_of_le, le-suc
+from std.Nat use not-suc-le-zero, not-suc-le_self, ne_of_lt, lt_of_not-le, not-le_of_lt, le_of_lt
+from std.Nat use ◌+◌, ◌-◌, zero-add, suc-add, add_comm, le-add_left, sub_right_comm
+from std.Nat use sub-add_cancel, add-le-add_iff_right
+from std.Nat use dec_le, le-max_left, le-max_right, max-eq_left, max-eq_right, max-le, suc_inj, suc-ne-zero
+from std.Path use ap, refl, sym, subst, ◌≡◌, ◌∙◌
+from horizon.History use Seq, [], ◌∷◌, Row, Mask, Listed, size, join, ExactEq, any, reaches, best
+from horizon.History use Path, Before, Target, split-target
+from horizon use observer
+from window use state-eq, bit-meet, checked-window, obstruct, Clash, shrink, least-history
+from window use Sources, Window, larger, cutoff, Exact
+
+-- N is the distinguished infinity value. A finite positive label has
+-- an attaining successor. At infinity one successor must stay there.
+-- Neither totality nor determinism is required.
+mod _ {S : Type 0} (step : S → S → Type 0) where
+    abbrev pub Steps : ℕ → S → Type 0
+    Steps zero x = Unit {0}
+    Steps (suc k) x = (y : S) × step x y × Steps k y
+
+    abbrev pub Run : Mask S → ℕ → Type 0
+    Run initial k = (x : S) × (initial x ≡ true) × Steps k x
+
+    abbrev pub Local : ℕ → (S → ℕ) → Type 0
+    Local N r =
+        ((x : S) → r x ≤ N) ×
+        ((x y : S) → step x y → r x < N → r y < r x) ×
+        ((x : S) → r x < N → zero < r x → (y : S) × step x y × (suc (r y) ≡ r x)) ×
+        ((x : S) → r x ≡ N → (y : S) × step x y × (r y ≡ N))
+
+    mod _ (N : ℕ) (r : S → ℕ) (laws : Local N r) where
+        upper : (k : ℕ) (x : S) → r x < N → Steps k x → k ≤ r x
+        upper zero x finite p = zero-le
+        upper (suc k) x finite p =
+            let drop = laws.1 x p.0 p.1 finite in
+            le_trans (suc-le-suc (upper k p.0 (le_trans drop (laws.0 x)) p.2)) drop
+
+        attain : (k : ℕ) (x : S) → r x < N → k ≤ r x → Steps k x
+        attain zero x finite enough = tt
+        attain (suc k) x finite enough =
+            let p = laws.2 x finite (le_trans (suc-le-suc zero-le) enough) in
+            let child = le_trans (le_of_eq p.2) (laws.0 x) in
+            let rest = le_of_suc-le-suc (le_trans enough (le_of_eq (sym p.2))) in
+            (p.0, p.1, attain k p.0 child rest)
+
+        unbounded : (k : ℕ) (x : S) → r x ≡ N → Steps k x
+        unbounded zero x top = tt
+        unbounded (suc k) x top =
+            let p = laws.3 x top in (p.0, p.1, unbounded k p.0 p.2)
+
+        pub length-iff : (k : ℕ) (x : S) → Steps k x ↔ ((k ≤ r x) ⊎ (r x ≡ N))
+        length-iff k x = ⊎_elim
+            (λ top. (λ p. inr top, λ h. unbounded k x top))
+            (λ finite. (λ p. inl (upper k x finite p),
+                ⊎_elim (attain k x finite) (λ h. absurd (ne_of_lt finite h))))
+            (eq-or-lt_of_le (laws.0 x))
+
+        pub terminal-iff : zero < N → (x : S) → (r x ≡ zero) ↔ ((y : S) → step x y → ⊥)
+        terminal-iff nonzero x =
+            (λ e y edge. not-suc-le-zero (le_trans
+                (laws.1 x y edge (subst (λ k. k < N) (sym e) nonzero)) (le_of_eq e)),
+             λ dead. ⊎_elim sym (λ positive.
+                let p = (length-iff (suc zero) x).1 (inl positive) in
+                absurd (dead p.0 p.1)) (eq-or-lt_of_le (zero-le {n = r x})))
+
+    -- Two accepted labellings for the same sentinel must agree at every
+    -- state, including those with several possible next states.
+    below : (N : ℕ) (a b : S → ℕ) → Local N a → Local N b → (x : S) → a x ≤ b x
+    below N a b left right x =
+        let p = (length-iff N a left (a x) x).1 (inl (le_refl (a x))) in
+        ⊎_elim (λ h. h) (λ e. le_trans (left.0 x) (le_of_eq (sym e)))
+            ((length-iff N b right (a x) x).0 p)
+
+    pub unique : (N : ℕ) (a b : S → ℕ) → Local N a → Local N b → (x : S) → a x ≡ b x
+    unique N a b left right x =
+        le_antisymm (below N a b left right x) (below N b a right left x)
+
+abbrev pub Peak : {S : Type 0} → Mask S → (S → ℕ) → ℕ → Type 0
+Peak {S} initial r M = ((x : S) → initial x ≡ true → r x ≤ M) ×
+    ((x : S) × (initial x ≡ true) × (r x ≡ M))
+
+mod _ {S : Type 0} (step : S → S → Type 0) (initial : Mask S)
+      (N : ℕ) (r : S → ℕ) (laws : Local step N r) (M : ℕ) (peak : Peak initial r M) where
+    ceiling : M ≤ N
+    ceiling = le_trans (le_of_eq (sym peak.1.2)) (laws.0 peak.1.0)
+
+    pub run-iff : (k : ℕ) → Run step initial k ↔ ((k ≤ M) ⊎ (M ≡ N))
+    run-iff k =
+        let exact = length-iff step N r laws k in
+        (λ p. let cap = peak.0 p.0 p.1 in
+            ⊎_elim (λ le. inl (le_trans le cap))
+                (λ e. inr (le_antisymm ceiling (le_trans (le_of_eq (sym e)) cap)))
+                ((exact p.0).0 p.2),
+         λ h. (peak.1.0, peak.1.1, (exact peak.1.0).1
+            (subst (λ n. (k ≤ n) ⊎ (n ≡ N)) (sym peak.1.2) h)))
+
+    -- At most N one-step images suffice to tell whether any finite
+    -- length is missing. If the first missing length is k+1 then the
+    -- last possible sample has zero-based index k-1 (none when k=0).
+    pub sentinel : Run step initial N ↔ (M ≡ N)
+    sentinel = (λ p. ⊎_elim (le_antisymm ceiling) (λ e. e) ((run-iff N).0 p),
+                λ top. (run-iff N).1 (inr top))
+
+    pub finite-runs : M < N → (k : ℕ) → Run step initial k ↔ (k ≤ M)
+    finite-runs finite k =
+        (λ p. ⊎_elim (λ le. le) (λ e. absurd (ne_of_lt finite e)) ((run-iff k).0 p),
+         λ le. (run-iff k).1 (inl le))
+
+    pub first-missing : (k : ℕ) → (Run step initial k × (Run step initial (suc k) → ⊥)) ↔
+        ((M < N) × (k ≡ M))
+    first-missing k =
+        (λ p. let finite = ⊎_elim (λ top. absurd (p.1 ((run-iff (suc k)).1 (inr top))))
+                (λ lt. lt) (eq-or-lt_of_le ceiling) in
+            (finite, le_antisymm ((finite-runs finite k).0 p.0)
+                (le_of_suc-le-suc (lt_of_not-le (λ le. p.1 ((run-iff (suc k)).1 (inl le)))))),
+         λ p. ((finite-runs p.0 k).1 (le_of_eq p.1),
+            λ longer. not-suc-le_self k
+                (le_trans ((finite-runs p.0 (suc k)).0 longer) (le_of_eq (sym p.1)))))
+
+-- Bridge from the unobserved step graph to a full, actually realized
+-- target segment. A run supplies a target. Conversely the segment can
+-- be prefixed by a route from reset, then truncated to the desired length.
+mod _ {S : Type 0} (step : S → S → Type 0) (initial : Mask S) where
+    abbrev pub Arrives : ℕ → S → Type 0
+    Arrives zero s = initial s ≡ true
+    Arrives (suc n) s = (x : S) × step x s × Arrives n x
+
+    -- The forward image after k transitions is exactly the set of
+    -- possible endpoints of runs of length k.
+    pub image-iff : (k : ℕ) → Run step initial k ↔ ((x : S) × Arrives k x)
+    image-iff k =
+        (λ p. let q = advance zero p.0 p.1 k p.2 in
+            (q.0, subst (λ t. Arrives t q.0) (zero-add k) q.1),
+         λ p. subst (Run step initial) (zero-add k) (reverse k p.0 p.1 zero tt))
+      where
+        advance : (n : ℕ) (x : S) → Arrives n x → (k : ℕ) → Steps step k x →
+            (y : S) × Arrives (n + k) y
+        advance n x pre zero p = (x, pre)
+        advance n x pre (suc k) p =
+            let q = advance (suc n) p.0 (x, p.1, pre) k p.2 in
+            (q.0, subst (λ j. Arrives j q.0) (suc-add n k) q.1)
+        reverse : (n : ℕ) (x : S) → Arrives n x → (k : ℕ) → Steps step k x →
+            Run step initial (k + n)
+        reverse zero x pre k p = (x, pre, p)
+        reverse (suc n) x pre k p =
+            subst (Run step initial) (suc-add k n) (reverse n pre.0 pre.2 (suc k) (x, pre.1, p))
+
+    trim : (k : ℕ) (x : S) → Steps step (suc k) x → Steps step k x
+    trim zero x p = tt
+    trim (suc k) x p = (p.0, p.1, trim k p.0 p.2)
+
+    carry : (n : ℕ) (x : S) → Arrives n x → (k : ℕ) → Steps step k x → Run step initial k
+    carry zero x pre k p = (x, pre, p)
+    carry (suc n) x pre k p = carry n pre.0 pre.2 k (trim k pre.0 (x, pre.1, p))
+
+    -- Bounding the entire reachable table by M is equivalent to bounding
+    -- the initial image. A reachable state can never outlive the peak.
+    pub reached-bound : (N : ℕ) (r : S → ℕ) → Local step N r →
+        (M : ℕ) → Peak initial r M → (n : ℕ) (x : S) → Arrives n x → r x ≤ M
+    reached-bound N r laws M peak n x pre =
+        let tail = (length-iff step N r laws (r x) x).1 (inl (le_refl (r x))) in
+        let path = carry n x pre (r x) tail in
+        ⊎_elim (λ le. le) (λ top. le_trans (laws.0 x) (le_of_eq (sym top)))
+            ((run-iff step initial N r laws M peak (r x)).0 path)
+
+join-size : {O : Type 0} (l r : Seq O) → size (join l r) ≡ size r + size l
+join-size [] r = refl
+join-size (w ∷ l) r = join-size l (w ∷ r) ∙ suc-add (size r) (size l)
+
+abbrev pub Edge : {S W : Type 0} → Seq (Row S W) → S → S → Type 0
+Edge {S} {W} rows s t = (a : Row S W) × Listed a rows × (a.0 ≡ s) × (a.3 ≡ t)
+
+mod _ {S W O : Type 0} (rows : Seq (Row S W)) (fits : O → W → Bool)
+      (initial start : Mask S) where
+    -- initial is the reset image, start the allowable window boundary.
+    -- Every row source must be individually reachable and every row
+    -- must emit at least one observation. Dead destinations are fine.
+    abbrev pub Domain : Type 0
+    Domain = Sources rows fits start ×
+        ((a : Row S W) → Listed a rows → (n : ℕ) × Arrives (Edge rows) initial n a.0) ×
+        ((a : Row S W) → Listed a rows → (w : O) × (fits w a.1 ≡ true))
+
+    abbrev pub Eligible : ℕ → ℕ → Type 0
+    Eligible h d = (l : Seq O) × (w : O) × (r : Seq O) × (size l ≡ h) × (size r ≡ d) ×
+        (b : Bool) × Target rows fits start l w r b
+
+    abbrev pub Feasible : ℕ → Type 0
+    Feasible d = (h : ℕ) × Eligible h d × Window rows fits start h d
+
+    erase : (r : Seq O) (s : S) → Path rows fits r s → Steps (Edge rows) (size r) s
+    erase [] s p = tt
+    erase (w ∷ r) s p = (p.0.3, (p.0, p.1.0, p.2, refl), erase r p.0.3 p.3)
+
+    mod _ (domain : Domain) where
+        tail : (k : ℕ) (x : S) → Steps (Edge rows) k x →
+            (r : Seq O) × (size r ≡ k) × Path rows fits r x
+        tail zero x p = ([], refl, tt)
+        tail (suc k) x p =
+            let a = p.1 in
+            let symb = domain.2 a.0 a.1 in
+            let part = tail k p.0 p.2 in
+            (symb.0 ∷ part.0, ap suc part.1,
+             (a.0, (a.1, symb.1), a.2, subst (Path rows fits part.0) (sym a.3) part.2))
+
+        pack : (h d : ℕ) (l : Seq O) (x : S) → Before rows fits start l x →
+            Steps (Edge rows) (suc (d + h)) x → Eligible (size l + h) d
+        pack zero d l x prior p =
+            let a = p.1 in
+            let symb = domain.2 a.0 a.1 in
+            let part = tail d p.0 p.2 in
+            (l, symb.0, part.0, refl, part.1, a.0.2,
+             (a.0, (a.1, symb.1), refl, subst (Before rows fits start l) (sym a.2) prior,
+              subst (Path rows fits part.0) (sym a.3) part.2))
+        pack (suc h) d l x prior p =
+            let a = p.1 in
+            let symb = domain.2 a.0 a.1 in
+            let prefix = pack h d (symb.0 ∷ l) p.0
+                (a.0, (a.1, symb.1), a.3, subst (Before rows fits start l) (sym a.2) prior) p.2 in
+            subst (λ n. Eligible n d) (suc-add (size l) h) prefix
+
+        pub supply : (h d : ℕ) → Run (Edge rows) initial (suc (d + h)) → Eligible h d
+        supply h d run =
+            let a = run.2.1 in
+            let ready = sym (ap start a.2) ∙ domain.0 a.0 a.1 in
+            subst (λ n. Eligible n d) (zero-add h) (pack h d [] run.0 ready run.2)
+
+        pub required : (h d : ℕ) → Eligible h d → Run (Edge rows) initial (suc (d + h))
+        required h d e =
+            let c = (split-target rows fits start e.0 e.1 e.2).1 (e.5, e.6) in
+            let n = join-size e.0 (e.1 ∷ e.2) ∙ (λ i. suc (e.4 i) + e.3 i) ∙ suc-add d h in
+            let raw = erase (join e.0 (e.1 ∷ e.2)) c.0 c.2 in
+            let path = subst (λ k. Steps (Edge rows) k c.0) n raw in
+            let a = path.1 in
+            let pre = domain.1 a.0 a.1 in
+            carry (Edge rows) initial pre.0 c.0 (subst (Arrives (Edge rows) initial pre.0) a.2 pre.1)
+                (suc (d + h)) path
+
+        pub segment-iff : (h d : ℕ) → Eligible h d ↔ Run (Edge rows) initial (suc (d + h))
+        segment-iff h d = (required h d, supply h d)
+
+-- No saturating-subtraction artifact at an unavailable deadline.
+-- The separate strict inequality is essential even when H = 0.
+abbrev pub room : ℕ → ℕ → ℕ
+room M d = M - suc d
+
+pub report-index : (M d : ℕ) → room M d ≡ M - suc zero - d
+report-index M d = sub_right_comm M d (suc zero)
+
+pub full-length : (M d : ℕ) → d < M → suc (d + room M d) ≡ M
+full-length M d exists = ap suc (add_comm d (room M d)) ∙ sub-add_cancel exists
+
+slot : (M h d : ℕ) → (suc (d + h) ≤ M) ↔ ((d < M) × (h ≤ room M d))
+slot M h d =
+    let order = add-le-add_iff_right (suc d) {n = h} {m = room M d} in
+    (λ length.
+        let whole = le_trans (le_of_eq (ap suc (add_comm h d))) length in
+        let eligible = le_trans (le-add_left (suc d) h) whole in
+        (eligible, order.0 (le_trans whole (le_of_eq (sym (sub-add_cancel eligible))))),
+     λ p. le_trans (le_of_eq (ap suc (add_comm d h)))
+        (le_trans (order.1 p.1) (le_of_eq (sub-add_cancel p.0))))
+
+mod _ {S W O : Type 0} (rows : Seq (Row S W)) (fits : O → W → Bool)
+      (initial start : Mask S) (domain : Domain rows fits initial start)
+      (N : ℕ) (r : S → ℕ) (laws : Local (Edge rows) N r)
+      (M : ℕ) (peak : Peak initial r M) where
+    pub eligibility : (h d : ℕ) → Eligible rows fits initial start h d ↔
+        ((suc (d + h) ≤ M) ⊎ (M ≡ N))
+    eligibility h d =
+        let seg = segment-iff rows fits initial start domain h d in
+        let exact = run-iff (Edge rows) initial N r laws M peak (suc (d + h)) in
+        (λ p. exact.0 (seg.0 p), λ h. seg.1 (exact.1 h))
+
+    pub terminal-budget : M < N → (h d : ℕ) → Eligible rows fits initial start h d ↔
+        ((d < M) × (h ≤ room M d))
+    terminal-budget finite h d =
+        let test = eligibility h d in
+        (λ e. ⊎_elim (slot M h d).0 (λ top. absurd (ne_of_lt finite top)) (test.0 e),
+         λ p. test.1 (inl ((slot M h d).1 p)))
+
+    pub fixed-budget : M < N → (h d : ℕ) → Eligible rows fits initial start h d ↔
+        ((h < M) × (d ≤ room M h))
+    fixed-budget finite h d =
+        let test = eligibility h d in
+        (λ e. ⊎_elim (λ bound. (slot M d h).0
+            (le_trans (le_of_eq (ap suc (add_comm h d))) bound))
+            (λ top. absurd (ne_of_lt finite top)) (test.0 e),
+         λ p. test.1 (inl (le_trans (le_of_eq (ap suc (add_comm d h))) ((slot M d h).1 p))))
+
+    mod _ (eq : S → S → Bool) (correct : ExactEq eq) where
+        -- At each individual deadline choose the longest eligible history.
+        -- This history decreases with D. No monotonic price law follows.
+        pub terminal-deadline : M < N → (d : ℕ) → Feasible rows fits initial start d ↔
+            ((d < M) × Window rows fits start (room M d) d)
+        terminal-deadline finite d =
+            let allowed = terminal-budget finite in
+            (λ p. let sizes = (allowed p.0 d).0 p.1 in
+                (sizes.0, larger rows fits start domain.0 eq correct p.0 d p.2
+                    (room M d) d sizes.1 (le_refl d)),
+             λ p. (room M d, (allowed (room M d) d).1 (p.0, le_refl (room M d)), p.1))
+
+        pub unbounded-deadline : M ≡ N → (v : Seq (S × S)) →
+            ((a b : Row S W) → Listed a rows → Listed b rows → Listed (a.0, b.0) v) →
+            (d : ℕ) → Feasible rows fits initial start d ↔ Window rows fits start (size v) d
+        unbounded-deadline top v covers d =
+            let test = cutoff rows fits start v covers domain.0 eq correct d in
+            (λ p. test.0 (p.0, p.2),
+             λ dec. (size v, (eligibility (size v) d).1 (inr top), dec))
+
+-- The report minimizes history among all purchases at the winning
+-- price. Ruling out one shorter length at the right endpoint suffices
+-- for every earlier deadline in that band. The premise ranges over all
+-- purchases at or below the reported price.
+mod _ {S W O P : Type 0} (rows : Seq (Row S W)) (view : P → O → W → Bool)
+      (start : Mask S) (sources : (p : P) → Sources rows (view p) start)
+      (eq : S → S → Bool) (correct : ExactEq eq) (price : P → ℕ) where
+    pub history-floor : (c h d : ℕ) →
+        ((p : P) → price p ≤ c → Window rows (view p) start h d → ⊥) →
+        (p : P) → price p ≤ c → (i j : ℕ) → j ≤ d →
+        Window rows (view p) start i j → suc h ≤ i
+    history-floor c h d missing p cheap i j earlier dec =
+        lt_of_not-le (λ short. missing p cheap
+            (larger rows (view p) start (sources p) eq correct i j dec h d short earlier))
+
+-- An executable reference check of the same local obligations. Compute
+-- the exact maximum of 1 + label over the successors (0 on an empty list).
+-- An infinite state needs N+1 here. Merely saturating at N would accept
+-- an N-1 child without establishing that it can always continue.
+limit : (a b : ℕ) → (reaches a b ≡ true) ↔ (a ≤ b)
+limit zero b = (λ h. zero-le, λ h. refl)
+limit (suc a) zero = (λ h. absurd (false≢true h), λ h. absurd (not-suc-le-zero h))
+limit (suc a) (suc b) =
+    (λ h. suc-le-suc ((limit a b).0 h), λ h. (limit a b).1 (le_of_suc-le-suc h))
+
+abbrev equal : ℕ → ℕ → Bool
+equal a b = reaches a b && reaches b a
+same : (a b : ℕ) → equal a b ≡ true → a ≡ b
+same a b h =
+    let u = (and-eq-true_iff (reaches a b) (reaches b a)).0 h in
+    le_antisymm ((limit a b).0 u.0) ((limit b a).0 u.1)
+
+agreed : (a b : ℕ) → a ≡ b → equal a b ≡ true
+agreed a b e =
+    (and-eq-true_iff (reaches a b) (reaches b a)).1
+        ((limit a b).1 (le_of_eq e), (limit b a).1 (le_of_eq (sym e)))
+
+abbrev expect : ℕ → ℕ → ℕ
+expect N h = cond (reaches N h) (suc N) h
+plain : (N h : ℕ) → h < N → expect N h ≡ h
+plain N h lt = choose (reaches N h) refl
+  where
+    choose : (b : Bool) → reaches N h ≡ b → cond b (suc N) h ≡ h
+    choose false e = refl
+    choose true e = absurd (not-le_of_lt lt ((limit N h).0 e))
+
+mod _ {S : Type 0} where
+    abbrev every : Seq S → Mask S → Bool
+    every [] p = true
+    every (x ∷ xs) p = p x && every xs p
+
+    point : (xs : Seq S) (p : Mask S) → every xs p ≡ true → (x : S) → Listed x xs → p x ≡ true
+    point [] p h x member = absurd member
+    point (a ∷ xs) p h x (inl e) = ap p e ∙ ((and-eq-true_iff (p a) (every xs p)).0 h).0
+    point (a ∷ xs) p h x (inr u) = point xs p ((and-eq-true_iff (p a) (every xs p)).0 h).1 x u
+
+    collect : (xs : Seq S) (p : Mask S) → ((x : S) → p x ≡ true) → every xs p ≡ true
+    collect [] p h = refl
+    collect (x ∷ xs) p h = λ i. h x i && collect xs p h i
+
+    show : (xs : Seq S) (p : Mask S) → (x : S) → Listed x xs → p x ≡ true → any xs p ≡ true
+    show [] p x m h = absurd m
+    show (a ∷ xs) p x (inl e) h = ap (λ b. b || any xs p) (sym (ap p e) ∙ h)
+    show (a ∷ xs) p x (inr m) h = ap (λ b. p a || b) (show xs p x m h) ∙ or-true (p a)
+
+    pick : (xs : Seq S) (p : Mask S) → any xs p ≡ true → (x : S) × (p x ≡ true)
+    pick [] p h = absurd (false≢true h)
+    pick (x ∷ xs) p h = choose (p x) refl h (pick xs p)
+      where
+        choose : (b : Bool) → p x ≡ b → (b || any xs p) ≡ true →
+            (any xs p ≡ true → (a : S) × (p a ≡ true)) → (a : S) × (p a ≡ true)
+        choose true e done tail = (x, e)
+        choose false e done tail = tail done
+
+mod _ {S : Type 0} (r : S → ℕ) where
+    abbrev score : Seq S → ℕ
+    score xs = best xs (λ x. true) r
+
+    upper-edge : (xs : Seq S) (x : S) → Listed x xs → r x < score xs
+    upper-edge [] x m = absurd m
+    upper-edge (a ∷ xs) x (inl e) =
+        le_trans (le_of_eq (ap (λ y. suc (r y)) e)) (le-max_left (suc (r a)) (score xs))
+    upper-edge (a ∷ xs) x (inr m) =
+        le_trans (upper-edge xs x m) (le-max_right (suc (r a)) (score xs))
+
+    score-le : (xs : Seq S) (n : ℕ) → ((x : S) → Listed x xs → r x < n) → score xs ≤ n
+    score-le [] n bound = zero-le
+    score-le (x ∷ xs) n bound =
+        max-le (bound x (inl refl)) (score-le xs n (λ y h. bound y (inr h)))
+
+    winner : (xs : Seq S) → zero < score xs →
+        (x : S) × Listed x xs × (suc (r x) ≡ score xs)
+    winner [] positive = absurd (not-suc-le-zero positive)
+    winner (a ∷ xs) positive = choose (dec_le (score xs) (suc (r a))) (winner xs)
+      where
+        choose : Dec (score xs ≤ suc (r a)) →
+            (zero < score xs → (x : S) × Listed x xs × (suc (r x) ≡ score xs)) →
+            (x : S) × Listed x (a ∷ xs) × (suc (r x) ≡ score (a ∷ xs))
+        choose (yes le) rest = (a, inl refl, sym (max-eq_left le))
+        choose (no gt) rest =
+            let le = le_of_lt (lt_of_not-le gt) in
+            let h = rest (le_trans (suc-le-suc zero-le) le) in
+            (h.0, inr h.1, h.2 ∙ sym (max-eq_right le))
+
+mod _ {S : Type 0} (states : Seq S) (next : S → Seq S) (initial : Mask S)
+      (N : ℕ) (r : S → ℕ) (M : ℕ) where
+    abbrev seed : Mask S
+    seed x = initial x && equal (r x) M
+    abbrev node : Mask S
+    node x = reaches (r x) M && equal (score r (next x)) (expect N (r x))
+    abbrev pub check : Bool
+    check = reaches M N && (any states seed && every states node)
+
+    pub checked : (step : S → S → Type 0) → ((x : S) → Listed x states) →
+        ((x y : S) → Listed y (next x) ↔ step x y) →
+        check ≡ true → Local step N r × Peak initial r M
+    checked step cover aligned accepted =
+        let parts = (and-eq-true_iff (reaches M N) (any states seed && every states node)).0 accepted in
+        let cap = (limit M N).0 parts.0 in
+        let both = (and-eq-true_iff (any states seed) (every states node)).0 parts.1 in
+        let top = pick states seed both.0 in
+        let proof = (and-eq-true_iff (initial top.0) (equal (r top.0) M)).0 top.1 in
+        let valid = λ (x : S). (and-eq-true_iff (reaches (r x) M)
+            (equal (score r (next x)) (expect N (r x)))).0 (point states node both.1 x (cover x)) in
+        let bound = λ (x : S). (limit (r x) M).0 (valid x).0 in
+        let law = λ (x : S). same (score r (next x)) (expect N (r x)) (valid x).1 in
+        let finite = λ (x : S) (lt : r x < N). law x ∙ plain N (r x) lt in
+        ((λ x. le_trans (bound x) cap,
+          λ x y e lt. le_trans (upper-edge r (next x) y ((aligned x y).1 e)) (le_of_eq (finite x lt)),
+          λ x lt pos.
+            let at = finite x lt in
+            let h = winner r (next x) (le_trans pos (le_of_eq (sym at))) in
+            (h.0, (aligned x h.0).0 h.1, h.2 ∙ at),
+          λ x infinite.
+            let at = law x ∙ ap (expect N) infinite ∙
+                ap (λ b. cond b (suc N) N) ((limit N N).1 (le_refl N)) in
+            let h = winner r (next x) (le_trans (suc-le-suc zero-le) (le_of_eq (sym at))) in
+            (h.0, (aligned x h.0).0 h.1, suc_inj (h.2 ∙ at))),
+         (λ x first. bound x, (top.0, proof.0, same (r top.0) M proof.1)))
+
+
+    -- The global cap on the labels loses nothing on a reachable table.
+    pub check-iff : (step : S → S → Type 0) → ((x : S) → Listed x states) →
+        ((x y : S) → Listed y (next x) ↔ step x y) →
+        ((x : S) → (n : ℕ) × Arrives step initial n x) →
+        (check ≡ true) ↔ (Local step N r × Peak initial r M)
+    check-iff step cover aligned reachable = (checked step cover aligned, complete)
+      where
+        agree : Local step N r → (x : S) → score r (next x) ≡ expect N (r x)
+        agree laws x = ⊎_elim infinite finite (eq-or-lt_of_le (laws.0 x))
+          where
+            infinite : r x ≡ N → score r (next x) ≡ expect N (r x)
+            infinite e =
+                let win = laws.3 x e in
+                let lower = upper-edge r (next x) win.0 ((aligned x win.0).1 win.1) in
+                let upper = score-le r (next x) (suc N) (λ y m. suc-le-suc (laws.0 y)) in
+                let ok = ap (expect N) e ∙ ap (λ b. cond b (suc N) N) ((limit N N).1 (le_refl N)) in
+                le_antisymm upper (le_trans (le_of_eq (sym (ap suc win.2))) lower) ∙ sym ok
+            finite : r x < N → score r (next x) ≡ expect N (r x)
+            finite lt =
+                let upper = score-le r (next x) (r x) (λ y m. laws.1 x y ((aligned x y).0 m) lt) in
+                let lower : r x ≤ score r (next x) = ⊎_elim
+                    (λ e. le_trans (le_of_eq (sym e)) zero-le)
+                    (λ pos. let win = laws.2 x lt pos in
+                        le_trans (le_of_eq (sym win.2))
+                            (upper-edge r (next x) win.0 ((aligned x win.0).1 win.1)))
+                    (eq-or-lt_of_le (zero-le {n = r x})) in
+                le_antisymm upper lower ∙ sym (plain N (r x) lt)
+
+        complete : Local step N r × Peak initial r M → check ≡ true
+        complete pair =
+            let top = pair.1.1 in
+            let cap = le_trans (le_of_eq (sym top.2)) (pair.0.0 top.0) in
+            let first = show states seed top.0 (cover top.0)
+                (λ i. top.1 i && agreed (r top.0) M top.2 i) in
+            let all-nodes = collect states node (λ x.
+                let pre = reachable x in
+                let h = reached-bound step initial N r pair.0 M pair.1 pre.0 x pre.1 in
+                λ i. (limit (r x) M).1 h i &&
+                    agreed (score r (next x)) (expect N (r x)) (agree pair.0 x) i) in
+            λ i. (limit M N).1 cap i && (first i && all-nodes i)
+
+-- Generate the adjacency lists directly from the same rows used by
+-- the observation theorems. List order and duplicate targets do not matter.
+mod _ {S W : Type 0} (eq : S → S → Bool) where
+    abbrev pub successors : Seq (Row S W) → S → Seq S
+    successors [] s = []
+    successors (a ∷ rows) s =
+        let rest = successors rows s in cond (eq a.0 s) (a.3 ∷ rest) rest
+
+    pub adjacency : ExactEq eq → (rows : Seq (Row S W)) (s t : S) →
+        Listed t (successors rows s) ↔ Edge rows s t
+    adjacency exact [] s t = (λ h. absurd h, λ h. absurd h.1)
+    adjacency exact (a ∷ rows) s t = choose (eq a.0 s) refl (adjacency exact rows s t)
+      where
+        later : Edge rows s t → Edge (a ∷ rows) s t
+        later e = (e.0, inr e.1, e.2, e.3)
+        choose : (b : Bool) → eq a.0 s ≡ b → (Listed t (successors rows s) ↔ Edge rows s t) →
+            Listed t (cond b (a.3 ∷ successors rows s) (successors rows s)) ↔ Edge (a ∷ rows) s t
+        choose true yes-eq old =
+            (⊎_elim (λ p. (a, inl refl, (exact a.0 s).0 yes-eq, sym p)) (λ p. later (old.0 p)),
+             λ e. ⊎_elim (λ p. inl (sym e.3 ∙ (λ i. (p i).3)))
+                (λ m. inr (old.1 (e.0, m, e.2, e.3))) e.1)
+        choose false unequal old =
+            (λ m. later (old.0 m),
+             λ e. ⊎_elim
+                (λ p. absurd (false≢true (sym unequal ∙
+                    (exact a.0 s).1 (sym (λ i. (p i).0) ∙ e.2))))
+                (λ m. old.1 (e.0, m, e.2, e.3)) e.1)
+
+-- A two-sample episode. At A choose B with fired high or C with fired
+-- low. Both then go to sink Z with fired low. The free pin is busy.
+-- A D=0 decoder can warm up for one clock. At D=1 the only eligible
+-- target is the first sample, so the same free pin no longer suffices.
+abbrev State : Type 0
+State = Bool × Bool
+abbrev A : State
+A = (false, false)
+abbrev B : State
+B = (false, true)
+abbrev C : State
+C = (true, false)
+abbrev Z : State
+Z = (true, true)
+abbrev code : State → State → Bool
+code x y = beq x.0 y.0 && beq x.1 y.1
+abbrev all : Seq State
+all = A ∷ B ∷ C ∷ Z ∷ []
+abbrev low : Row State State
+low = (A, (false, false), false, C)
+abbrev high : Row State State
+high = (A, (false, true), true, B)
+abbrev pass : Row State State
+pass = (B, (true, false), false, Z)
+abbrev fail : Row State State
+fail = (C, (true, false), false, Z)
+abbrev pub episode : Seq (Row State State)
+episode = low ∷ high ∷ pass ∷ fail ∷ []
+abbrev reset : Mask State
+reset s = code s A
+abbrev ready : Mask State
+ready s = true
+abbrev one : ℕ
+one = suc zero
+abbrev two : ℕ
+two = suc one
+abbrev four : ℕ
+four = suc (suc two)
+abbrev height : State → ℕ
+height s = cond (reset s) two (cond (code s Z) zero one)
+
+cover : (s : State) → Listed s all
+cover (false, false) = inl refl
+cover (false, true) = inr (inl refl)
+cover (true, false) = inr (inr (inl refl))
+cover (true, true) = inr (inr (inr (inl refl)))
+
+pub episode-checked : check all (successors code episode) reset four height two ≡ true
+episode-checked = refl
+
+extent : Local (Edge episode) four height × Peak reset height two
+extent = checked all (successors code episode) reset four height two (Edge episode) cover
+    (adjacency code state-eq episode) episode-checked
+
+reached : (x : State) → (n : ℕ) × Arrives (Edge episode) reset n x
+reached (false, false) = (zero, refl)
+reached (false, true) = (one, (A, (high, inr (inl refl), refl, refl), refl))
+reached (true, false) = (one, (A, (low, inl refl, refl, refl), refl))
+reached (true, true) = (two, (B, (pass, inr (inr (inl refl)), refl, refl),
+    (A, (high, inr (inl refl), refl, refl), refl)))
+
+abbrev free : Bool → State → Bool
+free w pins = beq w pins.0
+abbrev older : State → State → ℕ
+older x y = cond ((reset x || reset y) || not (beq (code x Z) (code y Z))) one zero
+abbrev none : State → State → ℕ
+none x y = zero
+
+domain : Domain episode free reset ready
+domain = (λ a h. refl, λ a h. reached a.0, λ a h. (a.1.0, bit a.1.0))
+  where
+    bit : (b : Bool) → beq b b ≡ true
+    bit false = refl
+    bit true = refl
+
+finite : two < four
+finite = le-suc (suc two)
+
+pub episode-duration : (k : ℕ) → Run (Edge episode) reset k ↔ (k ≤ two)
+episode-duration = finite-runs (Edge episode) reset four height extent.0 two extent.1 finite
+
+abbrev pub Free : ℕ → Type 0
+Free = Feasible episode free reset ready
+
+-- Warm-up length counts previous clocks, even when no data bit from
+-- those clocks needs to be stored. Every eligible D=0 target is clear.
+pub clear-after-one : Exact episode free ready one zero (λ xs. false)
+clear-after-one [] w r short len b target = absurd (suc-ne-zero zero (sym short))
+clear-after-one (u ∷ v ∷ l) w r long len b target = absurd (suc-ne-zero (size l) (suc_inj long))
+clear-after-one (u ∷ []) w (v ∷ r) past len b target = absurd (suc-ne-zero (size r) len)
+clear-after-one (u ∷ []) w [] past len b target =
+    sym (clear u w) ∙ checked-window (λ x y. beq x.0 y.0) one zero older none episode free ready
+        (λ x y. bit-meet x.0 y.0) code state-eq refl one zero (le_refl one) zero-le
+        (u ∷ []) w [] past len b target
+  where
+    clear : (x y : Bool) → observer episode free ready code zero (x ∷ y ∷ []) ≡ false
+    clear false false = refl
+    clear false true = refl
+    clear true false = refl
+    clear true true = refl
+
+pub immediate : Free zero
+immediate =
+    (terminal-deadline episode free reset ready domain four height extent.0 two extent.1
+        code state-eq finite zero).1
+        (suc-le-suc zero-le, ((λ xs. false), clear-after-one))
+
+conflict : Clash episode free ready zero one
+conflict =
+    (false, high, low, (inr (inl refl), refl), (inl refl, refl), refl, refl,
+     ([], refl, tt, tt),
+     (true ∷ [], refl,
+      (pass, (inr (inr (inl refl)), refl), refl, tt),
+      (fail, (inr (inr (inr (inl refl))), refl), refl, tt)))
+
+pub immediate-history : (h : ℕ) →
+    (Eligible episode free reset ready h zero × Window episode free ready h zero) ↔ (h ≡ one)
+immediate-history h =
+    let earlier = (terminal-deadline episode free reset ready domain four height extent.0
+        two extent.1 code state-eq finite zero).0 immediate in
+    let budget = terminal-budget episode free reset ready domain four height extent.0
+        two extent.1 finite h zero in
+    let lower = least-history episode free ready domain.0 code state-eq zero zero earlier.1
+        (shrink episode free ready zero one conflict zero zero zero-le zero-le) h in
+    (λ p. le_antisymm (budget.0 p.0).1 (lower.0 p.1),
+     λ e. (budget.1 (earlier.0, le_of_eq e), lower.1 (le_of_eq (sym e))))
+
+pub late : Free one → ⊥
+late f =
+    let dec = (terminal-deadline episode free reset ready domain four height extent.0
+        two extent.1 code state-eq finite one).0 f in
+    obstruct episode free ready domain.0 zero one conflict dec.1
+
+abbrev previous : Seq State → Bool
+previous [] = false
+previous (x ∷ tail) = x.1
+
+-- At D=1 store just the previous fired bit. The busy bit is unused.
+pub previous-fired : Exact episode code ready zero one previous
+previous-fired (u ∷ l) w r long len b target = absurd (suc-ne-zero (size l) long)
+previous-fired [] w r past len b target =
+    let a = target.0 in
+    (λ i. ((state-eq w a.1).0 target.1.1 i).1) ∙ source a target.1.0 ∙ target.2
+  where
+    source : (a : Row State State) → Listed a episode → a.1.1 ≡ a.2
+    source a (inl e) = (λ i. (e i).1.1) ∙ sym (λ i. (e i).2)
+    source a (inr (inl e)) = (λ i. (e i).1.1) ∙ sym (λ i. (e i).2)
+    source a (inr (inr (inl e))) = (λ i. (e i).1.1) ∙ sym (λ i. (e i).2)
+    source a (inr (inr (inr (inl e)))) = (λ i. (e i).1.1) ∙ sym (λ i. (e i).2)
+    source a (inr (inr (inr (inr h)))) = absurd h
+
+pub paid : Feasible episode code reset ready one
+paid =
+    let full : Domain episode code reset ready =
+        (λ a h. refl, λ a h. reached a.0, λ a h. (a.1, (state-eq a.1 a.1).1 refl)) in
+    (terminal-deadline episode code reset ready full four height extent.0 two extent.1
+        code state-eq finite one).1 (le_refl two, (previous, previous-fired))
+
+-- Dropping the nonemptiness check would give a false success at D=1.
+pub vacuity : Window episode free ready one one × (Eligible episode free reset ready one one → ⊥)
+vacuity =
+    let earlier = (terminal-deadline episode free reset ready domain four height extent.0
+        two extent.1 code state-eq finite zero).0 immediate in
+    (larger episode free ready domain.0 code state-eq one zero earlier.1 one one (le_refl one) zero-le,
+     λ e. not-suc-le-zero ((terminal-budget episode free reset ready domain four height
+        extent.0 two extent.1 finite one one).0 e).1)
+
+-- A state with both a terminal exit and a self-loop. The sentinel
+-- requires just one infinite successor.
+abbrev choices : Bool → Seq Bool
+choices false = true ∷ false ∷ []
+choices true = []
+abbrev heights : Bool → ℕ
+heights false = two
+heights true = zero
+abbrev branch : Bool → Bool → Type 0
+branch x y = Listed y (choices x)
+
+pub all-lengths : (k : ℕ) → Run branch not k
+all-lengths k =
+    let cert = checked (false ∷ true ∷ []) choices not two heights two branch both
+        (λ s t. ((λ p. p), (λ p. p))) refl in
+    (run-iff branch not two heights cert.0 two cert.1 k).1 (inr refl)
+  where
+    both : (x : Bool) → Listed x (false ∷ true ∷ [])
+    both false = inl refl
+    both true = inr (inl refl)

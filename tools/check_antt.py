@@ -233,6 +233,46 @@ JOBS = [
         ),
     ),
     (
+        "terminal",
+        "theory/terminal/Lib.antt",
+        (),
+        (
+            "length-iff",
+            "terminal-iff",
+            "unique",
+            "run-iff",
+            "sentinel",
+            "finite-runs",
+            "first-missing",
+            "image-iff",
+            "reached-bound",
+            "supply",
+            "required",
+            "segment-iff",
+            "report-index",
+            "full-length",
+            "eligibility",
+            "terminal-budget",
+            "fixed-budget",
+            "terminal-deadline",
+            "unbounded-deadline",
+            "history-floor",
+            "checked",
+            "check-iff",
+            "adjacency",
+            "episode-checked",
+            "episode-duration",
+            "clear-after-one",
+            "immediate",
+            "immediate-history",
+            "late",
+            "previous-fired",
+            "paid",
+            "vacuity",
+            "all-lengths",
+        ),
+    ),
+    (
         "pending",
         "theory/pending/Lib.antt",
         (),
@@ -462,7 +502,7 @@ def check(args, folder):
             mounts["native"] = str(std / "native")
             settings["native-extensions"] = list(extensions)
         imported = {}
-        if name in ("pending", "window"):
+        if name in ("pending", "window", "terminal"):
             # Use the same nominal History type as the rank proof, even
             # when checking only this job.
             dep = project / "horizon"
@@ -475,6 +515,14 @@ def check(args, folder):
                 dep / "src/Lib.antt": "theory/horizon/Lib.antt",
                 dep / "src/History.antt": "theory/hindsight/Lib.antt",
             }
+        if name == "terminal":
+            # Both the window lemma and the duration proof share that
+            # same horizon mount, including its nominal table and paths.
+            window = project / "window"
+            (window / "src").mkdir(parents=True)
+            (window / "antt-project.json").write_text(json.dumps({"name": "window", "mounts": mounts}))
+            mounts["window"] = str(window.resolve())
+            imported[window / "src/Lib.antt"] = "theory/window/Lib.antt"
         (project / "antt-project.json").write_text(json.dumps(settings))
         bindings = {"Lib.antt": source}
         if name in ("phase", "pulse", "transfer"):
