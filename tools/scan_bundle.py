@@ -44,7 +44,14 @@ VERDICTS = {"clear", "failure", "inconsistent", "ambiguous"}
 
 
 def table(scan, report):
-    expect(scan["format"] == report["format"] == "wirewitness.scan/1", "Expected scan format 1")
+    expect(
+        scan["format"] == report["format"] == "wirewitness.scan/1"
+        and "independent" not in scan["plant"]
+        and "transfer_pins" not in scan
+        and "independent_inputs" not in report,
+        "This AnTT exporter needs an explicit scan (format 1). "
+        "Use ww scan --replay for symbolic input bundles.",
+    )
     labels = scan["signals"]
     expect(
         isinstance(labels, list)

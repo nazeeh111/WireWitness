@@ -193,6 +193,7 @@ class Horizon:
                 if not self.monitor:
                     self.monitor = DelayedMonitor(plant, chosen, symbols, implement, budget=budget)
                     self.problems.extend(self.monitor.problems)
+                plant.check_pins(selected, self.monitor.pins)
         self.record = {
             "format": SYMBOLIC if plant.independent else FORMAT,
             **({"compact": self.tail.record} if self.tail else {}),

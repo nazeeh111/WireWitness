@@ -117,6 +117,13 @@ class UserScanTests(unittest.TestCase):
             text,
         )
 
+    def test_symbolic_moves_cannot_be_quoted_as_an_explicit_table(self):
+        model = copy.deepcopy(SCAN)
+        model["plant"]["independent"] = 1
+        for version in ("wirewitness.scan/2", "wirewitness.scan/1"):
+            with self.subTest(version=version), self.assertRaisesRegex(ValueError, "ww scan --replay"):
+                table(model | {"format": version}, REPORT | {"format": version})
+
     def test_bounds_and_input_text(self):
         for field, value in [(0, False), (1, 16), (2, 2), (3, 4), (4, "pub inserted : Type 0")]:
             model = copy.deepcopy(SCAN)
