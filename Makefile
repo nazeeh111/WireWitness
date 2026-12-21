@@ -8,7 +8,7 @@ KIT = build/community
 export PYTHONDONTWRITEBYTECODE := 1
 export PYTHONPATH := $(CURDIR)/src
 
-.PHONY: help window-study horizon-study horizon-proof tape-proof recurrence filters filter-proof restart-proof scan-study scan-proof scan-check source bootstrap kernel community community-deps check-logic quote adaptive-proof tracking-proof channel-proof axis-proof cell-proof channels peripherals channel-map lut-proof check-tour doctor test test-all test-ui test-live test-portable stress-observer demo studio tour bench integrated scaling scope arbiter fifo wheel release
+.PHONY: help window-proof window-study horizon-study horizon-proof tape-proof recurrence filters filter-proof restart-proof scan-study scan-proof scan-check source bootstrap kernel community community-deps check-logic quote adaptive-proof tracking-proof channel-proof axis-proof cell-proof channels peripherals channel-map lut-proof check-tour doctor test test-all test-ui test-live test-portable stress-observer demo studio tour bench integrated scaling scope arbiter fifo wheel release
 
 help:
 	@printf '%s\n' \
@@ -33,6 +33,7 @@ help:
 	  'make test-live     Exercise a real local HTTP studio from inspection to replay evidence' \
 	  'make tour          Rebuild all six recorded experiments for the offline studio' \
 	  'make scan-proof    Recheck four whole AXI timelines and reading advice with both AnTT kernels' \
+	  'make window-proof  Prove the two OpenTitan prices and emitted filter monitors after window-study' \
 	  'make window-study  Check minimum history, independent methods and four filter monitors' \
 	  'make horizon-study Compare delay frontiers, AXI implementations and the 24-state chain' \
 	  'make horizon-proof Replay ten downloads, then prove the AXI price curve and reading' \
@@ -162,6 +163,10 @@ WINDOW_ROOT ?= build/windows
 window-study:
 	$(PYTHON) benchmarks/horizon/window_study.py --out "$(WINDOW_ROOT)"
 	$(PYTHON) benchmarks/horizon/check_filter_window.py "$(WINDOW_ROOT)" --out "$(WINDOW_ROOT)/simulation"
+
+window-proof:
+	$(PYTHON) tools/check_filter_quote.py "$(WINDOW_ROOT)" --out "$(WINDOW_ROOT)/filter.json"
+	$(PYTHON) tests/check_filter_rejections.py "$(WINDOW_ROOT)"
 
 HORIZON_ROOT ?= build/horizon
 HORIZON_PROOF ?= build/horizon-proof

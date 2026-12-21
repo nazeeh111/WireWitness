@@ -112,6 +112,8 @@ jobs:
               assert result[key]['counts'] == case['counts']
               assert result[key]['sha256']['monitor.sv'] == case['sha256']['monitor.sv']
           PY
+      - name: Prove both emitted OpenTitan monitors and their prices
+        run: make window-proof
       - name: Compare both delayed AXI implementations to hand logic and a short reversing loop
         run: |
           python3 -B tests/check_delayed_axis.py --keep build/delay-axi

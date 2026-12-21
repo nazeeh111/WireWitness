@@ -1,0 +1,1016 @@
+-- OpenTitan prim_filter, Cycles=4 and AsyncOn=0. All signals are
+-- binary. State order is newest, middle, oldest, stored. The discarded
+-- MSB of the physical vector cannot affect the next value. The bus order
+-- is enable_i, filter_i, filter_o, stored_value_q.
+from std.Bool use Bool, true, false, beq, not, cond, ◌&&◌, ◌||◌, and-eq-true_iff
+from std.Bool use true≢false, false≢true, and-false, and-true
+from std.Logic use inl, inr, ◌↔◌
+from std.Nat use ℕ, zero, suc, ◌+◌, ◌≤◌, zero-le, le_refl, le_of_eq, suc_inj
+from std.Nat use suc-ne-zero, not-suc-le_self, le-add_right, le-add_left, suc-le-suc
+from std.Path use ap, refl, sym, subst, ◌≡◌, ◌∙◌
+from horizon.History use Seq, [], ◌∷◌, Listed, Row, Mask, ExactEq, Before, Target, size
+from horizon use Detectable, Opposed, Together, Continue, delay-iff, exact-iff
+from window use flip, reverse, state-eq, Window, Exact, Sources, obstruct, least-history, larger, pump
+from terminal use Edge, Local, Peak, Arrives, Domain, Eligible, eligibility
+from interval use Conflict, End, last, forever, Cut, Best
+from interval use mask-law, must-hit, Forgets, clip-pair, refinement
+
+abbrev Quad : Type 0
+Quad = Bool × Bool × Bool × Bool
+abbrev Cell : Type 0
+Cell = Row Quad Quad
+abbrev blank : Quad
+blank = (false, false, false, false)
+abbrev pair-eq : Bool → Bool → Bool → Bool → Bool
+pair-eq a b c d = beq a c && beq b d
+abbrev eq : Quad → Quad → Bool
+eq x y = pair-eq x.0 x.1 y.0 y.1 && pair-eq x.2 x.3 y.2 y.3
+
+quad-eq : ExactEq eq
+quad-eq x y =
+    let p = state-eq (x.0, x.1) (y.0, y.1) in
+    let q = state-eq (x.2, x.3) (y.2, y.3) in
+    let both = and-eq-true_iff (pair-eq x.0 x.1 y.0 y.1) (pair-eq x.2 x.3 y.2 y.3) in
+    (λ h. let k = both.0 h in
+        λ i. ((p.0 k.0 i).0, (p.0 k.0 i).1, (q.0 k.1 i).0, (q.0 k.1 i).1),
+     λ h. both.1 (p.1 (λ i. ((h i).0, (h i).1)), q.1 (λ i. ((h i).2, (h i).3))))
+
+abbrev initial : Mask Quad
+initial q = eq q blank
+abbrev any-state : Mask Quad
+any-state q = true
+abbrev one : ℕ
+one = suc zero
+abbrev two : ℕ
+two = suc one
+abbrev three : ℕ
+three = suc two
+abbrev four : ℕ
+four = suc three
+abbrev sixteen : ℕ
+sixteen = four + four + four + four
+
+-- Compare the three older samples with the new input. Enable selects
+-- only the visible output. It never stops the state update.
+abbrev pub uniform : Quad → Bool → Bool
+uniform q x = cond x (q.2 && (q.0 && q.1)) (not q.2 && (not q.0 && not q.1))
+abbrev pub event : Quad → Bool → Bool
+event q x = (not q.3 && uniform q x) && x
+abbrev pub drive : Quad → Bool → Bool → Cell
+drive q e x =
+    (q, (e, x, cond e q.3 x, q.3), event q x,
+     (x, q.0, q.1, cond (uniform q x) x q.3))
+
+abbrev expand : Seq Quad → Seq Cell
+expand [] = []
+expand (q ∷ qs) =
+    drive q false false ∷ drive q true false ∷ drive q false true ∷ drive q true true ∷ expand qs
+
+-- @table
+
+-- Equality includes the observation, event and exact successor of
+-- every literal row. There is one row for each state/input combination.
+pub table-bound : rows ≡ expand states
+table-bound = refl
+
+in-table : (qs : Seq Quad) (q : Quad) (e x : Bool) → Listed q qs → Listed (drive q e x) (expand qs)
+in-table [] q e x h = absurd h
+in-table (s ∷ qs) q false false (inl h) = inl (ap (λ v. drive v false false) h)
+in-table (s ∷ qs) q true false (inl h) = inr (inl (ap (λ v. drive v true false) h))
+in-table (s ∷ qs) q false true (inl h) = inr (inr (inl (ap (λ v. drive v false true) h)))
+in-table (s ∷ qs) q true true (inl h) = inr (inr (inr (inl (ap (λ v. drive v true true) h))))
+in-table (s ∷ qs) q e x (inr h) = inr (inr (inr (inr (in-table qs q e x h))))
+
+pub includes : (q : Quad) (e x : Bool) → Listed (drive q e x) rows
+includes q e x = subst (Listed (drive q e x)) (sym table-bound) (in-table states q e x (cover q))
+
+mirror : (xs : Seq Cell) (a : Cell) → Listed a xs → Listed (flip a) (reverse xs)
+mirror [] a h = absurd h
+mirror (b ∷ xs) a (inl e) = inl (ap flip e)
+mirror (b ∷ xs) a (inr m) = inr (mirror xs a m)
+
+backwards : (q : Quad) (e x : Bool) → Listed (flip (drive q e x)) (reverse rows)
+backwards q e x = mirror rows (drive q e x) (includes q e x)
+
+abbrev Law : Cell → Type 0
+Law a = a ≡ drive a.0 a.1.0 a.1.1
+
+law : (qs : Seq Quad) (a : Cell) → Listed a (expand qs) → Law a
+law [] a h = absurd h
+law (s ∷ qs) a (inl e) = subst Law (sym e) refl
+law (s ∷ qs) a (inr (inl e)) = subst Law (sym e) refl
+law (s ∷ qs) a (inr (inr (inl e))) = subst Law (sym e) refl
+law (s ∷ qs) a (inr (inr (inr (inl e)))) = subst Law (sym e) refl
+law (s ∷ qs) a (inr (inr (inr (inr m)))) = law qs a m
+
+pub faithful : (a : Cell) → Listed a rows → Law a
+faithful a m = law states a (subst (Listed a) table-bound m)
+
+-- Active samples in newest-first order. Four equal inputs establish
+-- the desired stored bit. Three more establish the entire shift history.
+abbrev run : Seq Bool → Quad
+run [] = blank
+run (x ∷ l) = (drive (run l) false x).3
+
+route : (l : Seq Bool) → Arrives (Edge rows) initial (size l) (run l)
+route [] = refl
+route (x ∷ l) =
+    (run l, (drive (run l) false x, includes (run l) false x, refl, refl), route l)
+
+abbrev setup : Quad → Seq Bool
+setup s = s.0 ∷ s.1 ∷ s.2 ∷ s.3 ∷ s.3 ∷ s.3 ∷ s.3 ∷ []
+
+-- @states
+
+pub reachable : (s : Quad) → Arrives (Edge rows) initial (size (setup s)) s
+reachable s = subst (Arrives (Edge rows) initial (size (setup s))) (arrived s) (route (setup s))
+
+abbrev top : Quad → ℕ
+top s = sixteen
+extent : Local (Edge rows) sixteen top × Peak initial top sixteen
+extent =
+    ((λ s. le_refl sixteen,
+      λ s t edge finite. absurd (not-suc-le_self sixteen finite),
+      λ s finite pos. absurd (not-suc-le_self sixteen finite),
+      λ s inf. ((drive s false false).3,
+        (drive s false false, includes s false false, refl, refl), refl)),
+     (λ s first. le_refl sixteen, (blank, refl, refl)))
+
+pub data Plan : Type 0 where
+    free input-only store-only both : Plan
+
+abbrev expose : Plan → Quad → Quad
+expose free w = (w.0, false, w.2, false)
+expose input-only w = (w.0, w.1, w.2, false)
+expose store-only w = (w.0, false, w.2, w.3)
+expose both w = w
+
+abbrev pub read : Plan → Quad → Quad → Bool
+read p w x = eq w (expose p x)
+
+pub domain : (p : Plan) → Domain rows (read p) initial any-state
+domain p =
+    (λ a own. refl, λ a h. (size (setup a.0), reachable a.0),
+     λ a m. (expose p a.1, (quad-eq (expose p a.1) (expose p a.1)).1 refl))
+
+-- @witnesses
+
+-- Both exposed circuits, including the otherwise unused vector MSB m.
+-- Lift the scalar assignments with rst_ni high. The reset assignments
+-- are quoted separately. The last field gives each physical tap bus.
+abbrev Duo : Type 0
+Duo = Bool × Bool
+abbrev Trio : Type 0
+Trio = Bool × Bool × Bool
+
+-- Direct specification of the pinned prim_filter.sv source at the
+-- chosen parameters. This hand model is the source trust boundary.
+-- The image records the row, next discarded bit, enable for the
+-- stored-value update, both named vectors and the synced signal.
+abbrev Image : Type 0
+Image = Cell × Bool × Bool × Quad × Quad × Bool
+abbrev equal-four : Quad → Bool → Bool
+equal-four v b = (beq v.0 b && beq v.1 b) && (beq v.2 b && beq v.3 b)
+abbrev pub reference : Quad → Bool → Bool → Bool → Image
+reference q m e x =
+    let d : Quad = (x, q.0, q.1, q.2) in
+    let u = equal-four d false || equal-four d true in
+    ((q, (e, x, cond e q.3 x, q.3), (not q.3 && u) && x,
+       (d.0, d.1, d.2, cond u x q.3)), d.3, u, (q.0, q.1, q.2, m), d, x)
+abbrev image : Quad → Bool → Bool → Bool → Image
+image q m e x =
+    (drive q e x, q.2, uniform q x, (q.0, q.1, q.2, m), (x, q.0, q.1, q.2), x)
+
+-- @net0
+
+-- @net1
+
+pub dut-reset : (reset-0 ≡ (blank, false)) × (reset-1 ≡ (blank, false))
+dut-reset = (refl, refl)
+
+pub exposed : (q : Quad) (m e x : Bool) →
+    (net-0 q m e x ≡ (image q m e x, (x, q.3))) ×
+    (net-1 q m e x ≡ (image q m e x, q.3)) ×
+    (reference q m e x ≡ image q m e x)
+exposed (false, false, false, s) m e false = (refl, refl, refl)
+exposed (false, false, false, s) m e true = (refl, refl, refl)
+exposed (false, false, true, s) m e false = (refl, refl, refl)
+exposed (false, false, true, s) m e true = (refl, refl, refl)
+exposed (false, true, false, s) m e false = (refl, refl, refl)
+exposed (false, true, false, s) m e true = (refl, refl, refl)
+exposed (false, true, true, s) m e false = (refl, refl, refl)
+exposed (false, true, true, s) m e true = (refl, refl, refl)
+exposed (true, false, false, s) m e false = (refl, refl, refl)
+exposed (true, false, false, s) m e true = (refl, refl, refl)
+exposed (true, false, true, s) m e false = (refl, refl, refl)
+exposed (true, false, true, s) m e true = (refl, refl, refl)
+exposed (true, true, false, s) m e false = (refl, refl, refl)
+exposed (true, true, false, s) m e true = (refl, refl, refl)
+exposed (true, true, true, s) m e false = (refl, refl, refl)
+exposed (true, true, true, s) m e true = (refl, refl, refl)
+
+pub preservation : (q : Quad) (m e x : Bool) →
+    ((net-0 q m e x).0 ≡ reference q m e x) ×
+    ((net-1 q m e x).0 ≡ reference q m e x)
+preservation q m e x =
+    let p = exposed q m e x in
+    (ap (λ a. a.0) p.0 ∙ sym p.2, ap (λ a. a.0) p.1 ∙ sym p.2)
+
+abbrev history : Quad → Trio
+history q = (q.0, q.1, q.2)
+
+abbrev trigger : Trio → Bool → Bool → Bool
+trigger d x s = d.2 && ((not s && x) && (d.0 && d.1))
+
+pub four-high : (q : Quad) (x : Bool) → event q x ≡ trigger (history q) x q.3
+four-high (a, b, c, true) x = sym (and-false c)
+four-high (a, b, c, false) false =
+    and-false (uniform (a, b, c, false) false) ∙ sym (and-false c)
+four-high (a, b, c, false) true = and-true (c && (a && b))
+
+pub rise : (q : Quad) (e x : Bool) → event q x ≡ (not q.3 && (drive q e x).3.3)
+rise q e x = edge q.3 (uniform q x) x
+  where
+    edge : (s u v : Bool) → ((not s && u) && v) ≡ (not s && cond u v s)
+    edge true u v = refl
+    edge false false v = refl
+    edge false true v = refl
+
+-- Pre-edge SystemVerilog equations. Counter and data bits are
+-- least-significant first. Only fill and sticky are cleared.
+abbrev Fast : Type 0
+Fast = Duo × Trio × Bool
+abbrev Lag : Type 0
+Lag = Bool × Bool × Bool
+
+abbrev empty-count : Duo
+empty-count = (false, false)
+abbrev full : Duo
+full = (true, true)
+
+abbrev ge-one : Bool → Bool → Bool
+ge-one x true = x
+ge-one x false = true
+
+abbrev ge : Duo → Duo → Bool
+ge a b = cond (beq a.1 b.1) (ge-one a.0 b.0) a.1
+
+abbrev increment : Duo → Duo
+increment q = (not q.0, not (beq q.0 q.1))
+
+-- @monitor0
+
+-- @monitor1
+
+-- @detector0
+
+-- @detector1
+
+-- The compact record and the emitted gate equations agree for all pins and data.
+pub circuit-binding : (a : Fast) (b : Lag) (x s : Bool) →
+    (detector-0 a x s ≡ gate-0 a x s) × (detector-1 b s ≡ gate-1 b s)
+circuit-binding a b x s = (refl, refl)
+
+abbrev advance : Duo → Duo
+advance (false, false) = (true, false)
+advance (true, false) = (false, true)
+advance (false, true) = full
+advance (true, true) = full
+
+abbrev shift : Trio → Bool → Trio
+shift u x = (x, u.0, u.1)
+
+counter : (f : Duo) → (ge f full ≡ (f.0 && f.1)) ×
+    (cond (not (ge f full)) (increment f) f ≡ advance f)
+counter (false, false) = (refl, refl)
+counter (false, true) = (refl, refl)
+counter (true, false) = (refl, refl)
+counter (true, true) = (refl, refl)
+
+latch : (x y : Bool) → cond x true y ≡ (x || y)
+latch false y = refl
+latch true y = refl
+
+-- These local laws quantify over every input and every register
+-- assignment, including unreachable states and unknown power-up bits
+-- interpreted as arbitrary binary values.
+pub fast-logic : (q : Fast) (c x s : Bool) →
+    (valid-0 q c ≡ (not c && (q.0.0 && q.0.1))) ×
+    (gate-0 q x s ≡ trigger q.1 x s) ×
+    (alarm-0 q c x s ≡ (valid-0 q c && trigger q.1 x s)) ×
+    (step-0 q c x s ≡ (cond c empty-count (advance q.0), shift q.1 x,
+        cond c false (alarm-0 q c x s || q.2)))
+fast-logic q c x s =
+    (ap (λ b. not c && b) (counter q.0).0, refl, refl,
+     λ i. (cond c empty-count ((counter q.0).1 i), shift q.1 x,
+        cond c false (latch (alarm-0 q c x s) q.2 i)))
+
+pub lag-logic : (q : Lag) (c s : Bool) →
+    (valid-1 q c ≡ (not c && q.0)) ×
+    (gate-1 q s ≡ (not q.1 && s)) ×
+    (alarm-1 q c s ≡ (valid-1 q c && (not q.1 && s))) ×
+    (step-1 q c s ≡ (not c, s, cond c false (alarm-1 q c s || q.2)))
+lag-logic q c s =
+    (refl, refl, refl, λ i. (not c, s, cond c false (latch (alarm-1 q c s) q.2 i)))
+
+pub monitor-reset : (a : Fast) (b : Lag) (x s : Bool) →
+    (valid-0 a true ≡ false) × (valid-1 b true ≡ false) ×
+    (alarm-0 a true x s ≡ false) × (alarm-1 b true s ≡ false) ×
+    (step-0 a true x s ≡ (empty-count, shift a.1 x, false)) ×
+    (step-1 b true s ≡ (false, s, false))
+monitor-reset a b x s = (refl, refl, refl, refl, refl, refl)
+
+-- A one-step row law lifts to a legal window at any reachable start.
+-- The past of a Target is stored in reverse order.
+older : (x : Quad) (l : Seq Quad) (q : Quad) (p : Before rows (read both) any-state (x ∷ l) q) →
+    (x.1 ≡ q.0) × (p.0.0.0 ≡ q.1) × (p.0.0.1 ≡ q.2)
+older x l q p =
+    let word = (quad-eq x p.0.1).0 p.1.1 in
+    let step = faithful p.0 p.1.0 in
+    let end = sym (ap (λ a. a.3) step) ∙ p.2 in
+    ((λ i. (word i).1) ∙ (λ i. (end i).0), (λ i. (end i).1), (λ i. (end i).2))
+
+pub fast-target : (l r : Seq Quad) (a b c w : Quad) (y : Bool) →
+    Target rows (read both) any-state (c ∷ b ∷ a ∷ l) w r y →
+    alarm-0 (full, (c.1, b.1, a.1), false) false w.1 w.3 ≡ y
+fast-target l r a b c w y p =
+    let h = p.3 in
+    let t = older c (b ∷ a ∷ l) p.0.0 h in
+    let u = older b (a ∷ l) h.0.0 h.3 in
+    let v = older a l h.3.0.0 h.3.3 in
+    let samples3 : (c.1, b.1, a.1) ≡ history p.0.0 =
+        λ i. (t.0 i, (u.0 ∙ t.1) i, (v.0 ∙ u.1 ∙ t.2) i) in
+    let pins = (quad-eq w p.0.1).0 p.1.1 in
+    let target = faithful p.0 p.1.0 in
+    (λ i. trigger (samples3 i) ((pins i).1) ((pins i).3)) ∙
+    (λ i. trigger (history p.0.0) p.0.1.1 ((target i).1.3)) ∙
+    sym (four-high p.0.0 p.0.1.1) ∙ sym (λ i. (target i).2) ∙ p.2
+
+pub lag-target : (l r : Seq Quad) (w x : Quad) (y : Bool) →
+    Target rows (read store-only) any-state l w (x ∷ r) y →
+    alarm-1 (true, w.3, false) false x.3 ≡ y
+lag-target l r w x y p =
+    let a = faithful p.0 p.1.0 in
+    let b = faithful p.4.0 p.4.1.0 in
+    let prior = (quad-eq w (expose store-only p.0.1)).0 p.1.1 in
+    let next = (quad-eq x (expose store-only p.4.0.1)).0 p.4.1.1 in
+    let old = (λ i. (prior i).3) ∙ (λ i. (a i).1.3) in
+    let now = (λ i. (next i).3) ∙ (λ i. (b i).1.3) ∙
+        (λ i. (p.4.2 i).3) ∙ (λ i. (a i).3.3) in
+    (λ i. not (old i) && now i) ∙ sym (rise p.0.0 p.0.1.0 p.0.1.1) ∙
+    sym (λ i. (a i).2) ∙ p.2
+
+abbrev fast-read : Seq Quad → Bool
+fast-read (a ∷ b ∷ c ∷ w ∷ r) = alarm-0 (full, (c.1, b.1, a.1), false) false w.1 w.3
+fast-read xs = false
+
+abbrev lag-read : Seq Quad → Bool
+lag-read (w ∷ x ∷ r) = alarm-1 (true, w.3, false) false x.3
+lag-read xs = false
+
+pub fast-exact : Exact rows (read both) any-state three zero fast-read
+fast-exact [] w r h d b p = absurd (suc-ne-zero two (sym h))
+fast-exact (x ∷ []) w r h d b p = absurd (suc-ne-zero one (sym (suc_inj h)))
+fast-exact (x ∷ y ∷ []) w r h d b p = absurd (suc-ne-zero zero (sym (suc_inj (suc_inj h))))
+fast-exact (c ∷ b ∷ a ∷ []) w r h d y p = fast-target [] r a b c w y p
+fast-exact (a ∷ b ∷ c ∷ x ∷ l) w r h d y p =
+    absurd (suc-ne-zero (size l) (suc_inj (suc_inj (suc_inj h))))
+
+pub lag-exact : (d : ℕ) → Exact rows (read store-only) any-state zero (suc d) lag-read
+lag-exact d (u ∷ l) w r h k b p = absurd (suc-ne-zero (size l) h)
+lag-exact d [] w [] h k b p = absurd (suc-ne-zero d (sym k))
+lag-exact d [] w (x ∷ r) h k b p = lag-target [] r w x b p
+
+-- @prices
+
+abbrev pub price : Plan → ℕ
+price free = zero
+price store-only = store-price
+price input-only = input-price
+price both = store-price + input-price
+
+abbrev stores : Plan → Bool
+stores free = false
+stores input-only = false
+stores store-only = true
+stores both = true
+abbrev samples : Plan → Bool
+samples free = false
+samples input-only = true
+samples store-only = false
+samples both = true
+
+-- The first matched pair keeps the input identical even through
+-- both cycles. Every purchase omitting storage loses on this pair.
+store-cut : Cut rows any-state read price forever forever stores
+store-cut = (read input-only, without-store, missing)
+  where
+    missing : (p : Plan) → stores p ≡ false → Forgets (read input-only) (read p)
+    missing free h = mask-law eq quad-eq (expose input-only) (expose free) (λ x. refl)
+    missing input-only h = ((λ x. x), λ w x v. v)
+    missing store-only h = absurd (true≢false h)
+    missing both h = absurd (true≢false h)
+
+-- Clip the second pair at the mark. It defeats every purchase omitting
+-- the input at delay zero. Storage distinguishes it a clock later.
+input-cut : Cut rows any-state read price forever (last zero) samples
+input-cut = (read store-only, without-input, missing)
+  where
+    missing : (p : Plan) → samples p ≡ false → Forgets (read store-only) (read p)
+    missing free h = mask-law eq quad-eq (expose store-only) (expose free) (λ x. refl)
+    missing store-only h = ((λ x. x), λ w x v. v)
+    missing input-only h = absurd (true≢false h)
+    missing both h = absurd (true≢false h)
+
+abbrev sources : (p : Plan) → Sources rows (read p) any-state
+sources p = (domain p).0
+
+pub stored-required : (p : Plan) (h d : ℕ) → Window rows (read p) any-state h d → stores p ≡ true
+stored-required p h d = must-hit rows any-state read price sources forever forever
+    stores store-cut p h d tt tt
+
+pub immediate-required : (p : Plan) (h : ℕ) → Window rows (read p) any-state h zero → p ≡ both
+immediate-required p h dec =
+    let x = stored-required p h zero dec in
+    let y = must-hit rows any-state read price sources forever (last zero)
+        samples input-cut p h zero tt zero-le dec in
+    choose p x y
+  where
+    choose : (q : Plan) → stores q ≡ true → samples q ≡ true → q ≡ both
+    choose free u v = absurd (false≢true u)
+    choose input-only u v = absurd (false≢true u)
+    choose store-only u v = absurd (false≢true v)
+    choose both u v = refl
+
+-- With the entire menu, even two previous observations still admit a
+-- collision. This is a history bound for all window functions.
+pub previous-two-fail : Window rows (read both) any-state two zero → ⊥
+previous-two-fail = obstruct rows (read both) any-state (sources both) two zero short
+
+pub prices : (d : ℕ) →
+    (price (selected d) ≡ billed d) × (billed zero ≡ two + four) ×
+    (billed (suc d) ≡ two) × (prior zero ≡ three) × (prior (suc d) ≡ zero)
+prices zero = (refl, refl, refl, refl, refl)
+prices (suc d) = (refl, refl, refl, refl, refl)
+
+-- Every nonnegative pair of history and delay is eligible. Classify
+-- all four purchases, including the purchases the frontier did not choose.
+abbrev pub Need : Plan → ℕ → ℕ → Type 0
+Need p h zero = (p ≡ both) × (three ≤ h)
+Need p h (suc d) = stores p ≡ true
+
+pub eligible : (p : Plan) (h d : ℕ) → Eligible rows (read p) initial any-state h d
+eligible p h d =
+    (eligibility rows (read p) initial any-state (domain p) sixteen top extent.0
+        sixteen extent.1 h d).1 (inr refl)
+
+pub window-iff : (p : Plan) (h d : ℕ) → Window rows (read p) any-state h d ↔ Need p h d
+window-iff p h zero =
+    let exact = least-history rows (read both) any-state (sources both) eq quad-eq two zero
+        (fast-read, fast-exact) (clip-pair rows (read both) any-state (last two) (last zero)
+            short two zero (le_refl two) zero-le) h in
+    let solvable = λ (q : Plan). Window rows (read q) any-state h zero in
+    ((λ dec. let q = immediate-required p h dec in (q, exact.0 (subst solvable q dec))),
+     (λ need. subst solvable (sym need.0) (exact.1 need.1)))
+window-iff p h (suc d) = (stored-required p h (suc d), add p)
+  where
+    dec : Window rows (read store-only) any-state h (suc d)
+    dec = larger rows (read store-only) any-state (sources store-only) eq quad-eq
+        zero (suc d) (lag-read, lag-exact d) h (suc d) zero-le (le_refl (suc d))
+    add : (q : Plan) → stores q ≡ true → Window rows (read q) any-state h (suc d)
+    add free k = absurd (false≢true k)
+    add input-only k = absurd (false≢true k)
+    add store-only k = dec
+    add both k = refinement rows any-state (read both) (read store-only)
+        (mask-law eq quad-eq (expose both) (expose store-only) (λ x. refl)) h (suc d) dec
+
+-- Which changes in the probe prices preserve this entire frontier?
+-- Zero prices and nonadditive prices are allowed. At a positive delay
+-- exactly two plans remain possible, both with zero preceding samples.
+abbrev Winners : (Plan → ℕ) → Type 0
+Winners cost = (d : ℕ) → Best rows initial any-state read cost (selected d) (prior d) d
+
+pub price-iff : (cost : Plan → ℕ) → Winners cost ↔ (cost store-only ≤ cost both)
+price-iff cost =
+    ((λ all. ((all one).2 both zero (eligible both zero one)
+        ((window-iff both zero one).1 refl)).0), prove)
+  where
+    bound : cost store-only ≤ cost both → (p : Plan) → stores p ≡ true → cost store-only ≤ cost p
+    bound le free k = absurd (false≢true k)
+    bound le input-only k = absurd (false≢true k)
+    bound le store-only k = le_refl (cost store-only)
+    bound le both k = le
+
+    prove : cost store-only ≤ cost both → Winners cost
+    prove le zero =
+        (eligible both three zero, (fast-read, fast-exact),
+         λ p h ok dec. let forced = (window-iff p h zero).0 dec in
+             (le_of_eq (sym (ap cost forced.0)), λ cheap. forced.1))
+    prove le (suc d) =
+        (eligible store-only zero (suc d), (lag-read, lag-exact d),
+         λ p h ok dec. (bound le p (stored-required p h (suc d) dec), λ cheap. zero-le))
+
+pub optimum : (d : ℕ) → Best rows initial any-state read price (selected d) (prior d) d
+optimum = (price-iff price).1 (le-add_right store-price input-price)
+
+-- Compare the same purchases when *all* readings from reset are
+-- available. The second pair begins at reset in this instance, so we
+-- can reuse its marked edges and post-cycle for the stronger observer.
+abbrev from-raw : Seq Quad → Seq Bool
+from-raw [] = []
+from-raw (w ∷ l) = w.1 ∷ from-raw l
+
+follow-raw : (l : Seq Quad) (q : Quad) →
+    Before rows (read input-only) initial l q → q ≡ run (from-raw l)
+follow-raw [] q h = (quad-eq q blank).0 h
+follow-raw (w ∷ l) q h =
+    let step = faithful h.0 h.1.0 in
+    let word = (quad-eq w (expose input-only h.0.1)).0 h.1.1 in
+    let prev = follow-raw l h.0.0 h.3 in
+    sym h.2 ∙ ap (λ a. a.3) step ∙
+        (λ i. (drive (prev i) false ((sym word i).1)).3)
+
+pub raw-target : (l r : Seq Quad) (w : Quad) (b : Bool) →
+    Target rows (read input-only) initial l w r b → event (run (from-raw l)) w.1 ≡ b
+raw-target l r w b p =
+    let step = faithful p.0 p.1.0 in
+    let pins = (quad-eq w (expose input-only p.0.1)).0 p.1.1 in
+    let before = follow-raw l p.0.0 p.3 in
+    (λ i. event (sym before i) (pins i).1) ∙ sym (λ i. (step i).2) ∙ p.2
+
+abbrev pub restart : ℕ → Plan
+restart zero = input-only
+restart (suc d) = store-only
+
+pub reset-sufficient : (d : ℕ) → Detectable rows (read (restart d)) initial d
+reset-sufficient zero =
+    (exact-iff rows (read input-only) initial eq quad-eq zero).1
+        (λ p. let hit = raw-target p.0 p.2 p.1 in true≢false (sym (hit true p.4) ∙ hit false p.5))
+reset-sufficient (suc d) =
+    (exact-iff rows (read store-only) initial eq quad-eq (suc d)).1 separated
+  where
+    separated : Opposed rows (read store-only) initial (suc d) → ⊥
+    separated (l, w, [], h, a, b) = suc-ne-zero d (sym h)
+    separated (l, w, x ∷ r, h, a, b) =
+        let hit = lag-target [] r w x in
+        true≢false (sym (hit true (a.0, a.1, a.2, refl, a.4)) ∙
+                       hit false (b.0, b.1, b.2, refl, b.4))
+
+blocked : (p : Plan) (u : End) (pair : Conflict rows (read p) any-state forever u) →
+    Together rows (read p) initial pair.1.0 pair.2.0 → (d : ℕ) →
+    Continue rows (read p) initial d pair.1.3 pair.2.3 →
+    Detectable rows (read p) initial d → ⊥
+blocked p u b stem d tail dec =
+    (delay-iff rows (read p) initial eq quad-eq d).0 dec
+        (b.1.3, b.2.3, (b.0, b.1, b.2, b.3, b.4, b.5, b.6, stem, refl, refl), tail)
+
+pub reset-optimum : (d : ℕ) → Detectable rows (read (restart d)) initial d ×
+    ((p : Plan) → Detectable rows (read p) initial d → price (restart d) ≤ price p)
+reset-optimum d = (reset-sufficient d, bound d)
+  where
+    bound : (k : ℕ) (p : Plan) → Detectable rows (read p) initial k → price (restart k) ≤ price p
+    bound k free h =
+        let tail = pump rows (read free) any-state free-loop.1.3 free-loop.2.3 free-loop.8 k in
+        absurd (blocked free forever free-loop free-start k tail h)
+    bound zero store-only h =
+        absurd (blocked store-only (last zero) without-input store-start zero without-input.8 h)
+    bound zero input-only h = le_refl four
+    bound zero both h = le-add_left four two
+    bound (suc k) input-only h = suc-le-suc (suc-le-suc zero-le)
+    bound (suc k) store-only h = le_refl two
+    bound (suc k) both h = le-add_right two four
+
+-- Run the two exposed implementations in lockstep. The controller state
+-- and the discarded MSB are common. The remaining entries contain the
+-- actual registers of the immediate and delayed monitors.
+abbrev pub World : Type 0
+World = Quad × Bool × Fast × Lag
+
+abbrev active : World → Bool → Bool → World
+active q e x =
+    ((drive q.0 e x).3, q.0.2, step-0 q.2 false x q.0.3, step-1 q.3 false q.0.3)
+
+abbrev installed-0 : Fast → (Image × Duo) → Quad × Bool × Fast × Bool
+installed-0 a z =
+    (z.0.0.3, z.0.1, step-0 a false z.1.0 z.1.1, alarm-0 a false z.1.0 z.1.1)
+abbrev installed-1 : Lag → (Image × Bool) → Quad × Bool × Lag × Bool
+installed-1 b z = (z.0.0.3, z.0.1, step-1 b false z.1, alarm-1 b false z.1)
+
+pub connected : (q : World) (e x : Bool) →
+    (installed-0 q.2 (net-0 q.0 q.1 e x) ≡
+        ((active q e x).0, (active q e x).1, (active q e x).2, alarm-0 q.2 false x q.0.3)) ×
+    (installed-1 q.3 (net-1 q.0 q.1 e x) ≡
+        ((active q e x).0, (active q e x).1, (active q e x).3, alarm-1 q.3 false q.0.3))
+connected q e x =
+    let proof = exposed q.0 q.1 e x in
+    (ap (installed-0 q.2) proof.0, ap (installed-1 q.3) proof.1)
+
+-- The head is the latest rising edge. At a sampled reset the two tap
+-- values are arbitrary. A reset wholly between edges is outside the model.
+pub data Schedule : Type 0 where
+    power : Schedule
+    clear tick : Bool → Bool → Schedule → Schedule
+
+abbrev pub Armed : Schedule → Type 0
+Armed power = ⊥
+Armed (clear x s t) = Unit {0}
+Armed (tick e x t) = Armed t
+
+abbrev pub state : World → Schedule → World
+state p power = p
+state p (clear x s t) =
+    (blank, false, step-0 (state p t).2 true x s, step-1 (state p t).3 true s)
+state p (tick e x t) = active (state p t) e x
+
+abbrev inputs : Schedule → Seq Bool
+inputs power = []
+inputs (clear x s t) = []
+inputs (tick e x t) = x ∷ inputs t
+
+abbrev elapsed : Seq Bool → Duo
+elapsed [] = empty-count
+elapsed (x ∷ []) = (true, false)
+elapsed (x ∷ y ∷ []) = (false, true)
+elapsed (x ∷ y ∷ z ∷ l) = full
+
+abbrev warm-three : Seq Bool → Bool
+warm-three (x ∷ y ∷ z ∷ l) = true
+warm-three l = false
+
+abbrev warm-one : Seq Bool → Bool
+warm-one [] = false
+warm-one (x ∷ l) = true
+
+plus-one : (x : Bool) (l : Seq Bool) → advance (elapsed l) ≡ elapsed (x ∷ l)
+plus-one x [] = refl
+plus-one x (y ∷ []) = refl
+plus-one x (y ∷ z ∷ []) = refl
+plus-one x (y ∷ z ∷ w ∷ l) = refl
+
+filled : (l : Seq Bool) → ge (elapsed l) full ≡ warm-three l
+filled [] = refl
+filled (x ∷ []) = refl
+filled (x ∷ y ∷ []) = refl
+filled (x ∷ y ∷ z ∷ l) = refl
+
+-- The unreset shift register can contain arbitrary old data. Mask off
+-- exactly the samples that have not yet been overwritten since reset.
+abbrev known : Duo → Trio → Trio
+known (false, false) d = (false, false, false)
+known (true, false) d = (d.0, false, false)
+known (false, true) d = (d.0, d.1, false)
+known (true, true) d = d
+
+known-next : (f : Duo) (d : Trio) (x : Bool) →
+    known (advance f) (shift d x) ≡ shift (known f d) x
+known-next (false, false) d x = refl
+known-next (true, false) d x = refl
+known-next (false, true) d x = refl
+known-next (true, true) d x = refl
+
+masked : (a : Fast) (x s : Bool) → alarm-0 a false x s ≡ trigger (known a.0 a.1) x s
+masked ((false, false), d, z) x s = refl
+masked ((true, false), d, z) x s = refl
+masked ((false, true), d, z) x s = refl
+masked ((true, true), d, z) x s = refl
+
+-- Interpret the raw events independently of the detector and sticky bits.
+abbrev pub latest : World → Schedule → Bool
+latest p power = false
+latest p (clear x s t) = false
+latest p (tick e x t) = event (state p t).0 x
+
+abbrev pub rises : World → Schedule → Bool
+rises p power = false
+rises p (clear x s t) = false
+rises p (tick e x t) = event (state p t).0 x || rises p t
+
+abbrev pub due : World → Schedule → Bool
+due p power = false
+due p (clear x s t) = false
+due p (tick e x t) = rises p t
+
+mod _ (p : World) where
+    pub aligned : (t : Schedule) → Armed t →
+        (known (state p t).2.0 (state p t).2.1 ≡ history (state p t).0) ×
+        ((state p t).2.0 ≡ elapsed (inputs t))
+    aligned power h = absurd h
+    aligned (clear x s t) h = (refl, refl)
+    aligned (tick e x t) h =
+        let q = state p t in
+        let old = aligned t h in
+        let update = (fast-logic q.2 false x q.0.3).3 in
+        (ap (λ a. known a.0 a.1) update ∙ known-next q.2.0 q.2.1 x ∙
+            ap (λ d. shift d x) old.0,
+         ap (λ a. a.0) update ∙ ap advance old.1 ∙ plus-one x (inputs t))
+
+    pub immediate : (t : Schedule) → Armed t → (x : Bool) →
+        alarm-0 (state p t).2 false x (state p t).0.3 ≡ event (state p t).0 x
+    immediate t h x =
+        let q = state p t in
+        masked q.2 x q.0.3 ∙ ap (λ d. trigger d x q.0.3) (aligned t h).0 ∙ sym (four-high q.0 x)
+
+    pub delayed : (t : Schedule) → Armed t →
+        alarm-1 (state p t).3 false (state p t).0.3 ≡ latest p t
+    delayed power h = absurd h
+    delayed (clear x s t) h = refl
+    delayed (tick e x t) h = sym (rise (state p t).0 e x)
+
+    valid-lag : (t : Schedule) → Armed t → valid-1 (state p t).3 false ≡ warm-one (inputs t)
+    valid-lag power h = absurd h
+    valid-lag (clear x s t) h = refl
+    valid-lag (tick e x t) h = refl
+
+    pub pre-edge : (t : Schedule) → Armed t → (x : Bool) →
+        (valid-0 (state p t).2 false ≡ warm-three (inputs t)) ×
+        (valid-1 (state p t).3 false ≡ warm-one (inputs t)) ×
+        (alarm-0 (state p t).2 false x (state p t).0.3 ≡ event (state p t).0 x) ×
+        (alarm-1 (state p t).3 false (state p t).0.3 ≡ latest p t)
+    pre-edge t h x =
+        (ap (λ f. ge f full) (aligned t h).1 ∙ filled (inputs t),
+         valid-lag t h, immediate t h x, delayed t h)
+
+    pending : (t : Schedule) → (latest p t || due p t) ≡ rises p t
+    pending power = refl
+    pending (clear x s t) = refl
+    pending (tick e x t) = refl
+
+    -- After the sampled edges in t, only the delayed implementation
+    -- can still have a rise awaiting its reporting edge.
+    pub sticky-exact : (t : Schedule) → Armed t →
+        ((state p t).2.2 ≡ rises p t) × ((state p t).3.2 ≡ due p t)
+    sticky-exact power h = absurd h
+    sticky-exact (clear x s t) h = (refl, refl)
+    sticky-exact (tick e x t) h =
+        let q = state p t in
+        let old = sticky-exact t h in
+        let fast = ap (λ a. a.2) (fast-logic q.2 false x q.0.3).3 in
+        let lag = ap (λ a. a.2) (lag-logic q.3 false q.0.3).3 in
+        (fast ∙ (λ i. immediate t h x i || old.0 i),
+         lag ∙ (λ i. delayed t h i || old.1 i) ∙ pending t)
+
+-- Execute the exposed netlists independently. The common arbitrary
+-- controller start lets us compare the two builds on the same DUT.
+abbrev pub Units : Type 0
+Units = (Quad × Bool × Fast) × (Quad × Bool × Lag)
+
+abbrev split : World → Units
+split q = ((q.0, q.1, q.2), (q.0, q.1, q.3))
+
+abbrev reset-units : Units → Bool → Bool → Units
+reset-units p x s =
+    ((reset-0.0, reset-0.1, step-0 p.0.2 true x s),
+     (reset-1.0, reset-1.1, step-1 p.1.2 true s))
+
+abbrev clock-units : Units → Bool → Bool → Units
+clock-units p e x =
+    let a = installed-0 p.0.2 (net-0 p.0.0 p.0.1 e x) in
+    let b = installed-1 p.1.2 (net-1 p.1.0 p.1.1 e x) in
+    ((a.0, a.1, a.2), (b.0, b.1, b.2))
+
+abbrev pub replay : World → Schedule → Units
+replay p power = split p
+replay p (clear x s t) = reset-units (replay p t) x s
+replay p (tick e x t) = clock-units (replay p t) e x
+
+pub synchronized : (p : World) (t : Schedule) → replay p t ≡ split (state p t)
+synchronized p power = refl
+synchronized p (clear x s t) = ap (λ q. reset-units q x s) (synchronized p t)
+synchronized p (tick e x t) =
+    let step = connected (state p t) e x in
+    ap (λ q. clock-units q e x) (synchronized p t) ∙
+    (λ i. (((step.0 i).0, (step.0 i).1, (step.0 i).2),
+           ((step.1 i).0, (step.1 i).1, (step.1 i).2)))
+
+-- The four outputs of each wrapper just before an active rising edge.
+abbrev pub outputs : Units → Bool → Bool → Quad × Quad
+outputs p e x =
+    let a = net-0 p.0.0 p.0.1 e x in
+    let b = net-1 p.1.0 p.1.1 e x in
+    ((a.0.0.1.2, valid-0 p.0.2 false, (installed-0 p.0.2 a).3, p.0.2.2),
+     (b.0.0.1.2, valid-1 p.1.2 false, (installed-1 p.1.2 b).3, p.1.2.2))
+
+pub installed : (p : World) (t : Schedule) → Armed t → (e x : Bool) →
+    outputs (replay p t) e x ≡
+    ((cond e (state p t).0.3 x, warm-three (inputs t), event (state p t).0 x, rises p t),
+     (cond e (state p t).0.3 x, warm-one (inputs t), latest p t, due p t))
+installed p t h e x =
+    let q = state p t in
+    let bus = exposed q.0 q.1 e x in
+    let a = pre-edge p t h x in
+    let b = sticky-exact p t h in
+    ap (λ s. outputs s e x) (synchronized p t) ∙
+    (λ i. (((bus.0 i).0.0.1.2, valid-0 q.2 false, (installed-0 q.2 (bus.0 i)).3, q.2.2),
+           ((bus.1 i).0.0.1.2, valid-1 q.3 false, (installed-1 q.3 (bus.1 i)).3, q.3.2))) ∙
+    (λ i. ((cond e q.0.3 x, a.0 i, a.2 i, b.0 i),
+           (cond e q.0.3 x, a.1 i, a.3 i, b.1 i)))
+
+-- Price depends on the capture contract. From a sampled reset the raw
+-- input alone suffices for immediate alarms. The four-bit recurrence
+-- run ignores enable and uses no stored-value tap. Losing the
+-- prefix defeats every fixed window, even with arbitrary delay.
+pub reset-gap :
+    ((p : World) (t : Schedule) → Armed t → (e x : Bool) →
+        (outputs (replay p t) e x).0.2 ≡ event (run (inputs t)) x) ×
+    ((h d : ℕ) → Window rows (read input-only) any-state h d → ⊥)
+reset-gap =
+    (λ p t h e x. (λ i. (installed p t h e x i).0.2) ∙
+        ap (λ q. event q x) (follow p t h),
+     λ h d dec. false≢true (stored-required input-only h d dec))
+  where
+    follow : (p : World) (t : Schedule) → Armed t → (state p t).0 ≡ run (inputs t)
+    follow p power h = absurd h
+    follow p (clear x s t) h = refl
+    follow p (tick e x t) h = ap (λ q. (drive q false x).3) (follow p t h)
+
+-- A reset pulse wholly between edges clears the asynchronous DUT but
+-- leaves the observer untouched. After three highs this can cause a
+-- valid yet spurious immediate alarm on the first post-pulse high.
+abbrev missed : World → Units
+missed p =
+    let q = state p (tick false true (tick false true (tick false true (clear false false power)))) in
+    split (blank, false, q.2, q.3)
+
+pub unsampled : (p : World) →
+    ((outputs (missed p) false true).0.1 ≡ true) ×
+    ((outputs (missed p) false true).0.2 ≡ true) ×
+    ((reference blank false false true).0.2 ≡ false)
+unsampled p = (refl, refl, refl)
+
+-- History in clocks and memory in bits differ. Three raw input samples
+-- are stored in monitor 0. Their trailing run of ones, capped at three,
+-- has just four values. This alternative concerns the data register.
+abbrev streak : Trio → Duo
+streak (false, b, c) = empty-count
+streak (true, false, c) = (true, false)
+streak (true, true, false) = (false, true)
+streak (true, true, true) = full
+
+abbrev count-step : Duo → Bool → Duo
+count-step r x = cond x (advance r) empty-count
+
+pub count-update : (u : Trio) (x : Bool) → streak (shift u x) ≡ count-step (streak u) x
+count-update u false = refl
+count-update (false, b, c) true = refl
+count-update (true, false, c) true = refl
+count-update (true, true, false) true = refl
+count-update (true, true, true) true = refl
+
+pub count-alarm : (u : Trio) (x s : Bool) →
+    trigger u x s ≡ (ge (streak u) full && (not s && x))
+count-alarm (false, b, false) x s = refl
+count-alarm (false, b, true) x s = and-false (not s && x)
+count-alarm (true, false, false) x s = refl
+count-alarm (true, false, true) x s = and-false (not s && x)
+count-alarm (true, true, false) x s = refl
+count-alarm (true, true, true) x s = and-true (not s && x)
+
+-- A drop-in replacement with two data bits, the same fill counter
+-- and the same sticky flag. The counter runs even during clear,
+-- just like the emitted shift register. Every power-up value is covered.
+abbrev pub Reduced : Type 0
+Reduced = Duo × Duo × Bool
+
+abbrev pack : Fast → Reduced
+pack a = (a.0, streak a.1, a.2)
+
+pub count-initial : (r : Reduced) → (a : Fast) × (pack a ≡ r)
+count-initial (f, (false, false), b) = ((f, (false, false, false), b), refl)
+count-initial (f, (true, false), b) = ((f, (true, false, false), b), refl)
+count-initial (f, (false, true), b) = ((f, (true, true, false), b), refl)
+count-initial (f, (true, true), b) = ((f, (true, true, true), b), refl)
+
+abbrev pub reduced-valid : Reduced → Bool → Bool
+reduced-valid q c = not c && ge q.0 full
+
+abbrev pub reduced-alarm : Reduced → Bool → Bool → Bool → Bool
+reduced-alarm q c x s = reduced-valid q c && (ge q.1 full && (not s && x))
+
+abbrev pub reduced-step : Reduced → Bool → Bool → Bool → Reduced
+reduced-step q c x s =
+    (cond c empty-count (advance q.0), count-step q.1 x,
+     cond c false (reduced-alarm q c x s || q.2))
+
+pub count-exact : (a : Fast) (c x s : Bool) →
+    (valid-0 a c ≡ reduced-valid (pack a) c) ×
+    (alarm-0 a c x s ≡ reduced-alarm (pack a) c x s) ×
+    (pack (step-0 a c x s) ≡ reduced-step (pack a) c x s)
+count-exact a c x s =
+    let alarm = ap (λ b. valid-0 a c && b) (count-alarm a.1 x s) in
+    (refl, alarm, ap pack (fast-logic a c x s).3 ∙
+        (λ i. (cond c empty-count (advance a.0), count-update a.1 x i,
+            cond c false (alarm i || a.2))))
+
+-- Lower bound for any deterministic immediate transducer, including
+-- machines that also use the free output and enable bit. It suffices to
+-- consider the subset where enable is always false. The four prefixes
+-- have equal length and no earlier rises. Feed highs until the first
+-- alarm or three more samples. Its position recovers the prefix class.
+abbrev prefix : Duo → Seq Bool
+prefix (false, false) = false ∷ false ∷ false ∷ []
+prefix (true, false) = true ∷ false ∷ false ∷ []
+prefix (false, true) = true ∷ true ∷ false ∷ []
+prefix (true, true) = true ∷ true ∷ true ∷ []
+
+abbrev high : Quad
+high = (false, true, true, false)
+
+mod _ {M : Type 0} (start : M) (next : M → Quad → M) (out : M → Quad → Bool) where
+    abbrev save : Seq Bool → M
+    save [] = start
+    save (x ∷ xs) = next (save xs) (drive (run xs) false x).1
+
+    abbrev pub Correct : Type 0
+    Correct = (l : Seq Bool) (x : Bool) → warm-three l ≡ true →
+        out (save l) (drive (run l) false x).1 ≡ event (run l) x
+
+    abbrev third : M → Duo
+    third m = cond (out (next (next m high) high) high) (true, false) empty-count
+    abbrev second : M → Duo
+    second m = cond (out (next m high) high) (false, true) (third m)
+    abbrev decode : M → Duo
+    decode m = cond (out m high) full (second m)
+
+    recover : Correct → (v : Duo) → decode (save (prefix v)) ≡ v
+    recover ok (false, false) =
+        let l = prefix empty-count in
+        λ i. cond (ok l true refl i) full (cond (ok (true ∷ l) true refl i) (false, true)
+            (cond (ok (true ∷ true ∷ l) true refl i) (true, false) empty-count))
+    recover ok (true, false) =
+        let l = prefix (true, false) in
+        λ i. cond (ok l true refl i) full (cond (ok (true ∷ l) true refl i) (false, true)
+            (cond (ok (true ∷ true ∷ l) true refl i) (true, false) empty-count))
+    recover ok (false, true) =
+        let l = prefix (false, true) in
+        λ i. cond (ok l true refl i) full
+            (cond (ok (true ∷ l) true refl i) (false, true) (third (save l)))
+    recover ok (true, true) =
+        let l = prefix full in
+        λ i. cond (ok l true refl i) full (second (save l))
+
+    pub four-distinct : Correct → (encode : Duo → M) × (readback : M → Duo) ×
+        ((v : Duo) → readback (encode v) ≡ v)
+    four-distinct ok = ((λ v. save (prefix v)), decode, recover ok)
+
+-- Even fill and sticky together with the entire current bus do not
+-- replace the one data bit in monitor 1. Two twelve-sample histories
+-- have the same status and the same present DUT state. Only one has
+-- just risen. Both had a previous rise, so sticky is set on both.
+abbrev four-more : Bool → Schedule → Schedule
+four-more x t = tick false x (tick false x (tick false x (tick false x t)))
+abbrev ending : Bool → Schedule
+ending middle = four-more true (four-more middle (four-more true (clear false false power)))
+abbrev available : World → Bool → Quad × Bool × Bool
+available p b =
+    let q = state p (ending b) in ((drive q.0 false true).1, q.3.0, q.3.2)
+
+pub lag-separation : (p : World) →
+    (available p false ≡ available p true) ×
+    (latest p (ending false) ≡ true) × (latest p (ending true) ≡ false)
+lag-separation p = (refl, refl, refl)
+
+pub lag-bit-needed : (p : World) (report : (Quad × Bool × Bool) → Bool) →
+    ((b : Bool) → report (available p b) ≡ latest p (ending b)) → ⊥
+lag-bit-needed p report exact =
+    let pair = lag-separation p in
+    true≢false (sym pair.1 ∙ sym (exact false) ∙ ap report pair.0 ∙ exact true ∙ pair.2)
+
+-- With the specified fill counter and sticky flag, the three-sample
+-- prefixes are all warm and have identical status. Even a transducer
+-- allowed to consult those flags needs more than one binary data bit.
+abbrev Slim : Type 0
+Slim = Duo × Bool × Bool
+
+abbrev earlier : Seq Bool → Bool
+earlier [] = false
+earlier (x ∷ l) = event (run l) x || earlier l
+
+prefix-status : (v : Duo) → (elapsed (prefix v) ≡ full) × (earlier (prefix v) ≡ false)
+prefix-status (false, false) = (refl, refl)
+prefix-status (true, false) = (refl, refl)
+prefix-status (false, true) = (refl, refl)
+prefix-status (true, true) = (refl, refl)
+
+-- Diagonalize against the two possible readouts from a single bit.
+miss : (f : Bool → Duo) → (v : Duo) × ((b : Bool) → f b ≡ v → ⊥)
+miss f = ((not (f false).0, not (f true).1), avoid)
+  where
+    opposite : (b : Bool) → b ≡ not b → ⊥
+    opposite false = false≢true
+    opposite true = true≢false
+    avoid : (b : Bool) → f b ≡ (not (f false).0, not (f true).1) → ⊥
+    avoid false e = opposite (f false).0 (ap (λ x. x.0) e)
+    avoid true e = opposite (f true).1 (ap (λ x. x.1) e)
+
+pub two-needed : (s : Slim) (step : Slim → Quad → Slim) (answer : Slim → Quad → Bool) →
+    Correct s step answer →
+    ((l : Seq Bool) → ((save s step answer l).0 ≡ elapsed l) × ((save s step answer l).2 ≡ earlier l)) → ⊥
+two-needed s step answer exact status =
+    let readback = decode s step answer in
+    let absent = miss (λ b. readback (full, b, false)) in
+    let v = absent.0 in
+    let q = save s step answer (prefix v) in
+    let a = status (prefix v) in
+    let b = prefix-status v in
+    let flags : q ≡ (full, q.1, false) = λ i. ((a.0 ∙ b.0) i, q.1, (a.1 ∙ b.1) i) in
+    absent.1 q.1 (ap readback (sym flags) ∙ recover s step answer exact v)
