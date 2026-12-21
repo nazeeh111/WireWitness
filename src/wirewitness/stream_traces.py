@@ -36,7 +36,7 @@ def paths(p, plan, lookback):
         yield "lookback", pre[p.moves[x[0]][0]] + x, pre[p.moves[y[0]][0]] + y, len(matched)
 
 
-def trace(p, bad, clear, matched, *, mark=None, loop=None):
+def trace(p, bad, clear, matched, *, mark=None, loop=None, window=False, past_end=None):
     """Expose the two witness paths in GTKWave, aligning their final samples."""
     size = max(len(bad), len(clear))
     labels = ["clock", "in_suffix"]
@@ -48,6 +48,8 @@ def trace(p, bad, clear, matched, *, mark=None, loop=None):
     ]
     if mark is not None:
         text.extend(["$var wire 1 xf target $end", "$var wire 1 xl loop_start $end"])
+    if window:
+        text.append("$var wire 1 xb past_loop_end $end")
     widths = (1, max(1, len(p.registers)), max(1, len(p.inputs)), *([1] * len(p.ports)))
     description = []
     for side, path in (("failure", bad), ("clear", clear)):
@@ -61,12 +63,18 @@ def trace(p, bad, clear, matched, *, mark=None, loop=None):
             text.append(f"$var wire 1 x{len(labels)} \\{tap.label} $end")
             labels.append(tap.label)
         text.extend(["$upscope $end", "$upscope $end"])
+        start = p.moves[path[0]][0]
+        chain = [start]
+        if window:
+            while (parent := p.domain.rows[chain[-1]]["parent"]) is not None:
+                chain.append(parent)
         description.append(
             {
                 "outcome": side,
                 "first_sample": size - len(path),
                 "moves": path,
-                "reset": p.domain.rows[p.moves[path[0]][0]]["model"],
+                "reset": p.domain.rows[chain[-1]]["model"],
+                **({"entry_path": chain[::-1]} if window else {}),
             }
         )
     text.extend(["$upscope $end", "$enddefinitions $end"])
@@ -74,6 +82,8 @@ def trace(p, bad, clear, matched, *, mark=None, loop=None):
         text.extend([f"#{i * 10}", "0x0", f"{int(i >= size - matched)}x1"])
         if mark is not None:
             text.extend([f"{int(i == mark)}xf", f"{int(i == loop)}xl"])
+        if window:
+            text.append(f"{int(i == past_end)}xb")
         port = 2
         for path in (bad, clear):
             t = i - (size - len(path))

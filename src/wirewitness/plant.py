@@ -205,11 +205,14 @@ class Plant:
         symbols = [sum(((move[1] >> k) & 1) << j for j, k in enumerate(chosen)) for move in self.moves]
         return chosen, symbols
 
-    def vector(self, edges, names):
+    def vector(self, edges, names, *, reachable=False):
         first = self.moves[edges[0]][0]
-        seeds = self.domain.rows[first]
-        require(seeds["parent"] is None, "Collision must begin at reset")
-        inputs = dict(seeds["model"])
+        if reachable:
+            inputs = unpack(self.state_names, self.states[first])
+        else:
+            seeds = self.domain.rows[first]
+            require(seeds["parent"] is None, "Collision must begin at reset")
+            inputs = dict(seeds["model"])
         for t, edge in enumerate(edges):
             if t:
                 inputs[f"continue:{t}"] = True

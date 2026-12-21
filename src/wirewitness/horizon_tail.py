@@ -1,7 +1,7 @@
 """Find a minimum-storage direct decoder on a selected live probe bus.
 
-A contiguous window beginning at the target is available even on the first
-post-reset decision. All legal target states are covered by the same live
+For continuous operation the window begins at the target. A fixed lookback
+can add pre-target samples. All starting states use the same live
 control projection that was established for the continuous observer.
 """
 
@@ -17,9 +17,13 @@ from .validation import check_eda
 
 
 class Tail:
-    def __init__(self, project, plant, chosen, delay, budget, record=None):
-        if delay > 64 or (delay + 1) * len(chosen) > 512:
-            raise Limit("Compact decoding exceeds the window or action limit. Omit --compact.")
+    def __init__(self, project, plant, chosen, delay, budget, record=None, *, prior=0):
+        self.prior = prior
+        self.fill = prior + delay
+        if prior > 64 or delay > 64 or (self.fill + 1) * len(chosen) > 512:
+            raise Limit(
+                "Direct decoding exceeds the window or action limit. Save the curve without --implement."
+            )
         pins = [plant.w.all_taps[i] for i in chosen]
         # Every additional storage bit costs more than the entire bus.
         # At positive prices nested purchases of one pin are dominated.
@@ -27,6 +31,7 @@ class Tail:
         cfg = {
             **project.cfg,
             "delay": delay,
+            "history": prior,
             "observed": [],
             "budget": None,
             "candidates": [
@@ -69,7 +74,7 @@ class Tail:
 
     def files(self, project):
         files = self.result.hardware()
-        if self.delay == 1:
+        if self.fill == 1:
             return {
                 **files,
                 "monitor.sv": monitor(self.result.w, self.result.detector, direct_start=True),
@@ -91,9 +96,10 @@ class Tail:
             "kind": "window",
             "valid": "warm",
             "delay": self.delay,
-            "state_bits": self.cells + self.delay.bit_length() + 1,
+            **({"previous_samples": self.prior} if self.prior else {}),
+            "state_bits": self.cells + self.fill.bit_length() + 1,
             "history_bits": self.cells,
-            "startup_bits": self.delay.bit_length(),
+            "startup_bits": self.fill.bit_length(),
             "sticky_bits": 1,
         }
 

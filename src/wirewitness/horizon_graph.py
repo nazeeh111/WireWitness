@@ -14,43 +14,75 @@ from itertools import product
 from . import packing
 from .causal import MAX_ARCS, MAX_PAIRS, direct
 from .common import Limit
+from .horizon_witness import history_depth
 from .search import minimal_edges, weighted_cover
 from .spec import require
 
 
-def obstruction(p, parent, edges, ranks, seed):
-    """One longest disagreement, or a stem and one lap after the target."""
+def peel(edges, inverse):
+    """Ranks are one plus the maximum run length. Survivors reach cycles."""
+    left = {q: len(out) for q, out in edges.items()}
+    todo = deque(q for q in edges if not left[q])
+    ranks = {}
+    while todo:
+        q = todo.popleft()
+        ranks[q] = 1 + max((ranks[c] for c in edges[q]), default=0)
+        for a in inverse[q]:
+            left[a] -= 1
+            if not left[a]:
+                todo.append(a)
+    return ranks
+
+
+def walk(edges, ranks, pair, stop=None):
+    """Return a longest matched path, truncating at a requested depth or one lap."""
+    path, visited = [], {}
+    while pair not in visited and edges[pair] and len(path) != stop:
+        visited[pair] = len(path)
+        wanted = max(0, ranks.get(pair, 0) - 1)
+        nxt = next(q for q in edges[pair] if ranks.get(q, 0) == wanted)
+        path.append(edges[pair][nxt])
+        pair = nxt
+    return path, visited.get(pair)
+
+
+def obstruction(p, parent, edges, ranks, seed, lookback, reverse, past):
     source, mark_edge, pair = seed
     path = []
-    while parent[source] is not None:
-        source, edge = parent[source]
-        path.append(edge)
+    entry = None
+    if lookback is None:
+        while parent[source] is not None:
+            source, edge = parent[source]
+            path.append(edge)
+    else:
+        stop = None if lookback == "finite" else lookback
+        path, cycle = walk(reverse, past, source, stop)
+        if cycle is not None:
+            entry = len(path) - cycle
     path.reverse()
     mark = len(path)
     path.append(mark_edge)
-    visited = {}
-    while edges[pair] and pair not in visited:
-        visited[pair] = len(path)
-        # Missing ranks survive sink peeling. Follow another survivor.
-        nxt = next(q for q in edges[pair] if ranks.get(q, 0) == max(0, ranks.get(pair, 0) - 1))
-        path.append(edges[pair][nxt])
-        pair = nxt
+    future, cycle = walk(edges, ranks, pair)
+    path.extend(future)
     if not p.moves[path[mark][0]][2]:
         path = [(j, i) for i, j in path]
     return {
         "bad": [x for x, y in path],
         "clear": [y for x, y in path],
         "mark": mark,
-        "loop": visited.get(pair),
+        "loop": None if cycle is None else mark + 1 + cycle,
+        **({"past_loop_end": entry} if lookback is not None else {}),
     }
 
 
-def analyze(p, mask, budget):
-    """Pair graph from reset. Rank one means no further matched sample.
+def analyze(p, mask, budget, *, lookback=None, stretch=False):
+    """Rank the matched product in both directions when the past is bounded.
 
-    Reachability is computed before marking a disagreement. After the mark,
-    future event bits need not agree. Peeling *all* sinks at once lets any
-    seed use the same longest-suffix table, including seeds inside a cycle.
+    A fixed window can start in any pair of reachable states. A marked edge
+    survives H prior and D later samples precisely when its source admits H
+    predecessor steps and its target admits D successor steps. There is no
+    requirement on the other event bits. For a continuously running monitor,
+    restrict the forward product to pairs reachable together from reset.
     """
     budget.remaining()
     if direct(p, (row[1] & mask for row in p.moves)) is not None:
@@ -58,11 +90,12 @@ def analyze(p, mask, budget):
     groups = defaultdict(lambda: defaultdict(list))
     for i, (a, word, _, _, _) in enumerate(p.moves):
         groups[a][word & mask].append(i)
-    parent = dict.fromkeys(product(p.initial, repeat=2))
+    starts = p.initial if lookback is None else range(len(p.states))
+    parent = dict.fromkeys(product(starts, repeat=2))
     todo = deque(parent)
     seeds = {}
     edges = {}
-    pred = defaultdict(list)
+    reverse = defaultdict(dict)
     arcs = 0
     while todo:
         budget.remaining()
@@ -77,76 +110,106 @@ def analyze(p, mask, budget):
                 left, right = p.moves[x], p.moves[y]
                 target = left[3], right[3]
                 if left[2] != right[2]:
-                    seeds.setdefault(target, (source, (x, y), target))
+                    seeds.setdefault((source, target), (source, (x, y), target))
                 if target in out:
                     continue
                 out[target] = x, y
-                pred[target].append(source)
+                reverse[target][source] = x, y
                 if target not in parent:
                     parent[target] = source, (x, y)
                     todo.append(target)
-    left = {a: len(out) for a, out in edges.items()}
-    todo = deque(q for q in edges if not left[q])
-    ranks = {}
-    while todo:
-        q = todo.popleft()
-        ranks[q] = 1 + max((ranks[c] for c in edges[q]), default=0)
-        for a in pred[q]:
-            left[a] -= 1
-            if not left[a]:
-                todo.append(a)
-    worst = max(seeds, key=lambda q: ranks.get(q, len(edges) + 1), default=None)
-    delay = 0 if worst is None else ranks.get(worst)
-    pair = obstruction(p, parent, edges, ranks, seeds[worst]) if worst is not None else None
-    # A rank-zero row is only a pre-event obligation. Positive ranks
-    # form a forward-closed domain, strictly decreasing on matched moves.
-    table = None
-    if delay is not None:
-        table = [
-            [a, b, r if r <= delay else 0] for (a, b), r in sorted((q, ranks.get(q, 0)) for q in edges)
-        ]
-    return delay, table, pair
+
+    ranks = peel(edges, reverse)
+    past = {}
+    if lookback is not None:
+        for q in edges:
+            reverse.setdefault(q, {})
+        past = peel(reverse, edges)
+    cap = len(edges) if lookback == "finite" else lookback
+    live = (s for s in seeds.values() if s[0] not in past or past[s[0]] > cap)
+    worst = max(live, key=lambda s: ranks.get(s[2], len(edges) + 1), default=None)
+    delay = 0 if worst is None else ranks.get(worst[2])
+    arm = "finite" if stretch else lookback
+    pair = obstruction(p, parent, edges, ranks, worst, arm, reverse, past) if worst else None
+    if delay is None:
+        return None, None, pair
+    # Maximal depth of a prefix that can still feed a too-long suffix.
+    # At this many earlier samples none of those sources can be reached.
+    threshold = (
+        0
+        if not past
+        else max(
+            (past[src] for src, dst in seeds if dst not in ranks or ranks[dst] > delay), default=0
+        )
+    )
+    front, back = [], []
+    for a, b in sorted(edges):
+        depth = past.get((a, b))
+        if depth is not None and depth <= threshold:
+            back.append([a, b, depth])
+        else:
+            n = ranks.get((a, b), 0)
+            front.append([a, b, n if n <= delay else 0])
+    return delay, front if lookback is None else {"past": back, "future": front}, pair
 
 
 @dataclass
 class Cut:
-    """At delay d, buy a group first distinguishing the pair by mark+d."""
+    """When does a purchase first separate the runs on either side?
+
+    A finite arm expires once the requested interval extends beyond it.
+    A closed arm can repeat without introducing any other difference.
+    """
 
     row: dict
     expires: int | None
     first: dict[int, int]
+    previous: dict[int, int]
 
     @classmethod
     def read(cls, p, row):
         mark = row["mark"]
-        first = {}
+        first, previous = {}, {}
         for i, (x, y) in enumerate(zip(row["bad"], row["clear"], strict=True)):
             changed = p.moves[x][1] ^ p.moves[y][1]
             require(not changed & p.free, "Free observations disagree in a delay witness")
             if changed:
                 for j, mask in enumerate(p.groups):
                     if mask & changed:
-                        first.setdefault(j, max(0, i - mark))
+                        if i < mark:
+                            previous[j] = mark - i
+                        else:
+                            first.setdefault(j, i - mark)
         expires = len(row["bad"]) - mark if row["loop"] is None else None
-        return cls(row, expires, first)
+        return cls(row, expires, first, previous)
 
-    def edge(self, delay):
+    def edge(self, delay, history=None):
         if self.expires is not None and (delay is None or delay >= self.expires):
             return None
-        return sum(1 << j for j, t in self.first.items() if delay is None or t <= delay)
+        any_past = history in (None, "finite")
+        if self.row.get("past_loop_end", False) is None and (any_past or history > self.row["mark"]):
+            return None
+        before = sum(1 << j for j, h in self.previous.items() if any_past or h <= history)
+        return before | sum(1 << j for j, t in self.first.items() if delay is None or t <= delay)
 
 
-def cheaper_at(cuts, start, price, solve):
+def cheaper_at(cuts, start, price, solve, history):
     """Binary search actual changes in the relaxed lower bound, skipping gaps."""
     if price == 0:
         return None
     times = sorted(
-        {d for cut in cuts for d in (*cut.first.values(), cut.expires) if d is not None and d > start}
+        {
+            d
+            for cut in cuts
+            if cut.edge(start, history) is not None
+            for d in (*cut.first.values(), cut.expires)
+            if d is not None and d > start
+        }
     )
     lo, hi = 0, len(times)
     while lo < hi:
         mid = (lo + hi) // 2
-        _, cost = solve(times[mid])
+        _, cost = solve(times[mid], history)
         if cost is not None and (price is None or cost < price):
             hi = mid
         else:
@@ -154,9 +217,9 @@ def cheaper_at(cuts, start, price, solve):
     return times[lo] if lo < len(times) else None
 
 
-def lower(cuts, prices, end, cost):
+def lower(cuts, prices, end, cost, history):
     """Retain only evidence used at the least restrictive end of an interval."""
-    by_edge = {edge: i for i, cut in enumerate(cuts) if (edge := cut.edge(end)) is not None}
+    by_edge = {edge: i for i, cut in enumerate(cuts) if (edge := cut.edge(end, history)) is not None}
     if cost is None:
         return [by_edge[0]], None
     if cost == 0:
@@ -171,46 +234,116 @@ def lower(cuts, prices, end, cost):
     return pairs, charges
 
 
-def discover(p, budget, *, stats=None):
-    """CEGAR over all nonnegative delays. Neither search nor jumps are trusted."""
-    cuts = []
-    bands = []
-    products = covers = 0
-    costs = []
+def discover(p, budget, *, stats=None, lookback=None, last=None):
+    """Price first, then minimize warm-up among the cheapest purchases.
 
-    def solve(delay):
+    The only work shared between the searches is a pool of concrete
+    conflicts. Every use clips the two arms afresh for its own H and D.
+    Neither the discovery order nor jumps are trusted during replay.
+    """
+    cuts = []
+    products = covers = 0
+    terminal = lookback == "finite" and last is not None
+
+    def available(delay):
+        return last - delay if terminal else lookback
+
+    def solve(delay, history):
         nonlocal covers
         budget.remaining()
         covers += 1
-        edges = [e for cut in cuts if (e := cut.edge(delay)) is not None]
+        edges = [e for cut in cuts if (e := cut.edge(delay, history)) is not None]
         plan = weighted_cover(edges, p.costs, budget)
         return plan, None if plan is None else sum(p.costs[j] for j in plan)
 
+    def attempt(selected, delay, history, *, stretch=False):
+        nonlocal products
+        products += 1
+        bound, table, witness = analyze(p, p.mask(selected), budget, lookback=history, stretch=stretch)
+        if bound is None or bound > delay:
+            if len(cuts) >= MAX_PAIRS:
+                raise Limit("Too many independent conflicts on the delay frontier")
+            cuts.append(Cut.read(p, witness))
+            return None
+        return {"start": delay, "selected": selected, "ranks": table}
+
+    plans = []
     delay = 0
     while delay is not None:
-        selected, price = solve(delay)
-        table = None
-        # The preceding purchase still works. If it ties the relaxed
-        # lower bound, a fresh product cannot improve the answer.
-        if not bands or costs[-1] != price:
+        selected, price = solve(delay, available(delay))
+        # With fixed eligibility the preceding purchase still works.
+        # A matching lower bound therefore certifies another interval.
+        if terminal or not plans or plans[-1][1] != price:
+            band = {"start": delay, "selected": None, "ranks": None}
             if selected is not None:
-                products += 1
-                bound, table, witness = analyze(p, p.mask(selected), budget)
-                if bound is None or bound > delay:
-                    if len(cuts) >= MAX_PAIRS:
-                        raise Limit("Too many independent conflicts on the delay frontier")
-                    cuts.append(Cut.read(p, witness))
+                band = attempt(selected, delay, available(delay))
+                if band is None:
                     continue
-            bands.append({"start": delay, "selected": selected, "ranks": table})
-            costs.append(price)
-        delay = cheaper_at(cuts, delay, price, solve)
+            plans.append((band, price))
+        if terminal:
+            # The longest eligible past shrinks with the delay. Prices can
+            # rise, so every deadline needs its own proof.
+            delay = delay + 1 if delay < last else None
+        else:
+            delay = cheaper_at(cuts, delay, price, solve, lookback)
 
+    def shortest(first, price, end):
+        """Sweep one price plateau. A proposal either works or adds a cut."""
+        result = [first]
+        delay = first["start"]
+        while (cap := history_depth(result[-1]["ranks"])) > 0:
+            # A relaxed cover can only get cheaper with longer history.
+            # The current purchase already attains this price at cap.
+            lo, hi = 0, cap
+            while lo < hi:
+                mid = (lo + hi) // 2
+                _, cost = solve(delay, mid)
+                if cost is not None and cost <= price:
+                    hi = mid
+                else:
+                    lo = mid + 1
+            if lo < cap:
+                selected, _ = solve(delay, lo)
+                new = attempt(selected, delay, lo, stretch=True)
+                if new is None:
+                    continue
+                require(history_depth(new["ranks"]) == lo, "Inconsistent history bounds")
+                if result[-1]["start"] == delay:
+                    result.pop()
+                result.append(new)
+                if lo == 0:
+                    break
+            if delay == end:
+                break
+            # The same plan works until a shorter past might suffice at
+            # this price. New cuts can rule out an optimistic jump.
+            h = lo - 1
+            delay = cheaper_at(cuts, delay, price + 1, solve, h)
+            if delay is None or end is not None and delay > end:
+                break
+        return result
+
+    bands = []
     used = {}
-    for i, band in enumerate(bands):
-        end = bands[i + 1]["start"] - 1 if i + 1 < len(bands) else None
-        refs, charges = lower(cuts, p.costs, end, costs[i])
-        band["pairs"] = [used.setdefault(k, len(used)) for k in refs]
-        band["charges"] = charges
+
+    def payment(end, price, history):
+        refs, charges = lower(cuts, p.costs, end, price, history)
+        return {"pairs": [used.setdefault(k, len(used)) for k in refs], "charges": charges}
+
+    for i, (band, price) in enumerate(plans):
+        end = plans[i + 1][0]["start"] - 1 if i + 1 < len(plans) else None
+        if terminal:
+            end = band["start"]
+        refined = shortest(band, price, end) if lookback == "finite" and price is not None else [band]
+        for j, part in enumerate(refined):
+            right = refined[j + 1]["start"] - 1 if j + 1 < len(refined) else end
+            part.update(payment(right, price, available(right)))
+            if lookback == "finite" and (depth := history_depth(part["ranks"])):
+                _, minimum = solve(right, depth - 1)
+                require(minimum is None or minimum > price, "Unconfirmed minimum history")
+                claim = None if minimum is None else price + 1
+                part["shorter"] = {"hidden": minimum is None, **payment(right, claim, depth - 1)}
+            bands.append(part)
     if stats is not None:
         stats.update(products=products, covers=covers, learned=len(cuts))
     return {"witnesses": [cuts[k].row for k in used], "bands": bands}

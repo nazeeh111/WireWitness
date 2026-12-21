@@ -32,7 +32,16 @@ def evidence(p, witnesses):
     for i, row in enumerate(witnesses):
         bad, clear = row["bad"], row["clear"]
         mark, loop = row["mark"], row["loop"]
-        wave, detail = stream_traces.trace(p, bad, clear, len(bad), mark=mark, loop=loop)
+        wave, detail = stream_traces.trace(
+            p,
+            bad,
+            clear,
+            len(bad),
+            mark=mark,
+            loop=loop,
+            window="past_loop_end" in row,
+            past_end=row.get("past_loop_end"),
+        )
         name = f"pair-{i + 1}.vcd"
         waves[name] = wave.encode()
         total += len(waves[name])
@@ -50,6 +59,7 @@ def evidence(p, witnesses):
                 "target": mark,
                 "loop": loop,
                 "last_delay": None if loop is not None else len(bad) - 1 - mark,
+                **({"past_loop_end": row["past_loop_end"]} if "past_loop_end" in row else {}),
                 "first_difference": [first.get(j) for j in range(len(p.groups))],
                 "paths": detail["paths"],
             }
@@ -72,6 +82,7 @@ class Horizon:
         source=None,
         implement=None,
         compact=False,
+        lookback=None,
     ):
         require(
             sum(v is not None for v in (record, track, source)) <= 1, "Choose a single input bundle"
@@ -80,6 +91,7 @@ class Horizon:
             type(compact) is bool and (not compact or (implement is not None and record is None)),
             "Compact synthesis requires --implement D and a fresh output",
         )
+        require(record is None or lookback is None, "Replay uses the saved lookback contract")
         self.project = project.fresh()
         budget = Budget(timeout)
         previous = None
@@ -87,7 +99,8 @@ class Horizon:
             require(implement is None, "Replay uses the implementation in the bundle")
             require(
                 isinstance(record, dict)
-                and set(record) - {"compact"} == {"format", "menu", "plant", "frontier", "implement"}
+                and set(record) - {"compact", "lookback"}
+                == {"format", "menu", "plant", "frontier", "implement"}
                 and ("compact" not in record or isinstance(record["compact"], dict))
                 and record["format"] == FORMAT
                 and isinstance(record["plant"], dict),
@@ -97,25 +110,45 @@ class Horizon:
             frontier = record["frontier"]
             implement = record["implement"]
             compact = "compact" in record
+            lookback = record.get("lookback")
         elif source is not None:
             plant, old, previous = reuse(self.project, source, "horizon")
-            frontier = old.get("frontier")
+            require(isinstance(old.get("frontier"), dict), "Missing prior frontier")
+            if lookback is None:
+                lookback = old.get("lookback")
+            elif lookback == "reset":
+                lookback = None
+            frontier = old["frontier"] if lookback == old.get("lookback") else None
         else:
             if track is not None:
                 plant, _, previous = reuse(self.project, track, "track")
             else:
                 plant = Plant(self.project, budget=budget)
-            frontier = horizon_graph.discover(plant, budget)
+            frontier = None
+        if lookback == "reset" and record is None:
+            lookback = None
+        if lookback is not None and lookback != "finite":
+            integer(lookback, "lookback")
+        self.max_sample = self.last = last_sample(plant)
+        self.terminal = lookback == "finite" and self.max_sample is not None
+        if self.last is not None and type(lookback) is int:
+            self.last -= lookback
+            require(self.last >= 0, "No legal run supplies that many samples before a target")
+        self.lookback = lookback
         self.plant = plant
+        fresh = record is None and frontier is None
+        if fresh:
+            frontier = horizon_graph.discover(plant, budget, lookback=lookback, last=self.max_sample)
         self.frontier = frontier
-        self.costs, claims = horizon_claims.verify(plant, frontier, budget)
+        self.costs, claims = horizon_claims.verify(
+            plant, frontier, budget, lookback=lookback, last=self.max_sample
+        )
         self.problems = [*plant.problems, *claims]
         self.prefix = None
         if previous is not None:
-            count = len(plant.problems) if track is not None else len(self.problems)
+            count = len(plant.problems) if fresh else len(self.problems)
             require(len(previous) >= count, "Missing prior proof trees")
             self.prefix = previous[:count]
-        self.last = last_sample(plant)
         self.implement = implement
         self.monitor = None
         self.tail = None
@@ -132,6 +165,15 @@ class Horizon:
             selected = bands[self.band]["selected"]
             if selected is not None and (self.last is None or implement <= self.last):
                 chosen, symbols = plant.project(plant.mask(selected))
+                prior = 0
+                if lookback is not None:
+                    require(record is None or compact, "Missing window implementation certificate")
+                    compact = True
+                    prior = (
+                        horizon_witness.history_depth(bands[self.band]["ranks"])
+                        if lookback == "finite"
+                        else lookback
+                    )
                 if compact:
                     from .horizon_tail import Tail
 
@@ -142,8 +184,13 @@ class Horizon:
                         implement,
                         budget,
                         None if record is None else record["compact"],
+                        prior=prior,
                     )
                     self.problems.extend(self.tail.problems)
+                    require(
+                        lookback is None or self.tail.result.detector is not None,
+                        "Window synthesis contradicts its rank certificate. No verdict.",
+                    )
                     if self.tail.result.detector:
                         self.monitor = self.tail
                 if not self.monitor:
@@ -152,6 +199,7 @@ class Horizon:
         self.record = {
             "format": FORMAT,
             **({"compact": self.tail.record} if self.tail else {}),
+            **({"lookback": lookback} if lookback is not None else {}),
             "menu": {
                 "signals": [t.label for t in plant.w.all_taps],
                 "free": plant.free,
@@ -192,6 +240,8 @@ class Horizon:
             if self.last is not None and start > self.last:
                 break
             end = bands[i + 1]["start"] - 1 if i + 1 < len(bands) else None
+            if self.terminal:
+                end = start
             selected = band["selected"]
             names = None
             if selected is not None:
@@ -199,6 +249,32 @@ class Horizon:
                 names = [p.w.all_taps[j].label for j in chosen]
             cost = self.costs[i]
             limit = p.w.spec.budget
+            proof_pairs = band["pairs"]
+            history = self.max_sample - start if self.terminal else self.lookback
+            timing = {}
+            if self.lookback is not None:
+                depth = horizon_witness.history_depth(band["ranks"]) if cost is not None else None
+                if self.lookback == "finite":
+                    timing["minimum_history"] = depth
+                    if depth:
+                        short = band["shorter"]
+                        timing["shorter"] = {
+                            "history": depth - 1,
+                            "hidden": short["hidden"],
+                            "lower_bound": None if short["hidden"] else cost + 1,
+                            "proof_pairs": short["pairs"],
+                            "separators": [
+                                horizon_witness.truncate(p, rows[j], end, history=depth - 1)[
+                                    "different"
+                                ]
+                                for j in short["pairs"]
+                            ],
+                            "charges": short["charges"],
+                        }
+                else:
+                    timing["sufficient_history"] = depth
+                if isinstance(band["ranks"], dict):
+                    timing["past_rank_rows"] = len(band["ranks"]["past"])
             yield {
                 "start": start,
                 "end": self.last if end is None else end,
@@ -206,15 +282,21 @@ class Horizon:
                 "within_budget": cost is not None and (limit is None or cost <= limit),
                 "selected": selected,
                 "pins": names,
-                "proof_pairs": band["pairs"],
+                "proof_pairs": proof_pairs,
                 "separators": [
-                    horizon_witness.truncate(p, rows[j], end)["different"] for j in band["pairs"]
+                    horizon_witness.truncate(p, rows[j], end, history=history)["different"]
+                    for j in proof_pairs
                 ],
                 "charges": band["charges"],
                 "induction": ("direct" if band["ranks"] == "direct" else "rank")
                 if selected is not None
                 else None,
-                "rank_rows": len(band["ranks"]) if isinstance(band["ranks"], list) else 0,
+                "rank_rows": len(band["ranks"])
+                if isinstance(band["ranks"], list)
+                else len(band["ranks"]["future"])
+                if isinstance(band["ranks"], dict)
+                else 0,
+                **timing,
             }
 
     def report(self):
@@ -232,9 +314,11 @@ class Horizon:
             "clock": spec.clock,
             "reset": {"signal": spec.reset, "active": spec.active},
             "sampling_phase": "before_rising_edge",
-            "semantics": "fixed_delay_from_reset",
+            "semantics": "fixed_delay_from_reset" if self.lookback is None else "sliding_window",
+            **({"lookback": self.lookback} if self.lookback is not None else {}),
             "budget": spec.budget,
-            "last_possible_sample": self.last,
+            "last_possible_sample": self.max_sample,
+            **({"last_eligible_delay": self.last} if self.lookback is not None else {}),
             "earliest_in_budget": next((b["start"] for b in bands if b["within_budget"]), None),
             "control": {
                 "registers": [p.w.circuit.labels.get(q, f"wire {q}") for q in p.registers],
@@ -299,7 +383,8 @@ def run(args):
     if args.replay:
         require(
             not (args.synth or args.route or args.from_track or args.from_horizon or args.compact)
-            and args.implement is None,
+            and args.implement is None
+            and args.lookback is None,
             "Replay uses the saved delay certificate alone",
         )
         result = Horizon.replay(project, args.replay, timeout=args.timeout, eda=not args.no_eda)
@@ -315,6 +400,7 @@ def run(args):
             source=args.from_horizon,
             implement=args.implement,
             compact=args.compact,
+            lookback=args.lookback,
         )
         result.certify(timeout=args.timeout)
         if not args.no_eda:
@@ -328,7 +414,18 @@ def run(args):
     if args.json:
         print(json.dumps(r, sort_keys=True))
         return
-    print(f"{r['top']}  ·  {r['event']}  ·  continuous from a sampled reset")
+    contract = "continuous from a sampled reset"
+    if result.lookback is not None:
+        contract = (
+            "shortest fixed lookback at minimum cost"
+            if result.lookback == "finite"
+            else f"{result.lookback} previous samples"
+        ) + " from any reachable state"
+    print(f"{r['top']}  ·  {r['event']}  ·  {contract}")
+    if result.lookback is not None:
+        print(
+            "  Witnesses start at independently reachable states. See entry_path for each reset prefix."
+        )
     if r["assume"]:
         print("  Conditional on " + " and ".join(r["assume"]))
     print("  Delay (clocks)   Cost     Additional probes")
@@ -341,6 +438,11 @@ def run(args):
             if b["selected"] is None
             else ", ".join(r["actions"][i]["name"] for i in b["selected"]) or "none"
         )
+        if b.get("minimum_history") is not None:
+            plan += f"  ·  shortest lookback {b['minimum_history']} at this price"
+        elif b.get("sufficient_history") is not None:
+            count = b["sufficient_history"]
+            plan += f"  ·  {count} earlier " + ("sample suffices" if count == 1 else "samples suffice")
         print(f"  {span:<16} {cost:<8} {plan}")
     if r["budget"] is not None:
         d = r["earliest_in_budget"]
@@ -363,6 +465,10 @@ def run(args):
             f"  Hardware  ·  delay {m['delay']}  ·  {m['state_bits']} register bits including sticky"
         )
         print("  Pins  " + (", ".join(p["net"] for p in m["pins"]) or "none"))
+        if result.lookback is not None:
+            print(
+                f"  First valid sample {result.tail.fill} · lookback {result.tail.prior} · delay {result.implement}"
+            )
         print("  Hold reset across a rising edge for every restart. Sample every active clock.")
         if r["mapping"]:
             print(f"  Standalone iCE40  ·  {r['mapping']['lut4']} LUT4, {r['mapping']['ff']} FF")
@@ -371,15 +477,27 @@ def run(args):
     print(f"  Rattle accepted {r['questions']} obligations  ·  {args.out or args.replay}")
 
 
+def parse_history(value):
+    if value in ("finite", "reset"):
+        return value
+    if not value.isascii() or not value.isdecimal():
+        raise ValueError("Expected a nonnegative count, finite or reset")
+    return int(value)
+
+
 def add_parser(sub):
-    p = sub.add_parser(
-        "horizon", help="find minimum probe prices for every reporting delay from reset"
-    )
+    p = sub.add_parser("horizon", help="price reporting delays from reset or with fixed history")
     p.set_defaults(run=run)
     p.add_argument("project", type=Path)
     target = p.add_mutually_exclusive_group(required=True)
     target.add_argument("-o", "--out", type=Path, help="fresh delay evidence bundle")
     target.add_argument("--replay", type=Path, help="regenerate the evidence without search")
+    p.add_argument(
+        "--lookback",
+        type=parse_history,
+        metavar="N|finite|reset",
+        help="use a sliding window with N prior samples, any fixed finite lookback, or history from reset (default)",
+    )
     source = p.add_mutually_exclusive_group()
     source.add_argument("--from-track", type=Path, help="recheck a saved transition model")
     source.add_argument("--from-horizon", type=Path, help="reuse and recheck a saved price curve")
