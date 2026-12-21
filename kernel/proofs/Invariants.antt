@@ -2,12 +2,13 @@ from RattleGenerated.Prelude use ThisTarget
 mod invariants ⦃this_target : ThisTarget⦄ where
 
 from Rattle.witness.crate.given use
-    append_ports-given, duplicate-given, evaluate-given, replay-given, same-given
+    append_ports-given, duplicate-given, evaluate-given, replay-given, same-given, read_gates-given, read_rails-given
 from Rattle.witness.specs use
     Cover, Gate, Groups, Ledger, Row, Rail, Trials, group-count, height, reads,
-    replay as transfer-all, run, size, taps, trial-count, width
-from RattleOwnership.References use RefValue
-from RattleGenerated.Prelude use Bool, ℕ, List, length, ◌≡◌, ◌++◌
+    replay as transfer-all, run, size, taps, trial-count, width, Wired, gate-words, Live, rail-words, holes
+from RattleOwnership.References use RefValue, MutValue
+from RattleGenerated.Prelude use Bool, ℕ, List, length, ◌≡◌, ◌++◌, ◌+◌
+from std.List use reverse
 
 abbrev pub replay {𝓁} : replay-given {𝓁, _}
 replay = record {
@@ -21,6 +22,9 @@ duplicate = record {
 
 abbrev pub Cover-impl-Drop-drop-size : Cover → ℕ
 Cover-impl-Drop-drop-size = size
+
+abbrev pub tree-size : MutValue (List ℕ) → ℕ → ℕ → ℕ
+tree-size words slots depth = depth
 
 abbrev pub check-size : RefValue Cover → RefValue (List Gate) → List Rail → ℕ → ℕ
 check-size t gs rs root = size t.now
@@ -82,3 +86,22 @@ gather-size slots source groups plan = group-count groups.now
 abbrev pub covers-size : RefValue Cover → List Rail → RefValue (List Gate) → ℕ → ℕ →
     RefValue (List ℕ) → RefValue Groups → RefValue (List Bool) → RefValue (List Gate) → ℕ → ℕ
 covers-size tree slots gates legal event free groups plan detector root = size tree.now
+
+abbrev pub read_gates {𝓁} : read_gates-given {𝓁, _}
+read_gates = record {
+  loop-left = λ now.
+      (now.words.new ≡ now.args.words.new) ×
+      (length now.gates + now.left ≡ now.args.n) × Wired now.args.count now.gates ×
+      (reverse now.args.words.old ≡ gate-words now.gates (reverse now.words.old));
+  loop-left-measure = λ now. now.left;
+}
+
+abbrev pub read_rails {𝓁} : read_rails-given {𝓁, _}
+read_rails = record {
+  loop-left = λ now.
+      (now.words.new ≡ now.args.words.new) ×
+      (length now.slots + now.left ≡ now.args.count) × Live now.slots ×
+      (holes now.slots ≡ now.holes) ×
+      (reverse now.args.words.old ≡ rail-words now.slots (reverse now.words.old));
+  loop-left-measure = λ now. now.left;
+}
