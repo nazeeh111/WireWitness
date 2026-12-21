@@ -45,6 +45,9 @@ header{border-bottom:1px solid var(--line)}
 #history{font-size:14px;color:var(--gold);margin-top:10px}
 #showShort{margin-top:15px;color:var(--mint);text-align:left}
 #scopeHeading{scroll-margin:22px}
+#payload{font-size:13px;color:var(--text);margin-top:12px}
+#payload input{accent-color:var(--mint);vertical-align:middle}
+#payload label{cursor:pointer}
 #entries{color:var(--dim);margin-top:14px;font-size:13px}
 #entries p{margin-top:5px;font:12px/1.6 var(--mono)}
 .tick.past{background:#2e2825;color:var(--gold)}

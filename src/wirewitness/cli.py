@@ -553,6 +553,11 @@ def parser():
                 help="read one packed VCD bus in the verified monitor pin order",
             )
             source = c.add_mutually_exclusive_group()
+            source.add_argument(
+                "--independent",
+                action="store_true",
+                help="group arbitrary input bus values in a new, checked control model",
+            )
             for kind in ("track", "horizon"):
                 source.add_argument(
                     f"--from-{kind}", type=Path, help=f"recheck the plant in a {kind} bundle"

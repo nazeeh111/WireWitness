@@ -9,11 +9,11 @@ existence of each row and coverage of every admissible assignment.
 
 from __future__ import annotations
 
-from collections import defaultdict
+from collections import Counter, defaultdict
 
 from . import reach
 from .common import Limit, canonical
-from .logic import TRUE, bit
+from .logic import FALSE, TRUE, bit
 from .model_claim import ModelClaim
 from .obligations import Network
 from .rtl import guarded_read
@@ -51,6 +51,26 @@ def live_registers(window):
         done = current
 
 
+def independent_inputs(window, ports, after, inputs):
+    """Find independent, unaliased input bits by structural support.
+
+    A name alone is insufficient. Follow register updates to keep hidden
+    influences on later observations. A drive may not affect a second tap,
+    including one that is its complement or a different alias.
+    """
+    g = window.graph
+    candidates = {ref: i for i, ref in enumerate(ports) if g.names.get(ref, "").startswith("in:0:")}
+    counts = Counter(map(abs, ports))
+    roots = [window.legal, window.event, *after, *(t for t in ports if t not in candidates)]
+    support = set(g.cone(roots))
+    order = {name: i for i, name in enumerate(inputs)}
+    return {
+        tap: order[g.names[ref]]
+        for ref, tap in candidates.items()
+        if counts[ref] == 1 and ref not in support
+    }
+
+
 def unpack(names, code):
     return {k: bool(code & (1 << i)) for i, k in enumerate(names)}
 
@@ -61,8 +81,10 @@ def reuse(project, path, kind):
 
     source = read_files(path, project.binding)
     record = read_record(source, f"{kind}.json")
-    require(record.get("format") == f"wirewitness.{kind}/1", f"Expected a {kind} bundle")
     require(isinstance(record.get("plant"), dict), "Missing transition certificate")
+    version = 2 if "independent" in record["plant"] else 1
+    require(version == 1 or kind == "horizon", "Unexpected symbolic rows in tracker certificate")
+    require(record.get("format") == f"wirewitness.{kind}/{version}", f"Expected a {kind} bundle")
     plant = Plant(project, record=record["plant"])
     trees = read_record(source, "proof.json").get("trees")
     require(
@@ -75,7 +97,7 @@ def reuse(project, path, kind):
 class Plant:
     """Build or reconstruct a certified transition table for a trusted circuit."""
 
-    def __init__(self, project, *, budget=None, record=None):
+    def __init__(self, project, *, budget=None, record=None, independent=False):
         w, s = project.window, project.spec
         require(s.start == "reachable", "Tracking requires start=reachable and a declared reset")
         require(
@@ -88,9 +110,14 @@ class Plant:
         if len(w.all_taps) > MAX_MENU:
             raise Limit(f"Tracking supports at most {MAX_MENU} distinct signal bits")
         require((record is None) != (budget is None), "Choose discovery or a transition certificate")
+        require(
+            type(independent) is bool and not (independent and record is not None),
+            "Replay uses the saved projection",
+        )
         if record is not None:
             require(
-                isinstance(record, dict) and set(record) == {"domain", "inputs", "moves"},
+                isinstance(record, dict)
+                and set(record) - {"independent"} == {"domain", "inputs", "moves"},
                 "Invalid transition table",
             )
             require(isinstance(record["domain"], dict), "Missing reset domain")
@@ -124,8 +151,28 @@ class Plant:
         self.free = sum(1 << by_key[t.key] for t in w.observed)
         self.groups = [sum(1 << by_key[t.key] for t in a.taps) for a in w.actions]
         self.costs = [a.cost for a in w.actions]
+        if record is not None and "independent" in record:
+            integer(record["independent"], "independent input mask", 1, (1 << len(self.ports)) - 1)
+            independent = True
+        self.replacements = (
+            independent_inputs(w, self.ports, self.after, self.inputs) if independent else {}
+        )
+        self.independent = sum(1 << tap for tap in self.replacements)
+        self.input_mask = sum(1 << drive for drive in self.replacements.values())
+        if self.independent:
+            require(
+                len(self.replacements) == len(set(self.replacements.values())),
+                "Two payload taps share one input",
+            )
+            if record is not None:
+                require(
+                    record.get("independent") == self.independent,
+                    "Changed independent observation bits",
+                )
         self.moves = self.enumerate(budget) if record is None else record["moves"]
         self.record = {"domain": self.domain.record, "inputs": self.inputs, "moves": self.moves}
+        if self.independent:
+            self.record["independent"] = self.independent
         if record is not None:
             require(
                 canonical(record) == canonical(self.record),
@@ -134,20 +181,33 @@ class Plant:
         self.out = defaultdict(list)
         self.validate()
 
+    def payload_info(self):
+        return {
+            "independent_inputs": [
+                {"tap": k, "drive": j, "name": self.w.all_taps[k].label, "input": self.inputs[j]}
+                for k, j in self.replacements.items()
+            ],
+            "concrete_moves": str(len(self.moves) << len(self.replacements)),
+        }
+
     def mask(self, selection):
         mask = self.free
         for j in selection:
             mask |= self.groups[j]
-        return mask
+        # The complete pin menu is still used for counterexamples and prices.
+        # Detectors and positive proofs need only the retained projection.
+        return mask & ~getattr(self, "independent", 0)
 
     def enumerate(self, budget):
         g = self.w.graph
         rows = []
         index = {s: i for i, s in enumerate(self.states)}
+        represented = [FALSE if j in self.replacements else ref for j, ref in enumerate(self.ports)]
+        zero = [-self.ports[tap] for tap in self.replacements]
         with Oracle(g, budget) as sat:
             for i, s in enumerate(self.states):
                 fresh = TRUE
-                while sat.sat([self.w.legal, fresh, *reach.signed(self.before, s)]):
+                while sat.sat([self.w.legal, fresh, *reach.signed(self.before, s), *zero]):
                     if len(rows) >= MAX_MOVES:
                         raise Limit(f"More than {MAX_MOVES} distinct control transitions")
                     data = sat.model()
@@ -159,7 +219,7 @@ class Plant:
                     inputs = sum(int(data[k]) << j for j, k in enumerate(self.inputs))
                     rows.append([i, ports, event, index[successor], inputs])
                     found = [
-                        *reach.signed(self.ports, ports),
+                        *reach.signed(represented, ports),
                         *reach.signed([self.w.event], event),
                         *reach.signed(self.after, successor),
                     ]
@@ -170,10 +230,30 @@ class Plant:
         fixed = unpack(self.state_names, self.states[i])
         if stimulus is not None:
             fixed.update(unpack(self.inputs, stimulus))
-        n = Network({key: int(fixed.get(key, 2)) for key in self.w.graph.names.values()})
+        # Each witness fixes the control drive, leaving all independent
+        # inputs free simultaneously. Keep those free bits last so that
+        # coverage search splits the relevant inputs first.
+        free = {self.inputs[j] for j in self.replacements.values()}
+        order = self.w.graph.names.values()
+        if free:
+            order = sorted(order, key=free.__contains__)
+        n = Network({key: 2 if key in free else int(fixed.get(key, 2)) for key in order})
         args = {k: n.wire[name] for k, name in self.w.graph.names.items()}
         outputs = n.lower(self.w.graph, self.roots, args)
+        for k in self.replacements:
+            outputs[2 + k] = 0
         return n, outputs[0], outputs[1:]
+
+    def pin_claim(self, tap, drive):
+        """A named physical bit follows exactly its assigned primary input."""
+        g = self.w.graph
+        n = Network(dict.fromkeys(g.names.values(), 2))
+        args = {ref: n.wire[name] for ref, name in g.names.items()}
+        (actual,) = n.lower(g, [self.ports[tap]], args)
+        ref = n.wire[self.inputs[drive]]
+        claim = n.problem(f"Observation {tap} equals independent input {drive}", n.xor(actual, ref))
+        claim.advice = [1, ref, 0, 0]
+        return claim
 
     def matches(self, n, refs, j):
         _, word, event, target, _ = self.moves[j]
@@ -185,6 +265,7 @@ class Plant:
             isinstance(self.moves, list) and 0 < len(self.moves) <= MAX_MOVES,
             "No legal move after reset or invalid table length",
         )
+        self.problems.extend(self.pin_claim(k, j) for k, j in self.replacements.items())
         last = []
         for j, row in enumerate(self.moves):
             require(isinstance(row, list) and len(row) == 5, "Malformed projected transition")
@@ -196,11 +277,18 @@ class Plant:
                 integer(value, "transition field", 0, bound - 1)
             require(row[:4] > last, "Duplicate or unordered transition")
             last = row[:4]
-            i, _, _, _, data = row
+            i, word, _, _, data = row
+            require(
+                not (word & self.independent or data & self.input_mask),
+                "Nonzero payload in a representative move",
+            )
             self.out[i].append(j)
             n, legal, refs = self.circuit(i, data)
+            name = (
+                "Realize all payloads for control move" if self.independent else "Realize control move"
+            )
             self.problems.append(
-                n.problem(f"Realize control move {j}", n.inv(n.land(legal, self.matches(n, refs, j))))
+                n.problem(f"{name} {j}", n.inv(n.land(legal, self.matches(n, refs, j))))
             )
         for i in range(len(self.states)):
             n, legal, refs = self.circuit(i)
@@ -211,6 +299,7 @@ class Plant:
 
     def project(self, mask):
         """Return port positions and compact little-endian symbols for each row."""
+        mask &= ~self.independent
         chosen = [k for k in range(len(self.ports)) if mask & (1 << k)]
         symbols = [sum(((move[1] >> k) & 1) << j for j, k in enumerate(chosen)) for move in self.moves]
         return chosen, symbols

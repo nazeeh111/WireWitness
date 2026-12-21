@@ -95,6 +95,12 @@ If an exact window exists, `valid` indicates warm-up and does not check the obse
 
 On the dispatch example at delay four, the compact monitor reads `status` and delays it by one bit. It uses 7 LUT4s and 5 flip-flops against 30 LUT4s and 22 flip-flops for the default implementation. The two designs agree on legal runs. Their guarantees differ on impossible inputs. See the [full comparison](../benchmarks/horizon/README.md) for cases with no reduction and for the measurement conditions.
 
+### Already recording an entire data bus?
+
+Use `--independent` on a new `ww horizon` or `ww scan` analysis. WireWitness can keep a different input word on **every clock** while sharing a single transition among all its payload values. A [71-bit AXI-Lite example](../integration/axil_write/payload.md) retains the real bus words in both explanations. A saved horizon carries its projection into `scan --from-horizon`. Replays use the saved representation.
+
+A bit qualifies only when its tap is a unique, direct primary input outside the support of the event, assumptions, retained observations and control updates. Each retained move must still be possible for **every joint choice** of the dropped inputs. The checker verifies these obligations and tap identities. A bus whose bits must agree, for example, cannot be discarded by looking at each bit separately. Bits in a paid group keep their original group price. The [verification guide](verification.md#independent-payloads) gives the exact premises.
+
 ## Reuse evidence
 
 - `--from-track DIR` reuses the reset and one-step transition records in a tracking result. Native replay checks the corresponding trees on the current project.

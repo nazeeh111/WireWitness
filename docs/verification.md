@@ -192,6 +192,14 @@ The [Linux run](https://github.com/nazeeh111/WireWitness/actions/runs/5070584926
 
 We trust the correspondence of a hand-written recurrence to [the pinned RTL](../integration/filters/prim_filter.sv) and a narrow [equation reader](../tools/filter_rtl_terms.py) that rejects unfamiliar layouts. These proofs do not verify general SystemVerilog parsing, Yosys, physical timing or the host search.
 
+### Independent payloads
+
+The [payload library](../theory/payload/Lib.antt) separates two premises. A common legal replacement for every move preserves the source, event, retained word and successor. Any opposed pair can use the same replacement and still be opposed. Conversely every retained move has a concrete representative. This transfers detection, eligible deadlines, optimal menu price and minimum lookback at that price. A group containing both control and payload bits still costs the full group price.
+
+A **specific capture** may include arbitrary nonzero readings. We need the stronger property that every retained move can realize **all the omitted inputs together**. This preserves the set of compatible event labels, the verdict and the earliest decisive delay. A checked counterexample with legal words 00 and 11 explains the need. Both bits can vary. Dropping them separately would declare a contradictory 01 reading clear. The [two-kernel run](https://github.com/nazeeh111/WireWitness/actions/runs/50704712744) checked 28 claims on finite histories under these premises.
+
+In [the executable](../src/wirewitness/plant.py) a structural pass proposes distinct input identities. Rattle checks each identity, coverage of every legal control move and the converse question with **all** selected inputs simultaneously free. Paired lower bounds still use complete physical words. The [scan](../src/wirewitness/scan.py) preserves masks and fills known values back into both reconstructed stimuli. The host connects tap numbers to VCD bits, packs the symbolic rows and applies the substitutions. The theorem does not verify this Python code or the input frontend. [Independent RTL replays](../integration/axil_write/payload.md) test those connections.
+
 ## Whole-capture diagnosis
 
 [`ww scan`](scan.md) uses the same closed control relation as `ww track`. Starting states are either the exact reset image or the entire reachable domain. Each VCD sample supplies a mask and the values at its known positions. Missing bits impose no restriction. A history must fit every sample in the selected prefix, with adjacent state labels equal. A legal finite history needs no outgoing transition after its last edge.

@@ -39,7 +39,10 @@ def case(scan, files, *, label=None, capture=None):
     if detail := scan.record["detail"]:
         pair = {"target": detail["target"], "end": detail["end"]}
         for key in ("clear", "failure"):
-            pair[key] = [word(scan.plant.moves[k][1]) for k in detail[key]]
+            if "fills" in detail:
+                pair[key] = [word(scan.witness_move(key, i)[1]) for i in range(detail["end"])]
+            else:
+                pair[key] = [word(scan.plant.moves[k][1]) for k in detail[key]]
     payloads = {"timeline.csv": files["timeline.csv"]}
     if sum(map(len, files.values())) <= MAX_ARCHIVE:
         payloads["evidence.zip"] = archive(files)

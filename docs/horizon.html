@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; font-src data:; style-src 'unsafe-inline'; script-src 'sha256-e/QhDtkNSneqPC5cUOZ2O3j3DwVIl4tlwl+RW4xD5K4='; img-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; font-src data:; style-src 'unsafe-inline'; script-src 'sha256-YufPDw+VvzenCdObfH8Hab8S3pCO7Gbt3uL7WKmJ43o='; img-src data:; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="description" content="Compare FPGA probe prices at every reporting delay. See the two legal histories behind each price and replay the evidence locally.">
 <title>WireWitness · The price of a clock</title>
@@ -53,6 +53,9 @@ header{border-bottom:1px solid var(--line)}
 #history{font-size:14px;color:var(--gold);margin-top:10px}
 #showShort{margin-top:15px;color:var(--mint);text-align:left}
 #scopeHeading{scroll-margin:22px}
+#payload{font-size:13px;color:var(--text);margin-top:12px}
+#payload input{accent-color:var(--mint);vertical-align:middle}
+#payload label{cursor:pointer}
 #entries{color:var(--dim);margin-top:14px;font-size:13px}
 #entries p{margin-top:5px;font:12px/1.6 var(--mono)}
 .tick.past{background:#2e2825;color:var(--gold)}
@@ -210,6 +213,11 @@ footer.page{padding-block:24px}
         <h2 id="scopeHeading" tabindex="-1">Two legal histories</h2>
         <select id="pairs" aria-label="History pair"></select>
       </div>
+      <details id="payload" hidden>
+        <summary id="inputs"></summary>
+        <p id="representation"></p>
+        <label><input id="expand" type="checkbox"> Show these inputs on the waveform</label>
+      </details>
       <div id="compare">
         <div class="legend">
           <span class="a">A · event</span>
@@ -632,8 +640,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     const waves=$("waves");
     waves.replaceChildren(tickRow);
     const signals=r.control.signals;
+    const independent=new Set((r.control.independent_inputs||[]).map(bit=>bit.tap));
     const sequence=(ids,j)=>ids.map(i=>item.words[i][j+1]).join("");
-    const traces=[-1,...signals.keys()].map(j=>{
+    const traces=[-1,...signals.keys()].filter(j=>!independent.has(j)||$("expand").checked).map(j=>{
       const bad=sequence(a,j), clear=sequence(c,j);
       const seen=j>=0 && item.free[j]==="1";
       const bought=j>=0 && (b.selected||[]).some(k=>item.groups[k][j]==="1");
@@ -643,7 +652,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
     });
     traces.sort((x,y)=>x.score-y.score || x.j-y.j);
     for (const t of traces) {
-      const what=t.j<0?"target":t.seen?"existing":t.bought?"selected":"optional";
+      const what=t.j<0?"target":independent.has(t.j)?"representative":t.seen?"existing":t.bought?"selected":"optional";
       waveform(waves,t.name,what,t.bad.slice(offset,offset+width),t.clear.slice(offset,offset+width),
         focus,due,extra?n-1:-1,t.bought,begins);
     }
@@ -772,6 +781,12 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   function choose(index,delay=0) {
     item=cases[index]; r=item.report;
     timing(index);
+    const count=r.control.independent_inputs?.length || 0;
+    $("payload").hidden=count===0;
+    $("payload").open=false;
+    $("expand").checked=false;
+    $("inputs").textContent=count+" independent input "+(count===1?"bit":"bits");
+    $("representation").textContent="Each of the "+r.control.moves+" rows represents every assignment of these bits. The example waveforms use zero. Any simultaneous values keep the same event, retained readings and next control state.";
     max=Math.max(r.bands[r.bands.length-1].start,r.implement||0,4);
     if (limit()!==null) max=limit();
     $("deadline").max=String(max);
@@ -821,6 +836,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   $("more").onclick=()=>jump(d+1);
   $("less").onclick=()=>jump(d-1);
   $("pairs").onchange=()=>selectPair(Number($("pairs").value));
+  $("expand").onchange=histories;
   $("prev").onclick=()=>{offset-=6;histories();};
   $("next").onclick=()=>{offset+=6;histories();};
   choose(0);

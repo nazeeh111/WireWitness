@@ -5,6 +5,7 @@ from __future__ import annotations
 import csv
 import io
 import json
+from types import SimpleNamespace
 
 from . import proof, scan_viewer
 from .capture import edges
@@ -16,6 +17,8 @@ from .scan_transfer import Transfers
 from .spec import integer, require
 
 FORMAT = "wirewitness.scan/1"
+# A v1 table reader cannot interpret representatives plus input substitutions.
+PROJECTED = "wirewitness.scan/2"
 MAX_SAMPLES = 250000
 
 
@@ -55,6 +58,37 @@ def sample_words(w, data, settings, anchor, *, budget=None):
     return times, words, len(columns)
 
 
+def _project(plant, patterns):
+    """Apply the plant's universally checked substitution to every local transfer.
+
+    Retain even unrecorded control taps for reading advice. Independent inputs
+    have an arbitrary completion on *each* history, so cannot decide an event.
+    Row indices and states are unchanged. Only the query alphabet is packed.
+    """
+    keep, symbols = plant.project((1 << len(plant.ports)) - 1)
+    moves = [(s, word, e, d, x) for (s, _, e, d, x), word in zip(plant.moves, symbols, strict=True)]
+    table = SimpleNamespace(states=plant.states, ports=keep, moves=moves)
+
+    def pack(word):
+        return sum(1 << j for j, k in enumerate(keep) if word >> k & 1)
+
+    return table, [(pack(mask), pack(value)) for mask, value in patterns], keep
+
+
+def _fills(plant, patterns, end):
+    """Physical tap and primary input bits to OR into either representative row.
+
+    Unknown or unmapped independent bits take the same legal zero completion
+    on both sides. Input numbering can differ from alphabetical tap order.
+    """
+    result = []
+    for i in range(end):
+        taps = patterns[i][1] & plant.independent
+        drives = sum(1 << k for j, k in plant.replacements.items() if taps >> j & 1)
+        result.append([taps, drives])
+    return result
+
+
 class Scan:
     """A certificate contains the plant, local transfer claims and aligned sample verdicts."""
 
@@ -69,11 +103,17 @@ class Scan:
         track=None,
         horizon=None,
         record=None,
+        independent=False,
         timeout=240,
     ):
         require(
             sum(v is not None for v in (track, horizon, record)) <= 1,
             "Choose a single transition source",
+        )
+        require(
+            type(independent) is bool
+            and (not independent or all(x is None for x in (record, track, horizon))),
+            "Choose symbolic inputs only for a new control model",
         )
         self.project = project.fresh()
         self.anchor = anchor
@@ -97,29 +137,39 @@ class Scan:
             self._prefix = trees[: len(plant.problems)]
         elif record is not None:
             require(
-                isinstance(record, dict) and record.get("format") == FORMAT, "Expected a scan bundle"
+                isinstance(record, dict) and record.get("format") in (FORMAT, PROJECTED),
+                "Expected a scan bundle",
             )
             require(isinstance(record.get("plant"), dict), "Missing transition certificate")
             plant = Plant(self.project, record=record["plant"])
         else:
-            plant = Plant(self.project, budget=budget)
+            plant = Plant(self.project, budget=budget, independent=independent)
         budget.remaining()
         self.plant = plant
         self.signals = [t.label for t in w.all_taps]
         # Older compressed bundles use literal row products. Match their
         # exact NAND frame on replay without weakening any obligation.
         factor = record is None or record.get("products") == "shared/1"
-        self.tables = Transfers(plant, budget, factor=factor)
+        model, queries, positions = plant, patterns, None
+        projected = bool(plant.record.get("independent"))
+        if projected:
+            model, queries, positions = _project(plant, patterns)
+        self.tables = Transfers(model, budget, factor=factor)
         initial = sum(1 << i for i in plant.initial) if anchor == "reset" else self.tables.all_states
-        self.sweep = sweep = Sweep(self.tables, patterns, initial)
+        self.sweep = sweep = Sweep(
+            self.tables, queries, initial, physical=patterns, positions=positions
+        )
         budget.remaining()
         self.focus = sweep.focus() if target is None else target
         detail = sweep.explain(self.focus)
+        if projected and detail:
+            detail["fills"] = _fills(plant, patterns, detail["end"])
         budget.remaining()
         self.record = {
-            "format": FORMAT,
+            "format": PROJECTED if projected else FORMAT,
             **({"products": "shared/1"} if self.tables.compressed and factor else {}),
             "plant": plant.record,
+            **({"transfer_pins": positions} if projected else {}),
             "signals": self.signals,
             "initial": initial,
             "detail": detail,
@@ -131,6 +181,16 @@ class Scan:
             )
         self.problems = [*plant.problems, *self.tables.problems]
         self.trees = None
+
+    def witness_move(self, side, sample):
+        """Reconstruct a full (source, taps, event, successor, input) step."""
+        detail = self.record["detail"]
+        row = self.plant.moves[detail[side][sample]]
+        if "fills" not in detail:
+            return row
+        taps, drives = detail["fills"][sample]
+        s, word, event, d, stimulus = row
+        return [s, word | taps, event, d, stimulus | drives]
 
     def certify(self, trees=None, timeout=240):
         if trees is None and self._prefix is not None:
@@ -152,8 +212,13 @@ class Scan:
                 "transfer_words": self.tables.words,
             }
         return {
-            "format": FORMAT,
+            "format": self.record["format"],
             "binding": self.binding,
+            **(
+                {"transfer_pins": self.record["transfer_pins"], **self.plant.payload_info()}
+                if "transfer_pins" in self.record
+                else {}
+            ),
             "top": self.project.spec.top,
             "event": self.project.spec.event,
             "assume": list(self.project.spec.assume),
@@ -290,6 +355,7 @@ def run(args):
         args.tap_bus is not None or not (args.replay and (args.from_track or args.from_horizon)),
         "Replay uses the scan bundle alone unless --tap-bus needs the exported pin order",
     )
+    require(not (args.independent and args.replay), "Replay uses the saved input projection")
     project, data, settings = capture_inputs(args)
     if args.tap_bus is not None:
         from .capture import tap_bus
@@ -310,7 +376,13 @@ def run(args):
         result = Scan.replay(project, data, settings, args.replay, **options)
     else:
         result = Scan(
-            project, data, settings, track=args.from_track, horizon=args.from_horizon, **options
+            project,
+            data,
+            settings,
+            track=args.from_track,
+            horizon=args.from_horizon,
+            independent=args.independent,
+            **options,
         )
         result.certify(timeout=args.timeout)
         if args.out:
@@ -328,6 +400,10 @@ def run(args):
     print(
         f"{report['top']}  ·  {report['event']}  ·  {report['samples']} samples  ·  {report['anchor']} entry"
     )
+    if extra := report.get("independent_inputs"):
+        print(f"  Preserved {len(extra)} independent data pins · {report['moves']} control moves")
+    if report["anchor"] == "reset":
+        print("  Entry covers all reset states. Data on the skipped reset edge is unconstrained.")
     if assumed := report.get("reset_assumption"):
         print(
             f"  Reset assumed inactive ({assumed['signal']}={assumed['inactive']}) throughout "

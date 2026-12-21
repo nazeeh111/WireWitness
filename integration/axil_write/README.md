@@ -4,6 +4,8 @@ The address and data channels can handshake on different clocks. Suppose a trace
 
 [Alex Forencich's AXI-Lite write interface](https://github.com/alexforencich/verilog-axi/blob/516bd5dadc3365b7f9e225d2af8fe0b8d804fe53/rtl/axil_reg_if_wr.v#L71-L142) has separate address, data and response slots. The [unchanged upstream file](axil_reg_if_wr.v) retains its MIT notice. This module and repository were new to this benchmark. Other designs by the same author appeared in earlier WireWitness experiments. We chose this example after reading its RTL and froze the [profile](project.json) and [predictions](protocol.json) before running the compiler.
 
+Already logging addresses and data? [Keep all 71 payload bits and explain a missing write-enable sample](payload.md).
+
 Each additional live pin costs one unit. The target is evaluated immediately before the rising edge. In the equations, AW, W and B names abbreviate the corresponding `s_axil_` ports.
 
 | Evidence available | Minimum extra pins | One optimal choice |

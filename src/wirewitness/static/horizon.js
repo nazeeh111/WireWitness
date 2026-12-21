@@ -182,8 +182,9 @@
     const waves=$("waves");
     waves.replaceChildren(tickRow);
     const signals=r.control.signals;
+    const independent=new Set((r.control.independent_inputs||[]).map(bit=>bit.tap));
     const sequence=(ids,j)=>ids.map(i=>item.words[i][j+1]).join("");
-    const traces=[-1,...signals.keys()].map(j=>{
+    const traces=[-1,...signals.keys()].filter(j=>!independent.has(j)||$("expand").checked).map(j=>{
       const bad=sequence(a,j), clear=sequence(c,j);
       const seen=j>=0 && item.free[j]==="1";
       const bought=j>=0 && (b.selected||[]).some(k=>item.groups[k][j]==="1");
@@ -193,7 +194,7 @@
     });
     traces.sort((x,y)=>x.score-y.score || x.j-y.j);
     for (const t of traces) {
-      const what=t.j<0?"target":t.seen?"existing":t.bought?"selected":"optional";
+      const what=t.j<0?"target":independent.has(t.j)?"representative":t.seen?"existing":t.bought?"selected":"optional";
       waveform(waves,t.name,what,t.bad.slice(offset,offset+width),t.clear.slice(offset,offset+width),
         focus,due,extra?n-1:-1,t.bought,begins);
     }
@@ -322,6 +323,12 @@
   function choose(index,delay=0) {
     item=cases[index]; r=item.report;
     timing(index);
+    const count=r.control.independent_inputs?.length || 0;
+    $("payload").hidden=count===0;
+    $("payload").open=false;
+    $("expand").checked=false;
+    $("inputs").textContent=count+" independent input "+(count===1?"bit":"bits");
+    $("representation").textContent="Each of the "+r.control.moves+" rows represents every assignment of these bits. The example waveforms use zero. Any simultaneous values keep the same event, retained readings and next control state.";
     max=Math.max(r.bands[r.bands.length-1].start,r.implement||0,4);
     if (limit()!==null) max=limit();
     $("deadline").max=String(max);
@@ -371,6 +378,7 @@
   $("more").onclick=()=>jump(d+1);
   $("less").onclick=()=>jump(d-1);
   $("pairs").onchange=()=>selectPair(Number($("pairs").value));
+  $("expand").onchange=histories;
   $("prev").onclick=()=>{offset-=6;histories();};
   $("next").onclick=()=>{offset+=6;histories();};
   choose(0);

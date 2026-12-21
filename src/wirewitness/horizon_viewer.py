@@ -10,8 +10,9 @@ MAX_ARCHIVE = 4 * 1024 * 1024
 
 
 # Hash the HTML, styles, script and policy with only the canonical payload removed.
-# Both historical shells were shipped on main before 0.3.0.
+# Exact shells from the original horizon and fixed-history checkpoints.
 EARLIER_SHELLS = {
+    "70e8efbe181263ac99c104d66d954e5fc3d47ae8bcdb7e6d990293b176d1b1b5",  # 05fa5a0
     "44040df29838800b350cd992f895c07d93a7ac43ee0b9b9b2045d3c375c0bf8d",  # 555b7e2
     "bdb28c3d7e41c072d1b25ca75fc46f8b9b271db47ef956e922963708bdc1973a",  # e57e519
 }
@@ -34,7 +35,7 @@ def case(files, label=None, *, sources=None):
     r = parse_json(files["report.json"].decode())
     model = parse_json(files["horizon.json"].decode())
     require(
-        r["proof"] == "rattle" and r["format"] == "wirewitness.horizon/1",
+        r["proof"] == "rattle" and r["format"] in ("wirewitness.horizon/1", "wirewitness.horizon/2"),
         "Expected a checked delay frontier",
     )
     moves = model["plant"]["moves"]

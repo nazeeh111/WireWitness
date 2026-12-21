@@ -14,6 +14,7 @@ from .spec import integer, load_project, require
 from .validation import ice40
 
 FORMAT = "wirewitness.horizon/1"
+SYMBOLIC = "wirewitness.horizon/2"
 
 
 def evidence(p, witnesses):
@@ -73,6 +74,7 @@ class Horizon:
         implement=None,
         compact=False,
         lookback=None,
+        independent=False,
     ):
         require(
             sum(v is not None for v in (record, track, source)) <= 1, "Choose a single input bundle"
@@ -80,6 +82,11 @@ class Horizon:
         require(
             type(compact) is bool and (not compact or (implement is not None and record is None)),
             "Compact synthesis requires --implement D and a fresh output",
+        )
+        require(
+            type(independent) is bool
+            and (not independent or all(x is None for x in (record, track, source))),
+            "Choose symbolic inputs when creating a fresh transition model",
         )
         require(record is None or lookback is None, "Replay uses the saved lookback contract")
         self.project = project.fresh()
@@ -92,7 +99,7 @@ class Horizon:
                 and set(record) - {"compact", "lookback"}
                 == {"format", "menu", "plant", "frontier", "implement"}
                 and ("compact" not in record or isinstance(record["compact"], dict))
-                and record["format"] == FORMAT
+                and record["format"] in (FORMAT, SYMBOLIC)
                 and isinstance(record["plant"], dict),
                 "Invalid horizon certificate",
             )
@@ -113,7 +120,7 @@ class Horizon:
             if track is not None:
                 plant, _, previous = reuse(self.project, track, "track")
             else:
-                plant = Plant(self.project, budget=budget)
+                plant = Plant(self.project, budget=budget, independent=independent)
             frontier = None
         if lookback == "reset" and record is None:
             lookback = None
@@ -187,7 +194,7 @@ class Horizon:
                     self.monitor = DelayedMonitor(plant, chosen, symbols, implement, budget=budget)
                     self.problems.extend(self.monitor.problems)
         self.record = {
-            "format": FORMAT,
+            "format": SYMBOLIC if plant.independent else FORMAT,
             **({"compact": self.tail.record} if self.tail else {}),
             **({"lookback": lookback} if lookback is not None else {}),
             "menu": {
@@ -294,7 +301,7 @@ class Horizon:
         spec = p.w.spec
         bands = list(self.intervals())
         return {
-            "format": FORMAT,
+            "format": self.record["format"],
             "binding": self.project.binding,
             "top": spec.top,
             "event": spec.event,
@@ -314,6 +321,7 @@ class Horizon:
                 "registers": [p.w.circuit.labels.get(q, f"wire {q}") for q in p.registers],
                 "inputs": p.inputs,
                 "signals": self.record["menu"]["signals"],
+                **(p.payload_info() if p.independent else {}),
                 "states": len(p.states),
                 "reset_states": len(p.initial),
                 "terminal_states": sum(not p.out[q] for q in range(len(p.states))),
@@ -372,7 +380,14 @@ def run(args):
     project = Project(*load_project(args.project), seconds=args.timeout)
     if args.replay:
         require(
-            not (args.synth or args.route or args.from_track or args.from_horizon or args.compact)
+            not (
+                args.synth
+                or args.route
+                or args.from_track
+                or args.from_horizon
+                or args.compact
+                or args.independent
+            )
             and args.implement is None
             and args.lookback is None,
             "Replay uses the saved delay certificate alone",
@@ -391,6 +406,7 @@ def run(args):
             implement=args.implement,
             compact=args.compact,
             lookback=args.lookback,
+            independent=args.independent,
         )
         result.certify(timeout=args.timeout)
         if not args.no_eda:
@@ -418,6 +434,11 @@ def run(args):
         )
     if r["assume"]:
         print("  Conditional on " + " and ".join(r["assume"]))
+    if result.plant.independent:
+        print(
+            f"  Each transition represents all values of {result.plant.independent.bit_count()} independent input bits."
+        )
+        print("  Witness VCDs use zero on these bits. See report.json for the physical positions.")
     print("  Delay (clocks)   Cost     Additional probes")
     for b in r["bands"]:
         lo, hi = b["start"], b["end"]
@@ -487,6 +508,11 @@ def add_parser(sub):
         type=parse_history,
         metavar="N|finite|reset",
         help="use a sliding window with N prior samples, any fixed finite lookback, or history from reset (default)",
+    )
+    p.add_argument(
+        "--independent",
+        action="store_true",
+        help="represent independent input buses symbolically in a fresh model",
     )
     source = p.add_mutually_exclusive_group()
     source.add_argument("--from-track", type=Path, help="recheck a saved transition model")

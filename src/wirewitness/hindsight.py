@@ -30,9 +30,12 @@ def by_distance(target, end):
 class Sweep:
     """Reverse horizons are exclusive. A losing end h means sample h decides."""
 
-    def __init__(self, tables, patterns, initial):
+    def __init__(self, tables, patterns, initial, *, physical=None, positions=None):
         require(patterns and initial, "A scan needs an initial state and a nonempty trace")
-        self.tables, self.patterns, self.initial = tables, patterns, initial
+        self.tables, self._queries, self.initial = tables, patterns, initial
+        # Tables can pack a strict subset of the physical capture pins.
+        self.patterns = patterns if physical is None else physical
+        self._positions = positions
         self.count = n = len(patterns)
         self.online = bytearray(n)
         self.final = bytearray(n)
@@ -96,7 +99,7 @@ class Sweep:
         tables = self.tables
         forward = [self.initial]
         for i in range(end):
-            children = tables.checked("post", *self.patterns[i], forward[-1])
+            children = tables.checked("post", *self._queries[i], forward[-1])
             forward.append(children[event] if i == target else either(children))
         require(forward[-1], "Expected a surviving history")
         dest = member(forward[-1])
@@ -104,7 +107,7 @@ class Sweep:
         back = tables.all_states
         memo = {}
         for i in reversed(range(end)):
-            known, value = self.patterns[i]
+            known, value = self._queries[i]
             allowed = 1 << event if i == target else 3
             reverse[i] = back
             # The witness stops at the same capture boundary as its rival.
@@ -138,7 +141,7 @@ class Sweep:
             # A difference only makes it worth checking all histories.
             if moves[clear[i]][1] == moves[failure[i]][1]:
                 continue
-            known, value = self.patterns[i]
+            known, value = self._queries[i]
             a = self.tables.checked("read", known, value, f0[i], r0[i], 1 if i == target else 3)
             b = self.tables.checked("read", known, value, f1[i], r1[i], 2 if i == target else 3)
             require(either(a) == either(b) == self.tables.all_pins, "No compatible reading")
@@ -151,6 +154,9 @@ class Sweep:
                 j = member(useful)
                 selected.append({"sample": i, "pin": j, "failure_if": high >> j & 1})
                 useful &= useful - 1
+        if self._positions is not None:
+            for reading in selected:
+                reading["pin"] = self._positions[reading["pin"]]
         return {
             "target": target,
             "end": end,

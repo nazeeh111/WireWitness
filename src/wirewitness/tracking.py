@@ -36,7 +36,9 @@ class Tracker:
                 and set(record) - {"async_clear", "recurrence"} == fields
                 and ("recurrence" not in record or isinstance(record["recurrence"], dict))
                 and record.get("async_clear", True) is True
-                and record["format"] == FORMAT,
+                and record["format"] == FORMAT
+                and isinstance(record["plant"], dict)
+                and "independent" not in record["plant"],
                 "Invalid tracker certificate",
             )
             plant = Plant(self.project, record=record["plant"])

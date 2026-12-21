@@ -228,3 +228,20 @@ test("on terminal designs prices may rise, then all pins may fail",{skip},async(
   assert.equal(Number(fixed.el("#deadline").max),1);
   assert.match(fixed.el("#bounds").textContent,/beyond 1/);
 });
+
+test("symbolic data bits are labeled as examples and do not crowd the useful signals",{skip},async()=>{
+  const c=structuredClone(cases[0]);
+  c.report.control.independent_inputs=[{tap:c.report.control.signals.length,name:"data"}];
+  c.report.control.signals.push("data");
+  c.words=c.words.map(w=>w+"0");
+  c.free+="1";
+  c.groups=c.groups.map(w=>w+"0");
+  const {el,document}=await view([c]);
+  assert.equal(el("#payload").hidden,false);
+  assert.equal(document.querySelectorAll("#waves .trace").length,7);
+  assert.match(el("#representation").textContent,/waveforms use zero/);
+  el("#expand").checked=true;
+  el("#expand").onchange();
+  assert.equal(document.querySelectorAll("#waves .trace").length,8);
+  assert.ok(el("#waves").textContent.includes("datarepresentative"));
+});
