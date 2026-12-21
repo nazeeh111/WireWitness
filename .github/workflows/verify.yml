@@ -69,7 +69,20 @@ jobs:
         run: make community JOBS=2
       - name: Enable the pinned AnTT tools
         run: echo "$GITHUB_WORKSPACE/build/community" >> "$GITHUB_PATH"
-      - run: make check-logic
+      - name: Replay ordinary frames and verify the compiled reader
+        run: |
+          python3 tests/frames/vectors.py build/wirewitness-kernel --corpus . --out build/frames.json
+          python3 -B - <<'PY'
+          import json
+          from pathlib import Path
+          recorded = json.loads(Path("docs/evidence/reader.json").read_bytes())
+          runtime = json.loads(Path("build/frames.json").read_bytes())
+          assert runtime["tests"] == recorded["tests"] and not runtime["runner"]
+          PY
+      - name: Recheck all general statements with both AnTT kernels
+        run: |
+          make check-logic
+          diff -u docs/evidence/antt.json build/antt.json
       - run: make quote
       - run: make adaptive-proof
       - run: make tracking-proof

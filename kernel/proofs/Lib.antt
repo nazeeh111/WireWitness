@@ -2,11 +2,13 @@ from RattleGenerated.Prelude use ThisTarget
 mod proofs ⦃this_target : ThisTarget⦄ where
 
 from Rattle.core.specs.Lemmas.Auto use auto, with_elements
-from Rattle.witness.crate.needs use bound-returns-goal, hidden-returns-goal, optimal-returns-goal
+from Rattle.witness.crate.needs use
+    bound-returns-goal, hidden-returns-goal, optimal-returns-goal, proof_word-returns-goal
+from Rattle.witness.specs use tape-pop, tape-fork, append-gate, wired-snoc, append-rail, live-snoc, holes-snoc, bind-replay
 from Rattle.witness.specs use bound-sound, hidden-sound, dual-sound, optimal-sound, repeated-any, sound
 from RattleDescriptions.Reader use recursively
 from std.Bool use true≢false
-from std.List use append-nil, append_assoc
+from std.List use append-nil, append_assoc, reverse-reverse
 from std.Logic use inl, inr
 from std.Path use sym, ◌∙◌
 from native.List use get_or-eq_default, length-set, elements, set_of_length-le
@@ -40,5 +42,12 @@ optimal-returns known passed =
         (known.funded.ensures.value evidence.0) (known.witnessed.ensures.value evidence.1)
         (known.priced.ensures.value evidence.2) (known.exact.ensures.value evidence.3)
 
-pub ruleset default_tactic = (auto, with_elements, elements, append-nil, append_assoc,
+-- The result of the actual pop and the remaining vector must belong
+-- to the same borrow. A successful read consumes exactly one word.
+pub proof_word-returns {𝓁} : proof_word-returns-goal {𝓁}
+proof_word-returns known n selected =
+    tape-pop known.args.words.old known.args.words.new n cc cc
+
+pub ruleset default_tactic = (auto, with_elements, elements, append-nil, append_assoc, tape-fork,
+    reverse-reverse, append-gate, wired-snoc, append-rail, live-snoc, holes-snoc, bind-replay,
     get_or-eq_default, length-set, set_of_length-le, repeated-any, sound, dual-sound)

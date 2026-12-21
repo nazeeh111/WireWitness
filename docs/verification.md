@@ -50,6 +50,25 @@ Discovery and replay use distinct inputs. After discovering a proof, the current
 
 A [negative control](../tests/test_native_transport.py) replaces the discovered tree for `x && !x` with a well-shaped terminal-only response. The proof needs a split on `x`. The actual kernel rejects the corrupted frame. This protects against issuance of a tree damaged during output. It does not prove the OS, runtime, byte parser or a malicious substitute executable correct. The historical benchmark timings predate this additional replay unless otherwise indicated.
 
+### Exact consumption of Boolean proof words
+
+A checker could prove a sound property of the wrong circuit if its reader interpreted the gate operands in the wrong order, chose the wrong root or consumed an extra word belonging to the next question. The [ordinary replay reader](../kernel/src/main.rt) carries a contract for the **remaining words** across every step, from the first rail to the last branch of the proof tree.
+
+1. `start_batch` reverses the forward vector and reads the header. On success the original list is 771, the positive case count and the reverse of the remaining stack.
+2. `read_problem` binds the input rails, number of free inputs, ordered gate pairs, output index and mode. A gate can reference only earlier wires. `tree` reads exactly one preorder tree with bounded split indices and depth. `prefix-unique` and `unique-tail` make the tree and unread suffix unique.
+3. `request` can return `Answer(t)` only after checking the decoded question against that very tree. In [the specification](../kernel/specs/Lib.antt), `recognized-sound` identifies its operands, tree, consumed words and falsity for every compatible assignment. `concrete-answer` supplies at least one compatible assignment and rules out reading a default value from a missing wire.
+
+`singleton-answer` composes the two successful contracts on a shared intermediate stack. For a forward list encoding one ordinary Boolean replay, the returned count is one, the returned tree is the supplied one, and the remaining list is empty. Every operand fetch is defined and every compatible input evaluates to a defined false output. This is a conditional theorem about decoded natural numbers. It does not establish success on every well-formed question. The search branch, typed model and payment calls have distinct guarantees. The proof does not cover the byte tokenizer, batch loop, final `CLOSED` string, process status or output device.
+
+The [pinned build](https://github.com/nazeeh111/WireWitness/actions/runs/50697790153) checked the contracts, ran both AnTT kernels and compared outputs and exit statuses on [65 inputs](evidence/reader.json), including 19 archived batches. Eight [single-change controls](https://github.com/nazeeh111/WireWitness/actions/runs/50698127452) failed at their respective proof obligations. One control exchanges the operands of every NAND pair. The truth table remains identical. The order of the consumed words no longer agrees with the contract. These failures exercise the proof conditions. They cannot establish that the conditions capture every intended property.
+
+After `make community`, reproduce both checks on Linux. Each control builds in an isolated temporary directory and requires a proof rejection at the intended function. A missing compiler, syntax error or timeout is not evidence of rejection.
+
+```sh
+python3 tests/frames/vectors.py build/wirewitness-kernel --corpus . --out build/reader.json
+python3 tests/frames/mutations.py --out build/reader-mutations.json
+```
+
 ### Boolean claims
 
 The checker numbers primary inputs first and appends the output of each NAND gate. Each input has two rails, meaning that 0 or 1 is possible. A definite false input admits only 0, a definite true input only 1, and a free input both. For NAND, 0 is possible if both arguments can be 1. A 1 is possible if either can be 0. Lost correlations may keep an impossible 1 alive. The abstract evaluation may then need a split.
@@ -242,7 +261,7 @@ The [exporter](../tools/check_tape.py) takes one Boolean question from a closed 
 | Boundary | Status |
 | --- | --- |
 | Generic observability facts and checker lemmas | Machine checked in AnTT. [The receipt](evidence/antt.json) lists the statements checked with both kernels. No axioms were reported for these statements. The checker specs use the native `nat` extension. |
-| Executable Boolean, price and detector procedures | Rattle checked the procedure contracts. Protocol parsing, result printing, input ordering and correspondence to those calls are separate review obligations. |
+| Executable Boolean, price and detector procedures | Rattle checked the procedure contracts. The ordinary Boolean replay binds the exact word prefix and suffix. The full mixed-batch protocol, text I/O, host binding and result printing still require independent review. |
 | Search | Z3, weighted cover, local fingerprints, cube growth, parity fitting and projection propose advice. Their optimality or completeness is never the sole basis of a positive claim. |
 | Execution environment | The resolved local checker and any `WIREWITNESS_RUNNER` launcher are trusted. `WIREWITNESS_KERNEL` can override PATH or the checkout. A substituted launcher can produce arbitrary responses. A digest inside an untrusted bundle does not authenticate those processes. |
 | Translation | Trusted Python and Yosys. This includes the expression grammar, cell semantics, unrolling, graph simplification, correspondence of pairs and prices, question construction and certificate framing. |
