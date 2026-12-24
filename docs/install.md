@@ -21,7 +21,7 @@ Start in an empty directory. This example verifies the download against the publ
 
 ```sh
 set -eu
-version=0.3.0
+version=0.4.0
 base=https://github.com/nazeeh111/WireWitness/releases/download/v$version
 pkg=wirewitness-$version-linux-x86_64
 curl -fLO "$base/$pkg.tar.gz"
@@ -39,6 +39,8 @@ export WIREWITNESS_KERNEL="$PWD/build/wirewitness-kernel"
 Open `trigger/report.html`. The immediate alarm costs two units. Add `--delay 1` and a fresh output path to the build command, then use the same delay on replay. No paid service or FPGA board is required.
 
 The checksum detects transfer errors. It cannot independently authenticate the release or the community compiler. `RELEASE.json` records the source commit, build inputs and individual file hashes. The [verification guide](verification.md) explains the remaining trust assumptions. To reproduce the native build yourself, follow the [community bootstrap](#community-bootstrap) or [upstream build](#build-from-source) below.
+
+**Upgrading from 0.3.0** · Use the 0.4.0 checker with the 0.4.0 host. The [new frame](frame.md) checks a circuit prefix before splitting a joint detector and price proof. `ww doctor` exercises this path. Older checkers cannot consume the new frame. Keep old bundles intact and run the matching replay command with the new checker. For a 64-clock example, run the [SERV commands](ram.md#when-the-first-reading-needs-more-than-a-bit).
 
 **Recheck probe prices from 0.1.0 through 0.2.0.** If a bus and one of its bits appear within the same list, `ww track` could expose an unpurchased wire when the bit is a constant. [Identify affected results and regenerate the monitor](projects.md#probe-pricing-correction-in-030).
 
@@ -66,7 +68,7 @@ The result is explicitly unchecked. The generated files include pending native q
 
 ## Check the published examples
 
-With the checker and EDA tools on your path, `make check-tour` unpacks and replays the studio downloads, including both diagnosis and adaptive policy data, and checks the FIFO, CPU bus and missing-beat labs. `make scan-proof` checks the four recorded timelines and an independent export of the refill case. To check your own short capture, [quote its bundle](scan.md#prove-a-short-capture-in-antt). `make tracking-proof` checks continuous and finite history results using AnTT. `make tape-proof` checks the FIFO arithmetic implementation and its 152-leaf native certificate. `make filters` followed by `make restart-proof` checks the two OpenTitan filters, compares their wrappers and proves restart behavior. `make recurrence` maps and routes the FIFO with three monitors and a bare control. `make channel-proof` checks the shared observation bus examples. `make channels` connects those circuits to an AXI stream register and a PicoRV32 simulation. After this run, `make axis-proof` checks the complete AXI control recurrence and its binary encoder in both AnTT kernels. `make test-live` starts the HTTP server on loopback, checks origin rejection, compiles RTL and exercises both capture operations. [The router guide](readings.md) lets you replay one policy directly. [The arbiter exercise](../integration/arbiter/README.md) checks original and wrapped third-party RTL.
+With the checker and EDA tools on your path, `make check-tour` unpacks and replays the studio downloads, including both diagnosis and adaptive policy data, and checks the FIFO, CPU bus and missing-beat labs. Run `python3 tools/check_horizon.py` for all eleven delay bundles and `python3 tools/state_lab.py --replay` for the six AXI-Lite histories. `make scan-proof` checks the four recorded timelines and an independent export of the refill case. To check your own short capture, [quote its bundle](scan.md#prove-a-short-capture-in-antt). `make tracking-proof` checks continuous and finite history results using AnTT. `make tape-proof` checks the FIFO arithmetic implementation and its 152-leaf native certificate. `make filters` followed by `make restart-proof` checks the two OpenTitan filters, compares their wrappers and proves restart behavior. `make recurrence` maps and routes the FIFO with three monitors and a bare control. `make channel-proof` checks the shared observation bus examples. `make channels` connects those circuits to an AXI stream register and a PicoRV32 simulation. After this run, `make axis-proof` checks the complete AXI control recurrence and its binary encoder in both AnTT kernels. `make test-live` starts the HTTP server on loopback, checks origin rejection, compiles RTL and exercises both capture operations. [The router guide](readings.md) lets you replay one policy directly. [The arbiter exercise](../integration/arbiter/README.md) checks original and wrapped third-party RTL.
 
 ## Build from source
 

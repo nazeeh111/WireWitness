@@ -16,7 +16,9 @@ from .spec import require
 
 class Monitor:
     def __init__(self, w, chosen, machine, *, async_clear=False, recurrence=None):
-        self._origin = w.origin
+        # Pure table quotations have no installation target. Emitting a
+        # real attachment still requires the matching project identity.
+        self._origin = getattr(w, "origin", None)
         self.recurrence = recurrence
         self.async_clear = async_clear
         self.chosen = chosen

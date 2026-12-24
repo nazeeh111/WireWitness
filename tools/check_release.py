@@ -109,6 +109,27 @@ def smoke(root, work):
     if result["cost"] != 2 or result["proof"] != "rattle" or not result["eda"]["monitor_replay"]:
         raise SystemExit("Unexpected installed smoke test result")
 
+    sweep = json.loads(run("sweep", "project/project.json", "--through", "2", "--json"))
+    if [(r["delay"], r["cost"], r["proof"]) for r in sweep] != [
+        (0, 2, "rattle"),
+        (1, 0, "rattle"),
+        (2, 0, "rattle"),
+    ]:
+        raise SystemExit("Unexpected mailbox frontier in the quick start")
+    quick = ["project/project.json", "--delay", "1", "--full-model", "--json", "--timeout", "300"]
+    build = json.loads(run("build", *quick, "--synth", "-o", "quick"))
+    proof("quick")
+    again = json.loads(run("verify", quick[0], "quick", *quick[1:]))
+    if (
+        build["cost"] != 0
+        or build["certificate_path"] != "optimum"
+        or not build["mapping"]["lut4"]
+        or again != {**build, "mapping": None}
+        or not (work / "quick/report.html").is_file()
+    ):
+        raise SystemExit("Unexpected delayed mailbox detector in the quick start")
+    print("Quick start replayed both detector and price", flush=True)
+
     run("init", "timing", "--example", "alignment")
     args = ["horizon", "timing/project.json", "--json", "--timeout", "300"]
     plan = json.loads(
@@ -178,6 +199,27 @@ def smoke(root, work):
     if observed != expected:
         raise SystemExit("Different witnesses, transfer checks or simulation in the wide capture")
     print("Five projected captures and six physical histories replayed", flush=True)
+
+    serv = root / "integration/serv"
+    args = ["horizon", serv / "stray.json", "--json", "--timeout", "480"]
+    coded = json.loads(
+        run(
+            *args, "--lookback", "finite", "--implement", "64", "--delay-ram", "--synth", "-o", "coded"
+        )
+    )
+    proof("coded")
+    study = json.loads((serv / "coded.json").read_bytes())["compiler"]["trials"]["stray-ram"]
+    if (
+        json.loads(run(*args, "--replay", "coded")) != {**coded, "mapping": None}
+        or coded["monitor"] != study["monitor"]
+        or coded["proof"] != "rattle"
+        or coded["questions"] != study["questions"]
+        or coded["mapping"] != study["mapping"]
+        or any(digest((work / "coded" / k).read_bytes()) != v for k, v in study["sha256"].items())
+        or b'id="handoff"' not in (work / "coded/report.html").read_bytes()
+    ):
+        raise SystemExit("Packaged SERV monitor differs from the proof inputs")
+    print("SERV controller, two-bit message, hardware and native transcript reproduced", flush=True)
 
     pipe, mapping = compile_and_replay("track", "pipeline")
     if (
