@@ -323,6 +323,46 @@ class ExactOracle(unittest.TestCase):
 
         self.assertFalse(any(stationary(a, b) for a in range(16) for b in range(256)))
 
+    def test_cold_codes_can_rule_out_a_stationary_reporter(self):
+        # Three cold readings do not grant three bits of scratch space.
+        # Each of the 16 possible writes consumes one old code and one bit.
+        maps = {(0,)}
+        for _ in range(3):
+            maps = {
+                tuple(write >> (2 * c + x) & 1 for c in old for x in (0, 1))
+                for old in maps
+                for write in range(16)
+            }
+        self.assertEqual(len(maps), 88)
+        edges = cycle(8, 0x5C, 0x24, ("u",))
+        triples = {s: sum(edges[(s - 1 - i) % 8][0][0] << i for i in range(3)) for s in edges}
+        self.assertEqual(set(triples.values()), set(range(8)))
+
+        def accepts(cold, write):
+            # Every warm input with phase s owes the previous event.
+            todo = [(s, cold[x], 0) for s, x in triples.items()]
+            seen, answers = set(todo), {}
+            for s, code, held in todo:
+                value, _, after = edges[s][0]
+                alarm = edges[(s - 1) % 8][0][1]
+                key = 4 * held + 2 * code + value
+                if answers.setdefault(key, alarm) != alarm:
+                    return False
+                nxt = after, write >> key & 1, held | alarm
+                if nxt not in seen:
+                    seen.add(nxt)
+                    todo.append(nxt)
+            return True
+
+        possible = [
+            (cold, write)
+            for cold in product(range(2), repeat=8)
+            for write in range(256)
+            if accepts(cold, write)
+        ]
+        self.assertEqual(len(possible), 4)
+        self.assertFalse(any(cold in maps for cold, _ in possible))
+
     def test_prices(self):
         for name, d, h, cfg, _, build, expected in fixtures():
             with self.subTest(name=name):

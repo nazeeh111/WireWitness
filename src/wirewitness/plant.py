@@ -112,10 +112,16 @@ def reuse(project, path, kind):
     """Recreate the common transition questions. Always recheck the returned proof prefix."""
     from .engine import read_files, read_record
 
-    source = read_files(path, project.binding)
+    if kind == "allocation":
+        from .allocation import MAX_FILES
+
+        source = read_files(path, project.binding, max_files=MAX_FILES)
+    else:
+        source = read_files(path, project.binding)
     record = read_record(source, f"{kind}.json")
     require(isinstance(record.get("plant"), dict), "Missing transition certificate")
-    version = 2 if "independent" in record["plant"] else 1
+    # Allocation supports projected rows from its first format.
+    version = 2 if "independent" in record["plant"] and kind != "allocation" else 1
     require(version == 1 or kind == "horizon", "Unexpected symbolic rows in tracker certificate")
     require(record.get("format") == f"wirewitness.{kind}/{version}", f"Expected a {kind} bundle")
     plant = Plant(project, record=record["plant"])

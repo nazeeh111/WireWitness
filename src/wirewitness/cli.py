@@ -596,10 +596,11 @@ def parser():
                 action="store_true",
                 help="group arbitrary input bus values in a new, checked control model",
             )
-            for kind in ("track", "horizon"):
-                source.add_argument(
-                    f"--from-{kind}", type=Path, help=f"recheck the plant in a {kind} bundle"
-                )
+            c.add_argument(
+                "--plan", metavar="NAME", help="pin order of a named allocation, for example s3"
+            )
+            for kind in ("track", "horizon", "allocation"):
+                source.add_argument(f"--from-{kind}", type=Path, help=f"recheck the plant from {kind}")
         if name in ("diagnose", "resolve", "scan"):
             c.add_argument("capture", type=Path)
             c.add_argument("--scope", default="", help="VCD prefix for the project probes and clock")

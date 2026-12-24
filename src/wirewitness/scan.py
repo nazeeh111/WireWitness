@@ -102,17 +102,22 @@ class Scan:
         target=None,
         track=None,
         horizon=None,
+        allocation=None,
         record=None,
         independent=False,
         timeout=240,
     ):
+        sources = [
+            (k, path)
+            for k, path in (("track", track), ("horizon", horizon), ("allocation", allocation))
+            if path is not None
+        ]
         require(
-            sum(v is not None for v in (track, horizon, record)) <= 1,
+            len(sources) + (record is not None) <= 1,
             "Choose a single transition source",
         )
         require(
-            type(independent) is bool
-            and (not independent or all(x is None for x in (record, track, horizon))),
+            type(independent) is bool and (not independent or (not sources and record is None)),
             "Choose symbolic inputs only for a new control model",
         )
         self.project = project.fresh()
@@ -129,11 +134,10 @@ class Scan:
         if target is not None:
             integer(target, "sample to explain", 0, len(patterns) - 1)
         self._prefix = None
-        if track is not None or horizon is not None:
-            # Neither an earlier placement nor its hardware is needed.
-            plant, _, trees = reuse(
-                self.project, track or horizon, "track" if track is not None else "horizon"
-            )
+        if sources:
+            # A fresh scan needs only the checked transition prefix.
+            kind, path = sources[0]
+            plant, _, trees = reuse(self.project, path, kind)
             self._prefix = trees[: len(plant.problems)]
         elif record is not None:
             require(
@@ -351,8 +355,13 @@ def run(args):
     from .cli import capture_inputs
 
     require(proof.executable(), "Scan requires a native checker. Run ww doctor.")
+    source = args.from_track or args.from_horizon or args.from_allocation
     require(
-        args.tap_bus is not None or not (args.replay and (args.from_track or args.from_horizon)),
+        (args.plan is not None) == (args.from_allocation is not None and args.tap_bus is not None),
+        "Choose --plan NAME together with --from-allocation and --tap-bus",
+    )
+    require(
+        args.tap_bus is not None or not (args.replay and source),
         "Replay uses the scan bundle alone unless --tap-bus needs the exported pin order",
     )
     require(not (args.independent and args.replay), "Replay uses the saved input projection")
@@ -363,14 +372,24 @@ def run(args):
         from .tracking import Tracker
 
         require(not args.probe, "Use either --tap-bus or explicit --probe mappings")
-        source = args.from_track or args.from_horizon
-        require(source is not None, "--tap-bus needs --from-track or --from-horizon")
+        require(
+            source is not None, "--tap-bus needs --from-track, --from-horizon or --from-allocation"
+        )
         # Never take a pin order straight from a saved report. Reconstruct
         # the monitor, check its evidence and compare the actual HDL bytes.
-        owner = Tracker if args.from_track else Horizon
-        export = owner.replay(project, source, timeout=args.timeout, eda=False)
-        require(export.monitor is not None, "The selected bundle does not contain a monitor")
-        settings["map"] = tap_bus(data, args.tap_bus, export.monitor.pins)
+        if args.from_allocation:
+            from .allocation import Allocation
+
+            curve = Allocation.replay(project, source, timeout=args.timeout, eda=False)
+            points = {q.name: q for q in curve.points}
+            require(points, "No reporter in this allocation")
+            require(args.plan in points, "Unknown allocation plan. Choose from " + ", ".join(points))
+            monitor = points[args.plan].tail
+        else:
+            owner = Tracker if args.from_track else Horizon
+            monitor = owner.replay(project, source, timeout=args.timeout, eda=False).monitor
+        require(monitor is not None, "The selected bundle does not contain a monitor")
+        settings["map"] = tap_bus(data, args.tap_bus, monitor.pins)
     options = {"anchor": args.anchor, "target": args.at, "timeout": args.timeout}
     if args.replay:
         result = Scan.replay(project, data, settings, args.replay, **options)
@@ -381,6 +400,7 @@ def run(args):
             settings,
             track=args.from_track,
             horizon=args.from_horizon,
+            allocation=args.from_allocation,
             independent=args.independent,
             **options,
         )

@@ -1,0 +1,16 @@
+{
+  "top": "prim_filter",
+  "sources": ["prim_filter.sv"],
+  "parameters": {"AsyncOn": 0, "Cycles": 5},
+  "clock": "clk_i",
+  "reset": {"signal": "rst_ni", "active": 0},
+  "start": "reachable",
+  "event": "enable_i && !stored_value_q && !filter_i && stored_vector_q[0] && stored_vector_q[1] && stored_vector_q[2] && stored_vector_q[3]",
+  "observed": ["filter_i", "enable_i", "filter_o"],
+  "candidates": [
+    {"name": "Age 1", "signals": ["stored_vector_q[0]"], "cost": 1},
+    {"name": "Age 2", "signals": ["stored_vector_q[1]"], "cost": 1},
+    {"name": "Age 3", "signals": ["stored_vector_q[2]"], "cost": 1},
+    {"name": "Age 4", "signals": ["stored_vector_q[3]"], "cost": 1}
+  ]
+}
