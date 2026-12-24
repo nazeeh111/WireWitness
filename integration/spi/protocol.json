@@ -1,0 +1,54 @@
+{
+  "subject": "Nandland SPI master, mode 0, one byte, two i_Clk edges per half bit",
+  "candidate": "c9ea4162636b15d7440315de9cb5b8856129e920",
+  "selection": "Chosen after reading upstream RTL, before Yosys, simulation or WireWitness on this design. New repository, module and author in inspected WireWitness examples and benchmarks. One purposive case study, with both compressible and incompressible questions.",
+  "upstream": {
+    "repository": "https://github.com/nandland/spi-master",
+    "commit": "1ab581969f8ea2f794072a144b55cd74e5a54f34",
+    "rtl": "Verilog/source/SPI_Master.v",
+    "rtl_git_blob": "d03e7d123f38d4458f357e46b16f1587445c5c91",
+    "rtl_sha256": "61bcaf5c4f81ef1f6bb247114ac51155e32ed714eca371f207a0793928771842",
+    "notice": "LICENSE",
+    "notice_git_blob": "a09cd3ff6af0142ed829e52b7254bf89e854d53b",
+    "notice_sha256": "48bb6b06b9973cb687ebee134c2490fed477305aa656e73ed53a7f1bab8212d1",
+    "license": "MIT, copyright (c) 2019 russell-merrick. Keep upstream source and full license unmodified together."
+  },
+  "base": {
+    "top": "SPI_Master",
+    "sources": ["SPI_Master.v"],
+    "parameters": {"SPI_MODE": 0, "CLKS_PER_HALF_BIT": 2},
+    "clock": "i_Clk",
+    "reset": {"signal": "i_Rst_L", "active": 0},
+    "start": "any",
+    "delay": 0,
+    "candidates": []
+  },
+  "sampling": "Pre-edge on i_Clk. Clear both across an active edge before capture. No assumption on binary inputs or initial DUT bits in the compiler. Every complete window after clear counts. Distinguish actual controller sequences from the total detector over free pin words.",
+  "timing_prediction": "For a single DV at ready edge s, o_TX_Ready is low on s+1 through s+33 inclusive. Mode 0 MISO captures occur at s+3+4*k for k=0..7. RX_DV appears at s+32. Pulsing DV while busy is a stimulus fault, permitted in the compiler. A second consecutive DV extends busy by one clock.",
+  "cases": {
+    "overdue": {
+      "project": {"event": "held(!o_TX_Ready, 34)", "history": 33, "observed": ["o_TX_Ready"]},
+      "question": "Is a byte still occupying the controller beyond its normal busy interval? Trigger on the 34th consecutive low and every further low.",
+      "expected": {"shift_bits": 33, "data_states": 34, "data_bits": 6, "hand_bits": 6},
+      "reason": "A saturating count of preceding low samples from 0 through 33 suffices. Each count has a distinct time to alarm if low continues."
+    },
+    "idle_high": {
+      "project": {"event": "o_RX_DV && past(held(i_SPI_MISO, 29))", "history": 29, "observed": ["o_RX_DV", "i_SPI_MISO"]},
+      "question": "At completion was the return line high throughout the sampled interval from the first to last bit of a normally timed byte? Detect a possible pull-up or absent responder. A legitimate all-ones reply can also qualify. A low between capture edges disqualifies even if RX_Byte is FF.",
+      "expected": {"shift_bits": 29, "data_states": 30, "data_bits": 5, "hand_bits": 5},
+      "reason": "8 capture points span 7*4+1 i_Clk samples. The validity strobe is visible one edge later. Trailing high count saturates at 29. A suffix of highs with RX_DV asserted separates each pair of counts on free probe words."
+    },
+    "last_pair": {
+      "project": {"event": "o_RX_DV && (past(i_SPI_MISO) != past(i_SPI_MISO, 5))", "history": 5, "observed": ["o_RX_DV", "i_SPI_MISO"]},
+      "question": "On completion did the last two sampled data bits differ? Control for the cost of looking back exactly one SPI bit period from the last captured bit, on the same two probes.",
+      "expected": {"shift_bits": 5, "data_states": 32, "data_bits": 5, "hand_bits": 5},
+      "reason": "Set RX_DV high and append zeros on free pins. The second through fifth answers recover four old bits directly, then the first answer determines the fifth. All 32 tapes are distinct. This lower bound does not impose legal spacing between completed bytes."
+    }
+  },
+  "checks": [
+    "Run the original controller independently, checking all 256 reply bytes, MOSI, clock, valid, ready, reset during a transfer and an extra DV. Include an inter-sample glitch without changing the returned FF and toggle MISO at the completion strobe.",
+    "Build ordinary and --min-data monitors at the same project and replay both. Attempt joint --full-model checks. Report any limits and keep partial outcomes. Compare predicted tape and data bits separately from validity and sticky.",
+    "Simulate original and source-attached DUT side by side, compare every port plus observer valid, alarm and sticky pre-edge and sticky post-edge against an independent history scoreboard. Check a deliberate sample alignment mutation is detected.",
+    "Compare hand RTL using saturating counters or a shift register with the same clear, validity and sticky contract. Measure standalone iCE40 FF and LUT4 for all three implementations with identical synthesis settings. No area, route or timing prediction."
+  ]
+}
