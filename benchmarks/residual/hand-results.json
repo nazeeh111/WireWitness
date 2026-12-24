@@ -1,0 +1,1068 @@
+{
+  "before": {
+    "cells": {
+      "SB_DFFE": 68,
+      "SB_DFFESS": 2,
+      "SB_DFFSR": 4,
+      "SB_LUT4": 13
+    },
+    "ff": 74,
+    "lut4": 13,
+    "ram": 0,
+    "routes": [
+      {
+        "io": 152,
+        "logic_cells": 83,
+        "mhz": 142.288,
+        "ram": 0,
+        "seed": 1
+      },
+      {
+        "io": 152,
+        "logic_cells": 83,
+        "mhz": 157.307,
+        "ram": 0,
+        "seed": 7
+      },
+      {
+        "io": 152,
+        "logic_cells": 83,
+        "mhz": 154.131,
+        "ram": 0,
+        "seed": 29
+      }
+    ]
+  },
+  "hand": {
+    "d10ring": {
+      "fault": {
+        "outcome": "counterexample",
+        "sha256": "390861d8db21a41c96855c27e8e3e66b4fff84db510082a67174ff60a608e9ec"
+      },
+      "induction": {
+        "outcome": "proved",
+        "sha256": "390861d8db21a41c96855c27e8e3e66b4fff84db510082a67174ff60a608e9ec"
+      },
+      "monitor_sha256": "53e772a9f91b35f4666ca91226f3c8685e38a30d5d79728ed0c9b39f67d5d186"
+    },
+    "d10shift": {
+      "fault": {
+        "outcome": "counterexample",
+        "sha256": "341371dee7643bcd0febffba8905590833da7dd5a4542b0b67b577c0054379b3"
+      },
+      "induction": {
+        "outcome": "proved",
+        "sha256": "341371dee7643bcd0febffba8905590833da7dd5a4542b0b67b577c0054379b3"
+      },
+      "monitor_sha256": "19acafc15144d5a825f4609856d29a991c48d19eba6617d98d10aaab04e40505"
+    },
+    "d128ring": {
+      "fault": {
+        "outcome": "counterexample",
+        "sha256": "0ea12b0aa15d2f29520dd9ddda91b3692d11af4d88bb28805c7ba03711d900f3"
+      },
+      "induction": {
+        "outcome": "proved",
+        "sha256": "0ea12b0aa15d2f29520dd9ddda91b3692d11af4d88bb28805c7ba03711d900f3"
+      },
+      "monitor_sha256": "cdd78d239ea13554c3f4a7fba5a06971c95611f049eae646efcc07cd7c656199"
+    },
+    "d128shift": {
+      "fault": {
+        "outcome": "counterexample",
+        "sha256": "8c7e981b23d99a51277c8166f38d4285a5bb70f84a6f5717c3e3d56449c3ba6e"
+      },
+      "induction": {
+        "outcome": "proved",
+        "sha256": "8c7e981b23d99a51277c8166f38d4285a5bb70f84a6f5717c3e3d56449c3ba6e"
+      },
+      "monitor_sha256": "429377d0c750bbee80ee5f066e68e3fb80872204d179d1687721a42c942fcc4a"
+    },
+    "d1shift": {
+      "fault": {
+        "outcome": "counterexample",
+        "sha256": "f1d7bc472fef36d98d8806e2a4f229fc4ec73df3f73ebbc56df9a915e2966489"
+      },
+      "induction": {
+        "outcome": "proved",
+        "sha256": "f1d7bc472fef36d98d8806e2a4f229fc4ec73df3f73ebbc56df9a915e2966489"
+      },
+      "monitor_sha256": "9846042f25a4bc40cfd3d3a392661f14939a998144ea77c0d4f84fdb4e71f626",
+      "pdr": {
+        "attached": "proved",
+        "independent_clear": "proved"
+      }
+    },
+    "d2shift": {
+      "fault": {
+        "outcome": "counterexample",
+        "sha256": "bc4853de270a1d8de3f201b23f6a2ff9e0444a9c19875bb77d4d26723950859e"
+      },
+      "induction": {
+        "outcome": "proved",
+        "sha256": "bc4853de270a1d8de3f201b23f6a2ff9e0444a9c19875bb77d4d26723950859e"
+      },
+      "monitor_sha256": "bec77b1b237ad91630800da84cb37b1d74b09894b22f9a573558ba1cb1b06e13"
+    },
+    "d3ring": {
+      "fault": {
+        "outcome": "counterexample",
+        "sha256": "909c33bbea7d74e2763e2756fc65a1e04abb32ea7f060d8de90ef540c5f3e202"
+      },
+      "induction": {
+        "outcome": "proved",
+        "sha256": "909c33bbea7d74e2763e2756fc65a1e04abb32ea7f060d8de90ef540c5f3e202"
+      },
+      "monitor_sha256": "8106f7627fc419cef141574f8a58061f9d9c2dc9866ca16f24a93eb87e6cc245"
+    },
+    "d3shift": {
+      "fault": {
+        "outcome": "counterexample",
+        "sha256": "cda5dfc5d452da22d99f5beec68a901ec9de378788349e909d3f86a06e39b6f6"
+      },
+      "induction": {
+        "outcome": "proved",
+        "sha256": "cda5dfc5d452da22d99f5beec68a901ec9de378788349e909d3f86a06e39b6f6"
+      },
+      "monitor_sha256": "d13c5342b40125bd299f1c74f52091d428609e18c9ebe8d0277d4097da54ee20"
+    },
+    "d4ring": {
+      "fault": {
+        "outcome": "counterexample",
+        "sha256": "b56b56526c25221e8826206fff6ecde1d5a72d3f85770f36290bd289f855d5cd"
+      },
+      "induction": {
+        "outcome": "proved",
+        "sha256": "b56b56526c25221e8826206fff6ecde1d5a72d3f85770f36290bd289f855d5cd"
+      },
+      "monitor_sha256": "3332fb77a75e92760c90be07e3befa37a73e51497d22b8a002e90ccc6b2c9cab",
+      "pdr": {
+        "attached": "proved",
+        "independent_clear": "proved"
+      }
+    },
+    "d4shift": {
+      "fault": {
+        "outcome": "counterexample",
+        "sha256": "f78452d38d86d856cf5c989ebe41969353a9d21db65e1234538ef26a77a6d696"
+      },
+      "induction": {
+        "outcome": "proved",
+        "sha256": "f78452d38d86d856cf5c989ebe41969353a9d21db65e1234538ef26a77a6d696"
+      },
+      "monitor_sha256": "67bcbfc521e9a16512996ea997d4c46bf532e9136c046e5294bdf8047cf1e2e7",
+      "pdr": {
+        "attached": "proved",
+        "independent_clear": "proved"
+      }
+    },
+    "d64ring": {
+      "fault": {
+        "outcome": "counterexample",
+        "sha256": "0ec111c9af72d2bb1833e0eed9205a578ceddaef3d5597b9fed47c3da7b7b266"
+      },
+      "induction": {
+        "outcome": "proved",
+        "sha256": "0ec111c9af72d2bb1833e0eed9205a578ceddaef3d5597b9fed47c3da7b7b266"
+      },
+      "monitor_sha256": "93b2a60f0c921f1657a62e53f667efc884a291ecdffb7ddcc5da2b0b776a8be7"
+    },
+    "d64shift": {
+      "fault": {
+        "outcome": "counterexample",
+        "sha256": "f5c18766b9d258c9993a09af985666c829179de3e8c5f07734c6f5c30f42eff2"
+      },
+      "induction": {
+        "outcome": "proved",
+        "sha256": "f5c18766b9d258c9993a09af985666c829179de3e8c5f07734c6f5c30f42eff2"
+      },
+      "monitor_sha256": "f3dbe383008d7c8daf314930139eba0c6e81495a722f9854b0d36f971624b84f"
+    }
+  },
+  "profiles": {
+    "d128cap1": {
+      "attached": {
+        "cells": {
+          "$scopeinfo": 2,
+          "SB_CARRY": 6,
+          "SB_DFFE": 68,
+          "SB_DFFESR": 9,
+          "SB_DFFESS": 2,
+          "SB_DFFSR": 132,
+          "SB_LUT4": 27
+        },
+        "ff": 211,
+        "lut4": 27,
+        "mapped_simulation": {
+          "alarms": 134,
+          "both_accepted": 154,
+          "both_blocked": 133,
+          "cancelled": 1,
+          "clears": 22,
+          "edges": 2154,
+          "idle": 717,
+          "queued": 141,
+          "resets": 22
+        },
+        "ram": 0,
+        "routes": [
+          {
+            "io": 155,
+            "logic_cells": 225,
+            "mhz": 215.285,
+            "ram": 0,
+            "seed": 1
+          },
+          {
+            "io": 155,
+            "logic_cells": 225,
+            "mhz": 158.228,
+            "ram": 0,
+            "seed": 7
+          },
+          {
+            "io": 155,
+            "logic_cells": 225,
+            "mhz": 157.679,
+            "ram": 0,
+            "seed": 29
+          }
+        ]
+      },
+      "monitor_sha256": "f851e98338f01ac39faa2a9d7711d5b8a0830602a46e9454c031c5ccb87ab28f",
+      "standalone": {
+        "cells": {
+          "SB_CARRY": 6,
+          "SB_DFFESR": 9,
+          "SB_DFFSR": 128,
+          "SB_LUT4": 14
+        },
+        "ff": 137,
+        "lut4": 14,
+        "mapped_simulation": {
+          "alarms": 133,
+          "both_accepted": 154,
+          "both_blocked": 129,
+          "cancelled": 2,
+          "clears": 35,
+          "edges": 2154,
+          "idle": 716,
+          "queued": 141,
+          "resets": 22
+        },
+        "ram": 0,
+        "routes": [
+          {
+            "io": 8,
+            "logic_cells": 144,
+            "mhz": 239.063,
+            "ram": 0,
+            "seed": 1
+          },
+          {
+            "io": 8,
+            "logic_cells": 144,
+            "mhz": 290.613,
+            "ram": 0,
+            "seed": 7
+          },
+          {
+            "io": 8,
+            "logic_cells": 144,
+            "mhz": 242.307,
+            "ram": 0,
+            "seed": 29
+          }
+        ]
+      },
+      "translation": {
+        "after_sampled_clear": "inductive",
+        "cells": {
+          "SB_CARRY": 6,
+          "SB_DFFESR": 9,
+          "SB_DFFSR": 128,
+          "SB_LUT4": 14
+        },
+        "cells_sim_sha256": "b5b2bcd86c0d6eea269015aaebff1d5fb66e7ec3f7eded0bde07406e5ac99527",
+        "detected_faults": [
+          "frozen_sticky",
+          "valid_1",
+          "alarm_0",
+          "alarm_x"
+        ],
+        "highest_linked_code": null,
+        "mapped_top_sha256": "df84bd01683e5930b01ea0a790b2944ac95a71135c9f7558f00516937db90442",
+        "miter_sha256": "9e857671c9da40e8e88e3594efb094adc52e9a2f76bc1150953ac78b633f642e",
+        "queries_sha256": "5f7a33b0acfa2ce0ddbfd6214ba7a356e82ce0f78c603bb35b8e2cf6b452c9ab",
+        "source_sha256": "f851e98338f01ac39faa2a9d7711d5b8a0830602a46e9454c031c5ccb87ab28f"
+      }
+    },
+    "d128cap3": {
+      "attached": {
+        "cells": {
+          "$scopeinfo": 2,
+          "SB_CARRY": 6,
+          "SB_DFFE": 68,
+          "SB_DFFESR": 9,
+          "SB_DFFESS": 2,
+          "SB_DFFSR": 90,
+          "SB_LUT4": 111
+        },
+        "ff": 169,
+        "lut4": 111,
+        "mapped_simulation": {
+          "alarms": 134,
+          "both_accepted": 154,
+          "both_blocked": 133,
+          "cancelled": 1,
+          "clears": 22,
+          "edges": 2154,
+          "idle": 717,
+          "queued": 141,
+          "resets": 22
+        },
+        "ram": 0,
+        "routes": [
+          {
+            "io": 155,
+            "logic_cells": 183,
+            "mhz": 193.686,
+            "ram": 0,
+            "seed": 1
+          },
+          {
+            "io": 155,
+            "logic_cells": 183,
+            "mhz": 200.08,
+            "ram": 0,
+            "seed": 7
+          },
+          {
+            "io": 155,
+            "logic_cells": 183,
+            "mhz": 203.832,
+            "ram": 0,
+            "seed": 29
+          }
+        ]
+      },
+      "monitor_sha256": "208f3434070e0de89549b00d31842aa79b3b78ff6a05753e2ccfb494b8a6b881",
+      "standalone": {
+        "cells": {
+          "SB_CARRY": 6,
+          "SB_DFFESR": 9,
+          "SB_DFFSR": 86,
+          "SB_LUT4": 98
+        },
+        "ff": 95,
+        "lut4": 98,
+        "mapped_simulation": {
+          "alarms": 133,
+          "both_accepted": 154,
+          "both_blocked": 129,
+          "cancelled": 2,
+          "clears": 35,
+          "edges": 2154,
+          "idle": 716,
+          "queued": 141,
+          "resets": 22
+        },
+        "ram": 0,
+        "routes": [
+          {
+            "io": 8,
+            "logic_cells": 102,
+            "mhz": 242.307,
+            "ram": 0,
+            "seed": 1
+          },
+          {
+            "io": 8,
+            "logic_cells": 102,
+            "mhz": 242.307,
+            "ram": 0,
+            "seed": 7
+          },
+          {
+            "io": 8,
+            "logic_cells": 102,
+            "mhz": 230.203,
+            "ram": 0,
+            "seed": 29
+          }
+        ]
+      },
+      "translation": {
+        "after_sampled_clear": "inductive",
+        "cells": {
+          "SB_CARRY": 6,
+          "SB_DFFESR": 9,
+          "SB_DFFSR": 86,
+          "SB_LUT4": 98
+        },
+        "cells_sim_sha256": "b5b2bcd86c0d6eea269015aaebff1d5fb66e7ec3f7eded0bde07406e5ac99527",
+        "detected_faults": [
+          "frozen_sticky",
+          "valid_1",
+          "alarm_0",
+          "alarm_x"
+        ],
+        "highest_linked_code": null,
+        "mapped_top_sha256": "53faed3478b96fc8d51b03ef96527360917c8d2b0ffd80ab66abd5f7123fc297",
+        "miter_sha256": "e87ff130e07f4a7a0baa4d830c6b92472cee4f101e01c935f45665a4331f6498",
+        "queries_sha256": "5f7a33b0acfa2ce0ddbfd6214ba7a356e82ce0f78c603bb35b8e2cf6b452c9ab",
+        "source_sha256": "208f3434070e0de89549b00d31842aa79b3b78ff6a05753e2ccfb494b8a6b881"
+      }
+    },
+    "d128ring": {
+      "attached": {
+        "cells": {
+          "$scopeinfo": 2,
+          "SB_CARRY": 9,
+          "SB_DFF": 1,
+          "SB_DFFE": 68,
+          "SB_DFFESR": 2,
+          "SB_DFFESS": 2,
+          "SB_DFFSR": 11,
+          "SB_LUT4": 35,
+          "SB_RAM40_4K": 1
+        },
+        "ff": 84,
+        "lut4": 35,
+        "mapped_simulation": {
+          "alarms": 134,
+          "both_accepted": 154,
+          "both_blocked": 133,
+          "cancelled": 1,
+          "clears": 22,
+          "edges": 2154,
+          "idle": 717,
+          "queued": 141,
+          "resets": 22
+        },
+        "ram": 1,
+        "routes": [
+          {
+            "io": 155,
+            "logic_cells": 109,
+            "mhz": 192.271,
+            "ram": 1,
+            "seed": 1
+          },
+          {
+            "io": 155,
+            "logic_cells": 109,
+            "mhz": 195.274,
+            "ram": 1,
+            "seed": 7
+          },
+          {
+            "io": 155,
+            "logic_cells": 109,
+            "mhz": 180.375,
+            "ram": 1,
+            "seed": 29
+          }
+        ]
+      },
+      "monitor_sha256": "cdd78d239ea13554c3f4a7fba5a06971c95611f049eae646efcc07cd7c656199",
+      "standalone": {
+        "cells": {
+          "SB_CARRY": 9,
+          "SB_DFF": 1,
+          "SB_DFFESR": 2,
+          "SB_DFFSR": 7,
+          "SB_LUT4": 22,
+          "SB_RAM40_4K": 1
+        },
+        "ff": 10,
+        "lut4": 22,
+        "mapped_simulation": {
+          "alarms": 133,
+          "both_accepted": 154,
+          "both_blocked": 129,
+          "cancelled": 2,
+          "clears": 35,
+          "edges": 2154,
+          "idle": 716,
+          "queued": 141,
+          "resets": 22
+        },
+        "ram": 1,
+        "routes": [
+          {
+            "io": 8,
+            "logic_cells": 28,
+            "mhz": 221.484,
+            "ram": 1,
+            "seed": 1
+          },
+          {
+            "io": 8,
+            "logic_cells": 28,
+            "mhz": 207.039,
+            "ram": 1,
+            "seed": 7
+          },
+          {
+            "io": 8,
+            "logic_cells": 28,
+            "mhz": 241.313,
+            "ram": 1,
+            "seed": 29
+          }
+        ]
+      }
+    },
+    "d128shift": {
+      "attached": {
+        "cells": {
+          "$scopeinfo": 2,
+          "SB_CARRY": 6,
+          "SB_DFF": 128,
+          "SB_DFFE": 68,
+          "SB_DFFESR": 9,
+          "SB_DFFESS": 2,
+          "SB_DFFSR": 4,
+          "SB_LUT4": 27
+        },
+        "ff": 211,
+        "lut4": 27,
+        "mapped_simulation": {
+          "alarms": 134,
+          "both_accepted": 154,
+          "both_blocked": 133,
+          "cancelled": 1,
+          "clears": 22,
+          "edges": 2154,
+          "idle": 717,
+          "queued": 141,
+          "resets": 22
+        },
+        "ram": 0,
+        "routes": [
+          {
+            "io": 155,
+            "logic_cells": 225,
+            "mhz": 199.84,
+            "ram": 0,
+            "seed": 1
+          },
+          {
+            "io": 155,
+            "logic_cells": 225,
+            "mhz": 200.08,
+            "ram": 0,
+            "seed": 7
+          },
+          {
+            "io": 155,
+            "logic_cells": 225,
+            "mhz": 215.285,
+            "ram": 0,
+            "seed": 29
+          }
+        ]
+      },
+      "monitor_sha256": "429377d0c750bbee80ee5f066e68e3fb80872204d179d1687721a42c942fcc4a",
+      "standalone": {
+        "cells": {
+          "SB_CARRY": 6,
+          "SB_DFF": 128,
+          "SB_DFFESR": 9,
+          "SB_LUT4": 14
+        },
+        "ff": 137,
+        "lut4": 14,
+        "mapped_simulation": {
+          "alarms": 133,
+          "both_accepted": 154,
+          "both_blocked": 129,
+          "cancelled": 2,
+          "clears": 35,
+          "edges": 2154,
+          "idle": 716,
+          "queued": 141,
+          "resets": 22
+        },
+        "ram": 0,
+        "routes": [
+          {
+            "io": 8,
+            "logic_cells": 144,
+            "mhz": 251.193,
+            "ram": 0,
+            "seed": 1
+          },
+          {
+            "io": 8,
+            "logic_cells": 144,
+            "mhz": 262.329,
+            "ram": 0,
+            "seed": 7
+          },
+          {
+            "io": 8,
+            "logic_cells": 144,
+            "mhz": 241.896,
+            "ram": 0,
+            "seed": 29
+          }
+        ]
+      }
+    },
+    "d64cap1": {
+      "attached": {
+        "cells": {
+          "$scopeinfo": 2,
+          "SB_CARRY": 5,
+          "SB_DFFE": 68,
+          "SB_DFFESR": 8,
+          "SB_DFFESS": 2,
+          "SB_DFFSR": 68,
+          "SB_LUT4": 26
+        },
+        "ff": 146,
+        "lut4": 26,
+        "mapped_simulation": {
+          "alarms": 70,
+          "both_accepted": 90,
+          "both_blocked": 133,
+          "cancelled": 1,
+          "clears": 22,
+          "edges": 1642,
+          "idle": 397,
+          "queued": 77,
+          "resets": 22
+        },
+        "ram": 0,
+        "routes": [
+          {
+            "io": 155,
+            "logic_cells": 160,
+            "mhz": 203.5,
+            "ram": 0,
+            "seed": 1
+          },
+          {
+            "io": 155,
+            "logic_cells": 160,
+            "mhz": 155.618,
+            "ram": 0,
+            "seed": 7
+          },
+          {
+            "io": 155,
+            "logic_cells": 160,
+            "mhz": 157.928,
+            "ram": 0,
+            "seed": 29
+          }
+        ]
+      },
+      "monitor_sha256": "cf6f658a69b9ecdb6a505cb108b7ced82716a0745914e93b14ac87962cafa96a",
+      "standalone": {
+        "cells": {
+          "SB_CARRY": 5,
+          "SB_DFFESR": 8,
+          "SB_DFFSR": 64,
+          "SB_LUT4": 13
+        },
+        "ff": 72,
+        "lut4": 13,
+        "mapped_simulation": {
+          "alarms": 69,
+          "both_accepted": 90,
+          "both_blocked": 129,
+          "cancelled": 2,
+          "clears": 35,
+          "edges": 1642,
+          "idle": 396,
+          "queued": 77,
+          "resets": 22
+        },
+        "ram": 0,
+        "routes": [
+          {
+            "io": 8,
+            "logic_cells": 79,
+            "mhz": 251.193,
+            "ram": 0,
+            "seed": 1
+          },
+          {
+            "io": 8,
+            "logic_cells": 79,
+            "mhz": 242.307,
+            "ram": 0,
+            "seed": 7
+          },
+          {
+            "io": 8,
+            "logic_cells": 79,
+            "mhz": 242.307,
+            "ram": 0,
+            "seed": 29
+          }
+        ]
+      },
+      "translation": {
+        "after_sampled_clear": "inductive",
+        "cells": {
+          "SB_CARRY": 5,
+          "SB_DFFESR": 8,
+          "SB_DFFSR": 64,
+          "SB_LUT4": 13
+        },
+        "cells_sim_sha256": "b5b2bcd86c0d6eea269015aaebff1d5fb66e7ec3f7eded0bde07406e5ac99527",
+        "detected_faults": [
+          "frozen_sticky",
+          "valid_1",
+          "alarm_0",
+          "alarm_x"
+        ],
+        "highest_linked_code": null,
+        "mapped_top_sha256": "199a8d23da9ef895385a3638c3d076c0c28220071c89f3cb582982b8f80ed5d0",
+        "miter_sha256": "e919b588c822f119451b87754c8c67ea3f522d5f8c3d14afac8aec10362ad425",
+        "queries_sha256": "5f7a33b0acfa2ce0ddbfd6214ba7a356e82ce0f78c603bb35b8e2cf6b452c9ab",
+        "source_sha256": "cf6f658a69b9ecdb6a505cb108b7ced82716a0745914e93b14ac87962cafa96a"
+      }
+    },
+    "d64cap3": {
+      "attached": {
+        "cells": {
+          "$scopeinfo": 2,
+          "SB_CARRY": 5,
+          "SB_DFFE": 68,
+          "SB_DFFESR": 8,
+          "SB_DFFESS": 2,
+          "SB_DFFSR": 47,
+          "SB_LUT4": 68
+        },
+        "ff": 125,
+        "lut4": 68,
+        "mapped_simulation": {
+          "alarms": 70,
+          "both_accepted": 90,
+          "both_blocked": 133,
+          "cancelled": 1,
+          "clears": 22,
+          "edges": 1642,
+          "idle": 397,
+          "queued": 77,
+          "resets": 22
+        },
+        "ram": 0,
+        "routes": [
+          {
+            "io": 155,
+            "logic_cells": 140,
+            "mhz": 166.196,
+            "ram": 0,
+            "seed": 1
+          },
+          {
+            "io": 155,
+            "logic_cells": 140,
+            "mhz": 177.054,
+            "ram": 0,
+            "seed": 7
+          },
+          {
+            "io": 155,
+            "logic_cells": 140,
+            "mhz": 155.618,
+            "ram": 0,
+            "seed": 29
+          }
+        ]
+      },
+      "monitor_sha256": "6593ba92b36b7d795cae841d8b83400bda143138e7db04fa53a06bb9b7d0c0f4",
+      "standalone": {
+        "cells": {
+          "SB_CARRY": 5,
+          "SB_DFFESR": 8,
+          "SB_DFFSR": 43,
+          "SB_LUT4": 56
+        },
+        "ff": 51,
+        "lut4": 56,
+        "mapped_simulation": {
+          "alarms": 69,
+          "both_accepted": 90,
+          "both_blocked": 129,
+          "cancelled": 2,
+          "clears": 35,
+          "edges": 1642,
+          "idle": 396,
+          "queued": 77,
+          "resets": 22
+        },
+        "ram": 0,
+        "routes": [
+          {
+            "io": 8,
+            "logic_cells": 60,
+            "mhz": 242.307,
+            "ram": 0,
+            "seed": 1
+          },
+          {
+            "io": 8,
+            "logic_cells": 60,
+            "mhz": 230.203,
+            "ram": 0,
+            "seed": 7
+          },
+          {
+            "io": 8,
+            "logic_cells": 60,
+            "mhz": 262.329,
+            "ram": 0,
+            "seed": 29
+          }
+        ]
+      },
+      "translation": {
+        "after_sampled_clear": "inductive",
+        "cells": {
+          "SB_CARRY": 5,
+          "SB_DFFESR": 8,
+          "SB_DFFSR": 43,
+          "SB_LUT4": 56
+        },
+        "cells_sim_sha256": "b5b2bcd86c0d6eea269015aaebff1d5fb66e7ec3f7eded0bde07406e5ac99527",
+        "detected_faults": [
+          "frozen_sticky",
+          "valid_1",
+          "alarm_0",
+          "alarm_x"
+        ],
+        "highest_linked_code": null,
+        "mapped_top_sha256": "e3b196b3afd38d67b5453922fbd550f4fdcb5a9933d5a5227edc626d2303191f",
+        "miter_sha256": "5c7b6a4bca63465bca5b0033e256b1cd82894c2d9928ff8c871eee74ee105460",
+        "queries_sha256": "5f7a33b0acfa2ce0ddbfd6214ba7a356e82ce0f78c603bb35b8e2cf6b452c9ab",
+        "source_sha256": "6593ba92b36b7d795cae841d8b83400bda143138e7db04fa53a06bb9b7d0c0f4"
+      }
+    },
+    "d64ring": {
+      "attached": {
+        "cells": {
+          "$scopeinfo": 2,
+          "SB_CARRY": 7,
+          "SB_DFF": 1,
+          "SB_DFFE": 68,
+          "SB_DFFESR": 2,
+          "SB_DFFESS": 2,
+          "SB_DFFSR": 10,
+          "SB_LUT4": 32,
+          "SB_RAM40_4K": 1
+        },
+        "ff": 83,
+        "lut4": 32,
+        "mapped_simulation": {
+          "alarms": 70,
+          "both_accepted": 90,
+          "both_blocked": 133,
+          "cancelled": 1,
+          "clears": 22,
+          "edges": 1642,
+          "idle": 397,
+          "queued": 77,
+          "resets": 22
+        },
+        "ram": 1,
+        "routes": [
+          {
+            "io": 155,
+            "logic_cells": 107,
+            "mhz": 170.969,
+            "ram": 1,
+            "seed": 1
+          },
+          {
+            "io": 155,
+            "logic_cells": 107,
+            "mhz": 198.138,
+            "ram": 1,
+            "seed": 7
+          },
+          {
+            "io": 155,
+            "logic_cells": 107,
+            "mhz": 158.554,
+            "ram": 1,
+            "seed": 29
+          }
+        ]
+      },
+      "monitor_sha256": "93b2a60f0c921f1657a62e53f667efc884a291ecdffb7ddcc5da2b0b776a8be7",
+      "standalone": {
+        "cells": {
+          "SB_CARRY": 7,
+          "SB_DFF": 1,
+          "SB_DFFESR": 2,
+          "SB_DFFSR": 6,
+          "SB_LUT4": 19,
+          "SB_RAM40_4K": 1
+        },
+        "ff": 9,
+        "lut4": 19,
+        "mapped_simulation": {
+          "alarms": 69,
+          "both_accepted": 90,
+          "both_blocked": 129,
+          "cancelled": 2,
+          "clears": 35,
+          "edges": 1642,
+          "idle": 396,
+          "queued": 77,
+          "resets": 22
+        },
+        "ram": 1,
+        "routes": [
+          {
+            "io": 8,
+            "logic_cells": 26,
+            "mhz": 221.484,
+            "ram": 1,
+            "seed": 1
+          },
+          {
+            "io": 8,
+            "logic_cells": 26,
+            "mhz": 221.484,
+            "ram": 1,
+            "seed": 7
+          },
+          {
+            "io": 8,
+            "logic_cells": 26,
+            "mhz": 241.313,
+            "ram": 1,
+            "seed": 29
+          }
+        ]
+      }
+    },
+    "d64shift": {
+      "attached": {
+        "cells": {
+          "$scopeinfo": 2,
+          "SB_CARRY": 5,
+          "SB_DFF": 64,
+          "SB_DFFE": 68,
+          "SB_DFFESR": 8,
+          "SB_DFFESS": 2,
+          "SB_DFFSR": 4,
+          "SB_LUT4": 26
+        },
+        "ff": 146,
+        "lut4": 26,
+        "mapped_simulation": {
+          "alarms": 70,
+          "both_accepted": 90,
+          "both_blocked": 133,
+          "cancelled": 1,
+          "clears": 22,
+          "edges": 1642,
+          "idle": 397,
+          "queued": 77,
+          "resets": 22
+        },
+        "ram": 0,
+        "routes": [
+          {
+            "io": 155,
+            "logic_cells": 160,
+            "mhz": 200.08,
+            "ram": 0,
+            "seed": 1
+          },
+          {
+            "io": 155,
+            "logic_cells": 160,
+            "mhz": 141.985,
+            "ram": 0,
+            "seed": 7
+          },
+          {
+            "io": 155,
+            "logic_cells": 160,
+            "mhz": 156.838,
+            "ram": 0,
+            "seed": 29
+          }
+        ]
+      },
+      "monitor_sha256": "f3dbe383008d7c8daf314930139eba0c6e81495a722f9854b0d36f971624b84f",
+      "standalone": {
+        "cells": {
+          "SB_CARRY": 5,
+          "SB_DFF": 64,
+          "SB_DFFESR": 8,
+          "SB_LUT4": 13
+        },
+        "ff": 72,
+        "lut4": 13,
+        "mapped_simulation": {
+          "alarms": 69,
+          "both_accepted": 90,
+          "both_blocked": 129,
+          "cancelled": 2,
+          "clears": 35,
+          "edges": 1642,
+          "idle": 396,
+          "queued": 77,
+          "resets": 22
+        },
+        "ram": 0,
+        "routes": [
+          {
+            "io": 8,
+            "logic_cells": 79,
+            "mhz": 251.193,
+            "ram": 0,
+            "seed": 1
+          },
+          {
+            "io": 8,
+            "logic_cells": 79,
+            "mhz": 288.85,
+            "ram": 0,
+            "seed": 7
+          },
+          {
+            "io": 8,
+            "logic_cells": 79,
+            "mhz": 262.329,
+            "ram": 0,
+            "seed": 29
+          }
+        ]
+      }
+    }
+  },
+  "protocol_pdr": "proved",
+  "protocol_sha256": "7068ae4f061d09a095b84c844fd84faa252c99fc243830294ec8f7ceb8526a66",
+  "sha256": {
+    "attached.sv": "c077db2742ea47ceb7462664064d6107559b33873cde75ce85fcb6c244c573b2",
+    "axil_reg_if_wr.v": "ec2f3d3d97b694dd4ff046d791fc7a0f95856c41049a107eac1aa3b3daab7412",
+    "cells_sim.v": "b5b2bcd86c0d6eea269015aaebff1d5fb66e7ec3f7eded0bde07406e5ac99527",
+    "hand.sv": "67bcbfc521e9a16512996ea997d4c46bf532e9136c046e5294bdf8047cf1e2e7",
+    "mapped.py": "3d4730f634259c8b0000f20076683856165bd85611db6f17a0f3ea71a95c3a9f",
+    "observer_miter.sv": "547856bc5c0c0ae4c71ab0bf621114344bcd6f9cc3454bc5ff9f21b9309fcd26",
+    "observer_tb.sv": "26ce6c696b2e087fa56e6e979754748f03254df5577b68dfb2ddcdc4dadd4db6"
+  },
+  "target": {
+    "device": "iCE40-HX8K-CT256",
+    "mhz": 48,
+    "pin_constraints": false
+  },
+  "tools": {
+    "iverilog": "Icarus Verilog version 14.0 (devel) (s20260301-670-g2b8d42dc0-dirty)",
+    "nextpnr-ice40": "\"nextpnr-ice40\" -- Next Generation Place and Route (Version nextpnr-0.11.1-79-g22c5adf4)",
+    "verilator": "Verilator 5.053 devel rev v5.052-586-g1838b6ed0 (mod)",
+    "yosys": "Yosys 0.70+219 (git sha1 5053d0e26, Release, Clang /usr/local/osxcross/target/bin/aarch64-apple-darwin25.5-clang++ 21.1.8)"
+  }
+}

@@ -1,0 +1,157 @@
+-- Each independent block with at most three samples must encode
+-- its complete local codebook. V(n) is ceil(2n/3) on every prefix.
+abbrev pub short : ℕ → Bool
+short zero = false
+short (suc zero) = true
+short (suc (suc zero)) = true
+short (suc (suc (suc zero))) = true
+short (suc (suc (suc (suc k)))) = false
+
+abbrev price : ℕ → ℕ
+price zero = zero
+price (suc zero) = one
+price (suc (suc k)) = two
+abbrev pub V : ℕ → ℕ
+V zero = zero
+V (suc zero) = one
+V (suc (suc zero)) = two
+V (suc (suc (suc k))) = suc (suc (V k))
+
+single-bound : (t : ℕ) → V (suc t) ≤ suc (V t)
+single-bound zero = le_refl one
+single-bound (suc zero) = le_refl two
+single-bound (suc (suc zero)) = le-add_right two one
+single-bound (suc (suc (suc t))) = suc-le-suc (suc-le-suc (single-bound t))
+
+pub short-prices : P.Finite two delay short V price
+short-prices = (refl, local)
+  where
+    local : (t k : ℕ) → t + suc k ≤ delay → short (suc k) ≡ true →
+        P.Cost (Gap.size two (suc k)) (price (suc k)) × (V (t + suc k) ≤ V t + price (suc k))
+    local t zero fit on = (le_refl two, single-bound t)
+    local t (suc zero) fit on = (le_refl three,
+        le_trans (single-bound (suc t)) (suc-le-suc (single-bound t)))
+    local t (suc (suc zero)) fit on = (le-add_right three one, le_refl (V t + two))
+    local t (suc (suc (suc k))) fit on = absurd (false≢true on)
+
+pub bank-admissible : P.Admissible two delay short V layout
+bank-admissible =
+    let tail = ok forty-two in
+    (refl, (refl, (refl, tail.0)), (le_refl two, (le_refl two, tail.1)))
+  where
+    ok : (n : ℕ) → P.Permitted short (repeats n) × Gap.Fits two (repeats n)
+    ok zero = (tt, tt)
+    ok (suc n) = ((refl, (ok n).0), (le_refl four, (ok n).1))
+
+pub bank-optimal : (other : List Gap.Block) → P.Admissible two delay short V other →
+    Gap.storage layout ≤ Gap.storage other
+bank-optimal = P.least-storage two delay short V
+    (P.finite-potential two delay short V price short-prices) layout bank-admissible refl
+
+-- Compute the unsegmented state count in bijective binary. The bridge
+-- proves the numeric answer without expanding a 71-bit unary numeral.
+abbrev counts : ℕ → Bin × Bin × Bin
+counts zero = (b1 b0, b1 b0, b1 b0)
+counts (suc n) = let c = counts n in (c.2 +ᶠ c.0, c.0, c.1)
+
+pub binary-counts : (n : ℕ) →
+    (to_ℕᵇ (counts n).0 ≡ Gap.size two n) ×
+    (to_ℕᵇ (counts n).1 ≡ Gap.ways two n one) ×
+    (to_ℕᵇ (counts n).2 ≡ Gap.ways two n two)
+binary-counts zero = (refl, refl, refl)
+binary-counts (suc n) =
+    let p = binary-counts n in
+    (to_ℕᵇ-+ᶠ (counts n).2 (counts n).0 ∙ (λ i. p.2 i + p.0 i), p.0, p.1)
+
+abbrev cells : ℕ → Bin
+cells zero = b1 b0
+cells (suc n) = let c = cells n in c +ᶠ c
+
+binary-cells : (n : ℕ) → to_ℕᵇ (cells n) ≡ capacity n
+binary-cells zero = refl
+binary-cells (suc n) =
+    let p = binary-cells n in
+    to_ℕᵇ-+ᶠ (cells n) (cells n) ∙ (λ i. p i + p i)
+
+binary-bound : (n m : ℕ) (a b k : Bin) → to_ℕᵇ a ≡ n → to_ℕᵇ b ≡ m →
+    a +ᶠ k ≡ b → n ≤ m
+binary-bound n m a b k low high eq =
+    le_intro n (to_ℕᵇ k) (ap (λ l. l + to_ℕᵇ k) (sym low)
+        ∙ sym (to_ℕᵇ-+ᶠ a k) ∙ ap to_ℕᵇ eq ∙ high)
+
+abbrev pub minimum-states : Bin
+minimum-states = @states@
+
+pub bank-count : (counts delay).0 ≡ minimum-states
+bank-count = refl
+
+abbrev seventy : ℕ
+seventy = sixty-four + six
+abbrev excess : Bin
+excess = @excess@
+abbrev room : Bin
+room = @room@
+
+pub bank-limits : (capacity seventy < Gap.size two delay) ×
+    (Gap.size two delay ≤ capacity (suc seventy))
+bank-limits =
+    let state-count = ap to_ℕᵇ (sym bank-count) ∙ (binary-counts delay).0 in
+    (binary-bound (suc (capacity seventy)) (Gap.size two delay)
+        (sucᵇ (cells seventy)) minimum-states excess
+        (to_ℕᵇ-sucᵇ (cells seventy) ∙ ap suc (binary-cells seventy)) state-count refl,
+     binary-bound (Gap.size two delay) (capacity (suc seventy))
+        minimum-states (cells (suc seventy)) room state-count (binary-cells (suc seventy)) refl)
+
+-- Bind the second bundle's own reset path and return cycle. It can
+-- differ from the path that established the general delay theorem.
+abbrev pulse-state : ℕ → State
+pulse-state zero = s-@state-a@
+pulse-state (suc zero) = s-@state-b@
+pulse-state (suc (suc k)) = s-@state-c@
+abbrev pulse-row : ℕ → Edge
+pulse-row zero = witness r-@out@
+pulse-row (suc k) = witness r-@back@
+
+pub bank-cycle : Gap.Cycle reset emission two four
+bank-cycle = record {
+    q = pulse-state;
+    hold = witness r-@hold@;
+    fire = witness r-@fire@;
+    step = pulse-row;
+    at-rest = (refl, refl, refl, refl);
+    pulse = (refl, refl, refl, refl);
+    tick = path;
+    seed = (s-@entry@, @seed@,
+        ((((refl, refl, refl), refl, refl), refl, refl), refl, refl), refl);
+    begins = refl;
+    empty = ((((tt, refl), refl), refl), refl)
+}
+  where
+    path : (t : ℕ) → t < two →
+        Gap.Row reset emission (pulse-state t) (pulse-state (suc t)) false (pulse-row t)
+    path zero ok = (refl, refl, refl, refl)
+    path (suc zero) ok = (refl, refl, refl, refl)
+    path (suc (suc t)) ok = absurd (not-suc-le-zero (le_of_suc-le-suc (le_of_suc-le-suc ok)))
+
+-- Seventy-one data bits suffice without block boundaries. The same
+-- number is necessary with any view of the full bus and sticky feedback.
+pub unsegmented-fit : Realizes delay (suc seventy)
+unsegmented-fit = (family-width (pred delay) (suc seventy)).1 bank-limits.1
+
+pub unsegmented-minimum : (v : Registers) (u : Drive)
+    {W : Type 0} (view : Bus → W) (raw : List W → W → Bool) →
+    GivenReset delay view raw v u →
+    {M : Type 0} (save : List W → M) (predict : M → Bool → List W → W → Bool) →
+    ((xs ys : List W) (y : W) → length xs ≡ four + (delay + two) + delay →
+        predict (save xs) (sticky delay raw xs) ys y ≡ raw (ys ++ xs) y) →
+    (w : ℕ) (write : M → Tape Bool w) → Injective write → suc seventy ≤ w
+unsegmented-minimum v u view raw good save predict factors w write inj =
+    let works = family-reset delay view raw v u good in
+    P.price (Gap.size two delay) (suc seventy) w bank-limits.0
+        (Gap.feedback-lower reset emission two four bank-cycle delay delay (le_refl delay)
+            (λ z. view (menu z)) raw (transfer delay view raw works) save predict
+            (λ a t. factors (map (λ z. view (menu z)) a.1)
+                (map (λ z. view (menu z)) t.0) (view (menu t.1))
+                (length-map a.1 (λ z. view (menu z)) ∙ a.3)
+             ∙ ap (λ l. raw l (view (menu t.1)))
+                (sym (map-append (λ z. view (menu z)) t.0 a.1))) w write inj)
