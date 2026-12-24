@@ -27,6 +27,19 @@ project=integration/axil_write/payload.json
 
 The second build checks the previous compact detector again, including its choice of answers on impossible bus words. Two previous ready bits become one saved conjunction. The raw pin identities stay fixed. A delay plan from reset whose event cannot be recovered in the target-to-report window still needs the continuous implementation. Omit `--min-data` on such a plan.
 
+## From a state table to a counter
+
+Add `--counter` to `build` or `horizon --implement D`. It implies `--min-data`. First the compiler finds the states. It then tests whether the response can be written as an up or down counter in the existing numbering. In each clock a predicate decides whether to advance toward saturation or restart. A separate predicate can fire when the current state is saturated, even on a sample that ends the run. The predicates are truth tables over at most four current probe bits. The search considers machines with at least three states.
+
+```sh
+./ww build link/project.json --full-model --counter --synth -o counted
+./ww verify link/project.json counted --full-model
+```
+
+Inspect `memory.counter` for the direction and the masks. Bit i of each mask applies to probe word i, with `probe[0]` least significant. The additional Rattle question compares [arithmetic with the complete transition table](../src/wirewitness/residual_counter.py) on **all** state patterns and current readings. A spare pattern follows the outgoing edges of state zero. The independent Yosys relation checks the emitted register logic, including clear, against the history encoder. This arithmetic proof concerns the translated Boolean equations. It does not give AnTT a SystemVerilog parser.
+
+If no pattern fits, the compiler keeps the minimum-state table and reports this on stderr. No fallback is attempted after a failed proof. A compact state encoding may use more LUTs than a plain shift register. [Compare all three versions with hand HDL](../integration/spi/).
+
 ## Which minimum?
 
 1. The planner first chooses a minimum-price set of observations for the RTL event. If you use `--lookback finite` it also finds the shortest earlier history among the cheapest purchases.

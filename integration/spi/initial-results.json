@@ -1,0 +1,730 @@
+{
+  "candidate": "c9ea4162636b15d7440315de9cb5b8856129e920",
+  "cases": {
+    "idle_high": {
+      "exploratory_min": {
+        "delayed_miso_rejected": true,
+        "distinct_alarm_sequences": 30,
+        "eda": {
+          "attachment": {
+            "dut_ports": 10,
+            "pin_bits": 2
+          },
+          "dut_preservation": {
+            "dut_output_bits": 12,
+            "state_bits": 37,
+            "tap_bus_bits": 2
+          },
+          "integration_elaborated": true,
+          "monitor_replay": true,
+          "state_relation": "all_binary_transitions",
+          "window_equivalence": {
+            "pin_bits": 2,
+            "samples": 30,
+            "word_bits": 60
+          },
+          "yosys_sat_checks": 7
+        },
+        "mapping": {
+          "carry": 7,
+          "cells": {
+            "SB_CARRY": 7,
+            "SB_DFFESR": 6,
+            "SB_DFFSR": 5,
+            "SB_LUT4": 48
+          },
+          "ff": 11,
+          "lut4": 48,
+          "ram": 0
+        },
+        "memory": {
+          "data_bits": 5,
+          "data_states": 30,
+          "minimum_for": "total_detector",
+          "separating_tests": 29
+        },
+        "metrics": {
+          "and_nodes": 29,
+          "depth": 6,
+          "history_ff": 29,
+          "wires": 2
+        },
+        "pins": [
+          {
+            "index": 0,
+            "net": "i_SPI_MISO",
+            "oldest": 29
+          },
+          {
+            "index": 1,
+            "net": "o_RX_DV",
+            "oldest": 0
+          }
+        ],
+        "proof": "unchecked",
+        "sha256": {
+          "attached.sv": "cf1b8b3dc62fc1d16a0210496be2a51825be1c33e5dadb9b5609aff354f0da16",
+          "monitor.sv": "97b47579dec8885ad23ca6a9dc363d6196fe57bfa3e93d56cf3544c61966fbda",
+          "reference.sv": "477e92896f55097db0a2e8db1cbf316de7da9da0ef8bb0611fe59510af2642f3",
+          "relation.sv": "13a52be96700f99c2e8ac87d0247f1bc0f21fc7f2ffcb68b1a9281bb4acf15c5"
+        },
+        "verified_replay": false
+      },
+      "hand": {
+        "carry": 14,
+        "cells": {
+          "SB_CARRY": 14,
+          "SB_DFFESR": 11,
+          "SB_LUT4": 20
+        },
+        "ff": 11,
+        "lut4": 20,
+        "ram": 0
+      },
+      "joint": {
+        "min": {
+          "exit_code": 3,
+          "limit": "Limit reached \u2014 Rattle exhausted the 100,000-node search budget for one obligation. No verdict."
+        },
+        "shift": {
+          "exit_code": 3,
+          "limit": "Limit reached \u2014 Rattle exhausted the 100,000-node search budget for one obligation. No verdict."
+        }
+      },
+      "simulation": {
+        "alarms": 3,
+        "edges": 9820,
+        "replies": 288,
+        "valid": 9760
+      },
+      "standard": {
+        "min": {
+          "exit_code": 3,
+          "limit": "Limit reached \u2014 Rattle exhausted the 100,000-node search budget for one obligation. No verdict."
+        },
+        "shift": {
+          "certificate_path": "miter",
+          "eda": {
+            "attachment": {
+              "dut_ports": 10,
+              "pin_bits": 2
+            },
+            "dut_preservation": {
+              "dut_output_bits": 12,
+              "state_bits": 37,
+              "tap_bus_bits": 2
+            },
+            "integration_elaborated": true,
+            "monitor_replay": true,
+            "observer_equivalence": {
+              "pin_bits": 2,
+              "samples": 30,
+              "word_bits": 60
+            },
+            "yosys_sat_checks": 5
+          },
+          "kernel_sha256": "4e443ad6ff30dba8055aaf92c14569730543d0c394c596f52825cd371eb3a554",
+          "mapping": {
+            "carry": 7,
+            "cells": {
+              "SB_CARRY": 7,
+              "SB_DFF": 29,
+              "SB_DFFESR": 6,
+              "SB_LUT4": 19
+            },
+            "ff": 35,
+            "lut4": 19,
+            "ram": 0
+          },
+          "method": "structural",
+          "metrics": {
+            "and_nodes": 29,
+            "depth": 6,
+            "history_ff": 29,
+            "wires": 2
+          },
+          "pins": [
+            {
+              "index": 0,
+              "net": "i_SPI_MISO",
+              "oldest": 29
+            },
+            {
+              "index": 1,
+              "net": "o_RX_DV",
+              "oldest": 0
+            }
+          ],
+          "proof": "rattle",
+          "proof_questions": [
+            {
+              "free": 0,
+              "gates": 6717,
+              "leaves": 1,
+              "name": "Feasible failure"
+            },
+            {
+              "free": 0,
+              "gates": 6717,
+              "leaves": 1,
+              "name": "Feasible clear run"
+            },
+            {
+              "free": 2,
+              "gates": 10,
+              "leaves": 3,
+              "name": "Replace wire 86 by 84"
+            },
+            {
+              "free": 1,
+              "gates": 4,
+              "leaves": 2,
+              "name": "Replace wire 87 by 85"
+            },
+            {
+              "free": 1,
+              "gates": 6,
+              "leaves": 2,
+              "name": "Replace wire 177 by 175"
+            },
+            {
+              "free": 1,
+              "gates": 6,
+              "leaves": 2,
+              "name": "Replace wire 178 by 1"
+            },
+            {
+              "free": 0,
+              "gates": 5,
+              "leaves": 1,
+              "name": "Replace wire 179 by 0"
+            },
+            {
+              "free": 0,
+              "gates": 5,
+              "leaves": 1,
+              "name": "Replace wire 180 by 1"
+            },
+            {
+              "free": 0,
+              "gates": 5,
+              "leaves": 1,
+              "name": "Replace wire 181 by 0"
+            },
+            {
+              "free": 0,
+              "gates": 0,
+              "leaves": 1,
+              "name": "No false alarms or misses"
+            }
+          ],
+          "sha256": {
+            "attached.sv": "cf1b8b3dc62fc1d16a0210496be2a51825be1c33e5dadb9b5609aff354f0da16",
+            "closed.ww": "b79dd81ca791fd53953bee74d39bf505c3396df9319cf0c1570d744a1ed73146",
+            "monitor.sv": "383b8403d3432d901d3f3ae4f366b43c47682cc1fc65592d51fc1e71035d6b25"
+          },
+          "verified_replay": true
+        }
+      }
+    },
+    "last_pair": {
+      "hand": {
+        "carry": 1,
+        "cells": {
+          "SB_CARRY": 1,
+          "SB_DFF": 5,
+          "SB_DFFESR": 4,
+          "SB_LUT4": 10
+        },
+        "ff": 9,
+        "lut4": 10,
+        "ram": 0
+      },
+      "joint": {
+        "min": {
+          "certificate_path": "optimum",
+          "distinct_alarm_sequences": 32,
+          "eda": {
+            "attachment": {
+              "dut_ports": 10,
+              "pin_bits": 2
+            },
+            "dut_preservation": {
+              "dut_output_bits": 12,
+              "state_bits": 37,
+              "tap_bus_bits": 2
+            },
+            "integration_elaborated": true,
+            "monitor_replay": true,
+            "state_relation": "all_binary_transitions",
+            "window_equivalence": {
+              "pin_bits": 2,
+              "samples": 6,
+              "word_bits": 12
+            },
+            "yosys_sat_checks": 7
+          },
+          "kernel_sha256": "4e443ad6ff30dba8055aaf92c14569730543d0c394c596f52825cd371eb3a554",
+          "mapping": {
+            "carry": 1,
+            "cells": {
+              "SB_CARRY": 1,
+              "SB_DFFESR": 4,
+              "SB_DFFSR": 5,
+              "SB_LUT4": 10
+            },
+            "ff": 9,
+            "lut4": 10,
+            "ram": 0
+          },
+          "memory": {
+            "data_bits": 5,
+            "data_states": 32,
+            "minimum_for": "total_detector",
+            "separating_tests": 31
+          },
+          "method": "structural",
+          "metrics": {
+            "and_nodes": 4,
+            "depth": 3,
+            "history_ff": 5,
+            "wires": 2
+          },
+          "pins": [
+            {
+              "index": 0,
+              "net": "i_SPI_MISO",
+              "oldest": 5
+            },
+            {
+              "index": 1,
+              "net": "o_RX_DV",
+              "oldest": 0
+            }
+          ],
+          "proof": "rattle",
+          "proof_questions": [
+            {
+              "free": 0,
+              "gates": 837,
+              "leaves": 1,
+              "name": "Feasible failure"
+            },
+            {
+              "free": 0,
+              "gates": 837,
+              "leaves": 1,
+              "name": "Feasible clear run"
+            },
+            {
+              "free": 23,
+              "gates": 878,
+              "leaves": 960,
+              "name": "Exact detector and minimum price 0 on the same model"
+            },
+            {
+              "free": 8,
+              "gates": 30,
+              "leaves": 10,
+              "name": "No false alarms or misses"
+            },
+            {
+              "free": 12,
+              "gates": 101,
+              "leaves": 1280,
+              "name": "Window encoder preserves the output and next code"
+            },
+            {
+              "free": 0,
+              "gates": 245,
+              "leaves": 1,
+              "name": "Zero tape, access witnesses and distinguishing continuations"
+            }
+          ],
+          "sha256": {
+            "attached.sv": "cf1b8b3dc62fc1d16a0210496be2a51825be1c33e5dadb9b5609aff354f0da16",
+            "closed.ww": "08e6c55ff1eca2c3395acd842910ed3c62b5fd9130ee29319ffd9b6001690168",
+            "monitor.sv": "6cbc0dfa4917f04f0997b674abef4f2b05ac8b056cda7b24ba7ec2a700361faa",
+            "reference.sv": "158153237107e3ab3a67337833165590f65dfc8271bfe60e977fc671ecc229eb",
+            "relation.sv": "7ed2a569e7b232f02d313c75e6e4079cb0f157228dfb2ec2daa832dbed5c64c8"
+          },
+          "verified_replay": true
+        },
+        "shift": {
+          "certificate_path": "optimum",
+          "eda": {
+            "attachment": {
+              "dut_ports": 10,
+              "pin_bits": 2
+            },
+            "dut_preservation": {
+              "dut_output_bits": 12,
+              "state_bits": 37,
+              "tap_bus_bits": 2
+            },
+            "integration_elaborated": true,
+            "monitor_replay": true,
+            "observer_equivalence": {
+              "pin_bits": 2,
+              "samples": 6,
+              "word_bits": 12
+            },
+            "yosys_sat_checks": 5
+          },
+          "kernel_sha256": "4e443ad6ff30dba8055aaf92c14569730543d0c394c596f52825cd371eb3a554",
+          "mapping": {
+            "carry": 1,
+            "cells": {
+              "SB_CARRY": 1,
+              "SB_DFF": 5,
+              "SB_DFFESR": 4,
+              "SB_LUT4": 9
+            },
+            "ff": 9,
+            "lut4": 9,
+            "ram": 0
+          },
+          "method": "structural",
+          "metrics": {
+            "and_nodes": 4,
+            "depth": 3,
+            "history_ff": 5,
+            "wires": 2
+          },
+          "pins": [
+            {
+              "index": 0,
+              "net": "i_SPI_MISO",
+              "oldest": 5
+            },
+            {
+              "index": 1,
+              "net": "o_RX_DV",
+              "oldest": 0
+            }
+          ],
+          "proof": "rattle",
+          "proof_questions": [
+            {
+              "free": 0,
+              "gates": 837,
+              "leaves": 1,
+              "name": "Feasible failure"
+            },
+            {
+              "free": 0,
+              "gates": 837,
+              "leaves": 1,
+              "name": "Feasible clear run"
+            },
+            {
+              "free": 23,
+              "gates": 878,
+              "leaves": 960,
+              "name": "Exact detector and minimum price 0 on the same model"
+            },
+            {
+              "free": 8,
+              "gates": 30,
+              "leaves": 10,
+              "name": "No false alarms or misses"
+            }
+          ],
+          "sha256": {
+            "attached.sv": "cf1b8b3dc62fc1d16a0210496be2a51825be1c33e5dadb9b5609aff354f0da16",
+            "closed.ww": "6cb8ce8e3c21a110a05035889fce291eb182e61171a905c80571c93c255eded2",
+            "monitor.sv": "a407e4212e1a408cc3ef3c0eba543d2086701f0fc051399846561dd2496c4ac0"
+          },
+          "verified_replay": true
+        }
+      },
+      "simulation": {
+        "alarms": 131,
+        "edges": 9820,
+        "replies": 288,
+        "valid": 9808
+      }
+    },
+    "overdue": {
+      "hand": {
+        "carry": 18,
+        "cells": {
+          "SB_CARRY": 18,
+          "SB_DFFESR": 13,
+          "SB_LUT4": 23
+        },
+        "ff": 13,
+        "lut4": 23,
+        "ram": 0
+      },
+      "joint": {
+        "min": {
+          "exit_code": 3,
+          "limit": "Limit reached \u2014 Rattle exhausted the 100,000-node search budget for one obligation. No verdict."
+        },
+        "shift": {
+          "exit_code": 3,
+          "limit": "Limit reached \u2014 Rattle exhausted the 100,000-node search budget for one obligation. No verdict."
+        }
+      },
+      "simulation": {
+        "alarms": 9,
+        "edges": 9820,
+        "replies": 288,
+        "valid": 9752
+      },
+      "standard": {
+        "min": {
+          "certificate_path": "miter",
+          "distinct_alarm_sequences": 34,
+          "eda": {
+            "attachment": {
+              "dut_ports": 10,
+              "pin_bits": 1
+            },
+            "dut_preservation": {
+              "dut_output_bits": 12,
+              "state_bits": 37,
+              "tap_bus_bits": 1
+            },
+            "integration_elaborated": true,
+            "monitor_replay": true,
+            "state_relation": "all_binary_transitions",
+            "window_equivalence": {
+              "pin_bits": 1,
+              "samples": 34,
+              "word_bits": 34
+            },
+            "yosys_sat_checks": 7
+          },
+          "kernel_sha256": "4e443ad6ff30dba8055aaf92c14569730543d0c394c596f52825cd371eb3a554",
+          "mapping": {
+            "carry": 9,
+            "cells": {
+              "SB_CARRY": 9,
+              "SB_DFFESR": 7,
+              "SB_DFFSR": 6,
+              "SB_LUT4": 47
+            },
+            "ff": 13,
+            "lut4": 47,
+            "ram": 0
+          },
+          "memory": {
+            "data_bits": 6,
+            "data_states": 34,
+            "minimum_for": "total_detector",
+            "separating_tests": 33
+          },
+          "method": "structural",
+          "metrics": {
+            "and_nodes": 33,
+            "depth": 6,
+            "history_ff": 33,
+            "wires": 1
+          },
+          "pins": [
+            {
+              "index": 0,
+              "net": "o_TX_Ready",
+              "oldest": 33
+            }
+          ],
+          "proof": "rattle",
+          "proof_questions": [
+            {
+              "free": 0,
+              "gates": 6244,
+              "leaves": 1,
+              "name": "Feasible failure"
+            },
+            {
+              "free": 0,
+              "gates": 6244,
+              "leaves": 1,
+              "name": "Feasible clear run"
+            },
+            {
+              "free": 1,
+              "gates": 6,
+              "leaves": 2,
+              "name": "Replace wire 1704 by 1702"
+            },
+            {
+              "free": 1,
+              "gates": 6,
+              "leaves": 2,
+              "name": "Replace wire 1705 by 1"
+            },
+            {
+              "free": 0,
+              "gates": 5,
+              "leaves": 1,
+              "name": "Replace wire 1706 by 0"
+            },
+            {
+              "free": 0,
+              "gates": 5,
+              "leaves": 1,
+              "name": "Replace wire 1707 by 1"
+            },
+            {
+              "free": 0,
+              "gates": 5,
+              "leaves": 1,
+              "name": "Replace wire 1708 by 0"
+            },
+            {
+              "free": 0,
+              "gates": 0,
+              "leaves": 1,
+              "name": "No false alarms or misses"
+            },
+            {
+              "free": 34,
+              "gates": 909,
+              "leaves": 67,
+              "name": "Window encoder preserves the output and next code"
+            },
+            {
+              "free": 0,
+              "gates": 4931,
+              "leaves": 1,
+              "name": "Zero tape, access witnesses and distinguishing continuations"
+            }
+          ],
+          "sha256": {
+            "attached.sv": "a114e67104eacd7cc6aff46c732322e71be30c8f8cfd9dd27c9a6172917bcd72",
+            "closed.ww": "4a9c8121f35d54c1bb49d5d1290829f7aa406dcff90dbfa330421518d181a834",
+            "monitor.sv": "6902dfbd25a766dc26a00885dc7e907e48605044faf4c2b6952265eae3f56b68",
+            "reference.sv": "bff75fae6f69952b31ba23065198fed435dc63e6979dad5b044e3472bcbe323d",
+            "relation.sv": "42bae25323809e4c2bbc631aac94d779f1503447e6949b7307a7506a3089b15c"
+          },
+          "verified_replay": true
+        },
+        "shift": {
+          "certificate_path": "miter",
+          "eda": {
+            "attachment": {
+              "dut_ports": 10,
+              "pin_bits": 1
+            },
+            "dut_preservation": {
+              "dut_output_bits": 12,
+              "state_bits": 37,
+              "tap_bus_bits": 1
+            },
+            "integration_elaborated": true,
+            "monitor_replay": true,
+            "observer_equivalence": {
+              "pin_bits": 1,
+              "samples": 34,
+              "word_bits": 34
+            },
+            "yosys_sat_checks": 5
+          },
+          "kernel_sha256": "4e443ad6ff30dba8055aaf92c14569730543d0c394c596f52825cd371eb3a554",
+          "mapping": {
+            "carry": 9,
+            "cells": {
+              "SB_CARRY": 9,
+              "SB_DFF": 33,
+              "SB_DFFESR": 7,
+              "SB_LUT4": 22
+            },
+            "ff": 40,
+            "lut4": 22,
+            "ram": 0
+          },
+          "method": "structural",
+          "metrics": {
+            "and_nodes": 33,
+            "depth": 6,
+            "history_ff": 33,
+            "wires": 1
+          },
+          "pins": [
+            {
+              "index": 0,
+              "net": "o_TX_Ready",
+              "oldest": 33
+            }
+          ],
+          "proof": "rattle",
+          "proof_questions": [
+            {
+              "free": 0,
+              "gates": 6244,
+              "leaves": 1,
+              "name": "Feasible failure"
+            },
+            {
+              "free": 0,
+              "gates": 6244,
+              "leaves": 1,
+              "name": "Feasible clear run"
+            },
+            {
+              "free": 1,
+              "gates": 6,
+              "leaves": 2,
+              "name": "Replace wire 1704 by 1702"
+            },
+            {
+              "free": 1,
+              "gates": 6,
+              "leaves": 2,
+              "name": "Replace wire 1705 by 1"
+            },
+            {
+              "free": 0,
+              "gates": 5,
+              "leaves": 1,
+              "name": "Replace wire 1706 by 0"
+            },
+            {
+              "free": 0,
+              "gates": 5,
+              "leaves": 1,
+              "name": "Replace wire 1707 by 1"
+            },
+            {
+              "free": 0,
+              "gates": 5,
+              "leaves": 1,
+              "name": "Replace wire 1708 by 0"
+            },
+            {
+              "free": 0,
+              "gates": 0,
+              "leaves": 1,
+              "name": "No false alarms or misses"
+            }
+          ],
+          "sha256": {
+            "attached.sv": "a114e67104eacd7cc6aff46c732322e71be30c8f8cfd9dd27c9a6172917bcd72",
+            "closed.ww": "8ee8327231fed31114cf39ccc03474cb8712a99457f31c5a77baf7b498c5c329",
+            "monitor.sv": "8ff4db3f496497cdc46cebaa37e32b8959a996bac7d0f1992500da0bd39eaced"
+          },
+          "verified_replay": true
+        }
+      }
+    }
+  },
+  "inputs": {
+    "LICENSE": "48bb6b06b9973cb687ebee134c2490fed477305aa656e73ed53a7f1bab8212d1",
+    "SPI_Master.v": "61bcaf5c4f81ef1f6bb247114ac51155e32ed714eca371f207a0793928771842",
+    "hand.sv": "e17c30250588ce179928694e55faa2dac5b1cce32a4a16e93d3f0d08c294109b",
+    "probes.sv": "5af454342cb4bcbbab227da4ad0a7d812a66254501aa921ae829376b62aa3d7c",
+    "spi_tb.sv": "d4fa1e7a57452aba88d542f2f62579c592928fd67d26f2b97ec848daf85e1f03"
+  },
+  "iverilog": "Icarus Verilog version 14.0 (devel) (s20260301-670-g2b8d42dc0-dirty)",
+  "protocol_sha256": "535a1e9b8f7cd4129fc72620bf7e827711b8bd4c86858842b91b6ac40e28811f",
+  "scope": "Initial local CLI attempts. Full model required on all cases. Independently run standard proof path on both longer cases. No native proof or replay is claimed for exploratory output.",
+  "settings": {
+    "fuel": 100000,
+    "synth": true,
+    "timeout": 180
+  },
+  "yosys": "Yosys 0.70+219 (git sha1 5053d0e26, Release, Clang /usr/local/osxcross/target/bin/aarch64-apple-darwin25.5-clang++ 21.1.8)"
+}

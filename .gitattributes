@@ -1,0 +1,3 @@
+# The registered upstream SPI input and its notice are byte-for-byte copies.
+integration/spi/SPI_Master.v -text whitespace=-trailing-space
+integration/spi/LICENSE -text

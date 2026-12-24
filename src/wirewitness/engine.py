@@ -51,14 +51,14 @@ class Project(Netlist):
         """Rebuild just the lazy graph. Source elaboration can be safely reused."""
         return Project(deepcopy(self.cfg), self.sources, design=self.design)
 
-    def search(self, budget, shrink=True, *, full_model=False, min_data=False):
+    def search(self, budget, shrink=True, *, full_model=False, min_data=False, counter=False):
         w = self.window
         plan = find_plan(w, budget, shrink=shrink)
         candidate = synthesize(w, plan, budget)
         record, d, cost, problems = prepare(w, plan, candidate, budget, full_model=full_model)
         result = Result(self, record, d, cost, problems)
-        if min_data and d:
-            result.minimize(budget)
+        if (min_data or counter) and d:
+            result.minimize(budget, counter=counter)
         return result
 
     def reconstruct(self, record):
@@ -104,7 +104,7 @@ class Result:
     def certify(self, trees=None, timeout=120, limit=100000):
         self.proofs = proof.check(self.problems, trees, timeout=timeout, limit=limit)
 
-    def minimize(self, budget, record=None):
+    def minimize(self, budget, record=None, *, counter=False):
         from .residual import Memory
 
         require(self.detector, "Data minimization needs an exact window detector")
@@ -117,7 +117,7 @@ class Result:
             "Choose data minimization before certification and hardware export",
         )
         pins = probe_map(self.w, self.detector)
-        self.memory = Memory(self.detector, pins, self.w.spec.last, budget, record)
+        self.memory = Memory(self.detector, pins, self.w.spec.last, budget, record, counter=counter)
         self.problems.extend(self.memory.problems)
         self.record = {**self.record, "memory": self.memory.record}
 
@@ -206,6 +206,7 @@ class Result:
                 if isinstance(p, (Payment, ModelClaim))
                 else {
                     "name": p.label,
+                    **({"prefix_gates": p.prefix} if isinstance(p, Optimum) and p.prefix else {}),
                     "gates": len(p.model.gates) + len(p.detector)
                     if isinstance(p, Optimum)
                     else len(p.gates),

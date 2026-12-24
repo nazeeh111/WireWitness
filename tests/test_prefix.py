@@ -81,6 +81,25 @@ class PrefixTests(unittest.TestCase):
                 checked += 1
         self.assertEqual(checked, 4576)
 
+    @unittest.skipUnless(proof.executable(), "requires the prefix-capable Rattle checker")
+    def test_paid_tree_on_the_native_checker(self):
+        w, record = paid_run()
+        _, _, problems = materialize(w, record, search=Budget(max_leaves=29))
+        problem = next(p for p in problems if isinstance(p, Optimum))
+        checked = proof.check([problem], timeout=120)
+        self.assertEqual(checked, [problem.advice])
+        restored = materialize(w, {**record, "prefix_gates": problem.prefix})[2]
+        fresh = next(p for p in restored if isinstance(p, Optimum))
+        proof.check([fresh], checked, timeout=120)
+        trial = fresh.model.trials[0]
+        fresh.model.trials[0] = trial[0], trial[0]
+        with self.assertRaisesRegex(Error, "did not close"):
+            proof.check([fresh], checked, timeout=120)
+        fresh.model.trials[0] = trial
+        fresh.model.payment.claim = 4
+        with self.assertRaisesRegex(Error, "did not close"):
+            proof.check([fresh], checked, timeout=120)
+
     def test_polarity_budget_and_restore(self):
         w, record = paid_run()
         _, cost, problems = materialize(w, record, search=Budget(max_leaves=29))

@@ -50,6 +50,11 @@ Copyright lowRISC contributors (OpenTitan project).
 Apache License 2.0. The upstream LICENSE and NOTICE accompany these files.
 https://github.com/lowRISC/opentitan/tree/0d96011f6405bb98cdacc6a09ce9250c2307eda5/hw/ip/prim/rtl
 
+The unmodified SPI master in integration/spi/SPI_Master.v is
+copyright (c) 2019 russell-merrick. The upstream MIT license accompanies
+the source in integration/spi/LICENSE.
+https://github.com/nandland/spi-master/tree/1ab581969f8ea2f794072a144b55cd74e5a54f34
+
 Other third-party RTL used for measurements is fetched separately.
 Its original license terms apply. See benchmarks/sources.json and the
 arbiter and WBScope integration guides for source revisions. The bundled

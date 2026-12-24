@@ -7,6 +7,10 @@ def logic(memory):
     """At a pre-edge sample bit zero is the answer, higher bits are the next code."""
     bits = memory.bits
     rec = memory.record
+    if "counter" in rec:
+        from . import residual_counter
+
+        return residual_counter.logic(memory, rec["counter"])
 
     def term(ref):
         return f"choice_{ref}" if ref >= 0 else f"{bits + 1}'d{~ref}"

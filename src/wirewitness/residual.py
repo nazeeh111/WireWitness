@@ -106,7 +106,7 @@ def _select(net, code, rows):
 class Memory:
     """A total decoder's steady data state, separate from startup and sticky."""
 
-    def __init__(self, detector, pins, fill, budget, record=None):
+    def __init__(self, detector, pins, fill, budget, record=None, *, counter=False):
         self.width = width = len(pins)
         self.h = h = max((p["oldest"] for p in pins), default=0)
         require(0 <= h <= fill, "Fill shorter than the data window")
@@ -127,11 +127,16 @@ class Memory:
             "Window pin order disagrees with the detector",
         )
         searching = record is None
+        require(
+            type(counter) is bool and (searching or not counter),
+            "Replay uses the counter descriptor in the certificate",
+        )
         if searching:
             record = discover(detector, pins, budget)
         require(
             isinstance(record, dict)
-            and set(record) == {"initial", "step", "roots", "encoder", "tests", "representatives"},
+            and set(record) - {"counter"}
+            == {"initial", "step", "roots", "encoder", "tests", "representatives"},
             "Invalid window state certificate",
         )
         self.record = record
@@ -152,6 +157,13 @@ class Memory:
         if searching:
             self._advise(identity, budget)
         self.problems = [identity, self._claims(paths, budget)]
+        if counter or "counter" in record:
+            from . import residual_counter
+
+            if counter and (proposal := residual_counter.discover(self)) is not None:
+                record["counter"] = proposal
+            if "counter" in record:
+                self.problems.append(residual_counter.problem(self, record["counter"]))
         budget.remaining()
 
     def stats(self):
@@ -159,6 +171,7 @@ class Memory:
             "data_states": self.k,
             "data_bits": self.bits,
             "minimum_for": "total_detector",
+            **({"counter": self.record["counter"]} if "counter" in self.record else {}),
             "separating_tests": len(self.record["tests"]),
         }
 

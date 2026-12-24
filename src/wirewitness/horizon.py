@@ -74,6 +74,7 @@ class Horizon:
         implement=None,
         compact=False,
         min_data=False,
+        counter=False,
         lookback=None,
         independent=False,
     ):
@@ -83,7 +84,8 @@ class Horizon:
         require(
             type(compact) is bool
             and type(min_data) is bool
-            and (not (compact or min_data) or (implement is not None and record is None)),
+            and type(counter) is bool
+            and (not (compact or min_data or counter) or (implement is not None and record is None)),
             "Compact synthesis requires --implement D and a fresh output",
         )
         require(
@@ -95,6 +97,7 @@ class Horizon:
         self.project = project.fresh()
         budget = Budget(timeout)
         previous = saved_window = None
+        min_data = min_data or counter
         compact = compact or min_data
         if record is not None:
             require(implement is None, "Replay uses the implementation in the bundle")
@@ -198,7 +201,9 @@ class Horizon:
                         prior=prior,
                     )
                     if min_data:
-                        self.tail.minimize(budget, record["memory"] if record is not None else None)
+                        self.tail.minimize(
+                            budget, record["memory"] if record is not None else None, counter=counter
+                        )
                     self.problems.extend(self.tail.problems)
                     require(
                         lookback is None or self.tail.result.detector is not None,
@@ -409,6 +414,7 @@ def run(args):
                 or args.from_horizon
                 or args.compact
                 or args.min_data
+                or args.counter
                 or args.independent
             )
             and args.implement is None
@@ -429,6 +435,7 @@ def run(args):
             implement=args.implement,
             compact=args.compact,
             min_data=args.min_data,
+            counter=args.counter,
             lookback=args.lookback,
             independent=args.independent,
         )
@@ -440,6 +447,10 @@ def run(args):
                 result.hardware()["monitor.sv"], route=args.route, timeout=args.timeout
             )
         result.save(args.out)
+        if args.counter:
+            from .residual_counter import notice
+
+            notice(result.tail.memory if result.tail else None)
     r = result.report()
     if args.json:
         print(json.dumps(r, sort_keys=True))
@@ -496,6 +507,8 @@ def run(args):
                     f"{_count(m['data_bits'], 'bit')}  ·  direct shift uses {_count(m['history_bits'], 'bit')}"
                 )
                 print("  Minimum for this total window function. Valid measures warm-up only.")
+                if "counter" in m:
+                    print("  Saturating run-length counter")
             elif result.monitor is result.tail:
                 print(
                     f"  Direct window  ·  minimum history {_count(m['history_bits'], 'bit')} on this plan  ·  valid indicates warm-up only"
@@ -562,6 +575,11 @@ def add_parser(sub):
         "--min-data",
         action="store_true",
         help="minimize data bits for this direct detector on all binary probe streams (implies --compact)",
+    )
+    p.add_argument(
+        "--counter",
+        action="store_true",
+        help="try a saturating run-length counter, keeping the table on no match (implies --min-data)",
     )
     p.add_argument("--no-eda", action="store_true", help="skip independent simulation and Yosys SAT")
     p.add_argument("--synth", action="store_true", help="map the standalone observer to iCE40")

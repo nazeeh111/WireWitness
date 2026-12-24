@@ -152,10 +152,13 @@ def show(result, as_json=False, out=None):
         )
         print("  Monitor inputs  " + (", ".join(p["net"] for p in report["pins"]) or "constant"))
     if memory := report.get("memory"):
+        label = "Total window function" if checked else "Proposed window encoding"
         print(
-            f"  Total window function  ·  {memory['data_states']} states"
+            f"  {label}  ·  {memory['data_states']} states"
             f"  ·  stored data bits {memory['data_bits']}  ·  direct history {report['metrics']['history_ff']}"
         )
+        if "counter" in memory:
+            print("  Saturating run-length counter")
     if report["traces"]["pairs"]:
         pairs = len(report["traces"]["pairs"])
         where = f"  ·  see {out / 'witnesses.vcd'}" if out else ""
@@ -164,6 +167,12 @@ def show(result, as_json=False, out=None):
         print(f"  Rattle accepted {len(result.problems)} obligations")
         if result.certificate_path == "optimum":
             print("  One NAND model binds detector correctness, price and optimality")
+            for question in report["proof_questions"]:
+                if prefix := question.get("prefix_gates"):
+                    print(
+                        f"  Joint proof  ·  {prefix:,} gates before splitting  ·  "
+                        f"{question['leaves']:,} leaves"
+                    )
         elif result.certificate_path == "bound_and_miter":
             print("  Model-bound price and separate detector proof")
         elif result.certificate_path == "cover_and_miter":
@@ -189,7 +198,13 @@ def build(args):
     cfg, sources = load(args)
     project = Project(cfg, sources, seconds=args.timeout)
     budget = Budget(seconds=args.timeout, max_calls=args.calls, max_leaves=args.fuel)
-    result = project.search(budget, full_model=args.full_model, min_data=args.min_data)
+    result = project.search(
+        budget, full_model=args.full_model, min_data=args.min_data, counter=args.counter
+    )
+    if args.counter:
+        from .residual_counter import notice
+
+        notice(result.memory)
     if not args.explore:
         result.certify(timeout=args.timeout, limit=budget.max_leaves)
     if not args.no_eda:
@@ -517,6 +532,11 @@ def parser():
                     "--min-data",
                     action="store_true",
                     help="minimize stored data for the total sliding detector over all binary words",
+                )
+                c.add_argument(
+                    "--counter",
+                    action="store_true",
+                    help="try a saturating run-length counter, keeping the table on no match (implies --min-data)",
                 )
                 c.add_argument("--calls", type=int, default=8000, help="maximum SAT queries")
             c.add_argument(

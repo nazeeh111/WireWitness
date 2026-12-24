@@ -74,8 +74,8 @@ class Tail:
                 "Decoder does not use the claimed minimum storage and pin count",
             )
 
-    def minimize(self, budget, record=None):
-        self.result.minimize(budget, record)
+    def minimize(self, budget, record=None, *, counter=False):
+        self.result.minimize(budget, record, counter=counter)
         self.memory = self.result.memory
         self.problems.extend(self.memory.problems)
 

@@ -1,0 +1,92 @@
+# When is an SPI byte overdue?
+
+The [unmodified SPI master](https://github.com/nandland/spi-master/blob/1ab581969f8ea2f794072a144b55cd74e5a54f34/Verilog/source/SPI_Master.v#L83-L139)
+from Nandland uses two fabric clocks per half bit in mode 0. Its [MIT notice](LICENSE)
+accompanies the source. We chose this controller after reading it and
+[published the protocol](https://github.com/nazeeh111/WireWitness/blob/be2935636c0f92723df1a1ba8bed83a86a25ea7d/integration/spi/protocol.json)
+before running WireWitness on it. The findings apply to one controller and
+three deliberately selected questions.
+
+## Run the comparison
+
+Use a fresh output directory for each command. The second command requires
+joint proofs on all three profiles. The driver keeps each search limit in
+`results.json`, tries the remaining cases, then exits 3 if any hit a limit.
+
+```sh
+python3 integration/spi/run.py --out build/spi
+python3 integration/spi/run.py --full-model --counters --out build/spi-joint
+```
+
+The `--counters` follow-up was added after the first measurements. It asks for a [saturating counter](../../docs/window-memory.md#from-a-state-table-to-a-counter) wherever possible. It requires all the native questions and trees from the table implementation to remain unchanged. A matched counter adds one arithmetic check. The last-pair control must fall back to the identical table. On Linux with GNU time the report records wall time in nanoseconds and maximum resident set size in KiB for each full CLI call. Peak memory is the maximum accounted process size, not the sum of concurrent processes.
+
+## Timing and tests
+
+Read each pin immediately before the rising edge of `i_Clk`. Assert the
+active-low reset across an edge before capture. The observer has a synchronous
+clear and the controller resets asynchronously. A pulse confined between
+edges can leave old observer data in place.
+
+For a normal request at edge *s*, ready is low from *s*+1 to *s*+33.
+The [receive logic](https://github.com/nandland/spi-master/blob/1ab581969f8ea2f794072a144b55cd74e5a54f34/Verilog/source/SPI_Master.v#L193-L224)
+samples MISO at offsets 3, 7, 11, 15, 19, 23, 27 and 31. The receive strobe
+is visible at offset 32. This gives three triggers.
+
+* **Overdue** fires on the 34th consecutive low ready sample and every
+  further low. Holding transmit valid for an extra clock restarts the edge
+  count and produces the first late cycle.
+* **Idle high** asks at completion whether all 29 preceding MISO samples
+  were high. A disconnected responder with a pull-up and a genuine
+  all-ones reply can look identical. A single low between capture edges
+  suppresses this alarm even if the received byte is still `FF`.
+* **Last pair** compares MISO at ages 1 and 5 at completion. This asks
+  whether the final two received bits differed. It uses the same two probes
+  as idle high. No receive data bus is available to the monitor.
+
+The compiler allows arbitrary entry state, every binary input and zero
+delay. The interpretations above assume a normally timed byte. For malformed
+traffic, the literal sampled predicates in [the protocol](protocol.json)
+still define the triggers.
+
+The [testbench](spi_tb.sv) exercises all 256 replies, 29 one-clock low
+positions in an otherwise high reply, two transmit-valid overruns and a
+mid-transfer reset followed by a new byte. Of the 29 positions, eight
+change the received byte and 21 leave it at `FF`. The testbench compares a
+separate copy of the controller with the source attachment before and after
+every rising edge and checks validity, alarm and sticky timing against a
+history buffer. Delaying only the MISO probe by a cycle must fail.
+
+The [free-pin test](probes.sv) uses one common continuation per profile.
+Low ready separates all 34 possible saturating busy counts by time to
+alarm. Asserting both reply probes separates the 30 possible high-run
+counts. Holding the strobe high and MISO low recovers all 32 five-bit
+histories from their future answers. Consecutive strobes can be physically
+impossible. These lower bounds concern the total Boolean detector, with
+validity and sticky held separately.
+
+## First candidate
+
+The [original run](initial-results.json) used
+[`c9ea416`](https://github.com/nazeeh111/WireWitness/tree/c9ea4162636b15d7440315de9cb5b8856129e920).
+Each simulation covers 9,820 edges and 288 completed bytes. The table
+shows standalone iCE40 synthesis counts including validity and sticky.
+The [hand implementations](hand.sv) use saturating counters for the first
+two cases and a shift register for the third.
+
+| Trigger | Alarms | Data bits, shift → minimum | Shift FF / LUT4 | Minimum FF / LUT4 | Hand FF / LUT4 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Overdue | 9 | 33 → 6 | 40 / 22 | 13 / 47 | 13 / 23 |
+| Idle high | 3 | 29 → 5 | 35 / 19 | 11 / 48¹ | 11 / 20 |
+| Last pair | 131 | 5 → 5 | 9 / 9 | 9 / 10 | 9 / 10 |
+
+¹ The idle-high minimum uses an exploratory export on this first revision.
+It passed the simulation and Yosys checks. Native search exhausted the
+100,000-node budget, so that export has no native certificate. The ordinary
+idle-high monitor and both overdue monitors passed native replay with the
+standard proof path. Both implementations of last pair passed the joint
+proof and replay. Requiring joint proofs on the two longer windows
+exhausted the budget in all four attempts.
+
+The two smaller state encodings cut register use at the cost of more
+lookup tables. The hand counters reach the same register counts with fewer
+lookup tables. These counts give no placement, timing or board measurement.
