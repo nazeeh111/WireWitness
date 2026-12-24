@@ -59,6 +59,47 @@ def cases():
     def bad(label, raw, partial):
         return label, raw, 1, partial
 
+    # x AND y is false on the first three rows. The last possible
+    # reading must be rejected wherever it occurs in the matrix.
+    header = [0, 0, 515, 4, 2, 2, 3, 4, 4, 5]
+    matrix = header + [3, 0, 1, 0, 0, 0, 1, 0, 1, 0, 1, 1, 0]
+    yield ok("ground matrix", batch(matrix), SINGLE)
+    yield ok("matrix consumes exact rows", batch(matrix, FIRST, matrix), b"0\n" + ECHO + SINGLE)
+    yield ok("matrix without gates", batch([0, 0, 515, 2, 0, 0, 1, 0, 1]), SINGLE)
+    yield ok("matrix largest row count", batch([0, 0, 515, 2, 0, 0, 16384, *([0, 1] * 16384)]), SINGLE)
+    for title, index, value in (
+        ("false pin", 11, 1),
+        ("true pin", 16, 0),
+        ("free rail", 13, 2),
+        ("first row", 14, 1),
+        ("middle row", 17, 1),
+        ("last row", 22, 1),
+        ("self reference", 6, 4),
+        ("bad output", 9, 6),
+        ("wrong function", 9, 4),
+    ):
+        wrong = changed(matrix, index, value)
+        if title == "first row":
+            wrong[13] = 1
+        yield bad("matrix " + title, batch(wrong), b"")
+    for i in range(len(matrix)):
+        yield bad(f"matrix truncated after {i}", batch(matrix[:i]), b"")
+    yield bad("matrix empty", batch(header + [0]), b"")
+    yield bad("matrix short input", batch([0, 0, 515, 1, 0, 0, 1, 0]), b"")
+    # Supply every row. Otherwise the test would also pass if only
+    # end of file caused rejection, even with a missing resource check.
+    yield ok(
+        "matrix maximum width", batch([0, 0, 515, 65536, 0, 65535, 1, 0, 1, *([0] * 65534)]), SINGLE
+    )
+    yield bad("matrix too many rows", batch([0, 0, 515, 2, 0, 0, 16385, *([0, 1] * 16385)]), b"")
+    yield bad("matrix oversized width", batch([0, 0, 515, 65537, 0, 0, 1, 0, 1, *([0] * 65535)]), b"")
+    yield bad(
+        "matrix more than work cap",
+        batch([0, 0, 515, 2, 1023, *([1, 1] * 1023), 0, 16384, *([0, 1] * 16384)]),
+        b"",
+    )
+    yield bad("matrix suffix", batch([*matrix, 0]), b"0\n")
+
     standard = batch(FIRST, END)
     yield ok("asymmetric replay", standard, PAIR)
     yield ok("search then replay", batch(SEARCH, END), PAIR)
@@ -117,7 +158,7 @@ def cases():
         yield ok("prefix " + name, batch(PREFIX + proof, END), PREFIX_REPLY + SINGLE)
     yield bad("prefix out of fuel", batch(PREFIX + [1, 2, 1, 3]), b"FUEL\n")
     for name, index, value in (
-        ("unknown version", 2, 515),
+        ("unknown version", 2, 516),
         ("empty cut", 3, 0),
         ("cut after final wire", 3, 3),
         ("stale branch after both gates", 3, 2),

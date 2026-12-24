@@ -565,16 +565,75 @@ fn port_list(words: &mut Vec<usize>, end: usize) -> Option<Vec<usize>> {
     Some(ports)
 }
 
-fn input_bits(words: &mut Vec<usize>, n: usize) -> Option<Vec<bool>> {
+ghost { from std.List use reverse };
+
+// Input vectors are binary, unlike the three tags of an ordinary proof.
+#[total]
+fn proof_bit(words: &mut Vec<usize>) -> Option<bool>
+    ensures {
+        (b : Bool) → result ≡ Some b → reverse words.old ≡ specs.matrix-digit b ∷ reverse words.new
+    }
+{
+    let tag = proof_word(words)?;
+    if tag == 0 { return Some(false); }
+    if tag == 1 { return Some(true); }
+    None
+}
+
+#[total]
+fn input_bits(words: &mut Vec<usize>, n: usize) -> Option<Vec<bool>>
+    ensures {
+        (bs : List Bool) → result ≡ Some bs → specs.BitsRead words.old words.new n bs
+    }
+{
     let mut bs = Vec::new();
-    for _ in 0..n {
-        let value = words.pop()?;
-        if value > 1 {
-            return None;
-        }
-        bs.push(value == 1);
+    let mut left = n;
+    while left > 0 {
+        let b = proof_bit(words)?;
+        bs.push(b);
+        left -= 1;
     }
     Some(bs)
+}
+
+// Every row names concrete inputs to the same graph. Even the last row
+// must pin false and true, supply all input bits and leave the root false.
+#[total]
+fn matrix_rows(words: &mut Vec<usize>, n: usize, gates: &[Gate], root: usize,
+               count: usize) -> Option<()>
+    ensures {
+        result ≡ Some tt → specs.MatrixRows words.old words.new n gates.now root count
+    }
+{
+    let mut left = count;
+    while left > 0 {
+        let bs = input_bits(words, n)?;
+        if !pinned(n, &bs) { return None; }
+        let values = evaluate(&bs, gates);
+        if bit(&values, root) { return None; }
+        left -= 1;
+    }
+    Some(())
+}
+
+// After 0 0 515 read n, gate count, ordered NAND pairs, root, row
+// count and flat rows of n bits. Bound work before expanding the rows.
+#[total]
+fn matrix(words: &mut Vec<usize>) -> Option<()>
+    ensures { result ≡ Some tt → specs.MatrixRead words.old words.new }
+{
+    let n = proof_word(words)?;
+    if n < 2 || n > 65536 { return None; }
+    let ng = proof_word(words)?;
+    if ng > 16777214 { return None; }
+    let gates = read_gates(words, n, ng)?;
+    let root = proof_word(words)?;
+    let width = n.checked_add(ng)?;
+    if root >= width { return None; }
+    let count = proof_word(words)?;
+    if count == 0 || count > 16384 { return None; }
+    if count.checked_mul(width)? > 16777216 { return None; }
+    matrix_rows(words, n, &gates, root, count)
 }
 
 // The very same reader serves raw obligations, circuit models and
@@ -673,6 +732,11 @@ fn detector_frame(words: &mut Vec<usize>, n: usize, before: &[Gate], gates: &[Ga
 #[unconfined]
 fn model_frame(words: &mut Vec<usize>) -> Option<()> {
     let tag = words.pop()?;
+    if tag == 515 {
+        matrix(words)?;
+        println!("0");
+        return Some(());
+    }
     let direct = tag == 513 || tag == 514;
     let cut = if tag == 514 { words.pop()? } else { 0 };
     let width = if direct { words.pop()? } else { tag };
@@ -793,8 +857,6 @@ fn discover(gates: &[Gate], slots: Vec<Rail>, root: usize,
     }
     None
 }
-
-ghost { from std.List use reverse };
 
 // Batch reads the vector from its end. State the contract in
 // consumption order, including the exact remaining word stream.
