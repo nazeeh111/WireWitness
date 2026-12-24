@@ -111,7 +111,9 @@ def document(name, css, js, config, *, live=False, channel=False):
                 '<a href="https://nazeeh111.github.io/WireWitness/channel.html" rel="noreferrer">'
                 "Watch a CPU transfer ↗</a> · "
                 '<a href="https://nazeeh111.github.io/WireWitness/memory.html" rel="noreferrer">'
-                "Explore FIFO history ↗</a></footer>"
+                "Explore FIFO history ↗</a> · "
+                '<a href="https://nazeeh111.github.io/WireWitness/state.html" rel="noreferrer">'
+                "Why three bits? ↗</a></footer>"
             )
         template = template.replace("@labs@", links)
     if name == "track.html":

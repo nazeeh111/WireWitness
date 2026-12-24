@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="@policy@">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WireWitness · Why this alarm needs three bits</title>
+<meta name="description" content="Step through six simulated AXI-Lite histories. Explore a memory lower bound, compare FPGA implementations and replay the native evidence.">
+<style>@css@</style>
+</head>
+<body>
+<a class="skip" href="#histories">Skip to histories</a>
+<header><div class="wrap bar">
+  <a class="brand" href="https://nazeeh111.github.io/WireWitness/" rel="noreferrer">
+    <svg width="42" height="29" viewBox="0 0 56 36" fill="none" stroke-linejoin="round" stroke-width="4" aria-hidden="true"><path d="M2 3H10V32H22V3H34V32H46V3H54" stroke="currentColor"/><path d="M2 14H10V32H22V14H34V21H46V14H54" stroke="var(--mint)"/></svg>
+    WireWitness
+  </a>
+  <nav aria-label="Experiment"><a href="#delay">Delay &amp; area</a><a href="#replay">Replay</a><a class="guide" rel="noreferrer" href="https://github.com/nazeeh111/WireWitness/blob/main/integration/axil_write/delay-family.md">Proof guide ↗</a></nav>
+</div></header>
+<main class="wrap">
+  <div class="intro">
+    <div>
+      <p class="eyebrow">AXI-Lite write controller <span>/</span> Icarus simulation</p>
+      <h1>Why this alarm needs three bits</h1>
+      <p class="lead">Report a queued write exactly four clocks later. From sample 6, all 78 offered bits match across six runs. Each run needs a different alarm sequence.</p>
+    </div>
+    <button class="download primary" id="get-zip">Download experiment <span aria-hidden="true">↓</span></button>
+  </div>
+  <div id="histories" class="bench">
+    <section class="chooser" aria-labelledby="pick-title">
+      <div class="heading">
+        <h2 id="pick-title">Memory at sample 6</h2>
+        <div class="switch" role="group" aria-label="Bits to display">
+          <button id="two" aria-pressed="true">2 bits</button><button id="three" aria-pressed="false">3 bits</button>
+        </div>
+      </div>
+      <div class="inventory">
+        <div class="key" aria-hidden="true"><span>Run</span><span>Code</span><span>Alarms 6–9</span><span>Pair 1 / 2</span></div>
+        <div id="runs"></div>
+      </div>
+      <div class="result">
+        <h3 id="collision"></h3>
+        <p id="reason"></p>
+        <button id="find" class="text" type="button">Next collision →</button>
+      </div>
+    </section>
+    <section class="scope" aria-labelledby="scope-title">
+      <div class="heading">
+        <h2 id="scope-title">Waveforms</h2>
+        <div class="legend"><span class="a" id="left-run"></span><span class="b" id="right-run"></span></div>
+        <button class="text" id="more" aria-expanded="false" aria-controls="signals">More signals</button>
+      </div>
+      <div id="plot">
+        <div class="scale row"><span>Sample</span><div id="ticks"></div></div>
+        <div class="zones row" aria-hidden="true"><span></span><div><span>History</span><span>78 bits match</span></div></div>
+        <div id="signals"></div>
+        <div class="row foot"><label for="cursor" id="current">Sample 9</label><input type="range" id="cursor" aria-label="Inspect sample" min="0" max="9" value="9"></div>
+      </div>
+      <div class="cause">
+        <span class="route"><button id="source"></button><span aria-hidden="true">⟶</span><button id="due"></button></span>
+        <p id="explanation"></p>
+        <button class="text" id="jump">Next difference →</button>
+      </div>
+      <p class="sr" role="status" id="spoken"></p>
+    </section>
+  </div>
+  <div class="caption">
+    <p>Each run starts after a sampled reset. Read before each rising edge. Masking the top bit changes the displayed codes only. The waveforms always show the actual three-bit monitor.</p>
+    <button id="get-vcd" class="text">Download six.vcd ↓</button>
+  </div>
+  <details class="wiring">
+    <summary>What counts as a queued write, and when can we know?</summary>
+    <div class="two-col">
+      <div><h3>What happened</h3>
+        <p>A write is queued when both address and data handshakes happen while the previous response is stalled. <code>queued</code> is the event in the simulator. The hardware monitor cannot see it directly.</p>
+        <pre>AWREADY &amp; AWVALID &amp; WREADY &amp; WVALID
+&amp; BVALID &amp; !BREADY</pre>
+        <p>All 71 payload bits stay fixed. The remaining seven offered bits are the two ready signals, three valid signals, BREADY and register write enable. Reset, fill and sticky are equal at the cut.</p>
+      </div>
+      <div><h3>What the three probes reveal</h3>
+        <p>The ready pair marks a candidate. Both ready lines and <code>reg_wr_en</code> low on the next sample confirm it. The scan uses just this bus. The alarm must wait for its specified clock even if the scan settles the question earlier.</p>
+        <p id="decision"></p>
+        <p>Two bits allow four codes. However those codes are assigned, some two histories must collide because all six alarm strings differ. The installed monitor has three data bits, three startup bits and one sticky bit.</p>
+      </div>
+    </div>
+  </details>
+
+  <section id="delay" class="chapter">
+    <div class="two-col">
+      <div>
+        <p class="eyebrow">Longer delays</p>
+        <h2>How much memory would you need?</h2>
+        <p>Keep the same controller and event. Queued writes are at least three clocks apart. Each possible pattern of pending writes needs a different state.</p>
+        <div class="delay-line"><label for="lag">Alarm delay</label><output for="lag" id="lag-value"></output></div>
+        <input type="range" id="lag" min="1" max="128" value="128" aria-label="Reporting delay in clocks">
+        <div class="stops" id="stops"></div>
+        <div class="datum"><strong id="minimum"></strong><p id="count"></p></div>
+        <p class="note">This exact lower bound excludes startup and sticky. The waveforms above always use a four-clock delay.</p>
+      </div>
+      <div class="implementation">
+        <h3>When fewer registers cost more logic</h3>
+        <p>Compare the same delay line packed into different block lengths. Each block sends one old bit to its neighbor every clock.</p>
+        <div class="heading"><strong>iCE40 HX8K</strong>
+          <div class="switch" role="group" aria-label="Routed designs"><button id="d64" aria-pressed="false">64 clocks</button><button id="d128" aria-pressed="true">128 clocks</button></div>
+        </div>
+        <table><thead><tr><th>Max block</th><th>Data bits</th><th>FF</th><th>LUT4</th><th>Cells</th></tr></thead><tbody id="costs"></tbody></table>
+        <p id="savings"></p>
+        <p class="note">Standalone nextpnr estimates with unconstrained pins, three seeds. No board measurements. If you have a spare memory block, compare the <a rel="noreferrer" href="https://github.com/nazeeh111/WireWitness/blob/main/benchmarks/residual/hand.md">installed RAM design ↗</a>.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="chapter" id="replay">
+    <p class="eyebrow">Source and evidence</p><h2>Replay the four-clock monitor</h2>
+    <div class="two-col">
+      <div>
+        <p>The ZIP includes the controller, project, six traces, scan timelines, SystemVerilog and the native proof bundle. Extract it and run these commands with <a href="https://github.com/nazeeh111/WireWitness/blob/main/docs/install.md" rel="noreferrer">WireWitness installed</a>.</p>
+        <pre id="commands" tabindex="0"></pre>
+        <p class="note">The VCD uses a synthetic 10 ns grid for the sampled values. Each scope is a separate simulation. The first skipped edge carries reset. The scan uses the second run selected above.</p>
+      </div>
+      <div>
+        <p id="assurance"></p>
+        <div class="actions"><button id="archive">Experiment ZIP ↓</button><button id="rtl">monitor.sv ↓</button></div>
+        <p class="checksum">ZIP · SHA-256 <code id="checksum"></code></p>
+        <p class="checksum">closed.ww · SHA-256 <code id="transcript"></code></p>
+      </div>
+    </div>
+  </section>
+  <noscript>This experiment needs JavaScript. The proof guide and replay instructions are also available in the repository.</noscript>
+</main>
+<footer><div class="wrap bar"><span>WireWitness</span><nav aria-label="Further reading"><a href="https://nazeeh111.github.io/WireWitness/scan.html" rel="noreferrer">Scan a trace ↗</a><a href="https://nazeeh111.github.io/WireWitness/horizon.html" rel="noreferrer">Price the pins ↗</a><a href="https://github.com/nazeeh111/WireWitness" rel="noreferrer">GitHub ↗</a></nav></div></footer>
+<script type="application/json" id="experiment">@payload@</script>
+<script>@app@</script>
+<!-- @licenses@ -->
+</body>
+</html>

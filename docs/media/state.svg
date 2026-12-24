@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="title desc" width="1280" height="664" viewBox="0 0 1280 664">
+<title id="title">Why a four-clock alarm needs memory</title>
+<desc id="desc">Two simulated AXI-Lite traces. Only F queued a write at 5. The 78 offered bits match from 6 through 9. Both alarms rise at 6. Only F rises again at 9.</desc>
+<rect width="1280" height="664" rx="16" fill="#131518"/>
+<g fill="none" stroke-linejoin="round" stroke-width="4" transform="translate(58 38)">
+<path d="M0 4 H8 V32 H20 V4 H32 V32 H44 V4 H52" stroke="#f5f5f6"/>
+<path d="M0 14 H8 V32 H20 V14 H32 V21 H44 V14 H52" stroke="#78e4ca"/>
+</g>
+<text x="128" y="66" font-family="Public Sans, Helvetica, Arial, sans-serif" font-size="30" font-weight="650" fill="#f5f5f6" text-anchor="start">WireWitness</text>
+<text x="1202" y="64" font-family="IBM Plex Mono, Menlo, monospace" font-size="18" font-weight="500" fill="#b4b5bb" text-anchor="end">AXI-LITE   /   FOUR-CLOCK ALARM</text>
+<text x="57" y="139" font-family="Public Sans, Helvetica, Arial, sans-serif" font-size="52" font-weight="650" fill="#f5f5f6" text-anchor="start">Which write is still waiting?</text>
+<text x="59" y="184" font-family="Public Sans, Helvetica, Arial, sans-serif" font-size="25" font-weight="400" fill="#b4b5bb" text-anchor="start">Only run F queued a write at sample 5. Its alarm must fire at 9.</text>
+<rect x="834" y="228" width="368" height="339" fill="#162d29"/>
+<rect x="742" y="271" width="92" height="92" fill="#372c20"/>
+<rect x="1110" y="471" width="92" height="96" fill="#3a2e21"/>
+<text x="60" y="255" font-family="Public Sans, Helvetica, Arial, sans-serif" font-size="20" font-weight="400" fill="#b4b5bb" text-anchor="start">Sample</text>
+<path d="M282 270 V567" stroke="#35393e" stroke-width="1.4"/>
+<text x="328" y="255" font-family="IBM Plex Mono, Menlo, monospace" font-size="22" font-weight="400" fill="#b4b5bb" text-anchor="middle">0</text>
+<path d="M374 270 V567" stroke="#35393e" stroke-width="1.4"/>
+<text x="420" y="255" font-family="IBM Plex Mono, Menlo, monospace" font-size="22" font-weight="400" fill="#b4b5bb" text-anchor="middle">1</text>
+<path d="M466 270 V567" stroke="#35393e" stroke-width="1.4"/>
+<text x="512" y="255" font-family="IBM Plex Mono, Menlo, monospace" font-size="22" font-weight="400" fill="#b4b5bb" text-anchor="middle">2</text>
+<path d="M558 270 V567" stroke="#35393e" stroke-width="1.4"/>
+<text x="604" y="255" font-family="IBM Plex Mono, Menlo, monospace" font-size="22" font-weight="400" fill="#b4b5bb" text-anchor="middle">3</text>
+<path d="M650 270 V567" stroke="#35393e" stroke-width="1.4"/>
+<text x="696" y="255" font-family="IBM Plex Mono, Menlo, monospace" font-size="22" font-weight="400" fill="#b4b5bb" text-anchor="middle">4</text>
+<path d="M742 270 V567" stroke="#35393e" stroke-width="1.4"/>
+<text x="788" y="255" font-family="IBM Plex Mono, Menlo, monospace" font-size="22" font-weight="400" fill="#ffc06f" text-anchor="middle">5</text>
+<path d="M834 270 V567" stroke="#75ccba" stroke-width="1.4"/>
+<text x="880" y="255" font-family="IBM Plex Mono, Menlo, monospace" font-size="22" font-weight="400" fill="#b4b5bb" text-anchor="middle">6</text>
+<path d="M926 270 V567" stroke="#35393e" stroke-width="1.4"/>
+<text x="972" y="255" font-family="IBM Plex Mono, Menlo, monospace" font-size="22" font-weight="400" fill="#b4b5bb" text-anchor="middle">7</text>
+<path d="M1018 270 V567" stroke="#35393e" stroke-width="1.4"/>
+<text x="1064" y="255" font-family="IBM Plex Mono, Menlo, monospace" font-size="22" font-weight="400" fill="#b4b5bb" text-anchor="middle">8</text>
+<path d="M1110 270 V567" stroke="#35393e" stroke-width="1.4"/>
+<text x="1156" y="255" font-family="IBM Plex Mono, Menlo, monospace" font-size="22" font-weight="400" fill="#ffc06f" text-anchor="middle">9</text>
+<path d="M1202 270 V567" stroke="#35393e" stroke-width="1.4"/>
+<text x="59" y="325" font-family="Public Sans, Helvetica, Arial, sans-serif" font-size="22" font-weight="550" fill="#f5f5f6" text-anchor="start">Queued write</text>
+<text x="246" y="305" font-family="IBM Plex Mono, Menlo, monospace" font-size="21" font-weight="600" fill="#78e4ca" text-anchor="middle">B</text>
+<rect x="466" y="287" width="92" height="22" fill="#78e4ca" opacity=".15"/>
+<path d="M282 309H374V309H466V287H558V309H650V309H742V309H834V309H926V309H1018V309H1110V309H1202" stroke="#78e4ca" fill="none" stroke-width="3"/>
+<text x="246" y="345" font-family="IBM Plex Mono, Menlo, monospace" font-size="21" font-weight="600" fill="#ffc06f" text-anchor="middle">F</text>
+<rect x="466" y="327" width="92" height="22" fill="#ffc06f" opacity=".15"/>
+<rect x="742" y="327" width="92" height="22" fill="#ffc06f" opacity=".15"/>
+<path d="M282 349H374V349H466V327H558V349H650V349H742V327H834V349H926V349H1018V349H1110V349H1202" stroke="#ffc06f" fill="none" stroke-width="3"/>
+<text x="59" y="425" font-family="Public Sans, Helvetica, Arial, sans-serif" font-size="22" font-weight="550" fill="#f5f5f6" text-anchor="start">Tap bus</text>
+<text x="246" y="405" font-family="IBM Plex Mono, Menlo, monospace" font-size="21" font-weight="600" fill="#78e4ca" text-anchor="middle">B</text>
+<text x="328" y="405" font-family="IBM Plex Mono, Menlo, monospace" font-size="22" font-weight="400" fill="#78e4ca" text-anchor="middle">110</text>
+<text x="420" y="405" font-family="IBM Plex Mono, Menlo, monospace" font-size="22" font-weight="400" fill="#78e4ca" text-anchor="middle">001</text>
+<text x="512" y="405" font-family="IBM Plex Mono, Menlo, monospace" font-size="22" font-weight="400" fill="#78e4ca" text-anchor="middle">110</text>
+<text x="604" y="405" font-family="IBM Plex Mono, Menlo, monospace" font-size="22" font-weight="400" fill="#78e4ca" text-anchor="middle">000</text>
+<text x="696" y="405" font-family="IBM Plex Mono, Menlo, monospace" font-size="22" font-weight="400" fill="#78e4ca" text-anchor="middle">000</text>
+<text x="788" y="405" font-family="IBM Plex Mono, Menlo, monospace" font-size="22" font-weight="400" fill="#78e4ca" text-anchor="middle">000</text>
+<text x="880" y="405" font-family="IBM Plex Mono, Menlo, monospace" font-size="22" font-weight="400" fill="#78e4ca" text-anchor="middle">000</text>
+<text x="972" y="405" font-family="IBM Plex Mono, Menlo, monospace" font-size="22" font-weight="400" fill="#78e4ca" text-anchor="middle">000</text>
+<text x="1064" y="405" font-family="IBM Plex Mono, Menlo, monospace" font-size="22" font-weight="400" fill="#78e4ca" text-anchor="middle">000</text>
+<text x="1156" y="405" font-family="IBM Plex Mono, Menlo, monospace" font-size="22" font-weight="400" fill="#78e4ca" text-anchor="middle">000</text>
+<text x="246" y="445" font-family="IBM Plex Mono, Menlo, monospace" font-size="21" font-weight="600" fill="#ffc06f" text-anchor="middle">F</text>
+<text x="328" y="445" font-family="IBM Plex Mono, Menlo, monospace" font-size="22" font-weight="400" fill="#ffc06f" text-anchor="middle">110</text>
+<text x="420" y="445" font-family="IBM Plex Mono, Menlo, monospace" font-size="22" font-weight="400" fill="#ffc06f" text-anchor="middle">001</text>
+<text x="512" y="445" font-family="IBM Plex Mono, Menlo, monospace" font-size="22" font-weight="400" fill="#ffc06f" text-anchor="middle">110</text>
+<text x="604" y="445" font-family="IBM Plex Mono, Menlo, monospace" font-size="22" font-weight="400" fill="#ffc06f" text-anchor="middle">000</text>
+<text x="696" y="445" font-family="IBM Plex Mono, Menlo, monospace" font-size="22" font-weight="400" fill="#ffc06f" text-anchor="middle">001</text>
+<text x="788" y="445" font-family="IBM Plex Mono, Menlo, monospace" font-size="22" font-weight="400" fill="#ffc06f" text-anchor="middle">110</text>
+<text x="880" y="445" font-family="IBM Plex Mono, Menlo, monospace" font-size="22" font-weight="400" fill="#ffc06f" text-anchor="middle">000</text>
+<text x="972" y="445" font-family="IBM Plex Mono, Menlo, monospace" font-size="22" font-weight="400" fill="#ffc06f" text-anchor="middle">000</text>
+<text x="1064" y="445" font-family="IBM Plex Mono, Menlo, monospace" font-size="22" font-weight="400" fill="#ffc06f" text-anchor="middle">000</text>
+<text x="1156" y="445" font-family="IBM Plex Mono, Menlo, monospace" font-size="22" font-weight="400" fill="#ffc06f" text-anchor="middle">000</text>
+<text x="59" y="525" font-family="Public Sans, Helvetica, Arial, sans-serif" font-size="22" font-weight="550" fill="#f5f5f6" text-anchor="start">Alarm</text>
+<text x="246" y="505" font-family="IBM Plex Mono, Menlo, monospace" font-size="21" font-weight="600" fill="#78e4ca" text-anchor="middle">B</text>
+<rect x="834" y="487" width="92" height="22" fill="#78e4ca" opacity=".15"/>
+<path d="M282 509H374V509H466V509H558V509H650V509H742V509H834V487H926V509H1018V509H1110V509H1202" stroke="#78e4ca" fill="none" stroke-width="3"/>
+<text x="246" y="545" font-family="IBM Plex Mono, Menlo, monospace" font-size="21" font-weight="600" fill="#ffc06f" text-anchor="middle">F</text>
+<rect x="834" y="527" width="92" height="22" fill="#ffc06f" opacity=".15"/>
+<rect x="1110" y="527" width="92" height="22" fill="#ffc06f" opacity=".15"/>
+<path d="M282 549H374V549H466V549H558V549H650V549H742V549H834V527H926V549H1018V549H1110V527H1202" stroke="#ffc06f" fill="none" stroke-width="3"/>
+<path d="M282 368 H1202 M282 468 H1202" stroke="#35393e"/>
+<text x="59" y="619" font-family="Public Sans, Helvetica, Arial, sans-serif" font-size="22" font-weight="400" fill="#b4b5bb" text-anchor="start">Stored at 6</text>
+<text x="232" y="619" font-family="IBM Plex Mono, Menlo, monospace" font-size="23" font-weight="600" fill="#78e4ca" text-anchor="start">B   001</text>
+<text x="368" y="619" font-family="IBM Plex Mono, Menlo, monospace" font-size="23" font-weight="600" fill="#ffc06f" text-anchor="start">F   101</text>
+<text x="555" y="619" font-family="Public Sans, Helvetica, Arial, sans-serif" font-size="22" font-weight="400" fill="#f5f5f6" text-anchor="start">Both codes end in 01.</text>
+<path d="M834 578v8h368v-8" fill="none" stroke="#78e4ca" stroke-width="1.5"/>
+<text x="1018" y="619" font-family="Public Sans, Helvetica, Arial, sans-serif" font-size="21" font-weight="500" fill="#78e4ca" text-anchor="middle">All 78 offered bits match</text>
+</svg>

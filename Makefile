@@ -1,7 +1,7 @@
 PYTHON ?= python3
 BAZEL ?= bazel
 JOBS ?= 1
-UI_TESTS = tests/studio.test.mjs tests/track.test.mjs tests/channel.test.mjs tests/scan.test.mjs tests/horizon.test.mjs
+UI_TESTS = tests/studio.test.mjs tests/track.test.mjs tests/channel.test.mjs tests/scan.test.mjs tests/horizon.test.mjs tests/state.test.mjs
 WW = $(PYTHON) -B ./ww
 RATTLE = build/rattle/rattle
 KIT = build/community
@@ -158,10 +158,12 @@ tour:
 	$(PYTHON) tools/tour.py --build
 	$(PYTHON) tools/channel_lab.py --render
 	$(PYTHON) tools/check_scan.py --render
+	$(PYTHON) tools/state_lab.py --render
 	$(PYTHON) tools/identity.py
 
 check-tour:
 	$(PYTHON) tools/check_tour.py
+	$(PYTHON) tools/state_lab.py --replay
 	$(PYTHON) tools/check_memory.py
 	$(PYTHON) tools/check_scan.py
 	$(PYTHON) tools/channel_lab.py --replay

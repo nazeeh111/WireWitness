@@ -98,6 +98,7 @@ def files(root=ROOT, notices=None):
         "docs/demo.html",
         "docs/scan.html",
         "docs/horizon.html",
+        "docs/state.html",
         "kernel/src/main.rt",
         "LICENSE",
         "NOTICE",

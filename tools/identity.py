@@ -230,6 +230,88 @@ def scan_chart():
     return "\n".join(image) + "\n"
 
 
+def memory_chart():
+    """Two measured histories. All columns are pre-edge samples, including code."""
+    example = json.loads((ROOT / "integration/axil_write/six.json").read_bytes())
+    b, f = (example["traces"][i] for i in (1, 5))
+    cut, lag = example["cut"], example["delay"]
+    if (cut, lag, b["response"], f["response"], b["code"][cut], f["code"][cut]) != (
+        6,
+        4,
+        "1000",
+        "1001",
+        1,
+        5,
+    ):
+        raise ValueError("The queue comparison changed")
+    gold = "#ffc06f"
+    start = 282
+    step = 92
+    edge = start + cut * step
+    last = start + 10 * step
+    out = [
+        '<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="title desc" width="1280" height="664" viewBox="0 0 1280 664">',
+        '<title id="title">Why a four-clock alarm needs memory</title>',
+        '<desc id="desc">Two simulated AXI-Lite traces. Only F queued a write at 5. The 78 offered bits match from 6 through 9. Both alarms rise at 6. Only F rises again at 9.</desc>',
+        '<rect width="1280" height="664" rx="16" fill="#131518"/>',
+        mark(58, 38),
+        txt(128, 66, "WireWitness", 30, INK, 650),
+        txt(1202, 64, "AXI-LITE   /   FOUR-CLOCK ALARM", 18, DIM, 500, "end", True),
+        txt(57, 139, "Which write is still waiting?", 52, INK, 650),
+        txt(59, 184, "Only run F queued a write at sample 5. Its alarm must fire at 9.", 25),
+        f'<rect x="{edge}" y="228" width="{step * 4}" height="339" fill="#162d29"/>',
+        f'<rect x="{edge - step}" y="271" width="{step}" height="92" fill="#372c20"/>',
+        f'<rect x="{last - step}" y="471" width="{step}" height="96" fill="#3a2e21"/>',
+        txt(60, 255, "Sample", 20),
+    ]
+    for i in range(11):
+        x = start + i * step
+        line = "#75ccba" if i == cut else "#35393e"
+        out.append(f'<path d="M{x} 270 V567" stroke="{line}" stroke-width="1.4"/>')
+        if i < 10:
+            out.append(
+                txt(x + step // 2, 255, i, 22, gold if i in (5, 9) else DIM, 400, "middle", True)
+            )
+    for row, (key, name) in enumerate(
+        [("queued", "Queued write"), ("probe", "Tap bus"), ("ww_alarm", "Alarm")]
+    ):
+        y = 318 + 100 * row
+        out.append(txt(59, y + 7, name, 22, INK, 550))
+        for tr, (label, record, c) in enumerate((("B", b, MINT), ("F", f, gold))):
+            base = y + tr * 40 - 20
+            out.append(txt(246, base + 7, label, 21, c, 600, "middle", True))
+            signals = record["signals"]
+            if key == "probe":
+                for i in range(10):
+                    word = "".join(signals[k][i] for k in reversed(example["probe_lsb_first"]))
+                    out.append(
+                        txt(start + i * step + step // 2, base + 7, word, 22, c, 400, "middle", True)
+                    )
+            else:
+                path = ""
+                for i, v in enumerate(signals[key]):
+                    x = start + i * step
+                    high = base - 11
+                    if v == "1":
+                        out.append(
+                            f'<rect x="{x}" y="{high}" width="{step}" height="22" fill="{c}" opacity=".15"/>'
+                        )
+                    level = high if v == "1" else base + 11
+                    path += (f"M{x} " if not i else "V") + f"{level}H{x + step}"
+                out.append(f'<path d="{path}" stroke="{c}" fill="none" stroke-width="3"/>')
+    out += [
+        f'<path d="M{start} 368 H{last} M{start} 468 H{last}" stroke="#35393e"/>',
+        txt(59, 619, "Stored at 6", 22),
+        txt(232, 619, "B   001", 23, MINT, 600, "start", True),
+        txt(368, 619, "F   101", 23, gold, 600, "start", True),
+        txt(555, 619, "Both codes end in 01.", 22, INK),
+        f'<path d="M{edge} 578v8h{step * 4}v-8" fill="none" stroke="{MINT}" stroke-width="1.5"/>',
+        txt(edge + 2 * step, 619, "All 78 offered bits match", 21, MINT, 500, "middle"),
+        "</svg>",
+    ]
+    return "\n".join(out) + "\n"
+
+
 def main():
     samples = scope_rows((ROOT / "integration/wbscope/readback.vcd").read_bytes())
     rows = [x for x in samples if 38 <= x["t"] <= 43]
@@ -242,6 +324,7 @@ def main():
         raise ValueError("The headline no longer describes the captured transaction.")
     MEDIA.mkdir(parents=True, exist_ok=True)
     (MEDIA / "scan.svg").write_text(scan_chart())
+    (MEDIA / "state.svg").write_text(memory_chart())
     figure = chart(rows)
     (MEDIA / "trigger.svg").write_text(figure)
     (MEDIA / "social.svg").write_text(chart(rows, True))

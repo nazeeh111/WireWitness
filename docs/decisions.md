@@ -2,6 +2,16 @@
 
 This is an index of decisions that affect interpretation of evidence. For commands, start at [installation](install.md) and [replay](verification.md). Each receipt describes one run. Build locally to check it again.
 
+## 2026-12-24 · Price storage separately from probes
+
+Two detectors can agree on every legal execution yet need different memory on impossible input words. Preserve the original completion when it matters. On a refinement, require a verified upper bound on all legal moves and concrete, mutually distinguishable legal histories for the lower bound. The [AXI comparison](../benchmarks/residual/) keeps three earlier inconclusive runs. Paired projection recovered them with the original native search budget.
+
+The [128-clock implementation](pulse.md) has separate theorems for the unrestricted data minimum and the best partition using independent three-sample codebooks. The [hand comparison](../benchmarks/residual/hand.md) shows why neither measure orders installations by placed area. Across two platforms five of 51 clock estimates differed. Keep both records.
+
+On a terminal path only reportable events need the spacing guarantee. Pin the decoded controller and original predicate in the independent queue checker. Check the pulse implementation against an immutable snapshot of its native question inputs before emitting the monitor, testbench or reference. [Regression tests](../tests/test_spacing.py) include an event with no successor and direct mutations through the Python object.
+
+[The six histories](state.html) come from simulation of the controller and exported observer. The downloadable VCD places the sampled values on a synthetic time grid. Each of the six scans uses only the three-bit tap bus, clock and sampled reset. Rebuild and check the embedded download with `python3 tools/state_lab.py --replay`.
+
 ## 2026-12-21 · Preserve the recorded payload
 
 A control projection with one zero payload per move is enough for some questions about a priced menu. A specific trace also needs *joint* freedom. The [counterexample](verification.md#independent-payloads) with a bus restricted to 00 and 11 explains the difference. Check every omitted bit and leave them free simultaneously for each retained row. Preserve both concrete input histories when a reading is missing.
