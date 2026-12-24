@@ -1,0 +1,558 @@
+{
+  "profiles": {
+    "axil_d6": {
+      "identity": {
+        "free": 8,
+        "gates": 824,
+        "label": "Projected window encoder preserves output and next code",
+        "leaves": 48
+      },
+      "invariant": {
+        "free": 0,
+        "gates": 24226,
+        "label": "Legal memory invariant and representative transitions",
+        "leaves": 1
+      },
+      "legal": {
+        "build_ns": 2257514857,
+        "eda": {
+          "attachment": {
+            "dut_ports": 19,
+            "pin_bits": 3
+          },
+          "dut_preservation": {
+            "dut_output_bits": 74,
+            "state_bits": 74,
+            "tap_bus_bits": 3
+          },
+          "integration_elaborated": true,
+          "monitor_replay": true,
+          "state_relation": "all_representative_transitions",
+          "window_equivalence": {
+            "pin_bits": 3,
+            "samples": 7,
+            "word_bits": 21
+          },
+          "yosys_sat_checks": 7
+        },
+        "mapping": {
+          "carry": 1,
+          "cells": {
+            "SB_CARRY": 1,
+            "SB_DFFESR": 4,
+            "SB_DFFSR": 4,
+            "SB_LUT4": 36
+          },
+          "ff": 8,
+          "lut4": 36,
+          "ram": 0
+        },
+        "monitor": {
+          "band": 1,
+          "data_bits": 4,
+          "data_states": 13,
+          "delay": 6,
+          "history_bits": 17,
+          "kind": "window",
+          "legal_data": {
+            "all_menu": true,
+            "cut": 8,
+            "data_bits_lower": 4,
+            "data_bits_upper": 4,
+            "data_states_lower": 13,
+            "data_states_upper": 13,
+            "pairs": 78
+          },
+          "pins": [
+            {
+              "index": 0,
+              "net": "reg_wr_en",
+              "oldest": 5
+            },
+            {
+              "index": 1,
+              "net": "s_axil_awready",
+              "oldest": 6
+            },
+            {
+              "index": 2,
+              "net": "s_axil_wready",
+              "oldest": 6
+            }
+          ],
+          "startup_bits": 3,
+          "state_bits": 8,
+          "sticky_bits": 1,
+          "total_detector": {
+            "data_bits": 5,
+            "data_states": 21,
+            "minimum_for": "total_detector",
+            "separating_tests": 20
+          },
+          "valid": "warm"
+        },
+        "product": {
+          "live": 13,
+          "moves": 3992,
+          "tuples": 292
+        },
+        "questions": 349,
+        "replay_ns": 1829090714,
+        "sha256": {
+          "closed.ww": "dd57ea13b0d72d9fa936413cdce7f4b38d055d0d21cfc540d611b132533a51be",
+          "horizon.json": "aa38b33119da45162bb5250245e9402fe32a9e5f6f8ad502bdef9c271be1f94e",
+          "monitor.sv": "920bc0c40acd171b7865f03263a7f0d0b17831e30fb36d828c55a39257ac06f0",
+          "reference.sv": "cc498668ced9597c1e19264c379db6ee8c657b158c6ddb5f3be426ef2170b011",
+          "relation.sv": "30e0c3da7dc1bf45b1dabf8c080b8569587aa89f95fe9622a78f78d463143313"
+        }
+      },
+      "total": {
+        "build_ns": 2215537086,
+        "eda": {
+          "attachment": {
+            "dut_ports": 19,
+            "pin_bits": 3
+          },
+          "dut_preservation": {
+            "dut_output_bits": 74,
+            "state_bits": 74,
+            "tap_bus_bits": 3
+          },
+          "integration_elaborated": true,
+          "monitor_replay": true,
+          "state_relation": "all_binary_transitions",
+          "window_equivalence": {
+            "pin_bits": 3,
+            "samples": 7,
+            "word_bits": 21
+          },
+          "yosys_sat_checks": 7
+        },
+        "mapping": {
+          "carry": 1,
+          "cells": {
+            "SB_CARRY": 1,
+            "SB_DFFESR": 4,
+            "SB_DFFSR": 5,
+            "SB_LUT4": 56
+          },
+          "ff": 9,
+          "lut4": 56,
+          "ram": 0
+        },
+        "monitor": {
+          "band": 1,
+          "data_bits": 5,
+          "data_states": 21,
+          "delay": 6,
+          "history_bits": 17,
+          "kind": "window",
+          "minimum_for": "total_detector",
+          "pins": [
+            {
+              "index": 0,
+              "net": "reg_wr_en",
+              "oldest": 5
+            },
+            {
+              "index": 1,
+              "net": "s_axil_awready",
+              "oldest": 6
+            },
+            {
+              "index": 2,
+              "net": "s_axil_wready",
+              "oldest": 6
+            }
+          ],
+          "separating_tests": 20,
+          "startup_bits": 3,
+          "state_bits": 9,
+          "sticky_bits": 1,
+          "valid": "warm"
+        },
+        "questions": 346,
+        "replay_ns": 1332452367,
+        "sha256": {
+          "closed.ww": "a756bfbe18c940a425ea84d2dffe504bc10e0b3820c13f2c8ed5ee92500a705e",
+          "horizon.json": "f0d5a512cae5d678463e80e645ca1bd77b37f26fe6f3815248e3ce6d905012d6",
+          "monitor.sv": "4f30d2253fdeff36287a7e9ab43c6fb74feadd802ac0a42ed0f5039d97db63d8",
+          "reference.sv": "cc498668ced9597c1e19264c379db6ee8c657b158c6ddb5f3be426ef2170b011",
+          "relation.sv": "fd1f242d8900786aef2449079770ba98feda5874d017b511da4f893a34efa76d"
+        }
+      }
+    },
+    "axil_d7": {
+      "identity": {
+        "free": 8,
+        "gates": 1150,
+        "label": "Projected window encoder preserves output and next code",
+        "leaves": 48
+      },
+      "invariant": {
+        "free": 0,
+        "gates": 61476,
+        "label": "Legal memory invariant and representative transitions",
+        "leaves": 1
+      },
+      "legal": {
+        "build_ns": 3581404151,
+        "eda": {
+          "attachment": {
+            "dut_ports": 19,
+            "pin_bits": 3
+          },
+          "dut_preservation": {
+            "dut_output_bits": 74,
+            "state_bits": 74,
+            "tap_bus_bits": 3
+          },
+          "integration_elaborated": true,
+          "monitor_replay": true,
+          "state_relation": "all_representative_transitions",
+          "window_equivalence": {
+            "pin_bits": 3,
+            "samples": 8,
+            "word_bits": 24
+          },
+          "yosys_sat_checks": 7
+        },
+        "mapping": {
+          "carry": 1,
+          "cells": {
+            "SB_CARRY": 1,
+            "SB_DFFESR": 4,
+            "SB_DFFSR": 5,
+            "SB_LUT4": 62
+          },
+          "ff": 9,
+          "lut4": 62,
+          "ram": 0
+        },
+        "monitor": {
+          "band": 1,
+          "data_bits": 5,
+          "data_states": 19,
+          "delay": 7,
+          "history_bits": 20,
+          "kind": "window",
+          "legal_data": {
+            "all_menu": true,
+            "cut": 9,
+            "data_bits_lower": 5,
+            "data_bits_upper": 5,
+            "data_states_lower": 19,
+            "data_states_upper": 19,
+            "pairs": 171
+          },
+          "pins": [
+            {
+              "index": 0,
+              "net": "reg_wr_en",
+              "oldest": 6
+            },
+            {
+              "index": 1,
+              "net": "s_axil_awready",
+              "oldest": 7
+            },
+            {
+              "index": 2,
+              "net": "s_axil_wready",
+              "oldest": 7
+            }
+          ],
+          "startup_bits": 3,
+          "state_bits": 9,
+          "sticky_bits": 1,
+          "total_detector": {
+            "data_bits": 6,
+            "data_states": 34,
+            "minimum_for": "total_detector",
+            "separating_tests": 33
+          },
+          "valid": "warm"
+        },
+        "product": {
+          "live": 19,
+          "moves": 5904,
+          "tuples": 429
+        },
+        "questions": 349,
+        "replay_ns": 3162358959,
+        "sha256": {
+          "closed.ww": "77e03db087397d1ae68260e6bc9e6984c790dc0196e1fc29198b3fe48e3fdea7",
+          "horizon.json": "4d191b7db10e1292acc0110006c306b3967fed08fa2d8371e4f7a8947fe4670b",
+          "monitor.sv": "484f342527eeb0560f76dc488045b1fd54d6d43c9d1e2df31fe91ed77a477b0a",
+          "reference.sv": "2335b7b0bfb51f35ca2053ed610231d4270b8679d49587c489f8b96c22fcae63",
+          "relation.sv": "2e6c67a05cec24f7edd55d38a48e8fd828f4eeb2251338d789458b5f6e6b79b5"
+        }
+      },
+      "total": {
+        "build_ns": 2547582659,
+        "eda": {
+          "attachment": {
+            "dut_ports": 19,
+            "pin_bits": 3
+          },
+          "dut_preservation": {
+            "dut_output_bits": 74,
+            "state_bits": 74,
+            "tap_bus_bits": 3
+          },
+          "integration_elaborated": true,
+          "monitor_replay": true,
+          "state_relation": "all_binary_transitions",
+          "window_equivalence": {
+            "pin_bits": 3,
+            "samples": 8,
+            "word_bits": 24
+          },
+          "yosys_sat_checks": 7
+        },
+        "mapping": {
+          "carry": 1,
+          "cells": {
+            "SB_CARRY": 1,
+            "SB_DFFESR": 4,
+            "SB_DFFSR": 6,
+            "SB_LUT4": 94
+          },
+          "ff": 10,
+          "lut4": 94,
+          "ram": 0
+        },
+        "monitor": {
+          "band": 1,
+          "data_bits": 6,
+          "data_states": 34,
+          "delay": 7,
+          "history_bits": 20,
+          "kind": "window",
+          "minimum_for": "total_detector",
+          "pins": [
+            {
+              "index": 0,
+              "net": "reg_wr_en",
+              "oldest": 6
+            },
+            {
+              "index": 1,
+              "net": "s_axil_awready",
+              "oldest": 7
+            },
+            {
+              "index": 2,
+              "net": "s_axil_wready",
+              "oldest": 7
+            }
+          ],
+          "separating_tests": 33,
+          "startup_bits": 3,
+          "state_bits": 10,
+          "sticky_bits": 1,
+          "valid": "warm"
+        },
+        "questions": 346,
+        "replay_ns": 1609483579,
+        "sha256": {
+          "closed.ww": "3e10385e1ee9a7a24c3114645c8f504e9141bd5c3083ec9b5a96b8c79a44ae67",
+          "horizon.json": "962746e0fa73ac7d7d175584679a44c9024f256d3507db717bff78e29ff7fba4",
+          "monitor.sv": "f1432187290f1f93c26cb4e50cac678577994f24a1af8ba4df6ea75a0a36f0f2",
+          "reference.sv": "2335b7b0bfb51f35ca2053ed610231d4270b8679d49587c489f8b96c22fcae63",
+          "relation.sv": "e17b1ee82d4a1059f8d765553bc2c0c4816c7620d64f7796c30ed0d4e908c8d3"
+        }
+      }
+    },
+    "axil_d8": {
+      "identity": {
+        "free": 8,
+        "gates": 1642,
+        "label": "Projected window encoder preserves output and next code",
+        "leaves": 48
+      },
+      "invariant": {
+        "free": 0,
+        "gates": 94581,
+        "label": "Legal memory invariant and representative transitions",
+        "leaves": 1
+      },
+      "legal": {
+        "build_ns": 6183530503,
+        "eda": {
+          "attachment": {
+            "dut_ports": 19,
+            "pin_bits": 3
+          },
+          "dut_preservation": {
+            "dut_output_bits": 74,
+            "state_bits": 74,
+            "tap_bus_bits": 3
+          },
+          "integration_elaborated": true,
+          "monitor_replay": true,
+          "state_relation": "all_representative_transitions",
+          "window_equivalence": {
+            "pin_bits": 3,
+            "samples": 9,
+            "word_bits": 27
+          },
+          "yosys_sat_checks": 7
+        },
+        "mapping": {
+          "carry": 2,
+          "cells": {
+            "SB_CARRY": 2,
+            "SB_DFFESR": 5,
+            "SB_DFFSR": 5,
+            "SB_LUT4": 83
+          },
+          "ff": 10,
+          "lut4": 83,
+          "ram": 0
+        },
+        "monitor": {
+          "band": 1,
+          "data_bits": 5,
+          "data_states": 28,
+          "delay": 8,
+          "history_bits": 23,
+          "kind": "window",
+          "legal_data": {
+            "all_menu": true,
+            "cut": 10,
+            "data_bits_lower": 5,
+            "data_bits_upper": 5,
+            "data_states_lower": 28,
+            "data_states_upper": 28,
+            "pairs": 378
+          },
+          "pins": [
+            {
+              "index": 0,
+              "net": "reg_wr_en",
+              "oldest": 7
+            },
+            {
+              "index": 1,
+              "net": "s_axil_awready",
+              "oldest": 8
+            },
+            {
+              "index": 2,
+              "net": "s_axil_wready",
+              "oldest": 8
+            }
+          ],
+          "startup_bits": 4,
+          "state_bits": 10,
+          "sticky_bits": 1,
+          "total_detector": {
+            "data_bits": 6,
+            "data_states": 55,
+            "minimum_for": "total_detector",
+            "separating_tests": 54
+          },
+          "valid": "warm"
+        },
+        "product": {
+          "live": 28,
+          "moves": 8728,
+          "tuples": 632
+        },
+        "questions": 349,
+        "replay_ns": 5698000463,
+        "sha256": {
+          "closed.ww": "cb706cc5325bc9d74e8c71b32f507fe037ffe818728b364a0f400852e4331cc5",
+          "horizon.json": "ca627e070ced748249fb45605baf754a4f3238c930c4bab3e206fddadfa0dc2a",
+          "monitor.sv": "160bb9399c735d87301becbcc9934ea5176092c0c052f4a9a87c1053d323bdd5",
+          "reference.sv": "fcfe3fd352b60b5c130acef39d125eb71718399310ff2f606528766769c01f79",
+          "relation.sv": "a747e84e948fb7bb84f940ae44ee7e2e09080ca9f97320c814c4f0f6ffbadd96"
+        }
+      },
+      "total": {
+        "build_ns": 3643020862,
+        "eda": {
+          "attachment": {
+            "dut_ports": 19,
+            "pin_bits": 3
+          },
+          "dut_preservation": {
+            "dut_output_bits": 74,
+            "state_bits": 74,
+            "tap_bus_bits": 3
+          },
+          "integration_elaborated": true,
+          "monitor_replay": true,
+          "state_relation": "all_binary_transitions",
+          "window_equivalence": {
+            "pin_bits": 3,
+            "samples": 9,
+            "word_bits": 27
+          },
+          "yosys_sat_checks": 7
+        },
+        "mapping": {
+          "carry": 2,
+          "cells": {
+            "SB_CARRY": 2,
+            "SB_DFFESR": 5,
+            "SB_DFFSR": 6,
+            "SB_LUT4": 143
+          },
+          "ff": 11,
+          "lut4": 143,
+          "ram": 0
+        },
+        "monitor": {
+          "band": 1,
+          "data_bits": 6,
+          "data_states": 55,
+          "delay": 8,
+          "history_bits": 23,
+          "kind": "window",
+          "minimum_for": "total_detector",
+          "pins": [
+            {
+              "index": 0,
+              "net": "reg_wr_en",
+              "oldest": 7
+            },
+            {
+              "index": 1,
+              "net": "s_axil_awready",
+              "oldest": 8
+            },
+            {
+              "index": 2,
+              "net": "s_axil_wready",
+              "oldest": 8
+            }
+          ],
+          "separating_tests": 54,
+          "startup_bits": 4,
+          "state_bits": 11,
+          "sticky_bits": 1,
+          "valid": "warm"
+        },
+        "questions": 346,
+        "replay_ns": 2585648739,
+        "sha256": {
+          "closed.ww": "3c16b33d7f0222e826055ed7fc5e11273994c197efe4531ebbd566c3324182da",
+          "horizon.json": "81e573d2768bcc5f5d9dd2cfb560b77d6dc8f28456b36a32e1fff986181f948a",
+          "monitor.sv": "4028bba0a2a2385fd253db7e8337643098438b3cf7f0366a7a1b4b7fa2801379",
+          "reference.sv": "fcfe3fd352b60b5c130acef39d125eb71718399310ff2f606528766769c01f79",
+          "relation.sv": "7a90a37f9cc5370787153f21d765375060fae4e4075b2d31493e2f31fdfd199f"
+        }
+      }
+    }
+  },
+  "revision": "e8a04cbedb5c660c916b2a8b8ba8cfc4abb8f4de",
+  "tools": {
+    "checker_sha256": "f745c078468de5f1a1f178ced71123bb5efc01e23986b79616809652658591ed",
+    "iverilog": "Icarus Verilog version 14.0 (devel) (s20260301-670-g2b8d42dc0-dirty)",
+    "python": "3.13.18",
+    "yosys": "Yosys 0.70+219 (git sha1 5053d0e26, Release, Clang /usr/bin/clang++ 21.1.8)",
+    "z3": "Z3 version 4.15.5 - 64 bit"
+  }
+}

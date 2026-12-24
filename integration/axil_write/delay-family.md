@@ -38,7 +38,7 @@ A string starts with either 0 or 100. These two cases leave D−1 and D−3 posi
 
 For the matching lower bound, select any such D-bit string with at least one 1. Begin with controls 3, 16, 0. On the next D samples drive 3 for every 1. After every 1 except the last, drive 4 then 16 to release the previous response and acknowledge the held write. Drive 0 elsewhere. For the all-zero string begin with 3, 16, 1 and drive 2 followed by zeros through the D samples. No simultaneous acceptance under stall occurs in this case. Either way the last D samples have exactly the desired event pattern and both slots end occupied with the response stalled. No alarm has yet reached the sticky flag. Give the same D idle samples to all histories. All 78 menu bits agree and the required replies reproduce the chosen string. Therefore any correct reporter needs at least N(D) data states.
 
-This counting argument is specific to the control behavior of this design. It does not assert that the general compiler always finds these encodings. The controller identities have independent hardware checks. The all-D counting and construction are mathematical arguments, separate from the AnTT proofs of particular memory bounds.
+[Both AnTT kernels](../../docs/evidence/axi-spacing.json) check the all-delay construction on the decoded controller. [The proof](../../theory/access/WriteFamily.antt) uses an equivalent construction with a quiet self-loop and a three-clock return cycle. It gives the exact bit requirement for every positive D. The direct SystemVerilog quotation in this proof is for D = 4. For other delays the mathematical existence of a minimum-width encoding alone says nothing about the size, timing or correctness of a particular emitted circuit.
 
 ## Replay and scope
 

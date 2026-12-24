@@ -1,0 +1,227 @@
+-- Every positive delay on this same controller. A candidate at a pair
+-- of empty slots is confirmed on the next edge by two full slots with
+-- register write disabled. Payload is unrestricted throughout.
+abbrev pub candidate : Word → Bool
+candidate w = w.1.0 && w.1.1.0
+
+abbrev pub confirm : Word → Bool
+confirm w = not w.0 && not w.1.0 && not w.1.1.0
+
+abbrev sample : State → Word
+sample s = ((image s).1, (not (image s).4, (not (image s).5, tt)))
+
+-- Local facts about each quoted mode. They lift to arbitrary paths
+-- and to all 208 primitive rows, including repeated control projections.
+pub mode-law : (m : Mode) →
+    ((mode m).2 ≡ sample (mode m).0) ×
+    ((candidate (mode m).2 && confirm (sample (mode m).1)) ≡ (mode m).3) ×
+    ((confirm (mode m).2 && candidate (mode m).2) ≡ false) ×
+    ((confirm (mode m).2 && candidate (sample (mode m).1)) ≡ false)
+-- @modes
+
+after : (x y : Edge) → anywhere.source y ≡ anywhere.next x →
+    observe-pins y ≡ sample (anywhere.next x)
+after x y adj = (mode-law (row y.0).0).0 ∙ ap sample adj
+
+pub resolve-pair : (x y : Edge) → anywhere.source y ≡ anywhere.next x →
+    (candidate (observe-pins x) && confirm (observe-pins y)) ≡ emission x
+resolve-pair x y adj = ap (λ v. candidate (observe-pins x) && confirm v) (after x y adj)
+    ∙ (mode-law (row x.0).0).1
+
+blocked : (a b : Bool) → (a && b) ≡ false → b ≡ true → a ≡ false
+blocked false b dead on = refl
+blocked true b dead on = absurd (false≢true (sym dead ∙ on))
+
+earlier-off : (x y : Edge) → anywhere.source y ≡ anywhere.next x →
+    confirm (observe-pins y) ≡ false → emission x ≡ false
+earlier-off x y adj off =
+    sym (resolve-pair x y adj)
+    ∙ ap (λ b. candidate (observe-pins x) && b) off
+    ∙ and-false (candidate (observe-pins x))
+
+immediate : (x : Edge) → candidate (observe-pins x) ≡ true → confirm (observe-pins x) ≡ false
+immediate x on =
+    blocked (confirm (observe-pins x)) (candidate (observe-pins x)) (mode-law (row x.0).0).2 on
+
+prior : (x y : Edge) → anywhere.source y ≡ anywhere.next x →
+    candidate (observe-pins y) ≡ true → confirm (observe-pins x) ≡ false
+prior x y adj on =
+    blocked (confirm (observe-pins x)) (candidate (sample (anywhere.next x)))
+        (mode-law (row x.0).0).3 (sym (ap candidate (after x y adj)) ∙ on)
+
+pub refractory : (s : State) (xs : List Edge) (x : Edge) → Legal anywhere s (x ∷ xs) →
+    candidate (observe-pins x) ≡ true → Gap.Blank two (map emission xs)
+refractory s [] x legal on = tt
+refractory s [ y ] x legal on = (earlier-off y x legal.1 (immediate x on), tt)
+refractory s (y ∷ z ∷ xs) x legal on =
+    (earlier-off y x legal.1 (immediate x on),
+     (earlier-off z y legal.0.1 (prior y x legal.1 on), tt))
+
+pub resolver : Gap.Rules anywhere emission two observe-pins candidate confirm
+resolver = (λ s xs x y edge. resolve-pair x y edge.1, refractory)
+
+-- Reach the stalled response and two full slots without a pulse.
+-- Consume the old response and complete the saved request on the
+-- next two edges. A simultaneous stalled acceptance closes the loop.
+abbrev position : ℕ → State
+position zero = s-12
+position (suc zero) = s-6
+position (suc (suc k)) = s-10
+
+abbrev release : ℕ → Edge
+release zero = witness r-170
+release (suc t) = witness r-51
+
+return-path : (t : ℕ) → t < two →
+    Gap.Row reset emission (position t) (position (suc t)) false (release t)
+return-path zero ok = (refl, refl, refl, refl)
+return-path (suc zero) ok = (refl, refl, refl, refl)
+return-path (suc (suc t)) ok = absurd (not-suc-le-zero (le_of_suc-le-suc (le_of_suc-le-suc ok)))
+
+pub recurrence-cycle : Gap.Cycle reset emission two four
+recurrence-cycle = record {
+    q = position;
+    hold = witness r-168;
+    fire = witness r-157;
+    step = release;
+    at-rest = (refl, refl, refl, refl);
+    pulse = (refl, refl, refl, refl);
+    tick = return-path;
+    seed = (s-0, witness r-164 ∷ witness r-153 ∷ witness r-51 ∷ witness r-5 ∷ [],
+        ((((refl, refl, refl), refl, refl), refl, refl), refl, refl), refl);
+    begins = refl;
+    empty = ((((tt, refl), refl), refl), refl)
+}
+
+
+-- Transfer the lower and upper bounds to the quoted circuit, using
+-- exactly the same six sampled registers, five drive bits and arbitrary
+-- payload as the four-clock implementation. D counts active clocks.
+gap-label : (xs : List Edge) → Gap.event emission xs ≡ target xs
+gap-label [] = refl
+gap-label (x ∷ xs) = refl
+
+mod _ (D : ℕ) {W : Type 0} (view : Bus → W) (raw : List W → W → Bool) where
+    abbrev pub OnTime : List Bus → Type 0
+    OnTime [] = Unit {0}
+    OnTime (x ∷ xs) = D ≤ length xs →
+        raw (map view xs) (view x) ≡ newest (drop D (x ∷ xs))
+
+    abbrev pub Reports : Type 0
+    Reports = (v : Registers) (u : Drive) (us : List Supply) →
+        OnTime (run (reset-dut v u) us).1
+
+    pub transfer : Reports → (s : State) (xs : List Edge) (x : Edge) →
+        Legal reset s (x ∷ xs) → D ≤ length xs →
+        raw (map (λ y. view (menu y)) xs) (view (menu x)) ≡ Gap.event emission (drop D (x ∷ xs))
+    transfer ok s xs x p warm =
+        let start = reset-image s (started s (x ∷ xs) p) in
+        let inputs = map issue (x ∷ xs) in
+        let same = (λ i. (run (start.2 i) inputs).1) ∙
+            (λ i. (simulated s (x ∷ xs) p i).1) in
+        let seen = subst OnTime same (ok start.0 start.1 inputs) in
+        ap (λ l. raw l (view (menu x))) (sym (map-map view menu xs)) ∙
+        seen (le_trans warm (le_of_eq (sym (length-map xs menu)))) ∙
+        sym (match-label D (x ∷ xs)) ∙ sym (gap-label (drop D (x ∷ xs)))
+
+    pub family-feedback : Reports →
+        {M : Type 0} (save : List W → M)
+        (predict : M → Bool → List W → W → Bool) →
+        ((xs ys : List W) (y : W) → length xs ≡ four + (D + two) + D →
+            predict (save xs) (sticky D raw xs) ys y ≡ raw (ys ++ xs) y) →
+        (w : ℕ) (write : M → Tape Bool w) → Injective write → Gap.size two D ≤ capacity w
+    family-feedback good save predict factors =
+        Gap.feedback-lower reset emission two four recurrence-cycle D D (le_refl D)
+            (λ z. view (menu z)) raw (transfer good) save predict
+            (λ a u. factors (map (λ z. view (menu z)) a.1)
+                (map (λ z. view (menu z)) u.0) (view (menu u.1))
+                (length-map a.1 (λ z. view (menu z)) ∙ a.3)
+             ∙ ap (λ l. raw l (view (menu u.1)))
+                (sym (map-append (λ z. view (menu z)) u.0 a.1)))
+
+pub family-states : (D : ℕ) {W : Type 0} (view : Bus → W) (j : ℕ) (m : Mealy (Slots j) W) →
+    Reports D view (λ xs x. m.output (memory m xs) x) → Gap.size two D ≤ j
+family-states D view j m good = Gap.lower reset emission two four recurrence-cycle D D
+    (le_refl D) (λ z. view (menu z)) j m (transfer D view (λ xs x. m.output (memory m xs) x) good)
+
+pub family-bits : (D : ℕ) {W : Type 0} (view : Bus → W) (w : ℕ) (m : Mealy (Tape Bool w) W) →
+    Reports D view (λ xs x. m.output (memory m xs) x) → Gap.size two D ≤ capacity w
+family-bits D view w m good = Gap.bit-lower reset emission two four recurrence-cycle D D
+    (le_refl D) (λ z. view (menu z)) w m (transfer D view (λ xs x. m.output (memory m xs) x) good)
+
+mod _ (D : ℕ) {M : Type 0} (m : Mealy M Word) where
+    pub all-entries : Correct anywhere (Gap.event emission) D D (le_refl D) observe-pins m →
+        (s : State) (us : List Supply) → OnTime D tap (read m) (run (image s) us).1
+    all-entries ok s us =
+        let path = projected s us in
+        subst (OnTime D tap (read m)) (sym (λ i. (path.2 i).1)) (deliver s path.0 path.1)
+      where
+        deliver : (s : State) (xs : List Edge) → Legal anywhere s xs →
+            OnTime D tap (read m) (map menu xs)
+        deliver s [] p = tt
+        deliver s (x ∷ xs) p = λ warm.
+            ap (λ l. read m l (observe-pins x)) (map-map tap menu xs) ∙
+            ok s xs x p (le_trans warm (le_of_eq (length-map xs menu))) ∙
+            gap-label (drop D (x ∷ xs)) ∙ match-label D (x ∷ xs)
+
+    pub all-resets : Correct anywhere (Gap.event emission) D D (le_refl D) observe-pins m →
+        Reports D tap (read m)
+    all-resets ok v u us =
+        let start = reset-covered v u in
+        subst (λ q. OnTime D tap (read m) (run q us).1) (sym start.2) (all-entries ok start.0 us)
+
+pub family-upper : (d : ℕ) →
+    Reports (suc d) tap (read (Gap.observer two d candidate confirm))
+family-upper d = all-resets (suc d) (Gap.observer two d candidate confirm)
+    (Gap.upper two d candidate confirm anywhere emission observe-pins resolver (suc d) (le_refl (suc d)))
+
+abbrev pub Realizes : ℕ → ℕ → Type 0
+Realizes D w = (m : Mealy (Tape Bool w) Word) × Reports D tap (read m)
+
+pub family-width : (d w : ℕ) → Realizes (suc d) w ↔ (Gap.size two (suc d) ≤ capacity w)
+family-width d w =
+    (λ m. family-bits (suc d) tap w m.0 m.1,
+     λ ok. let r = Gap.binary-upper two d candidate confirm anywhere emission observe-pins resolver
+                   (suc d) (le_refl (suc d)) w ok in
+           (r.0, all-resets (suc d) r.0 r.1))
+
+
+-- All variants of the residual timer after reset induce the same
+-- history of menu words. Thus one fixed initial reset valuation suffices
+-- even for the all-delay lower bound.
+mod _ (D : ℕ) {W : Type 0} (view : Bus → W) (raw : List W → W → Bool) where
+    abbrev pub GivenReset : Registers → Drive → Type 0
+    GivenReset v u = (us : List Supply) → OnTime D view raw (run (reset-dut v u) us).1
+
+    pub family-reset : (v : Registers) (u : Drive) → GivenReset v u → Reports D view raw
+    family-reset v u ok w d us = subst (OnTime D view raw)
+        (reset-independent v w u d us) (ok us)
+
+pub fixed-delay-states : (D : ℕ) (v : Registers) (u : Drive) →
+    {W : Type 0} (view : Bus → W) (j : ℕ) (m : Mealy (Slots j) W) →
+    GivenReset D view (λ xs x. m.output (memory m xs) x) v u → Gap.size two D ≤ j
+fixed-delay-states D v u view j m ok =
+    family-states D view j m (family-reset D view (λ xs x. m.output (memory m xs) x) v u ok)
+
+pub fixed-delay-width : (d : ℕ) (v : Registers) (u : Drive) (w : ℕ) →
+    ((m : Mealy (Tape Bool w) Word) × GivenReset (suc d) tap (read m) v u) ↔
+        (Gap.size two (suc d) ≤ capacity w)
+fixed-delay-width d v u w =
+    (λ r. (family-width d w).0 (r.0, family-reset (suc d) tap (read r.0) v u r.1),
+     λ room. let r = (family-width d w).1 room in (r.0, r.1 v u))
+
+-- Local block tables can use any naming of the valid states.
+-- Their clock delay is the sum of their lengths.
+pub family-bank : (b : Gap.Block) (bs : List Gap.Block) (plan : Gap.Plan two true (b ∷ bs)) →
+    Reports (Gap.span (b ∷ bs)) tap (read (Gap.bank two (b ∷ bs) plan candidate confirm))
+family-bank b bs plan =
+    let D = Gap.span (b ∷ bs) in
+    all-resets D (Gap.bank two (b ∷ bs) plan candidate confirm)
+        (Gap.bank-correct two b bs plan candidate confirm anywhere emission observe-pins
+            resolver D (le_refl D))
+
+pub family-layout : (b : Gap.Block) (bs : List Gap.Block) →
+    Gap.Fits two (b ∷ bs) → Realizes (Gap.span (b ∷ bs)) (Gap.storage (b ∷ bs))
+family-layout b bs ok =
+    let plan = Gap.canonical two true (b ∷ bs) ok in
+    (Gap.bank two (b ∷ bs) plan candidate confirm, family-bank b bs plan)

@@ -29,6 +29,17 @@ def mutated(bundle):
     graph = netlist["modules"]["ww_exposed"]
     rtl = (bundle / "monitor.sv").read_bytes()
 
+    # A confirmed pulse requires both occupied slots and a suppressed
+    # register write. Replace the firing edge with the quiet self-loop.
+    claims = emit(model, monitor, rtl, graph)
+    for before, after in (
+        ("confirm w = not w.0 && not w.1.0 && not w.1.1.0", "confirm w = not w.1.0 && not w.1.1.0"),
+        ("fire = witness r-157;", "fire = witness r-168;"),
+    ):
+        expect(claims.count(before) == 1, "Changed family proof shape")
+        claims = claims.replace(before, after)
+    yield "Pulse confirmation and return cycle", claims, {"mode-law", "recurrence-cycle"}
+
     def first(module, cell):
         return next(c for c in module["cells"].values() if c["type"] == cell)
 

@@ -231,6 +231,16 @@ What is joined in this instance?
 
 This links two **decoded** circuits. The user’s choice of event, original RTL elaboration, interpretation of the decoded gates, Python readers, wiring review and bit order are trusted. The checks pin the project, controller and source attachment by hash. Separate ABC PDR comparisons test original, flattened, independently cleared and iCE40-mapped circuits. They are external solver results. No argument here establishes analog reset behavior, a routed netlist or physical timing.
 
+### Why the bound holds at every positive delay
+
+[The extended receipt](evidence/axi-spacing.json) preserves the 45 four-clock statements and adds 18 family results in 222 declarations overall. [Both kernels](https://github.com/nazeeh111/WireWitness/actions/runs/51604967706) checked the same decoded controller and monitor subjects without native extensions or reported axioms. [WriteFamily.antt](../theory/access/WriteFamily.antt) establishes the following facts.
+
+1. The ready pair marks a candidate. Both ready bits low with register write enable low on the next clock confirm it. A candidate excludes events on the two preceding clocks. The [generic spacing proof](../theory/spacing/Lib.antt) constructs a reversible numbering of pending strings with two zeros between ones.
+2. From reset the controller can reach S12 quietly. Move 168 holds that state. Moves 170, 51 and 157 return to it with a pulse on the last move. Padding with the quiet loop realizes every allowed pending string at a common age with no earlier positive reports. Identical subsequent samples reveal the strings one bit at a time. The lower bound allows sticky feedback.
+3. `family-width` gives necessity and sufficiency for D ≥ 1. `fixed-delay-width` specializes to a known reset valuation. `family-bank` covers a chain of local encoders satisfying the stated table equations. `family-layout` constructs such tables with sufficient capacities. The [potential argument](../theory/potential/Lib.antt) gives a separate lower bound for partitions restricted to admissible block lengths. It measures the sum of local widths, which can exceed the global minimum.
+
+The [worked example](../integration/axil_write/delay-family.md) describes the sampling convention. This derivation does not read arbitrary segmented SystemVerilog implementations. An installed observer needs a separate check of its physical codes, pin order, startup and transition equations.
+
 ## Whole-capture diagnosis
 
 [`ww scan`](scan.md) uses the same closed control relation as `ww track`. Starting states are either the exact reset image or the entire reachable domain. Each VCD sample supplies a mask and the values at its known positions. Missing bits impose no restriction. A history must fit every sample in the selected prefix, with adjacent state labels equal. A legal finite history needs no outgoing transition after its last edge.

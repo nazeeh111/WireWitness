@@ -86,6 +86,16 @@ For each run the [translator](../src/wirewitness/residual.py) reconstructs two q
 - On **all** tapes and all next words, output agrees with the detector and the computed successor equals the encoding of the shifted tape.
 - The all-zero tape encodes reset. Each claimed code has a representative that encodes to it. The detector produces the answers that route every representative to its own leaf in the separating tree.
 
+### Projecting the encoder check
+
+One input can affect both reads of a window encoder. Compare the diagrams for the present tape and its one-clock shift in the same absolute column order. When both read a column, advance both with the same bit. At the two leaves, compare the stored state's alarm with the detector and its successor with the shifted code. This builds a predicate for a *bad* transition.
+
+Keep the new probe word and every position the detector reads. For any other position, combine the two possible bad-transition results by OR. This removes the position but preserves the existence of a counterexample. Rattle must still close the resulting question over every remaining assignment. OR would be wrong on a good-transition predicate.
+
+The compiler tries this on windows with at least 20 input positions and at most 12 retained ones. A limit of 32,768 diagram pairs bounds the traversal. `memory.identity = "paired"` records the choice. Old records retain their original proof question. The [AnTT argument](../theory/paired/Lib.antt) proves soundness and the transfer to the residual observer under the diagram interpretation. The column labels, conversion to NAND gates, and correspondence of both diagrams with their raw tapes remain host obligations. [Three longer AXI results](../benchmarks/residual/projection.json) exercise this path.
+
+### From memory checks to RTL
+
 The host checks the shape of the tree, constructs the NAND questions and links them to the general argument. Native replay consumes the submitted proof words and does not run minimization. A trusted SystemVerilog reader is needed to extend the proof to source text. In two specific cases the [reader](../tools/check_residual_quote.py) checks the entire monitor and its shift reference. Both AnTT kernels check the resulting equations. The [two receipts](../benchmarks/residual/results.json) include the detector, signed gates, new code, old shifts, physical register counts and the resulting outputs over arbitrary binary histories after sampled restart. These quotations do not parse the original RTL, verify Yosys or prove that the author chose the intended event.
 
 ```sh

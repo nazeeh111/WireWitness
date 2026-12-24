@@ -66,10 +66,29 @@ CLAIMS = [
     "reset-sufficient",
     "fixed-states",
     "fixed-width",
+    "mode-law",
+    "resolve-pair",
+    "refractory",
+    "resolver",
+    "recurrence-cycle",
+    "transfer",
+    "family-feedback",
+    "family-states",
+    "family-bits",
+    "all-entries",
+    "all-resets",
+    "family-upper",
+    "family-width",
+    "family-reset",
+    "fixed-delay-states",
+    "fixed-delay-width",
+    "family-bank",
+    "family-layout",
 ]
 LIBRARIES = {
     **{"residual/src/" + name: src for name, src in RESIDUAL.items()},
     "access/src/Lib.antt": "theory/access/Lib.antt",
+    "spacing/src/Lib.antt": "theory/spacing/Lib.antt",
 }
 EXAMPLE = ROOT / "integration/axil_write"
 PROJECT = "b9c4c63cca70e6ff410ed4b1b49ec5c0a012cc35597abac6746f0967b41cd776"
@@ -153,7 +172,7 @@ def stage(folder, upstream, text):
     project = folder / "certificate"
     contents = {folder / name: (ROOT / path).read_bytes() for name, path in LIBRARIES.items()}
     mounts = {"std": str(upstream / "antt/lib")}
-    for name in ("residual", "access", "certificate"):
+    for name in ("residual", "access", "spacing", "certificate"):
         contents[folder / name / "antt-project.json"] = canonical({"name": name, "mounts": mounts})
         mounts[name] = str(folder / name)
     contents[project / "src/Lib.antt"] = text.encode()

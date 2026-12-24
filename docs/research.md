@@ -84,6 +84,12 @@ A different problem arises when the original RTL forbids some probe sequences. O
 
 State count, register count and placed size can also disagree. The [eight paired comparisons](../benchmarks/residual/) include a smaller AXI-Lite implementation with a slower path and a parity case with no data savings. They also compare with delaying the previous alarm instead of shifting every raw probe.
 
+### Reusing structure in two different ways
+
+The [paired window check](window-memory.md#projecting-the-encoder-check) uses the ordered diagram operations studied by [Bryant](https://www.cs.cmu.edu/~emc/15414-s14/lecture/ieeetc86.pdf). The useful choice here is the quantified predicate. Two time-shifted reads of one encoder share input positions. Eliminating a position separately from each read can admit inconsistent pairs. Traversing the reads together preserves that dependence. [The measurements](../benchmarks/residual/projection.json) concern the size of the resulting **native proof problem**.
+
+Numbering constrained strings is established coding theory. See [Immink on enumerative coding](https://www.turing-machines.com/pdf/enum.pdf) and [Immink and Cai on constrained block codes](https://www.turing-machines.com/pdf/highefficiency.pdf). Counting strings that satisfy a spacing rule gives a storage **upper bound** if the observer can update their codes. A real controller might generate very few of those strings. WireWitness also seeks a reset path, quiet hold and return cycle that make every counted string realizable and distinguishable under one common continuation. [For the AXI write controller](../integration/axil_write/delay-family.md), this second step makes the count a necessary memory bound even when the competitor can read the entire offered bus.
+
 ## Delayed knowledge on a single trace
 
 [Yin, Proposition 3 and Algorithm 4](https://arxiv.org/pdf/1903.11413#page=8) compute a delayed state estimate by intersecting forward reachability with a reverse observer. [Mombourquette, Muise and McIlraith](https://www.haz.ca/papers/momb-aaai17.pdf) study logical smoothing to revise prior beliefs as observations arrive. Hardware engineers also use [forward and backward restoration](https://faculty.eng.ufl.edu/sandip/wp-content/uploads/sites/681/2026/02/idt17_postsilicon.pdf#page=13) to recover untraced values. The two directions of reasoning are established techniques.

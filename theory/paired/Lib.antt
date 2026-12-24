@@ -1,0 +1,149 @@
+-- A paired read of the history encoder before and after a shift.
+-- Slot numbers are absolute. Hidden branches are disjoined. This cannot
+-- hide a disagreement, even if a slot is repeated in an ill-ordered tree.
+from std.Bool use Bool, true, false, true≢false, cond, not, beq, ◌||◌, ◌&&◌
+from std.Logic use ite
+from std.Nat use ℕ, zero, suc, ℕ_discrete, dec_le
+from std.Path use ap, sym, refl, ◌≡◌, ◌∙◌
+from residual.Observer use Mealy
+from residual use Tape, push, pad, Checked, Exact, checked
+
+pub data Diagram (C : Type 0) : Type 0 where
+    leaf : C → Diagram C
+    test : ℕ → Diagram C → Diagram C → Diagram C
+
+both : (a b : Bool) → (a || b) ≡ false → (a ≡ false) × (b ≡ false)
+both false b e = (refl, e)
+both true b e = absurd (true≢false e)
+
+abbrev blend : Bool → Bool → (Bool → Bool) → Bool
+blend true bit run = run bit
+blend false bit run = run false || run true
+
+child : (keep bit : Bool) (run : Bool → Bool) → blend keep bit run ≡ false → run bit ≡ false
+child true bit run e = e
+child false true run e = (both (run false) (run true) e).1
+child false false run e = (both (run false) (run true) e).0
+
+mod _ {C : Type 0} where
+    abbrev pub read : Diagram C → (ℕ → Bool) → C
+    read (leaf c) u = c
+    read (test j l r) u = cond (u j) (read r u) (read l u)
+
+    abbrev advance : Diagram C → ℕ → Bool → Diagram C
+    advance (leaf c) i x = leaf c
+    advance (test j l r) i x = ite (ℕ_discrete i j) (cond x r l) (test j l r)
+
+    pub read-advance : (a : Diagram C) (i : ℕ) (u : ℕ → Bool) →
+        read (advance a i (u i)) u ≡ read a u
+    read-advance (leaf c) i u = refl
+    read-advance (test j l r) i u = step (ℕ_discrete i j)
+      where
+        choose : (b : Bool) → read (cond b r l) u ≡ cond b (read r u) (read l u)
+        choose false = refl
+        choose true = refl
+        step : (d : Dec (i ≡ j)) →
+            read (ite d (cond (u i) r l) (test j l r)) u ≡ read (test j l r) u
+        step (no _) = refl
+        step (yes e) = ap (λ k. read (cond (u k) r l) u) e ∙ choose (u j)
+
+    abbrev first : Diagram C → Diagram C → ℕ
+    first (leaf _) (leaf _) = zero
+    first (test i _ _) (leaf _) = i
+    first (leaf _) (test j _ _) = j
+    first (test i _ _) (test j _ _) = ite (dec_le i j) i j
+
+    mod _ (bad : C → C → Bool) where
+        abbrev stop : Diagram C → Diagram C → Bool → Bool
+        stop (leaf a) (leaf b) k = bad a b
+        stop (test i l r) b k = k
+        stop (leaf a) (test i l r) k = k
+
+    mod _ (u keep : ℕ → Bool) (bad : C → C → Bool) where
+        finish : (a b : Diagram C) (k : Bool) → stop bad a b k ≡ false →
+            (k ≡ false → bad (read a u) (read b u) ≡ false) → bad (read a u) (read b u) ≡ false
+        finish (leaf a) (leaf b) k pass more = pass
+        finish (test i l r) b k pass more = more pass
+        finish (leaf a) (test i l r) k pass more = more pass
+
+        -- Running out of depth leaves an open branch.
+        abbrev pub projected : ℕ → Diagram C → Diagram C → Bool
+        projected zero a b = stop bad a b true
+        projected (suc n) a b =
+            let i = first a b in
+            stop bad a b (blend (keep i) (u i)
+                (λ x. projected n (advance a i x) (advance b i x)))
+
+        pub sound : (n : ℕ) (a b : Diagram C) → projected n a b ≡ false →
+            bad (read a u) (read b u) ≡ false
+        sound zero a b pass = finish a b true pass (λ e. absurd (true≢false e))
+        sound (suc n) a b pass =
+            let i = first a b in
+            let check = λ (x : Bool). projected n (advance a i x) (advance b i x) in
+            finish a b (blend (keep i) (u i) check) pass (λ e.
+                sym (λ t. bad (read-advance a i u t) (read-advance b i u t)) ∙
+                sound n (advance a i (u i)) (advance b i (u i))
+                    (child (keep i) (u i) check e))
+
+-- A projected disagreement depends only on the retained input slice,
+-- even though a read of either diagram can depend on all input bits.
+abbrev pub slice : (ℕ → Bool) → (ℕ → Bool) → ℕ → Bool
+slice keep u i = keep i && u i
+
+hide : (kept bit : Bool) (f : Bool → Bool) →
+    blend kept bit f ≡ blend kept (kept && bit) f
+hide true bit f = refl
+hide false bit f = refl
+
+mod _ {C : Type 0} (u keep : ℕ → Bool) (bad : C → C → Bool) where
+    pub only-retained : (n : ℕ) (a b : Diagram C) →
+        projected u keep bad n a b ≡ projected (slice keep u) keep bad n a b
+    only-retained zero a b = refl
+    only-retained (suc n) a b =
+        let i = first a b in
+        let ask = λ (x : Bool). projected u keep bad n (advance a i x) (advance b i x) in
+        ap (stop bad a b) (hide (keep i) (u i) ask ∙
+            (λ j. blend (keep i) (slice keep u i)
+                (λ x. only-retained n (advance a i x) (advance b i x) j)))
+
+agree : (a b : Bool) → not (beq a b) ≡ false → a ≡ b
+agree true true e = refl
+agree false false e = refl
+agree false true e = absurd (true≢false e)
+agree true false e = absurd (true≢false e)
+
+-- The host assigns the absolute slot numbers and translates decisions
+-- to NAND. Its two reads must denote the original and shifted encodings.
+mod _ {C W : Type 0} (h : ℕ) (f : Tape W h → W → Bool) (z : W)
+      (m : Mealy C W) (code : Tape W h → C)
+      (a b : Diagram C) (bits : Tape W h → W → ℕ → Bool)
+      (previous : (u : Tape W h) (x : W) → read a (bits u x) ≡ code u)
+      (later : (u : Tape W h) (x : W) → read b (bits u x) ≡ code (push h u x))
+      (different : C → C → Bool)
+      (same : (r s : C) → different r s ≡ false → r ≡ s)
+      (n : ℕ) (keep : ℕ → Bool) where
+
+    abbrev discrepancy : Tape W h → W → C → C → Bool
+    discrepancy u x c e =
+        not (beq (m.output c x) (f u x)) || different (m.update c x) e
+
+    mod _ (start : m.initial ≡ code (pad h z))
+          (pass : (u : Tape W h) (x : W) →
+              projected (slice keep (bits u x)) keep (discrepancy u x) n a b ≡ false) where
+
+        pub preserved : Checked h f z m code
+        preserved = (start, step)
+          where
+            step : (u : Tape W h) (x : W) → (m.output (code u) x ≡ f u x) ×
+                (m.update (code u) x ≡ code (push h u x))
+            step u x =
+                let none = sym (λ i. discrepancy u x (previous u x i) (later u x i)) ∙
+                    sound (bits u x) keep (discrepancy u x) n a b
+                        (only-retained (bits u x) keep (discrepancy u x) n a b ∙ pass u x) in
+                let pair = both (not (beq (m.output (code u) x) (f u x)))
+                    (different (m.update (code u) x) (code (push h u x))) none in
+                (agree (m.output (code u) x) (f u x) pair.0,
+                 same (m.update (code u) x) (code (push h u x)) pair.1)
+
+        pub all-windows : (fill : ℕ) → Exact h f z m fill
+        all-windows = checked h f z m code preserved

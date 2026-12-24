@@ -281,9 +281,19 @@ def _invariant(p, pins, memory, masks, reduce, encode, width, budget):
     member = [[n.wire[f"in:{i}:{c}"] for c in codes] for i in range(len(p.states))]
     # Every represented DUT state must support an independent sampled clear.
     checks = [row[memory.initial] for row in member]
-    for i, (a, _, _, b, _) in enumerate(p.moves):
+    # With paired encoders many legal transitions can share one probe
+    # symbol. Keep a separate input for every pin of every transition.
+    # Native equalities justify reusing the first symbol's transition logic.
+    shared = {}
+    mask = sum(1 << bit for bit in pins)
+    for i, (a, word, _, b, _) in enumerate(p.moves):
         budget.remaining()
         here = [n.wire[f"port:{i}:{bit}"] for bit in pins]
+        if memory.record.get("identity") == "paired":
+            previous = shared.setdefault(word & mask, here)
+            if previous is not here:
+                checks.extend(n.inv(n.xor(x, y)) for x, y in zip(here, previous, strict=True))
+                here = previous
         next_rows = _read(n, memory.record["step"], memory.record["roots"], here, memory.bits + 1)
         allowed = [[v] for v in member[b]] + [[0]] * ((1 << memory.bits) - memory.k)
         for c in codes:

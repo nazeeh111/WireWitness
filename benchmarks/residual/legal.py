@@ -136,11 +136,41 @@ def profile(out, name, delay, project):
     return summaries
 
 
-def evidence(directory=None):
+def projection(directory):
+    """Count leaves in each submitted three-token split tree."""
+    record = read(directory / "proof.json")
+    require(
+        read(directory / "horizon.json")["memory"].get("identity") == "paired",
+        "Expected the paired tape traversal",
+    )
+
+    def summary(j):
+        q = record["questions"][j]
+        tokens = len(record["trees"][j])
+        require(tokens % 3 == 1, "Invalid split tree")
+        return {k: q[k] for k in ("label", "free", "gates")} | {"leaves": (tokens + 2) // 3}
+
+    return {"identity": summary(-5), "invariant": summary(-2)}
+
+
+def evidence(directory=None, sweep=False):
     """Audit historical hashes. A new run must preserve the actual proof subjects."""
     data = read(Path(__file__).with_name("legal-results.json"))
     quote = data["quote"]
+    family = read(ROOT / "docs/evidence/axi-spacing.json")
     subject = quote["inputs"]
+    require(
+        family["inputs"] == subject
+        and family["kernels"] == ["new", "proved"]
+        and not family["axioms"]
+        and not family["extensions"]
+        and len(family["statements"]) == 63
+        and family["declarations"] == 222
+        and quote["statements"].items() <= family["statements"].items(),
+        "Changed four-clock or all-delay quotation",
+    )
+    for path, ref in family["imports"].items():
+        require(hashlib.sha256((ROOT / path).read_bytes()).hexdigest() == ref, f"Changed {path}")
     require(
         quote["kernels"] == ["new", "proved"]
         and not quote["extensions"]
@@ -152,6 +182,25 @@ def evidence(directory=None):
     for path, ref in quote["imports"].items():
         require(hashlib.sha256((ROOT / path).read_bytes()).hexdigest() == ref, f"Changed {path}")
     profiles = data["profiles"]
+    recovered = read(Path(__file__).with_name("projection.json"))
+    require(
+        recovered["tools"] == data["tools"]
+        and set(recovered["profiles"]) == {"axil_d6", "axil_d7", "axil_d8"},
+        "Changed projection toolchain or workloads",
+    )
+    for name, row in recovered["profiles"].items():
+        m = row["legal"]["monitor"]
+        states = {"axil_d6": 13, "axil_d7": 19, "axil_d8": 28}[name]
+        require(
+            "100,000-node" in profiles[name]["total"]["limit"]
+            and row["identity"]["free"] == 8
+            and row["identity"]["leaves"] == 48
+            and m["legal_data"]["all_menu"]
+            and m["legal_data"]["data_states_lower"] == m["data_states"] == states
+            and row["legal"]["product"]["live"] == states,
+            f"Missing original limit or recovered optimum on {name}",
+        )
+    profiles.update(recovered["profiles"])
     d4 = profiles["axil_d4"]["legal"]
     for name in ("monitor.sv", "closed.ww", "horizon.json"):
         require(d4["sha256"][name] == subject[name], f"Different proof subject {name}")
@@ -186,7 +235,14 @@ def evidence(directory=None):
         def stable(profile):
             return {k: v for k, v in profile.items() if k not in ("build_ns", "replay_ns")}
 
-        for name in BASE:
+        require(
+            set(fresh) == set(profiles) or (not sweep and set(fresh) == set(BASE)),
+            "Missing expected delay or extra workload",
+        )
+        for name in fresh:
+            if name in recovered["profiles"]:
+                for field, summary in projection(directory / (name + "-legal")).items():
+                    require(summary == profiles[name][field], f"Different {field} on {name}")
             for implementation in ("total", "legal"):
                 require(
                     stable(fresh[name][implementation]) == stable(profiles[name][implementation]),
@@ -195,11 +251,11 @@ def evidence(directory=None):
         current = read(directory / "axi.json")
         # The manifest covers the renderer and historical kernel identity.
         # Compare every other binding, including the concrete source and each proof.
-        for item in (current, quote):
+        for item in (current, family):
             item["inputs"].pop("manifest")
             item.pop("antt")
             item.pop("antt-core")
-        require(current == quote, "Different four-clock proof")
+        require(current == family, "Different all-delay proof")
         for name, record in data["pdr"].items():
             require(
                 read(directory / name / "results.json") == record,
@@ -219,7 +275,7 @@ def main():
     )
     args = ap.parse_args()
     if args.compare or args.audit:
-        return evidence(args.compare)
+        return evidence(args.compare, args.sweep)
     out = args.out.resolve()
     out.mkdir(parents=True)
     ctl = read(ROOT / "benchmarks/horizon/protocol.json")["cases"]["bypass"]

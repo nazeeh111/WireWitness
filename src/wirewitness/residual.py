@@ -135,7 +135,7 @@ class Memory:
             record = discover(detector, pins, budget)
         require(
             isinstance(record, dict)
-            and set(record) - {"counter"}
+            and set(record) - {"counter", "identity"}
             == {"initial", "step", "roots", "encoder", "tests", "representatives"},
             "Invalid window state certificate",
         )
@@ -153,9 +153,19 @@ class Memory:
         )
         if work > 5_000_000:
             raise Limit("Window certificate exceeds the classification work bound")
-        identity = self._identity()
-        if searching:
-            self._advise(identity, budget)
+        keep = set(range(self.width))
+        keep.update(self.columns[k] for k in self.detector.graph.names.values() if k in self.columns)
+        # A million raw words versus at most 4096 remaining assignments.
+        # Preserve the exact question of all existing bundles on replay.
+        if searching and len(self.columns) >= 20 and len(keep) <= 12:
+            record["identity"] = "paired"
+        if "identity" in record:
+            require(record["identity"] == "paired" and len(keep) <= 12, "Invalid identity projection")
+            identity = self._paired(keep, budget)
+        else:
+            identity = self._identity()
+            if searching:
+                self._advise(identity, budget)
         self.problems = [identity, self._claims(paths, budget)]
         if counter or "counter" in record:
             from . import residual_counter
@@ -202,6 +212,55 @@ class Memory:
         # Four unused positions can replicate a subtree sixteen times.
         if n - 2 - len(order) >= 4:
             identity.advice = proposal.propose(network, order, budget, n + len(identity.gates))
+
+    def _paired(self, keep, budget):
+        """Eliminate tape-only inputs from the discrepancy, never from the detector.
+
+        Pair two reads of the same ordered DAG, one with and one without
+        the newest word. At equal slots, advance BOTH with the same bit.
+        Unretained slots occur only in the two reads. Such a slot cannot
+        recur below either child, so OR over its two subproblems is exactly
+        existential projection. The root is false on every retained input
+        iff the original discrepancy is false on every full tape.
+        """
+        nodes = self.encoder
+        net = Network({name: 2 for name, j in self.columns.items() if j in keep})
+        tape = [None] * len(self.columns)
+        for name, j in self.columns.items():
+            if j in keep:
+                tape[j] = net.wire[name]
+        rows = _read(net, self.record["step"], self.record["roots"], tape[: self.width], self.bits + 1)
+        event = self._reference(net, tape)
+        memo = {}
+
+        def visit(a, b):
+            key = a, b
+            if key in memo:
+                return memo[key]
+            if a < 0 and b < 0:
+                hit, *successor = rows[~a]
+                same = net.matches(successor[::-1], ~b)
+                bad = net.nand(net.inv(net.xor(hit, event)), same)
+            else:
+                i = nodes[a][0] + self.width if a >= 0 else len(tape)
+                j = nodes[b][0] if b >= 0 else len(tape)
+                low = visit(nodes[a][1] if i <= j else a, nodes[b][1] if j <= i else b)
+                high = visit(nodes[a][2] if i <= j else a, nodes[b][2] if j <= i else b)
+                slot = tape[min(i, j)]
+                bad = (
+                    net.nand(net.inv(low), net.inv(high))
+                    if slot is None
+                    else _mux(net, slot, low, high)
+                )
+            if len(memo) >= 32_768:
+                raise Limit("Too many paired encoder decisions")
+            if len(memo) % 256 == 0:
+                budget.remaining()
+            memo[key] = bad
+            return bad
+
+        root = visit(len(nodes) - 1, len(nodes) - 1)
+        return net.problem("Projected window encoder preserves output and next code", root)
 
     def _identity(self):
         """No DUT assumptions. Demand output AND state equality on every bit vector."""

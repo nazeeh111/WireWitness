@@ -38,17 +38,22 @@ Each row compiles its own sliding detector from the actual RTL and refines that 
 | D3 | 5 → 4 | 3 → 2 | 6 / 15 → 5 / 9 | 1,168 |
 | D4 | 10 → 6 | 4 → 3 | 8 / 32 → 7 / 15 | 2,016 |
 | D5 | 13 → 9 | 4 | 8 / 22 → 8 / 21 | 2,688 |
+| D6 | 21 → 13 | 5 → 4 | 9 / 56 → 8 / 36 | 3,992 |
+| D7 | 34 → 19 | 6 → 5 | 10 / 94 → 9 / 62 | 5,904 |
+| D8 | 55 → 28 | 6 → 5 | 11 / 143 → 10 / 83 | 8,728 |
 | OpenTitan filter D0 | 4 | 2 | 5 / 10 | 300 |
 
-All six lower bounds matched the constructive upper bounds. D5 saves four states but no bits. The first attempt on D6 through D8 exhausted the 100,000-node native search limit for the total detector. This gives no verdict at those deadlines. D4 above has a different off-domain completion than the fixed retiming case.
+All nine lower bounds matched the constructive upper bounds. D5 saves four states but no bits. D4 above has a different off-domain completion than the fixed retiming case.
+
+**Why D6–D8 have two results.** The [first run](legal-results.json) exhausted the 100,000-node search budget for the total detector. Its verdict was unknown. The [follow-up](projection.json) used the same inputs, native checker, budget and EDA versions. The translator eliminated history slots used only by the encoder, [pairing its two reads](../../docs/window-memory.md#projecting-the-encoder-check). Each identity then needed eight free inputs and 48 proof leaves. The legal invariant also shares transition logic after checking that the input bits agree. [Fresh Linux replay](https://github.com/nazeeh111/WireWitness/actions/runs/51606767723) accepted 349 native obligations per legal monitor. At D8, the total-to-legal refinement with synthesis took 6.18 s and replay took 5.70 s on the shared runner. These times exclude the preceding build of the total detector.
 
 ```sh
 make access-study ACCESS_SWEEP=--sweep
 make access-proof
-python3 benchmarks/residual/legal.py --compare build/legal-data
+python3 benchmarks/residual/legal.py --compare build/legal-data --sweep
 ```
 
-The default study omits the additional deadlines and checks D1, D4 and the filter. The comparison checks these three against the archived results. It excludes elapsed times, compiler binaries and the viewer manifest. For D1 and D4 it also requires the same independent simulations, PDR outcomes and synthesis counts. The [controller experiment](../../integration/axil_write/delay-family.md) checks 74 original outputs, all three observer outputs and seven faulty implementations across the two deadlines. Two additional clock inversions are rejected before solving. Integrated D4 maps to 81 FF and 27 LUT4, versus 74 FF and 13 LUT4 for the bare controller.
+The default study omits the additional deadlines and checks D1, D4 and the filter. Use `--sweep` on both commands for all nine. The comparison checks the complete set when requested and the three reference cases on a default build. It excludes elapsed times, compiler binaries and the viewer manifest. For D1 and D4 it also requires the same independent simulations, PDR outcomes and synthesis counts. The [controller experiment](../../integration/axil_write/delay-family.md) checks 74 original outputs, all three observer outputs and seven faulty implementations across the two deadlines. Two additional clock inversions are rejected before solving. Integrated D4 maps to 81 FF and 27 LUT4, versus 74 FF and 13 LUT4 for the bare controller.
 
 ## What was compared
 
