@@ -77,12 +77,23 @@ class Horizon:
         counter=False,
         legal_data=False,
         pulse_block=None,
+        delay_ram=False,
         lookback=None,
         independent=False,
     ):
         require(
             sum(v is not None for v in (record, track, source)) <= 1, "Choose a single input bundle"
         )
+        require(type(delay_ram) is bool, "Invalid RAM implementation flag")
+        if delay_ram:
+            require(
+                record is None
+                and pulse_block is None
+                and not (compact or min_data or counter or legal_data)
+                and type(implement) is int
+                and implement >= 3,
+                "Delay RAM needs --implement D with D >= 3, no other encoding and a fresh output",
+            )
         if pulse_block is not None:
             from .spacing import MAX_BLOCK
 
@@ -123,7 +134,7 @@ class Horizon:
             require(implement is None, "Replay uses the implementation in the bundle")
             require(
                 isinstance(record, dict)
-                and set(record) - {"compact", "lookback", "memory", "access", "pulse"}
+                and set(record) - {"compact", "lookback", "memory", "access", "pulse", "ram"}
                 == {"format", "menu", "plant", "frontier", "implement"}
                 and ("compact" not in record or isinstance(record["compact"], dict))
                 and (
@@ -137,6 +148,14 @@ class Horizon:
                 and (
                     "pulse" not in record
                     or ("compact" not in record and isinstance(record["pulse"], dict))
+                )
+                and (
+                    "ram" not in record
+                    or (
+                        "compact" not in record
+                        and "pulse" not in record
+                        and isinstance(record["ram"], dict)
+                    )
                 )
                 and record["format"] in (FORMAT, SYMBOLIC)
                 and isinstance(record["plant"], dict),
@@ -202,6 +221,7 @@ class Horizon:
         self.implement = implement
         self.monitor = None
         self.pulse = None
+        self.ram = None
         self.tail = None
         self.band = None
         self.mapping = None
@@ -218,9 +238,10 @@ class Horizon:
                 chosen, symbols = plant.project(plant.mask(selected))
                 prior = 0
                 pulsed = pulse_block is not None or (record is not None and "pulse" in record)
+                ring = delay_ram or (record is not None and "ram" in record)
                 if lookback is not None:
                     require(
-                        record is None or compact or pulsed,
+                        record is None or compact or pulsed or ring,
                         "Missing window implementation certificate",
                     )
                     compact = True
@@ -229,7 +250,19 @@ class Horizon:
                         if lookback == "finite"
                         else lookback
                     )
-                if pulsed:
+                if ring:
+                    from .delay_ram import DelayedRAM
+
+                    self.ram = self.monitor = DelayedRAM(
+                        plant,
+                        chosen,
+                        implement,
+                        prior,
+                        budget,
+                        record=record["ram"] if record is not None else None,
+                    )
+                    self.problems.extend(self.ram.problems)
+                elif pulsed:
                     from .spacing import Spaced
 
                     self.pulse = self.monitor = Spaced(
@@ -287,6 +320,7 @@ class Horizon:
             "format": SYMBOLIC if plant.independent else FORMAT,
             **({"compact": self.tail.record} if self.tail else {}),
             **({"pulse": self.pulse.record} if self.pulse else {}),
+            **({"ram": self.ram.record} if self.ram else {}),
             **({"memory": self.tail.memory.record} if self.tail and self.tail.memory else {}),
             **({"access": self.tail.access.record} if self.tail and self.tail.access else {}),
             **({"lookback": lookback} if lookback is not None else {}),
@@ -307,25 +341,27 @@ class Horizon:
         self.traces, self.waves = evidence(plant, frontier["witnesses"])
         budget.remaining()
 
-    def _check_pulse(self):
-        require(
-            self.pulse is self.monitor
-            and self.record.get("pulse") is self.pulse.record
-            and self.implement == self.record["implement"] == self.pulse.delay,
-            "Changed pulse implementation or deadline",
-        )
-        self.pulse.check_binding()
+    def _check_storage(self):
+        for key, obj in (("pulse", self.pulse), ("ram", self.ram)):
+            if obj is None and key not in self.record:
+                continue
+            require(
+                obj is not None
+                and obj is self.monitor
+                and self.record.get(key) is obj.record
+                and self.implement == self.record["implement"] == obj.delay,
+                f"Changed {key} implementation or deadline",
+            )
+            obj.check_binding()
 
     def certify(self, trees=None, timeout=240):
-        if self.pulse:
-            self._check_pulse()
+        self._check_storage()
         self.trees = proof.check(
             self.problems, trees, timeout, prefix=self.prefix if trees is None else None
         )
 
     def hardware(self):
-        if self.pulse:
-            self._check_pulse()
+        self._check_storage()
         if self._hardware is None:
             self._hardware = self.monitor.files(self.project) if self.monitor else {}
         return dict(self._hardware)
@@ -403,8 +439,7 @@ class Horizon:
             }
 
     def report(self):
-        if self.pulse:
-            self._check_pulse()
+        self._check_storage()
         p = self.plant
         spec = p.w.spec
         bands = list(self.intervals())
@@ -502,6 +537,7 @@ def run(args):
                 or args.counter
                 or args.legal_data
                 or args.pulse_block is not None
+                or args.delay_ram
                 or args.independent
             )
             and args.implement is None
@@ -525,6 +561,7 @@ def run(args):
             counter=args.counter,
             legal_data=args.legal_data,
             pulse_block=args.pulse_block,
+            delay_ram=args.delay_ram,
             lookback=args.lookback,
             independent=args.independent,
         )
@@ -589,7 +626,12 @@ def run(args):
         print(f"  No eligible targets after {result.last} clocks of delay under these assumptions")
     if result.monitor:
         m = r["monitor"]
-        if result.pulse:
+        if result.ram:
+            print(f"  Circular delay  ·  {m['ram_bits']} × 1 RAM  ·  {m['address_bits']} address bits")
+            print(
+                "  One stored bit and the next reading resolve the event. Valid indicates warm-up only."
+            )
+        elif result.pulse:
             print(f"  Minimum spacing of reportable events  ·  {_count(m['pulse_distance'], 'clock')}")
             print(
                 f"  Minimum legal memory  ·  {m['minimum_states']} states  ·  {_count(m['minimum_bits'], 'bit')}"
@@ -630,8 +672,9 @@ def run(args):
                 )
             else:
                 print("  Target through report is insufficient. Tracking earlier history from reset.")
+        registers = m.get("register_bits", m["state_bits"])
         print(
-            f"  Hardware  ·  delay {m['delay']}  ·  {_count(m['state_bits'], 'register bit')} including sticky"
+            f"  Hardware  ·  delay {m['delay']}  ·  {_count(registers, 'register bit')} including sticky"
         )
         print("  Pins  " + (", ".join(p["net"] for p in m["pins"]) or "none"))
         if result.lookback is not None:
@@ -640,7 +683,11 @@ def run(args):
             )
         print("  Hold reset across a rising edge for every restart. Sample every active clock.")
         if r["mapping"]:
-            print(f"  Standalone iCE40  ·  {r['mapping']['lut4']} LUT4, {r['mapping']['ff']} FF")
+            ram = r["mapping"]["ram"]
+            extra = f", {_count(ram, 'RAM block')}" if ram else ""
+            print(
+                f"  Standalone iCE40  ·  {r['mapping']['lut4']} LUT4, {r['mapping']['ff']} FF{extra}"
+            )
     elif result.implement is not None:
         print("  No monitor at the requested delay. See the intervals above.")
     print(f"  Rattle accepted {r['questions']} obligations  ·  {args.out or args.replay}")
@@ -706,6 +753,11 @@ def add_parser(sub):
         type=int,
         metavar="N",
         help="infer a repeating pulse and encode its delay in blocks of at most N clocks (1–10)",
+    )
+    p.add_argument(
+        "--delay-ram",
+        action="store_true",
+        help="resolve from adjacent probe words and delay in a synchronous RAM (3–128 clocks)",
     )
     p.add_argument("--no-eda", action="store_true", help="skip independent simulation and Yosys SAT")
     p.add_argument("--synth", action="store_true", help="map the standalone observer to iCE40")

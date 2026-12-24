@@ -186,6 +186,49 @@ JOBS = [
         ),
     ),
     (
+        "ring",
+        "theory/ring/Lib.antt",
+        (),
+        (
+            "next",
+            "no-collision",
+            "read-order",
+            "arrives",
+            "preserved",
+            "from-rows",
+            "from-spacing",
+            "sampled-clear",
+            "cursor",
+            "before",
+            "warm",
+            "write-bit",
+            "in-flight",
+            "registered",
+            "pre-edge",
+            "sticky-exact",
+            "correct",
+            "independent",
+            "restart",
+            "interrupted",
+            "every-clock",
+            "after-edge",
+            "pointer",
+            "address",
+            "returns",
+            "apart",
+            "circular",
+            "schedule",
+            "pulse",
+            "circular-trace",
+            "startup",
+            "cursor-width",
+            "address-bound",
+            "depth-iff",
+            "adjacent",
+            "raw-trace",
+        ),
+    ),
+    (
         "paired",
         "theory/paired/Lib.antt",
         (),
@@ -754,7 +797,7 @@ def check(args, folder):
                 dep / "src/Lib.antt": "theory/horizon/Lib.antt",
                 dep / "src/History.antt": "theory/hindsight/Lib.antt",
             }
-        if name in ("access", "spacing", "potential", "paired"):
+        if name in ("access", "spacing", "potential", "ring", "paired"):
             # Keep the same Mealy, Tape and Slots types as the total decoder.
             dep = project / "residual"
             (dep / "src").mkdir(parents=True)
@@ -772,6 +815,7 @@ def check(args, folder):
         chain = {
             "spacing": ("access",),
             "potential": ("access", "spacing"),
+            "ring": ("access", "spacing"),
             "terminal": ("window",),
             "interval": ("window", "terminal"),
             "payload": ("window", "terminal", "interval"),

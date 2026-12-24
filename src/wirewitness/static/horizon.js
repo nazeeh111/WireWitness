@@ -351,13 +351,17 @@
     const m=r.monitor;
     $("hardware").hidden=!m;
     if (m) {
-      const area = r.mapping ? " Standalone iCE40 estimate of "+r.mapping.lut4+" LUT4 and "+r.mapping.ff+" FF." : "";
-      const pulse=m.kind==="pulse";
-      const valid=pulse||m.kind==="window"?"First valid sample "+((m.previous_samples||0)+m.delay)+". Valid indicates warm-up only. Assume a legal stream.":"Impossible readings suppress valid until reset.";
+      const ram=r.mapping?.ram||0;
+      const area = r.mapping ? " Standalone iCE40 estimate of "+r.mapping.lut4+" LUT4 and "+r.mapping.ff+
+        " FF"+(ram?" with "+ram+" RAM "+(ram===1?"block":"blocks"):"")+"." : "";
+      const pulse=m.kind==="pulse", ring=m.kind==="ram";
+      const valid=pulse||ring||m.kind==="window"?"First valid sample "+((m.previous_samples||0)+m.delay)+". Valid indicates warm-up only. Assume a legal stream.":"Impossible readings suppress valid until reset.";
       const bound=m.legal_data;
       const scope=bound?.all_menu?"all offered pins":"the implemented pins";
       const width=pulse?m.data_bits-m.minimum_bits:0;
-      const data=pulse?
+      const data=ring?
+        " The delay line uses a "+m.ram_bits+" × 1 synchronous RAM and "+m.register_bits+
+        " register bits including its read output. The write address also measures warm-up." : pulse?
         " Reportable events are at least "+clocks(m.pulse_distance)+" apart. The minimum is "+
         m.minimum_states+" states ("+m.minimum_bits+" data bits). The monitor uses "+m.data_bits+
         " data bits in "+m.block_lengths.length+(m.block_lengths.length===1?" block":" blocks")+
@@ -372,7 +376,7 @@
         (m.data_states===1?"state":"states")+"."+(m.counter?" A saturating counter implements the table.":"");
       $("hardware").textContent="The hardware file reports after "+clocks(m.delay)+" using "+
         (m.pins.map(p=>p.net).join(", ")||"no data pins")+". "+valid+
-        (!data?"":data+(pulse?"":" Direct history uses "+m.history_bits+".")+
+        (ring?data:!data?"":data+(pulse?"":" Direct history uses "+m.history_bits+".")+
         " Including startup and sticky, the encoded design declares "+m.state_bits+" bits.")+area;
     }
     $("sampling").textContent="Start after "+r.reset.signal+" = "+r.reset.active+" spans a rising edge of "+
