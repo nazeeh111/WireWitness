@@ -45,6 +45,7 @@ jobs:
       - name: Regenerate self-contained HTML and vector figures
         run: |
           python3 tools/tour.py --render
+          python3 -B tools/check_horizon.py --render
           python3 tools/channel_lab.py --render
           python3 tools/identity.py
           git diff --stat --exit-code -- docs

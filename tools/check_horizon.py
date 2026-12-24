@@ -46,10 +46,9 @@ PAGE = ROOT / "docs/horizon.html"
 TIME = 480
 
 
-def project(name, spec):
+def project_files(name, spec):
     cfg = spec["project"]
     path = ROOT / spec["file"] if name != "dispatch" else ROOT / "src/wirewitness/examples/dispatch.sv"
-    p = Project(cfg, {path.name: path.read_text()}, seconds=TIME)
     files = {
         path.name: path.read_bytes(),
         "project.json": (json.dumps(cfg, indent=2) + "\n").encode(),
@@ -59,7 +58,14 @@ def project(name, spec):
     if name == "bypass":
         for suffix in ("LICENSE", "NOTICE"):
             files["OPENTITAN-" + suffix] = (path.parent / suffix).read_bytes()
-    return p, zip_files(files)
+    return path, files
+
+
+def project(name, spec):
+    path, files = project_files(name, spec)
+    return Project(spec["project"], {path.name: files[path.name].decode()}, seconds=TIME), zip_files(
+        files
+    )
 
 
 def unpack(payload, path):
@@ -80,7 +86,7 @@ def unpack(payload, path):
                 f.write(z.read(info))
 
 
-def check(build=None, *, eda=True, extract=None):
+def check(build=None, *, eda=True, extract=None, refresh=False):
     plan = parse_json((ROOT / "benchmarks/horizon/protocol.json").read_text())["cases"]
     plan["alignment"] = {
         "project": parse_json((ROOT / "src/wirewitness/examples/alignment.json").read_text()),
@@ -90,6 +96,26 @@ def check(build=None, *, eda=True, extract=None):
         saved = PAGE.read_text().split('id="experiment">', 1)[1].split("</script>", 1)[0]
         items = parse_json(saved)["cases"]
         require(len(items) == len(CASES), "Missing public example")
+        if refresh:
+            # Re-render the interface and notices without replacing evidence.
+            # A changed source or configuration requires an actual new build.
+            for item, (name, *_) in zip(items, CASES, strict=True):
+                base = name.partition("-")[0]
+                _, files = project_files(base, plan[base])
+                project_zip = item["downloads"]["project.zip"]
+                raw = base64.b64decode(project_zip["data"], validate=True)
+                require(digest(raw) == project_zip["sha256"], "Wrong project download hash")
+                with zipfile.ZipFile(io.BytesIO(raw)) as z:
+                    require(sorted(z.namelist()) == sorted(files), "Project layout changed")
+                    for k, v in files.items():
+                        require(k == "NOTICE" or z.read(k) == v, f"{k} changed. Rebuild the examples.")
+                data = zip_files(files)
+                project_zip.update(
+                    data=base64.b64encode(data).decode(), bytes=len(data), sha256=digest(data)
+                )
+            PAGE.write_bytes(render(items))
+            print("Rendered ten existing examples. Run without --render to verify the evidence.")
+            return
     else:
         build.mkdir(parents=True)
     if extract:
@@ -146,5 +172,10 @@ if __name__ == "__main__":
     parser.add_argument(
         "--no-eda", action="store_true", help="on replay skip rerunning external hardware checks"
     )
+    mode.add_argument(
+        "--render",
+        action="store_true",
+        help="refresh interface and project notices only, without replay",
+    )
     args = parser.parse_args()
-    check(args.build, eda=not args.no_eda, extract=args.extract)
+    check(args.build, eda=not args.no_eda, extract=args.extract, refresh=args.render)
