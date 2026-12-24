@@ -1,0 +1,41 @@
+{
+  "top": "serv_aligner",
+  "sources": [
+    "serv_aligner.v"
+  ],
+  "clock": "clk",
+  "reset": {
+    "signal": "rst",
+    "active": 1
+  },
+  "start": "reachable",
+  "event": "i_wb_ibus_ack && i_ibus_adr[1]",
+  "observed": [
+    "i_ibus_adr[2]",
+    "o_wb_ibus_adr[2]"
+  ],
+  "candidates": [
+    {
+      "name": "Request cycle",
+      "signals": [
+        "o_wb_ibus_cyc"
+      ],
+      "cost": 1
+    },
+    {
+      "name": "Memory acknowledge",
+      "signals": [
+        "i_wb_ibus_ack"
+      ],
+      "cost": 1
+    },
+    {
+      "name": "Halfword offset",
+      "signals": [
+        "i_ibus_adr[1]"
+      ],
+      "cost": 1
+    }
+  ],
+  "budget": 1
+}
