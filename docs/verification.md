@@ -204,6 +204,20 @@ A **specific capture** may include arbitrary nonzero readings. We need the stron
 
 In [the executable](../src/wirewitness/plant.py) a structural pass proposes distinct input identities. Rattle checks each identity, coverage of every legal control move and the converse question with **all** selected inputs simultaneously free. Paired lower bounds still use complete physical words. The [scan](../src/wirewitness/scan.py) preserves masks and fills known values back into both reconstructed stimuli. A replay always uses the representation named by its certificate. The host connects tap numbers to VCD bits, packs the symbolic rows and applies the substitutions. The theorem does not verify this Python code or the input frontend. [Independent RTL replays](../integration/axil_write/payload.md) test those connections.
 
+## Legal-stream memory
+
+[Example and replay](window-memory.md#what-if-the-rtl-forbids-some-readings) · [General argument](../theory/access/Lib.antt) · [Certificate reconstruction](../src/wirewitness/access.py)
+
+The legal variant retains the total detector’s proofs and adds three Boolean questions.
+
+1. From the sampled reset image, replay one fixed history for each proposed distinction. Check legal inputs, state updates, and that every already delivered answer was clear. For every pair, check matching continuation observations and a disagreement of the required delayed event. That event can precede the cut.
+2. Include the cleared data code at **every** reachable projected state. Require closure on all plant transitions. Whenever a code uses a different representative, require equal alarms and the same packed successor for each admitted state and move.
+3. Check the physical reset code and every transition of the reduced table against the representative semantics, including spare register codes. Independently, Yosys compares the emitted monitor to tapes in each representative class and checks reset and sticky update.
+
+[Both AnTT kernels](https://github.com/nazeeh111/WireWitness/actions/runs/51596668162) check the 27 selected `access` statements with no axioms or native extensions. `later-snapshot` and `later-bits` allow a common cut later than the first valid time because sticky has not yet been set. `linked` and `recoded-correct` transfer the original answer through the invariant. `dense-upper` constructs a binary implementation given enough codes. These results depend on the interpretation of the finite model and the construction of the Boolean questions.
+
+`make access-study` compiles AXI-Lite and OpenTitan, replays both versions, traverses the reachable product against an event queue and exercises the [independent AXI-Lite checks](../integration/axil_write/delay-family.md#replay-and-scope). `make access-proof` asks both AnTT kernels about the four-clock case and runs changed-input controls.
+
 ## Whole-capture diagnosis
 
 [`ww scan`](scan.md) uses the same closed control relation as `ww track`. Starting states are either the exact reset image or the entire reachable domain. Each VCD sample supplies a mask and the values at its known positions. Missing bits impose no restriction. A history must fit every sample in the selected prefix, with adjacent state labels equal. A legal finite history needs no outgoing transition after its last edge.

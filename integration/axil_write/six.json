@@ -1,0 +1,212 @@
+{
+  "clock": "clk",
+  "cut": 6,
+  "delay": 4,
+  "fixed_payload_msb_first": {
+    "s_axil_awaddr": "01000000000000000000000000101100",
+    "s_axil_awprot": "010",
+    "s_axil_wdata": "01011010000001011000010011110000",
+    "s_axil_wstrb": "1111"
+  },
+  "format": "wirewitness.axi-six/1",
+  "probe_lsb_first": [
+    "reg_wr_en",
+    "s_axil_awready",
+    "s_axil_wready"
+  ],
+  "samples": 10,
+  "sampling": "Each trace begins after a rising edge with rst=1. Read left to right before rising edges with rst=0. Only sticky_after is read immediately after each edge.",
+  "sha256": {
+    "attached.sv": "c077db2742ea47ceb7462664064d6107559b33873cde75ce85fcb6c244c573b2",
+    "axil_reg_if_wr.v": "ec2f3d3d97b694dd4ff046d791fc7a0f95856c41049a107eac1aa3b3daab7412",
+    "monitor.sv": "7e321b09708b76cf47278403095f37ff9780993acd59f7e3b170a35d53490799"
+  },
+  "traces": [
+    {
+      "code": [
+        0,
+        4,
+        0,
+        4,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "response": "0000",
+      "signals": {
+        "queued": "0000000000",
+        "reg_wr_ack": "0100000000",
+        "reg_wr_en": "0100000000",
+        "reg_wr_wait": "0000000000",
+        "s_axil_awready": "1010000000",
+        "s_axil_awvalid": "1010000000",
+        "s_axil_bready": "0000000000",
+        "s_axil_bvalid": "0011111111",
+        "s_axil_wready": "1011000000",
+        "s_axil_wvalid": "1001000000",
+        "ww_alarm": "0000000000",
+        "ww_sticky": "0000000000",
+        "ww_valid": "0000111111"
+      },
+      "sticky_after": "0000000000"
+    },
+    {
+      "code": [
+        0,
+        4,
+        0,
+        4,
+        3,
+        2,
+        1,
+        0,
+        0,
+        0
+      ],
+      "response": "1000",
+      "signals": {
+        "queued": "0010000000",
+        "reg_wr_ack": "0100000000",
+        "reg_wr_en": "0100000000",
+        "reg_wr_wait": "0000000000",
+        "s_axil_awready": "1010000000",
+        "s_axil_awvalid": "1010000000",
+        "s_axil_bready": "0000000000",
+        "s_axil_bvalid": "0011111111",
+        "s_axil_wready": "1010000000",
+        "s_axil_wvalid": "1010000000",
+        "ww_alarm": "0000001000",
+        "ww_sticky": "0000000111",
+        "ww_valid": "0000111111"
+      },
+      "sticky_after": "0000001111"
+    },
+    {
+      "code": [
+        0,
+        4,
+        0,
+        4,
+        4,
+        3,
+        2,
+        1,
+        0,
+        0
+      ],
+      "response": "0100",
+      "signals": {
+        "queued": "0001000000",
+        "reg_wr_ack": "0100000000",
+        "reg_wr_en": "0100000000",
+        "reg_wr_wait": "0000000000",
+        "s_axil_awready": "1011000000",
+        "s_axil_awvalid": "1001000000",
+        "s_axil_bready": "0000000000",
+        "s_axil_bvalid": "0011111111",
+        "s_axil_wready": "1011000000",
+        "s_axil_wvalid": "1001000000",
+        "ww_alarm": "0000000100",
+        "ww_sticky": "0000000011",
+        "ww_valid": "0000111111"
+      },
+      "sticky_after": "0000000111"
+    },
+    {
+      "code": [
+        0,
+        4,
+        0,
+        4,
+        4,
+        4,
+        3,
+        2,
+        1,
+        0
+      ],
+      "response": "0010",
+      "signals": {
+        "queued": "0000100000",
+        "reg_wr_ack": "0100000000",
+        "reg_wr_en": "0100000000",
+        "reg_wr_wait": "0000000000",
+        "s_axil_awready": "1011100000",
+        "s_axil_awvalid": "1000100000",
+        "s_axil_bready": "0000000000",
+        "s_axil_bvalid": "0011111111",
+        "s_axil_wready": "1011100000",
+        "s_axil_wvalid": "1000100000",
+        "ww_alarm": "0000000010",
+        "ww_sticky": "0000000001",
+        "ww_valid": "0000111111"
+      },
+      "sticky_after": "0000000011"
+    },
+    {
+      "code": [
+        0,
+        4,
+        0,
+        4,
+        4,
+        4,
+        4,
+        3,
+        2,
+        1
+      ],
+      "response": "0001",
+      "signals": {
+        "queued": "0000010000",
+        "reg_wr_ack": "0100000000",
+        "reg_wr_en": "0100000000",
+        "reg_wr_wait": "0000000000",
+        "s_axil_awready": "1011110000",
+        "s_axil_awvalid": "1000010000",
+        "s_axil_bready": "0000000000",
+        "s_axil_bvalid": "0011111111",
+        "s_axil_wready": "1011110000",
+        "s_axil_wvalid": "1000010000",
+        "ww_alarm": "0000000001",
+        "ww_sticky": "0000000000",
+        "ww_valid": "0000111111"
+      },
+      "sticky_after": "0000000001"
+    },
+    {
+      "code": [
+        0,
+        4,
+        0,
+        4,
+        3,
+        2,
+        5,
+        3,
+        2,
+        1
+      ],
+      "response": "1001",
+      "signals": {
+        "queued": "0010010000",
+        "reg_wr_ack": "0100100000",
+        "reg_wr_en": "0100100000",
+        "reg_wr_wait": "0000000000",
+        "s_axil_awready": "1010010000",
+        "s_axil_awvalid": "1010010000",
+        "s_axil_bready": "0001000000",
+        "s_axil_bvalid": "0011011111",
+        "s_axil_wready": "1010010000",
+        "s_axil_wvalid": "1010010000",
+        "ww_alarm": "0000001001",
+        "ww_sticky": "0000000111",
+        "ww_valid": "0000111111"
+      },
+      "sticky_after": "0000001111"
+    }
+  ]
+}

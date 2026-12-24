@@ -112,3 +112,28 @@ exhausted the budget in all four attempts.
 The two smaller state encodings cut register use at the cost of more
 lookup tables. The hand counters reach the same register counts with fewer
 lookup tables. These counts give no placement, timing or board measurement.
+
+## Do fewer registers and LUTs make the placed monitor smaller?
+
+This follow-up uses the [same three questions](protocol.json). The [11 standalone maps and 33 routes](routes.json) use an iCE40 HX8K, CT256, unconstrained pins, a 48 MHz target and nextpnr seeds 1, 7 and 29. Each entry gives median packed logic cells and estimated register-path MHz.
+
+| Trigger | Shift | Minimum-state table | Counter | Hand |
+| --- | ---: | ---: | ---: | ---: |
+| Overdue | 65 / 181.4 | 56 / 144.7 | **32** / 180.0 | 39 / 209.3 |
+| Idle high | 57 / 161.1 | 56 / 153.4 | 35 / 190.6 | **34** / 209.3 |
+| Last pair | **18** / 198.0 | 19 / 237.5 | Same table | 20 / 238.7 |
+
+The overdue counter saves seven cells against hand logic with a lower median timing estimate. Idle high illustrates the cost of relying on a LUT count. The generated counter uses 18 LUTs to the hand design's 20 and still occupies one more cell. For last pair, the shift register remains the smallest of these implementations.
+
+The [driver](route.py) checks each map against its source [by induction](../../benchmarks/residual/mapped.md) and passes that same JSON file to all three placements. It puts a pin adapter around the original hand design **after** synthesis. Each primitive and connection must survive under one consistent wire renaming. Unused ports must have no fanout. Every overdue route has six IO pins and every other route has seven. The hand comparison uses a separate Yosys elaboration of the same adapter and RTL.
+
+These are placement estimates on small standalone monitors. They do not establish the timing of the controller, the correctness of placement or performance on a board.
+
+After the full-model SPI run with counters, use a fresh output file.
+
+```sh
+python3 integration/spi/route.py build/spi-joint --out build/spi-routes.json
+python3 integration/spi/check_routes.py --compare build/spi-routes.json
+```
+
+The comparison requires the same checked maps, outcomes, route seeds, packed cell counts and IO counts. It reports fresh clock estimates separately across hosts.

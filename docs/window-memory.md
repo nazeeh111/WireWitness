@@ -48,6 +48,27 @@ If no pattern fits, the compiler keeps the minimum-state table and reports this 
 
 A different completion, probe set or hardware architecture can be cheaper. Look at its actual FF, LUT and routing estimates. In the [parity experiment](../benchmarks/residual/) no data bits can be removed and the encoded machine costs two additional logic cells. Keep the original shift option as a baseline.
 
+## What if the RTL forbids some readings?
+
+`horizon --legal-data` computes a lower bound and tries to shrink the machine on legal controller streams. It implies `--min-data` and retains the total detector as a reference. The new implementation may respond differently to impossible words.
+
+```sh
+P=integration/axil_write/payload.json
+./ww horizon "$P" --lookback finite --implement 4 --min-data --synth -o total
+./ww horizon "$P" --from-horizon total --implement 4 --legal-data --synth -o legal
+./ww horizon "$P" --replay legal
+```
+
+The four-clock detector above has **10 states**. Seven occur on legal streams. One can reuse the response of another on every word it can receive. The result has **six states**, three data bits, three startup bits and one sticky bit. The [separate retiming study](../benchmarks/residual/#a-stronger-baseline-for-delayed-writes) fixes an earlier response on all words and has eight states. Both detectors implement the same event on the original RTL.
+
+[Six measured histories](../integration/axil_write/delay-family.md) explain the lower bound. Each reaches the same age with sticky low. On a common continuation even the entire offered menu agrees, yet every sequence of four required alarms differs. Two bits force at least two histories to collide. The compiler also permits a different continuation for each pair. Each prefix stays fixed across all its comparisons.
+
+Read `monitor.legal_data` in `report.json`. Equal state bounds prove a minimum. Equal bit bounds alone prove the width. Otherwise the implementation has a verified upper bound. If `all_menu` is true, the lower bound holds for any subset of the offered signals. Otherwise it applies to the implemented pins. Competitors get the same clock schedule, validity and sticky OR. Count any other retained information as data state.
+
+The [three additional native checks](verification.md#legal-stream-memory) follow the exact original proof prefix when refining the same table. The observer may restart at any reachable control state, with renewed warm-up after each sampled clear. Use ordinary `--min-data` to guarantee the original answer even on impossible inputs.
+
+Limits include 64 initial codes, 512 candidate history endpoints per cut, cuts through clock 256 and 16,384 path steps. The search may miss a smaller machine. A limit conveys no impossibility verdict. Choose one of `--counter` and `--legal-data` because they lower the same table in different ways.
+
 ## Why the machine is minimal
 
 Call the largest age of any used probe bit h. Imagine two tapes of h previous input words. They can share a data state exactly when **all future continuations give identical answers**. The past disappears after h further inputs, so differences can only appear at the next h decisions. No randomized sampling is needed.

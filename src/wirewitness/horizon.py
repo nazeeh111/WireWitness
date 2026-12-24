@@ -75,6 +75,7 @@ class Horizon:
         compact=False,
         min_data=False,
         counter=False,
+        legal_data=False,
         lookback=None,
         independent=False,
     ):
@@ -82,10 +83,17 @@ class Horizon:
             sum(v is not None for v in (record, track, source)) <= 1, "Choose a single input bundle"
         )
         require(
+            type(legal_data) is bool and not (counter and legal_data),
+            "Choose one optimization, --counter or --legal-data",
+        )
+        require(
             type(compact) is bool
             and type(min_data) is bool
             and type(counter) is bool
-            and (not (compact or min_data or counter) or (implement is not None and record is None)),
+            and (
+                not (compact or min_data or counter or legal_data)
+                or (implement is not None and record is None)
+            ),
             "Compact synthesis requires --implement D and a fresh output",
         )
         require(
@@ -96,19 +104,23 @@ class Horizon:
         require(record is None or lookback is None, "Replay uses the saved lookback contract")
         self.project = project.fresh()
         budget = Budget(timeout)
-        previous = saved_window = None
-        min_data = min_data or counter
+        previous = saved_window = saved_memory = None
+        min_data = min_data or counter or legal_data
         compact = compact or min_data
         if record is not None:
             require(implement is None, "Replay uses the implementation in the bundle")
             require(
                 isinstance(record, dict)
-                and set(record) - {"compact", "lookback", "memory"}
+                and set(record) - {"compact", "lookback", "memory", "access"}
                 == {"format", "menu", "plant", "frontier", "implement"}
                 and ("compact" not in record or isinstance(record["compact"], dict))
                 and (
                     "memory" not in record
                     or ("compact" in record and isinstance(record["memory"], dict))
+                )
+                and (
+                    "access" not in record
+                    or ("memory" in record and isinstance(record["access"], dict))
                 )
                 and record["format"] in (FORMAT, SYMBOLIC)
                 and isinstance(record["plant"], dict),
@@ -119,6 +131,7 @@ class Horizon:
             implement = record["implement"]
             compact = "compact" in record
             min_data = "memory" in record
+            legal_data = "access" in record
             saved_window = record.get("compact")
             lookback = record.get("lookback")
         elif source is not None:
@@ -133,6 +146,13 @@ class Horizon:
                 # Recheck the exact prior completion, including answers on
                 # words the design cannot produce.
                 saved_window = old.get("compact")
+                if legal_data and saved_window is not None and "memory" in old:
+                    require(isinstance(old["memory"], dict), "Incomplete prior state table")
+                    # Keep the original total response, its state numbering
+                    # and the two native proofs. Arithmetic lowering, if any,
+                    # is superseded by the new representative table.
+                    saved_memory = dict(old["memory"])
+                    saved_memory.pop("counter", None)
         else:
             if track is not None:
                 plant, _, previous = reuse(self.project, track, "track")
@@ -201,9 +221,23 @@ class Horizon:
                         prior=prior,
                     )
                     if min_data:
+                        common = len(self.problems) + len(self.tail.problems)
                         self.tail.minimize(
-                            budget, record["memory"] if record is not None else None, counter=counter
+                            budget,
+                            record["memory"] if record is not None else saved_memory,
+                            counter=counter,
                         )
+                        if source is not None and saved_window is not None:
+                            if saved_memory is not None:
+                                common += len(self.tail.memory.problems)
+                            require(len(previous) >= common, "Missing prior window proofs")
+                            # Native replay independently checks every reused
+                            # tree against our reconstructed questions.
+                            self.prefix = previous[:common]
+                        if legal_data:
+                            self.tail.specialize(
+                                plant, budget, record["access"] if record is not None else None
+                            )
                     self.problems.extend(self.tail.problems)
                     require(
                         lookback is None or self.tail.result.detector is not None,
@@ -219,6 +253,7 @@ class Horizon:
             "format": SYMBOLIC if plant.independent else FORMAT,
             **({"compact": self.tail.record} if self.tail else {}),
             **({"memory": self.tail.memory.record} if self.tail and self.tail.memory else {}),
+            **({"access": self.tail.access.record} if self.tail and self.tail.access else {}),
             **({"lookback": lookback} if lookback is not None else {}),
             "menu": {
                 "signals": [t.label for t in plant.w.all_taps],
@@ -415,6 +450,7 @@ def run(args):
                 or args.compact
                 or args.min_data
                 or args.counter
+                or args.legal_data
                 or args.independent
             )
             and args.implement is None
@@ -436,6 +472,7 @@ def run(args):
             compact=args.compact,
             min_data=args.min_data,
             counter=args.counter,
+            legal_data=args.legal_data,
             lookback=args.lookback,
             independent=args.independent,
         )
@@ -501,7 +538,21 @@ def run(args):
     if result.monitor:
         m = r["monitor"]
         if result.tail:
-            if result.tail.memory:
+            if bounds := m.get("legal_data"):
+                lo, hi = bounds["data_states_lower"], m["data_states"]
+                scope = "all offered pins" if bounds["all_menu"] else "the implemented pins"
+                interval = _count(lo, "state") if lo == hi else f"{lo} ≤ states ≤ {hi}"
+                print(f"  Legal data  ·  {interval}  ·  lower bound with {scope}")
+                print(
+                    f"  Stored data  ·  {m['data_bits']} bits  ·  total window {m['total_detector']['data_bits']}  ·  direct shift {m['history_bits']}"
+                )
+                if lo == hi:
+                    print("  Minimum legal state count and width with this warm-up and delay.")
+                elif bounds["data_bits_lower"] == m["data_bits"]:
+                    print("  Minimum legal data width. State count remains open.")
+                else:
+                    print("  A feasible encoding. Data width remains open.")
+            elif result.tail.memory:
                 print(
                     f"  Data memory  ·  {_count(m['data_states'], 'distinguishable state')}, "
                     f"{_count(m['data_bits'], 'bit')}  ·  direct shift uses {_count(m['history_bits'], 'bit')}"
@@ -580,6 +631,11 @@ def add_parser(sub):
         "--counter",
         action="store_true",
         help="try a saturating run-length counter, keeping the table on no match (implies --min-data)",
+    )
+    p.add_argument(
+        "--legal-data",
+        action="store_true",
+        help="bound and compress memory for legal DUT streams (implies --min-data)",
     )
     p.add_argument("--no-eda", action="store_true", help="skip independent simulation and Yosys SAT")
     p.add_argument("--synth", action="store_true", help="map the standalone observer to iCE40")

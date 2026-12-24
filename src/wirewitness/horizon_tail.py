@@ -19,6 +19,8 @@ from .validation import check_eda
 class Tail:
     def __init__(self, project, plant, chosen, delay, budget, record=None, *, prior=0):
         self.memory = None
+        self.access = None
+        self.recode = None
         self.prior = prior
         self.fill = prior + delay
         if prior > 64 or delay > 64 or (self.fill + 1) * len(chosen) > 512:
@@ -79,7 +81,33 @@ class Tail:
         self.memory = self.result.memory
         self.problems.extend(self.memory.problems)
 
+    def specialize(self, plant, budget, saved=None):
+        from . import access
+        from .legal_rtl import Dense
+
+        require(
+            self.memory and not self.access and "counter" not in self.memory.record,
+            "Legal recoding requires a direct window table",
+        )
+        item = (
+            access.find(plant, self, budget)
+            if saved is None
+            else access.Packing(plant, self, budget, saved)
+        )
+        if item is None:
+            raise Limit("No nontrivial legal lower bound found. Try --min-data for the total window.")
+        self.access = item
+        self.recode = Dense(self.memory, item)
+        self.problems.extend(item.problems)
+        self.problems.append(self.recode.problem(self.memory))
+
     def files(self, project):
+        if self.recode is not None:
+            require(
+                self.recode.problem(self.memory) == self.problems[-1],
+                "Physical code changed since preparation",
+            )
+            return self.result._emit(recode=self.recode)
         files = self.result.hardware()
         if self.fill == 1 and not self.memory:
             files = {
@@ -89,7 +117,7 @@ class Tail:
         return files
 
     def validate(self, project, files, timeout):
-        return check_eda(
+        result = check_eda(
             files,
             project.sources,
             timeout,
@@ -98,15 +126,28 @@ class Tail:
             pins=self.pins,
         )
 
+        if self.access:
+            result["state_relation"] = "all_representative_transitions"
+        return result
+
     def stats(self):
         bits = self.memory.bits if self.memory else self.cells
+        attrs = self.memory.stats() if self.memory else {}
+        if self.access:
+            bits = self.access.bits
+            attrs = {
+                "data_states": self.access.upper,
+                "data_bits": bits,
+                "total_detector": attrs,
+                "legal_data": self.access.stats(),
+            }
         return {
             "kind": "window",
             "valid": "warm",
             "delay": self.delay,
             **({"previous_samples": self.prior} if self.prior else {}),
             "state_bits": bits + self.fill.bit_length() + 1,
-            **(self.memory.stats() if self.memory else {}),
+            **attrs,
             "history_bits": self.cells,
             "startup_bits": self.fill.bit_length(),
             "sticky_bits": 1,

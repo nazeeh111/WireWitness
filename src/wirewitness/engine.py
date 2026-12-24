@@ -107,7 +107,10 @@ class Result:
     def minimize(self, budget, record=None, *, counter=False):
         from .residual import Memory
 
-        require(self.detector, "Data minimization needs an exact window detector")
+        require(
+            self.detector,
+            "Data minimization needs an exact window detector. For delayed detection try --lookback finite",
+        )
         require(
             self.w.spec.start != "reset",
             "Data minimization compares all sliding windows. Use start=any or reachable.",
@@ -123,33 +126,40 @@ class Result:
 
     def hardware(self):
         if self._hardware is None:
-            files = {}
-            if self.detector:
-                files["monitor.sv"] = monitor(
-                    self.w, self.detector, memory=self.memory, direct_start=self.memory is not None
-                )
-                files["instrumented.sv"] = instrumented(self.w, self.detector)
-                if wrapper := source_attachment(self.w.circuit, probe_map(self.w, self.detector)):
-                    files["attached.sv"] = wrapper
-                files["replay_tb.sv"] = monitor_tb(self.w, self.detector, self.traces)
-                # For encoded data, compose a bounded RTL check of the exact
-                # reference window with an all-word induction step for the
-                # installed monitor. Never unroll a case table for every age.
-                files.update(hardware_miter(self.w, self.detector, reference=self.memory is not None))
-                if self.memory:
-                    from .residual_rtl import relation
-
-                    files["reference.sv"] = monitor(
-                        self.w, self.detector, direct_start=True, reference=True
-                    )
-                    miter, script = relation(self.memory, self.w.spec.last)
-                    files["relation.sv"] = miter
-                    files["check.ys"] += "\n" + script
-            tb = source_tb(self.w, self.traces, integration=bool(self.detector))
-            if tb:
-                files["source_tb.sv"] = tb
-            self._hardware = files
+            self._hardware = self._emit()
         return self._hardware
+
+    def _emit(self, *, recode=None):
+        """Keep horizon-specific hardware out of the standalone result."""
+        files = {}
+        if self.detector:
+            files["monitor.sv"] = monitor(
+                self.w,
+                self.detector,
+                memory=recode or self.memory,
+                direct_start=self.memory is not None,
+            )
+            files["instrumented.sv"] = instrumented(self.w, self.detector)
+            if wrapper := source_attachment(self.w.circuit, probe_map(self.w, self.detector)):
+                files["attached.sv"] = wrapper
+            files["replay_tb.sv"] = monitor_tb(self.w, self.detector, self.traces)
+            # For encoded data, compose a bounded RTL check of the exact
+            # reference window with an all-word induction step for the
+            # installed monitor. Never unroll a case table for every age.
+            files.update(hardware_miter(self.w, self.detector, reference=self.memory is not None))
+            if self.memory:
+                from .residual_rtl import relation
+
+                files["reference.sv"] = monitor(
+                    self.w, self.detector, direct_start=True, reference=True
+                )
+                miter, script = relation(self.memory, self.w.spec.last, recode=recode)
+                files["relation.sv"] = miter
+                files["check.ys"] += "\n" + script
+        tb = source_tb(self.w, self.traces, integration=bool(self.detector))
+        if tb:
+            files["source_tb.sv"] = tb
+        return files
 
     def validate(self, timeout=120):
         self.eda = check_eda(

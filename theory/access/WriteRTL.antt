@@ -1,0 +1,152 @@
+-- The complete sampled RTL template, including spare codes. The reader
+-- works independently of the monitor emitter. Data and age are MSB-first.
+abbrev startup : ℕ
+startup = three
+abbrev Age : Type 0
+Age = Tape Bool startup
+abbrev Data : Type 0
+Data = Tape Bool three
+abbrev Regs : Type 0
+Regs = Age × Data × Bool
+
+pub register-widths : (three + startup + one) ≡ suc six
+register-widths = refl
+
+abbrev ge : (n : ℕ) → Tape Bool n → Tape Bool n → Bool
+ge zero a b = true
+ge (suc n) a b = cond (beq a.0 b.0) (ge n a.1 b.1) a.0
+
+abbrev inc : (n : ℕ) → Tape Bool n → Tape Bool n
+inc zero a = tt
+inc (suc n) a =
+    (cond (ge n a.1 (pad n true)) (not a.0) a.0, inc n a.1)
+
+-- @logic
+
+abbrev pub physical : Mealy Data Word
+physical = packed count machine three fits
+
+pub wired : (q : Data) (x : Word) →
+    update q x ≡ (physical.output q x, physical.update q x)
+-- @wired
+
+pub installed : Delivery anywhere physical
+installed s xs x legal warm =
+    ap (λ q. machine.output q (observe-pins x))
+        (packed-memory count machine three fits (map observe-pins xs)) ∙
+    compact-correct s xs x legal warm
+
+pub armed : Meets tap (read physical)
+armed = installed-driver physical installed
+
+abbrev pub observe : Regs → Bool → Word → Bool × Bool
+observe r c x = pins-out r.0 c (update r.1 x).0
+abbrev pub advance : Regs → Bool → Word → Regs
+advance r c x =
+    (next-age r.0 c, next-code c (update r.1 x).1, latch c (observe r c x).1 r.2)
+abbrev initial : Regs
+initial = (pad startup false, physical.initial, false)
+
+pub sampled-reset : (r : Regs) (x : Word) →
+    (observe r true x ≡ (false, false)) × (advance r true x ≡ initial)
+sampled-reset r x = (refl, refl)
+
+pub sticky-law : (a b : Bool) → latch false a b ≡ (a || b)
+sticky-law false b = refl
+sticky-law true b = refl
+
+-- @fill
+
+-- The interval starts after the most recent sampled monitor clear.
+abbrev pub hardware : List Word → Regs
+hardware [] = initial
+hardware (x ∷ xs) = advance (hardware xs) false x
+
+pub registers : (xs : List Word) →
+    ((hardware xs).0 ≡ stamp xs) × ((hardware xs).1 ≡ memory physical xs)
+registers [] = (refl, refl)
+registers (x ∷ xs) =
+    let prev = registers xs in
+    (ap (λ a. next-age a false) prev.0 ∙ (counter xs x).0,
+     (λ i. (wired (hardware xs).1 x i).1) ∙ ap (λ q. physical.update q x) prev.1)
+
+abbrev pub measured : List Word → Bool × Bool
+measured [] = (false, false)
+measured (x ∷ xs) = observe (hardware xs) false x
+abbrev pub expected : List Bus → Bool × Bool
+expected [] = (false, false)
+expected (x ∷ xs) = gate (dec_le four (length xs)) (newest (drop four (x ∷ xs)))
+abbrev pub fired : List Bus → Bool
+fired [] = false
+fired (x ∷ xs) = (expected (x ∷ xs)).1 || fired xs
+
+pub pre-edge : (xs : List Word) (x : Word) →
+    measured (x ∷ xs) ≡ gate (dec_le four (length xs)) (read physical xs x)
+pre-edge xs x =
+    let prev = registers xs in
+    (λ i. pins-out (prev.0 i) false (update (prev.1 i) x).0) ∙
+    (λ i. pins-out (stamp xs) false (wired (memory physical xs) x i).0) ∙
+    (counter xs x).1 (read physical xs x)
+
+pub timed : (xs : List Bus) → Answers tap (read physical) xs →
+    measured (map tap xs) ≡ expected xs
+timed [] correct = refl
+timed (x ∷ xs) correct =
+    pre-edge (map tap xs) (tap x) ∙
+    ap (λ n. gate (dec_le four n) (read physical (map tap xs) (tap x))) (length-map xs tap) ∙
+    ready (dec_le four (length xs))
+  where
+    ready : (on : Dec (four ≤ length xs)) →
+        gate on (read physical (map tap xs) (tap x)) ≡ gate on (newest (drop four (x ∷ xs)))
+    ready (yes h) = ap (λ b. (true, b)) (correct h)
+    ready (no h) = refl
+
+abbrev pub Checks : List Bus → Type 0
+Checks xs = (measured (map tap xs) ≡ expected xs) × ((hardware (map tap xs)).2 ≡ fired xs)
+
+pub rtl-exact : (s : State) (us : List Supply) → Checks (run (image s) us).1
+rtl-exact s [] = (refl, refl)
+rtl-exact s (u ∷ us) =
+    let xs = (run (image s) (u ∷ us)).1 in
+    let ys = (run (image s) us).1 in
+    let live = timed xs (direct physical installed s (u ∷ us)) in
+    (live, sticky-law (measured (map tap xs)).1 (hardware (map tap ys)).2 ∙
+        (λ i. (live i).1 || (rtl-exact s us).1 i))
+
+pub reset-exact : (v : Registers) (u : Drive) (us : List Supply) → Checks (run (reset-dut v u) us).1
+reset-exact v u us =
+    let start = reset-covered v u in
+    subst (λ q. Checks (run q us).1) (sym start.2) (rtl-exact start.0 us)
+
+-- The timer is not reset. Nevertheless, on the first ordinary drive
+-- after reset, the empty address slot forces a reload to three. The
+-- observed bus and next control state coincide for every reset image.
+pub reset-independent : (v w : Registers) (u d : Drive) (us : List Supply) →
+    (run (reset-dut v u) us).1 ≡ (run (reset-dut w d) us).1
+reset-independent v w u d [] = refl
+reset-independent v w u d (x ∷ xs) = λ i. (first x xs i).1
+  where
+    first : (y : Supply) (ys : List Supply) →
+        run (reset-dut v u) (y ∷ ys) ≡ run (reset-dut w d) (y ∷ ys)
+    first y [] = refl
+    first y (z ∷ zs) = ap (λ q. apply q y) (first z zs)
+
+mod _ {W : Type 0} (view : Bus → W) (raw : List W → W → Bool) where
+    abbrev pub Fixed : Registers → Drive → Type 0
+    Fixed v u = (us : List Supply) → Answers view raw (run (reset-dut v u) us).1
+
+    pub reset-sufficient : (v : Registers) (u : Drive) → Fixed v u → Meets view raw
+    reset-sufficient v u ok w d us = subst (Answers view raw)
+        (reset-independent v w u d us) (ok us)
+
+pub fixed-states : (v : Registers) (u : Drive) → {W : Type 0} (view : Bus → W)
+    (j : ℕ) (m : Mealy (Slots j) W) →
+    Fixed view (λ xs x. m.output (memory m xs) x) v u → six ≤ j
+fixed-states v u view j m works = menu-states view j m
+    (reset-sufficient view (λ xs x. m.output (memory m xs) x) v u works)
+
+pub fixed-width : (v : Registers) (u : Drive) (w : ℕ) →
+    ((m : Mealy (Tape Bool w) Word) × Fixed tap (read m) v u) ↔ (three ≤ w)
+fixed-width v u w =
+    (λ r. (minimum w).0 (r.0, reset-sufficient tap (read r.0) v u r.1),
+     λ room. let r = (minimum w).1 room in (r.0, r.1 v u))

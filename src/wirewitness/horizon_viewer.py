@@ -13,6 +13,7 @@ MAX_ARCHIVE = 4 * 1024 * 1024
 # Hash the HTML, styles, script and policy with only the canonical payload removed.
 # Exact shells from the original horizon and fixed-history checkpoints.
 EARLIER_SHELLS = {
+    "4863190aa027fb1c49592a05926445c8edd658f6f7e052fcaa698357883a5d9a",  # first memory reports
     "fa50feb9ebd2b14229b7e551e24f546678a55e933906926f59ec55ccf359b403",  # 0.3.0
     "70e8efbe181263ac99c104d66d954e5fc3d47ae8bcdb7e6d990293b176d1b1b5",  # 05fa5a0
     "44040df29838800b350cd992f895c07d93a7ac43ee0b9b9b2045d3c375c0bf8d",  # 555b7e2

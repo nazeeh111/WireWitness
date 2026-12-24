@@ -59,6 +59,14 @@ test("encoded hardware counts are reported separately from direct history",{skip
   const {el}=await view([c]);
   assert.match(el("#hardware").textContent,/2 data bits for 3 distinguishable states.*history uses 9.*declares 7 bits/);
 });
+test("legal encoding shows both bounds without upgrading a feasible state count",{skip},async()=>{
+  const c=structuredClone(cases.find(c=>c.report.monitor?.kind==="window"));
+  Object.assign(c.report.monitor,{data_bits:3,data_states:7,history_bits:11,state_bits:7,
+    legal_data:{data_states_lower:6,all_menu:false},total_detector:{data_bits:4}});
+  const {el}=await view([c]);
+  assert.match(el("#hardware").textContent,/7 states in 3 data bits.*6 states are necessary with the implemented pins.*4 data bits/);
+  assert.doesNotMatch(el("#hardware").textContent,/7 distinguishable/);
+});
 test("the same dispatch history explains all four prices",{skip},async()=>{
   const {click,el,document}=await view();
   assert.equal(el("#price").textContent,"8");

@@ -35,6 +35,7 @@ jobs:
       - run: python3 benchmarks/audit
       - run: python3 -B benchmarks/residual/audit.py
       - run: python3 -B integration/spi/audit.py
+      - run: python3 -B integration/spi/check_routes.py
       - run: python3 benchmarks/scan/check.py
       - run: python3 integration/filters/audit.py
       - run: python3 integration/recurrence/audit.py
@@ -123,12 +124,18 @@ jobs:
           make memory-study
           make memory-proof
           python3 -B benchmarks/residual/audit.py --compare build/window-memory
+      - name: Prove the six-state AXI-Lite observer and compare independent legal executions
+        run: |
+          make access-study
+          make access-proof
       - name: Check the iCE40 netlists and 64 changed circuits
         run: python3 -B benchmarks/residual/mapped.py --study build/window-memory/comparison --check
       - name: Rebuild and replay the registered SPI cases and counter implementations
         run: |
           python3 -B integration/spi/run.py --out build/spi --full-model --counters
           python3 -B integration/spi/audit.py --compare build/spi
+          python3 -B integration/spi/route.py build/spi --out build/spi-routes.json
+          python3 -B integration/spi/check_routes.py --compare build/spi-routes.json
       - name: Compare both delayed AXI implementations to hand logic and a short reversing loop
         run: |
           python3 -B tests/check_delayed_axis.py --keep build/delay-axi

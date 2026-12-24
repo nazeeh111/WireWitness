@@ -39,7 +39,7 @@ def logic(memory):
     return code
 
 
-def relation(memory, fill):
+def relation(memory, fill, *, recode=None):
     """A two-frame induction step over the real registers, with a free reference tape.
 
     The reference shifts words even though the hardware never stores them.
@@ -47,7 +47,8 @@ def relation(memory, fill):
     No encoding or feasibility assumption is made on the incoming probe bus.
     """
     count = fill.bit_length()
-    bits = memory.bits
+    bits = recode.bits if recode else memory.bits
+    raw = memory.bits
     width = memory.width
     extra = []
     code = [
@@ -91,10 +92,10 @@ def relation(memory, fill):
 
     def encode(prefix, read):
         def get(ref):
-            return f"{prefix}_{ref}" if ref >= 0 else f"{bits}'d{~ref}"
+            return f"{prefix}_{ref}" if ref >= 0 else f"{raw}'d{~ref}"
 
         for j, (slot, low, high) in enumerate(memory.encoder):
-            code.append(f"    wire [{bits - 1}:0] {get(j)} = {read(slot)} ? {get(high)} : {get(low)};")
+            code.append(f"    wire [{raw - 1}:0] {get(j)} = {read(slot)} ? {get(high)} : {get(low)};")
         return get(len(memory.encoder) - 1)
 
     ok = ["sticky == expected_sticky"]
@@ -104,12 +105,31 @@ def relation(memory, fill):
         before = encode("old", lambda j: f"history[{j}]")
         after = encode("newcode", stream)
         related = f"(code == {before})"
-        if memory.k < 1 << bits:
+        initial = memory.initial
+        if recode:
+            # Pick ANY tape for the current representative. Every representative
+            # has a witness in the total certificate, including the fallback
+            # used for spare codes. Its answer and packed successor fix the
+            # entire physical transition on every word. The separate product
+            # invariant connects those representatives to legal DUT histories.
+            from .legal_rtl import lookup
+
+            p = recode.packing
+            code.extend(lookup("representative", "code", bits, raw, p.representatives))
+            code.extend(lookup("packed_next", after, raw, bits, p.encode))
+            related = f"(representative == {before})"
+            # Derive the reset independently of the emitted register and
+            # of the lowering's cached initial code.
+            representatives = p.record["reduce"]
+            reset_class = representatives[memory.record["initial"]]
+            initial = sorted(set(representatives)).index(reset_class)
+            after = "packed_next"
+        elif memory.k < 1 << bits:
             # The implementation sends spare register values through the
             # transition for code 0. Use every tape that encodes to 0 as
             # its reference. Access witnesses ensure the class is nonempty.
             related += f" || (code >= {bits}'d{memory.k} && {before} == {bits}'d0)"
-        assignments.append(f"        expected_code <= clear ? {bits}'d{memory.initial} : {after};")
+        assignments.append(f"        expected_code <= clear ? {bits}'d{initial} : {after};")
         ok.append("code == expected_code")
     ready = "!clear"
     if count:

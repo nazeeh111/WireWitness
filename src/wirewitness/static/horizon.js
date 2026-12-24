@@ -353,11 +353,18 @@
     if (m) {
       const area = r.mapping ? " Standalone iCE40 estimate of "+r.mapping.lut4+" LUT4 and "+r.mapping.ff+" FF." : "";
       const valid=m.kind==="window"?"First valid sample "+((m.previous_samples||0)+m.delay)+". Valid indicates warm-up only. Assume a legal stream.":"Impossible readings suppress valid until reset.";
+      const bound=m.legal_data;
+      const scope=bound?.all_menu?"all offered pins":"the implemented pins";
+      const data=bound?
+        " The legal implementation uses "+m.data_states+" states in "+m.data_bits+
+        " data bits. "+bound.data_states_lower+" states are necessary with "+scope+
+        ". The complete binary detector uses "+m.total_detector.data_bits+" data bits.":
+        m.data_bits==null?"":" The encoded monitor uses "+m.data_bits+" data "+
+        (m.data_bits===1?"bit":"bits")+" for "+m.data_states+" distinguishable "+
+        (m.data_states===1?"state":"states")+"."+(m.counter?" A saturating counter implements the table.":"");
       $("hardware").textContent="The hardware file reports after "+clocks(m.delay)+" using "+
         (m.pins.map(p=>p.net).join(", ")||"no data pins")+". "+valid+
-        (m.data_bits==null?"":" The encoded monitor uses "+m.data_bits+" data "+
-        (m.data_bits===1?"bit":"bits")+" for "+m.data_states+" distinguishable "+
-        (m.data_states===1?"state":"states")+". Direct history uses "+m.history_bits+
+        (!data?"":data+" Direct history uses "+m.history_bits+
         ". Including startup and sticky, the encoded design declares "+m.state_bits+" bits.")+area;
     }
     $("sampling").textContent="Start after "+r.reset.signal+" = "+r.reset.active+" spans a rising edge of "+

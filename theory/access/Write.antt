@@ -1,0 +1,422 @@
+-- AXI-Lite delayed write detector. The projected control state is
+-- (BVALID, WR_EN, T0, T1, AW_VALID, W_VALID). T0 is the low timer bit.
+-- The current drive is (ACK, WAIT, AWVALID, BREADY, WVALID).
+-- Data is not read by this six-register control slice. All 71 other
+-- offered pins are independent payload supplied afresh on every row.
+from std.Bool use Bool, true, false, not, beq, cond, false≢true, true≢false, ◌&&◌, ◌||◌
+from std.List use List, [], ◌∷◌, ◌++◌, drop, length, map, map-append, map-map, length-map
+from std.Logic use ◌↔◌, inl, inr, ◌⊎◌
+from std.Nat use ℕ, zero, suc, one, two, ◌≤◌, ◌<◌, ◌+◌, zero-le, suc-le-suc, le_of_suc-le-suc
+from std.Nat use dec_le, le_refl, le_trans, le_of_eq, le_ind, le-add_right, not-suc-le-zero, not-le_of_lt, lt_of_not-le
+from std.Path use ap, sym, refl, subst, ◌≡◌, ◌∙◌
+from residual.Observer use Mealy, memory
+from residual.Counts use Injective, Slots, capacity
+from residual use Tape, pad, packed, packed-memory, resume, gate
+from access use Plant, Prefix, Extension, Legal, end-state, Correct, Split, Packing, Clear, sticky
+from access use later-bits, project, states, future
+from access use Invariant, recoded-correct, dense-upper
+
+abbrev three : ℕ
+three = suc two
+abbrev four : ℕ
+four = suc three
+abbrev six : ℕ
+six = suc (suc four)
+abbrev count : ℕ
+count = six
+abbrev fill : ℕ
+fill = four
+abbrev bound : four ≤ six
+bound = suc-le-suc (suc-le-suc (suc-le-suc (suc-le-suc zero-le)))
+abbrev smaller : ℕ
+smaller = two
+abbrev fits : count ≤ capacity three
+fits = suc-le-suc (suc-le-suc (suc-le-suc (suc-le-suc (suc-le-suc (suc-le-suc zero-le)))))
+abbrev gap : capacity smaller < count
+gap = suc-le-suc (suc-le-suc (suc-le-suc (suc-le-suc (suc-le-suc zero-le))))
+abbrev pins : ℕ
+pins = three
+abbrev width : ℕ
+width = suc (suc (suc (six + six + six + six + six + six + six + six + six + six + six + two)))
+abbrev pub Payload : Type 0
+Payload = Tape Bool width
+abbrev pub Word : Type 0
+Word = Tape Bool pins
+abbrev pub Side : Type 0
+Side = Word × (Bool × Bool × Bool × Bool)
+abbrev pub Bus : Type 0
+Bus = Side × Payload
+abbrev pub Registers : Type 0
+Registers = Bool × Bool × Bool × Bool × Bool × Bool
+abbrev pub Drive : Type 0
+Drive = Bool × Bool × Bool × Bool × Bool
+
+-- A direct functional reading of the pinned TIMEOUT=4 write controller.
+-- Combinational reassignment order matters. A write completing on the
+-- edge clears AW and W unless the respective slot was initially empty.
+abbrev pub intended : Registers → Drive → Registers
+intended v u =
+    let busy = v.1 in
+    let tick = v.2 || v.3 in
+    let finished = busy && (u.0 || not tick) in
+    let sent = finished || (v.0 && not u.3) in
+    let a = cond v.4 (not finished) u.2 in
+    let b = cond v.5 (not finished) u.4 in
+    let dec = busy && not u.1 && tick in
+    let lo = cond dec (not v.2) (not v.4 || v.2) in
+    let hi = cond dec (beq v.2 v.3) (not v.4 || v.3) in
+    (sent, a && b && not sent, lo, hi, a, b)
+
+-- Three low-order monitor pins. The other four control observations are
+-- AWVALID, BREADY, BVALID and WVALID. Payload has separate tape order.
+abbrev pub now : Registers → Drive → Side
+now v u = ((v.1, (not v.4, (not v.5, tt))), (u.2, u.3, v.0, u.4))
+
+-- Projected registers, tap wiring and Boolean gates from miter.json.
+-- @gates
+
+abbrev pub advance-dut : Registers → Drive → Registers
+advance-dut v u = (gates v u false).0
+abbrev pub reset-dut : Registers → Drive → Registers
+reset-dut v u = (gates v u true).0
+abbrev pub outputs-dut : Registers → Drive → Side
+outputs-dut v u = (gates v u false).1
+
+abbrev pub trigger : Side → Bool
+trigger b = b.0.1.0 && b.1.0 && b.0.1.1.0 && b.1.3 && b.1.2 && not b.1.1
+
+-- @table
+
+abbrev pub Edge : Type 0
+Edge = Row × Payload
+abbrev pub menu : Edge → Bus
+menu x = (((mode (row x.0).0).2, (row x.0).1), x.1)
+abbrev pub observe-pins : Edge → Word
+observe-pins x = (mode (row x.0).0).2
+abbrev pub emission : Edge → Bool
+emission x = (mode (row x.0).0).3
+abbrev pub target : List Edge → Bool
+target [] = false
+target (x ∷ xs) = emission x
+
+abbrev pub plant : (State → Bool) → Plant State Edge
+plant begin = record {
+    start = begin;
+    source = λ x. (mode (row x.0).0).0;
+    next = λ x. (mode (row x.0).0).1;
+    allow = λ x. true
+}
+abbrev pub reset : Plant State Edge
+reset = plant begins
+abbrev pub anywhere : Plant State Edge
+anywhere = plant (λ s. true)
+
+-- @drives
+
+pub independent : (s : State) (u : Drive) →
+    (advance-dut (image s) u ≡ intended (image s) u) ×
+    (outputs-dut (image s) u ≡ now (image s) u)
+independent s u = ((complete s u).1.3, (complete s u).1.4)
+
+-- The image of synchronous reset. Every two-bit residual timer is
+-- possible, and every other retained control bit is cleared.
+-- @timer
+
+pub reset-covered : (v : Registers) (u : Drive) →
+    (s : State) × (begins s ≡ true) × (reset-dut v u ≡ image s)
+reset-covered v u = timer (advance-dut v u).2 (advance-dut v u).3
+
+abbrev witness : Row → Edge
+witness i = (i, pad width false)
+abbrev wait : four ≤ six
+wait = le_trans (le_refl four) bound
+
+-- A prefix is fixed across all its comparisons. A subsequent pair of
+-- hidden executions must have equal payloads and equal control readings.
+-- @witnesses
+
+pub separation : Packing reset target four six wait menu six
+separation = (runs, distinct)
+
+-- Project the same six named cuts so their quietness facts also apply.
+narrow : {W : Type 0} (view : Bus → W) (i j : Slots six) → (i ≡ j) ⊎
+    Split reset target four six wait (λ x. view (menu x)) (runs i) (runs j)
+narrow view i j = elim (distinct i j)
+    [ inl same ↦ inl same
+    | inr s ↦ inr (s.0, s.1, sym (map-map view menu s.0.0) ∙ ap (map view) s.2 ∙
+        map-map view menu s.1.0, ap view s.3, s.4) ]
+
+-- The reporter may consult sticky. All alarms produced through the cut
+-- were false on these six prefixes. A time-varying controller may use
+-- the known age and the entire remaining input sequence.
+mod _ {W M : Type 0} (view : Bus → W) (raw : List W → W → Bool)
+      (works : (s : State) (xs : List Edge) (x : Edge) → Legal reset s (x ∷ xs) →
+          four ≤ length xs → raw (map (λ y. view (menu y)) xs) (view (menu x)) ≡
+              target (drop four (x ∷ xs)))
+      (save : List W → M)
+      (predict : M → Bool → List W → W → Bool) where
+    abbrev readout : List Edge → List W
+    readout xs = map (λ y. view (menu y)) xs
+
+    pub lower : ((a : Prefix reset six) (u : Extension reset a) →
+        predict (save (readout a.1)) (sticky four raw (readout a.1))
+            (readout u.0) (view (menu u.1)) ≡ raw (readout (u.0 ++ a.1)) (view (menu u.1))) →
+        (w : ℕ) (write : M → Tape Bool w) → Injective write → six ≤ capacity w
+    lower factors =
+        later-bits reset target four four (le_refl four) (λ y. view (menu y))
+            raw works six bound six
+            (runs, narrow view)
+            (silent (λ x. view (menu x))) save predict factors
+
+abbrev pub Delivery : {M : Type 0} → Plant State Edge → Mealy M Word → Type 0
+Delivery p m = Correct p target four four (le_refl four) observe-pins m
+
+pub state-lower : (j : ℕ) (m : Mealy (Slots j) Word) → Delivery reset m → six ≤ j
+state-lower j m ok =
+    states reset target four six wait observe-pins six
+        (project reset target four six wait menu (λ b. b.0.0) six separation) j m
+        (λ s xs x path ready. ok s xs x path (le_trans bound ready))
+
+pub bit-lower : (w : ℕ) (m : Mealy (Tape Bool w) Word) →
+    Delivery reset m → six ≤ capacity w
+bit-lower w m ok =
+    lower (λ b. b.0.0) (λ xs x. m.output (memory m xs) x) ok (memory m)
+        (λ q b ys y. future reset target four six wait observe-pins m q ys y)
+        (λ a u. ap (λ q. m.output q (observe-pins u.1))
+            (resume m (map observe-pins u.0) (map observe-pins a.1)
+             ∙ ap (memory m) (sym (map-append observe-pins u.0 a.1))))
+        w (λ q. q) (λ x y eq. eq)
+
+-- This invariant is independent of the original total decoder theorem.
+-- The plant state and original code together determine the last four
+-- event bits. A sampled restart seeds this queue with four zeroes even
+-- when the observer starts at an arbitrary represented DUT state.
+abbrev Queue : Type 0
+Queue = Bool × Bool × Bool × Bool
+abbrev push : Queue → Bool → Queue
+push q b = (q.1, q.2, q.3, b)
+abbrev blank : Queue
+blank = (false, false, false, false)
+abbrev pending : List Edge → Queue
+pending [] = blank
+pending (x ∷ xs) = push (pending xs) (emission x)
+
+-- @machine
+
+abbrev Live : State → Code → Type 0
+Live s c = included s c ≡ true
+abbrev Step : Mode → Code → Type 0
+Step k c =
+    let t = mode k in
+    let x = t.2 in
+    let q = original.update c x in
+    let y = original.output c x in
+    let r = choose (pack c) in
+    Live t.1 q × (buffer t.1 q ≡ push (buffer t.0 c) t.3) ×
+    (y ≡ (buffer t.0 c).0) ×
+    ((original.output r x ≡ y) × (pack (original.update r x) ≡ pack q))
+
+-- The proof template chooses which cases to discharge positively.
+-- Calculation checks every mode and code, including unreachable cases.
+-- @induction
+
+pub invariant : Invariant anywhere observe-pins original Live
+invariant = (λ s ok. (seed s).0, λ x c ok current. (step (row x.0).0 c current).0)
+
+abbrev Trail : State → List Edge → Type 0
+Trail s xs =
+    let q = memory original (map observe-pins xs) in
+    Live s q × (buffer s q ≡ pending xs)
+
+pub queue-invariant : (s : State) (xs : List Edge) → Legal anywhere s xs →
+    Trail (end-state anywhere s xs) xs
+queue-invariant s [] path = seed s
+queue-invariant s (x ∷ xs) path =
+    let prior = subst (λ s. Trail s xs) (sym path.1) (queue-invariant s xs path.0) in
+    let transition = step (row x.0).0 (memory original (map observe-pins xs)) prior.0 in
+    (transition.0, transition.1 ∙ ap (λ q. push q (emission x)) prior.1)
+
+pub when-ready : (xs : List Edge) (x : Edge) → four ≤ length xs →
+    (pending xs).0 ≡ target (drop four (x ∷ xs))
+when-ready [] x h = absurd (not-suc-le-zero h)
+when-ready (a ∷ []) x h = absurd (not-suc-le-zero (le_of_suc-le-suc h))
+when-ready (a ∷ b ∷ []) x h = absurd (not-suc-le-zero (le_of_suc-le-suc (le_of_suc-le-suc h)))
+when-ready (a ∷ b ∷ c ∷ []) x h =
+    absurd (not-suc-le-zero (le_of_suc-le-suc (le_of_suc-le-suc (le_of_suc-le-suc h))))
+when-ready (a ∷ b ∷ c ∷ d ∷ rest) x h = refl
+
+pub original-correct : Delivery anywhere original
+original-correct s xs x path warm =
+    let current = subst (λ s. Trail s xs) (sym path.1) (queue-invariant s xs path.0) in
+    let transition = step (row x.0).0 (memory original (map observe-pins xs)) current.0 in
+    transition.2 ∙ (λ i. (current.1 i).0) ∙ when-ready xs x warm
+
+abbrev pub machine : Mealy (Slots six) Word
+machine = record {
+    initial = pack original.initial;
+    output = λ c x. original.output (choose c) x;
+    update = λ c x. pack (original.update (choose c) x)
+}
+
+-- The access library transfers correctness through the representative map.
+pub compact-correct : Delivery anywhere machine
+compact-correct = recoded-correct anywhere observe-pins original Live invariant
+    six pack choose (λ x c ok current. (step (row x.0).0 c current).3)
+    target four four (le_refl four) original-correct
+
+pub upper : (w : ℕ) → six ≤ capacity w →
+    (m : Mealy (Tape Bool w) Word) × Delivery anywhere m
+upper = dense-upper anywhere observe-pins original Live invariant
+    six pack choose (λ x c ok current. (step (row x.0).0 c current).3)
+    target four four (le_refl four) original-correct
+
+pub subset : (s : State) (xs : List Edge) → Legal reset s xs → Legal anywhere s xs
+subset s [] path = refl
+subset s (x ∷ xs) path = (subset s xs path.0, path.1, path.2)
+
+pub widths : (w : ℕ) → ((m : Mealy (Tape Bool w) Word) × Delivery reset m) ↔ (six ≤ capacity w)
+widths w =
+    (λ r. bit-lower w r.0 r.1,
+     λ ok. let r = upper w ok in (r.0, λ s xs x path. r.1 s xs x (subset s (x ∷ xs) path)))
+
+pub optimum : ((m : Mealy (Tape Bool three) Word) × Delivery anywhere m) ×
+    ((m : Mealy (Tape Bool two) Word) → Delivery reset m → ⊥)
+optimum = (upper three fits, λ m good. not-le_of_lt gap (bit-lower two m good))
+
+-- Lift both one-step correspondences to all finite executions. The
+-- sequence is chronological from the end toward the head of the list.
+abbrev pub Supply : Type 0
+Supply = Drive × Payload
+abbrev pub apply : Registers × List Bus → Supply → Registers × List Bus
+apply p u = (advance-dut p.0 u.0, (outputs-dut p.0 u.0, u.1) ∷ p.1)
+
+abbrev pub run : Registers → List Supply → Registers × List Bus
+run v [] = (v, [])
+run v (u ∷ us) = apply (run v us) u
+
+abbrev issue : Edge → Supply
+issue x = ((row x.0).2, x.1)
+
+pub simulated : (s : State) (xs : List Edge) → Legal reset s xs →
+    run (image s) (map issue xs) ≡ (image (end-state reset s xs), map menu xs)
+simulated s [] p = refl
+simulated s (x ∷ xs) p =
+    let checked = (realized x.0).0 in
+    ap (λ v. apply v (issue x)) (simulated s xs p.0) ∙
+    ap (λ t. apply (image t, map menu xs) (issue x)) (sym p.1) ∙
+    (λ i. (checked.2 i, (checked.1 i, x.1) ∷ map menu xs))
+
+pub projected : (s : State) (us : List Supply) →
+    (xs : List Edge) × Legal anywhere s xs ×
+    (run (image s) us ≡ (image (end-state anywhere s xs), map menu xs))
+projected s [] = ([], refl, refl)
+projected s (u ∷ us) =
+    let prefix = projected s us in
+    let row-ok = complete (end-state anywhere s prefix.0) u.0 in
+    ((row-ok.0, u.1) ∷ prefix.0, (prefix.1, row-ok.1.0, refl),
+     ap (λ p. apply p u) prefix.2 ∙
+     (λ i. (row-ok.1.2 i, (row-ok.1.1 i, u.1) ∷ map menu prefix.0)))
+
+abbrev newest : List Bus → Bool
+newest [] = false
+newest (x ∷ xs) = trigger x.0
+
+pub match-label : (d : ℕ) (xs : List Edge) → target (drop d xs) ≡ newest (drop d (map menu xs))
+match-label zero [] = refl
+match-label zero (x ∷ xs) = sym (realized x.0).1
+match-label (suc d) [] = refl
+match-label (suc d) (x ∷ xs) = match-label d xs
+
+started : (s : State) (xs : List Edge) → Legal reset s xs → begins s ≡ true
+started s [] p = p
+started s (x ∷ xs) p = started s xs p.0
+
+-- A direct statement over physical drives after any sampled reset.
+mod _ {W : Type 0} (view : Bus → W) (raw : List W → W → Bool) where
+    abbrev pub Answers : List Bus → Type 0
+    Answers [] = Unit {0}
+    Answers (x ∷ xs) = four ≤ length xs →
+        raw (map view xs) (view x) ≡ newest (drop four (x ∷ xs))
+
+    abbrev pub Meets : Type 0
+    Meets = (v : Registers) (u : Drive) (us : List Supply) →
+        Answers (run (reset-dut v u) us).1
+
+    pub induced : Meets → (s : State) (xs : List Edge) (x : Edge) → Legal reset s (x ∷ xs) →
+        four ≤ length xs → raw (map (λ y. view (menu y)) xs) (view (menu x)) ≡ target (drop four (x ∷ xs))
+    induced ok s xs x p warm =
+        let start = reset-image s (started s (x ∷ xs) p) in
+        let inputs = map issue (x ∷ xs) in
+        let same = (λ i. (run (start.2 i) inputs).1) ∙
+            (λ i. (simulated s (x ∷ xs) p i).1) in
+        let seen = subst Answers same (ok start.0 start.1 inputs) in
+        ap (λ l. raw l (view (menu x))) (sym (map-map view menu xs)) ∙
+        seen (le_trans warm (le_of_eq (sym (length-map xs menu)))) ∙
+        sym (match-label four (x ∷ xs))
+
+    pub concrete-lower : Meets →
+        {M : Type 0} (save : List W → M)
+        (predict : M → Bool → List W → W → Bool) →
+        ((xs ys : List W) (y : W) → length xs ≡ six →
+            predict (save xs) (sticky four raw xs) ys y ≡ raw (ys ++ xs) y) →
+        (w : ℕ) (write : M → Tape Bool w) → Injective write → six ≤ capacity w
+    concrete-lower ok save predict factors =
+        lower view raw (induced ok) save predict
+            (λ a u. factors (map (λ x. view (menu x)) a.1)
+                (map (λ x. view (menu x)) u.0) (view (menu u.1))
+                (length-map a.1 (λ x. view (menu x)) ∙ a.3)
+             ∙ ap (λ l. raw l (view (menu u.1)))
+                (sym (map-append (λ x. view (menu x)) u.0 a.1)))
+
+-- Even all seven controls and every payload bit cannot lower the
+-- state bound. Any pointwise recoding of those readings is eligible.
+pub menu-states : {W : Type 0} (view : Bus → W) (j : ℕ) (m : Mealy (Slots j) W) →
+    Meets view (λ xs x. m.output (memory m xs) x) → six ≤ j
+menu-states view j m good =
+    states reset target four six wait (λ x. view (menu x)) six
+        (project reset target four six wait menu view six separation) j m
+        (λ s xs x path ready. induced view (λ ys y. m.output (memory m ys) y)
+            good s xs x path (le_trans bound ready))
+
+abbrev pub tap : Bus → Word
+tap b = b.0.0
+
+mod _ {M : Type 0} (m : Mealy M Word) where
+    abbrev pub read : List Word → Word → Bool
+    read xs x = m.output (memory m xs) x
+
+    pub direct : Delivery anywhere m → (s : State) (us : List Supply) →
+        Answers tap read (run (image s) us).1
+    direct ok s us =
+        let path = projected s us in
+        subst (Answers tap read) (sym (λ i. (path.2 i).1)) (deliver s path.0 path.1)
+      where
+        deliver : (s : State) (xs : List Edge) → Legal anywhere s xs → Answers tap read (map menu xs)
+        deliver s [] p = tt
+        deliver s (x ∷ xs) p = λ warm.
+            ap (λ l. read l (observe-pins x)) (map-map tap menu xs) ∙
+            ok s xs x p (le_trans warm (le_of_eq (length-map xs menu))) ∙
+            match-label four (x ∷ xs)
+
+    pub installed-driver : Delivery anywhere m → Meets tap read
+    installed-driver ok v u us =
+        let start = reset-covered v u in
+        subst (λ q. Answers tap read (run q us).1) (sym start.2) (direct ok start.0 us)
+
+abbrev pub Fits : ℕ → Type 0
+Fits w = (m : Mealy (Tape Bool w) Word) × Meets tap (read m)
+
+pub possible : (w : ℕ) → Fits w ↔ (six ≤ capacity w)
+possible w =
+    (λ m. bit-lower w m.0 (induced tap (read m.0) m.1),
+     λ ok. let r = upper w ok in (r.0, installed-driver r.0 r.1))
+
+grow : (a b : ℕ) → a ≤ b → capacity a ≤ capacity b
+grow a = le_ind (λ b. capacity a ≤ capacity b) (le_refl (capacity a))
+    (λ k ready ih. le_trans ih (le-add_right (capacity k) (capacity k)))
+
+pub minimum : (w : ℕ) → Fits w ↔ (three ≤ w)
+minimum w =
+    (λ r. lt_of_not-le (λ small. not-le_of_lt gap
+        (le_trans ((possible w).0 r) (grow w two small))),
+     λ room. (possible w).1 (le_trans fits (grow three w room)))

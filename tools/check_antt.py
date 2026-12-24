@@ -127,6 +127,13 @@ JOBS = [
             "completion-gap",
             "free-packing",
             "free-width",
+            "linked",
+            "recoded-memory",
+            "recoded-correct",
+            "dense-upper",
+            "clear-sticky",
+            "later-snapshot",
+            "later-bits",
         ),
     ),
     (

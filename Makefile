@@ -8,7 +8,7 @@ KIT = build/community
 export PYTHONDONTWRITEBYTECODE := 1
 export PYTHONPATH := $(CURDIR)/src
 
-.PHONY: help memory-study memory-proof wide-axi window-proof window-study horizon-study horizon-proof tape-proof recurrence filters filter-proof restart-proof scan-study scan-proof scan-check source bootstrap kernel community community-deps check-logic quote adaptive-proof tracking-proof channel-proof axis-proof cell-proof channels peripherals channel-map lut-proof check-tour doctor test test-all test-ui test-live test-portable stress-observer demo studio tour bench integrated scaling scope arbiter fifo wheel release
+.PHONY: help access-proof access-study memory-study memory-proof wide-axi window-proof window-study horizon-study horizon-proof tape-proof recurrence filters filter-proof restart-proof scan-study scan-proof scan-check source bootstrap kernel community community-deps check-logic quote adaptive-proof tracking-proof channel-proof axis-proof cell-proof channels peripherals channel-map lut-proof check-tour doctor test test-all test-ui test-live test-portable stress-observer demo studio tour bench integrated scaling scope arbiter fifo wheel release
 
 help:
 	@printf '%s\n' \
@@ -33,6 +33,8 @@ help:
 	  'make test-live     Exercise a real local HTTP studio from inspection to replay evidence' \
 	  'make tour          Rebuild all six recorded experiments for the offline studio' \
 	  'make scan-proof    Recheck four whole AXI timelines and reading advice with both AnTT kernels' \
+	  'make access-study  Compare legal alphabets, independent clears and monitored writes' \
+	  'make access-proof  Check the six-state AXI-Lite monitor in AnTT after access-study' \
 	  'make memory-study  Check minimum data states on three CLI projects and eight decoders' \
 	  'make memory-proof  Compare encoded and shift RTL in AnTT after make memory-study' \
 	  'make wide-axi      Prove a 71-bit payload projection and diagnose five AXI recordings' \
@@ -161,6 +163,17 @@ check-tour:
 	$(PYTHON) tools/check_scan.py
 	$(PYTHON) tools/channel_lab.py --replay
 	$(WW) track src/wirewitness/examples/pipeline.json --replay docs/evidence/pipeline/bundle --timeout 420
+
+ACCESS_ROOT ?= build/legal-data
+access-study:
+	$(PYTHON) benchmarks/residual/legal.py --out "$(ACCESS_ROOT)" $(ACCESS_SWEEP)
+	$(PYTHON) integration/axil_write/check_observer.py "$(ACCESS_ROOT)/axil_d1-legal" --delay 1 --out "$(ACCESS_ROOT)/observer1"
+	$(PYTHON) integration/axil_write/check_observer.py "$(ACCESS_ROOT)/axil_d4-legal" --delay 4 --out "$(ACCESS_ROOT)/observer4"
+	cmp integration/axil_write/six.json "$(ACCESS_ROOT)/observer4/six.json"
+
+access-proof:
+	$(PYTHON) tools/check_access_quote.py "$(ACCESS_ROOT)/axil_d4-legal" --out "$(ACCESS_ROOT)/axi.json"
+	$(PYTHON) tests/check_access_rejections.py "$(ACCESS_ROOT)/axil_d4-legal"
 
 MEMORY_ROOT ?= build/window-memory
 memory-study:

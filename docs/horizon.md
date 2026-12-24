@@ -105,6 +105,8 @@ A bit qualifies only when its tap is a unique, direct primary input outside the 
 
 For a sliding window, add `--min-data` to `--implement D` to [minimize the detector’s stored data](window-memory.md). This selects a compact window implementation. The probe price, delay and validity contract stay fixed. The data bit count excludes startup and sticky. A minimum for the complete binary response may exceed what the legal RTL streams require.
 
+To bound the memory of competing reporters on legal streams, try [`--legal-data`](window-memory.md#what-if-the-rtl-forbids-some-readings). A four-clock reporter on the AXI-Lite example needs six states, even when offered all 78 menu bits.
+
 ## Reuse evidence
 
 - `--from-track DIR` reuses the reset and one-step transition records in a tracking result. Native replay checks the corresponding trees on the current project.
