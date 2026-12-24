@@ -6,7 +6,7 @@ permissions:
 
 jobs:
   study:
-    if: github.repository == 'nazeeh111/WireWitness' && github.ref == 'refs/heads/codex/prefix-controls' && github.actor == 'nazeeh111'
+    if: github.repository == 'nazeeh111/WireWitness' && github.ref == 'refs/heads/codex/prefix-recheck' && github.actor == 'nazeeh111'
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     steps:
@@ -45,6 +45,7 @@ jobs:
         run: |
           export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
           make quote adaptive-proof tape-proof
+          python3 -B tests/check_prefix_quotation.py
       - name: Check eleven intentionally broken variants of the Rattle implementation
         run: |
           set -euo pipefail

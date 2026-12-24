@@ -83,6 +83,11 @@ def check(root, source, name):
     detail = tail.split("Traceback (most recent call last):")[0].strip()
     print(name, detail[:1000], flush=True)
     rejection = f"error: `{fn}` has goals that its tactic doesn't prove"
+    if name == "prefix_price":
+        # This mismatch is caught when AnTT applies the contract evidence,
+        # before the automatic goal tactic. Require the specific two types.
+        eq = "price known.args.row.now known.args.plan.now ≡"
+        rejection = f"error: expected type `{eq} known.args.claim`, but this has type `{eq} 0`"
     if (
         not stage
         or job.returncode == 0

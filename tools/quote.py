@@ -36,7 +36,7 @@ def read_gates(xs, n, *, selected):
 
 
 def replay_tree(xs, n, *, selected):
-    """Read a preorder cover over DUT inputs, rendering only selected trees."""
+    """Read a preorder cover over the available rails, rendering only selected trees."""
     if word(xs) != 0:
         raise ValueError("Expected replay mode")
     pending = [0]
@@ -85,8 +85,9 @@ def decode_price(xs, *, selected=False):
     """Return the model, bill and optional hidden pair or optimum detector."""
     width = word(xs, 512)
     linked = width == 0
-    tag = word(xs, 513) if linked else width
-    direct = tag == 513
+    tag = word(xs, 514) if linked else width
+    direct = tag in (513, 514)
+    cut = word(xs) if tag == 514 else 0
     width = word(xs, 512) if direct else tag
     count, claim = (word(xs, 512), word(xs)) if tag else (0, 0)
     if direct:
@@ -102,6 +103,8 @@ def decode_price(xs, *, selected=False):
         if n < 2:
             raise ValueError("Missing fixed input pins")
         gates = read_gates(xs, n, selected=selected)
+        if tag == 514 and not 1 <= cut <= len(gates):
+            raise ValueError("Expected a nonempty prefix of the source gates")
         last = n + len(gates) - 1
         legal, event = word(xs, last), word(xs, last)
 
@@ -136,7 +139,9 @@ def decode_price(xs, *, selected=False):
         arity = 2 + len(free) + sum(len(g) for g, take in zip(groups, plan) if take)
         monitor = read_gates(xs, arity, selected=selected)
         root = word(xs, arity + len(monitor) - 1)
-        detector = (plan, monitor, root, replay_tree(xs, n, selected=selected))
+        # Only the cover sees the extra rails. Trials still carry exactly n bits.
+        tree = replay_tree(xs, n + cut, selected=selected)
+        detector = (plan, monitor, root, tree, cut)
     return model, (claim, terminal, debits), detector
 
 
@@ -224,7 +229,21 @@ collisions{i} : Witnessed {inputs} initial{i} ledger{i} trials{i}
 collisions{i} = {witness}
 """
         if extra is not None:
-            plan, detector, root, tree = extra
+            plan, detector, root, tree, cut = extra
+            proof = f"optimal-sound {inputs}"
+            if cut:
+                # Keep both the public claim and collision trials on the literal full graph.
+                # AnTT must reduce before ++ after to that same graph.
+                intro += f"""
+abbrev before{i} : List Gate
+before{i} = {seq(gates[:cut])}
+
+abbrev after{i} : List Gate
+after{i} = {seq(gates[cut:])}
+"""
+                proof = (
+                    f"prefix-optimal-sound {n} before{i} after{i} {legal} {event} free{i} offers{i}"
+                )
             return (
                 intro
                 + f"""
@@ -238,7 +257,7 @@ abbrev tree{i} : Cover
 tree{i} = {tree}
 
 pub question{i} : Optimum {inputs} initial{i} plan{i} detector{i} {root} {claim}
-question{i} = optimal-sound {inputs} initial{i} ledger{i} trials{i} {claim}
+question{i} = {proof} initial{i} ledger{i} trials{i} {claim}
     plan{i} detector{i} {root} tree{i} payment{i} collisions{i} refl refl
 """
             )
