@@ -262,6 +262,7 @@ function hardware(r) {
     $("#screen").innerHTML=`<article class="panel body block"><h2>Unresolved collision</h2><p>${esc(explain(r))}</p><div><button data-page="trace" class="outlined">Check the traces</button></div></article>`;return;
   }
   const cells=r.mapping, pins=r.pins;
+  const mem=r.memory,fill=Math.ceil(Math.log2(1+r.history+r.delay));
   $("#screen").innerHTML=`<div class="grid"><article class="panel">
    <div class="panel-h"><h2>monitor.sv</h2><button data-save="monitor" class="outlined">${icon("export")}Save RTL</button></div>
    <pre class="source" tabindex="0">${esc(active().monitor)}</pre>
@@ -271,7 +272,10 @@ function hardware(r) {
    <div class="stack"><article class="panel body block"><h2>Probe connections</h2>
    ${pins.length?pairs(pins.map(p=>["probe["+p.index+"]",p.net])):"No data inputs. Tie probe[0] low."}
    <p class="muted">Sample alarm before the rising edge. Read sticky after it. ${scope(r)}</p></article>
-   <article class="panel body block"><h2>Implementation</h2>${pairs([["Method",r.method],["Probe bits",r.metrics.wires],["History flip-flops",r.metrics.history_ff],["AND depth",r.metrics.depth]])}</article>
+   ${mem?`<article class="panel body block"><h2>Encoded monitor</h2>
+    ${pairs([["Data states",mem.data_states],["Data bits",mem.data_bits],["Startup bits",fill],["Sticky bit",1],["Declared registers",mem.data_bits+fill+1]])}
+    <p class="muted">${checked(r)?"Minimum data width for the complete binary window function.":"Proposed encoding. Rebuild with the native checker to verify its data width."} Mapping may change register counts.</p></article>`:""}
+   <article class="panel body block"><h2>${mem?"Shift reference":"Implementation"}</h2>${pairs([["Method",r.method],["Probe bits",r.metrics.wires],["History flip-flops",r.metrics.history_ff],["AND depth",r.metrics.depth]])}</article>
    ${cells?`<article class="panel body block"><h2>Standalone iCE40</h2>${pairs([["LUT4",cells.lut4],["Flip-flops",cells.ff],["Carry cells",cells.carry],["Routed logic cells",cells.route?.logic_cells]])}
    <p class="small muted">${cells.route?"HX8K, CT256. Unconstrained pins. ":""}No board measurements.</p></article>`:""}</div></div>`;
 }
@@ -297,7 +301,7 @@ function evidence(r) {
    <div class="stack"><article class="panel body block"><h2>Independent checks</h2>
    ${pairs([["Rattle",checked(r)?"Accepted":"Skipped"],["Yosys SAT",r.eda.yosys_sat_checks?plural(r.eda.yosys_sat_checks,"check"):"—"],
    ["Source simulation",r.eda.source_replay?"Passed":"—"],["Monitor simulation",r.eda.monitor_replay?"Passed":"—"],
-   ["All probe words",r.eda.observer_equivalence?"Passed":"—"],["DUT transitions",r.eda.dut_preservation?"Passed":"—"],["Source wrapper",r.eda.attachment?"Passed":"—"],
+   ...(r.memory?[["All reference words",r.eda.window_equivalence?"Passed":"—"],["State update and reset",r.eda.state_relation?"Passed":"—"]]:[["All probe words",r.eda.observer_equivalence?"Passed":"—"]]),["DUT transitions",r.eda.dut_preservation?"Passed":"—"],["Source wrapper",r.eda.attachment?"Passed":"—"],
    ["Wrapper build",r.eda.integration_elaborated?"Passed":"—"],["Wrapper simulation",r.eda.integration_replay?"Passed":"—"]])}<p class="small muted">A dash marks a check that was skipped or did not apply.</p></article>
    <article class="panel body block"><h2>Design identity</h2>${pairs([["Top",r.top],["State bits",num(r.rtl.state_bits)],["Logic gates",num(r.rtl.gates)],["Compiler",r.version]])}
    <span class="muted small">Netlist SHA-256</span><code class="digest">${esc(r.binding.netlist)}</code></article></div></div>`;

@@ -354,7 +354,11 @@
       const area = r.mapping ? " Standalone iCE40 estimate of "+r.mapping.lut4+" LUT4 and "+r.mapping.ff+" FF." : "";
       const valid=m.kind==="window"?"First valid sample "+((m.previous_samples||0)+m.delay)+". Valid indicates warm-up only. Assume a legal stream.":"Impossible readings suppress valid until reset.";
       $("hardware").textContent="The hardware file reports after "+clocks(m.delay)+" using "+
-        (m.pins.map(p=>p.net).join(", ")||"no data pins")+". "+valid+area;
+        (m.pins.map(p=>p.net).join(", ")||"no data pins")+". "+valid+
+        (m.data_bits==null?"":" The encoded monitor uses "+m.data_bits+" data "+
+        (m.data_bits===1?"bit":"bits")+" for "+m.data_states+" distinguishable "+
+        (m.data_states===1?"state":"states")+". Direct history uses "+m.history_bits+
+        ". Including startup and sticky, the encoded design declares "+m.state_bits+" bits.")+area;
     }
     $("sampling").textContent="Start after "+r.reset.signal+" = "+r.reset.active+" spans a rising edge of "+
       r.clock+". Sample just before every active rising edge, including idle cycles. A new reset cancels reports still waiting for later samples.";

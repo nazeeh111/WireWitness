@@ -5,6 +5,7 @@ from __future__ import annotations
 from .common import digest, parse_json
 from .spec import require
 from .viewer import STATIC, archive, document, encoded
+from .viewer import earlier_view as matches_view
 
 MAX_ARCHIVE = 4 * 1024 * 1024
 
@@ -12,6 +13,7 @@ MAX_ARCHIVE = 4 * 1024 * 1024
 # Hash the HTML, styles, script and policy with only the canonical payload removed.
 # Exact shells from the original horizon and fixed-history checkpoints.
 EARLIER_SHELLS = {
+    "fa50feb9ebd2b14229b7e551e24f546678a55e933906926f59ec55ccf359b403",  # 0.3.0
     "70e8efbe181263ac99c104d66d954e5fc3d47ae8bcdb7e6d990293b176d1b1b5",  # 05fa5a0
     "44040df29838800b350cd992f895c07d93a7ac43ee0b9b9b2045d3c375c0bf8d",  # 555b7e2
     "bdb28c3d7e41c072d1b25ca75fc46f8b9b271db47ef956e922963708bdc1973a",  # e57e519
@@ -19,16 +21,7 @@ EARLIER_SHELLS = {
 
 
 def earlier_view(saved, rebuilt):
-    """Allow only a known viewer with exactly the regenerated payload."""
-
-    def split(page):
-        before, marker, body = page.partition(b'id="experiment">')
-        payload, close, after = body.partition(b"</script>")
-        require(marker and close, "Invalid horizon viewer")
-        return payload, digest(before + marker + close + after)
-
-    payload, identity = split(saved)
-    return identity in EARLIER_SHELLS and payload == split(rebuilt)[0]
+    return matches_view(saved, rebuilt, EARLIER_SHELLS)
 
 
 def case(files, label=None, *, sources=None):

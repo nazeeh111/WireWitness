@@ -126,7 +126,8 @@ class Memory:
             ),
             "Window pin order disagrees with the detector",
         )
-        if record is None:
+        searching = record is None
+        if searching:
             record = discover(detector, pins, budget)
         require(
             isinstance(record, dict)
@@ -147,7 +148,10 @@ class Memory:
         )
         if work > 5_000_000:
             raise Limit("Window certificate exceeds the classification work bound")
-        self.problems = [self._identity(), self._claims(paths, budget)]
+        identity = self._identity()
+        if searching:
+            self._advise(identity, budget)
+        self.problems = [identity, self._claims(paths, budget)]
         budget.remaining()
 
     def stats(self):
@@ -167,6 +171,24 @@ class Memory:
             i: values[self.columns[name]] for i, name in d.graph.names.items() if name in self.columns
         }
         return net.lower(d.graph, [d.root], inputs)[0]
+
+    @staticmethod
+    def _advise(identity, budget):
+        """Propose a split tree if unused ages would dominate native search.
+
+        Keep the original question unchanged, including its free tape. A
+        proposal has to close under Rattle. Replay needs no proposal engine.
+        """
+        from . import proposal
+
+        n = len(identity.seeds)
+        if n <= 16:
+            return
+        network = n, identity.gates, (identity.root, 0, 1)
+        order = proposal.priority(network)
+        # Four unused positions can replicate a subtree sixteen times.
+        if n - 2 - len(order) >= 4:
+            identity.advice = proposal.propose(network, order, budget, n + len(identity.gates))
 
     def _identity(self):
         """No DUT assumptions. Demand output AND state equality on every bit vector."""

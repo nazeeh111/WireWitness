@@ -100,6 +100,11 @@ def relation(memory, fill):
         before = encode("old", lambda j: f"history[{j}]")
         after = encode("newcode", stream)
         related = f"(code == {before})"
+        if memory.k < 1 << bits:
+            # The implementation sends spare register values through the
+            # transition for code 0. Use every tape that encodes to 0 as
+            # its reference. Access witnesses ensure the class is nonempty.
+            related += f" || (code >= {bits}'d{memory.k} && {before} == {bits}'d0)"
         assignments.append(f"        expected_code <= clear ? {bits}'d{memory.initial} : {after};")
         ok.append("code == expected_code")
     ready = "!clear"

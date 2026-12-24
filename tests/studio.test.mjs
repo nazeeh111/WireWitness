@@ -51,7 +51,7 @@ test("plot geometry and labels across every demo, lane mode, pair and cycle",()=
   assert.ok(!plot.render(r,{}).svg.includes("<img"));
 });
 
-async function load(live=false,hash='') {
+async function load(live=false,hash='',input=payload) {
   assert.equal(createHash("sha256").update(readFileSync(library)).digest("hex"),
     "0f4d0c736eac11c98c1d7b7a041a0c36c8d5aa706dfeae64d84747d8b333f3d3");
   const {parseHTML}=await import(pathToFileURL(library));
@@ -82,7 +82,7 @@ async function load(live=false,hash='') {
       return {ok:true,json:async()=>path==="/inspect"?{nets:payload.designs[0].nets}:payload.designs[0]};
     }
   });
-  if(live)el("#experiment").textContent=JSON.stringify({...payload,key:"fixture",native:true});
+  if(live||input!==payload)el("#experiment").textContent=JSON.stringify(live?{...input,key:"fixture",native:true}:input);
   vm.runInContext(script,context);
   const click=q=>el(q).click();
   const change=(q,value)=>{
@@ -96,6 +96,24 @@ async function load(live=false,hash='') {
   };
   return {el,click,key,saved,posts,change,document,dialog,window};
 }
+test("hardware counts distinguish shift, encoded and mapped registers",{skip},async()=>{
+  const sample=structuredClone(payload);
+  const r=sample.designs[0].profiles[1].report;
+  r.memory={data_bits:3,data_states:7};
+  r.eda={state_relation:"all_binary_transitions",window_equivalence:true};
+  r.mapping={ff:6,lut4:21,carry:0};
+  const {el,click}=await load(false,"",sample);
+  click('[data-profile="1"]');
+  click('[data-page="rtl"]');
+  const info=el("#screen").textContent.replace(/\s+/g," ");
+  assert.match(info,/Encoded monitor.*Data states7.*Data bits3/);
+  const fill=Math.ceil(Math.log2(1+r.history+r.delay));
+  assert.ok(info.includes("Declared registers"+(4+fill)));
+  assert.ok(info.includes("Shift reference")&&info.includes("History flip-flops"+r.metrics.history_ff));
+  assert.ok(info.includes("Flip-flops6"));
+  click('[data-page="proof"]');
+  assert.match(el("#screen").textContent.replace(/\s+/g," "),/State update and resetPassed/);
+});
 test("offline workflow from collision to repair, hardware and evidence",{skip},async()=>{
   const {el,click,key,change,saved,dialog,document}=await load();
   assert.match(el("#heading").textContent,/Hidden/);

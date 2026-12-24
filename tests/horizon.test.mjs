@@ -53,6 +53,12 @@ test("offline delay explorer embeds checked transcripts and exact downloads",()=
   }
 });
 
+test("encoded hardware counts are reported separately from direct history",{skip},async()=>{
+  const c=structuredClone(cases.find(c=>c.report.monitor?.kind==="window"));
+  Object.assign(c.report.monitor,{data_bits:2,data_states:3,history_bits:9,state_bits:7});
+  const {el}=await view([c]);
+  assert.match(el("#hardware").textContent,/2 data bits for 3 distinguishable states.*history uses 9.*declares 7 bits/);
+});
 test("the same dispatch history explains all four prices",{skip},async()=>{
   const {click,el,document}=await view();
   assert.equal(el("#price").textContent,"8");

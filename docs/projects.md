@@ -75,10 +75,13 @@ The grammar is smaller than SystemVerilog. An expression must produce one bit. G
 | Logical | `valid && !ready`, `a \|\| b` | Nonzero truth of each operand |
 | Reductions | `any(bus)`, `all(mask)` | Any bit or all bits high |
 | History | `past(valid)`, `past(word, 3)` | Prior value, distance 1–64 |
+| Qualification | `held(valid && !error, 64)` | The one-bit test is true at each of 64 samples, including the current one |
 | Transitions | `rose(start)`, `fell(ready)` | Scalar edge relative to the previous sample |
 | Stability | `changed(word)`, `stable(word)` | Whole-word comparison with the previous sample |
 
 Binary precedence from tightest to loosest is equality, bitwise AND, XOR, bitwise OR, logical AND and logical OR. For a data-dependent computation outside the grammar, express it as a named wire in your RTL and check it with `inspect`.
+
+`held(test, N)` accepts 1 through 65 samples. Allow at least N−1 clocks of history plus the lookback inside `test`. For example, `past(held(ready, 3))` checks ages 1, 2 and 3. After temporal expansion a property may contain at most 16,384 expression nodes. For repeated windows, [compare the direct shift bank with a minimum-width encoding](window-memory.md).
 
 The [stream project](../src/wirewitness/examples/stream.json) uses `past(stalled) && (!valid || changed(word))`. It catches a producer retracting valid or changing data after the receiver applied backpressure.
 

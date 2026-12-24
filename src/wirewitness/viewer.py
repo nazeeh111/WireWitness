@@ -10,6 +10,7 @@ from pathlib import Path
 from zipfile import ZIP_STORED, ZipFile, ZipInfo
 
 from .common import canonical, digest
+from .spec import require
 
 STATIC = Path(__file__).with_name("static")
 
@@ -145,6 +146,24 @@ def document(name, css, js, config, *, live=False, channel=False):
     head = template.replace("@policy@", csp).replace("@css@", css).replace("@app@", js)
     head = head.replace("@licenses@", license_text.replace("--", "- -"))
     return head.replace("@payload@", payload).encode("utf-8")
+
+
+# Single-project offline page from 0.3.0. Never accept a changed script,
+# stylesheet, or policy just because the JSON data and manifest still match.
+EARLIER_SHELLS = {"5897d0e16352b9023b1402f02f8b8b0045d6f6bef6333235e972b4fa00fe2bda"}
+
+
+def earlier_view(saved, rebuilt, identities=EARLIER_SHELLS):
+    """Accept an archived renderer only with the exact regenerated data."""
+
+    def split(page):
+        before, marker, body = page.partition(b'id="experiment">')
+        payload, close, after = body.partition(b"</script>")
+        require(marker and close, "Invalid offline viewer")
+        return payload, digest(before + marker + close + after)
+
+    payload, identity = split(saved)
+    return identity in identities and payload == split(rebuilt)[0]
 
 
 def offline(cfg, files):

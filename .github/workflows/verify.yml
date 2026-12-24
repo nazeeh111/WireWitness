@@ -33,6 +33,7 @@ jobs:
       - run: python3 -m pip install .
       - run: wirewitness --version
       - run: python3 benchmarks/audit
+      - run: python3 -B benchmarks/residual/audit.py
       - run: python3 benchmarks/scan/check.py
       - run: python3 integration/filters/audit.py
       - run: python3 integration/recurrence/audit.py
@@ -114,6 +115,11 @@ jobs:
           PY
       - name: Prove both emitted OpenTitan monitors and their prices
         run: make window-proof
+      - name: Certify minimum data states and compare paired AXI, filter and qualifier monitors
+        run: |
+          make memory-study
+          make memory-proof
+          python3 -B benchmarks/residual/audit.py --compare build/window-memory
       - name: Compare both delayed AXI implementations to hand logic and a short reversing loop
         run: |
           python3 -B tests/check_delayed_axis.py --keep build/delay-axi

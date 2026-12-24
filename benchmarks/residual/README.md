@@ -1,0 +1,60 @@
+# How many bits of history must the monitor keep?
+
+The **same Boolean response to every binary probe stream** is required from both circuits. A detector that accepts 64 consecutive good samples can keep a saturated count. A five-sample parity detector must remember all four previous bits. Both conclusions hold even if the common warm-up is extended. These are bounds on data memory for a fixed detector. They exclude the startup counter, sticky flag and alternative choices on unreachable words.
+
+[Run the compiler](../../docs/window-memory.md) · [Raw results](results.json) · [Revision](https://github.com/nazeeh111/WireWitness/tree/c9ea4162636b15d7440315de9cb5b8856129e920) · [Linux run](https://github.com/nazeeh111/WireWitness/actions/runs/50713157096)
+
+## Results
+
+Each arrow compares a bank of shift registers with the verified state encoding. A single number means a tie. FF and LUT4 counts include the startup and sticky logic. The last two columns report medians across three placements of each standalone monitor.
+
+| Window | States | Data bits | FF | LUT4 | Logic cells | MHz |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| AXI-Lite, one clock | 2 | 2 → 1 | 4 → 3 | 6 → 7 | 11 | 241.1 → 238.3 |
+| Same function, four clocks | 8 | 11 → 3 | 15 → 7 | 9 → 18 | 25 → 22 | 242.3 → 190.6 |
+| OpenTitan filter | 4 | 3 → 2 | 6 → 5 | 8 → 10 | 14 → 13 | 237.5 → 257.6 |
+| Dispatch toggle | 2 | 1 | 5 | 7 | 13 → 12 | 242.3 → 266.2 |
+| Bank hazard | 3 | 2 | 4 | 6 → 8 | 11 | 238.7 → 238.3 |
+| Serial pattern 10101 | 5 | 4 → 3 | 8 → 7 | 8 → 12 | 17 | 209.0 → 241.9 |
+| Five-sample parity | 16 | 4 | 8 | 9 → 11 | 17 → 19 | 238.3 |
+| 64 good samples | 64 | 126 → 6 | 133 → 13 | 53 → 27 | 183 → 32 | 150.8 → 185.4 |
+
+**When to use it.** If registers are scarce, the encoded design saves data bits on five of eight cases. It costs more LUTs on six. If the target is packed logic cells, four cases improve, three tie and parity gets worse. A resettable code and a shift bank have different reset and packing opportunities even at the same width. The one-bit dispatch toggle illustrates this. Check routing for the actual target before changing a design.
+
+The [measurement driver](study.py) uses `synth_ice40` and nextpnr-ice40 on an HX8K, CT256, at a requested 48 MHz, seeds 1, 7 and 29. Pins are unconstrained. Logic cells are the reported ICESTORM_LC usage for a standalone top. These rates are register-path estimates on tiny monitors. They do not predict whole-design timing, board frequency or electrical behavior. Each method used the same pin order, valid interval, sticky semantics and target. The encoded machine requests preservation of its binary state assignment. With automatic FSM recoding a pilot filter mapping used six FF despite five declared registers.
+
+## What was compared
+
+This is a follow-up on known cases, with intentionally favorable and unfavorable synthetic controls. The [fixed signed AND graphs](workloads.py) freeze answers even on words the design cannot generate. The [anchor checks](anchors.py) compare three of them with the original exports. The [CLI exercise](profiles.py) also regenerates the full AXI-Lite write, filter and qualifier cases from RTL, checking source bindings, both hardware descriptions and the extra transition relation. The two sets of three overlap on AXI-Lite and the filter. The other four cases test data-state logic directly.
+
+### A stronger baseline for delayed writes
+
+Let X mean AWREADY and WREADY are both high. Let Y mean they are both low with register write enable also low. The one-clock AXI-Lite response is X on the preceding clock and Y now. Just one stored bit records X.
+
+Retiming that exact response to D ≥ 1 can use D bits, the D−1 pending alarms followed by the previous X. No two adjacent bits are both one since X excludes Y. Every such string is reachable. For each one feed probe word 6, for each zero feed 0, from oldest to newest. A one either ends the string or is followed by zero, so the next word records the pending alarm. Another D zero words reveal the whole string, one bit per step. Its length-D strings are counted by Fibonacci(D+2). At D = 4 this gives eight distinguishable states. Three data bits save eight compared with direct raw histories, **one** compared with delaying the one-bit implementation. This retiming experiment fixes the detector and does not reoptimize the pin menu.
+
+### Two controls
+
+On the 64-sample window, first taking `valid && !error` and shifting that bit for 63 clocks already halves the original 126-bit cost. The optimal data width is six. The hand argument counts the consecutive good samples, capped at 63. A sufficiently long run of additional good readings separates any two different counts by the time to first alarm. The experiment constructs the classes without visiting all 2¹²⁶ raw histories.
+
+Parity also has two possible immediate response functions. It needs **16** distinguishable states. Append four zeros and watch the successive suffix parities. Adjacent XORs recover the four old bits. Grouping by the immediate output alone would have returned the wrong answer.
+
+## Independent checks
+
+- The [oracle](oracle.py) enumerates every relevant prior word on seven small windows, and computes every future output as a truth table over the fresh inputs it uses. It checks the transition from every raw history. For the large qualifier it first checks every literal in the input graph and uses the constructive trailing-count rule. An exhaustive paired traversal starting **after** the common warm-up compares each candidate with its reference independently of state numbering. [Additional tests](test_oracle.py) check 33,172 complete words against hand predicates and challenge machine equivalence with corrupt and redundant states.
+- The Rattle checker verifies one unrestricted Boolean question for the alarm and next code, and one for the zero tape, representative histories and classification answers on each example. For the qualifier, a first attempt that split by pin exhausted 100,000 nodes. Interleaving the pins of each sample closed the first question with 129 leaves.
+- [Icarus](compare.sv) ran 18,284 edges across eight pairs, checking each reached state against every symbol, plus two overlapping windows and sampled restarts. Yosys checked the output and the next-state relation between each binary machine and its reference history for 16 SAT checks. An early attempt to unroll the 64-state implementation directly for the entire qualifier window hit a 600-second timeout on the development host. The final design compares the shift reference to the project and checks the state relation separately.
+- For the two real controllers, both AnTT kernels checked **33 statements per detector** in [the quoted terms](../../theory/residual/Quote.antt). They include the minimum binary width, equivalence with the unreset shift implementation after sampled clears, and the installed validity, alarm and sticky behavior. A restricted reader and the link from the detector to the user's RTL remain separate obligations. [Trust boundaries](../../docs/window-memory.md#what-the-proofs-cover) explain each layer.
+
+## Reproduce
+
+```sh
+python3 benchmarks/residual/audit.py
+make memory-study MEMORY_ROUTE=--route
+make memory-proof
+python3 benchmarks/residual/audit.py --compare build/window-memory
+```
+
+Run the first command with Python alone. The others use the [pinned toolchain](../../docs/install.md). To omit the 48 routes, leave out `MEMORY_ROUTE=--route`. For repeated builds set `MEMORY_ROOT` to a fresh path for both Make commands and use the same path in the comparison. The [raw file](results.json) binds the Linux compiler and checker. The audit compares the actual proof transcript hashes, hardware, semantic results and AnTT subjects. It excludes timing, process measurements, viewer-dependent manifests and tool binary identities from repeat equality.
+
+The driver first measures peak Python allocation using `tracemalloc`, then repeats the candidate construction seven times with tracing off. This includes construction of the native questions. Median CPU time ranged from 0.112 ms for dispatch to 91.158 ms for the qualifier. The qualifier used 5,510,068 peak traced bytes. One native discovery plus immediate replay took 24.97 ms for that detector. The three complete CLI builds took 1.650 s for AXI-Lite, 1.006 s for the filter and 5.120 s for the qualifier on the shared runner. Time comparisons outside that run deserve caution.

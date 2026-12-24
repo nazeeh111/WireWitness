@@ -89,6 +89,14 @@ The [history selector](docs/horizon.md#decide-how-much-of-the-past-is-available)
 
 In [a proof of the emitted filter hardware](docs/verification.md#an-implemented-opentitan-window-from-reset-to-sticky), both AnTT kernels check the two price optima and the valid, alarm and sticky outputs after sampled resets. The proof also gives a counterexample for a reset pulse between edges.
 
+## Can I keep 64 samples in six bits?
+
+Suppose a trigger needs 64 consecutive good readings on a two-wire link. Shifting both pins stores 126 bits. WireWitness derives a six-bit saturating run length and provides evidence that fewer data bits cannot reproduce the same trigger on every binary input. Startup and sticky add seven registers.
+
+[Compile the qualifier](docs/window-memory.md) · [Compare eight hardware pairs](benchmarks/residual/) · [Read the memory proof](theory/residual/Lib.antt)
+
+The 64-sample monitor dropped from 183 to 32 placed iCE40 logic cells. The five-sample parity control **grew** from 17 to 19. These are standalone place-and-route estimates. Check the fit in your design.
+
 ## Keep the bus, find the missing bit
 
 The [AXI-Lite write example](integration/axil_write/payload.md) logs 71 payload bits. Even with every one of those readings, the recording cannot answer a question about sample 128 when a single write-enable reading goes missing. WireWitness reconstructs both histories, preserves the payload in each, and finds three readings that would settle the event. Run `make wide-axi` to replay the example from RTL.

@@ -103,6 +103,8 @@ On a fresh horizon or scan the compiler also selects this representation automat
 
 A bit qualifies only when its tap is a unique, direct primary input outside the support of the event, assumptions, retained observations and control updates. Each retained move must still be possible for **every joint choice** of the dropped inputs. The checker verifies these obligations and tap identities. A bus whose bits must agree, for example, cannot be discarded by looking at each bit separately. Bits in a paid group keep their original group price. The [verification guide](verification.md#independent-payloads) gives the exact premises.
 
+For a sliding window, add `--min-data` to `--implement D` to [minimize the detector’s stored data](window-memory.md). This selects a compact window implementation. The probe price, delay and validity contract stay fixed. The data bit count excludes startup and sticky. A minimum for the complete binary response may exceed what the legal RTL streams require.
+
 ## Reuse evidence
 
 - `--from-track DIR` reuses the reset and one-step transition records in a tracking result. Native replay checks the corresponding trees on the current project.
