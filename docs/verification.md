@@ -173,7 +173,7 @@ The [interval library](../theory/interval/Lib.antt) connects eligible lengths, p
 
 ### A price proof on the actual AXI download
 
-`make horizon-proof` extracts all ten bundles for the six [interactive examples](https://nazeeh111.github.io/WireWitness/horizon.html), checks their archived native frames and generated hardware and then quotes the one-clock AXI example into AnTT. Run in a clean build directory or choose a fresh `HORIZON_PROOF=build/another-delay-proof`. For the default location the following commands inspect the generated input and the receipt.
+`make horizon-proof` extracts eleven bundles for seven [interactive examples](https://nazeeh111.github.io/WireWitness/horizon.html), checks their archived native frames and generated hardware and then quotes the one-clock AXI example into AnTT. Run in a clean build directory or choose a fresh `HORIZON_PROOF=build/another-delay-proof`. For the default location the following commands inspect the generated input and the receipt.
 
 ```sh
 python3 tools/check_horizon_quote.py build/horizon-proof/skid --rtl --emit build/skid-source
@@ -210,11 +210,13 @@ In [the executable](../src/wirewitness/plant.py) a structural pass proposes dist
 
 The legal variant retains the total detector’s proofs and adds three Boolean questions.
 
-1. From the sampled reset image, replay one fixed history for each proposed distinction. Check legal inputs, state updates, and that every already delivered answer was clear. For every pair, check matching continuation observations and a disagreement of the required delayed event. That event can precede the cut.
+1. From the sampled reset image, replay every path used by each fixed **observed** history. Check legal inputs, state updates and a common value for the OR of all alarms delivered before the cut. Check all observed samples agree within each history. For every pair, check matching continuation observations and a disagreement of the required delayed event. That event can precede the cut.
 2. Include the cleared data code at **every** reachable projected state. Require closure on all plant transitions. Whenever a code uses a different representative, require equal alarms and the same packed successor for each admitted state and move.
 3. Check the physical reset code and every transition of the reduced table against the representative semantics, including spare register codes. Independently, Yosys compares the emitted monitor to tapes in each representative class and checks reset and sticky update.
 
 [Both AnTT kernels](https://github.com/nazeeh111/WireWitness/actions/runs/51596668162) check the 27 selected `access` statements with no axioms or native extensions. `later-snapshot` and `later-bits` allow a common cut later than the first valid time because sticky has not yet been set. `linked` and `recoded-correct` transfer the original answer through the invariant. `dense-upper` constructs a binary implementation given enough codes. These results depend on the interpretation of the finite model and the construction of the Boolean questions.
+
+The [sticky feedback library](../theory/sticky/Lib.antt) allows either common bit. `matches` derives its value from the delayed events after validity starts. `snapshot` requires a single observed history per vertex even when different comparisons use different hidden executions. `project` preserves this condition under pointwise recoding. `feedback-states` and `feedback-width` apply to deterministic machines whose output and update can both depend on elapsed active time and the true pre-edge sticky register. Only valid alarms set that register. A sampled clear restarts the epoch. The theorem assumes the checked path and observation relations. The Python certificate translation and RTL frontend remain trusted.
 
 `make access-study` compiles AXI-Lite and OpenTitan, replays both versions, traverses the reachable product against an event queue and exercises the [independent AXI-Lite checks](../integration/axil_write/delay-family.md#replay-and-scope). `make access-proof` asks both AnTT kernels about the four-clock case and runs changed-input controls.
 
@@ -250,6 +252,16 @@ A [further quotation](evidence/axi-bank.json) specializes the block implementati
 - [The cost proof](../theory/access/WriteCosts.antt) checks 2,329,656,394,758,689,636,371 states in binary, proves 71 bits necessary and sufficient without the block restriction, and proves 86 optimal with complete independent codebooks spanning at most three samples. Eight fill bits and one sticky bit take this implementation to 95 declared registers. There is no minimum-area claim.
 
 Rebuild with `make access-study`, `make pulse-study PULSE_FLAGS=--quick` and `make pulse-proof`. [Changed-input tests](../tests/check_access_rejections.py) distinguish structural rejections from changes that reach type checking. The hashes of `monitor.sv`, `attached.sv`, `horizon.json` and `closed.ww` must match the [placement study](../benchmarks/residual/pulse-results.json). Interpreting the decoded binary equations, RTL elaboration and the two readers remain trusted. The full 74-bit output comparison and cell mapping are independent EDA checks.
+
+### A circular delay and the limits of a legal-stream guarantee
+
+[The D128 RAM receipt](evidence/axi-ram.json) extends the 95 bank results to 131 statements in 427 declarations. It compares the two decoded implementations in the same experiment. The [ring equations](../theory/access/WriteRAM.antt) include simultaneous read and write, warm-up, stale contents after clear, pointer wrap and an independent proof that the two ports are always distinct. The legal-stream theorem connects the two implementations on every prefix after a sampled clear, including later clears. The [raw input bound](../theory/access/RawCost.antt) makes the stronger contract cost 90 data bits. The generated 86-bit bank cannot implement it. See the [three-reading counterexample and replay commands](ram.md#where-the-axi-implementations-disagree).
+
+### A two-bit message in the SERV fetch aligner
+
+Open [the interactive table](https://nazeeh111.github.io/WireWitness/horizon.html#handoff) or run `make serv-study` and `make serv-proof`. The [quoted D64 monitor](evidence/serv-ram.json) connects the generic [adjacent-move lower bound](../theory/ring/Lib.antt) and [three incompatible replies](../theory/serv/Lib.antt) to a decoded implementation. The messages distinguish the first reading using only the immediately following reading as context. The code is minimal within this architecture on the specified bus.
+
+[The reader](../tools/check_serv_quote.py) consumes the 32 exported moves, two code tables, monitor, flattened control cone and wrapper. Both kernels check the reconstructed statements. `sampled` establishes pre-edge valid and alarm and post-edge sticky, including cancellation by clear. [The negative tests](../tests/check_serv_rejections.py) exercise malformed inputs and well-formed changes to the tap order, controller, RAM, tables and latch. The AnTT theorem accepts a decoded circuit, with the Python reader and RTL lowering in the trusted base. Native replay checks the associated transcript separately. The [interactive download checker](../tools/check_horizon.py) requires identical project and netlist bindings, hardware files, model, transcript and generated theorem source. The general reader does not prove arbitrary Verilog equivalent to this control projection.
 
 ## Whole-capture diagnosis
 

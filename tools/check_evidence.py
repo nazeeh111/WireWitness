@@ -23,6 +23,8 @@ from check_filter_quote import CLAIMS as FILTER_CLAIMS
 from check_filter_quote import LIBRARIES as FILTER_IMPORTS
 from check_scan_quote import CASES as SCAN_CASES
 from check_scan_quote import source as scan_source
+from check_serv_quote import CLAIMS as SERV_CLAIMS
+from check_serv_quote import LIBRARIES as SERV_LIBRARIES
 from check_tape import source as packed_source
 from check_track import source as continuous_source
 from deps import REVISION, ROOT
@@ -390,6 +392,18 @@ def check(compared=None):
         "Changed AXI RAM source, bank comparison or proof obligations",
     )
     receipts["ram/axi-ram"] = ram
+    serv = read(EVIDENCE / "serv-ram.json")
+    stray = read(ROOT / "integration/serv/coded.json")["compiler"]["trials"]["stray-ram"]
+    ensure(
+        serv["upstream"] == REVISION
+        and not serv["extensions"]
+        and serv["declarations"] == 54
+        and set(serv["statements"]) == set(SERV_CLAIMS)
+        and serv["inputs"] == {"binding": stray["binding"], **stray["sha256"]}
+        and serv["imports"] == {k: sha(ROOT / k) for k in SERV_LIBRARIES.values()},
+        "Changed SERV RAM implementation or statement set",
+    )
+    receipts["serv/quoted"] = serv
     for receipt in receipts.values():
         ensure(
             receipt["axioms"] == [] and receipt["kernels"] == ["new", "proved"],

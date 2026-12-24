@@ -14,7 +14,7 @@ const library=resolve(root,process.env.WW_DOM||"build/dev/linkedom.mjs");
 const skip=existsSync(library)?false:"make test-ui installs the approved DOM fixture";
 const digest=d=>createHash("sha256").update(d).digest("hex");
 
-async function view(examples=cases){
+async function view(examples=cases,hash=""){
   assert.equal(digest(readFileSync(library)),"0f4d0c736eac11c98c1d7b7a041a0c36c8d5aa706dfeae64d84747d8b333f3d3");
   const {parseHTML}=await import(pathToFileURL(library));
   const {document}=parseHTML(html);
@@ -22,7 +22,7 @@ async function view(examples=cases){
   const click=q=>el(q).click();
   const saved=[];
   const context=vm.createContext({
-    document,Blob,Uint8Array,atob,console,
+    document,Blob,Uint8Array,atob,console,location:{hash},
     URL:{createObjectURL(blob){saved.push(blob);return "blob:test";},revokeObjectURL(){}},
     setTimeout(){return 1}
   });
@@ -37,8 +37,8 @@ async function view(examples=cases){
 }
 
 test("offline delay explorer embeds checked transcripts and exact downloads",()=>{
-  assert.equal(cases.length,10);
-  assert.equal(new Set(cases.map(c=>c.report.binding.project)).size,6);
+  assert.equal(cases.length,11);
+  assert.equal(new Set(cases.map(c=>c.report.binding.project)).size,7);
   assert.ok(html.includes("script-src 'sha256-"+createHash("sha256").update(js).digest("base64")+"'"));
   assert.equal(html.match(/<script\b/g).length,2);
   assert.ok(!html.includes("connect-src"));
@@ -288,4 +288,62 @@ test("RAM reports distinguish logical storage from block and register counts",{s
   assert.match(text,/10 FF with 1 RAM block/);
   assert.match(text,/First valid sample 128/);
   assert.doesNotMatch(text,/undefined|null|NaN|Impossible readings|minimum/);
+});
+
+function setWord(control,value){
+  for (const opt of control.querySelectorAll("option"))
+    opt.toggleAttribute("selected",opt.value===String(value));
+  control.onchange();
+}
+
+test("SERV drilldown answers every next reading and returns to the other designs",{skip},async()=>{
+  const {el,document,click,choose}=await view(cases,"#handoff");
+  assert.equal(el("#handoff").hidden,false);
+  assert.equal(el("#deadline").value,"64");
+  assert.equal(el("#price").textContent,"1");
+  assert.match(el("#code-count").textContent,/000, 001, 100 each require a different code/);
+  assert.match(el("#hardware").textContent,/2 coded bits or 3 raw bits/);
+  assert.match(el("#pin-order").textContent,/o_wb_ibus_cyc · o_wb_ibus_adr\[2\] · i_ibus_adr\[2\]/);
+  assert.match(el("#resolution").textContent,/With 000 next, A gives 0 and B gives 1/);
+  click("#conflict");
+  assert.equal(el("#word-b").value,"4");
+  assert.match(el("#resolution").textContent,/With 001 next, A gives 1 and B gives 0/);
+  click("#conflict");
+  assert.equal(el("#word-a").value,"1");
+  assert.equal(el("#word-b").value,"4");
+  const phase=x=>(x^(x>>1))&1;
+  for(let x=0;x<8;x++){
+    setWord(el("#word-a"),x);
+    const code=x&4?2:phase(x);
+    assert.equal(el("#reply-a th").textContent,"A · "+code.toString(2).padStart(2,"0"));
+    const next=[...document.querySelectorAll("#contexts button")];
+    assert.equal(next.length,8);
+    for(let y=0;y<8;y++){
+      next[y].click();
+      assert.equal(next[y].getAttribute("aria-pressed"),"true");
+      assert.equal(document.querySelectorAll('#contexts [aria-pressed="true"]').length,1);
+      assert.equal(el("#reply-a td.pick").textContent,String(x&4?0:phase(x)^phase(y)));
+    }
+  }
+  setWord(el("#word-a"),0);
+  setWord(el("#word-b"),3);
+  assert.match(el("#resolution").textContent,/No shared next reading separates this pair/);
+  choose(0);
+  assert.equal(el("#handoff").hidden,true);
+  assert.equal(el("#code-open").hidden,true);
+  choose(6);
+  assert.equal(el("#word-b").value,"1");
+});
+
+test("missing contexts are never displayed as negative answers",{skip},async()=>{
+  const c=structuredClone(cases.find(c=>c.handoff));
+  c.handoff.rows=c.handoff.rows.filter(([x,y])=>x!==0||y!==0);
+  c.report.monitor.pending_code.clique=[0]; // Native exclusion need not rely on a large clique.
+  const {el}=await view([c]);
+  assert.match(el("#code-count").textContent,/complete conflict graph/);
+  el("#contexts button").click();
+  assert.equal(el("#reply-a td.pick").textContent,"–");
+  assert.equal(el("#no-context").hidden,false);
+  assert.match(el("#resolution").textContent,/Only B can be followed by that word/);
+  assert.equal(el("#conflict").hidden,true);
 });

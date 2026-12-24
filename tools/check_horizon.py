@@ -34,6 +34,7 @@ CASES = (
     ("bypass-zero", "OpenTitan · input filter", 1, True, 0),
     ("skid-window", "AXI stream · skid buffer", 0, True, "finite"),
     ("fifo-window", "FIFO · write while full", 0, True, "finite"),
+    ("serv", "SERV · response outside a request", 64, False, "finite"),
 )
 WINDOW = {
     "bypass": [[0, 6, 3], [1, 2, 0]],
@@ -41,6 +42,7 @@ WINDOW = {
     "skid-window": [[0, 6, 0], [1, 2, 0]],
     "fifo-window": [[0, 3, 0]],
     "alignment": [[0, None, None], [1, 0, 1]],
+    "serv": [[0, 3, 0], [1, 1, 0]],
 }
 PAGE = ROOT / "docs/horizon.html"
 TIME = 480
@@ -55,6 +57,8 @@ def project_files(name, spec):
         "LICENSE": (ROOT / "LICENSE").read_bytes(),
         "NOTICE": (ROOT / "NOTICE").read_bytes(),
     }
+    if name == "serv":
+        files["SERV-LICENSE"] = (path.parent / "LICENSE").read_bytes()
     if name == "bypass":
         for suffix in ("LICENSE", "NOTICE"):
             files["OPENTITAN-" + suffix] = (path.parent / suffix).read_bytes()
@@ -92,6 +96,10 @@ def check(build=None, *, eda=True, extract=None, refresh=False):
         "project": parse_json((ROOT / "src/wirewitness/examples/alignment.json").read_text()),
         "file": "src/wirewitness/examples/pipeline.sv",
     }
+    plan["serv"] = {
+        "project": parse_json((ROOT / "integration/serv/stray.json").read_text()),
+        "file": "integration/serv/serv_aligner.v",
+    }
     if build is None:
         saved = PAGE.read_text().split('id="experiment">', 1)[1].split("</script>", 1)[0]
         items = parse_json(saved)["cases"]
@@ -114,7 +122,7 @@ def check(build=None, *, eda=True, extract=None, refresh=False):
                     data=base64.b64encode(data).decode(), bytes=len(data), sha256=digest(data)
                 )
             PAGE.write_bytes(render(items))
-            print("Rendered ten existing examples. Run without --render to verify the evidence.")
+            print(f"Rendered {len(items)} examples. Run without --render to verify the evidence.")
             return
     else:
         build.mkdir(parents=True)
@@ -127,7 +135,14 @@ def check(build=None, *, eda=True, extract=None, refresh=False):
             p, sources = project(base, plan[base])
             path = (build or extract or Path(tmp)) / name
             if build is not None:
-                result = Horizon(p, implement=delay, compact=compact, lookback=lookback, timeout=TIME)
+                result = Horizon(
+                    p,
+                    implement=delay,
+                    compact=compact,
+                    delay_ram=name == "serv",
+                    lookback=lookback,
+                    timeout=TIME,
+                )
                 result.certify(timeout=TIME)
                 if result.monitor:
                     result.validate(TIME)
@@ -145,11 +160,30 @@ def check(build=None, *, eda=True, extract=None, refresh=False):
             require(
                 out.implement == delay
                 and bool(out.tail) == compact
+                and bool(out.ram) == (name == "serv")
                 and out.lookback == lookback
                 and actual == expected,
                 f"Unexpected delayed plan for {name}",
             )
             files = read_files(path, p.binding)
+            if name == "serv":
+                from check_serv_quote import proof_inputs, source
+
+                text, inputs = source(path)
+                receipt = parse_json((ROOT / "docs/evidence/serv-ram.json").read_text())
+                require(
+                    proof_inputs(inputs) == receipt["inputs"]
+                    and digest(text.encode()) == receipt["source"],
+                    "Displayed SERV export differs from the quoted hardware",
+                )
+                comparison = parse_json((ROOT / "integration/serv/coded.json").read_text())
+                run = comparison["compiler"]["trials"]["stray-ram"]
+                require(
+                    all(digest(files[k]) == v for k, v in run["sha256"].items())
+                    and out.report()["monitor"] == run["monitor"]
+                    and out.ram.record["channel"] == comparison["channel"],
+                    "Different SERV transcript, pin order, RAM or handoff",
+                )
             checked.append(case(files, label=title, sources=sources))
             print(name, actual, len(out.problems), "native obligations", flush=True)
     data = render(checked)

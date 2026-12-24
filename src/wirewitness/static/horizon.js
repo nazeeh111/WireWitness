@@ -320,9 +320,109 @@
     setTimeout(()=>URL.revokeObjectURL(target.href),2000);
   }
 
+  function handoff() {
+    const details=item.handoff;
+    $("handoff").hidden=$("code-open").hidden=!details;
+    if (!details) return;
+    const m=r.monitor, summary=m.pending_code;
+    const word=x=>x.toString(2).padStart(m.pins.length,"0");
+    const encoder=new Map(details.encoder);
+    const code=x=>encoder.get(x).toString(2).padStart(summary.bits,"0");
+    const rows=new Map([...encoder.keys()].map(x=>[x,new Map()]));
+    for (const [x,y,hit] of details.rows) rows.get(x).set(y,hit);
+    const fixed=summary.clique;
+    const bound=fixed.length>2**(summary.bits-1)?
+      "The readings "+fixed.map(word).join(", ")+" each require a different code. ":
+      "The complete conflict graph rules out any narrower code. ";
+    $("code-count").textContent=bound+"This monitor saves "+summary.bits+
+      " bits between adjacent readings. Copying raw wires takes at least "+summary.raw_bits+
+      " bits on this bus. The RAM stores one resolved answer per clock.";
+    $("pin-order").textContent="Left to right · "+m.pins.map(p=>p.net).reverse().join(" · ");
+    function inputs(id,first) {
+      $(id).replaceChildren(...[...encoder.keys()].map(x=>{
+        const opt=el("option",word(x));
+        opt.value=String(x);
+        opt.selected=x===first;
+        return opt;
+      }));
+    }
+    function compare() {
+      const a=Number($("word-a").value), b=Number($("word-b").value);
+      const A=rows.get(a), B=rows.get(b);
+      const ys=[...new Set([...A.keys(),...B.keys()])].sort((l,r)=>l-r);
+      const conflict=y=>A.has(y)&&B.has(y)&&A.get(y)!==B.get(y);
+      const labels=[$("contexts"),$("reply-a"),$("reply-b")];
+      for (const [i,title] of ["Saved","A · "+code(a),"B · "+code(b)].entries()) {
+        const head=el("th",title);
+        head.scope=i?"row":"col";
+        labels[i].replaceChildren(head);
+      }
+      $("no-context").hidden=ys.every(y=>A.has(y)&&B.has(y));
+      function cell(n) {
+        const c=el("td",n==null?"–":String(n));
+        if (n===1) c.classList.add("hit");
+        return c;
+      }
+      const columns=ys.map(y=>{
+        const header=el("th"), button=el("button",word(y));
+        header.scope="col";
+        button.type="button";
+        header.append(button);
+        const first=cell(A.get(y)), second=cell(B.get(y));
+        labels[0].append(header);
+        labels[1].append(first);
+        labels[2].append(second);
+        button.onclick=()=>highlight(y);
+        return {y,button,first,second};
+      });
+      function highlight(y) {
+        for (const col of columns) {
+          col.button.setAttribute("aria-pressed",String(y===col.y));
+          col.first.classList.toggle("pick",y===col.y);
+          col.second.classList.toggle("pick",y===col.y);
+        }
+        const rest=conflict(y)?
+          "A gives "+A.get(y)+" and B gives "+B.get(y)+". These first readings cannot share a code.":
+          !A.has(y)||!B.has(y)?"Only "+(A.has(y)?"A":"B")+" can be followed by that word. It forces no distinction.":
+          "Both give "+A.get(y)+". "+(ys.some(conflict)?"Another column separates them.":
+            "No shared next reading separates this pair.");
+        $("resolution").textContent="With "+word(y)+" next, "+rest;
+      }
+      const selected=ys.find(conflict)??ys[0];
+      highlight(selected);
+      const scroll=$("code-scroll"), active=columns.find(c=>c.y===selected).button;
+      scroll.scrollLeft=0;
+      if (active.offsetLeft+active.offsetWidth>scroll.clientWidth) {
+        scroll.scrollLeft=active.offsetLeft-scroll.clientWidth/2;
+      }
+    }
+    const pairs=[];
+    for (const [i,x] of fixed.entries()) for (const y of fixed.slice(i+1)) pairs.push([x,y]);
+    // A valid width proof can use a single anchor and the full graph.
+    // In that case choose a conflict directly from the reachable rows.
+    if (!pairs.length) {
+      for (const [x,A] of rows) {
+        const other=[...rows].find(([,B])=>[...A].some(([y,v])=>B.has(y)&&B.get(y)!==v));
+        if (other) {pairs.push([x,other[0]]);break;}
+      }
+    }
+    let index=0;
+    function load() {
+      const [x,y]=pairs[index];
+      inputs("word-a",x);
+      inputs("word-b",y);
+      compare();
+    }
+    $("conflict").hidden=pairs.length<2;
+    $("conflict").onclick=()=>{index=(index+1)%pairs.length;load();};
+    $("word-a").onchange=$("word-b").onchange=compare;
+    load();
+  }
+
   function choose(index,delay=0) {
     item=cases[index]; r=item.report;
     timing(index);
+    handoff();
     const count=r.control.independent_inputs?.length || 0;
     $("payload").hidden=count===0;
     $("payload").open=false;
@@ -361,7 +461,9 @@
       const width=pulse?m.data_bits-m.minimum_bits:0;
       const data=ring?
         " The delay line uses a "+m.ram_bits+" × 1 synchronous RAM and "+m.register_bits+
-        " register bits including its read output. The write address also measures warm-up." : pulse?
+        " register bits including its read output. The write address also measures warm-up."+
+        (m.pending_code?" Between adjacent readings on these pins, the minimum is "+
+          m.pending_code.bits+" coded bits or "+m.pending_code.raw_bits+" raw bits.":"") : pulse?
         " Reportable events are at least "+clocks(m.pulse_distance)+" apart. The minimum is "+
         m.minimum_states+" states ("+m.minimum_bits+" data bits). The monitor uses "+m.data_bits+
         " data bits in "+m.block_lengths.length+(m.block_lengths.length===1?" block":" blocks")+
@@ -404,5 +506,10 @@
   $("expand").onchange=histories;
   $("prev").onclick=()=>{offset-=6;histories();};
   $("next").onclick=()=>{offset+=6;histories();};
-  choose(0);
+  const launch=globalThis.location?.hash==="#handoff"?cases.findIndex(c=>c.handoff):-1;
+  if (launch>=0) {
+    $("cases").selectedIndex=designs.findIndex(group=>group.includes(launch));
+    choose(launch,cases[launch].report.implement);
+    $("handoff").scrollIntoView?.();
+  } else choose(0);
 })();

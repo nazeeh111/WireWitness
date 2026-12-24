@@ -5,7 +5,7 @@
 [![Verify](https://github.com/nazeeh111/WireWitness/actions/workflows/verify.yml/badge.svg)](https://github.com/nazeeh111/WireWitness/actions/workflows/verify.yml)
 [![Studio](https://img.shields.io/badge/studio-offline%20demo-78e4ca.svg)](https://nazeeh111.github.io/WireWitness/)
 
-**Which signals would let you tell whether a write was lost?** Give WireWitness your RTL, a Boolean event and a menu of probes with costs. It can find a minimum-price observation plan, emit a synthesizable SystemVerilog monitor, or show two executions that look identical and require opposite answers. After capture, it can tell you when a VCD became conclusive and which missing reading would settle an ambiguity.
+**Did the controller accept another write while its last response was stalled?** Give WireWitness your RTL, a Boolean event and a menu of probes with costs. It can find a minimum-price observation plan, emit a synthesizable SystemVerilog monitor, or show two executions that look identical and require opposite answers. After capture, it can tell you when a VCD became conclusive and which missing reading would settle an ambiguity.
 
 [**Try the six traces**](https://nazeeh111.github.io/WireWitness/state.html) · [**Get the Linux compiler**](docs/install.md#linux-download-with-native-checker) · [Bring your RTL](docs/projects.md) · [Proof guide](docs/verification.md) · [Benchmarks](benchmarks/README.md)
 
@@ -66,6 +66,7 @@ These [place-and-route estimates](benchmarks/residual/hand.md) use the same even
 | Decide what can still be reported with too few probes | [Possible and certain outputs](docs/guards.md) |
 | Trade history and latency against probe cost | [Explore every deadline](https://nazeeh111.github.io/WireWitness/horizon.html) · [`ww horizon`](docs/horizon.md) |
 | Prove a million more samples still won’t help | [FIFO experiment](https://nazeeh111.github.io/WireWitness/memory.html) · [`ww track`](docs/tracking.md) |
+| See why one saved bit fails on a real CPU | [Compare SERV readings](https://nazeeh111.github.io/WireWitness/horizon.html#handoff) · [All 12 trials](integration/serv/results.md) |
 | Share a narrow observation bus across events | [PicoRV32 transfer](https://nazeeh111.github.io/WireWitness/channel.html) · [`ww encode`](docs/channels.md) |
 | Install a trigger and read back the trace | [WBScope walkthrough](integration/wbscope/README.md) |
 | Compare equally priced designs after synthesis | [`ww variants`](docs/variants.md) · [Worked examples](docs/examples.md) |

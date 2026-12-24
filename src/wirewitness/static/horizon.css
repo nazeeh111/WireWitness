@@ -114,6 +114,36 @@ details{border-block:1px solid var(--line);padding-block:12px}
 details p{margin-block:12px}
 #hashes{white-space:pre-wrap;font-size:12px;color:var(--dim);max-width:100%}
 footer.page{padding-block:24px}
+#code-open{display:inline-block;margin-bottom:12px;font-size:14px}
+#handoff{scroll-margin-top:12px;padding-top:30px}
+#code-count{margin-top:7px;max-width:94ch}
+.code-experiment{display:grid;grid-template-columns:minmax(270px,2fr) minmax(0,3fr);gap:24px;align-items:start;padding:22px;margin-top:14px;border:1px solid var(--edge);border-radius:12px;background:var(--surface)}
+.code-controls{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin:16px 0}
+.code-controls label{display:grid;gap:4px;font-size:13px;color:var(--gold)}
+.code-controls label+label{color:var(--mint)}
+.code-controls select{font:14px var(--mono);background:var(--field);min-height:40px;min-width:75px}
+#conflict{min-height:40px}
+#pin-order{font:12px/1.7 var(--mono)}
+.code-result{min-width:0}
+#code-scroll{position:relative;overflow:auto;max-width:100%;padding:4px 0}
+#answers{min-width:100%;font:14px var(--mono);text-align:center;border-spacing:0}
+#answers caption{text-align:left;font:500 14px "Public Sans",sans-serif;padding-bottom:6px}
+#answers th{font:inherit;white-space:nowrap}
+#answers th:first-child{position:sticky;left:0;background:var(--surface);text-align:left;padding-right:12px;z-index:1}
+#answers thead th:first-child{font:13px "Public Sans",sans-serif;color:var(--dim)}
+#answers button{background:transparent;color:var(--dim);padding:5px 8px;border-color:transparent;min-height:40px;font:13px var(--mono)}
+#answers button:hover,#answers button[aria-pressed=true]{background:#24443e;color:var(--mint);border-color:#4a8b7e}
+#answers button:focus-visible{outline-offset:-3px}
+#answers td{height:36px;border-top:1px solid var(--line);color:var(--dim)}
+#answers td.pick{background:#253935;font-weight:600;color:var(--ink)}
+#reply-a th,#reply-a .hit{color:var(--gold)}
+#reply-b th,#reply-b .hit{color:var(--mint)}
+#answers .hit{font-weight:700}
+#resolution{margin-top:10px;min-height:3em}
+#no-context{margin-top:4px}
+@media(max-width:1000px){
+  .code-experiment{grid-template-columns:minmax(0,1fr);padding:16px;gap:16px}
+}
 @media(max-width:885px){
   .workbench{grid-template-columns:1fr}
   .plan{display:grid;grid-template-columns:1fr 1fr;gap:10px 20px;align-items:center}

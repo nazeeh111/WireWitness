@@ -151,7 +151,9 @@ jobs:
           make ram-proof
           python3 -B benchmarks/residual/ram.py --quick --compare build/ram
       - name: Compare the original SERV cases, coded observer and mapped faults
-        run: make serv-study
+        run: |
+          make serv-study
+          make serv-proof
       - name: Check the iCE40 netlists and 64 changed circuits
         run: python3 -B benchmarks/residual/mapped.py --study build/window-memory/comparison --check
       - name: Rebuild and replay the registered SPI cases and counter implementations

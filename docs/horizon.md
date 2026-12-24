@@ -111,7 +111,7 @@ To bound the memory of competing reporters on legal streams, try [`--legal-data`
 
 For a repeating event that resolves one sample later, try [pulse blocks](pulse.md). WireWitness searches the selected bus for a candidate and confirmation, then checks a spacing bound and a matching family of actual executions. This can cover a long delay without building a machine with one row per possible history. `--pulse-block 3` permits independent blocks of one, two or three samples. Use `--pulse-block 1` as a shift-register comparison.
 
-If an embedded RAM is available, try [`--delay-ram`](ram.md) on delays of 3 to 128 clocks. The event must be recoverable from two consecutive bus readings on the selected plan. This option can work without any minimum spacing between events.
+If an embedded RAM is available, try [`--delay-ram`](ram.md) on delays of 3 to 128 clocks. The event must be recoverable from two consecutive bus readings on the selected plan. This option can work without any minimum spacing between events. [Compare two first readings from the SERV CPU](https://nazeeh111.github.io/WireWitness/horizon.html#handoff). A shared next reading with different answers proves that the first readings cannot share a code. A dash marks an unreachable pair. The hardware size refers to the exported deadline, even if the price slider points elsewhere.
 
 ## Reuse evidence
 

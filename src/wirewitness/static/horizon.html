@@ -31,6 +31,7 @@
     <p id="contract"></p>
   </div>
   <p id="assume" hidden></p>
+  <a id="code-open" href="#handoff" hidden>Compare the saved codes ↓</a>
   <div class="workbench">
     <section class="plan" aria-labelledby="priceHeading">
       <div class="price-head">
@@ -83,6 +84,32 @@
     <div><h2 id="deadlines">Every deadline</h2><p>Choose an interval to inspect its first decision.</p></div>
     <div id="bands"></div>
     <p class="note" id="bounds"></p>
+  </section>
+  <section id="handoff" hidden aria-labelledby="code-title">
+    <h2 id="code-title">What must survive one clock?</h2>
+    <p id="code-count"></p>
+    <div class="code-experiment">
+      <div class="code-input">
+        <p>Pick two first readings. Compare their answers under the same next reading.</p>
+        <div class="code-controls">
+          <label>First A <select id="word-a"></select></label>
+          <label>First B <select id="word-b"></select></label>
+          <button type="button" id="conflict">Next conflict</button>
+        </div>
+        <p id="pin-order" class="note"></p>
+      </div>
+      <div class="code-result">
+        <div id="code-scroll" tabindex="0" role="region" aria-label="Responses by next reading">
+          <table id="answers">
+            <caption>Choose the next reading</caption>
+            <thead><tr id="contexts"></tr></thead>
+            <tbody><tr id="reply-a"></tr><tr id="reply-b"></tr></tbody>
+          </table>
+        </div>
+        <p id="resolution" aria-live="polite"></p>
+        <p id="no-context" class="note" hidden>Dash means no legal pair has these readings.</p>
+      </div>
+    </div>
   </section>
   <section id="evidence">
     <h2>Replay the evidence</h2>

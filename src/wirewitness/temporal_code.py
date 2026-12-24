@@ -28,14 +28,18 @@ class Code:
 
 
 def relation(p, symbols, budget):
+    return join(p.moves, len(p.states), symbols, budget)
+
+
+def join(moves, states, symbols, budget):
     """One witness per distinct (first word, next word, event) triple.
 
     An unobserved payload is irrelevant only after the plant proved that
     *all* its values work. The RAM pins have already excluded that payload.
     """
-    incoming = [{} for _ in p.states]
-    following = [{} for _ in p.states]
-    for i, (a, _, e, b, _) in enumerate(p.moves):
+    incoming = [{} for _ in range(states)]
+    following = [{} for _ in range(states)]
+    for i, (a, _, e, b, _) in enumerate(moves):
         incoming[b].setdefault((symbols[i], int(e)), i)
         following[a].setdefault(symbols[i], i)
 

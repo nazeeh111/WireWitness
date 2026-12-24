@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from .common import digest, parse_json
+from .common import Budget, digest, parse_json
 from .spec import require
 from .viewer import STATIC, archive, document, encoded
 from .viewer import earlier_view as matches_view
@@ -12,7 +12,9 @@ MAX_ARCHIVE = 4 * 1024 * 1024
 
 # Hash the HTML, styles, script and policy with only the canonical payload removed.
 # Exact shells from the original horizon and fixed-history checkpoints.
+FIRST_RAM = "bf46f8211c720735d74f5755bad50c6bc654aacf94aec1b42629567527b621d0"  # 103daa9
 EARLIER_SHELLS = {
+    FIRST_RAM,
     "9cf6dc263187a04b6a4c49404e1d95e9571e780bc976b53c3bbb5254fe9a6310",  # ec7c3fd
     "ba603b2bebcc1848638f8008a40d9d71b8cfcd349ec86057757e5990e17c910a",  # 95d5153
     "4863190aa027fb1c49592a05926445c8edd658f6f7e052fcaa698357883a5d9a",  # first memory reports
@@ -24,7 +26,29 @@ EARLIER_SHELLS = {
 
 
 def earlier_view(saved, rebuilt):
-    return matches_view(saved, rebuilt, EARLIER_SHELLS)
+    if matches_view(saved, rebuilt, EARLIER_SHELLS):
+        return True
+    # Only the initial RAM renderer omitted the derived truth table.
+    # Retain every other byte including the complete horizon in the ZIP.
+    body = rebuilt.partition(b'id="experiment">')[2].partition(b"</script>")[0]
+    if b'"handoff":' not in body:
+        return False
+    items = parse_json(body.decode())["cases"]
+    if len(items) != 1 or not items[0].pop("handoff", None):
+        return False
+    return matches_view(saved, render(items), {FIRST_RAM})
+
+
+def handoff(model, report):
+    """Show only attainable first/next readings, including partial alphabets."""
+    from .plant import pack_words
+    from .temporal_code import join
+
+    moves = model["plant"]["moves"]
+    positions = {s: k for k, s in enumerate(model["menu"]["signals"])}
+    pins = [positions[p["net"]] for p in report["monitor"]["pins"]]
+    rows = join(moves, report["control"]["states"], pack_words(moves, pins), Budget())
+    return {"encoder": model["ram"]["channel"]["encoder"], "rows": list(rows)}
 
 
 def case(files, label=None, *, sources=None):
@@ -61,6 +85,7 @@ def case(files, label=None, *, sources=None):
         downloads[name] = {"data": encoded(data), "bytes": len(data), "sha256": digest(data)}
     return {
         "label": label or r["top"],
+        **({"handoff": handoff(model, r)} if "channel" in model.get("ram", {}) else {}),
         "report": r,
         "words": [str(row[2]) + bits(row[1]) for row in moves],
         "free": bits(menu["free"]),

@@ -2,6 +2,10 @@
 
 This is an index of decisions that affect interpretation of evidence. For commands, start at [installation](install.md) and [replay](verification.md). Each receipt describes one run. Build locally to check it again.
 
+## 2026-12-24 · Compare the same observations, even across hidden paths
+
+On SERV, a fixed concrete prefix leaves the alignment phase fixed. A fixed *observed* prefix may admit either next phase. Retain both legal paths when they expose different future replies. Also allow every compared history to have sticky already set. Compare only histories at the same age and with equal sticky. These changes [close the two short-delay gaps](../integration/serv/results.md) without changing the installed circuits. An inconclusive packing search still gives no impossibility verdict.
+
 ## 2026-12-24 · Bind the saved word to every move
 
 Review of the two-reading RAM path found that a Python caller could supply projected-away payload pins or a coalesced first-word array. Both could omit necessary responses while the remaining questions passed. A changed ACK condition behind the same ports also escaped a low-level installation check. Now check every packed word before grouping, reject omitted columns and bind installation to project, source and netlist bytes. Copy returned reports so annotating one cannot silently change a later price claim. The [SERV regression](../tests/test_delay_ram.py) includes an [attached simulation](../tests/serv_probe.sv) with two payload values. The ordinary CLI already projected out the independent pin.

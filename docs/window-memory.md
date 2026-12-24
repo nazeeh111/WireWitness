@@ -61,13 +61,17 @@ P=integration/axil_write/payload.json
 
 The four-clock detector above has **10 states**. Seven occur on legal streams. One can reuse the response of another on every word it can receive. The result has **six states**, three data bits, three startup bits and one sticky bit. The [separate retiming study](../benchmarks/residual/#a-stronger-baseline-for-delayed-writes) fixes an earlier response on all words and has eight states. Both detectors implement the same event on the original RTL.
 
-[Six measured histories](../integration/axil_write/delay-family.md) explain the lower bound. Each reaches the same age with sticky low. On a common continuation even the entire offered menu agrees, yet every sequence of four required alarms differs. Two bits force at least two histories to collide. The compiler also permits a different continuation for each pair. Each prefix stays fixed across all its comparisons.
+[Six measured histories](../integration/axil_write/delay-family.md) explain the lower bound. Each reaches the same age with sticky low. On a common continuation even the entire offered menu agrees, yet every sequence of four required alarms differs. Two bits force at least two histories to collide. The compiler also permits a different continuation for each pair. Each observed prefix stays fixed across all its comparisons.
+
+When the bounds still differ, the compiler also tries cuts with sticky already set and groups hidden executions by their observed prefix. A competitor that sees the same samples must store the same data, even if the hidden circuit can reach different states. A pair may choose any one of those executions on each side to obtain matching future readings and different answers. Every comparison uses the same elapsed time and the same sticky value. The [SERV examples](../integration/serv/) exercise both improvements.
+
+In this second form, `legal_data.sticky` is the common bit and `prefix_paths` counts concrete executions, potentially more than the number of histories. In `horizon.json`, each `access.prefixes` entry groups paths with identical observed words. Each side of a pair contains a zero-based path index within that group and the continuation move indices. Records without `access.sticky` keep their earlier flat paths, clear register and proof questions.
 
 Read `monitor.legal_data` in `report.json`. Equal state bounds prove a minimum. Equal bit bounds alone prove the width. Otherwise the implementation has a verified upper bound. If `all_menu` is true, the lower bound holds for any subset of the offered signals. Otherwise it applies to the implemented pins. Competitors get the same clock schedule, validity and sticky OR. Count any other retained information as data state.
 
 The [three additional native checks](verification.md#legal-stream-memory) follow the exact original proof prefix when refining the same table. The observer may restart at any reachable control state, with renewed warm-up after each sampled clear. Use ordinary `--min-data` to guarantee the original answer even on impossible inputs.
 
-Limits include 64 initial codes, 512 candidate history endpoints per cut, cuts through clock 256 and 16,384 path steps. The search may miss a smaller machine. A limit conveys no impossibility verdict. Choose one of `--counter` and `--legal-data` because they lower the same table in different ways.
+Limits include 64 initial codes, 512 candidate history endpoints per cut, cuts through clock 256 and 16,384 path steps. The optional grouping pass counts each endpoint in each group toward the frontier limit and stops at 400,000 expanded moves per cut. The search may miss a smaller machine. A limit conveys no impossibility verdict. Choose one of `--counter` and `--legal-data` because they lower the same table in different ways.
 
 ## Why the machine is minimal
 

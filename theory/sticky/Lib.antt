@@ -1,0 +1,175 @@
+-- Legal memory bounds with a shared sticky value at a common cut.
+-- Histories are newest first. A vertex fixes the observed history.
+-- Its plant realization can vary with the peer only when every word
+-- of that fixed history agrees. All prefixes begin at sampled reset.
+from std.Bool use Bool, false, ◌||◌
+from std.List use List, [], ◌∷◌, ◌++◌, drop, length, length-map, length-append, map, map-map, map-append
+from std.Logic use inl, inr, ◌⊎◌
+from std.Nat use ℕ, ◌+◌, ◌≤◌, dec_le, le_trans
+from std.Path use ap, sym, refl, ◌≡◌, ◌∙◌
+from residual.Counts use Slots, Injective, count, capacity
+from residual use Tape, bits, number, bits-number, gate
+from access use Plant, Legal, Prefix, Extension, Split, Packing, label, ready, sticky
+
+-- A sample x contributes the event d edges earlier only when at least
+-- warm prior samples have arrived. Pending events do not affect sticky.
+mod _ {E : Type 0} (event : List E → Bool) (d warm : ℕ) where
+    abbrev pub fired : List E → Bool
+    fired [] = false
+    fired (x ∷ xs) =
+        (gate (dec_le warm (length xs)) (event (drop d (x ∷ xs)))).1 || fired xs
+
+mod _ {S E : Type 0} (p : Plant S E) (event : List E → Bool)
+      (d warm cut : ℕ) (early : d ≤ warm) (past : warm ≤ cut) (flag : Bool) where
+
+    mod _ {W : Type 0} (see : E → W) where
+        abbrev pub Realizes : List W → Prefix p cut → Type 0
+        Realizes ws a = (map see a.1 ≡ ws) × (fired event d warm a.1 ≡ flag)
+
+        abbrev pub Distinguishes : List W → List W → Type 0
+        Distinguishes xs ys = (a : Prefix p cut) × (b : Prefix p cut) ×
+            Realizes xs a × Realizes ys b × Split p event d cut (le_trans early past) see a b
+
+        abbrev pub Fixed : ℕ → Type 0
+        Fixed k = (tape : Slots k → List W) ×
+            ((i j : Slots k) → (i ≡ j) ⊎ Distinguishes (tape i) (tape j))
+
+        -- A single execution per index is a special case.
+        pub single : (k : ℕ) (c : Packing p event d cut (le_trans early past) see k) →
+            ((i : Slots k) → fired event d warm (c.0 i).1 ≡ flag) → Fixed k
+        single k c ok = (λ i. map see (c.0 i).1, λ i j. elim (c.1 i j)
+            [ inl same ↦ inl same
+            | inr r ↦ inr (c.0 i, c.0 j, (refl, ok i), (refl, ok j), r) ])
+
+        mod _ (raw : List W → W → Bool)
+              (works : (s : S) (xs : List E) (x : E) → Legal p s (x ∷ xs) →
+                  warm ≤ length xs → raw (map see xs) (see x) ≡ event (drop d (x ∷ xs))) where
+
+            pub matches : (s : S) (xs : List E) → Legal p s xs →
+                sticky warm raw (map see xs) ≡ fired event d warm xs
+            matches s [] path = refl
+            matches s (x ∷ xs) path =
+                let raw-bit = raw (map see xs) (see x) in
+                let clock = λ (n : ℕ). (gate (dec_le warm n) raw-bit).1 in
+                let now = ap clock (length-map xs see) ∙ align (dec_le warm (length xs)) in
+                λ t. now t || matches s xs path.0 t
+              where
+                align : (on : Dec (warm ≤ length xs)) →
+                    (gate on (raw (map see xs) (see x))).1 ≡ (gate on (event (drop d (x ∷ xs)))).1
+                align (yes live) = works s xs x path live
+                align (no cold) = refl
+
+            -- The continuation may use public time and the sticky
+            -- register. All other information about the past goes in M.
+            mod _ {M : Type 0} (save : List W → M)
+                  (predict : M → Bool → List W → W → Bool)
+                  (factors : (a : Prefix p cut) (u : Extension p a) →
+                      predict (save (map see a.1)) (sticky warm raw (map see a.1))
+                          (map see u.0) (see u.1) ≡ raw (map see (u.0 ++ a.1)) (see u.1)) where
+
+                pub reply : (ws : List W) (a : Prefix p cut) → Realizes ws a →
+                    (u : Extension p a) →
+                    predict (save ws) flag (map see u.0) (see u.1) ≡
+                    label p event d cut (le_trans early past) a u
+                reply ws a real u =
+                    let st = matches a.0 a.1 a.2 ∙ real.1 in
+                    sym (λ t. predict (save (real.0 t)) (st t) (map see u.0) (see u.1))
+                    ∙ factors a u
+                    ∙ works a.0 (u.0 ++ a.1) u.1 u.2
+                        (le_trans past (ready p event d cut (le_trans early past) a u))
+
+                mod _ (k : ℕ) (c : Fixed k) where
+                    pub snapshot : Injective (λ i. save (c.0 i))
+                    snapshot i j eq = elim (c.1 i j)
+                        [ inl same ↦ same
+                        | inr r ↦ absurd (r.4.4 (sym (reply (c.0 i) r.0 r.2 r.4.0)
+                            ∙ (λ t. predict (eq t) flag (r.4.2 t) (r.4.3 t))
+                            ∙ reply (c.0 j) r.1 r.3 r.4.1)) ]
+
+                    pub states : (n : ℕ) (write : M → Slots n) → Injective write → k ≤ n
+                    states n write inj = count k n (λ i. write (save (c.0 i)))
+                        (λ i j e. snapshot i j (inj (save (c.0 i)) (save (c.0 j)) e))
+
+                    pub width : (w : ℕ) (write : M → Tape Bool w) →
+                        Injective write → k ≤ capacity w
+                    width w write inj = states (capacity w) (λ q. number w (write q))
+                        (λ a b e. inj a b (sym (bits-number w (write a)) ∙
+                            ap (bits w) e ∙ bits-number w (write b)))
+
+    -- A full-menu certificate transfers down to any pointwise recoding.
+    -- Equal observations are required in the hidden prefix alternatives
+    -- of each vertex as well as across the two continuations of each pair.
+    pub project : {W V : Type 0} (see : E → W) (reduce : W → V) (k : ℕ) →
+        Fixed see k → Fixed (λ x. reduce (see x)) k
+    project see reduce k c = (λ i. map reduce (c.0 i), λ i j. elim (c.1 i j)
+        [ inl same ↦ inl same
+        | inr r ↦ inr (r.0, r.1,
+            (sym (map-map reduce see r.0.1) ∙ ap (map reduce) r.2.0, r.2.1),
+            (sym (map-map reduce see r.1.1) ∙ ap (map reduce) r.3.0, r.3.1),
+            (r.4.0, r.4.1, sym (map-map reduce see r.4.0.0) ∙ ap (map reduce) r.4.2 ∙
+            map-map reduce see r.4.1.0, ap reduce r.4.3, r.4.4)) ])
+
+-- Discharge the factorization for deterministic feedback reporters.
+-- The combinational reply and the update both see elapsed active time,
+-- data state, the actual pre-edge sticky register and the new reading.
+-- Only gated alarms set sticky. A sampled clear begins the empty trace.
+pub record Reporter (M W : Type 0) : Type 0 where
+    pub initial : M
+    pub answer : ℕ → M → Bool → W → Bool
+    pub update : ℕ → M → Bool → W → M
+
+mod _ {M W : Type 0} (warm : ℕ) (m : Reporter M W) where
+    abbrev pub tick : ℕ → M × Bool → W → M × Bool
+    tick n q x = (m.update n q.0 q.1 x,
+        (gate (dec_le warm n) (m.answer n q.0 q.1 x)).1 || q.1)
+
+    abbrev pub run : List W → M × Bool
+    run [] = (m.initial, false)
+    run (x ∷ xs) = tick (length xs) (run xs) x
+
+    abbrev pub raw : List W → W → Bool
+    raw xs x = m.answer (length xs) (run xs).0 (run xs).1 x
+
+    pub latch : (xs : List W) → (run xs).1 ≡ sticky warm raw xs
+    latch [] = refl
+    latch (x ∷ xs) = λ i. (gate (dec_le warm (length xs)) (raw xs x)).1 || latch xs i
+
+    abbrev resume : ℕ → M × Bool → List W → M × Bool
+    resume cut q [] = q
+    resume cut q (x ∷ xs) = tick (length xs + cut) (resume cut q xs) x
+
+    pub append : (xs ys : List W) → resume (length xs) (run xs) ys ≡ run (ys ++ xs)
+    append xs [] = refl
+    append xs (y ∷ ys) = λ i. tick (sym (length-append ys xs) i) (append xs ys i) y
+
+    abbrev pub future : ℕ → M → Bool → List W → W → Bool
+    future cut q st ys y =
+        let state = resume cut (q, st) ys in m.answer (length ys + cut) state.0 state.1 y
+
+    pub factors : (cut : ℕ) (xs ys : List W) (y : W) → length xs ≡ cut →
+        future cut (run xs).0 (sticky warm raw xs) ys y ≡ raw (ys ++ xs) y
+    factors cut xs ys y age =
+        sym (λ i. future (age i) (run xs).0 (latch xs i) ys y) ∙
+        (λ i. m.answer (sym (length-append ys xs) i)
+            (append xs ys i).0 (append xs ys i).1 y)
+
+    mod _ {S E : Type 0} (p : Plant S E) (event : List E → Bool)
+          (d cut : ℕ) (early : d ≤ warm) (past : warm ≤ cut) (flag : Bool) (see : E → W)
+          (works : (s : S) (xs : List E) (x : E) → Legal p s (x ∷ xs) →
+              warm ≤ length xs → raw (map see xs) (see x) ≡ event (drop d (x ∷ xs)))
+          (k : ℕ) (c : Fixed p event d warm cut early past flag see k) where
+
+        feedback : (a : Prefix p cut) (u : Extension p a) →
+            future cut (run (map see a.1)).0 (sticky warm raw (map see a.1))
+                (map see u.0) (see u.1) ≡ raw (map see (u.0 ++ a.1)) (see u.1)
+        feedback a u =
+            factors cut (map see a.1) (map see u.0) (see u.1) (length-map a.1 see ∙ a.3)
+            ∙ ap (λ xs. raw xs (see u.1)) (sym (map-append see u.0 a.1))
+
+        pub feedback-states : (n : ℕ) (write : M → Slots n) → Injective write → k ≤ n
+        feedback-states = states p event d warm cut early past flag see raw works
+            (λ xs. (run xs).0) (future cut) feedback k c
+
+        pub feedback-width : (w : ℕ) (write : M → Tape Bool w) → Injective write → k ≤ capacity w
+        feedback-width = width p event d warm cut early past flag see raw works
+            (λ xs. (run xs).0) (future cut) feedback k c

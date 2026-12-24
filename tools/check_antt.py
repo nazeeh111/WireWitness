@@ -137,6 +137,25 @@ JOBS = [
         ),
     ),
     (
+        "sticky",
+        "theory/sticky/Lib.antt",
+        (),
+        (
+            "single",
+            "matches",
+            "reply",
+            "snapshot",
+            "states",
+            "width",
+            "project",
+            "latch",
+            "append",
+            "factors",
+            "feedback-states",
+            "feedback-width",
+        ),
+    ),
+    (
         "spacing",
         "theory/spacing/Lib.antt",
         (),
@@ -819,7 +838,7 @@ def check(args, folder):
                 dep / "src/Lib.antt": "theory/horizon/Lib.antt",
                 dep / "src/History.antt": "theory/hindsight/Lib.antt",
             }
-        if name in ("access", "spacing", "potential", "ring", "paired", "serv"):
+        if name in ("access", "sticky", "spacing", "potential", "ring", "paired", "serv"):
             # Keep the same Mealy, Tape and Slots types as the total decoder.
             dep = project / "residual"
             (dep / "src").mkdir(parents=True)
@@ -835,6 +854,7 @@ def check(args, folder):
         # Mount each dependency once, in order, keeping the nominal
         # horizon row type and prior proof objects shared across imports.
         chain = {
+            "sticky": ("access",),
             "spacing": ("access",),
             "potential": ("access", "spacing"),
             "ring": ("access", "spacing"),
