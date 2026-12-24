@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Quote AXI-Lite D=4 legal memory and optionally its D=128 pulse bank after native replay."""
+"""Quote AXI-Lite D=4 legal memory and the optional D=128 bank and RAM after native replay."""
 
 from __future__ import annotations
 
@@ -10,6 +10,7 @@ import tempfile
 from pathlib import Path
 
 import bank_terms
+import ram_terms
 from access_terms import PINS, emit
 from check_quote import evidence_json, recheck
 from check_residual_quote import LIBRARIES as RESIDUAL
@@ -18,7 +19,7 @@ from deps import REVISION, ROOT, check_source
 from scan_terms import expect
 
 sys.path.insert(0, str(ROOT / "src"))
-from wirewitness.common import Error, canonical, digest
+from wirewitness.common import Error, canonical, digest, parse_json
 from wirewitness.engine import read_files
 
 CLAIMS = [
@@ -98,6 +99,15 @@ SOURCE = "ec2f3d3d97b694dd4ff046d791fc7a0f95856c41049a107eac1aa3b3daab7412"
 WRAPPER = "c077db2742ea47ceb7462664064d6107559b33873cde75ce85fcb6c244c573b2"
 
 
+def proof_report(raw):
+    # Routed bundles carry decimal MHz estimates. Check unique keys and
+    # finite values before omitting only the external mapping measurements.
+    report = parse_json(raw.decode("utf-8"))
+    expect(isinstance(report, dict), "Expected an AXI-Lite report")
+    canonical(report.pop("mapping", None))
+    return evidence_json(canonical(report))
+
+
 def read(bundle, delay):
     manifest = bundle / "manifest.json"
     expect(
@@ -120,7 +130,8 @@ def read(bundle, delay):
     match(binding, project=PROJECT, sources={"axil_reg_if_wr.v": SOURCE})
     expect(digest(files["attached.sv"]) == WRAPPER, "Changed AXI-Lite attachment or tap order")
     match(evidence_json(files["proof.json"]), transcript_sha256=digest(files["closed.ww"]))
-    model, report = (evidence_json(files[k]) for k in ("horizon.json", "report.json"))
+    model = evidence_json(files["horizon.json"])
+    report = proof_report(files["report.json"])
     match(model, format="wirewitness.horizon/2", lookback="finite", implement=delay)
     match(
         report,
@@ -146,7 +157,8 @@ def read(bundle, delay):
     )
 
 
-def source(bundle, pulse=None):
+def source(bundle, pulse=None, ram=None):
+    expect(ram is None or pulse is not None, "RAM comparison requires a D=128 pulse bank")
     model, info, files, inputs = read(bundle, 4)
     graph = evidence_json(files["miter.json"])
     match(
@@ -177,18 +189,25 @@ def source(bundle, pulse=None):
     )
     expect(set(graph["modules"]) == {"ww_exposed"}, "Unexpected netlist hierarchy")
     text = emit(model, info, files["monitor.sv"], graph["modules"]["ww_exposed"])
-    if pulse is not None:
-        # The pulse bundle omits miter.json. Use the already quoted controller
-        # only for exactly the same binding, plant, menu and source attachment.
-        machine, bank, hardware, inputs["pulse"] = read(pulse, 128)
-        match(inputs["pulse"], binding=inputs["binding"])
+
+    def companion(folder, key):
+        # Both D128 variants use the D4 miter. Demand exactly the same
+        # binding, plant, menu, source wrapper and flattened attachment.
+        machine, monitor, hardware, hashes = read(folder, 128)
+        expect(key in machine, f"Expected a D=128 {key} horizon certificate")
+        match(hashes, binding=inputs["binding"])
         expect(
             files.get("instrumented.sv")
             and files["instrumented.sv"] == hardware.get("instrumented.sv"),
             "Different flattened AXI-Lite design or instrumentation wiring",
         )
-        inputs["pulse"]["instrumented.sv"] = digest(hardware["instrumented.sv"])
+        hashes["instrumented.sv"] = digest(hardware["instrumented.sv"])
+        inputs[key] = hashes
         match(machine, **{k: model[k] for k in ("plant", "menu", "frontier")})
+        return machine, monitor, hardware["monitor.sv"]
+
+    if pulse is not None:
+        machine, bank, raw = companion(pulse, "pulse")
         sizes = [1, 1] + [3] * 42
         witness = machine["pulse"]
         match(witness, cap=3, gap=3, candidate=[6, 7], confirm=[0], sizes=sizes)
@@ -217,21 +236,50 @@ def source(bundle, pulse=None):
             minimum_states=str(witness["counts"][-1]),
             pins=[{"index": i, "oldest": 0, "net": name} for i, name in enumerate(PINS)],
         )
-        text = bank_terms.emit(text, machine, hardware["monitor.sv"])
+        text = bank_terms.emit(text, machine, raw)
+    if ram is not None:
+        machine, memory, raw = companion(ram, "ram")
+        match(
+            machine["ram"], address_bits=7, candidate=[6, 7], zero=[], one=[0], distance=126, stop=127
+        )
+        match(
+            memory,
+            kind="ram",
+            valid="warm",
+            delay=128,
+            previous_samples=0,
+            ram_bits=128,
+            register_bits=11,
+            state_bits=139,
+            sticky_bits=1,
+            address_bits=7,
+            candidate=[6, 7],
+            confirm_zero=[],
+            confirm_one=[0],
+            pins=[{"index": i, "oldest": 0, "net": name} for i, name in enumerate(PINS)],
+        )
+        text = ram_terms.emit(text, raw)
     return text, inputs
 
 
-def subjects(*, include_bank):
+def subjects(*, include_bank, include_ram=False):
     if not include_bank:
+        expect(not include_ram, "Missing D=128 pulse bank")
         return CLAIMS, LIBRARIES
-    return CLAIMS + bank_terms.CLAIMS, {
-        **LIBRARIES,
-        "potential/src/Lib.antt": "theory/potential/Lib.antt",
-    }
+    claims = CLAIMS + bank_terms.CLAIMS
+    libraries = {**LIBRARIES, "potential/src/Lib.antt": "theory/potential/Lib.antt"}
+    if include_ram:
+        claims += ram_terms.CLAIMS
+        libraries["ring/src/Lib.antt"] = "theory/ring/Lib.antt"
+    return claims, libraries
 
 
-def stage(folder, upstream, text, pulse=None):
-    _, libraries = subjects(include_bank=pulse is not None)
+def stage(folder, upstream, text, pulse=None, ram=None):
+    _, libraries = subjects(include_bank=pulse is not None, include_ram=ram is not None)
+    return stage_libraries(folder, upstream, text, libraries)
+
+
+def stage_libraries(folder, upstream, text, libraries):
     project = folder / "certificate"
     contents = {folder / name: (ROOT / path).read_bytes() for name, path in libraries.items()}
     mounts = {"std": str(upstream / "antt/lib")}
@@ -250,13 +298,15 @@ def stage(folder, upstream, text, pulse=None):
 def check(args, folder):
     upstream = args.upstream.resolve()
     check_source(upstream)
-    text, inputs = source(args.bundle, args.pulse)
-    claims, libraries = subjects(include_bank=args.pulse is not None)
-    project, contents = stage(folder, upstream, text, args.pulse)
+    text, inputs = source(args.bundle, args.pulse, args.ram)
+    claims, libraries = subjects(include_bank=args.pulse is not None, include_ram=args.ram is not None)
+    project, contents = stage(folder, upstream, text, args.pulse, args.ram)
     cache = folder / "cache"
     cache.mkdir()
     report = recheck(project, cache, args.antt, args.core, args.runner, claims, extensions=())
-    expect(source(args.bundle, args.pulse) == (text, inputs), "Changed AXI-Lite proof inputs")
+    expect(
+        source(args.bundle, args.pulse, args.ram) == (text, inputs), "Changed AXI-Lite proof inputs"
+    )
     expect(all(p.read_bytes() == b for p, b in contents.items()), "Changed AnTT stage")
     imports = {p: digest(contents[folder / name]) for name, p in libraries.items()}
     expect(
@@ -275,6 +325,9 @@ def main():
     p.add_argument(
         "--pulse", type=Path, help="also quote --implement 128 --pulse-block 3 on the same design"
     )
+    p.add_argument(
+        "--ram", type=Path, help="also quote --implement 128 --delay-ram and compare with --pulse"
+    )
     p.add_argument("--upstream", type=Path, default=ROOT / "build/rattle")
     p.add_argument("--antt", default="antt")
     p.add_argument("--core", default="antt-core")
@@ -283,23 +336,27 @@ def main():
     targets.add_argument("--out", type=Path, help="fresh dual-kernel receipt")
     targets.add_argument("--emit", type=Path, help="only stage the unchecked AnTT sources")
     args = p.parse_args()
+    if args.ram is not None and args.pulse is None:
+        p.error("--ram requires --pulse on the same design")
     target = args.out or args.emit
     if target and (
         target.exists()
         or target.is_symlink()
         or any(
             target.resolve().is_relative_to(b.resolve())
-            for b in (args.bundle, args.pulse)
+            for b in (args.bundle, args.pulse, args.ram)
             if b is not None
         )
     ):
         p.error("Choose a fresh output outside the bundle")
     try:
         if args.emit:
-            text, _ = source(args.bundle, args.pulse)
+            text, _ = source(args.bundle, args.pulse, args.ram)
             args.emit.mkdir(parents=True)
-            claims, _ = subjects(include_bank=args.pulse is not None)
-            project, _ = stage(args.emit.resolve(), args.upstream.resolve(), text, args.pulse)
+            claims, _ = subjects(include_bank=args.pulse is not None, include_ram=args.ram is not None)
+            project, _ = stage(
+                args.emit.resolve(), args.upstream.resolve(), text, args.pulse, args.ram
+            )
             print(f"Staged {len(claims)} unchecked claims in {project}")
             return
         with tempfile.TemporaryDirectory(prefix="ww-access-") as folder:

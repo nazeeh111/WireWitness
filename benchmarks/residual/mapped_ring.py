@@ -166,13 +166,25 @@ def verify(wd, gate, step, *, controls=False, timeout=240):
         pin = gate["cells"][RAM]["connections"]
         require(read != gate["netnames"]["cursor"]["bits"], "Read aliases write")
         lane = pin["RDATA"].index(gate["netnames"]["delayed"]["bits"][0])
-        # Bypass confirmation but keep the pending register in the cone.
-        direct = pin["WDATA"].copy()
-        direct[lane] = gate["netnames"]["pending"]["bits"][0]
-        require(direct != pin["WDATA"], "Need a confirmation gate for fault injection")
-        for port, value in (("RADDR", pin["WADDR"]), ("WDATA", direct)):
-            bad = deepcopy(gate)
-            bad["cells"][RAM]["connections"][port] = value
+        alias = deepcopy(gate)
+        alias["cells"][RAM]["connections"]["RADDR"] = pin["WADDR"]
+        wrong = deepcopy(gate)
+        pending = gate["netnames"]["pending"]["bits"]
+        if len(pending) == 1:
+            require(pin["WDATA"][lane] != pending[0], "Need a confirmation gate for fault injection")
+            wrong["cells"][RAM]["connections"]["WDATA"][lane] = pending[0]
+        else:
+            # A bypass can discard live pending bits before we expose them.
+            # Complement the response at its driver to preserve the cone.
+            drivers = [
+                cell
+                for cell in wrong["cells"].values()
+                if cell["type"] == "SB_LUT4" and cell["connections"]["O"] == [pin["WDATA"][lane]]
+            ]
+            require(len(drivers) == 1, "Expected a single LUT driving the RAM write bit")
+            params = drivers[0]["parameters"]
+            params["LUT_INIT"] = f"{int(params['LUT_INIT'], 2) ^ 0xFFFF:016b}"
+        for port, bad in (("RADDR", alias), ("WDATA", wrong)):
             try:
                 run(bad)
             except ProcessFailure as exc:

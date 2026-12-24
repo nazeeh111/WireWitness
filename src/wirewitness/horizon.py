@@ -628,9 +628,16 @@ def run(args):
         m = r["monitor"]
         if result.ram:
             print(f"  Circular delay  ·  {m['ram_bits']} × 1 RAM  ·  {m['address_bits']} address bits")
-            print(
-                "  One stored bit and the next reading resolve the event. Valid indicates warm-up only."
-            )
+            if code := m.get("pending_code"):
+                print(
+                    f"  Minimum information between adjacent readings on these pins  ·  "
+                    f"{code['bits']} coded bits  ·  {code['raw_bits']} raw bits"
+                )
+                print("  The RAM stores one resolved event per clock. Valid indicates warm-up only.")
+            else:
+                print(
+                    "  One stored bit and the next reading resolve the event. Valid indicates warm-up only."
+                )
         elif result.pulse:
             print(f"  Minimum spacing of reportable events  ·  {_count(m['pulse_distance'], 'clock')}")
             print(

@@ -9,7 +9,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
-from check_access_quote import stage
+from check_access_quote import LIBRARIES, stage_libraries
 from deps import ROOT, check_source
 from scan_terms import expect
 
@@ -75,6 +75,39 @@ CASES = {
         "↔ (prior + suc (suc d) ≤ n)",
         "depth-iff",
     ),
+    "swapped-order": (
+        "pair (x ∷ y ∷ xs) = resolve (candidate y) x",
+        "pair (x ∷ y ∷ xs) = resolve (candidate x) y",
+        "adjacent",
+    ),
+    "wrong-clique-source": (
+        "first-word row = see row.2",
+        "first-word row = see row.3",
+        "pending-bits",
+    ),
+    "overstated-width": (
+        "Resolves p hit see f g) ↔ (k ≤ capacity w)",
+        "Resolves p hit see f g) ↔ (suc k ≤ capacity w)",
+        "pending-width",
+    ),
+}
+
+SERV_CASES = {
+    "bad-row": (
+        "run false true true, run false false true",
+        "run false true false, run false false true",
+        "triangle",
+    ),
+    "wrong-phase": ("answer (inr (inr (inl a))) q = not q", "answer (inr (inr (inl a))) q = q", "law"),
+    "wrong-hit": ("stray x = advance x && not x.4", "stray x = advance x && x.4", "resolves"),
+    "undersized-encoding": ("enough : Works two", "enough : Works one", "enough"),
+    "aliased-active-code": ("pack (inl i) = c", "pack (inl i) = a", "encoder"),
+    "swapped-reply": (
+        "cond m.0 (not (phase w)) (phase w)",
+        "cond m.0 (phase w) (not (phase w))",
+        "decoder",
+    ),
+    "one-early": ("lag = depth - two", "lag = depth - one", "ports"),
 }
 
 
@@ -105,18 +138,14 @@ def elaborate(folder):
     return run.returncode, report, item
 
 
-def main():
-    cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument("--out", type=Path, required=True, help="fresh proof staging directory")
-    cli.add_argument("--upstream", type=Path, default=ROOT / "build/rattle")
-    cli.add_argument("--only", action="append", choices=CASES)
-    args = cli.parse_args()
-    upstream = args.upstream.resolve()
-    check_source(upstream)
-    good = (ROOT / "theory/ring/Lib.antt").read_text()
-    out = args.out.resolve()
-    out.mkdir(parents=True)
-    project, contents = stage(out, upstream, good)
+def run(out, upstream, name, cases):
+    lib = ROOT / "theory" / name / "Lib.antt"
+    good = lib.read_text()
+    # The SERV proof imports the unmodified, independently checked ring.
+    libs = dict(LIBRARIES)
+    if name == "serv":
+        libs["ring/src/Lib.antt"] = "theory/ring/Lib.antt"
+    project, contents = stage_libraries(out, upstream, good, libs)
     (out / "cache").mkdir()
     source = project / "src/Lib.antt"
     code, report, item = elaborate(project)
@@ -126,12 +155,11 @@ def main():
         and report["trust"]["clean"]
         and item["kernel_checked"]
         and not item["counts"]["axioms"],
-        "Unmodified ring theory was rejected",
+        f"Unmodified {name} theory was rejected",
     )
     try:
-        for name in args.only or CASES:
-            old, change, goal = CASES[name]
-            expect(good.count(old) == 1, f"Missing mutation site for {name}")
+        for case, (old, change, goal) in cases.items():
+            expect(good.count(old) == 1, f"Missing mutation site for {case}")
             source.write_text(good.replace(old, change))
             code, report, item = elaborate(project)
             direct = {
@@ -143,7 +171,7 @@ def main():
             kind = "BoundaryMismatch" if goal == "sticky-exact" else "TypeMismatch"
             # The raw probe theorem compares the delayed answer to an
             # independently indexed pair. Require its failure as well.
-            if name == "wrong-delay":
+            if case == "wrong-delay":
                 expect(
                     direct.pop("agreement", None) == {"BoundaryMismatch"},
                     "The incorrect delay escaped the raw-pair comparison",
@@ -155,11 +183,27 @@ def main():
                 and all(err == {kind} for err in direct.values()),
                 f"Expected a direct rejection at {goal}, got {direct}",
             )
-            print(name, goal, flush=True)
+            print(name, case, goal, flush=True)
     finally:
         source.write_text(good)
     expect(all(p.read_bytes() == body for p, body in contents.items()), "Changed AnTT stage")
-    expect((ROOT / "theory/ring/Lib.antt").read_text() == good, "Changed ring source")
+    expect(lib.read_text() == good, f"Changed {name} source")
+
+
+def main():
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument("--out", type=Path, required=True, help="fresh proof staging directory")
+    cli.add_argument("--upstream", type=Path, default=ROOT / "build/rattle")
+    cli.add_argument("--only", action="append", choices=CASES.keys() | SERV_CASES.keys())
+    args = cli.parse_args()
+    upstream = args.upstream.resolve()
+    check_source(upstream)
+    out = args.out.resolve()
+    out.mkdir(parents=True)
+    for name, cases in (("ring", CASES), ("serv", SERV_CASES)):
+        selected = {k: v for k, v in cases.items() if not args.only or k in args.only}
+        if selected:
+            run(out / name, upstream, name, selected)
 
 
 if __name__ == "__main__":

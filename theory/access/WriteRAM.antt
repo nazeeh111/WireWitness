@@ -1,0 +1,377 @@
+-- D=128 RAM observer. Addresses are unsigned seven-bit integers.
+-- All register reads use the old state, including on a clear edge.
+use ring as R
+from std.Nat use Fin, Fin-discrete, ℕ_discrete, ◌%◌, ◌-◌, mod-lt, add-lt-add_of_le_of_lt
+from std.Nat use le_antisymm, add_left_cancel, sub-lt_left_of_lt-add, add-sub_of_le, Fin-val_path
+from std.Logic use ite, ◌≢◌
+@controller@
+
+abbrev seven : ℕ
+seven = suc six
+abbrev depth : ℕ
+depth = capacity seven
+abbrev Addr : Type 0
+Addr = Fin depth
+abbrev pub RAM : Type 0
+RAM = R.Registers Addr
+
+-- One sample to confirm and one for the registered read. Only the
+-- remaining 126 samples separate the write and read of the same bit.
+abbrev lag : ℕ
+lag = sixty-four + thirty-two + sixteen + eight + six
+abbrev limit : ℕ
+limit = suc lag
+abbrev enough : limit < depth
+enough = le_refl delay
+
+-- Seven cursor bits plus pending, warmed, delayed and sticky give
+-- eleven registers in addition to the 128 single-bit RAM locations.
+pub ram-widths : (depth ≡ delay) × (suc (suc lag) ≡ delay) ×
+    (depth + seven + four ≡ delay + eight + three)
+ram-widths = (refl, refl, refl)
+
+-- Decimal bit-vector literals are quoted MSB first. Subtraction in
+-- the seven-bit result wraps modulo depth, even near address zero.
+abbrev unsigned : (w : ℕ) → Tape Bool w → ℕ
+unsigned zero x = zero
+unsigned (suc w) x = cond x.0 (capacity w + unsigned w x.1) (unsigned w x.1)
+
+pub unsigned-fits : (w : ℕ) (x : Tape Bool w) → unsigned w x < capacity w
+unsigned-fits zero x = suc-le-suc zero-le
+unsigned-fits (suc w) (false, x) =
+    le_trans (unsigned-fits w x) (le-add_right (capacity w) (capacity w))
+unsigned-fits (suc w) (true, x) =
+    add-lt-add_of_le_of_lt (le_refl (capacity w)) (unsigned-fits w x)
+
+-- Every cursor pattern names one address and every address has exactly
+-- one pattern. This includes all possible power-up values.
+unsigned-inj : (w : ℕ) → Injective (unsigned w)
+unsigned-inj zero x y eq = refl
+unsigned-inj (suc w) (false, x) (false, y) eq = ap (λ t. (false, t)) (unsigned-inj w x y eq)
+unsigned-inj (suc w) (true, x) (true, y) eq =
+    ap (λ t. (true, t)) (unsigned-inj w x y (add_left_cancel (capacity w) eq))
+unsigned-inj (suc w) (false, x) (true, y) eq =
+    absurd (not-le_of_lt (unsigned-fits w x)
+        (le_trans (le-add_right (capacity w) (unsigned w y)) (le_of_eq (sym eq))))
+unsigned-inj (suc w) (true, x) (false, y) eq =
+    absurd (not-le_of_lt (unsigned-fits w y)
+        (le_trans (le-add_right (capacity w) (unsigned w x)) (le_of_eq eq)))
+
+represent : (w : ℕ) (q : Fin (capacity w)) → (x : Tape Bool w) × (unsigned w x ≡ q.0)
+represent zero q = (tt, le_antisymm zero-le (le_of_suc-le-suc q.1))
+represent (suc w) q = elim (dec_le (capacity w) q.0)
+    [ no small ↦
+        let low = represent w (q.0, lt_of_not-le small) in
+        ((false, low.0), low.1)
+    | yes big ↦
+        let low = represent w (q.0 - capacity w, sub-lt_left_of_lt-add big q.1) in
+        ((true, low.0), ap (λ v. capacity w + v) low.1 ∙ add-sub_of_le big) ]
+
+abbrev as-address : Tape Bool seven → Addr
+as-address x = (unsigned seven x, unsigned-fits seven x)
+pub ram-cursor-encoding : (code : Addr → Tape Bool seven) ×
+    ((q : Addr) → as-address (code q) ≡ q) × ((x : Tape Bool seven) → code (as-address x) ≡ x)
+ram-cursor-encoding =
+    (λ q. (represent seven q).0,
+     λ q. Fin-val_path {i = as-address (represent seven q).0} {j = q} (represent seven q).1,
+     λ x. unsigned-inj seven (represent seven (as-address x)).0 x (represent seven (as-address x)).1)
+
+abbrev distance : ℕ
+distance = unsigned seven @distance@
+abbrev threshold : ℕ
+threshold = unsigned seven @stop@
+abbrev stride : ℕ
+stride = cond @increment@ one zero
+
+pub ram-literals : (distance ≡ lag) × (threshold ≡ limit) × (stride ≡ one)
+ram-literals = (refl, refl, refl)
+
+abbrev positive : zero < depth
+positive = le_trans (suc-le-suc zero-le) enough
+abbrev wrap : ℕ → Addr
+wrap i = (i % depth, mod-lt i positive)
+abbrev addresses : ℕ → ℕ → ℕ → R.Layout Addr
+addresses d t inc = record {
+    origin = (zero, positive);
+    advance = λ q. wrap (q.0 + inc);
+    head = λ q. wrap (q.0 + (depth - d));
+    stop = λ q. ite (ℕ_discrete q.0 t) true false;
+    write-on-clear = true;
+    eq = Fin-discrete depth
+}
+abbrev pub ports : R.Layout Addr
+ports = addresses distance threshold stride
+
+pub ram-geometry : ports ≡ R.circle depth lag limit enough true
+ram-geometry = λ i. addresses (ram-literals.0 i) (ram-literals.1 i) (ram-literals.2 i)
+
+pub ram-schedule : R.Schedule ports lag limit
+ram-schedule = subst (λ l. R.Schedule l lag limit) (sym ram-geometry)
+    (R.circular depth lag limit enough true (suc-le-suc zero-le) (le_refl delay))
+
+pub ram-distinct : (q : Addr) → ports.head q ≢ q
+ram-distinct = R.no-collision ports lag limit ram-schedule
+
+pub ram-read-order : (r : RAM) (b : Bool) →
+    R.store ports r b (ports.head r.cursor) ≡ r.ram (ports.head r.cursor)
+ram-read-order = R.read-order ports lag limit ram-schedule
+
+-- The same pointer is the entire startup count. These lower bounds
+-- apply only to schedules of this form, with no separate age state.
+pub ram-depth-bound : (n : ℕ) (l : R.Layout (Fin n)) → R.Schedule l lag limit → depth ≤ n
+ram-depth-bound n l ok = R.address-bound n lag limit l ok
+
+pub ram-pointer-bound : {A : Type 0} (l : R.Layout A) → R.Schedule l lag limit →
+    (w : ℕ) (write : A → Tape Bool w) → Injective write → seven ≤ w
+ram-pointer-bound l ok w write unique =
+    P.price delay seven w (le-add_right (suc sixty-four) (pred sixty-four))
+        (R.cursor-width l lag limit ok w write unique)
+
+-- The selectors read from the RAM module must implement the same
+-- candidate and confirmation equations as the checked bank.
+abbrev pub ram-start : Word → Bool
+ram-start x = is-word x @first@ || is-word x @second@
+abbrev pub ram-resolve : Bool → Word → Bool
+ram-resolve p x = (@prior@) && is-word x @confirm@
+
+pub ram-taps : (p : Bool) (x : Word) →
+    (ram-start x ≡ candidate x) × (ram-resolve p x ≡ (p && confirm x))
+ram-taps p x = ((bank-taps x).0, ap (λ y. p && y) (bank-taps x).1)
+
+pub ram-resolves : R.Resolves anywhere emission observe-pins ram-start ram-resolve
+ram-resolves s xs x y path =
+    (ram-taps (ram-start (observe-pins x)) (observe-pins y)).1 ∙
+    ap (λ b. b && confirm (observe-pins y)) (ram-taps false (observe-pins x)).0 ∙
+    resolve-pair x y path.1
+
+-- Both always blocks, including an unconditional write and read.
+abbrev masked : Bool → Bool → Bool → Bool × Bool
+masked c b ready = indicate ((@mask@) && ready) (@alarm@)
+abbrev pub ram-output : RAM → Bool → Bool × Bool
+ram-output r c = masked c r.readout r.filled
+abbrev ram-clear : Bool → Bool
+ram-clear c = @clear@
+abbrev latch-hit : Bool → Bool → Bool
+latch-hit hit old = cond (@sticky@) true old
+abbrev pub ram-next : RAM → Bool → Word → RAM
+ram-next r c x = record {
+    cursor = cond (ram-clear c) ports.origin (ports.advance r.cursor);
+    filled = cond (ram-clear c) false (cond (ports.stop r.cursor) true r.filled);
+    prior = ram-start x;
+    ram = λ a. ite (Fin-discrete depth a r.cursor) (ram-resolve r.prior x) (r.ram a);
+    readout = r.ram (ports.head r.cursor);
+    sticky = cond (ram-clear c) false (latch-hit (ram-output r c).1 r.sticky)
+}
+
+pub ram-mask : (r : RAM) (c : Bool) → ram-output r c ≡ R.output r c
+ram-mask r true = refl
+ram-mask r false = refl
+
+pub ram-latch : (hit old : Bool) → latch-hit hit old ≡ (hit || old)
+ram-latch false old = refl
+ram-latch true old = refl
+
+warmed : (old stop : Bool) → cond stop true old ≡ (old || stop)
+warmed false false = refl
+warmed false true = refl
+warmed true false = refl
+warmed true true = refl
+
+pub ram-clear-edge : (r : RAM) (x : Word) →
+    ram-next r true x ≡ R.tick ports ram-start ram-resolve r true x
+ram-clear-edge r x = refl
+
+pub ram-update : (r : RAM) (x : Word) →
+    ram-next r false x ≡ R.tick ports ram-start ram-resolve r false x
+ram-update r x =
+    let hold = ram-latch (ram-output r false).1 r.sticky ∙
+        ap (λ p. p.1 || r.sticky) (ram-mask r false) in
+    λ i. record {
+        cursor = ports.advance r.cursor;
+        filled = warmed r.filled (ports.stop r.cursor) i;
+        prior = ram-start x;
+        ram = R.store ports r (ram-resolve r.prior x);
+        readout = r.ram (ports.head r.cursor);
+        sticky = hold i
+    }
+
+-- A pre-edge prediction needs only earlier clocks. In the active
+-- interval, the corresponding controller path has that same bus trace.
+abbrev forecast : List Bus → Bool × Bool
+forecast xs = gate (dec_le delay (length xs)) (newest (drop limit xs))
+
+ram-label : (xs : List Edge) → R.answer emission lag limit xs ≡ forecast (map menu xs)
+ram-label xs =
+    let label = gap-label (drop limit xs) ∙ match-label limit xs in
+    λ i. gate (dec_le delay (sym (length-map xs menu) i)) (label i)
+
+ram-held : (xs : List Edge) → R.fired emission lag limit xs ≡ bank-fired (map menu xs)
+ram-held [] = refl
+ram-held (x ∷ xs) = λ i. (ram-label xs i).1 || ram-held xs i
+
+abbrev ram-state : RAM → Word → List Bus → RAM
+ram-state r w = R.state ports ram-start ram-resolve r w tap
+abbrev ReadyRAM : RAM → List Bus → Type 0
+ReadyRAM r xs = (ram-output r false ≡ forecast xs) × (r.sticky ≡ bank-fired xs)
+
+mod _ (r : RAM) (w : Word) where
+    pub ram-path : (s : State) (xs : List Edge) → Legal anywhere s xs →
+        ReadyRAM (ram-state r w (map menu xs)) (map menu xs)
+    ram-path s xs ok =
+        let eq = ap (memory (R.machine ports ram-start ram-resolve r w)) (map-map tap menu xs) in
+        (ram-mask (ram-state r w (map menu xs)) false ∙
+         ap (λ z. R.output z false) eq ∙
+         R.pre-edge ports lag limit ram-schedule anywhere emission observe-pins
+             ram-start ram-resolve ram-resolves r w s xs ok ∙ ram-label xs,
+         (λ i. (eq i).sticky) ∙
+         R.sticky-exact ports lag limit ram-schedule anywhere emission observe-pins
+             ram-start ram-resolve ram-resolves r w s xs ok ∙ ram-held xs)
+
+    pub ram-drive : (v : Registers) (d : Drive) (us : List Supply) →
+        let bus = (run (reset-dut v d) us).1 in ReadyRAM (ram-state r w bus) bus
+    ram-drive v d us =
+        let entry = reset-covered v d in
+        let path = projected entry.0 us in
+        let eq = (λ i. (run (entry.2 i) us).1) ∙ (λ i. (path.2 i).1) in
+        subst (λ bus. ReadyRAM (ram-state r w bus) bus)
+            (sym eq) (ram-path entry.0 path.0 path.1)
+
+-- Run the decoded RAM and the decoded AXI controller together through
+-- the mandatory first clear and any later sequence of sampled clears.
+abbrev pub RAMJoined : Type 0
+RAMJoined = Registers × RAM × (Bool × Bool)
+abbrev pub ram-clock : Registers → RAM → Input → RAMJoined
+ram-clock v r x =
+    let dut = gates v x.1.0 x.0 in
+    (dut.0, ram-next r x.0 dut.1.0, ram-output r x.0)
+
+mod _ (v : Registers) (r : RAM) (u : Supply) where
+    abbrev pub ram-run : List Input → RAMJoined
+    ram-run [] = ram-clock v r (true, u)
+    ram-run (x ∷ xs) = ram-clock (ram-run xs).0 (ram-run xs).1 x
+
+    mod _ (b : BankRegs) where
+        abbrev spec : List Input → Registers × List Bus
+        spec = alone v b u
+
+        -- Recover the actual state and word just before the latest
+        -- clear. RAM, pending and readout have no prescribed start value.
+        pub ram-restart : (xs : List Input) →
+            ((ram-run xs).0 ≡ (spec xs).0) × (old : RAM) × (w : Word) ×
+            ((ram-run xs).1 ≡ ram-state old w (spec xs).1)
+        ram-restart [] =
+            let w = (gates v u.0 true).1.0 in
+            (refl, r, w, ram-clear-edge r w)
+        ram-restart ((true, y) ∷ xs) =
+            let old = ram-run xs in
+            let w = (gates old.0 y.0 true).1.0 in
+            (ap (λ q. reset-dut q y.0) (ram-restart xs).0,
+             old.1, w, ram-clear-edge old.1 w)
+        ram-restart ((false, y) ∷ xs) =
+            let e = ram-restart xs in
+            let old = ram-run xs in
+            (ap (λ q. advance-dut q y.0) e.0, e.1, e.2,
+             ram-update old.1 (outputs-dut old.0 y.0).0 ∙
+             (λ i. R.tick ports ram-start ram-resolve (e.3 i) false (outputs-dut (e.0 i) y.0).0))
+
+        pub ram-ready : (xs : List Input) → ReadyRAM (ram-run xs).1 (spec xs).1
+        ram-ready xs =
+            let a = ram-restart xs in
+            let e = epoch v b u xs in
+            let path = subst (λ bus. ReadyRAM (ram-state a.1 a.2 bus) bus)
+                (sym (λ i. (e.3 i).1)) (ram-drive a.1 a.2 e.0 e.1 e.2) in
+            subst (λ z. ReadyRAM z (spec xs).1) (sym a.3) path
+
+        pre : (xs : List Input) → (ram-run xs).2 ≡ bank-expected (spec xs).1
+        pre [] = ram-mask r true
+        pre ((true, y) ∷ xs) = ram-mask (ram-run xs).1 true
+        pre ((false, y) ∷ xs) = (ram-ready xs).0
+
+        pub ram-all-clocks : (xs : List Input) →
+            ((ram-run xs).0 ≡ (spec xs).0) ×
+            ((ram-run xs).2 ≡ bank-expected (spec xs).1) ×
+            ((ram-run xs).1.sticky ≡ bank-fired (spec xs).1)
+        ram-all-clocks xs = ((ram-restart xs).0, pre xs, (ram-ready xs).1)
+
+        pub ram-bank-agree : (xs : List Input) →
+            ((ram-run xs).0 ≡ (together v b u xs).0) ×
+            ((ram-run xs).2 ≡ (together v b u xs).2) ×
+            ((ram-run xs).1.sticky ≡ (together v b u xs).1.2)
+        ram-bank-agree xs =
+            let storage = ram-all-clocks xs in
+            let blocks = bank-all-clocks v b u xs in
+            (storage.0 ∙ sym blocks.0, storage.1 ∙ sym blocks.1, storage.2 ∙ sym blocks.2)
+
+-- The RAM also implements a useful contract on arbitrary raw inputs,
+-- without controller legality or pulse spacing. For a possible next
+-- active sample, the resolver looks back at ages 128 and 127.
+abbrev RawClock : Type 0
+RawClock = R.Clock Word Word
+
+mod _ (r : RAM) (w : Word) where
+    abbrev pub ram-raw : List RawClock → RAM
+    ram-raw [] = ram-next r true w
+    ram-raw (R.clear z ∷ xs) = ram-next (ram-raw xs) true z
+    ram-raw (R.sample z ∷ xs) = ram-next (ram-raw xs) false z
+
+    replay-raw : (xs : List RawClock) →
+        ram-raw xs ≡ R.execute ports ram-start ram-resolve (λ x. x) r w xs
+    replay-raw [] = ram-clear-edge r w
+    replay-raw (R.clear z ∷ xs) = ram-clear-edge (ram-raw xs) z ∙
+        ap (λ s. R.tick ports ram-start ram-resolve s true z) (replay-raw xs)
+    replay-raw (R.sample z ∷ xs) = ram-update (ram-raw xs) z ∙
+        ap (λ s. R.tick ports ram-start ram-resolve s false z) (replay-raw xs)
+
+    pub ram-raw-exact : (xs : List RawClock) →
+        (ram-output (ram-raw xs) false ≡ R.expected ram-start ram-resolve lag limit (R.epoch xs)) ×
+        ((ram-raw xs).sticky ≡ R.latched ram-start ram-resolve lag limit (R.epoch xs))
+    ram-raw-exact xs =
+        let eq = replay-raw xs in
+        let p = R.raw-trace ram-start ram-resolve lag limit ports ram-schedule r w xs in
+        (ram-mask (ram-raw xs) false ∙ ap (λ s. R.output s false) eq ∙ p.0,
+         (λ i. (eq i).sticky) ∙ p.1)
+
+pub ram-independent : (r t : RAM) (u v : Word) (xs ys : List RawClock) →
+    R.epoch xs ≡ R.epoch ys →
+    (ram-output (ram-raw r u xs) false ≡ ram-output (ram-raw t v ys) false) ×
+    ((ram-raw r u xs).sticky ≡ (ram-raw t v ys).sticky)
+ram-independent r t u v xs ys same =
+    let a = ram-raw-exact r u xs in
+    let b = ram-raw-exact t v ys in
+    (a.0 ∙ ap (R.expected ram-start ram-resolve lag limit) same ∙ sym b.0,
+     a.1 ∙ ap (R.latched ram-start ram-resolve lag limit) same ∙ sym b.1)
+
+-- The qualification by the controller matters. After a clear, drive
+-- probe values 6, 0, 6 and then zeros. Two pulses two clocks apart
+-- cannot occur on this AXI controller. The RAM still reports the first
+-- pulse, while an excluded local transition clears the packed field.
+abbrev idle-word : Word
+idle-word = (false, (false, (false, tt)))
+abbrev six-word : Word
+six-word = (false, (true, (true, tt)))
+pub impossible-burst : (s : State) (xs : List Edge) (x y z : Edge) →
+    Legal anywhere s (z ∷ y ∷ x ∷ xs) →
+    observe-pins x ≡ six-word → observe-pins y ≡ idle-word → observe-pins z ≡ six-word → ⊥
+impossible-burst s xs x y z path a b c =
+    let off = (refractory s (y ∷ x ∷ xs) z path (ap candidate c)).1.0 in
+    let on = sym (resolve-pair x y path.0.1) ∙ (λ i. candidate (a i) && confirm (b i)) in
+    false≢true (sym off ∙ on)
+
+abbrev burst : ℕ → List RawClock
+burst zero = R.sample idle-word ∷ R.sample idle-word ∷ R.sample six-word ∷
+    R.sample idle-word ∷ R.sample six-word ∷ []
+burst (suc n) = R.sample idle-word ∷ burst n
+
+dropped : (n : ℕ) → memory bank-model (R.epoch (burst n)) ≡ bank-model.initial
+dropped zero = refl
+dropped (suc n) = ap (λ q. bank-model.update q idle-word) (dropped n)
+
+pub ram-bank-separate : (r : RAM) (w : Word) →
+    let xs = burst (pred (pred (pred lag))) in
+    (ram-output (ram-raw r w xs) false ≡ (true, true)) ×
+    (bank-measured (idle-word ∷ R.epoch xs) ≡ (true, false))
+ram-bank-separate r w =
+    let n = pred (pred (pred lag)) in
+    ((ram-raw-exact r w (burst n)).0,
+     bank-pre-edge (R.epoch (burst n)) idle-word ∙
+        ap (λ q. (true, bank-model.output q idle-word)) (dropped n))

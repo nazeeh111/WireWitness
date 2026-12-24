@@ -146,9 +146,9 @@ def decode(text):
     return bindings
 
 
-def numeral(n):
+def numeral(n, *, width=72):
     """AnTT std.Binary digits are 1 and 2, in least significant order."""
-    number(n, 1 << 72)
+    number(n, 1 << width)
     digits = []
     while n:
         n, digit = divmod(n - 1, 2)
