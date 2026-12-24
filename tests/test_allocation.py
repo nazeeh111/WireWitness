@@ -82,6 +82,18 @@ class Frontier(unittest.TestCase):
         self.assertEqual(decision(r, rate=2, budget=2)["name"], "s2")
         with self.assertRaises(Error):
             decision(r, False)
+        with self.assertRaises(Error):
+            decision(r, 1, states=3)
+        self.assertEqual(decision(r, states=3)["name"], "s2")
+        self.assertEqual(decision(r, budget=10**15)["name"], "s8")
+        with self.assertRaises(Error):
+            decision(r, budget=10**15 + 1)
+
+    def test_menu_binding(self):
+        a = Allocation(self.project, self.curve.record, timeout=TIME)
+        a.plant.w.actions[0].cost += 1
+        with self.assertRaisesRegex(Error, "proof subject"):
+            a.report()
 
     def test_early_stop_is_not_an_impossibility(self):
         a = Allocation(self.project, delay=3, limit=1, timeout=TIME)

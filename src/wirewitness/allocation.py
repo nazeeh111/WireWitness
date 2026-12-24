@@ -17,6 +17,7 @@ from .engine import read_files, read_record, verify_artifacts, write_files
 from .horizon_tail import Tail
 from .obligations import indices
 from .plant import Plant, last_sample
+from .scheduled import Scheduled
 from .spec import integer, require
 from .validation import ice40
 
@@ -28,7 +29,7 @@ MAX_FILES = 5 + 3 * MAX_POINTS
 
 @dataclass
 class Point:
-    tail: Tail
+    tail: Tail | Scheduled
     states: int
     cost: int
     offers: tuple[int, ...]
@@ -43,6 +44,13 @@ class Point:
 
 
 def implementation(project, p, time, plan, budget):
+    if isinstance(plan, dict) and "scheduled" in plan:
+        require(set(plan) == {"selected", "scheduled", "charges"}, "Invalid scheduled reporter")
+        buy = indices(plan["selected"], p.w)
+        pins, _ = p.project(p.mask(buy))
+        t = Scheduled(p, time, pins, plan["scheduled"], budget)
+        p.check_pins(buy, t.pins)
+        return Point(t, t.states, sum(p.costs[i] for i in buy), tuple(buy))
     require(
         isinstance(plan, dict)
         and set(plan) - {"access"} == {"selected", "window", "memory", "charges"}
@@ -161,6 +169,7 @@ class Allocation:
                 [
                     self.record,
                     self.floor,
+                    self.plant.w.public_actions(),
                     self.complete,
                     self.time.delay,
                     self.time.prior,
@@ -173,8 +182,10 @@ class Allocation:
                             q.tail.pins,
                             q.tail.stats(),
                             q.tail.record,
-                            q.tail.memory.record,
-                            q.tail.access.record if q.tail.access else None,
+                            q.tail.memory.record if isinstance(q.tail, Tail) else None,
+                            q.tail.access.record
+                            if isinstance(q.tail, Tail) and q.tail.access
+                            else None,
                         )
                         for q in self.points
                     ],
@@ -193,7 +204,17 @@ class Allocation:
     def hardware(self):
         self._check()
         if self._hardware is None:
-            self._hardware = {q.name: q.tail.files(self.project) for q in self.points}
+            self._hardware = {}
+            for point in self.points:
+                files = point.tail.files(self.project)
+                # Keep the internal Yosys script filenames. The wrapper
+                # instructions refer to the matching exported monitor.
+                for wrapper in ("attached.sv", "instrumented.sv"):
+                    if wrapper in files:
+                        files[wrapper] = files[wrapper].replace(
+                            " and monitor.sv. Use ww_", f" and {point.name}-monitor.sv. Use ww_"
+                        )
+                self._hardware[point.name] = files
         return {name: dict(files) for name, files in self._hardware.items()}
 
     def validate(self, timeout=300):

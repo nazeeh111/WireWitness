@@ -2,7 +2,7 @@
 
 import shutil
 import unittest
-from collections import defaultdict
+from collections import defaultdict, deque
 from functools import cache, partial
 from itertools import product
 
@@ -210,6 +210,79 @@ endmodule"""
         yield name, d, h, cfg, rtl, partial(cycle, n, taps, hits), [(2, 0)]
 
 
+def check_table(build, pt, plan, d, h):
+    """Check every scheduled transition from every independently modeled start."""
+    transitions = 0
+    table = plan["scheduled"]
+    rules = {tuple(row[:4]): tuple(row[-2:]) for row in table["rules"]}
+    taps = sorted(t["net"] for t in pt["pins"])
+    edges = build(tuple(taps))
+    visited = set()
+    uses = set()
+    todo = deque((src, (), 0, 0, 0) for src in edges)
+    while todo:
+        key = todo.popleft()
+        if key in visited:
+            continue
+        visited.add(key)
+        src, history, age, sticky, code = key
+        for x, event, dst in edges[src]:
+            word = x if isinstance(x, int) else sum(bit << j for j, bit in enumerate(x))
+            arg = (age, sticky, code, word)
+            alarm, after = rules[arg]
+            uses.add(arg)
+            history2 = history + (event,)
+            desired = history2[-1 - d] if age >= h + d else 0
+            assert desired == alarm and after < pt["states"]
+            age2 = age + 1 if age + 1 < table["transient"] + table["period"] else table["transient"]
+            todo.append((dst, history2[-d:] if d else (), age2, sticky | alarm, after))
+            transitions += 1
+    assert uses == set(rules)
+    assert len(visited) == pt["monitor"]["relation"]
+    assert transitions == pt["monitor"]["transitions"]
+
+
+def tariffs(best, plans, decision):
+    """Compare bit prices to every enumerated purchase, including incomplete curves."""
+    for start in range(max(1, len(best))):
+        r = {
+            "budget": None,
+            "status": "hidden" if not best else ("partial" if start else "exact"),
+            "minimum_states_lower": 1 if start else (best[0][0] if best else None),
+            "complete": not bool(start),
+            "points": [
+                {"states": k, "bits": (k - 1).bit_length(), "cost": price, "name": "s" + str(k)}
+                for k, price in best[start:]
+            ],
+        }
+        for bits, rate, budget in product(
+            [None, 0, 1, 2, 3, 4, 512],
+            [0, 1, 2, 3, 8, 200000000],
+            [None, 0, 1, 2, 3, 4, 5, 8, 11, 10**15],
+        ):
+            out = decision(r, bits, rate, budget)
+            pairs = [
+                (s, c) for s, c in plans.values() if s is not None and (bits is None or s <= 2**bits)
+            ]
+            allowed = [(s, c) for s, c in pairs if budget is None or c <= budget]
+            if "required_price" in out:
+                assert out["required_price"] == min(y for _, y in pairs)
+            status = out["status"]
+            if status == "hidden":
+                assert not best
+            elif status == "infeasible":
+                assert not pairs
+            elif status == "over_budget":
+                assert not allowed and pairs
+            elif status in ("optimal", "feasible"):
+                totals = [c + rate * (s - 1).bit_length() for s, c in allowed]
+                assert out["total"] in totals
+                if status == "optimal":
+                    assert out["total"] == min(totals)
+            else:
+                assert status == "unknown" and start
+
+
 class ExactOracle(unittest.TestCase):
     def test_all_three_input_functions(self):
         # Every two-bit prefix is realizable with sticky clear. Two suffixes
@@ -262,13 +335,25 @@ class ExactOracle(unittest.TestCase):
 class Differential(unittest.TestCase):
     def test_allocation(self):
         from wirewitness.allocation import Allocation
+        from wirewitness.allocation_cli import decision
         from wirewitness.engine import Project
 
         for name, d, h, cfg, rtl, build, _ in fixtures():
             with self.subTest(name=name):
                 best, plans = prices(build, cfg, d, h)
                 project = Project(cfg, {"sample.sv": rtl})
-                r = Allocation(project, delay=d, history=h, timeout=45).report()
+                tariffs(best, plans, decision)
+                curve_obj = Allocation(project, delay=d, history=h, timeout=90)
+                r = curve_obj.report()
+                for pt, plan in zip(r["points"], curve_obj.record["plans"], strict=True):
+                    if "scheduled" in plan:
+                        check_table(build, pt, plan, d, h)
+                for states in range(1, 10):
+                    prices_at_cap = [
+                        price for n, price in plans.values() if n is not None and n <= states
+                    ]
+                    choice = decision(r, states=states)
+                    self.assertEqual(choice.get("required_price"), min(prices_at_cap, default=None))
                 for cut in r["cuts"]:
                     for buy, (states, _) in plans.items():
                         if states is not None and set(buy).isdisjoint(cut["separators"]):
@@ -281,18 +366,10 @@ class Differential(unittest.TestCase):
                     continue
                 self.assertTrue(curve)
                 self.assertLessEqual(r["minimum_states_lower"], best[0][0])
-                if r["complete"]:
-                    self.assertEqual(r["status"], "exact")
-                    self.assertEqual(curve, best)
-                else:
-                    self.assertEqual(r["status"], "partial")
-                    self.assertIn(name, ("same_bits", "time", "feedback", "combined"))
-                    # A partial curve certifies every price from its first
-                    # feasible threshold up. It need not attain that price
-                    # with the smallest possible reporter.
-                    cap = curve[0][0]
-                    lowest = min(c for k, c in best if k <= cap)
-                    self.assertEqual(curve, [(cap, lowest)] + [p for p in best if p[0] > cap])
+                self.assertTrue(r["complete"])
+                self.assertEqual(r["status"], "exact")
+                self.assertEqual(curve, best)
+                self.assertEqual(r["minimum_states_lower"], best[0][0])
                 for i, point in enumerate(r["points"]):
                     high = curve[i + 1][0] - 1 if i + 1 < len(curve) else None
                     self.assertEqual(point["price_through"], high)

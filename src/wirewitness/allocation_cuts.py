@@ -45,10 +45,14 @@ def collision(p, time, row):
 
 def memory(p, time, row):
     require(
-        isinstance(row, dict) and set(row) - {"sticky"} == {"prefixes", "pairs"},
+        isinstance(row, dict)
+        and set(row) - {"sticky", "reachable"} == {"prefixes", "pairs"}
+        and ("reachable" not in row or row["reachable"] is True),
         "Expected a legal history packing",
     )
-    histories, pairs, diff = access.check_paths(p, time, row, access.MAX_CODES)
+    histories, pairs, diff = access.check_paths(
+        p, time, row, access.MAX_CODES, reachable="reachable" in row
+    )
     require(not diff & p.free, "Memory witness disagrees on a free observation")
     edge = tuple(i for i, mask in enumerate(p.groups) if diff & mask)
     return Cut(edge, len(histories)), histories, pairs
@@ -78,7 +82,16 @@ def check_cut(p, time, item, budget):
         if i not in cut.different:
             master |= mask
     pins = [i for i in range(len(p.ports)) if master >> i & 1]
-    q = access._packing(p, time, histories, pairs, certificate.get("sticky"), pins, budget)
+    q = access._packing(
+        p,
+        time,
+        histories,
+        pairs,
+        certificate.get("sticky"),
+        pins,
+        budget,
+        reachable="reachable" in certificate,
+    )
     return cut, [q]
 
 

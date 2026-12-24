@@ -8,10 +8,10 @@ from pathlib import Path
 from . import proof
 from .allocation import MAX_TRIALS, Allocation
 from .engine import Project
-from .spec import integer, load_project, require
+from .spec import MAX_BUDGET, integer, load_project, require
 
 
-def decision(report, bits=None, rate=0, budget=None):
+def decision(report, bits=None, rate=0, budget=None, *, states=None):
     """Select a plan from an already checked curve without re-optimizing.
 
     The probe budget is a ceiling on probe price alone. When it binds,
@@ -20,10 +20,19 @@ def decision(report, bits=None, rate=0, budget=None):
     """
     bits = None if bits is None else integer(bits, "data bits", 0, 512)
     rate = integer(rate, "bit cost")
-    cap = None if bits is None else 1 << bits
+    require(bits is None or states is None, "Choose a limit in either data bits or states")
+    if states is not None:
+        states = integer(states, "data states", 1, 1 << 512)
+    cap = states if bits is None else 1 << bits
     fitting = [row for row in report["points"] if cap is None or row["states"] <= cap]
-    budget = report["budget"] if budget is None else integer(budget, "probe budget")
-    query = {"data_bits": bits, "bit_cost": rate, "budget": budget, "name": None}
+    budget = report["budget"] if budget is None else integer(budget, "probe budget", 0, MAX_BUDGET)
+    query = {
+        "data_bits": bits,
+        "data_states": states,
+        "bit_cost": rate,
+        "budget": budget,
+        "name": None,
+    }
     if report["status"] == "hidden":
         return {**query, "status": "hidden"}
     if not fitting:
@@ -47,16 +56,22 @@ def decision(report, bits=None, rate=0, budget=None):
 def describe(report, answer, path):
     clock = report["history"] + report["delay"]
     print(f"{report['top']}  ·  {report['event']}")
-    print(
-        f"  Report {report['delay']} clocks late  ·  first valid sample {clock}  ·  "
-        "independent clear from reachable states"
-    )
-    print("  Data states exclude startup and the specified sticky flag.")
+    d = report["delay"]
+    lag = "same edge" if not d else "one clock later" if d == 1 else f"{d} clocks later"
+    print(f"  Report {lag}  ·  first valid sample {clock}  ·  independent clear from reachable states")
     if report["points"]:
-        print("  States    Bits   Probe cost   Purchases")
+        print("  Only data bits incur the bit tariff. Total RTL bits include phase and sticky.")
+        print("  States   Data  Phase  Sticky   Total   Probe cost   Purchases")
         for q in report["points"]:
             choices = " + ".join(report["actions"][j]["name"] for j in q["selected"]) or "none"
-            print(f"  {q['states']:>6}    {q['bits']:>4}   {q['cost']:>10}   {choices}")
+            m = q["monitor"]
+            phase = m["phase_bits"] if m["kind"] == "scheduled" else m["startup_bits"]
+            print(
+                f"  {q['states']:>6}   {q['bits']:>4}  {phase:>5}  {m['sticky_bits']:>6}"
+                f"   {m['state_bits']:>5}   {q['cost']:>10}   {choices}"
+            )
+            if m["kind"] == "scheduled":
+                print(f"         Starts repeating at sample {m['transient']}  ·  period {m['period']}")
             print(
                 f"         {q['rtl']}  ·  reads "
                 + (", ".join(t["net"] for t in q["pins"]) or "no pins")
@@ -90,18 +105,20 @@ def describe(report, answer, path):
             f"  {optimal} combined cost {answer['total']} at {answer['bit_cost']} per data bit  ·  "
             f"{answer['name']}-monitor.sv"
         )
-    print(
-        f"  {len(report['cuts'])} obstacles  ·  Rattle accepted {report['questions']} obligations  ·  {path}"
-    )
+    n = len(report["cuts"])
+    noun = "obstacle" if n == 1 else "obstacles"
+    print(f"  {n} {noun}  ·  Rattle accepted {report['questions']} obligations  ·  {path}")
 
 
 def run(args):
     require(proof.executable(), "Allocation needs the native checker. Run ww doctor.")
     if args.data_bits is not None:
         integer(args.data_bits, "data bits", 0, 512)
+    if args.data_states is not None:
+        integer(args.data_states, "data states", 1, 1 << 512)
     integer(args.bit_cost, "bit cost")
     if args.budget is not None:
-        integer(args.budget, "probe budget")
+        integer(args.budget, "probe budget", 0, MAX_BUDGET)
     project = Project(*load_project(args.project), seconds=args.timeout)
     path = args.replay or args.out
     if args.replay:
@@ -124,7 +141,7 @@ def run(args):
     if not args.replay:
         plan.save(path)
     report = plan.report()
-    answer = decision(report, args.data_bits, args.bit_cost, args.budget)
+    answer = decision(report, args.data_bits, args.bit_cost, args.budget, states=args.data_states)
     if args.json:
         print(json.dumps({**report, "decision": answer}, sort_keys=True))
     else:
@@ -145,7 +162,9 @@ def add_parser(sub):
     p.add_argument(
         "--budget", type=int, help="query a different ceiling on probe price, including on replay"
     )
-    p.add_argument("--data-bits", type=int, help="query the curve with at most this many data bits")
+    limit = p.add_mutually_exclusive_group()
+    limit.add_argument("--data-bits", type=int, help="limit the binary data bits")
+    limit.add_argument("--data-states", type=int, help="limit the number of distinct data states")
     p.add_argument(
         "--bit-cost",
         type=int,

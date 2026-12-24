@@ -8,6 +8,7 @@ from pathlib import Path
 
 from .common import Error, parse_json
 
+MAX_BUDGET = 10**15
 ID = r"[A-Za-z_][A-Za-z0-9_$]*"
 # Yosys preserves indices in named generate scopes. Keep the full label
 # intact for exact lookup, including any bit select on the final component.
@@ -170,7 +171,7 @@ class Spec:
         require(len(groups) == len({g.name for g in groups}), "Candidate names must be unique")
         budget = d.get("budget")
         if budget is not None:
-            integer(budget, "budget", 0, 10**15)
+            integer(budget, "budget", 0, MAX_BUDGET)
         parameters = d.get("parameters", {})
         require(
             isinstance(parameters, dict) and all(re.fullmatch(ID, k) for k in parameters),

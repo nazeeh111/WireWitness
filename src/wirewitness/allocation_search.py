@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
-from . import access, horizon_graph, packing
+from . import access, horizon_graph, packing, schedule_search
 from .allocation_cuts import collision, memory
 from .common import Limit
 from .horizon_tail import Tail
+from .scheduled import Scheduled
 from .search import weighted_cover
 from .spec import require
 
@@ -32,13 +33,16 @@ def packing_obstacle(p, time, mask, goal, budget):
     if not time.fill or goal > access.MAX_CODES:
         return None
     args = p, mask, time.delay, time.fill, goal
-    found = access._discover(*args, budget)
-    lower = len(found["prefixes"]) if found else 1
-    if lower < goal:
-        found = access._refine(*args, lower, budget)
-    if not found or len(found["prefixes"]) < goal:
-        return None
-    return found
+    for reachable in (False, True):
+        if reachable and len(p.initial) == len(p.states):
+            break
+        found = access._discover(*args, budget, reachable=reachable)
+        lower = len(found["prefixes"]) if found else 1
+        if lower < goal:
+            found = access._refine(*args, lower, budget, reachable=reachable)
+        if found and len(found["prefixes"]) >= goal:
+            return {**found, "reachable": True} if reachable else found
+    return None
 
 
 def discover(project, p, time, budget, limit):
@@ -84,9 +88,17 @@ def discover(project, p, time, budget, limit):
             cache[mask] = propose(project, p, time, purchase, budget)
         states, body = cache[mask]
         if cap is not None and states > cap:
-            # No packing strong enough to disprove this price, and no
-            # implementation small enough to attain it. Leave a gap.
-            return False
+            # A window implementation can discard a paid pin useful to
+            # state minimization. Also try all paid pins with a public
+            # phase clock and the previous sticky as extra table inputs.
+            chosen, _ = p.project(mask)
+            table = schedule_search.find(p, time, chosen, cap, budget)
+            if table is None:
+                return False
+            # Check replay size limits before replacing an existing point.
+            observer = Scheduled(p, time, chosen, table, budget)
+            states, body = observer.states, {"scheduled": table}
+            cache[mask] = states, body
         if points and points[-1][0] == cost:
             points.pop()
         points.append((cost, states, {**body, "selected": purchase}))

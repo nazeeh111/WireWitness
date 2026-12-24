@@ -4,8 +4,9 @@ One fixed observed prefix per vertex is crucial. Different pairs may
 choose different hidden paths, but cannot change the observed prefix
 or the common sticky bit. See theory/access and theory/sticky.
 Use move indices in chronological order.
-Lower witnesses start from sampled reset. The upper invariant supports
-an independent monitor clear at any reachable plant state.
+Ordinary lower witnesses start from sampled reset. An allocation may
+instead arm at a state from the checked reachability table, matching
+the independent sampled clear supported by the upper invariant.
 """
 
 from __future__ import annotations
@@ -142,10 +143,11 @@ def _clique(cuts, graph, goal, lower, budget):
     return [cuts[i] for i in best]
 
 
-def _discover(p, mask, delay, fill, goal, budget):
+def _discover(p, mask, delay, fill, goal, budget, *, reachable=False):
     """Keep one legal prefix per control state and pending event queue."""
     graph = _Split(p, mask, delay, fill, budget)
-    frontier = {(q, 0): [] for q in p.initial}
+    starts = range(len(p.states)) if reachable else p.initial
+    frontier = {(q, 0): [] for q in starts}
     hold = (1 << delay) - 1
     best = None
     lower = 1
@@ -216,7 +218,7 @@ class _Observed:
         return {"sticky": sticky, "prefixes": groups, "pairs": pairs}
 
 
-def _refine(p, mask, delay, fill, goal, lower, budget):
+def _refine(p, mask, delay, fill, goal, lower, budget, *, reachable=False):
     """Try stronger witnesses only while the original bounds differ.
 
     Subset construction on (control, pending events), partitioned by
@@ -225,7 +227,8 @@ def _refine(p, mask, delay, fill, goal, lower, budget):
     subset. Stop the optional refinement if the frontier grows too large.
     """
     graph = _Observed(_Split(p, mask, delay, fill, budget))
-    initial = {(q, 0): [] for q in p.initial}
+    starts = range(len(p.states)) if reachable else p.initial
+    initial = {(q, 0): [] for q in starts}
     frontier = {(False, tuple(sorted(initial))): initial}
     hold = (1 << delay) - 1
     best = None
@@ -428,7 +431,7 @@ def _shape(p, tail, record, pins):
     return live, diff == 0, prefixes, pairs
 
 
-def check_paths(p, tail, record, maximum):
+def check_paths(p, tail, record, maximum, *, reachable=False):
     """Normalize a packing and return the full mask of observed differences."""
     prefixes, pairs = record["prefixes"], record["pairs"]
     require(
@@ -472,7 +475,8 @@ def check_paths(p, tail, record, maximum):
             total += cut
             if total > MAX_STEPS:
                 raise Limit("Legal memory certificate exceeds the step limit")
-            require(p.moves[prefix[0]][0] in p.initial, "Legal history must begin at reset")
+            if not reachable:
+                require(p.moves[prefix[0]][0] in p.initial, "Legal history must begin at reset")
             require(
                 any(p.moves[j][2] for j in prefix[tail.prior : cut - tail.delay]) == sticky,
                 "Wrong sticky value at the common cut",
@@ -511,19 +515,25 @@ def check_paths(p, tail, record, maximum):
     return prefixes, pairs, diff
 
 
-def _packing(p, tail, prefixes, pairs, sticky, pins, budget):
-    """Re-evaluate actual reset and active inputs in the original one-step graph."""
+def _packing(p, tail, prefixes, pairs, sticky, pins, budget, *, reachable=False):
+    """Re-evaluate every active input from the agreed entry domain."""
     used = {i for group in prefixes for row in group for i in row}
     used.update(i for pair in pairs for _, row in pair for i in row)
     starts = sorted({p.moves[row[0]][0] for group in prefixes for row in group})
     graph = p.reset.graph
-    if len(starts) * len(graph.names) + len(used) * len(p.inputs) > MAX_SEEDS:
+    entry_size = len(p.state_names) if reachable else len(graph.names)
+    if len(starts) * entry_size + len(used) * len(p.inputs) > MAX_SEEDS:
         raise Limit("Legal continuation proof exceeds the native input limit")
-    seeds = {
-        f"reset:{q}:{name}": int(p.domain.rows[q]["model"][name])
-        for q in starts
-        for name in graph.names.values()
-    }
+    if reachable:
+        # Every row has its own reset or predecessor witness in the
+        # preceding domain proof. The arming edge resets only the observer.
+        seeds = {f"entry:{q}:{j}": p.states[q] >> j & 1 for q in starts for j in range(entry_size)}
+    else:
+        seeds = {
+            f"reset:{q}:{name}": int(p.domain.rows[q]["model"][name])
+            for q in starts
+            for name in graph.names.values()
+        }
     for i in sorted(used):
         bits = p.moves[i][4]
         for j, name in enumerate(p.inputs):
@@ -551,8 +561,11 @@ def _packing(p, tail, prefixes, pairs, sticky, pins, budget):
 
     def begin(prefix):
         q = p.moves[prefix[0]][0]
-        controls = {k: n.wire[f"reset:{q}:{name}"] for k, name in graph.names.items()}
-        reset = n.lower(graph, p.reset.after, controls)
+        if reachable:
+            reset = [n.wire[f"entry:{q}:{j}"] for j in range(entry_size)]
+        else:
+            controls = {k: n.wire[f"reset:{q}:{name}"] for k, name in graph.names.items()}
+            reset = n.lower(graph, p.reset.after, controls)
         checks.append(n.matches(reset[::-1], p.states[q]))
         state, events, words = follow(reset, prefix)
         clear = [n.inv(hit) for hit in events[tail.prior : len(events) - tail.delay]]
@@ -587,12 +600,14 @@ def _packing(p, tail, prefixes, pairs, sticky, pins, budget):
         checks.extend(n.inv(n.xor(i, j)) for i, j in zip(left, right, strict=True))
         if len(n.gates) + 2 * len(checks) > MAX_GATES:
             raise Limit("Legal continuation proof exceeds the native question size")
-    return n.problem(
+    label = (
         f"Fixed observed prefixes with sticky {int(sticky)}, common continuations and differing events"
         if sticky is not None
-        else "Quiet reset histories, common legal continuations and differing delayed events",
-        n.inv(n.all(checks)),
+        else "Quiet reset histories, common legal continuations and differing delayed events"
     )
+    if reachable:
+        label = f"Reachable entry with sticky {int(bool(sticky))}, common continuations and differing delayed events"
+    return n.problem(label, n.inv(n.all(checks)))
 
 
 class Packing:
