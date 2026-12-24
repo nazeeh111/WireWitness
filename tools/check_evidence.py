@@ -13,6 +13,7 @@ import hashlib
 import json
 from pathlib import Path
 
+from check_access_quote import subjects as bank_subjects
 from check_adaptive import source
 from check_antt import JOBS, sha
 from check_axis import CLAIMS as AXIS_CLAIMS
@@ -345,6 +346,27 @@ def check(compared=None):
         "Changed OpenTitan sources, hardware or statement list",
     )
     receipts["windows-proof"] = windows
+    bank = read(EVIDENCE / "axi-bank.json")
+    observer = read(EVIDENCE / "axi-spacing.json")
+    pulse = read(ROOT / "benchmarks/residual/pulse-results.json")["profiles"]["d128cap3"]
+    bank_input = bank["inputs"]["pulse"]
+    bank_goals, libraries = bank_subjects(include_bank=True)
+    ensure(
+        bank["upstream"] == REVISION
+        and not bank["extensions"]
+        and bank["declarations"] == 326
+        and set(bank["statements"]) == set(bank_goals)
+        and observer["statements"].items() <= bank["statements"].items()
+        and bank["imports"] == {k: sha(ROOT / k) for k in libraries.values()}
+        and all(bank["inputs"][k] == v for k, v in observer["inputs"].items() if k != "manifest")
+        and bank_input["binding"] == observer["inputs"]["binding"]
+        and all(
+            bank_input[k] == pulse["sha256"][k]
+            for k in ("monitor.sv", "attached.sv", "horizon.json", "closed.ww")
+        ),
+        "Changed D4 or D128 proof inputs, RTL or statement set",
+    )
+    receipts["pulse/bank"] = bank
     for receipt in receipts.values():
         ensure(
             receipt["axioms"] == [] and receipt["kernels"] == ["new", "proved"],
@@ -363,6 +385,10 @@ def check(compared=None):
             for key in strip:
                 actual.pop(key, None)
                 reference.pop(key, None)
+            if name == "pulse/bank":
+                for item in (actual, reference):
+                    item["inputs"].pop("manifest")
+                    item["inputs"]["pulse"].pop("manifest")
             if name == "windows-proof":
                 # The verified manifests also bind the viewer and checker build.
                 # Compare all quoted subjects, including reports, RTL and models.

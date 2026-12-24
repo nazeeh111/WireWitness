@@ -241,6 +241,16 @@ This links two **decoded** circuits. The user’s choice of event, original RTL 
 
 The [worked example](../integration/axil_write/delay-family.md) describes the sampling convention. This derivation does not read arbitrary segmented SystemVerilog implementations. An installed observer needs a separate check of its physical codes, pin order, startup and transition equations.
 
+### A decoded 128-clock pulse implementation
+
+A [further quotation](evidence/axi-bank.json) specializes the block implementation to the 128-clock, three-sample limit. On [Linux](https://github.com/nazeeh111/WireWitness/actions/runs/51612448129), both AnTT kernels checked 95 selected statements in 326 admitted declarations. This includes all 63 previous statements. No native extensions or axioms appear in this instance.
+
+- [The reader](../tools/bank_terms.py) requires the same controller, menu, transition rows, frontier, attachment and instrumented design as D4. It reads every line of the D128 monitor and recovers bit selectors, literal masks and control constants. It accepts a narrow module shape.
+- [The wiring proof](../theory/access/WriteBank.antt) covers every binary assignment to 86 stored data bits and the three probes. The first two registers each hold one sample, followed by 42 two-bit codes for three samples each. `bank-all-clocks` compares the combined six-register control evolution with the standalone one, the pre-edge valid and alarm outputs with the warm-up interval and delayed event, and post-edge sticky with delivered alarms. The initial sampled reset is required. Later sampled resets can recur at arbitrary times.
+- [The cost proof](../theory/access/WriteCosts.antt) checks 2,329,656,394,758,689,636,371 states in binary, proves 71 bits necessary and sufficient without the block restriction, and proves 86 optimal with complete independent codebooks spanning at most three samples. Eight fill bits and one sticky bit take this implementation to 95 declared registers. There is no minimum-area claim.
+
+Rebuild with `make access-study`, `make pulse-study PULSE_FLAGS=--quick` and `make pulse-proof`. [Changed-input tests](../tests/check_access_rejections.py) distinguish structural rejections from changes that reach type checking. The hashes of `monitor.sv`, `attached.sv`, `horizon.json` and `closed.ww` must match the [placement study](../benchmarks/residual/pulse-results.json). Interpreting the decoded binary equations, RTL elaboration and the two readers remain trusted. The full 74-bit output comparison and cell mapping are independent EDA checks.
+
 ## Whole-capture diagnosis
 
 [`ww scan`](scan.md) uses the same closed control relation as `ww track`. Starting states are either the exact reset image or the entire reachable domain. Each VCD sample supplies a mask and the values at its known positions. Missing bits impose no restriction. A history must fit every sample in the selected prefix, with adjacent state labels equal. A legal finite history needs no outgoing transition after its last edge.

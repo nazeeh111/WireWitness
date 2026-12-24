@@ -55,6 +55,39 @@ python3 benchmarks/residual/legal.py --compare build/legal-data --sweep
 
 The default study omits the additional deadlines and checks D1, D4 and the filter. Use `--sweep` on both commands for all nine. The comparison checks the complete set when requested and the three reference cases on a default build. It excludes elapsed times, compiler binaries and the viewer manifest. For D1 and D4 it also requires the same independent simulations, PDR outcomes and synthesis counts. The [controller experiment](../../integration/axil_write/delay-family.md) checks 74 original outputs, all three observer outputs and seven faulty implementations across the two deadlines. Two additional clock inversions are rejected before solving. Integrated D4 maps to 81 FF and 27 LUT4, versus 74 FF and 13 LUT4 for the bare controller.
 
+## When the state table would have billions of rows
+
+[Raw pulse results](pulse-results.json) · [Tested revision](https://github.com/nazeeh111/WireWitness/tree/ec7c3fd32c7403b7ca096c124a6be2727ac89519) · [Linux reproduction](https://github.com/nazeeh111/WireWitness/actions/runs/51609597035) · [Hand shift and RAM comparison](hand.md)
+
+A [structural resolver](../../docs/pulse.md) compresses delayed events without enumerating the global state set. For AXI-Lite D64, even the minimum count is 55,315,679,788 states. The compiler checks local candidate and confirmation functions, a quiet-age invariant, a matching cycle, a count, distinct physical block types and the block-width lower bound. Each implementation reuses the first 337 native questions from the D4 result. All 17 builds passed fresh native replay and preserved the 74 original outputs in the generated step checks.
+
+| Delay | Max block | Global minimum bits | Data bits used | Standalone FF / LUT4 | Placed cells | Median MHz | Build s | Peak MiB |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 64 | 1 | 36 | 64 | 72 / 13 | 79 | 242.3 | 2.14 | 97.3 |
+| 64 | 3 | 36 | 43 | 51 / 56 | 60 | 242.3 | 1.99 | 99.0 |
+| 64 | 8 | 36 | 40 | 48 / 231 | 235 | 162.0 | 2.89 | 145.9 |
+| 64 | 10 | 36 | 39 | 47 / 354 | 358 | 137.9 | 3.79 | 218.3 |
+| 128 | 1 | 71 | 128 | 137 / 14 | 144 | 230.2 | 2.99 | 113.4 |
+| 128 | 3 | 71 | 86 | 95 / 98 | 102 | 242.3 | 2.69 | 97.2 |
+| 128 | 8 | 71 | 80 | 89 / 435 | 439 | 166.2 | 4.70 | 274.2 |
+| 128 | 10 | 71 | 77 | 86 / 816 | 820 | 135.4 | 7.30 | 491.1 |
+
+Each row uses the same three pins and synchronous contract. The cell and frequency columns follow the HX8K settings above, with the same cell count on all three seeds per row. Build time includes the CLI, frontier replay, additional native proofs, EDA verification and mapping. Peak memory is the Linux child high-water mark returned to a fresh parent per CLI invocation. It is not summed across concurrent processes. One run per case on a shared runner establishes feasibility. Retest before using the timings for capacity planning.
+
+Shorter deadlines overlap the generic table method. At D8 the legal table took 10 FF and 83 LUT4. An eight-clock pulse block reached the same five data bits for 10 FF and 46 LUT4. Three-clock blocks needed one more FF but only 14 LUT4. Larger local encoders can be poor implementations even when they save storage. [Integrated measurements](hand.md) show how an available block RAM changes this choice.
+
+An independent [hardware check](../../integration/axil_write/check_spaced.py) uses a protocol proof and inductive refinement to a literal queue. The [driver](pulse.py) also compares all 17 monitors with the original controller in two reset modes over 44,756 Icarus edges. It requests **direct** full-design PDR at D1, D4 and D10, plus mapped comparisons at D4 and D10. Removing any of the three protocol premises at D4 or D10 gives a counterexample in that weaker model.
+
+```sh
+# After make access-study
+make pulse-study PULSE_FLAGS=--route
+make pulse-proof
+python3 benchmarks/residual/pulse.py --compare build/pulse --route
+make pulse-compare
+```
+
+For a smaller run, set `PULSE_FLAGS="--quick --route"` and pass `--quick --route` to the comparison. This runs D4 and D128 with cap three. `make pulse-compare` needs the full set. Use `python3 benchmarks/residual/pulse.py --audit` for an archive-only check with no FPGA tools.
+
 ## What was compared
 
 This is a follow-up on known cases, with intentionally favorable and unfavorable synthetic controls. The [fixed signed AND graphs](workloads.py) freeze answers even on words the design cannot generate. The [anchor checks](anchors.py) compare three of them with the original exports. The [CLI exercise](profiles.py) also regenerates the full AXI-Lite write, filter and qualifier cases from RTL, checking source bindings, both hardware descriptions and the extra transition relation. The two sets of three overlap on AXI-Lite and the filter. The other four cases test data-state logic directly.

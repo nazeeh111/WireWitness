@@ -8,7 +8,7 @@ KIT = build/community
 export PYTHONDONTWRITEBYTECODE := 1
 export PYTHONPATH := $(CURDIR)/src
 
-.PHONY: help pulse-study access-proof access-study memory-study memory-proof wide-axi window-proof window-study horizon-study horizon-proof tape-proof recurrence filters filter-proof restart-proof scan-study scan-proof scan-check source bootstrap kernel community community-deps check-logic quote adaptive-proof tracking-proof channel-proof axis-proof cell-proof channels peripherals channel-map lut-proof check-tour doctor test test-all test-ui test-live test-portable stress-observer demo studio tour bench integrated scaling scope arbiter fifo wheel release
+.PHONY: help pulse-study pulse-proof pulse-compare access-proof access-study memory-study memory-proof wide-axi window-proof window-study horizon-study horizon-proof tape-proof recurrence filters filter-proof restart-proof scan-study scan-proof scan-check source bootstrap kernel community community-deps check-logic quote adaptive-proof tracking-proof channel-proof axis-proof cell-proof channels peripherals channel-map lut-proof check-tour doctor test test-all test-ui test-live test-portable stress-observer demo studio tour bench integrated scaling scope arbiter fifo wheel release
 
 help:
 	@printf '%s\n' \
@@ -36,6 +36,8 @@ help:
 	  'make access-study  Compare legal alphabets, independent clears and monitored writes' \
 	  'make access-proof  Prove the six-state AXI-Lite monitor and all-delay bounds after access-study' \
 	  'make pulse-study   Compare delayed AXI writes through 128 clocks after access-study' \
+	  'make pulse-proof   Recheck the physical 86-bit bank in AnTT after pulse-study' \
+	  'make pulse-compare Compare installed logic and a hand RAM after the full pulse-study' \
 	  'make memory-study  Check minimum data states on three CLI projects and eight decoders' \
 	  'make memory-proof  Compare encoded and shift RTL in AnTT after make memory-study' \
 	  'make wide-axi      Prove a 71-bit payload projection and diagnose five AXI recordings' \
@@ -179,6 +181,13 @@ access-proof:
 PULSE_ROOT ?= build/pulse
 pulse-study:
 	$(PYTHON) benchmarks/residual/pulse.py --base "$(ACCESS_ROOT)/axil_d4-legal" --out "$(PULSE_ROOT)" $(PULSE_FLAGS)
+
+pulse-proof:
+	$(PYTHON) tools/check_access_quote.py "$(ACCESS_ROOT)/axil_d4-legal" --pulse "$(PULSE_ROOT)/d128cap3" --out "$(PULSE_ROOT)/bank.json"
+	$(PYTHON) tests/check_access_rejections.py "$(ACCESS_ROOT)/axil_d4-legal" --pulse "$(PULSE_ROOT)/d128cap3"
+
+pulse-compare:
+	$(PYTHON) benchmarks/residual/pulse_hand.py --root "$(PULSE_ROOT)" --out "$(PULSE_ROOT)/hand.json"
 
 MEMORY_ROOT ?= build/window-memory
 memory-study:

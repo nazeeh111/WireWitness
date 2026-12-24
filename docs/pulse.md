@@ -40,12 +40,22 @@ For this reporting contract the global data bound is the bit width of N(D) − 1
 
 Replay checks a table of lower bounds V with V(0) = 0. For any admissible length k, V(t + k) ≤ V(t) + ceil(log₂ N(k)) wherever the endpoints fit. Chaining those inequalities along a competing layout proves its width is at least V(D). The submitted partition must attain V(D). In this example 42 three-sample blocks and two one-sample blocks use 86 bits. [The proof guide](verification.md#why-the-bound-holds-at-every-positive-delay) separates this restricted optimum from the global one.
 
+[Compare all 17 implementations](../benchmarks/residual/#when-the-state-table-would-have-billions-of-rows) and the [installed shift and RAM baselines](../benchmarks/residual/hand.md). On the 128-clock example, three-sample blocks save 42 placed logic cells against the hand shift register in the controller. A ring buffer can use fewer logic cells if one embedded RAM is available.
+
 ## What replay establishes
 
 - The Rattle checker replays the plant, price and history evidence. New NAND questions cover the resolver and quiet-age law, the reset path and cycle, finite counts with carry checks, every local physical transition including spare codes, and the partition lower bound. The count remains a decimal string in JSON to avoid lost digits.
-- [AnTT](../theory/spacing/Lib.antt) proves the general counting and implementation argument. [The decoded AXI controller](../theory/access/WriteFamily.antt) has a family theorem for all positive delays. The host still reads the circuit, translates the questions and associates physical codebooks with the mathematical ranks.
+- [AnTT](../theory/spacing/Lib.antt) proves the general counting and implementation argument. [The decoded AXI controller](../theory/access/WriteFamily.antt) has a family theorem for all positive delays. For [D128 at cap three](verification.md#a-decoded-128-clock-pulse-implementation), AnTT also checks the physical bank equations read from the entire generated module. Other layouts rely on the host to associate codebooks with mathematical ranks. The readers and the translation of questions remain trusted.
 - Icarus exercises the emitted state and control. Yosys compares the RTL with a whole-tape step from arbitrary binary register values, checks reset and guards against exposing changed DUT outputs. These are separate EDA checks.
 - The [additional AXI-Lite checker](../integration/axil_write/check_spaced.py) independently proves the three protocol constraints with ABC PDR and uses Yosys SAT to check that the emitted monitor refines a literal queue by induction. It reads a pinned project and source wrapper, with no compiler imports. Each control removes one premise and requires a counterexample for the weakened model. Such a counterexample is not a claim about a legal AXI execution.
+
+Rebuild the decoded D128 proof with these commands from the project root.
+
+```sh
+make access-study
+make pulse-study PULSE_FLAGS=--quick
+make pulse-proof
+```
 
 ## Limits
 

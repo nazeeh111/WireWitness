@@ -30,7 +30,7 @@ def cell_models():
 
 def registers(gate):
     names = gate["netnames"]
-    state = sorted(k for k in names if re.fullmatch(r"code|fill|past_[0-9]+", k))
+    state = sorted(k for k in names if re.fullmatch(r"code|fill|ww_memory|past_[0-9]+", k))
     require("fill" in state, "Need a warm-window observer with visible fill")
     return state
 

@@ -1,0 +1,404 @@
+-- D=128 segmented monitor. Only the accompanying strict reader fills
+-- in the literal masks, control constants and controller quotation.
+use potential as P
+from std.Binary use Bin, b0, b1, b2, sucᵇ, to_ℕᵇ, to_ℕᵇ-+ᶠ, to_ℕᵇ-sucᵇ, ◌+ᶠ◌
+from std.Nat use le_intro, pred, suc-ne-zero
+@controller@
+
+-- Literal tables read from the low-bit-first D=128 pulse bank.
+-- Selectors use the concatenation's most significant bit first.
+-- Mask entries are listed from index 0 upward.
+abbrev lut2 : Bool → Bool → Bool → Bool
+lut2 i a b = cond i b a
+abbrev lut4 : Bool → Bool → Bool → Bool → Bool → Bool → Bool
+lut4 i j a b c d = lut2 i (lut2 j a b) (lut2 j c d)
+abbrev lut8 : Bool → Bool → Bool → Bool → Bool → Bool → Bool → Bool → Bool → Bool → Bool → Bool
+lut8 i j k a b c d e f g h = lut2 i (lut4 j k a b c d) (lut4 j k e f g h)
+
+abbrev is-word : Word → Tape Bool three → Bool
+is-word x val = beq x.0 val.1.1.0 && beq x.1.0 val.1.0 && beq x.1.1.0 val.0
+
+abbrev pub bank-start : Word → Bool
+bank-start x = @candidate-word@
+abbrev pub bank-confirm : Word → Bool
+bank-confirm x = @confirm-word@
+
+pub bank-taps : (x : Word) →
+    (bank-start x ≡ candidate x) × (bank-confirm x ≡ confirm x)
+bank-taps (false, (false, (false, _))) = (refl, refl)
+bank-taps (false, (false, (true, _))) = (refl, refl)
+bank-taps (false, (true, (false, _))) = (refl, refl)
+bank-taps (false, (true, (true, _))) = (refl, refl)
+bank-taps (true, (false, (false, _))) = (refl, refl)
+bank-taps (true, (false, (true, _))) = (refl, refl)
+bank-taps (true, (true, (false, _))) = (refl, refl)
+bank-taps (true, (true, (true, _))) = (refl, refl)
+
+abbrev single-bit : Slots two → Tape Bool one
+single-bit (inl p) = (false, tt)
+single-bit (inr (inl p)) = (true, tt)
+single-bit (inr (inr p)) = absurd p
+
+-- In Gap.rank order the pulse words are 000, 001, 010, 100 (newest
+-- on the left). Their physical register values are 0, 3, 2, 1.
+abbrev pub triple-code : Slots four → Tape Bool two
+triple-code (inl p) = (false, (false, tt))
+triple-code (inr (inl p)) = (true, (true, tt))
+triple-code (inr (inr (inl p))) = (false, (true, tt))
+triple-code (inr (inr (inr (inl p)))) = (true, (false, tt))
+triple-code (inr (inr (inr (inr p)))) = absurd p
+
+abbrev pub first-lut : Tape Bool one → Bool → Bool → Bool × Tape Bool one
+first-lut q y x = (lut2 q.0 @send-0@ && y, (lut8 q.0 y x @next-0-0@, tt))
+
+abbrev pub second-lut : Tape Bool one → Bool → Bool → Bool × Tape Bool one
+second-lut q y x = (lut2 q.0 @send-1@, (lut4 q.0 x @next-1-0@, tt))
+
+abbrev pub triple-lut : Tape Bool two → Bool → Bool → Bool × Tape Bool two
+triple-lut q y x =
+    (lut4 q.1.0 q.0 @send-2@, (lut8 q.1.0 q.0 x @next-2-0@, (lut8 q.1.0 q.0 x @next-2-1@, tt)))
+
+pub first-law : (i : Slots two) (y x : Bool) →
+    first-lut (single-bit i) y x ≡ Gap.send single-bit (Gap.local-step two zero i y x)
+first-law (inl p) false false = refl
+first-law (inl p) false true = refl
+first-law (inl p) true false = refl
+first-law (inl p) true true = refl
+first-law (inr (inl p)) false false = refl
+first-law (inr (inl p)) false true = refl
+first-law (inr (inl p)) true false = refl
+first-law (inr (inl p)) true true = refl
+first-law (inr (inr p)) y x = absurd p
+
+pub second-law : (i : Slots two) (y x : Bool) → y ≡ true →
+    second-lut (single-bit i) y x ≡ Gap.send single-bit (Gap.local-step two zero i y x)
+second-law i false x on = absurd (false≢true on)
+second-law (inl p) true false on = refl
+second-law (inl p) true true on = refl
+second-law (inr (inl p)) true false on = refl
+second-law (inr (inl p)) true true on = refl
+second-law (inr (inr p)) true x on = absurd p
+
+abbrev pub front-block : Gap.Table two (zero, one) true
+front-block = record {
+    code = single-bit;
+    edge = first-lut;
+    law = λ i y x go valid. first-law i y x
+}
+abbrev pub next-block : Gap.Table two (zero, one) false
+next-block = record {
+    code = single-bit;
+    edge = second-lut;
+    law = λ i y x go valid. second-law i y x go
+}
+
+-- The nonleading lookup only needs to accept sparse inputs. P becomes
+-- the table's sparsity premise in triple-block. It rules out a pulse
+-- entering a triple that already has one at age zero or one.
+pub triple-law : {P : Slots four → Bool → Bool → Type 0} →
+    ((p : Unit {0}) → P (inr (inr (inl p))) true true → one ≡ zero) →
+    ((p : Unit {0}) → P (inr (inr (inr (inl p)))) true true → two ≡ zero) →
+    (i : Slots four) (y x : Bool) → y ≡ true → P i y x →
+    triple-lut (triple-code i) y x ≡ Gap.send triple-code (Gap.local-step two two i y x)
+triple-law a b i false x on v = absurd (false≢true on)
+triple-law a b (inl p) true false on v = refl
+triple-law a b (inl p) true true on v = refl
+triple-law a b (inr (inl p)) true false on v = refl
+triple-law a b (inr (inl p)) true true on v = refl
+triple-law a b (inr (inr (inl p))) true false on v = refl
+triple-law a b (inr (inr (inl p))) true true on v = absurd (suc-ne-zero zero (a p v))
+triple-law a b (inr (inr (inr (inl p)))) true false on v = refl
+triple-law a b (inr (inr (inr (inl p)))) true true on v = absurd (suc-ne-zero one (b p v))
+triple-law a b (inr (inr (inr (inr p)))) true x on v = absurd p
+
+abbrev pub triple-block : Gap.Table two (two, two) false
+triple-block = record {
+    code = triple-code;
+    edge = triple-lut;
+    law = triple-law (λ p v. v.1.0) (λ p v. v.1.0)
+}
+
+-- The two rows excluded by sparsity also have a specified RTL value.
+-- Old code 1 or 2 and a new pulse clear the local field and its carry.
+pub triple-padding : (y : Bool) →
+    (triple-lut (true, (false, tt)) y true ≡ (false, (false, (false, tt)))) ×
+    (triple-lut (false, (true, tt)) y true ≡ (false, (false, (false, tt))))
+triple-padding y = (refl, refl)
+
+abbrev eight : ℕ
+eight = four + four
+abbrev sixteen : ℕ
+sixteen = eight + eight
+abbrev thirty-two : ℕ
+thirty-two = sixteen + sixteen
+abbrev sixty-four : ℕ
+sixty-four = thirty-two + thirty-two
+abbrev delay : ℕ
+delay = sixty-four + sixty-four
+
+abbrev Ticks : Type 0
+Ticks = Tape Bool eight
+abbrev pub enabled : Ticks → Bool
+enabled a = ge eight a @enable@
+abbrev pub tick-age : Ticks → Ticks
+tick-age a = cond (ge eight a @limit@) a (inc eight a)
+abbrev pub bank-clear : Bool → Bool
+bank-clear c = @clear@
+abbrev pub tick-sticky : Bool → Bool → Bool
+tick-sticky hit prior = cond (@sticky@) true prior
+
+-- The first tape entry is ww_memory[0]. Each successive block
+-- consumes its own low field and passes the rest up unchanged.
+abbrev forty-two : ℕ
+forty-two = thirty-two + eight + two
+abbrev lane : Gap.Block
+lane = (zero, one)
+abbrev repeats : ℕ → List Gap.Block
+repeats zero = []
+repeats (suc n) = (two, two) ∷ repeats n
+abbrev plans : (n : ℕ) → Gap.Plan two false (repeats n)
+plans zero = tt
+plans (suc n) = (triple-block, plans n)
+
+abbrev rest-bank : List Gap.Block
+rest-bank = lane ∷ repeats forty-two
+abbrev pub layout : List Gap.Block
+layout = lane ∷ rest-bank
+abbrev pub compiled : Gap.Plan two true layout
+compiled = (front-block, (next-block, plans forty-two))
+abbrev DataBank : Type 0
+DataBank = Tape Bool (Gap.storage layout)
+abbrev pub bank-model : Mealy DataBank Word
+bank-model = Gap.bank two layout compiled bank-start bank-confirm
+
+-- Read the low data fields explicitly, independently of Gap.shift's
+-- generic split and join. Each function returns its low carry bit
+-- separately from the next state field, packed low bit first.
+abbrev TailData : ℕ → Type 0
+TailData n = Tape Bool (Gap.storage (repeats n))
+abbrev wire-tail : (n : ℕ) → TailData n → Bool → Bool × TailData n
+wire-tail zero q feed = (feed, tt)
+wire-tail (suc n) q feed =
+    let pair = triple-lut (q.0, (q.1.0, tt)) true feed in
+    let tail = wire-tail n q.1.1 pair.0 in
+    (tail.0, (pair.1.0, (pair.1.1.0, tail.1)))
+
+pub tail-wired : (n : ℕ) (q : TailData n) (feed : Bool) →
+    wire-tail n q feed ≡ Gap.shift two false (repeats n) (plans n) q true feed
+tail-wired zero q feed = refl
+tail-wired (suc n) q feed =
+    let pair = triple-lut (q.0, (q.1.0, tt)) true feed in
+    ap (λ t. (t.0, (pair.1.0, (pair.1.1.0, t.1)))) (tail-wired n q.1.1 pair.0)
+
+abbrev pub bank-wires : DataBank → Word → Bool × DataBank
+bank-wires q w =
+    let a = first-lut (q.0, tt) (bank-confirm w) (bank-start w) in
+    let b = second-lut (q.1.0, tt) true a.0 in
+    let z = wire-tail forty-two q.1.1 b.0 in
+    (z.0, (a.1.0, (b.1.0, z.1)))
+
+pub bank-wired : (q : DataBank) (w : Word) →
+    bank-wires q w ≡ (bank-model.output q w, bank-model.update q w)
+bank-wired q w =
+    let a = first-lut (q.0, tt) (bank-confirm w) (bank-start w) in
+    let b = second-lut (q.1.0, tt) true a.0 in
+    ap (λ t. (t.0, (a.1.0, (b.1.0, t.1)))) (tail-wired forty-two q.1.1 b.0)
+
+pub bank-widths : (Gap.span layout ≡ delay) ×
+    (Gap.storage layout ≡ sixty-four + sixteen + six) ×
+    (Gap.storage layout + eight + one ≡ sixty-four + sixteen + eight + six + one)
+bank-widths = (refl, refl, refl)
+pub bank-seed : bank-model.initial ≡ pad (Gap.storage layout) false
+bank-seed = refl
+
+pub bank-rules : Gap.Rules anywhere emission two observe-pins bank-start bank-confirm
+bank-rules = subst (λ f. Gap.Rules anywhere emission two observe-pins f bank-confirm)
+    (sym (λ i w. (bank-taps w).0 i))
+    (subst (λ g. Gap.Rules anywhere emission two observe-pins candidate g)
+        (sym (λ i w. (bank-taps w).1 i)) resolver)
+
+pub bank-legal : Correct anywhere (Gap.event emission) delay delay (le_refl delay)
+    observe-pins bank-model
+bank-legal = Gap.bank-correct two lane rest-bank compiled bank-start bank-confirm
+    anywhere emission observe-pins bank-rules delay (le_refl delay)
+
+pub bank-ready : Reports delay tap (read bank-model)
+bank-ready = all-resets delay bank-model bank-legal
+
+-- Check the entire prefix to saturation on the exact 8-bit equations.
+-- A saturated counter then holds its value for all future clocks.
+abbrev ramp : ℕ → Ticks → Bool
+ramp zero a = enabled a
+ramp (suc k) a = not (enabled a) && ramp k (tick-age a)
+
+pub counted : ramp delay (pad eight false) ≡ true
+counted = refl
+
+pub stable : (a : Ticks) → enabled a ≡ true → tick-age a ≡ a
+stable a high = ap (λ b. cond b a (inc eight a)) high
+
+abbrev ticked : ℕ → Ticks → Ticks
+ticked zero a = a
+ticked (suc n) a = ticked n (tick-age a)
+
+ticked-suc : (n : ℕ) (a : Ticks) → ticked (suc n) a ≡ tick-age (ticked n a)
+ticked-suc zero a = refl
+ticked-suc (suc n) a = ticked-suc n (tick-age a)
+
+steady : (n : ℕ) (a : Ticks) → enabled a ≡ true → enabled (ticked n a) ≡ true
+steady zero a high = high
+steady (suc n) a high = ap (λ t. enabled (ticked n t)) (stable a high) ∙ steady n a high
+
+ramp-step : (v w : Bool) → (not v && w) ≡ true → (v ≡ false) × (w ≡ true)
+ramp-step false w ok = (refl, ok)
+ramp-step true w ok = absurd (false≢true ok)
+
+abbrev indicate : Bool → Bool → Bool × Bool
+indicate on b = (on, on && b)
+
+pub age-law : (k : ℕ) (a : Ticks) → ramp k a ≡ true →
+    (n : ℕ) (on : Dec (k ≤ n)) (b : Bool) → indicate (enabled (ticked n a)) b ≡ gate on b
+age-law zero a ok n (yes h) b = ap (λ v. indicate v b) (steady n a ok)
+age-law zero a ok n (no f) b = absurd (f zero-le)
+age-law (suc k) a ok zero (yes h) b = absurd (not-suc-le-zero h)
+age-law (suc k) a ok zero (no f) b = ap (λ v. indicate v b)
+    (ramp-step (enabled a) (ramp k (tick-age a)) ok).0
+age-law (suc k) a ok (suc n) (yes h) b =
+    age-law k (tick-age a) (ramp-step (enabled a) (ramp k (tick-age a)) ok).1
+        n (yes (le_of_suc-le-suc h)) b
+age-law (suc k) a ok (suc n) (no f) b =
+    age-law k (tick-age a) (ramp-step (enabled a) (ramp k (tick-age a)) ok).1
+        n (no (λ h. f (suc-le-suc h))) b
+
+-- The control path stores the fill counter MSB first. The data path
+-- packs the younger blocks in lower bits. Clear dominates all writes.
+abbrev pub BankRegs : Type 0
+BankRegs = Ticks × DataBank × Bool
+abbrev pub bank-init : BankRegs
+bank-init = (pad eight false, pad (Gap.storage layout) false, false)
+
+abbrev pub bank-output : BankRegs → Bool → Word → Bool × Bool
+bank-output r c w = indicate (not c && enabled r.0) (bank-wires r.1 w).0
+abbrev pub bank-next : BankRegs → Bool → Word → BankRegs
+bank-next r c w = cond (bank-clear c) bank-init
+    (tick-age r.0, (bank-wires r.1 w).1, tick-sticky (bank-output r c w).1 r.2)
+
+pub bank-reset : (r : BankRegs) (w : Word) →
+    (bank-output r true w ≡ (false, false)) × (bank-next r true w ≡ bank-init)
+bank-reset r w = (refl, refl)
+
+pub bank-sticky : (a b : Bool) → tick-sticky a b ≡ (a || b)
+bank-sticky false b = refl
+bank-sticky true b = refl
+
+abbrev pub bank-state : List Word → BankRegs
+bank-state [] = bank-init
+bank-state (w ∷ xs) = bank-next (bank-state xs) false w
+
+pub bank-registers : (xs : List Word) →
+    ((bank-state xs).0 ≡ ticked (length xs) (pad eight false)) ×
+    ((bank-state xs).1 ≡ memory bank-model xs)
+bank-registers [] = (refl, sym bank-seed)
+bank-registers (w ∷ xs) = let e = bank-registers xs in
+    (ap tick-age e.0 ∙ sym (ticked-suc (length xs) (pad eight false)),
+     (λ i. (bank-wired (bank-state xs).1 w i).1) ∙ ap (λ q. bank-model.update q w) e.1)
+
+abbrev pub bank-measured : List Word → Bool × Bool
+bank-measured [] = (false, false)
+bank-measured (x ∷ xs) = bank-output (bank-state xs) false x
+
+pub bank-pre-edge : (xs : List Word) (w : Word) →
+    bank-measured (w ∷ xs) ≡ gate (dec_le delay (length xs)) (read bank-model xs w)
+bank-pre-edge xs w =
+    let e = bank-registers xs in
+    (λ i. indicate (enabled (e.0 i)) (bank-wires (e.1 i) w).0) ∙
+    (λ i. indicate (enabled (ticked (length xs) (pad eight false)))
+        (bank-wired (memory bank-model xs) w i).0) ∙
+    age-law delay (pad eight false) counted (length xs) (dec_le delay (length xs))
+        (read bank-model xs w)
+
+abbrev pub bank-expected : List Bus → Bool × Bool
+bank-expected [] = (false, false)
+bank-expected (x ∷ xs) =
+    gate (dec_le delay (length xs)) (newest (drop delay (x ∷ xs)))
+
+abbrev pub bank-fired : List Bus → Bool
+bank-fired [] = false
+bank-fired (x ∷ xs) = (bank-expected (x ∷ xs)).1 || bank-fired xs
+
+pub bank-timed : (xs : List Bus) → OnTime delay tap (read bank-model) xs →
+    bank-measured (map tap xs) ≡ bank-expected xs
+bank-timed [] good = refl
+bank-timed (x ∷ xs) good =
+    bank-pre-edge (map tap xs) (tap x) ∙
+    ap (λ n. gate (dec_le delay n) (read bank-model (map tap xs) (tap x))) (length-map xs tap) ∙
+    live (dec_le delay (length xs))
+  where
+    live : (on : Dec (delay ≤ length xs)) →
+        gate on (read bank-model (map tap xs) (tap x)) ≡ gate on (newest (drop delay (x ∷ xs)))
+    live (yes h) = ap (λ b. (true, b)) (good h)
+    live (no h) = refl
+
+abbrev pub BankChecks : List Bus → Type 0
+BankChecks xs = (bank-measured (map tap xs) ≡ bank-expected xs) ×
+    ((bank-state (map tap xs)).2 ≡ bank-fired xs)
+
+pub bank-exact : (v : Registers) (u : Drive) (us : List Supply) →
+    BankChecks (run (reset-dut v u) us).1
+bank-exact v u [] = (refl, refl)
+bank-exact v u (x ∷ xs) =
+    let history = (run (reset-dut v u) (x ∷ xs)).1 in
+    let prev = (run (reset-dut v u) xs).1 in
+    let eq = bank-timed history (bank-ready v u (x ∷ xs)) in
+    (eq, bank-sticky (bank-measured (map tap history)).1 (bank-state (map tap prev)).2 ∙
+        (λ i. (eq i).1 || (bank-exact v u xs).1 i))
+
+-- An input includes a sampled clear and the full supply of external pins.
+-- Joined carries both sets of registers after the edge and pre-edge outputs.
+-- The specification runs the DUT alone and discards history on every clear.
+abbrev pub Input : Type 0
+Input = Bool × Supply
+abbrev pub Joined : Type 0
+Joined = Registers × BankRegs × (Bool × Bool)
+
+abbrev pub clock : Registers → BankRegs → Input → Joined
+clock v r x =
+    let dut = gates v x.1.0 x.0 in
+    (dut.0, bank-next r x.0 dut.1.0, bank-output r x.0 dut.1.0)
+
+abbrev pair-model : Registers × List Bus → Joined
+pair-model p = (p.0, bank-state (map tap p.1), bank-measured (map tap p.1))
+
+mod _ (v : Registers) (r : BankRegs) (u : Supply) where
+    abbrev pub together : List Input → Joined
+    together [] = clock v r (true, u)
+    together (x ∷ xs) = clock (together xs).0 (together xs).1 x
+
+    abbrev pub alone : List Input → Registers × List Bus
+    alone [] = (reset-dut v u.0, [])
+    alone ((true, y) ∷ xs) = (reset-dut (alone xs).0 y.0, [])
+    alone ((false, y) ∷ xs) = apply (alone xs) y
+
+    pub lockstep : (xs : List Input) → together xs ≡ pair-model (alone xs)
+    lockstep [] = refl
+    lockstep ((true, y) ∷ xs) = ap (λ z. clock z.0 z.1 (true, y)) (lockstep xs)
+    lockstep ((false, y) ∷ xs) = ap (λ z. clock z.0 z.1 (false, y)) (lockstep xs)
+
+    epoch : (xs : List Input) → (q : Registers) × (d : Drive) × (ys : List Supply) ×
+        (alone xs ≡ run (reset-dut q d) ys)
+    epoch [] = (v, u.0, [], refl)
+    epoch ((true, y) ∷ xs) = ((alone xs).0, y.0, [], refl)
+    epoch ((false, y) ∷ xs) =
+        let e = epoch xs in (e.0, e.1, y ∷ e.2, ap (λ p. apply p y) e.3)
+
+    -- Every finite prefix since the first sampled reset, including
+    -- further, consecutive or interrupted resets. No bound on clocks.
+    pub bank-all-clocks : (xs : List Input) →
+        ((together xs).0 ≡ (alone xs).0) ×
+        ((together xs).2 ≡ bank-expected (alone xs).1) ×
+        ((together xs).1.2 ≡ bank-fired (alone xs).1)
+    bank-all-clocks xs =
+        let e = epoch xs in
+        let good = subst (λ p. BankChecks p.1) (sym e.3) (bank-exact e.0 e.1 e.2) in
+        let eq = lockstep xs in
+        ((λ i. (eq i).0), (λ i. (eq i).2) ∙ good.0, (λ i. (eq i).1.2) ∙ good.1)

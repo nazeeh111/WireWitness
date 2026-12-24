@@ -12,6 +12,8 @@ Each RTL observation result has a specified sampling window and entry condition.
 
 [Eight pairs of monitors](residual/) compare shifting the raw probes with retaining only the data needed to answer future queries. They include two third-party designs, a 64-sample qualifier, a parity counterexample, 18,284 simulated edges and 48 seeded iCE40 placements. The cases measure data-state minima separately from mapped area and estimated frequency.
 
+[Longer AXI-Lite delays](residual/#when-the-state-table-would-have-billions-of-rows) compare minimum information with physical implementations. The [installed comparison](residual/hand.md) includes a hand shift register, a hand RAM and two generated monitors at 64 and 128 clocks. The same DUT and probes appear in every row.
+
 [Three SPI questions](../integration/spi/) were published before the first attempt on Nandland’s controller. The follow-up keeps the earlier search limits and negative control in view. It compares the same detector implemented by shifts, minimum-state logic and inferred counters against hand implementations.
 
 ## What if the decision can wait?

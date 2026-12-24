@@ -35,6 +35,12 @@ jobs:
       - run: python3 benchmarks/audit
       - run: python3 -B benchmarks/residual/audit.py
       - run: python3 -B benchmarks/residual/legal.py --audit
+      - run: python3 -B benchmarks/residual/pulse.py --audit
+      - name: Check both platform records of the hand and generated designs
+        run: |
+          for host in results linux; do
+            python3 -B benchmarks/residual/pulse_hand.py --audit "benchmarks/residual/hand-$host.json" --pulse benchmarks/residual/pulse-results.json
+          done
       - run: python3 -B integration/spi/audit.py
       - run: python3 -B integration/spi/check_routes.py
       - run: python3 benchmarks/scan/check.py
@@ -130,6 +136,11 @@ jobs:
           make access-study ACCESS_SWEEP=--sweep
           make access-proof
           python3 -B benchmarks/residual/legal.py --compare build/legal-data --sweep
+      - name: Bind the 128-clock register bank to the decoded AXI-Lite controller
+        run: |
+          make pulse-study PULSE_FLAGS="--quick --route"
+          make pulse-proof
+          python3 -B benchmarks/residual/pulse.py --compare build/pulse --quick --route
       - name: Check the iCE40 netlists and 64 changed circuits
         run: python3 -B benchmarks/residual/mapped.py --study build/window-memory/comparison --check
       - name: Rebuild and replay the registered SPI cases and counter implementations
