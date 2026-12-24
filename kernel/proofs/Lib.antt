@@ -3,9 +3,9 @@ mod proofs ⦃this_target : ThisTarget⦄ where
 
 from Rattle.core.specs.Lemmas.Auto use auto, with_elements
 from Rattle.witness.crate.needs use
-    bound-returns-goal, hidden-returns-goal, optimal-returns-goal, proof_word-returns-goal
+    bound-returns-goal, hidden-returns-goal, optimal-returns-goal, prefix_optimal-returns-goal, proof_word-returns-goal
 from Rattle.witness.specs use tape-pop, tape-fork, append-gate, wired-snoc, append-rail, live-snoc, holes-snoc, bind-replay
-from Rattle.witness.specs use bound-sound, hidden-sound, dual-sound, optimal-sound, repeated-any, sound
+from Rattle.witness.specs use bound-sound, hidden-sound, dual-sound, optimal-sound, prefix-optimal-sound, repeated-any, sound
 from RattleDescriptions.Reader use recursively
 from std.Bool use true≢false
 from std.List use append-nil, append_assoc, reverse-reverse
@@ -41,6 +41,16 @@ optimal-returns known passed =
         known.args.root known.args.tree.now
         (known.funded.ensures.value evidence.0) (known.witnessed.ensures.value evidence.1)
         (known.priced.ensures.value evidence.2) (known.exact.ensures.value evidence.3)
+
+pub prefix_optimal-returns {𝓁} : prefix_optimal-returns-goal {𝓁}
+prefix_optimal-returns known passed =
+    let evidence = known.checks.ensures.value passed in
+    prefix-optimal-sound known.args.n known.args.before.now known.args.after.now
+        known.args.legal known.args.event known.args.free.now known.args.groups.now
+        known.args.row.now known.args.ledger.now known.args.trials.now known.args.claim
+        known.args.plan.now known.args.detector.now known.args.root known.args.tree.now
+        (known.funded.ensures.value evidence.0) (known.prefix_witnessed.ensures.value evidence.1)
+        (known.priced.ensures.value evidence.2) (known.prefix_exact.ensures.value evidence.3)
 
 -- The result of the actual pop and the remaining vector must belong
 -- to the same borrow. A successful read consumes exactly one word.

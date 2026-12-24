@@ -559,6 +559,40 @@ optimal-sound n gs legal event free groups row ledger trials claim chosen ds roo
     (price-ok, exact-sound n gs legal event free groups chosen ds root tree passes,
      bound-sound n gs legal event free groups row ledger trials claim paid checked)
 
+-- Replay the common gate prefix once. Every concrete state at the
+-- cut is represented, including correlated or already fixed wires.
+pub run-append : (before after : List Gate) (bs : List Bool) →
+    run (before ++ after) bs ≡ run after (run before bs)
+run-append [] after bs = refl
+run-append (g ∷ gs) after bs = run-append gs after (bs ++ [ step bs g ])
+
+pub prefix-exact-sound : (n : ℕ) (before after : List Gate) (legal event : ℕ)
+    (free : List ℕ) (groups : Groups) (plan : List Bool) (ds : List Gate) (root : ℕ)
+    (tree : Cover) →
+    covered tree (replay before (initial n)) after legal event free groups plan ds root ≡ true →
+    Exact n (before ++ after) legal event free groups plan (monitor ds root)
+prefix-exact-sound n before after legal event free groups plan ds root tree pass bs pins allowed =
+    let joined = run-append before after bs in
+    let live = sym (ap (λ v. get_or v legal false) joined) ∙ allowed in
+    let related = replay-sound before (initial n) bs (initial-sound n bs pins) in
+    ap (λ v. monitor ds root (observe v free groups plan)) joined ∙
+        covered-sound tree (replay before (initial n)) after legal event free groups plan ds root
+            pass (run before bs) related live ∙
+        sym (ap (λ v. get_or v event false) joined)
+
+-- Every collision still runs the full graph from the original pins.
+pub prefix-optimal-sound : (n : ℕ) (before after : List Gate) (legal event : ℕ) (free : List ℕ)
+    (groups : Groups) (row : Row) (ledger : Ledger) (trials : Trials) (claim : ℕ)
+    (chosen : List Bool) (ds : List Gate) (root : ℕ) (tree : Cover) →
+    funded row ledger claim → Witnessed n (before ++ after) legal event free groups row ledger trials →
+    price row chosen ≡ claim →
+    covered tree (replay before (initial n)) after legal event free groups chosen ds root ≡ true →
+    Optimum n (before ++ after) legal event free groups row chosen ds root claim
+prefix-optimal-sound n before after legal event free groups row ledger trials claim chosen ds root tree
+    paid checked price-ok passes =
+    (price-ok, prefix-exact-sound n before after legal event free groups chosen ds root tree passes,
+     bound-sound n (before ++ after) legal event free groups row ledger trials claim paid checked)
+
 -- Prefix trees on the reversed word vector used by the proof checker.
 -- These statements concern natural words, not ASCII or syscalls.
 
