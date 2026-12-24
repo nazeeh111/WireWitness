@@ -17,6 +17,15 @@ DEBIT = TAG + [1, 1, 7, 3, 0, 1, 2, 0, 1, 2, 0, 0, 7, 7, 1]
 PAID = DEBIT + [0, 1, 1, 0, 1, 0, 1, 0, 2] + SPLIT
 
 
+# z = !x, event = !z. Pay one for z, then invert it at the detector.
+PREFIX = [0, 0, 514, 1]
+CUT_MODEL = [1, 1, 1, 3, 2, 2, 2, 3, 3, 1, 4, 0, 1, 3]
+CUT_BILL = [0, 0, 1, 1, 1, 0, 1, 1, 0, 1, 0]
+CUT_ALARM = [1, 1, 2, 2, 3]
+CUT_SPLIT = [0, 1, 3, 0, 0]
+CUT = PREFIX + CUT_MODEL + CUT_BILL + CUT_ALARM + CUT_SPLIT
+
+
 def batch(*rows):
     lines = [f"771 {len(rows)}", *(" ".join(map(str, row)) for row in rows)]
     return ("\n".join(lines) + "\n").encode("ascii")
@@ -75,6 +84,37 @@ class OptimumQuotationTests(unittest.TestCase):
         )
         self.assertIn("plan1 detector1 7 tree1 payment1 collisions1 refl refl", src)
 
+    def test_prefix_changes_only_the_detector_proof(self):
+        # The same full circuit can also be proved with an input split.
+        primary = TAG + CUT_MODEL + CUT_BILL + CUT_ALARM + SPLIT
+        # A prefix may consume all gates. This free monitor reads z directly.
+        all_gates = PREFIX + [0, 0, 0, 3, 1, 2, 2, 1, 3, 1, 3, 0, 2] + CUT_SPLIT
+        src = document(batch(CUT, primary, all_gates), [0, 1, 2]).decode()
+        for i in (0, 1):
+            self.assertIn(f"circuit{i} = ((2, 2) ∷ (3, 3) ∷ [])", src)
+            self.assertIn(f"collisions{i} : Witnessed 3 circuit{i} 1 4", src)
+            self.assertIn(f"pub question{i} : Optimum 3 circuit{i} 1 4", src)
+        self.assertIn("before0 = ((2, 2) ∷ [])", src)
+        self.assertIn("after0 = ((3, 3) ∷ [])", src)
+        self.assertIn("tree0 = (fork 3 done done)", src)
+        self.assertIn("question0 = prefix-optimal-sound 3 before0 after0 1 4 free0 offers0", src)
+        self.assertIn("question1 = optimal-sound 3 circuit1 1 4 free1 offers1", src)
+        self.assertIn("tree1 = (fork 2 done done)", src)
+        self.assertIn("after2 = ([])", src)
+        self.assertIn("plan2 = ([])", src)
+
+    def test_prefix_preserves_false_premises(self):
+        # A split on x after replay cannot recover the correlation z = !x.
+        wrong_split = CUT[: -len(CUT_SPLIT)] + SPLIT
+        wrong_alarm = PREFIX + CUT_MODEL + CUT_BILL + [1, 0, 2] + CUT_SPLIT
+        wrong_pair = PREFIX + CUT_MODEL + CUT_BILL[:-1] + [1] + CUT_ALARM + CUT_SPLIT
+        src = document(batch(wrong_split, wrong_alarm, wrong_pair), [0, 1, 2]).decode()
+        self.assertIn("tree0 = (fork 2 done done)", src)
+        self.assertIn("detector1 = ([])", src)
+        self.assertIn("plan1 detector1 2 tree1 payment1 collisions1 refl refl", src)
+        pair = "(false ∷ true ∷ true ∷ [])"
+        self.assertIn(f"trials2 = (trial {pair} {pair} finished)", src)
+
     def test_false_premises_are_preserved_for_antt(self):
         # Each is well formed. Quotation must neither search nor repair an invalid proof.
         inverted = FREE + [1, 2, 2, 3] + SPLIT
@@ -90,7 +130,16 @@ class OptimumQuotationTests(unittest.TestCase):
 
     def test_malformed_unselected_optimum_is_rejected(self):
         for row in (
+            [0, 0, 515] + IDENTITY[3:],
             [0, 0, 514] + IDENTITY[3:],
+            [0, 0, 514, 0] + CUT[4:],  # empty prefix
+            [0, 0, 514, 3] + CUT[4:],  # longer than the source
+            CUT[:-3] + [4, 0, 0],  # valid source wire, unavailable for splitting
+            CUT[:-1],
+            CUT[: -len(CUT_SPLIT)] + [1, 3, 1, 3],  # discovery after a cut
+            CUT[:9] + [3] + CUT[10:],  # prefix self-reference
+            CUT[:11] + [4] + CUT[12:],  # suffix self-reference
+            PREFIX + CUT_MODEL + CUT_BILL + [1, 0, 3] + CUT_SPLIT,  # no extra detector inputs
             TAG + [0, 0, 1] + IDENTITY[6:],
             TAG + [1, 1, 0] + PAID[6:],
             TAG + [0, 1, 7] + FREE[6:] + [7, 0, 1, 1, 0, 1, 0, 0, 2] + SPLIT,

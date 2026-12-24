@@ -456,6 +456,54 @@ fn optimal(n: usize, gates: &[Gate], legal: usize, event: usize, free: &[usize],
     )
 }
 
+// A collision is charged only after running the complete source circuit.
+#[total]
+fn prefix_witnessed(n: usize, before: &[Gate], after: &[Gate], legal: usize, event: usize,
+                    free: &[usize], groups: &Groups, row: &Row, ledger: &Ledger,
+                    trials: &Trials) -> bool
+    ensures {
+        result ≡ true → specs.Witnessed n (before.now ++ after.now) legal event free.now
+            groups.now row.now ledger.now trials.now
+    }
+{
+    let mut gates = Vec::new();
+    gates.extend_from_copies(before);
+    gates.extend_from_copies(after);
+    witnessed(n, &gates, legal, event, free, groups, row, ledger, trials)
+}
+
+// Compute the common abstract prefix once, before any split.
+#[total]
+fn prefix_exact(tree: &Cover, n: usize, before: &[Gate], after: &[Gate], legal: usize,
+                event: usize, free: &[usize], groups: &Groups, plan: &Plan,
+                detector: &[Gate], root: usize) -> bool
+    ensures {
+        result ≡ true → specs.covered tree.now (specs.replay before.now (specs.initial n))
+            after.now legal event free.now groups.now plan.now detector.now root ≡ true
+    }
+{
+    let slots = replay(initial(n), before);
+    covers(tree, slots, after, legal, event, free, groups, plan, detector, root)
+}
+
+#[total]
+fn prefix_optimal(n: usize, before: &[Gate], after: &[Gate], legal: usize, event: usize,
+                  free: &[usize], groups: &Groups, row: &Row, ledger: &Ledger,
+                  trials: &Trials, claim: usize, plan: &Plan, detector: &[Gate],
+                  root: usize, tree: &Cover) -> bool
+    ensures {
+        result ≡ true → specs.Optimum n (before.now ++ after.now) legal event free.now
+            groups.now row.now plan.now detector.now root claim
+    }
+{
+    checks(
+        funded(row, ledger, claim),
+        prefix_witnessed(n, before, after, legal, event, free, groups, row, ledger, trials),
+        priced(row, plan, claim),
+        prefix_exact(tree, n, before, after, legal, event, free, groups, plan, detector, root),
+    )
+}
+
 // Discovery may omit irrelevant inputs or rank important splits first.
 // The checked replay above ignores the order, fuel and all such heuristics.
 fn discover_monitor(slots: Vec<Rail>, gates: &[Gate], legal: usize, event: usize,
@@ -556,7 +604,8 @@ fn read_gates(words: &mut Vec<usize>, count: usize, n: usize) -> Option<Vec<Gate
 // The monitor graph lives in its own namespace, with one input for each
 // occurrence in the projected word. No index in it names a DUT wire.
 #[unconfined]
-fn detector_frame(words: &mut Vec<usize>, n: usize, gates: &[Gate], legal: usize, event: usize,
+fn detector_frame(words: &mut Vec<usize>, n: usize, before: &[Gate], gates: &[Gate],
+                  legal: usize, event: usize,
                   free: &[usize], groups: &Groups, mut widths: Vec<usize>, current: &Row,
                   ledger: &Ledger, trials: &Trials, claim: usize) -> Option<()> {
     let mut bits = input_bits(words, widths.len())?;
@@ -576,9 +625,10 @@ fn detector_frame(words: &mut Vec<usize>, n: usize, gates: &[Gate], legal: usize
     if root >= end {
         return None;
     }
+    let at_cut = n.checked_add(before.len())?;
     let mode = words.pop()?;
     let proof = if mode == 0 {
-        tree(words, n, 512)?
+        tree(words, at_cut, 512)?
     } else if mode == 1 {
         let mut fuel = words.pop()?;
         let k = words.pop()?;
@@ -588,13 +638,13 @@ fn detector_frame(words: &mut Vec<usize>, n: usize, gates: &[Gate], legal: usize
         let mut order = Vec::new();
         for _ in 0..k {
             let i = words.pop()?;
-            if i < 2 || i >= n {
+            if i < 2 || i >= at_cut {
                 return None;
             }
             order.push(i);
         }
         let mut exhausted = false;
-        let found = discover_monitor(initial(n), gates, legal, event, free, groups, &plan,
+        let found = discover_monitor(replay(initial(n), before), gates, legal, event, free, groups, &plan,
                                      &detector, root, &order, &mut fuel, &mut exhausted);
         if exhausted {
             println!("FUEL");
@@ -604,8 +654,13 @@ fn detector_frame(words: &mut Vec<usize>, n: usize, gates: &[Gate], legal: usize
     } else {
         return None;
     };
-    if !optimal(n, gates, legal, event, free, groups, current, ledger, trials, claim,
-                &plan, &detector, root, &proof) {
+    if before.len() > 0 {
+        if !prefix_optimal(n, before, gates, legal, event, free, groups, current, ledger, trials,
+                           claim, &plan, &detector, root, &proof) {
+            return None;
+        }
+    } else if !optimal(n, gates, legal, event, free, groups, current, ledger, trials, claim,
+                       &plan, &detector, root, &proof) {
         return None;
     }
     emit(&proof);
@@ -613,11 +668,13 @@ fn detector_frame(words: &mut Vec<usize>, n: usize, gates: &[Gate], legal: usize
 }
 
 // The former invalid prefix 0 0 introduces a shared model. Zero width
-// checks a hidden event. The reserved tag 513 also validates a detector.
+// checks a hidden event. Tags 513 and 514 also check a detector. Tag 514
+// splits after a nonempty source gate prefix, leaving the full model intact.
 #[unconfined]
 fn model_frame(words: &mut Vec<usize>) -> Option<()> {
     let tag = words.pop()?;
-    let direct = tag == 513;
+    let direct = tag == 513 || tag == 514;
+    let cut = if tag == 514 { words.pop()? } else { 0 };
     let width = if direct { words.pop()? } else { tag };
     let count = if tag == 0 { 0 } else { words.pop()? };
     let claim = if tag == 0 { 0 } else { words.pop()? };
@@ -634,7 +691,11 @@ fn model_frame(words: &mut Vec<usize>) -> Option<()> {
     }
     let ng = words.pop()?;
     let end = n.checked_add(ng)?;
-    let gates = read_gates(words, n, ng)?;
+    if cut > ng || (tag == 514 && cut == 0) {
+        return None;
+    }
+    let before = read_gates(words, n, cut)?;
+    let gates = read_gates(words, n.checked_add(cut)?, ng - cut)?;
     let legal = words.pop()?;
     let event = words.pop()?;
     if legal >= end || event >= end {
@@ -673,7 +734,7 @@ fn model_frame(words: &mut Vec<usize>) -> Option<()> {
         trials = Trials::Trial(x, y, Box::new(trials));
     }
     if direct {
-        return detector_frame(words, n, &gates, legal, event, &free, &groups, widths,
+        return detector_frame(words, n, &before, &gates, legal, event, &free, &groups, widths,
                               &current, &ledger, &trials, claim);
     }
     if !bound(n, &gates, legal, event, &free, &groups, &current, &ledger, &trials, claim) {

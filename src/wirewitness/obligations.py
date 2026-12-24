@@ -271,7 +271,7 @@ def materialize(w, record, *, search=None):
     """Reconstruct all obligations. Only initial preparation can request split advice."""
     require(
         isinstance(record, dict)
-        and set(record) - {"charges", reach.FIELD, "full_model"}
+        and set(record) - {"charges", reach.FIELD, "full_model", "prefix_gates"}
         == {"format", "selected", "samples", "pairs", "cut", "detector", "rewrites"}
         and record["format"] in (LEGACY, FORMAT),
         "Unknown experiment format",
@@ -280,6 +280,12 @@ def materialize(w, record, *, search=None):
     required = record.get("full_model", False)
     require(
         "full_model" not in record or (direct and required is True), "Invalid full-model requirement"
+    )
+    prefix = record.get("prefix_gates", 0)
+    require(
+        "prefix_gates" not in record
+        or (required and record["selected"] is not None and type(prefix) is int and prefix > 0),
+        "Invalid joint proof prefix",
     )
     pairs, samples = record["pairs"], record["samples"]
     if "charges" in record:
@@ -328,7 +334,7 @@ def materialize(w, record, *, search=None):
         ledger = zero_prices(w)
     if ledger is not None:
         claim = (
-            joint(w, pairs, selected, d, ledger, required=required, search=search)
+            joint(w, pairs, selected, d, ledger, required=required, search=search, prefix=prefix)
             if direct
             else ModelClaim.bind(w, pairs, ledger)
         )
@@ -376,7 +382,10 @@ def prepare(w, plan, detector, budget, *, full_model=False):
     d, cost, problems = materialize(w, record, search=budget)
     # Retain the proof path, never the heuristic. Replay consumes the stored
     # split tree directly and must work when untrusted search is unavailable.
-    if any(isinstance(p, Optimum) and p.advice is not None for p in problems):
-        record["full_model"] = True
+    for p in problems:
+        if isinstance(p, Optimum) and p.advice is not None:
+            record["full_model"] = True
+            if p.prefix:
+                record["prefix_gates"] = p.prefix
     require(cost == plan["cost"], "Inconsistent placement cost")
     return record, d, cost, problems

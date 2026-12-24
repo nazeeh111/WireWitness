@@ -23,6 +23,18 @@ PAYMENT = [0, 1, 1, 3, 0, 0, 3, 3, 1]
 HIDDEN = [0, 0, 0, 3, 1, 2, 2, 1, 3, 0, 0, 1, 0, 0, 1, 1]
 BOUND = [0, 0, 1, 1, 3, 3, 1, 2, 2, 1, 3, 0, 1, 2, 0, 0, 3, 3, 1, 0, 1, 0, 0, 1, 1]
 BEST = [0, 0, 513, *BOUND[2:], 1, 1, 2, 2, 3, 0, 1, 2, 0, 0]
+# x -> !x on slot 3 -> x on slot 4. Buy !x for three and invert
+# the purchased sample in the separate detector. The lower witnesses
+# are x=1 and x=0. The upper tree splits on slot 3 after the first gate.
+PREFIX = [
+    0, 0, 514, 1, 1, 1, 3,
+    3, 2, 2, 2, 3, 3, 1, 4, 0, 1, 3,
+    0, 0, 3, 3, 1, 0, 1, 1, 0, 1, 0,
+    1, 1, 2, 2, 3,
+]
+BRANCH = [0, 1, 3, 0, 0]
+DISCOVER = [1, 3, 1, 3]
+PREFIX_REPLY = b"1 3\n0\n0\n"
 MIXED = [FIRST, PAYMENT, HIDDEN, BOUND, BEST, END]
 MIXED_REPLY = ECHO + b"0\n0\n0\n1 2\n0\n0\n" + SINGLE
 
@@ -99,6 +111,35 @@ def cases():
     yield bad("unused tree word", batch([*FIRST, 1]), ECHO)
     yield bad("invalid model graph", batch(changed(HIDDEN, 5, 3)), b"")
     yield bad("invalid detector graph", batch(changed(BEST, -8, 3)), b"")
+    for name, proof in (("replay", BRANCH), ("discovery", DISCOVER)):
+        yield ok("prefix " + name, batch(PREFIX + proof, END), PREFIX_REPLY + SINGLE)
+    yield bad("prefix out of fuel", batch(PREFIX + [1, 2, 1, 3]), b"FUEL\n")
+    for name, index, value in (
+        ("unknown version", 2, 515),
+        ("empty cut", 3, 0),
+        ("cut after final wire", 3, 3),
+        ("stale branch after both gates", 3, 2),
+        ("increased claim", 6, 4),
+        ("forward reference before cut", 10, 3),
+        ("forward reference after cut", 11, 4),
+        ("constant purchased observation", 9, 0),
+        ("illegal trial", 13, 2),
+        ("different event", 14, 3),
+        ("mismatched observation", 17, 2),
+        ("overcharged row", 20, 4),
+        ("lost hit", 22, 0),
+        ("duplicated trial", 25, 0),
+        ("bad detector root", 33, 2),
+    ):
+        yield bad("prefix " + name, batch(changed(PREFIX, index, value) + BRANCH), b"")
+    for name, proof in (
+        ("missing fork", [0, 0]),
+        ("missing child", BRANCH[:-1]),
+        ("split on suffix", [0, 1, 4, 0, 0]),
+        ("order names suffix", [1, 3, 1, 4]),
+        ("split on old input", [0, 1, 2, 0, 0]),
+    ):
+        yield bad("prefix " + name, batch(PREFIX + proof), b"")
 
 
 def corpus_cases(root):

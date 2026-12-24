@@ -6,7 +6,7 @@
     "lines": 131,
     "sha256": "3a545ba54da6c1b0a7eecf9e5242bdbabcaecbf30380ca7d1ddd01e5081ecdd7"
   },
-  "declarations": 161,
+  "declarations": 164,
   "extensions": [
     "nat"
   ],
@@ -14,7 +14,7 @@
     "new",
     "proved"
   ],
-  "source": "700024ba8be4ab918f76b6cf8dc15da9a54cd16370a2e8d9df2c2ce544145c90",
+  "source": "1361b2ea1a58a91f6f94800122b084337d40275545a757f0a70f7bf7adcf3bf8",
   "statements": {
     "question0": "9b67dca9d7ec3bfbbde0d1538fffd71b4f6afa6e57247131baf82538d4baf043",
     "question1": "77846cb7af50e1758fc0cb899d29bcd453afd05e33bf7b7c716ed2cac8a833d7",

@@ -1,45 +1,60 @@
 {
-  "kernel": "4e443ad6ff30dba8055aaf92c14569730543d0c394c596f52825cd371eb3a554",
+  "kernel": "f745c078468de5f1a1f178ced71123bb5efc01e23986b79616809652658591ed",
   "mutations": {
     "boundary": {
       "function": "request",
       "phase": "theorem",
-      "sha256": "c57fd94c7517cabc079b6ca26cb9f5c732bab29f4398f712f6f764c311ce60b2"
+      "sha256": "1da94c69f39e788e0a98dc542e05b964c23dae31b4ce633ab7b0873d51630e5e"
     },
     "commute": {
       "function": "read_gates",
       "phase": "theorem",
-      "sha256": "26a6022e42d3aed54509a1e0cde98857ab1b066d3f0578af7b582d460273c1a3"
+      "sha256": "0b57e3608e977ed642ad883c86b236cd9845b52ee4a654a7ca458517a1c7418f"
     },
     "count": {
       "function": "start_batch",
       "phase": "theorem",
-      "sha256": "ce9b1afed5a31b23f79ec8fddb371b27e4bbc79a9ea342e492df922c2c8c129a"
+      "sha256": "556844c46cb44ac520e8617a46ec935a9d299eb79a0b994ef249287fc656f473"
     },
     "future": {
       "function": "read_gates",
       "phase": "theorem",
-      "sha256": "a2282e0bdbc5ecb293bdb75cacf2025f9160cb5a7bfd0a475b5402e12fa0acb2"
+      "sha256": "8740106c1818c61f59b856feac6d98cc5bc48b86d7ebcb624bef6c5753110526"
     },
     "mode": {
       "function": "read_problem",
       "phase": "theorem",
-      "sha256": "2f3c200a22369d8ddbee96f6d9f847deeeb9c0152464427aa908a1c3917d22cb"
+      "sha256": "b30b273a2f0aa02aef94311e722a17702d45ec01683370d0e3e786197abc5346"
+    },
+    "prefix_lower": {
+      "function": "prefix_witnessed",
+      "phase": "theorem",
+      "sha256": "cebfb969cac6673cf1770e773e6239481101b1736aa262f5ca3e0d6ad9bbfc84"
+    },
+    "prefix_price": {
+      "function": "prefix_optimal",
+      "phase": "theorem",
+      "sha256": "4e7cc83e78aa9f1a4ebabdb3efb7063152c1fd4007b0f3ced335f0e3a757e9fc"
+    },
+    "prefix_upper": {
+      "function": "prefix_exact",
+      "phase": "theorem",
+      "sha256": "9ca3b03214b32c3dc14d7024bbeffbae7b0d614879ee209a26ef8b4b4d934608"
     },
     "rail": {
       "function": "proof_rail",
       "phase": "theorem",
-      "sha256": "4510787cf4ac7fb372394556f62abf145c23c3ba78261142325393c2b86beceb"
+      "sha256": "0ca67861253a20a85a40df36791e2819eefce1a450b54281c4317730e0e22df3"
     },
     "split": {
       "function": "tree",
       "phase": "theorem",
-      "sha256": "d882374e45456c69966140d294fca07559fb2aa7cccd21f7f1fb198b4ee1d0dd"
+      "sha256": "eefc58a3b5aaa2b7face18e85a709135a831fced85d58406cb2d806938c4add3"
     },
     "wrong_root": {
       "function": "replay_checked",
       "phase": "theorem",
-      "sha256": "fd4e17670a775831d66e3e2892625e587744b0de1a67fa21e10f631780c3732f"
+      "sha256": "ccdd9feb08070edbc61ac49ff18f48080e1f1b3eec4cc0a27b5fbd06fff1365e"
     }
   },
   "runner": false,
@@ -318,6 +333,144 @@
       "exit": 1,
       "input": "8dcc919fd49bed374df995563e0510b45c669768381c68f4dd379dcd6ae8abec",
       "name": "invalid detector graph",
+      "stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "exit": 0,
+      "input": "6d4bb4fc250371fd843ff9626b4625154a774e70d6e546bfdf1b4fda45a9fd1b",
+      "name": "prefix replay",
+      "stdout": "83fa4a67e5f3d6e9c9c2fa3d5a7bc26a562fd0c3f87110b5c8018ed74ea38f9e"
+    },
+    {
+      "exit": 0,
+      "input": "96e7294c3cd2f7363a1343505b319cf2cebce444901031039a81fc28a3025cad",
+      "name": "prefix discovery",
+      "stdout": "83fa4a67e5f3d6e9c9c2fa3d5a7bc26a562fd0c3f87110b5c8018ed74ea38f9e"
+    },
+    {
+      "exit": 1,
+      "input": "27e97e5aaf86a31b248363fe88d1c75377dd1f659051040cbb71876354c04e58",
+      "name": "prefix out of fuel",
+      "stdout": "1913fd162a635a6e2cd628e682e1c9922c97e747a01171cbc536b67afef28bcb"
+    },
+    {
+      "exit": 1,
+      "input": "159a6eae98167368b16622133e7da7e5834c2378c72f5c767babdc43d275b468",
+      "name": "prefix unknown version",
+      "stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "exit": 1,
+      "input": "79d6881f259d3072441f8b668123a2593414549f26478f601ce92383a888aaf1",
+      "name": "prefix empty cut",
+      "stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "exit": 1,
+      "input": "69dd2508ced3742d31fe8415258a929771e5bb7a4f23deac51555ce679af3356",
+      "name": "prefix cut after final wire",
+      "stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "exit": 1,
+      "input": "2d3100778705e288a44d2f1d3688aadfec4a319c9c8912b8f40b6c607acfbaf7",
+      "name": "prefix stale branch after both gates",
+      "stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "exit": 1,
+      "input": "e94adf36c4d1969f1caa288a9e1ae4c62173b1482abfa01caed84e890d1fe9e0",
+      "name": "prefix increased claim",
+      "stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "exit": 1,
+      "input": "180d46c044015947c34a33a60d07cd1f6e150eb3bf08021d17e16c7cfff8029b",
+      "name": "prefix forward reference before cut",
+      "stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "exit": 1,
+      "input": "376c2acb36338c0366b5a68b21e5582a4bb3bbbb68e59e6c288310e825243231",
+      "name": "prefix forward reference after cut",
+      "stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "exit": 1,
+      "input": "a83cc29f2fd0109bb8da417bfea049593fc25381413385f5e6edff81a728c3af",
+      "name": "prefix constant purchased observation",
+      "stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "exit": 1,
+      "input": "6f5a6a1c52af920e3dbf9cff0678e735f2d40e179ee85859505f4f50b4b91f7c",
+      "name": "prefix illegal trial",
+      "stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "exit": 1,
+      "input": "667148e5fd611458fadfe3fb80360fe8375ada539698570aa44681177edd02f1",
+      "name": "prefix different event",
+      "stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "exit": 1,
+      "input": "b4df56ba89d4bf3918cbea1ba3732f2cf62d741908c8e129ef4207638b1dfaf8",
+      "name": "prefix mismatched observation",
+      "stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "exit": 1,
+      "input": "2165ba482bfce400f385fd7d7a96f6139298ae71cbc86df657512357ee0dc87e",
+      "name": "prefix overcharged row",
+      "stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "exit": 1,
+      "input": "0946ddc323db502345e2c3d9f951f1738880107960bcef48c54092f2fb37d61b",
+      "name": "prefix lost hit",
+      "stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "exit": 1,
+      "input": "802673d230d6be777eb02d6ec73a5cb1a12554546f77e309be41d51ab946bb5d",
+      "name": "prefix duplicated trial",
+      "stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "exit": 1,
+      "input": "7638b387e64c58eba808f92cf3c4ad1cc02754b4e4181a46f807c9d9e7034e09",
+      "name": "prefix bad detector root",
+      "stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "exit": 1,
+      "input": "28d823eec1a604138fd6687145c6e160c2393107cb5160af5d9a90d156a98812",
+      "name": "prefix missing fork",
+      "stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "exit": 1,
+      "input": "aad00cb37f6f48663ca712d0cc31407fc18899f689ad5fe0edc88e5b0a43648d",
+      "name": "prefix missing child",
+      "stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "exit": 1,
+      "input": "5bbbe0f5c90d957c377068db0327c2319fab860e7b442ae40e87f2e5ecc18b25",
+      "name": "prefix split on suffix",
+      "stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "exit": 1,
+      "input": "20052ffd0eb12bf1c8d53f3ba05bddf6e7574713e0d0da18295966b0ab118a45",
+      "name": "prefix order names suffix",
+      "stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "exit": 1,
+      "input": "4e299d3ad6feea9cb75780459d3e05a597429c5fd5d09a6d1074961577127b7f",
+      "name": "prefix split on old input",
       "stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     },
     {

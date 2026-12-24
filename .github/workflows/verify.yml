@@ -85,6 +85,7 @@ jobs:
           make check-logic
           diff -u docs/evidence/antt.json build/antt.json
       - run: make quote
+      - run: python3 -B tests/check_prefix_quotation.py
       - run: make adaptive-proof
       - run: make tracking-proof
       - name: Check the 152-leaf counter certificate and reject eight changed claims

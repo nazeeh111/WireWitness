@@ -3486,12 +3486,12 @@
           "statement": "c5c3d2b2095e018341991a3bbde80e222913eb56b4dd5e8f0dac292fe9df1917"
         }
       },
-      "declarations": 238,
+      "declarations": 241,
       "extensions": [
         "nat"
       ],
       "imports": {
-        "kernel/specs/Lib.antt": "3ed3701c2390790b412bc64f0b9afdfc109648440b86540074712a50422293aa",
+        "kernel/specs/Lib.antt": "4581aed48acef61a71e2559aafafb96122bf3ce8551be42c03625310d2bd3933",
         "theory/src/Lib.antt": "f704a9997f980b4172c52142f7b52dd103c5adc01055f49d82b9e517ea200042"
       },
       "sha256": "34ecab7c2634438ee4a5012e1c7325b2de5ae4009ed17bc9a361cfa77edb8e96",
@@ -3542,12 +3542,12 @@
           "statement": "ecf68ec363f68fb82c8222f347912748c5062d15169d00f80268889c69b829da"
         }
       },
-      "declarations": 222,
+      "declarations": 225,
       "extensions": [
         "nat"
       ],
       "imports": {
-        "kernel/specs/Lib.antt": "3ed3701c2390790b412bc64f0b9afdfc109648440b86540074712a50422293aa",
+        "kernel/specs/Lib.antt": "4581aed48acef61a71e2559aafafb96122bf3ce8551be42c03625310d2bd3933",
         "theory/src/Lib.antt": "f704a9997f980b4172c52142f7b52dd103c5adc01055f49d82b9e517ea200042"
       },
       "sha256": "e8f185bc8e9ec81e47e7c85a7bf3c8cc5356cf872b927dfa05b659a3c003a6e8",
@@ -5669,12 +5669,12 @@
           "statement": "bf374f931bc461d9cdb1a5bc6b6c7a76e185f79015f84a1d38b37553077cbd70"
         }
       },
-      "declarations": 351,
+      "declarations": 354,
       "extensions": [
         "nat"
       ],
       "imports": {
-        "kernel/specs/Lib.antt": "3ed3701c2390790b412bc64f0b9afdfc109648440b86540074712a50422293aa"
+        "kernel/specs/Lib.antt": "4581aed48acef61a71e2559aafafb96122bf3ce8551be42c03625310d2bd3933"
       },
       "sha256": "7cb034c3927cc5207b48f66c4c55337d516e01810eb74cddaec26a518a5a8fde",
       "source": "theory/transfer/Lib.antt"
@@ -6309,6 +6309,34 @@
           "native_items": 6,
           "statement": "d9e7a629e4ded44c2b8edfe947504443ddc66051cc2f2bb0c710f4b3269d49e9"
         },
+        "prefix-exact-sound": {
+          "axioms": [],
+          "content": {
+            "lines": 42,
+            "sha256": "3600b2cbca1cd3de4aace6a59db388ffe1814a75fcfd44ae6f97b67893864b3d"
+          },
+          "dependencies": 122,
+          "kernels": [
+            "new",
+            "proved"
+          ],
+          "native_items": 44,
+          "statement": "68ae6f6fb07fb80a90fc08a019e7d4a3c5724e540d083033da105fac68b10aaa"
+        },
+        "prefix-optimal-sound": {
+          "axioms": [],
+          "content": {
+            "lines": 62,
+            "sha256": "e6bd3448e5fd24be6a4fa957890e12c395eca88653ee8db7dea89b4923fb21dc"
+          },
+          "dependencies": 305,
+          "kernels": [
+            "new",
+            "proved"
+          ],
+          "native_items": 73,
+          "statement": "90dd7b26e73a59208324c758b8717aa65e19fe189a9deed7f913035ff561f7df"
+        },
         "prefix-unique": {
           "axioms": [],
           "content": {
@@ -6378,6 +6406,20 @@
           ],
           "native_items": 116,
           "statement": "f6e2941a135319fa3bc387475373c14eb77d23eba25c083373199482257d7fc3"
+        },
+        "run-append": {
+          "axioms": [],
+          "content": {
+            "lines": 12,
+            "sha256": "e1e5d974ab695d72944292363ad44c582fec05adf752611bc482806a1079e3f8"
+          },
+          "dependencies": 14,
+          "kernels": [
+            "new",
+            "proved"
+          ],
+          "native_items": 3,
+          "statement": "11649ae7f656cde23f88fdf3c7bffd8b05f8248f0debdb19f2ae43858789d9a8"
         },
         "singleton-answer": {
           "axioms": [],
@@ -6478,11 +6520,11 @@
           "statement": "04b868ba83c431723466d79e4e9e1195b7d497b97b86dc62568834e8488a3b49"
         }
       },
-      "declarations": 129,
+      "declarations": 132,
       "extensions": [
         "nat"
       ],
-      "sha256": "3ed3701c2390790b412bc64f0b9afdfc109648440b86540074712a50422293aa",
+      "sha256": "4581aed48acef61a71e2559aafafb96122bf3ce8551be42c03625310d2bd3933",
       "source": "kernel/specs/Lib.antt"
     }
   },

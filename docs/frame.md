@@ -90,6 +90,28 @@ For example the single price-seven group from the price frame buys the event wir
 
 The kernel emits the accepted tree, followed at the end of the batch by `CLOSED`. Both that marker and successful exit are required. A discovery request that exhausts fuel emits `FUEL` and fails. Discard partial output.
 
+## Joint proof with a shared gate prefix
+
+Replace `0 0 513` by `0 0 514 cut` to evaluate the first `cut` source gates
+before the first split. The rest of the frame uses the same grammar.
+The cut must include at least one gate and may consume the entire graph.
+Replay splits may name wires from 0 through `n + cut − 1`. Discovery priorities
+start at 2 and have the same upper bound.
+
+For example, let wire 2 be x, wire 3 be !x, and wire 4 be !(!x). Buy wire 3
+at cost one and invert it to detect wire 4. The proof splits on wire 3.
+The detector reads the purchase in its own slot 2.
+
+    771 1
+    0 0 514 1 1 1 1 3 2 2 2 3 3 1 4 0 1 3 0 0 1 1 1 0 1 1 0 1 0 1 1 2 2 3 0 1 3 0 0
+
+The two price witnesses still give three primary bits each. The checker
+runs the **complete** graph on them. For the detector, it computes the prefix
+rails itself and checks the suffix under every branch. A split creates no
+new signal in the purchase. [`prefix-optimal-sound`](../kernel/specs/Lib.antt)
+proves the same full-graph optimum as marker 513. Dropping correlations
+between prefix wires can prevent the checker from closing a true claim.
+
 ## Boolean questions
 
     n seed*n ng (a b)*ng root mode payload

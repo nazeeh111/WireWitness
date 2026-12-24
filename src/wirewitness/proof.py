@@ -35,7 +35,7 @@ def executable():
 
 def inputs(problem):
     if isinstance(problem, Optimum):
-        return len(problem.model.inputs)
+        return len(problem.model.inputs) + problem.prefix
     return 0 if isinstance(problem, (Payment, ModelClaim)) else len(problem.seeds)
 
 
