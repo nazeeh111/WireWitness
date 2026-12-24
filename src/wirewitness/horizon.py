@@ -76,12 +76,24 @@ class Horizon:
         min_data=False,
         counter=False,
         legal_data=False,
+        pulse_block=None,
         lookback=None,
         independent=False,
     ):
         require(
             sum(v is not None for v in (record, track, source)) <= 1, "Choose a single input bundle"
         )
+        if pulse_block is not None:
+            from .spacing import MAX_BLOCK
+
+            integer(pulse_block, "pulse block limit", 1, MAX_BLOCK)
+            require(
+                implement is not None
+                and record is None
+                and not (compact or min_data or counter or legal_data),
+                "Pulse blocks require --implement D alone, with a fresh output",
+            )
+            require(type(implement) is int and implement > 0, "A pulse report needs a positive delay")
         require(
             type(legal_data) is bool and not (counter and legal_data),
             "Choose one optimization, --counter or --legal-data",
@@ -111,7 +123,7 @@ class Horizon:
             require(implement is None, "Replay uses the implementation in the bundle")
             require(
                 isinstance(record, dict)
-                and set(record) - {"compact", "lookback", "memory", "access"}
+                and set(record) - {"compact", "lookback", "memory", "access", "pulse"}
                 == {"format", "menu", "plant", "frontier", "implement"}
                 and ("compact" not in record or isinstance(record["compact"], dict))
                 and (
@@ -121,6 +133,10 @@ class Horizon:
                 and (
                     "access" not in record
                     or ("memory" in record and isinstance(record["access"], dict))
+                )
+                and (
+                    "pulse" not in record
+                    or ("compact" not in record and isinstance(record["pulse"], dict))
                 )
                 and record["format"] in (FORMAT, SYMBOLIC)
                 and isinstance(record["plant"], dict),
@@ -185,6 +201,7 @@ class Horizon:
             self.prefix = previous[:count]
         self.implement = implement
         self.monitor = None
+        self.pulse = None
         self.tail = None
         self.band = None
         self.mapping = None
@@ -200,15 +217,32 @@ class Horizon:
             if selected is not None and (self.last is None or implement <= self.last):
                 chosen, symbols = plant.project(plant.mask(selected))
                 prior = 0
+                pulsed = pulse_block is not None or (record is not None and "pulse" in record)
                 if lookback is not None:
-                    require(record is None or compact, "Missing window implementation certificate")
+                    require(
+                        record is None or compact or pulsed,
+                        "Missing window implementation certificate",
+                    )
                     compact = True
                     prior = (
                         horizon_witness.history_depth(bands[self.band]["ranks"])
                         if lookback == "finite"
                         else lookback
                     )
-                if compact:
+                if pulsed:
+                    from .spacing import Spaced
+
+                    self.pulse = self.monitor = Spaced(
+                        plant,
+                        chosen,
+                        implement,
+                        prior,
+                        budget,
+                        cap=pulse_block,
+                        record=record["pulse"] if record is not None else None,
+                    )
+                    self.problems.extend(self.monitor.problems)
+                elif compact:
                     from .horizon_tail import Tail
 
                     self.tail = Tail(
@@ -252,6 +286,7 @@ class Horizon:
         self.record = {
             "format": SYMBOLIC if plant.independent else FORMAT,
             **({"compact": self.tail.record} if self.tail else {}),
+            **({"pulse": self.pulse.record} if self.pulse else {}),
             **({"memory": self.tail.memory.record} if self.tail and self.tail.memory else {}),
             **({"access": self.tail.access.record} if self.tail and self.tail.access else {}),
             **({"lookback": lookback} if lookback is not None else {}),
@@ -272,15 +307,28 @@ class Horizon:
         self.traces, self.waves = evidence(plant, frontier["witnesses"])
         budget.remaining()
 
+    def _check_pulse(self):
+        require(
+            self.pulse is self.monitor
+            and self.record.get("pulse") is self.pulse.record
+            and self.implement == self.record["implement"] == self.pulse.delay,
+            "Changed pulse implementation or deadline",
+        )
+        self.pulse.check_binding()
+
     def certify(self, trees=None, timeout=240):
+        if self.pulse:
+            self._check_pulse()
         self.trees = proof.check(
             self.problems, trees, timeout, prefix=self.prefix if trees is None else None
         )
 
     def hardware(self):
+        if self.pulse:
+            self._check_pulse()
         if self._hardware is None:
             self._hardware = self.monitor.files(self.project) if self.monitor else {}
-        return self._hardware
+        return dict(self._hardware)
 
     def validate(self, timeout):
         if self.monitor:
@@ -355,6 +403,8 @@ class Horizon:
             }
 
     def report(self):
+        if self.pulse:
+            self._check_pulse()
         p = self.plant
         spec = p.w.spec
         bands = list(self.intervals())
@@ -451,6 +501,7 @@ def run(args):
                 or args.min_data
                 or args.counter
                 or args.legal_data
+                or args.pulse_block is not None
                 or args.independent
             )
             and args.implement is None
@@ -473,6 +524,7 @@ def run(args):
             min_data=args.min_data,
             counter=args.counter,
             legal_data=args.legal_data,
+            pulse_block=args.pulse_block,
             lookback=args.lookback,
             independent=args.independent,
         )
@@ -537,7 +589,19 @@ def run(args):
         print(f"  No eligible targets after {result.last} clocks of delay under these assumptions")
     if result.monitor:
         m = r["monitor"]
-        if result.tail:
+        if result.pulse:
+            print(f"  Minimum spacing of reportable events  ·  {_count(m['pulse_distance'], 'clock')}")
+            print(
+                f"  Minimum legal memory  ·  {m['minimum_states']} states  ·  {_count(m['minimum_bits'], 'bit')}"
+            )
+            print(
+                f"  Implemented data  ·  {_count(m['data_bits'], 'bit')} in {_count(len(m['block_lengths']), 'block')}"
+            )
+            if m["data_bits"] > m["minimum_bits"]:
+                print(
+                    f"  This block layout uses {m['data_bits'] - m['minimum_bits']} extra data bits."
+                )
+        elif result.tail:
             if bounds := m.get("legal_data"):
                 lo, hi = bounds["data_states_lower"], m["data_states"]
                 scope = "all offered pins" if bounds["all_menu"] else "the implemented pins"
@@ -572,7 +636,7 @@ def run(args):
         print("  Pins  " + (", ".join(p["net"] for p in m["pins"]) or "none"))
         if result.lookback is not None:
             print(
-                f"  First valid sample {result.tail.fill} · lookback {result.tail.prior} · delay {result.implement}"
+                f"  First valid sample {result.monitor.fill} · lookback {result.monitor.prior} · delay {result.implement}"
             )
         print("  Hold reset across a rising edge for every restart. Sample every active clock.")
         if r["mapping"]:
@@ -636,6 +700,12 @@ def add_parser(sub):
         "--legal-data",
         action="store_true",
         help="bound and compress memory for legal DUT streams (implies --min-data)",
+    )
+    p.add_argument(
+        "--pulse-block",
+        type=int,
+        metavar="N",
+        help="infer a repeating pulse and encode its delay in blocks of at most N clocks (1–10)",
     )
     p.add_argument("--no-eda", action="store_true", help="skip independent simulation and Yosys SAT")
     p.add_argument("--synth", action="store_true", help="map the standalone observer to iCE40")

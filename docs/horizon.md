@@ -107,6 +107,10 @@ For a sliding window, add `--min-data` to `--implement D` to [minimize the detec
 
 To bound the memory of competing reporters on legal streams, try [`--legal-data`](window-memory.md#what-if-the-rtl-forbids-some-readings). A four-clock reporter on the AXI-Lite example needs six states, even when offered all 78 menu bits.
 
+### Can a long reporting delay fit in a small monitor?
+
+For a repeating event that resolves one sample later, try [pulse blocks](pulse.md). WireWitness searches the selected bus for a candidate and confirmation, then checks a spacing bound and a matching family of actual executions. This can cover a long delay without building a machine with one row per possible history. `--pulse-block 3` permits independent blocks of one, two or three samples. Use `--pulse-block 1` as a shift-register comparison.
+
 ## Reuse evidence
 
 - `--from-track DIR` reuses the reset and one-step transition records in a tracking result. Native replay checks the corresponding trees on the current project.

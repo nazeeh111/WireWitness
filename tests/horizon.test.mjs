@@ -259,3 +259,20 @@ test("symbolic data bits are labeled as examples and do not crowd the useful sig
   assert.equal(document.querySelectorAll("#waves .trace").length,8);
   assert.ok(el("#waves").textContent.includes("datarepresentative"));
 });
+
+test("pulse reports preserve decimal counts beyond the safe integer range",{skip},async()=>{
+  const c=structuredClone(cases[0]);
+  const m=c.report.monitor={kind:"pulse",pins:[{net:"a"}],delay:128,previous_samples:0,
+    block_lengths:[1,1,...Array(42).fill(3)],block_limit:3,pulse_distance:3,
+    minimum_states:"2329656394758689636371",minimum_bits:71,data_bits:86,state_bits:95};
+  const hardware=async()=>(await view([c])).el("#hardware").textContent;
+  const text=await hardware();
+  assert.match(text,/2329656394758689636371 states \(71 data bits\)/);
+  assert.match(text,/Reportable events are at least 3 clocks apart/);
+  assert.match(text,/86 data bits in 44 blocks/);
+  assert.match(text,/15 bits above the global minimum/);
+  assert.match(text,/First valid sample 128/);
+  assert.doesNotMatch(text,/undefined|null|NaN|Impossible readings/);
+  Object.assign(m,{delay:4,minimum_states:"6",minimum_bits:3,data_bits:3,state_bits:7,block_lengths:[1,3]});
+  assert.match(await hardware(),/reaches the global minimum/);
+});

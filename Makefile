@@ -8,7 +8,7 @@ KIT = build/community
 export PYTHONDONTWRITEBYTECODE := 1
 export PYTHONPATH := $(CURDIR)/src
 
-.PHONY: help access-proof access-study memory-study memory-proof wide-axi window-proof window-study horizon-study horizon-proof tape-proof recurrence filters filter-proof restart-proof scan-study scan-proof scan-check source bootstrap kernel community community-deps check-logic quote adaptive-proof tracking-proof channel-proof axis-proof cell-proof channels peripherals channel-map lut-proof check-tour doctor test test-all test-ui test-live test-portable stress-observer demo studio tour bench integrated scaling scope arbiter fifo wheel release
+.PHONY: help pulse-study access-proof access-study memory-study memory-proof wide-axi window-proof window-study horizon-study horizon-proof tape-proof recurrence filters filter-proof restart-proof scan-study scan-proof scan-check source bootstrap kernel community community-deps check-logic quote adaptive-proof tracking-proof channel-proof axis-proof cell-proof channels peripherals channel-map lut-proof check-tour doctor test test-all test-ui test-live test-portable stress-observer demo studio tour bench integrated scaling scope arbiter fifo wheel release
 
 help:
 	@printf '%s\n' \
@@ -34,7 +34,8 @@ help:
 	  'make tour          Rebuild all six recorded experiments for the offline studio' \
 	  'make scan-proof    Recheck four whole AXI timelines and reading advice with both AnTT kernels' \
 	  'make access-study  Compare legal alphabets, independent clears and monitored writes' \
-	  'make access-proof  Check the six-state AXI-Lite monitor in AnTT after access-study' \
+	  'make access-proof  Prove the six-state AXI-Lite monitor and all-delay bounds after access-study' \
+	  'make pulse-study   Compare delayed AXI writes through 128 clocks after access-study' \
 	  'make memory-study  Check minimum data states on three CLI projects and eight decoders' \
 	  'make memory-proof  Compare encoded and shift RTL in AnTT after make memory-study' \
 	  'make wide-axi      Prove a 71-bit payload projection and diagnose five AXI recordings' \
@@ -174,6 +175,10 @@ access-study:
 access-proof:
 	$(PYTHON) tools/check_access_quote.py "$(ACCESS_ROOT)/axil_d4-legal" --out "$(ACCESS_ROOT)/axi.json"
 	$(PYTHON) tests/check_access_rejections.py "$(ACCESS_ROOT)/axil_d4-legal"
+
+PULSE_ROOT ?= build/pulse
+pulse-study:
+	$(PYTHON) benchmarks/residual/pulse.py --base "$(ACCESS_ROOT)/axil_d4-legal" --out "$(PULSE_ROOT)" $(PULSE_FLAGS)
 
 MEMORY_ROOT ?= build/window-memory
 memory-study:
