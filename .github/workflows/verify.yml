@@ -1,74 +1,24 @@
 name: Verify WireWitness
 
 on:
-  pull_request:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: read
 
-concurrency:
-  group: wirewitness-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+env:
+  EXPECTED: 57ad9572e1d1ec8d9cb2851b903b55f6bca80a28d2a1760032f1e97c6907419b
 
 jobs:
-  portable:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    strategy:
-      matrix:
-        python: ["3.10", "3.14"]
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: ${{ matrix.python }}
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: "24"
-      - run: python3 -m pip install .
-      - run: wirewitness --version
-      - run: python3 benchmarks/audit
-      - run: python3 -B benchmarks/residual/audit.py
-      - run: python3 -B benchmarks/residual/legal.py --audit
-      - run: python3 -B benchmarks/residual/pulse.py --audit
-      - run: python3 -B benchmarks/residual/ram.py --audit
-      - run: python3 -B integration/serv/audit.py
-      - run: python3 -B integration/serv/menu.py --bits 4
-      - name: Check both platform records of the hand and generated designs
-        run: |
-          for host in results linux; do
-            python3 -B benchmarks/residual/pulse_hand.py --audit "benchmarks/residual/hand-$host.json" --pulse benchmarks/residual/pulse-results.json
-          done
-      - run: python3 -B integration/spi/audit.py
-      - run: python3 -B integration/spi/check_routes.py
-      - run: python3 benchmarks/scan/check.py
-      - run: python3 integration/filters/audit.py
-      - run: python3 integration/recurrence/audit.py
-      - run: python3 integration/channel/summarize.py --check
-      - run: python3 benchmarks/model_proofs/report.py | diff -u benchmarks/model_proofs/report.md -
-      - run: python3 -m unittest discover -s tests -p test_logic.py -v
-      - run: make test-ui
-      - name: Regenerate self-contained HTML and vector figures
-        run: |
-          python3 tools/tour.py --render
-          python3 -B tools/check_horizon.py --render
-          python3 tools/channel_lab.py --render
-          python3 tools/state_lab.py --render
-          python3 tools/identity.py
-          git diff --stat --exit-code -- docs
-
-  native:
+  package:
+    if: github.event_name == 'workflow_dispatch' && github.repository == 'nazeeh111/WireWitness' && github.ref == 'refs/heads/codex/release-0.4.0' && github.actor == 'nazeeh111'
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          ref: efa54d9e4703cbb552a5b338e20032ffeeb01d68
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
@@ -82,165 +32,115 @@ jobs:
           github-token: ${{ github.token }}
       - name: Prove and compile the kernel with pinned community dependencies
         run: make community JOBS=2
-      - name: Enable the pinned AnTT tools
-        run: echo "$GITHUB_WORKSPACE/build/community" >> "$GITHUB_PATH"
-      - name: Replay ordinary frames and verify the compiled reader
+      - name: Reproduce the recorded Rattle library mode under an 8 GiB address-space limit
         run: |
-          python3 tests/frames/vectors.py build/wirewitness-kernel --corpus . --out build/frames.json
-          python3 -B - <<'PY'
-          import json
+          set -euo pipefail
+          mv build/native build/unrestricted
+          mv build/wirewitness-kernel build/unrestricted-checker
+          (
+            ulimit -v 8388608
+            make community JOBS=2
+          ) 2>&1 | tee build/limited.log
+          grep -F "the address space has no room for O3's tables" build/limited.log
+          python3 - <<'PY'
+          import hashlib, json
           from pathlib import Path
-          recorded = json.loads(Path("docs/evidence/reader.json").read_bytes())
-          runtime = json.loads(Path("build/frames.json").read_bytes())
-          assert runtime["tests"] == recorded["tests"] and not runtime["runner"]
+          def receipt(name):
+              record=json.loads(Path(name).read_bytes())
+              for step in record['steps']:step.pop('seconds')
+              return record
+          a=receipt('build/unrestricted/build.json')
+          b=receipt('build/native/build.json')
+          reference=receipt('docs/evidence/rattle.json')
+          print('::notice::unrestricted='+a['steps'][-1]['sha256']+' limited='+b['steps'][-1]['sha256'])
+          assert b == reference
+          assert b['steps'][-1]['sha256']==hashlib.sha256(Path('build/wirewitness-kernel').read_bytes()).hexdigest()
+          assert a['steps'][-1]['kind']==b['steps'][-1]['kind']=='verdict'
+          a['steps'].pop()
+          b['steps'].pop()
+          assert a==b
           PY
-      - name: Recheck all general statements with both AnTT kernels
-        run: |
-          make check-logic
-          diff -u docs/evidence/antt.json build/antt.json
-      - run: make quote
-      - run: python3 -B tests/check_prefix_quotation.py
-      - run: make adaptive-proof
-      - run: make tracking-proof
-      - name: Check the 152-leaf counter certificate and reject eight changed claims
-        run: |
-          make tape-proof
-          python3 -B tests/check_tape_rejections.py
-      - run: make channel-proof
-      - run: make scan-proof
-      - name: Compare both observation directions against an independent subset construction
-        run: |
-          python3 -B benchmarks/horizon/test_windows.py
-          python3 -B benchmarks/horizon/check_windows.py
-      - name: Replay delay downloads and prove the AXI price curve and diagnostic reading
-        run: |
-          make horizon-proof
-          diff -u docs/evidence/axi-horizon.json build/horizon-proof/axi.json
-      - name: Check history optima and compare four monitors to the original OpenTitan filter
-        run: |
-          make window-study
-          python3 -B - <<'PY'
-          import json
-          from pathlib import Path
-          record = json.loads(Path('benchmarks/horizon/window_results.json').read_bytes())
-          result = json.loads(Path('build/windows/simulation/results.json').read_bytes())
-          for key, case in record['simulation'].items():
-              assert result[key]['counts'] == case['counts']
-              assert result[key]['sha256']['monitor.sv'] == case['sha256']['monitor.sv']
-          PY
-      - name: Prove both emitted OpenTitan monitors and their prices
-        run: make window-proof
-      - name: Certify minimum data states and compare paired AXI, filter and qualifier monitors
-        run: |
-          make memory-study
-          make memory-proof
-          python3 -B benchmarks/residual/audit.py --compare build/window-memory
-      - name: Prove the six-state AXI-Lite observer and compare independent legal executions
-        run: |
-          make access-study ACCESS_SWEEP=--sweep
-          make access-proof
-          python3 -B benchmarks/residual/legal.py --compare build/legal-data --sweep
-      - name: Bind the 128-clock register bank to the decoded AXI-Lite controller
-        run: |
-          make pulse-study PULSE_FLAGS="--quick --route"
-          make pulse-proof
-          python3 -B benchmarks/residual/pulse.py --compare build/pulse --quick --route
-      - name: Prove the delayed RAM maps and reject wrong addressing and stale outputs
-        run: |
-          python3 -B tests/check_ring_rejections.py --out build/ring-rejections
-          make ram-study RAM_FLAGS=--quick
-          make ram-proof
-          python3 -B benchmarks/residual/ram.py --quick --compare build/ram
-      - name: Compare the original SERV cases, coded observer and mapped faults
-        run: |
-          make serv-study
-          make serv-proof
-          python3 -B integration/serv/menu.py --out build/serv-menu --compare
-      - name: Check the iCE40 netlists and 64 changed circuits
-        run: python3 -B benchmarks/residual/mapped.py --study build/window-memory/comparison --check
-      - name: Rebuild and replay the registered SPI cases and counter implementations
-        run: |
-          python3 -B integration/spi/run.py --out build/spi --full-model --counters
-          python3 -B integration/spi/audit.py --compare build/spi
-          python3 -B integration/spi/route.py build/spi --out build/spi-routes.json
-          python3 -B integration/spi/check_routes.py --compare build/spi-routes.json
-      - name: Compare both delayed AXI implementations to hand logic and a short reversing loop
-        run: |
-          python3 -B tests/check_delayed_axis.py --keep build/delay-axi
-          python3 -B benchmarks/horizon/chain/check.py --ww ./ww --n 4 --out build/delay-control
-      - name: Reject rehashed false clocks, paths, advice and contradictions in AnTT
-        run: python3 -B tests/check_scan_rejections.py
-      - run: make cell-proof
-      - name: Compare sender support with all partitions on two finite alphabets
-        run: python3 -B tests/check_support.py
-      - name: Replay the ten joint detector and price certificates
-        run: |
-          build/wirewitness-kernel < benchmarks/model_proofs/forced.ww > build/full-replay.txt
-          test "$(tail -n 1 build/full-replay.txt)" = CLOSED
-      - run: make test-all
-      - run: make stress-observer
-      - run: make test-live
-      - name: Recheck the AXI-Lite holdout and capture a generated monitor bus
-        run: |
-          python3 -B integration/axil_write/check.py --ww ./ww --out build/axil-write
-          python3 -B integration/dispatch/check.py --out build/packed-dispatch
-          python3 -m json.tool --sort-keys --indent 2 build/axil-write/results.json | diff -u integration/axil_write/results.json -
-          diff -u integration/dispatch/results.json build/packed-dispatch/summary.json
-      - run: python3 benchmarks/reject.py build/wirewitness-kernel
-      - run: make check-tour
-      - name: Compare masked scans with all paths through small automata
-        run: python3 -B tests/check_scans.py
-      - name: Check the transfer library against the actual NAND graph and AXI supports
-        run: |
-          python3 -B tests/check_transfer_theory.py
-          python3 -B tests/check_factor_theory.py
-          python3 -B tests/check_factor_rejections.py
-      - name: Try every proposed answer to the five AXI transfer networks
-        run: python3 -B tests/check_scan_transfers.py
-      - name: Replay 74 scans against 65,536 simulated AXI input histories
-        run: make scan-check
-      - name: Compare two OpenTitan filters, both reset styles and 20 scans with the RTL
-        run: make filters
-      - name: Check the two memory lower bounds and two user captures with both AnTT kernels
-        run: |
-          make filter-proof
-          python3 integration/filters/audit.py --compare build
-      - name: Reject a wrong counter boundary and seven invalid case and reset claims
-        run: |
-          make restart-proof
-          python3 -B tests/check_restart_rejections.py build/filter-study/vector/async-track
-      - name: Rebuild the long FIFO study and check a 14-way limit control
-        run: make scan-study
-      - name: Replay the round-robin arbiter across its full reachable transition table
-        run: make arbiter
-      - name: Replay shared channels and observe a running PicoRV32
-        run: |
-          make channels
-          diff -u integration/channel/results.json build/channel-integration/results.json
-      - name: Check direct peripheral imports, encoded widths and mapped controllers
-        run: make peripherals
-      - name: Reproduce the original UART prediction failure on the same 256 inputs
-        run: |
-          if python3 integration/channel/peripherals/compare.py --only uart_tx --original-uart --out build/uart-original > build/uart-original.log; then
-            echo "Expected the original prediction to disagree with upstream UART TX."
-            exit 1
-          fi
-          grep -Fx 'Upstream differs on 120/256 rows' build/uart-original.log
-      - name: Check the skid control recurrence, implementation and support lower bound
-        run: make axis-proof
-      - run: make lut-proof
-      - name: Map and route the memory and skid channels with their paired controls
-        run: make channel-map JOBS=2
-      - run: python3 tools/check_evidence.py --compare build
-      - name: Compare FIFO data, flags, alarms and instrumentation faults
-        run: python3 integration/stream_fifo/run.py --pdr --out build/fifo-ci
-      - name: Compare recovered counters and table logic, including twelve integrated routes
-        run: make recurrence
-      - name: Prove the UART trigger and exercise Wishbone readback
-        run: |
-          python3 benchmarks/run.py --repeat 1 --route uart_rx
-          python3 benchmarks/wbscope.py --route
       - name: Assemble a private candidate and run its self-test
         run: |
           make release
           python3 tools/check_release.py "dist/wirewitness-$(./ww --version)-linux-x86_64.tar.gz"
+      - name: Check anonymously served public HTML against this checkout
+        run: |
+          python3 -B - <<'PY'
+          import hashlib, json, urllib.request, pathlib
+          results={}
+          for label in ("index", "demo", "scan", "channel", "memory", "first-capture", "horizon", "state"):
+              name=label+".html"
+              url="https://nazeeh111.github.io/WireWitness/"+name
+              try:
+                  expected=pathlib.Path("docs",name).read_bytes()
+                  with urllib.request.urlopen(url, timeout=40) as r:
+                      data=r.read(len(expected)+1)
+                      assert r.status==200 and r.headers.get_content_type()=="text/html" and r.geturl()==url
+                  results[name]={"bytes":len(data),"sha256":hashlib.sha256(data).hexdigest(),"exact":data==expected}
+              except Exception as error:
+                  results[name]={"error":type(error).__name__}
+          print("::notice title=pages::"+json.dumps(results,sort_keys=True))
+          assert all(case.get("exact") for case in results.values())
+          PY
+      - name: Compare a clean Linux distribution to the reviewed release files
+        run: |
+          set -eu
+          test "$(git rev-parse HEAD)" = efa54d9e4703cbb552a5b338e20032ffeeb01d68
+          mkdir build/verified
+          python3 -m pip wheel --no-deps --wheel-dir build/verified .
+          cp dist/wirewitness-0.4.0-linux-x86_64.tar.gz docs/{demo,channel,memory,first-capture,scan,horizon,state}.html build/verified/
+          cd build/verified
+          # Both container bytes and the unpacked tar must match independently.
+          # Log every meaningful boundary, not just the compressed hash.
+          tarball=wirewitness-0.4.0-linux-x86_64.tar.gz
+          raw=$(gzip -cd "$tarball" | sha256sum | cut -d' ' -f1)
+          receipt=$(tar -xOf "$tarball" wirewitness-0.4.0-linux-x86_64/RELEASE.json | sha256sum | cut -d' ' -f1)
+          program=$(sha256sum ../wirewitness-kernel | cut -d' ' -f1)
+          lib=$(python3 -c 'import zlib;print(zlib.ZLIB_RUNTIME_VERSION)')
+          echo "::notice::tar=$raw receipt=$receipt kernel=$program zlib=$lib"
+          sha256sum *.tar.gz *.whl *.html > SHA256SUMS
+          test "$(wc -l < SHA256SUMS)" -eq 9
+          sha256sum --check SHA256SUMS
+          echo "::notice title=files::$(sha256sum SHA256SUMS | cut -d' ' -f1) $(tr '\n' ' ' < SHA256SUMS)"
+          test "$program" = f745c078468de5f1a1f178ced71123bb5efc01e23986b79616809652658591ed
+          test "$raw" = 5eae982b16caac04a8c7130a7189a888825fc79615f27adf2ce8c3d26f05ddb3
+          test "$receipt" = ed207055867c42f8524770cd9f3db6e654f0683c924525de4c1c0c117f7c2be4
+          echo "$EXPECTED  SHA256SUMS" | sha256sum --check -
+      - name: Pass only verified release files to the isolated draft step
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: reviewed-0.4.0
+          path: build/verified/
+          retention-days: 1
+          if-no-files-found: error
+
+  stage:
+    name: Attach reviewed bytes to the pending 0.4.0 draft
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/codex/release-0.4.0' && github.actor == 'nazeeh111' && github.repository == 'nazeeh111/WireWitness'
+    needs: [package]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - name: Check draft identity, upload without replacing files and verify readback
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: nazeeh111/WireWitness
+        run: |
+          set -euo pipefail
+          gh run download "$GITHUB_RUN_ID" --name reviewed-0.4.0 --dir verified
+          cd verified
+          echo "$EXPECTED  SHA256SUMS" | sha256sum --check -
+          sha256sum --check SHA256SUMS
+          draft=$(gh api repos/nazeeh111/WireWitness/releases/496377978)
+          jq -e '.draft and .tag_name == "v0.4.0" and .target_commitish == "efa54d9e4703cbb552a5b338e20032ffeeb01d68" and (.assets|length)==0' <<<"$draft" >/dev/null
+          test "$(gh api repos/nazeeh111/WireWitness/commits/main --jq .sha)" = "efa54d9e4703cbb552a5b338e20032ffeeb01d68"
+          gh api repos/nazeeh111/WireWitness/actions/runs/51628632705 | jq -e '.head_sha == "efa54d9e4703cbb552a5b338e20032ffeeb01d68" and .head_branch == "main" and .event == "push" and .path == ".github/workflows/verify.yml" and .conclusion == "success"' >/dev/null
+          gh release upload v0.4.0 SHA256SUMS wirewitness-0.4.0-linux-x86_64.tar.gz wirewitness-0.4.0-py3-none-any.whl demo.html channel.html memory.html first-capture.html scan.html horizon.html state.html
+          gh release download v0.4.0 --dir ../readback
+          cd ../readback
+          echo "$EXPECTED  SHA256SUMS" | sha256sum --check -
+          sha256sum --check SHA256SUMS
