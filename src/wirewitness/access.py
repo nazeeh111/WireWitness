@@ -410,16 +410,10 @@ def _shape(p, tail, record, pins):
         and set(record) - {"sticky"} == {"prefixes", "pairs", "invariant", "reduce"},
         "Invalid legal memory certificate",
     )
-    prefixes, pairs, masks = record["prefixes"], record["pairs"], record["invariant"]
-    require(
-        isinstance(prefixes, list) and 2 <= len(prefixes) <= tail.memory.k,
-        "Invalid number of legal histories",
-    )
+    masks = record["invariant"]
+    prefixes, pairs, diff = check_paths(p, tail, record, tail.memory.k)
+    require(not any(diff >> j & 1 for j in pins), "Prefix or continuation observations differ")
     count = len(prefixes)
-    require(
-        isinstance(pairs, list) and len(pairs) == count * (count - 1) // 2,
-        "Missing or extra legal history pairs",
-    )
     require(isinstance(masks, list) and len(masks) == len(p.states), "Invalid legal code invariant")
     used = 0
     for mask in masks:
@@ -430,6 +424,22 @@ def _shape(p, tail, record, pins):
         integer(r, "representative code", 0, tail.memory.k - 1)
         require(used >> r & 1 and reduce[r] == r, "Invalid representative")
     require(len(set(reduce)) >= count, "Fewer representatives than distinguishing histories")
+    live = tuple(i for i in range(tail.memory.k) if used >> i & 1)
+    return live, diff == 0, prefixes, pairs
+
+
+def check_paths(p, tail, record, maximum):
+    """Normalize a packing and return the full mask of observed differences."""
+    prefixes, pairs = record["prefixes"], record["pairs"]
+    require(
+        isinstance(prefixes, list) and 2 <= len(prefixes) <= maximum,
+        "Invalid number of legal histories",
+    )
+    count = len(prefixes)
+    require(
+        isinstance(pairs, list) and len(pairs) == count * (count - 1) // 2,
+        "Missing or extra legal history pairs",
+    )
 
     def path(row, low, high):
         require(isinstance(row, list) and low <= len(row) <= high, "Invalid legal history length")
@@ -498,9 +508,7 @@ def _shape(p, tail, record, pins):
         all(len(group) == len(indices) for group, indices in zip(prefixes, used_paths, strict=True)),
         "Unused prefix realization",
     )
-    require(not any(diff >> j & 1 for j in pins), "Prefix or continuation observations differ")
-    live = tuple(i for i in range(tail.memory.k) if used >> i & 1)
-    return live, diff == 0, prefixes, pairs
+    return prefixes, pairs, diff
 
 
 def _packing(p, tail, prefixes, pairs, sticky, pins, budget):

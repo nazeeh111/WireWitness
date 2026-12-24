@@ -1,0 +1,476 @@
+-- Fixed-delay plans under a data-state budget. Free inputs and each
+-- purchased action may be whole words. Histories are newest first.
+-- A row names all actions that could separate its witnesses. The
+-- master observation is the free bus plus the complement of that row.
+-- One proof for the master applies to every purchase missing the row.
+from std.Bool use Bool, true, false, false≢true, not
+from std.List use List, [], ◌∷◌, drop, length, map, map-map
+from std.Logic use inl, inr, ◌⊎◌, ◌≢◌, ite
+from std.Nat use ℕ, zero, one, suc, ◌≤◌, ◌<◌, ◌+◌, ◌*◌
+from std.Nat use zero-le, le_refl, le_trans, le_of_eq, le_of_suc-le-suc, lt_of_not-le, not-le_of_lt
+from std.Nat use le-add_left, le-add_right, add-le-add, add_assoc, add_left_comm, dec_le
+from std.Nat use one-mul, mul-add, lt_of_mul-lt-mul_left, lt_of_lt_of_le, le_antisymm, mul-le-mul_right
+from std.Option use Option, none, some
+from std.Path use ap, sym, refl, subst, ◌≡◌, ◌∙◌
+from residual.Observer use Mealy, memory
+from residual.Counts use Slots, Injective, capacity
+from residual use Tape, number, bits, bits-number, packed, packed-memory
+from access use Plant, Legal, Correct
+from sticky use Reporter, run, raw, Fixed, project, feedback-states
+
+-- A hidden disagreement rules out every data capacity. A packing
+-- rules out only capacities strictly below the size of that packing.
+pub data Demand : Type 0 where
+    hidden : Demand
+    states : ℕ → Demand
+
+abbrev pub Meets : Demand → ℕ → Type 0
+Meets hidden c = ⊥
+Meets (states k) c = k ≤ c
+
+-- The reporter may first apply any fixed pointwise recoding of the
+-- observed bus. Only time and the prescribed sticky register are free.
+pub record Device (U : Type 0) (c : ℕ) : Type 1 where
+    pub Word : Type 0
+    pub reduce : U → Word
+    pub Memory : Type 0
+    pub machine : Reporter Memory Word
+    pub save : Memory → Slots c
+    pub inject : Injective save
+
+-- An existing Mealy upper certificate also works here. The machine
+-- ignores time and sticky but its competitors may exploit both.
+abbrev lift : {M V : Type 0} → Mealy M V → Reporter M V
+lift m = record {
+    initial = m.initial;
+    answer = λ n q st x. m.output q x;
+    update = λ n q st x. m.update q x
+}
+
+same-memory : {M V : Type 0} (warm : ℕ) (m : Mealy M V) (xs : List V) →
+    (run warm (lift m) xs).0 ≡ memory m xs
+same-memory warm m [] = refl
+same-memory warm m (x ∷ xs) = ap (λ q. m.update q x) (same-memory warm m xs)
+
+mod _ {S E : Type 0} (p : Plant S E) (event : List E → Bool)
+      (d warm : ℕ) (early : d ≤ warm) where
+
+    abbrev pub Trial : Type 0
+    Trial = (s : S) × (xs : List E) × (x : E) × Legal p s (x ∷ xs) × (warm ≤ length xs)
+
+    abbrev target : Trial → Bool
+    target a = event (drop d (a.2 ∷ a.1))
+
+    mod _ {U : Type 0} (see : E → U) where
+        abbrev pub Opposed : Type 0
+        Opposed = (a : Trial) × (b : Trial) × (map see a.1 ≡ map see b.1) ×
+            (see a.2 ≡ see b.2) × (target a ≢ target b)
+
+        abbrev pub Evidence : Demand → Type 0
+        Evidence hidden = Opposed
+        Evidence (states k) = (cut : ℕ) × (past : warm ≤ cut) × (flag : Bool) ×
+            Fixed p event d warm cut early past flag see k
+
+    mod _ {U : Type 0} (see : E → U) where
+        pub transport : {V : Type 0} (reduce : U → V) (need : Demand) → Evidence see need →
+            Evidence (λ e. reduce (see e)) need
+        transport reduce hidden pair = (pair.0, pair.1,
+            sym (map-map reduce see pair.0.1) ∙ ap (map reduce) pair.2 ∙
+            map-map reduce see pair.1.1, ap reduce pair.3, pair.4)
+        transport reduce (states k) row =
+            (row.0, row.1, row.2, project p event d warm row.0 early row.1 row.2 see reduce k row.3)
+
+        abbrev pub Accurate : {M : Type 0} → Reporter M U → Type 0
+        Accurate m = (s : S) (xs : List E) (x : E) → Legal p s (x ∷ xs) →
+            warm ≤ length xs → raw warm m (map see xs) (see x) ≡ event (drop d (x ∷ xs))
+
+        -- Both inputs start in the specified plant start set. A
+        -- reporter starts with the same reset data on every such input.
+        pub impossible : Opposed see → {M : Type 0} (m : Reporter M U) → Accurate m → ⊥
+        impossible pair m works =
+            let a = pair.0 in
+            let b = pair.1 in
+            pair.4 (sym (works a.0 a.1 a.2 a.3 a.4)
+                ∙ (λ t. raw warm m (pair.2 t) (pair.3 t))
+                ∙ works b.0 b.1 b.2 b.3 b.4)
+
+    mod _ {U : Type 0} (see : E → U) where
+        abbrev pub Viable : ℕ → Type 1
+        Viable c = (dev : Device U c) × Accurate (λ e. dev.reduce (see e)) dev.machine
+
+        pub binary : {V : Type 0} (read : U → V) (w : ℕ) (m : Reporter (Tape Bool w) V) →
+            Accurate (λ e. read (see e)) m → Viable (capacity w)
+        binary {V} read w m works = (record {
+            Word = V; reduce = read; Memory = Tape Bool w;
+            machine = m; save = number w;
+            inject = λ x y h. sym (bits-number w x) ∙ ap (bits w) h ∙ bits-number w y
+        }, works)
+
+        pub installed : {V : Type 0} (read : U → V) (c : ℕ) (m : Mealy (Slots c) V) →
+            Correct p event d warm early (λ e. read (see e)) m → Viable c
+        installed {V} read c m works = (record {
+            Word = V; reduce = read; Memory = Slots c;
+            machine = lift m; save = λ i. i; inject = λ i j e. e
+        }, λ s xs x path on. ap (λ q. m.output q (read (see x)))
+            (same-memory warm m (map (λ e. read (see e)) xs)) ∙ works s xs x path on)
+
+        -- A non-power-of-two table can also serve as a binary upper
+        -- witness. The residual packing includes a reset and a total
+        -- next-state interpretation of every spare register pattern.
+        pub encoded : {V : Type 0} (read : U → V) (k : ℕ) (m : Mealy (Slots k) V) →
+            Correct p event d warm early (λ e. read (see e)) m → (w : ℕ) →
+            k ≤ capacity w → Viable (capacity w)
+        encoded read k m works w fits =
+            let coded = packed k m w fits in
+            binary read w (lift coded) (λ s xs x path on.
+                let past = map (λ e. read (see e)) xs in
+                let y = read (see x) in
+                ap (λ q. coded.output q y) (same-memory warm coded past)
+                ∙ ap (λ q. m.output q y) (packed-memory k m w fits past)
+                ∙ works s xs x path on)
+
+        pub master : (need : Demand) → Evidence see need → (c : ℕ) → Viable c → Meets need c
+        master hidden pair c ok = impossible (λ e. ok.0.reduce (see e))
+            (transport see ok.0.reduce hidden pair) ok.0.machine ok.1
+        master (states k) row c ok =
+            let fine = transport see ok.0.reduce (states k) row in
+            feedback-states warm ok.0.machine p event d fine.0 early fine.1 fine.2
+                (λ e. ok.0.reduce (see e)) ok.1 k fine.3 c ok.0.save ok.0.inject
+
+-- An action is one whole group, independent of the size of its word.
+-- Missing signals are absent, even if another action gives a related bit.
+abbrev pub Plan : ℕ → Type 0
+Plan n = Slots n → Bool
+
+abbrev pub Hit : (n : ℕ) → Plan n → Plan n → Type 0
+Hit n buy row = (i : Slots n) × ((buy i ≡ true) × (row i ≡ true))
+
+both : (a b : Bool) → Dec ((a ≡ true) × (b ≡ true))
+both true true = yes (refl, refl)
+both false b = no (λ h. false≢true h.0)
+both true false = no (λ h. false≢true h.1)
+
+search : (n : ℕ) (P : Slots n → Type 0) → ((i : Slots n) → Dec (P i)) →
+    Dec ((i : Slots n) × P i)
+search zero P decide = no (λ h. absurd h.0)
+search (suc n) P decide = step (decide (inl tt))
+    (search n (λ i. P (inr i)) (λ i. decide (inr i)))
+  where
+    step : Dec (P (inl tt)) → Dec ((i : Slots n) × P (inr i)) →
+        Dec ((i : Slots (suc n)) × P i)
+    step (yes h) tail = yes (inl tt, h)
+    step (no h) (yes t) = yes (inr t.0, t.1)
+    step (no h) (no t) = no missing
+      where
+        missing : ((i : Slots (suc n)) × P i) → ⊥
+        missing (inl q, yes-head) = h yes-head
+        missing (inr i, yes-tail) = t (i, yes-tail)
+
+abbrev pub complement : (n : ℕ) → Plan n → Plan n
+complement n row i = not (row i)
+
+abbrev keep : {G : Type 0} → Bool → Option G → Option G
+keep true x = x
+keep false x = none
+
+absorb : {G : Type 0} (a b : Bool) → (((a ≡ true) × (b ≡ true)) → ⊥) →
+    (x : Option G) → keep a (keep (not b) x) ≡ keep a x
+absorb false b absent x = refl
+absorb true false absent x = refl
+absorb true true absent x = absurd (absent (refl, refl))
+
+mod _ {E F G : Type 0} (n : ℕ) (free : E → F) (group : Slots n → E → G) where
+    abbrev pub observe : Plan n → E → F × (Slots n → Option G)
+    observe buy e = (free e, λ i. keep (buy i) (some (group i e)))
+
+    abbrev restrict : Plan n → F × (Slots n → Option G) → F × (Slots n → Option G)
+    restrict buy word = (word.0, λ i. keep (buy i) (word.1 i))
+
+    pub mask : (buy row : Plan n) → (Hit n buy row → ⊥) →
+        (λ e. restrict buy (observe (complement n row) e)) ≡ observe buy
+    mask buy row miss = λ t e. (free e, λ i. absorb (buy i) (row i)
+        (λ h. miss (i, h)) (some (group i e)) t)
+
+mod _ {S E F G : Type 0} (p : Plant S E) (event : List E → Bool)
+      (d warm : ℕ) (early : d ≤ warm)
+      (n : ℕ) (free : E → F) (group : Slots n → E → G) where
+    abbrev pub Cut : Plan n → Demand → Type 0
+    Cut row need = Evidence p event d warm early (observe n free group (complement n row)) need
+
+    abbrev pub Works : Plan n → ℕ → Type 1
+    Works buy c = Viable p event d warm early (observe n free group buy) c
+
+    -- A different master alphabet is sufficient if it recovers every
+    -- bit outside the separator together with all free readings.
+    pub from-master : {V : Type 0} (fine : E → V) (row : Plan n) (need : Demand) →
+        Evidence p event d warm early fine need → (extract : V → F × (Slots n → Option G)) →
+        ((e : E) → extract (fine e) ≡ observe n free group (complement n row) e) → Cut row need
+    from-master fine row need valid extract exact =
+        subst (λ view. Evidence p event d warm early view need) (λ t e. exact e t)
+            (transport p event d warm early fine extract need valid)
+
+    pub necessary : (row : Plan n) (need : Demand) → Cut row need →
+        (buy : Plan n) (c : ℕ) → Works buy c → Hit n buy row ⊎ Meets need c
+    necessary row need evidence buy c works = elim (search n
+        (λ i. (buy i ≡ true) × (row i ≡ true)) (λ i. both (buy i) (row i)))
+        [ yes h ↦ inl h
+        | no miss ↦ inr (master p event d warm early (observe n free group buy) need
+            (subst (λ view. Evidence p event d warm early view need) (mask n free group buy row miss)
+                (transport p event d warm early (observe n free group (complement n row))
+                    (restrict n free group buy) need evidence))
+            c works) ]
+
+    pub must-hit : (row : Plan n) (need : Demand) → Cut row need →
+        (buy : Plan n) (c : ℕ) → Works buy c → (Meets need c → ⊥) → Hit n buy row
+    must-hit row need evidence buy c works small = elim (necessary row need evidence buy c works)
+        [ inl h ↦ h | inr fit ↦ absurd (small fit) ]
+
+    -- An empty separator means even buying every action cannot
+    -- escape this constraint.
+    pub unavoidable : (need : Demand) → Cut (λ i. false) need →
+        (buy : Plan n) (c : ℕ) → Works buy c → Meets need c
+    unavoidable need evidence buy c works =
+        elim (necessary (λ i. false) need evidence buy c works)
+        [ inl h ↦ absurd (false≢true h.1.1) | inr fit ↦ fit ]
+
+-- Finite sums over action slots and independently submitted cuts.
+abbrev pub total : (n : ℕ) → (Slots n → ℕ) → ℕ
+total zero f = zero
+total (suc n) f = f (inl tt) + total n (λ i. f (inr i))
+
+blank : (n : ℕ) → total n (λ i. zero) ≡ zero
+blank zero = refl
+blank (suc n) = ap (λ k. zero + k) (blank n)
+
+dominate : (n : ℕ) (f g : Slots n → ℕ) →
+    ((i : Slots n) → f i ≤ g i) → total n f ≤ total n g
+dominate zero f g fine = zero-le
+dominate (suc n) f g fine = add-le-add (fine (inl tt))
+    (dominate n (λ i. f (inr i)) (λ i. g (inr i)) (λ i. fine (inr i)))
+
+entry : (n : ℕ) (f : Slots n → ℕ) (i : Slots n) → f i ≤ total n f
+entry zero f i = absurd i
+entry (suc n) f (inl x) = le-add_right (f (inl tt)) (total n (λ i. f (inr i)))
+entry (suc n) f (inr x) = le_trans (entry n (λ i. f (inr i)) x)
+    (le-add_left (total n (λ i. f (inr i))) (f (inl tt)))
+
+shuffle : (a b c d : ℕ) → (a + b) + (c + d) ≡ (a + c) + (b + d)
+shuffle a b c d = add_assoc a b (c + d) ∙ ap (λ v. a + v) (add_left_comm b c d)
+    ∙ sym (add_assoc a c (b + d))
+
+distribute : (n : ℕ) (f g : Slots n → ℕ) →
+    total n (λ i. f i + g i) ≡ total n f + total n g
+distribute zero f g = refl
+distribute (suc n) f g =
+    let l = λ (i : Slots n). f (inr i) in
+    let r = λ (i : Slots n). g (inr i) in
+    ap (λ v. f (inl tt) + g (inl tt) + v) (distribute n l r) ∙
+    shuffle (f (inl tt)) (g (inl tt)) (total n l) (total n r)
+
+transpose : (r n : ℕ) (f : Slots r → Slots n → ℕ) →
+    total r (λ j. total n (f j)) ≡ total n (λ i. total r (λ j. f j i))
+transpose zero n f = sym (blank n)
+transpose (suc r) n f =
+    ap (λ v. total n (f (inl tt)) + v) (transpose r n (λ j. f (inr j))) ∙
+    sym (distribute n (f (inl tt)) (λ i. total r (λ j. f (inr j) i)))
+
+abbrev fee : Bool → ℕ → ℕ
+fee false c = zero
+fee true c = c
+
+abbrev pub price : (n : ℕ) → (Slots n → ℕ) → Plan n → ℕ
+price n cost buy = total n (λ i. fee (buy i) (cost i))
+
+-- A charge on a memory witness expires exactly when the capacity
+-- reaches its size. A hidden conflict never expires.
+abbrev pub credit : Demand → ℕ → ℕ → ℕ
+credit hidden c a = a
+credit (states k) c a = ite (dec_le k c) zero a
+
+bounded : (need : Demand) (c a : ℕ) → credit need c a ≤ a
+bounded hidden c a = le_refl a
+bounded (states k) c a = step (dec_le k c)
+  where
+    step : (ok : Dec (k ≤ c)) → ite ok zero a ≤ a
+    step (yes fit) = zero-le
+    step (no small) = le_refl a
+
+expired : (need : Demand) (c a : ℕ) → Meets need c → credit need c a ≡ zero
+expired hidden c a fit = absurd fit
+expired (states k) c a fit = step (dec_le k c)
+  where
+    step : (ok : Dec (k ≤ c)) → ite ok zero a ≡ zero
+    step (yes enough) = refl
+    step (no small) = absurd (small fit)
+
+-- Each hit funds one full charge. Choosing redundant actions may
+-- increase the available sum, never decrease it.
+debit : (n : ℕ) (row buy : Plan n) (need : Demand) (c amount : ℕ) →
+    Hit n buy row ⊎ Meets need c →
+    credit need c amount ≤ total n (λ i. fee (buy i) (fee (row i) amount))
+debit n row buy need c amount (inr fit) =
+    le_trans (le_of_eq (expired need c amount fit)) zero-le
+debit n row buy need c amount (inl h) =
+    let f = λ (i : Slots n). fee (buy i) (fee (row i) amount) in
+    le_trans (bounded need c amount)
+        (le_trans (le_of_eq (sym (λ t. fee (h.1.0 t) (fee (h.1.1 t) amount)))) (entry n f h.0))
+
+column : (r : ℕ) (b : Bool) (f : Slots r → ℕ) (s cost : ℕ) → total r f ≤ s * cost →
+    total r (λ j. fee b (f j)) ≤ s * fee b cost
+column r false f s cost ok = le_of_eq (blank r)
+column r true f s cost ok = ok
+
+scale-sum : (n s : ℕ) (f : Slots n → ℕ) → total n (λ i. s * f i) ≡ s * total n f
+scale-sum zero s f = refl
+scale-sum (suc n) s f =
+    let rest = λ (i : Slots n). f (inr i) in
+    ap (λ v. s * f (inl tt) + v) (scale-sum n s rest) ∙
+    sym (mul-add s (f (inl tt)) (total n rest))
+
+abbrev pub earned : (r : ℕ) → (Slots r → Demand) → (Slots r → ℕ) → ℕ → ℕ
+earned r need charge c = total r (λ j. credit (need j) c (charge j))
+
+abbrev pub Funded : (n r : ℕ) → (Slots r → Plan n) → (Slots n → ℕ) →
+    ℕ → (Slots r → ℕ) → Type 0
+Funded n r row cost scale charge = (i : Slots n) →
+    total r (λ j. fee (row j i) (charge j)) ≤ scale * cost i
+
+mod _ (n r : ℕ) (row : Slots r → Plan n) (need : Slots r → Demand) where
+    abbrev pub Cover : ℕ → Plan n → Type 0
+    Cover c buy = (j : Slots r) → Hit n buy (row j) ⊎ Meets (need j) c
+
+    -- Fund every row involving action i, including overlapping rows.
+    -- The same allocation then certifies a lower curve at every capacity.
+    mod _ (cost : Slots n → ℕ) (scale : ℕ) (charge : Slots r → ℕ) where
+        pub scaled-dual : Funded n r row cost scale charge → (c : ℕ) (buy : Plan n) →
+            Cover c buy → earned r need charge c ≤ scale * price n cost buy
+        scaled-dual paid c buy cover =
+            let bill = λ (j : Slots r) (i : Slots n). fee (buy i) (fee (row j i) (charge j)) in
+            let due = λ (j : Slots r). credit (need j) c (charge j) in
+            let spend = λ (i : Slots n). fee (buy i) (cost i) in
+            let share = λ (i : Slots n). total r (λ j. bill j i) in
+            le_trans (dominate r due (λ j. total n (bill j))
+                (λ j. debit n (row j) buy (need j) c (charge j) (cover j)))
+            (le_trans (le_of_eq (transpose r n bill))
+            (le_trans (dominate n share (λ i. scale * spend i)
+                (λ i. column r (buy i) (λ j. fee (row j i) (charge j)) scale (cost i) (paid i)))
+                (le_of_eq (scale-sum n scale spend))))
+
+        -- A strict scaled inequality permits rounding up. Equality at
+        -- that boundary would only prove the unincremented bound.
+        pub rounded : Funded n r row cost scale charge → (c bound : ℕ) →
+            scale * bound < earned r need charge c →
+            (buy : Plan n) → Cover c buy → suc bound ≤ price n cost buy
+        rounded paid c bound enough buy cover = lt_of_mul-lt-mul_left scale
+            (lt_of_lt_of_le enough (scaled-dual paid c buy cover))
+
+-- Exact exclusion and additive charging are alternative certificates.
+-- Both use the same physical actions, demand family and warm-up.
+weaken : (need : Demand) (u c : ℕ) → u ≤ c → Meets need u → Meets need c
+weaken hidden u c more ok = absurd ok
+weaken (states k) u c more ok = le_trans ok more
+
+mod _ (n r : ℕ) (row : Slots r → Plan n) (need : Slots r → Demand) where
+    abbrev pub Miss : ℕ → Plan n → Type 0
+    Miss c buy = (j : Slots r) × (Hit n buy (row j) → ⊥) × (Meets (need j) c → ⊥)
+
+    pub conflict : (c : ℕ) (buy : Plan n) → Cover n r row need c buy → Miss c buy → ⊥
+    conflict c buy cover bad = elim (cover bad.0) [ inl h ↦ bad.1 h | inr m ↦ bad.2 m ]
+
+mod _ {S E F G : Type 0} (p : Plant S E) (event : List E → Bool)
+      (d warm : ℕ) (early : d ≤ warm) (n : ℕ)
+      (free : E → F) (group : Slots n → E → G) where
+
+    abbrev pub Lower : (Plan n → ℕ) → ℕ → ℕ → Type 1
+    Lower quote c bound = (buy : Plan n) (u : ℕ) → u ≤ c →
+        Works p event d warm early n free group buy u → bound ≤ quote buy
+
+    mod _ (r : ℕ) (row : Slots r → Plan n) (need : Slots r → Demand)
+          (proof : (j : Slots r) → Cut p event d warm early n free group (row j) (need j)) where
+        pub covers : (c : ℕ) (buy : Plan n) (u : ℕ) → u ≤ c →
+            Works p event d warm early n free group buy u → Cover n r row need c buy
+        covers c buy u room ok j =
+            elim (necessary p event d warm early n free group (row j) (need j) (proof j) buy u ok)
+            [ inl h ↦ inl h | inr m ↦ inr (weaken (need j) u c room m) ]
+
+        pub excluded : (c : ℕ) → ((buy : Plan n) → Miss n r row need c buy) →
+            (buy : Plan n) (u : ℕ) → u ≤ c → Works p event d warm early n free group buy u → ⊥
+        excluded c reject buy u room ok =
+            conflict n r row need c buy (covers c buy u room ok) (reject buy)
+
+        pub cover-bound : (quote : Plan n → ℕ) (c bound : ℕ) →
+            ((buy : Plan n) → Cover n r row need c buy → bound ≤ quote buy) → Lower quote c bound
+        cover-bound quote c bound cost buy u room ok = cost buy (covers c buy u room ok)
+
+        pub all-cheaper : (quote : Plan n → ℕ) (c bound : ℕ) →
+            ((buy : Plan n) → quote buy < bound → Miss n r row need c buy) → Lower quote c bound
+        all-cheaper quote c bound reject = cover-bound quote c bound (λ buy cover.
+            le_of_suc-le-suc (lt_of_not-le (λ cheap.
+                conflict n r row need c buy cover (reject buy cheap))))
+
+        -- Every qualifying charge is reusable as a capacity varies.
+        -- A different allocation is also allowed at each capacity.
+        pub frontier : (cost : Slots n → ℕ) (charge : Slots r → ℕ) →
+            Funded n r row cost one charge → (c : ℕ) →
+            Lower (price n cost) c (earned r need charge c)
+        frontier cost charge paid c = cover-bound (price n cost) c (earned r need charge c)
+            (λ buy cover. le_trans (scaled-dual n r row need cost one charge paid c buy cover)
+                (le_of_eq (one-mul (price n cost buy))))
+
+        pub fractional : (cost : Slots n → ℕ) (scale : ℕ) (charge : Slots r → ℕ) →
+            Funded n r row cost scale charge → (c bound : ℕ) →
+            scale * bound < earned r need charge c → Lower (price n cost) c (suc bound)
+        fractional cost scale charge paid c bound more = cover-bound (price n cost) c (suc bound)
+            (rounded n r row need cost scale charge paid c bound more)
+
+    -- A cover is only a necessary condition. An upper witness must
+    -- actually implement the reporter on every legal input.
+    mod _ (quote : Plan n → ℕ) where
+        abbrev pub Best : Plan n → ℕ → Type 1
+        Best buy c = Works p event d warm early n free group buy c × Lower quote c (quote buy)
+
+        pub optimal : (buy : Plan n) (c bound : ℕ) →
+            Works p event d warm early n free group buy c →
+            quote buy ≤ bound → Lower quote c bound → Best buy c
+        optimal buy c bound works fits low =
+            (works, λ other u room ok. le_trans fits (low other u room ok))
+
+        -- Price lower bounds can be read in the reverse direction.
+        -- At budget b, at least one more state than c is necessary.
+        pub threshold : (b c : ℕ) → Lower quote c (suc b) →
+            (buy : Plan n) (u : ℕ) → Works p event d warm early n free group buy u →
+            quote buy ≤ b → c < u
+        threshold b c lower buy u ok cheap =
+            lt_of_not-le (λ tiny. not-le_of_lt (lower buy u tiny ok) cheap)
+
+        -- Two adjacent capacity bounds suffice to rule out domination.
+        pub pareto : (buy : Plan n) (c : ℕ) → Best buy (suc c) →
+            Lower quote c (suc (quote buy)) →
+            (other : Plan n) (u : ℕ) → Works p event d warm early n free group other u →
+            u ≤ suc c → quote other ≤ quote buy → (u ≡ suc c) × (quote other ≡ quote buy)
+        pareto buy c best smaller other u ok room cheap =
+            (le_antisymm room (threshold (quote buy) c smaller other u ok cheap),
+             le_antisymm cheap (best.1 other u room ok))
+
+        -- A positive per-bit tariff makes the joint comparison finite.
+        -- At total price T only widths 0 through T-1 can improve it.
+        pub joint : (rate : ℕ) → one ≤ rate → (buy : Plan n) (w : ℕ) →
+            Works p event d warm early n free group buy (capacity w) →
+            ((b : ℕ) → b < quote buy + rate * w →
+                (lo : ℕ) × Lower quote (capacity b) lo × (quote buy + rate * w ≤ lo + rate * b)) →
+            Works p event d warm early n free group buy (capacity w) ×
+            ((other : Plan n) (b : ℕ) → Works p event d warm early n free group other (capacity b) →
+                quote buy + rate * w ≤ quote other + rate * b)
+        joint rate positive buy w works bounds =
+            (works, λ other b ok. step other b ok (dec_le (quote buy + rate * w) b))
+          where
+            step : (other : Plan n) (b : ℕ) →
+                Works p event d warm early n free group other (capacity b) →
+                Dec (quote buy + rate * w ≤ b) → quote buy + rate * w ≤ quote other + rate * b
+            step other b ok (yes wide) = le_trans wide (le_trans
+                (le_trans (le_of_eq (sym (one-mul b))) (mul-le-mul_right b positive))
+                (le-add_left (rate * b) (quote other)))
+            step other b ok (no small) =
+                let low = bounds b (lt_of_not-le small) in
+                le_trans low.2 (add-le-add (low.1 other (capacity b) (le_refl (capacity b)) ok)
+                    (le_refl (rate * b)))

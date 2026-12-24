@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Require specific AnTT type rejections after changes to the ring equations."""
+"""Require direct AnTT rejections after changes to memory and pricing equations."""
 
 import argparse
 import json
@@ -136,6 +136,74 @@ STICKY_CASES = {
 }
 
 
+ALLOCATION_CASES = {
+    "ignore-last-word": (
+        "(see a.2 ≡ see b.2) × (target",
+        "(see a.2 ≡ see a.2) × (target",
+        "impossible",
+    ),
+    "reversed-mask": ("complement n row i = not (row i)", "complement n row i = row i", "mask"),
+    "aliased-codes": (
+        "pub inject : Injective save",
+        "pub inject : (x : Memory) → save x ≡ save x",
+        "master",
+    ),
+    "capacity-tie": (
+        "credit (states k) c a = ite (dec_le k c) zero a",
+        "credit (states k) c a = ite (dec_le (suc k) c) zero a",
+        "expired",
+    ),
+    "unfunded-actions": (
+        "total r (λ j. fee (row j i) (charge j)) ≤ scale * cost i",
+        "total r (λ j. zero) ≤ scale * cost i",
+        "scaled-dual",
+    ),
+    "round-equality": (
+        "scale * bound < earned r need charge c →\n            (buy : Plan n)",
+        "scale * bound ≤ earned r need charge c →\n            (buy : Plan n)",
+        "rounded",
+    ),
+    "zero-tariff": (
+        "pub joint : (rate : ℕ) → one ≤ rate",
+        "pub joint : (rate : ℕ) → zero ≤ rate",
+        "joint",
+    ),
+}
+
+
+PLAN_CASES = {
+    "changed-upper": (
+        "initial = idx; output = λ q x. x; update",
+        "initial = idx; output = λ q x. false; update",
+        "tap-correct",
+    ),
+    "spare-overclaim": (
+        "direct two (suc-le-suc (suc-le-suc (suc-le-suc zero-le)))",
+        "direct one (suc-le-suc (suc-le-suc (suc-le-suc zero-le)))",
+        "spare-code",
+    ),
+    "overlap": (
+        "tri-paid : Funded three three triangle unit two unit",
+        "tri-paid : Funded three three triangle unit one unit",
+        "tri-paid",
+    ),
+    "wrong-plateau": (
+        "price three unit q ≤ two → twenty-four ≤ c",
+        "price three unit q ≤ three → twenty-four ≤ c",
+        "required-at-two",
+    ),
+}
+
+
+SUITES = {
+    "ring": CASES,
+    "serv": SERV_CASES,
+    "sticky": STICKY_CASES,
+    "allocation": ALLOCATION_CASES,
+    "plans": PLAN_CASES,
+}
+
+
 def elaborate(folder):
     run = subprocess.run(
         [
@@ -170,6 +238,10 @@ def run(out, upstream, name, cases):
     libs = dict(LIBRARIES)
     if name == "serv":
         libs["ring/src/Lib.antt"] = "theory/ring/Lib.antt"
+    if name in ("allocation", "plans"):
+        libs["sticky/src/Lib.antt"] = "theory/sticky/Lib.antt"
+    if name == "plans":
+        libs["allocation/src/Lib.antt"] = "theory/allocation/Lib.antt"
     project, contents = stage_libraries(out, upstream, good, libs)
     (out / "cache").mkdir()
     source = project / "src/Lib.antt"
@@ -195,7 +267,7 @@ def run(out, upstream, name, cases):
             # Skipped dependents never count as direct rejections.
             kind = (
                 "BoundaryMismatch"
-                if goal in ("sticky-exact", "latch", "matches", "factors")
+                if goal in ("sticky-exact", "latch", "matches", "factors", "mask")
                 else "TypeMismatch"
             )
             # The raw probe theorem compares the delayed answer to an
@@ -205,6 +277,12 @@ def run(out, upstream, name, cases):
                     direct.pop("agreement", None) == {"BoundaryMismatch"},
                     "The incorrect delay escaped the raw-pair comparison",
                 )
+            if case == "aliased-codes":
+                for f in ("binary", "installed"):
+                    expect(
+                        direct.pop(f, None) == {"ExpectedFunctionType"},
+                        f"Lost code injection check in {f}",
+                    )
             expect(
                 code == 1
                 and report["verdict"] == "rejected:user"
@@ -224,14 +302,14 @@ def main():
     cli.add_argument("--out", type=Path, required=True, help="fresh proof staging directory")
     cli.add_argument("--upstream", type=Path, default=ROOT / "build/rattle")
     cli.add_argument(
-        "--only", action="append", choices=CASES.keys() | SERV_CASES.keys() | STICKY_CASES.keys()
+        "--only", action="append", choices=sorted(k for cases in SUITES.values() for k in cases)
     )
     args = cli.parse_args()
     upstream = args.upstream.resolve()
     check_source(upstream)
     out = args.out.resolve()
     out.mkdir(parents=True)
-    for name, cases in (("ring", CASES), ("serv", SERV_CASES), ("sticky", STICKY_CASES)):
+    for name, cases in SUITES.items():
         selected = {k: v for k, v in cases.items() if not args.only or k in args.only}
         if selected:
             run(out / name, upstream, name, selected)

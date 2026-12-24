@@ -1,0 +1,262 @@
+-- Standalone positive checks for the public library.
+from std.Bool use Bool, true, false, not, false≢true, true≢false
+from std.List use List, [], ◌∷◌, length, map, drop
+from std.Logic use inl, inr, ◌⊎◌
+from std.Nat use ℕ, zero, one, two, suc, ◌≤◌, ◌+◌, ◌<◌, ◌*◌
+from std.Nat use le_refl, le_of_eq, zero-le, suc-le-suc, not-suc-le-zero, le_of_suc-le-suc, le_trans
+from std.Option use Option, get_or
+from std.Path use sym, refl, ◌≡◌
+from residual.Counts use Slots, capacity
+from residual.Observer use Mealy
+from residual use Tape
+from access use Legal, Plant, Prefix, Split, Packing, Correct
+from sticky use Reporter, single, fired, raw
+from allocation use Plan, Hit, Cut, Works, Demand, states, hidden, Funded, Cover, price, observe
+from allocation use Lower, Best, installed, encoded, binary, unavoidable, frontier, optimal, pareto, joint, rounded, threshold, all-cheaper, Miss, excluded
+
+-- One delayed input. The free pin exposes the current bit. The
+-- two-unit purchase exposes the plant's copy of the previous bit.
+abbrev Edge : Type 0
+Edge = Bool × Bool
+abbrev p : Plant Bool Edge
+p = record { start = not; source = λ x. x.0; next = λ x. x.1; allow = λ x. true }
+abbrev event : List Edge → Bool
+event [] = false
+event (x ∷ xs) = x.1
+abbrev now : Edge → Bool
+now x = x.1
+abbrev prev : Slots one → Edge → Bool
+prev i x = x.0
+abbrev on : Plan one
+on i = true
+abbrev off : Plan one
+off i = false
+abbrev fee : Slots one → ℕ
+fee i = two
+abbrev idx : Slots one
+idx = inl tt
+abbrev read : Bool × (Slots one → Option Bool) → Bool
+read w = get_or (w.1 idx) false
+
+abbrev tap : Mealy (Slots one) Bool
+tap = record { initial = idx; output = λ q x. x; update = λ q x. idx }
+
+tap-correct : Correct p event one one (le_refl one) (λ x. read (observe one now prev on x)) tap
+tap-correct s [] x legal live = absurd (not-suc-le-zero live)
+tap-correct s (y ∷ ys) x legal live = legal.1
+
+pub bought : Works p event one one (le_refl one) one now prev on one
+bought = installed p event one one (le_refl one) (observe one now prev on) read one tap tap-correct
+
+abbrev shift : Reporter (Tape Bool one) (Bool × (Slots one → Option Bool))
+shift = record {
+    initial = (false, tt); answer = λ n q st x. q.0;
+    update = λ n q st x. (x.0, tt)
+}
+
+pub remembered : Works p event one one (le_refl one) one now prev off two
+remembered = binary p event one one (le_refl one) (observe one now prev off) (λ x. x) one shift ok
+  where
+    ok : (s : Bool) (xs : List Edge) (x : Edge) → Legal p s (x ∷ xs) →
+        one ≤ length xs →
+        raw one shift (map (observe one now prev off) xs) (observe one now prev off x)
+            ≡ event (drop one (x ∷ xs))
+    ok s [] x legal live = absurd (not-suc-le-zero live)
+    ok s (y ∷ ys) x legal live = refl
+
+abbrev prefixes : Slots two → Prefix p one
+prefixes (inl u) = (false, [ (false, false) ], (refl, refl, refl), refl)
+prefixes (inr (inl u)) = (false, [ (false, true) ], (refl, refl, refl), refl)
+prefixes (inr (inr u)) = absurd u
+
+packing : Packing p event one one (le_refl one) (observe one now prev off) two
+packing = (prefixes, pairs)
+  where
+    pairs : (i j : Slots two) → (i ≡ j) ⊎
+        Split p event one one (le_refl one) (observe one now prev off) (prefixes i) (prefixes j)
+    pairs (inl p) (inl q) = inl refl
+    pairs (inl p) (inr (inl q)) = inr
+        (([], (false, false), ((refl, refl, refl), refl, refl)),
+         ([], (true, false), ((refl, refl, refl), refl, refl)), refl, refl, false≢true)
+    pairs (inr (inl p)) (inl q) = inr
+        (([], (true, false), ((refl, refl, refl), refl, refl)),
+         ([], (false, false), ((refl, refl, refl), refl, refl)), refl, refl, true≢false)
+    pairs (inr (inl p)) (inr (inl q)) = inl refl
+    pairs (inr (inr p)) j = absurd p
+    pairs i (inr (inr q)) = absurd q
+
+pub witness : Cut p event one one (le_refl one) one now prev on (states two)
+witness = (one, le_refl one, false, single p event one one one (le_refl one) (le_refl one)
+    false (observe one now prev off) two packing quiet)
+  where
+    off-at : (a : Prefix p one) → fired event one one a.1 ≡ false
+    off-at (s, [], path, len) = absurd (not-suc-le-zero (le_of_eq (sym len)))
+    off-at (s, x ∷ [], path, len) = refl
+    off-at (s, x ∷ y ∷ ys, path, len) =
+        absurd (not-suc-le-zero (le_of_suc-le-suc (le_of_eq len)))
+    quiet : (i : Slots two) → fired event one one (packing.0 i).1 ≡ false
+    quiet i = off-at (packing.0 i)
+
+funded : Funded one one (λ j. on) fee one fee
+funded (inl x) = le_refl two
+funded (inr x) = absurd x
+
+pub costs-two : Lower p event one one (le_refl one) one now prev (price one fee) one two
+costs-two = frontier p event one one (le_refl one) one now prev one
+    (λ j. on) (λ j. states two) (λ j. witness) fee fee funded one
+
+pub paid-best : Best p event one one (le_refl one) one now prev (price one fee) on one
+paid-best = optimal p event one one (le_refl one) one now prev (price one fee)
+    on one two bought (le_refl two) costs-two
+
+pub memory-best : Best p event one one (le_refl one) one now prev (price one fee) off two
+memory-best = (remembered, λ buy u room works. zero-le)
+
+pub undominated : (buy : Plan one) (u : ℕ) →
+    Works p event one one (le_refl one) one now prev buy u →
+    u ≤ two → price one fee buy ≤ zero → (u ≡ two) × (price one fee buy ≡ zero)
+undominated = pareto p event one one (le_refl one) one now prev (price one fee)
+    off one memory-best (λ buy u room works. le_trans (suc-le-suc zero-le) (costs-two buy u room works))
+
+pub one-total : (buy : Plan one) (b : ℕ) →
+    Works p event one one (le_refl one) one now prev buy (capacity b) →
+    one ≤ price one fee buy + one * b
+one-total = (joint p event one one (le_refl one) one now prev (price one fee)
+    one (le_refl one) off one remembered low).1
+  where
+    low : (b : ℕ) → b < one →
+        (lo : ℕ) × Lower p event one one (le_refl one) one now prev (price one fee)
+          (capacity b) lo × (one ≤ lo + one * b)
+    low zero h = (two, costs-two, suc-le-suc zero-le)
+    low (suc b) h = absurd (not-suc-le-zero (le_of_suc-le-suc h))
+
+-- No-action control. Both executions start at exactly the same state.
+abbrev constant : Edge → Bool
+constant x = false
+abbrev ignored : Slots one → Edge → Bool
+ignored i x = false
+pub blind : Cut p event zero zero zero-le one constant ignored off hidden
+blind = ((false, [], (false, false), (refl, refl, refl), zero-le),
+         (false, [], (false, true), (refl, refl, refl), zero-le), refl, refl, false≢true)
+pub no-reporter : (buy : Plan one) (c : ℕ) →
+    Works p event zero zero zero-le one constant ignored buy c → ⊥
+no-reporter = unavoidable p event zero zero zero-le one constant ignored hidden blind
+
+-- Three overlapping cuts. A half unit per row gives a rounded lower
+-- bound of two using unit prices on the three whole actions.
+abbrev three : ℕ
+three = suc two
+abbrev first : Slots three
+first = inl tt
+abbrev advance : Slots three → Slots three
+advance (inl u) = inr (inl tt)
+advance (inr (inl u)) = inr (inr (inl tt))
+advance (inr (inr u)) = first
+abbrev rotating : Mealy (Slots three) Bool
+rotating = record { initial = first; output = λ q x. x; update = λ q x. advance q }
+
+pub spare-code : Works p event one one (le_refl one) one now prev on (capacity two)
+spare-code = encoded p event one one (le_refl one) (observe one now prev on) read three rotating
+    direct two (suc-le-suc (suc-le-suc (suc-le-suc zero-le)))
+  where
+    direct : Correct p event one one (le_refl one) (λ x. read (observe one now prev on x)) rotating
+    direct s [] x legal live = absurd (not-suc-le-zero live)
+    direct s (y ∷ ys) x legal live = legal.1
+
+abbrev triangle : Slots three → Plan three
+triangle (inl u) (inl v) = false
+triangle (inl u) (inr v) = true
+triangle (inr u) (inl v) = true
+triangle (inr (inl u)) (inr (inl v)) = false
+triangle (inr (inl u)) (inr (inr v)) = true
+triangle (inr (inr u)) (inr (inl v)) = true
+triangle (inr (inr u)) (inr (inr v)) = false
+
+abbrev unit : Slots three → ℕ
+unit i = one
+
+tri-paid : Funded three three triangle unit two unit
+tri-paid (inl u) = le_refl two
+tri-paid (inr (inl u)) = le_refl two
+tri-paid (inr (inr u)) = le_refl two
+
+pub tri-bound : (c : ℕ) (buy : Plan three) →
+    Cover three three triangle (λ j. hidden) c buy → two ≤ price three unit buy
+tri-bound c = rounded three three triangle (λ j. hidden) unit two unit tri-paid c one (le_refl three)
+
+-- Exact exclusion is an alternative to charging on the same sampled plant.
+pub by-exclusion : Lower p event one one (le_refl one) one now prev (price one fee) one two
+by-exclusion = all-cheaper p event one one (le_refl one) one now prev one
+    (λ j. on) (λ j. states two) (λ j. witness) (price one fee) one two missed
+  where
+    unsplit : (q : Plan one) → price one fee q < two → Hit one q on → ⊥
+    unsplit q cheap (inl u, h) = wrong (q idx) h.0 cheap
+      where
+        wrong : (b : Bool) → b ≡ true →
+            price one fee (λ i. b) < two → ⊥
+        wrong false eq small = false≢true eq
+        wrong true eq small = not-suc-le-zero (le_of_suc-le-suc (le_of_suc-le-suc small))
+    unsplit q cheap (inr i, h) = absurd i
+    missed : (q : Plan one) → price one fee q < two → Miss one one (λ i. on) (λ j. states two) one q
+    missed q cheap =
+        (idx, unsplit q cheap, λ m. not-suc-le-zero (le_of_suc-le-suc m))
+
+pub no-capacity : (q : Plan one) (u : ℕ) → u ≤ two →
+    Works p event zero zero zero-le one constant ignored q u → ⊥
+no-capacity = excluded p event zero zero zero-le one constant ignored one (λ i. off) (λ j. hidden)
+    (λ j. blind) two (λ buy. (idx, λ h. false≢true h.1.1, λ bad. bad))
+
+-- SERV menu specialization. These are conditional price consequences,
+-- not a reconstruction of the RTL or concrete packing proof inputs.
+abbrev four : ℕ
+four = suc three
+abbrev sixteen : ℕ
+sixteen = capacity four
+abbrev twenty-three : ℕ
+twenty-three = sixteen + (four + three)
+abbrev twenty-four : ℕ
+twenty-four = suc twenty-three
+abbrev singleton : Slots three → Plan three
+singleton j i = not (triangle j i)
+abbrev demands : Slots three → Demand
+demands (inl u) = hidden
+demands (inr u) = states twenty-four
+
+paid : Funded three three singleton unit one unit
+paid (inl i) = le_refl one
+paid (inr (inl i)) = le_refl one
+paid (inr (inr i)) = le_refl one
+
+abbrev cycle : Plan three
+cycle (inl u) = true
+cycle (inr i) = false
+
+mod _ {S E F G : Type 0} (plant : Plant S E) (target : List E → Bool) (free : E → F)
+      (groups : Slots three → E → G)
+      (verified : (j : Slots three) →
+          Cut plant target four four (le_refl four) three free groups (singleton j) (demands j))
+      (floor : Cut plant target four four (le_refl four) three free groups (λ i. false) (states sixteen)) where
+
+    pub minimum-data : (q : Plan three) (c : ℕ) →
+        Works plant target four four (le_refl four) three free groups q c → sixteen ≤ c
+    minimum-data = unavoidable plant target four four (le_refl four) three free groups
+        (states sixteen) floor
+
+    pub required-at-two : (q : Plan three) (c : ℕ) →
+        Works plant target four four (le_refl four) three free groups q c →
+        price three unit q ≤ two → twenty-four ≤ c
+    required-at-two = threshold plant target four four (le_refl four) three free groups (price three unit)
+        two twenty-three (frontier plant target four four (le_refl four) three free groups
+            three singleton demands verified unit unit paid twenty-three)
+
+    pub direct-price : Works plant target four four (le_refl four) three free groups
+        (λ i. true) sixteen →
+        Best plant target four four (le_refl four) three free groups (price three unit)
+            (λ i. true) sixteen
+    direct-price works = (works, frontier plant target four four (le_refl four) three free groups
+        three singleton demands verified unit unit paid sixteen)
+
+    pub cycle-price : Works plant target four four (le_refl four) three free groups cycle twenty-four →
+        Best plant target four four (le_refl four) three free groups (price three unit) cycle twenty-four
+    cycle-price works = (works, frontier plant target four four (le_refl four) three free groups
+        three singleton demands verified unit unit paid twenty-four)

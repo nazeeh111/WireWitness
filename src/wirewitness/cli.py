@@ -462,7 +462,7 @@ def guard(args):
 
 
 def parser():
-    from . import channel, horizon, scan, tracking, variants
+    from . import allocation_cli, channel, horizon, scan, tracking, variants
 
     cli = argparse.ArgumentParser(
         prog="wirewitness", description="Compile an FPGA trigger or explain why no trigger can work."
@@ -623,6 +623,7 @@ def parser():
     channel.add_parser(sub)
     tracking.add_parser(sub)
     horizon.add_parser(sub)
+    allocation_cli.add_parser(sub)
     return cli
 
 

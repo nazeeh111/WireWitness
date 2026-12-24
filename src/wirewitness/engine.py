@@ -294,12 +294,12 @@ def write_bundle(out: Path, result, extra=None):
     write_files(out, result.project.binding, data)
 
 
-def write_files(out: Path, binding, data):
+def write_files(out: Path, binding, data, *, max_files=MAX_BUNDLE_FILES):
     if out.exists() or out.is_symlink():
         raise Error(f"Output already exists at {out}. Choose a fresh directory with --out.")
     # Only create a bundle the reader could accept. Reserve the manifest
     # for the final completion marker and bound payloads before any write.
-    if len(data) > MAX_BUNDLE_FILES or sum(map(len, data.values())) > MAX_BUNDLE_BYTES:
+    if len(data) > max_files or sum(map(len, data.values())) > MAX_BUNDLE_BYTES:
         raise Limit("Bundle exceeds file or byte limit. Reduce the design or capture size.")
     for name, content in data.items():
         require(
@@ -321,7 +321,7 @@ def write_files(out: Path, binding, data):
             stream.write(content)
 
 
-def read_files(out: Path, binding):
+def read_files(out: Path, binding, *, max_files=MAX_BUNDLE_FILES):
     require(out.is_dir(), "Expected a WireWitness bundle directory")
 
     def read(name):
@@ -339,7 +339,7 @@ def read_files(out: Path, binding):
     )
     names = {p.name for p in out.iterdir() if p.name != "manifest.json"}
     require(
-        len(names) <= MAX_BUNDLE_FILES
+        len(names) <= max_files
         and sum((out / name).lstat().st_size for name in names) <= MAX_BUNDLE_BYTES,
         "Bundle exceeds file or byte limit",
     )
@@ -409,6 +409,7 @@ def verify_artifacts(result, data, timeout, *, measurements=False, viewer=False)
             "0.2.0",
             "0.3.0",
             "0.4.0.dev0",
+            "0.4.0",
         ):
             regenerated["version"] = saved["version"]
         expected["report.json"] = canonical(
