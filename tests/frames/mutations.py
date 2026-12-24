@@ -1,4 +1,4 @@
-"""Exercise Rattle proof obligations on isolated copies of the ordinary Boolean reader."""
+"""Exercise Rattle proof obligations on isolated copies of the Boolean reader and joint prefix checker."""
 
 from __future__ import annotations
 
@@ -22,6 +22,21 @@ CASES = {
     "mode": ("read_problem", "root, mode, holes))", "root, 0, holes))"),
     "split": ("tree", "depth == 0 || i >= slots", "depth == 0 || i > slots"),
     "wrong_root": ("replay_checked", "slots, root) {", "slots, 0) {"),
+    "prefix_lower": (
+        "prefix_witnessed",
+        "gates.extend_from_copies(after);",
+        "gates.extend_from_copies(before);",
+    ),
+    "prefix_upper": (
+        "prefix_exact",
+        "replay(initial(n), before)",
+        "replay(initial(n), after)",
+    ),
+    "prefix_price": (
+        "prefix_optimal",
+        "priced(row, plan, claim),",
+        "priced(row, plan, 0),",
+    ),
     "boundary": (
         "request",
         "return Some(Request::Answer(proof));",
@@ -109,7 +124,7 @@ def main():
         with args.out.open("x") as f:
             json.dump(results, f, indent=2, sort_keys=True)
             f.write("\n")
-    print(f"Rejected {len(results)} reader changes at proof time")
+    print(f"Rejected {len(results)} checker changes at proof time")
 
 
 if __name__ == "__main__":

@@ -6,7 +6,7 @@ permissions:
 
 jobs:
   study:
-    if: github.repository == 'nazeeh111/WireWitness' && github.ref == 'refs/heads/codex/prove-cut-first' && github.actor == 'nazeeh111'
+    if: github.repository == 'nazeeh111/WireWitness' && github.ref == 'refs/heads/codex/prefix-controls' && github.actor == 'nazeeh111'
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     steps:
@@ -33,50 +33,43 @@ jobs:
           PY
             exit 1
           }
-      - name: Check known positive and negative transcripts
+
+      - name: Compare handwritten, mixed, archived and prefix frames
         run: |
           set -euo pipefail
-          python3 benchmarks/reject.py build/wirewitness-kernel
-          for input in docs/evidence/recurrence/closed.ww docs/evidence/mailbox/closed.ww benchmarks/model_proofs/forced.ww; do
-            build/wirewitness-kernel < "$input" > build/reader-check.txt
-            test "$(tail -n 1 build/reader-check.txt)" = CLOSED
-          done
-          python3 -B - <<'PY'
-          import hashlib, json
-          from pathlib import Path
-          doc=json.loads(Path("build/native/build.json").read_bytes())
-          print("::notice title=checked::" + json.dumps({"theorem":doc['steps'][-2],"executable":doc['steps'][-1],"sources":doc['sources']}))
-          PY
-      - name: Compare the native replies to independently predicted answers
-        run: python3 -B tests/frames/vectors.py build/wirewitness-kernel --corpus . --out build/frames.json
-      - name: Check the strengthened Boolean theorems with both AnTT kernels
+          python3 tests/frames/vectors.py build/wirewitness-kernel --corpus . --out build/frames.json 2>&1 | tee build/frames.log || {
+            echo "::error::$(tail -1 build/frames.log)"
+            exit 1
+          }
+      - name: Replay concrete quotations on the extended specification
         run: |
           export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
-          python3 -B tools/check_antt.py
-      - name: Record reproducible public measurements and hashes
+          make quote adaptive-proof tape-proof
+      - name: Check eleven intentionally broken variants of the Rattle implementation
+        run: |
+          set -euo pipefail
+          (ulimit -v 8388608 && python3 tests/frames/mutations.py --out build/mutations.json) 2>&1 | tee build/mutations.log || {
+            python3 -B - <<'PY'
+          import re, os
+          from pathlib import Path
+          data=Path('build/mutations.log').read_text()[-4000:]
+          data=re.sub(r'\x1b\[[0-9;]*m','',data).replace(os.environ['GITHUB_WORKSPACE']+'/', '')
+          print('::error title=mutations::'+data.replace('%','%25').replace('\n','%0A').replace('\r','%0D'))
+          PY
+            exit 1
+          }
+      - name: Save the receipts of the public experiments
         run: |
           python3 -B - <<'PY'
           import hashlib,json,zlib,base64
           from pathlib import Path
           def read(name):
-              return json.loads(Path(name).read_bytes())
-          old = read("docs/evidence/antt.json")
-          new = read("build/antt.json")
-          prior = old["libraries"].pop("ww")
-          ww = new["libraries"].pop("ww")
-          changes = {}
-          for name in ("phase","pulse","transfer"):
-              a = old["libraries"].pop(name)
-              b = new["libraries"].pop(name)
-              assert set(a["claims"])==set(b["claims"])
-              assert a["sha256"]==b["sha256"]
-              assert b["imports"]["kernel/specs/Lib.antt"]==ww["sha256"]
-              changes[name] = {**b,"claims":{k:v for k,v in b["claims"].items() if a["claims"][k]!=v}}
-          assert old==new
-          checks = read("build/frames.json")
-          assert len(checks["tests"]) == 65
-          assert len(ww["claims"]) == 32
-          result = {"native":read("build/native/build.json"),"ww":ww,"changes":changes,"old":prior["sha256"],"cases":checks}
+              return json.loads(Path("build/"+name+".json").read_bytes())
+          assert len(read("frames")["tests"]) == 88
+          assert read("frames")["kernel"]==read("native/build")["steps"][-1]["sha256"]
+          result = {k:read(k) for k in ("frames","mutations","quoted","adaptive","tape","native/build")}
+          for name in ("ranked-table","fifo-arithmetic"):
+              assert read(name)==json.loads(Path("docs/evidence/"+name+".json").read_bytes())
           data = (json.dumps(result,sort_keys=True,indent=2)+"\n").encode()
           compressed=base64.b64encode(zlib.compress(data,level=9)).decode()
           assert len(compressed) <= 33200
