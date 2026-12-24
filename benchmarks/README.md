@@ -16,6 +16,8 @@ Each RTL observation result has a specified sampling window and entry condition.
 
 [Three SPI questions](../integration/spi/) were published before the first attempt on Nandland’s controller. The follow-up keeps the earlier search limits and negative control in view. It compares the same detector implemented by shifts, minimum-state logic and inferred counters against hand implementations.
 
+[The SERV fetch aligner](../integration/serv/results.md) needed more than one bit between readings. Compare the twelve registered trials with a two-bit encoder, the original limits, the 64-clock RAM map and the measured cost of saving registers.
+
 ## What if the decision can wait?
 
 [Compare every fixed reporting delay](horizon/README.md) on eleven profiles. The experiment independently enumerates all 50 priced menus, then compiles default and compact observers at the feasible price changes. It includes cases where a smaller price costs more logic and cases where no later sample can help.

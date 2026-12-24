@@ -1,0 +1,448 @@
+{
+  "channel": {
+    "clique": [
+      0,
+      1,
+      4
+    ],
+    "decoder": [
+      [
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        1,
+        1
+      ],
+      [
+        0,
+        2,
+        1
+      ],
+      [
+        0,
+        3,
+        0
+      ],
+      [
+        0,
+        4,
+        0
+      ],
+      [
+        0,
+        5,
+        1
+      ],
+      [
+        0,
+        6,
+        1
+      ],
+      [
+        0,
+        7,
+        0
+      ],
+      [
+        1,
+        0,
+        1
+      ],
+      [
+        1,
+        1,
+        0
+      ],
+      [
+        1,
+        2,
+        0
+      ],
+      [
+        1,
+        3,
+        1
+      ],
+      [
+        1,
+        4,
+        1
+      ],
+      [
+        1,
+        5,
+        0
+      ],
+      [
+        1,
+        6,
+        0
+      ],
+      [
+        1,
+        7,
+        1
+      ],
+      [
+        2,
+        0,
+        0
+      ],
+      [
+        2,
+        1,
+        0
+      ],
+      [
+        2,
+        2,
+        0
+      ],
+      [
+        2,
+        3,
+        0
+      ],
+      [
+        2,
+        4,
+        0
+      ],
+      [
+        2,
+        5,
+        0
+      ],
+      [
+        2,
+        6,
+        0
+      ],
+      [
+        2,
+        7,
+        0
+      ]
+    ],
+    "encoder": [
+      [
+        0,
+        0
+      ],
+      [
+        1,
+        1
+      ],
+      [
+        2,
+        1
+      ],
+      [
+        3,
+        0
+      ],
+      [
+        4,
+        2
+      ],
+      [
+        5,
+        2
+      ],
+      [
+        6,
+        2
+      ],
+      [
+        7,
+        2
+      ]
+    ],
+    "hidden": null,
+    "raw": [
+      0,
+      1,
+      2
+    ],
+    "width": 2
+  },
+  "checker": "9a431d1b1046f34fdbda735eb0401215e40bdd2b0984cdc556725fee94e462d8",
+  "checks": [
+    {
+      "free": 0,
+      "gates": 1914,
+      "label": "Adjacent moves realize the pending-code table and all its answers",
+      "sha256": "ea0cd942fc3163aee3cda2d04f86a2b1d4c7903424cb4f195b7a383056d0d9a7"
+    },
+    {
+      "free": 3,
+      "gates": 15,
+      "label": "No exact subset below 3 raw wires",
+      "sha256": "e87a9379b755b498ad70868db8b3397fd90f14edecfbcd7b9c7fc867b7fdd5ea"
+    },
+    {
+      "free": 1,
+      "gates": 19,
+      "label": "No 1-bit channel after renaming clique labels",
+      "sha256": "3c033ab34b1d84bf214a0de8233f96829ee1d4ebc55e75b64378468babdecdea"
+    },
+    {
+      "free": 6,
+      "gates": 15635,
+      "label": "Check every wrap, first read and startup threshold of the circular buffer",
+      "sha256": "7aaa98296cfec41cee50ba10271d806a4da3ef69315f903765dfcdaa88ba51ee"
+    }
+  ],
+  "compiler": {
+    "inputs": {
+      "LICENSE": "d9a1bd691f04280a8369a4aa69b6be20c0e2ee6d164a17ad8a8ef49da8ea0ea9",
+      "README.md": "2f35551bac78e9123fd9b5f3d1f8e287920ebf451a484cda1ed7ddc9e5194c23",
+      "advance.json": "6ef31f506ed096d467220577547900f7a7601f1ec9324e06742fbc68100c5086",
+      "complete.json": "7e055abd3593e1a707b4855b0cddea91a039ba7dc2aef80ac73d7df034e06c3c",
+      "serv_aligner.v": "adeff8f442db6c93f48e551721146b40c398ab14dcb5b22339746329e7a24f3b",
+      "stray.json": "d34acc285efd4407e3666281c5fe5d51f75c014249ad93cf8eb71d115bdffae5"
+    },
+    "trials": {
+      "stray-ram": {
+        "bands": [
+          {
+            "cost": 3,
+            "end": 0,
+            "minimum_history": 0,
+            "pins": [
+              "i_ibus_adr[1]",
+              "i_ibus_adr[2]",
+              "i_wb_ibus_ack",
+              "o_wb_ibus_adr[2]",
+              "o_wb_ibus_cyc"
+            ],
+            "start": 0
+          },
+          {
+            "cost": 1,
+            "end": null,
+            "minimum_history": 0,
+            "pins": [
+              "i_ibus_adr[2]",
+              "o_wb_ibus_adr[2]",
+              "o_wb_ibus_cyc"
+            ],
+            "start": 1
+          }
+        ],
+        "binding": {
+          "netlist": "7de29cc19cbdcaa80dc988ac9820f3eb0233f98659d82ab1b033aa823e00d12a",
+          "project": "ae64464cc3f03baa5bb9be6b49bb6488a4a4dcc8b2cdcaff12f862deb7be6630",
+          "sources": {
+            "serv_aligner.v": "adeff8f442db6c93f48e551721146b40c398ab14dcb5b22339746329e7a24f3b"
+          }
+        },
+        "checker": "f745c078468de5f1a1f178ced71123bb5efc01e23986b79616809652658591ed",
+        "compile_ns": 2057822507,
+        "eda": {
+          "attachment": {
+            "dut_ports": 10,
+            "pin_bits": 3
+          },
+          "dut_preservation": {
+            "dut_output_bits": 66,
+            "state_bits": 17,
+            "tap_bus_bits": 3
+          },
+          "ring_relation": "inductive_resolver_queue",
+          "simulated_reset_edges": 6,
+          "simulated_samples": 338,
+          "yosys_step_checks": 2
+        },
+        "exit": 0,
+        "mapping": {
+          "carry": 7,
+          "cells": {
+            "SB_CARRY": 7,
+            "SB_DFF": 2,
+            "SB_DFFESR": 2,
+            "SB_DFFSR": 6,
+            "SB_LUT4": 18,
+            "SB_RAM40_4K": 1
+          },
+          "ff": 10,
+          "lut4": 18,
+          "ram": 1
+        },
+        "monitor": {
+          "address_bits": 6,
+          "band": 1,
+          "delay": 64,
+          "kind": "ram",
+          "pending_code": {
+            "bits": 2,
+            "clique": [
+              0,
+              1,
+              4
+            ],
+            "messages": 3,
+            "raw_bits": 3
+          },
+          "pins": [
+            {
+              "index": 0,
+              "net": "i_ibus_adr[2]",
+              "oldest": 0
+            },
+            {
+              "index": 1,
+              "net": "o_wb_ibus_adr[2]",
+              "oldest": 0
+            },
+            {
+              "index": 2,
+              "net": "o_wb_ibus_cyc",
+              "oldest": 0
+            }
+          ],
+          "previous_samples": 0,
+          "ram_bits": 64,
+          "register_bits": 11,
+          "state_bits": 75,
+          "sticky_bits": 1,
+          "valid": "warm"
+        },
+        "moves": 32,
+        "questions": 49,
+        "replay_ns": 1009272527,
+        "sha256": {
+          "attached.sv": "8b2acf51de4485c081df8ac1b33102529406f83ee0e3d761db3de6428467d4ad",
+          "closed.ww": "ae25677d9ec989ab64d84664c1df3fe70416d29a523593cc7942bf968b8c8e09",
+          "horizon.json": "4efeece4a6973030e0cc5d65b3929f760e1d8762e0d9a0699152552fc501d55a",
+          "instrumented.sv": "a726d72638e9f51e3f9550444058976ddca09977d363308033ec6a1647410680",
+          "monitor.sv": "d53459671c314f1dd7cc02adbe6f7a6a8cfe025a5854c5637c05185dad1ec4ed"
+        },
+        "states": 2,
+        "status": "replayed"
+      }
+    }
+  },
+  "hardware": {
+    "inputs": {
+      "cells_sim.v": "b5b2bcd86c0d6eea269015aaebff1d5fb66e7ec3f7eded0bde07406e5ac99527",
+      "cuts.sv": "0d9aa7518f18270343a39dff084f359f461f56430a200ab4a494888b9c1d5738",
+      "miter.sv": "4e7a154d4a909211f934772bae436e3314471cf01478c6e2cb0d03673f3e0c21",
+      "serv_aligner.v": "adeff8f442db6c93f48e551721146b40c398ab14dcb5b22339746329e7a24f3b",
+      "sim.sv": "01e232d7f634a1728d7c84a85658c7099e9ef55eccfe50be5f7c7813bd15cc18"
+    },
+    "profiles": {
+      "stray-ram": {
+        "faults": {
+          "address": {
+            "edge": 1
+          },
+          "aliased_tap": {
+            "edge": 133
+          }
+        },
+        "mapped": {
+          "advances": 794,
+          "alarms": 317,
+          "cancelled": 3,
+          "clears": 43,
+          "completions": 389,
+          "edges": 1431,
+          "stalls": 326,
+          "strays": 389,
+          "wraps": 330
+        },
+        "routes": [
+          {
+            "cells": 26,
+            "io": 8,
+            "mhz": 194.363,
+            "ram": 1,
+            "seed": 1
+          },
+          {
+            "cells": 26,
+            "io": 8,
+            "mhz": 207.039,
+            "ram": 1,
+            "seed": 7
+          },
+          {
+            "cells": 26,
+            "io": 8,
+            "mhz": 192.271,
+            "ram": 1,
+            "seed": 29
+          }
+        ],
+        "simulation": {
+          "attached": {
+            "advances": 795,
+            "alarms": 339,
+            "cancelled": 1,
+            "clears": 39,
+            "completions": 389,
+            "edges": 1431,
+            "stalls": 327,
+            "strays": 389,
+            "wraps": 330
+          },
+          "flat": {
+            "advances": 795,
+            "alarms": 339,
+            "cancelled": 1,
+            "clears": 39,
+            "completions": 389,
+            "edges": 1431,
+            "stalls": 327,
+            "strays": 389,
+            "wraps": 330
+          },
+          "restart": {
+            "advances": 794,
+            "alarms": 317,
+            "cancelled": 3,
+            "clears": 43,
+            "completions": 389,
+            "edges": 1431,
+            "stalls": 326,
+            "strays": 389,
+            "wraps": 330
+          }
+        }
+      }
+    },
+    "protocol_pdr": "proved",
+    "tools": {
+      "iverilog": "Icarus Verilog version 14.0 (devel) (s20260301-670-g2b8d42dc0-dirty)",
+      "nextpnr-ice40": "\"nextpnr-ice40\" -- Next Generation Place and Route (Version nextpnr-0.11.1-79-g22c5adf4)",
+      "yosys": "Yosys 0.70+219 (git sha1 5053d0e26, Release, Clang /usr/bin/clang++ 21.1.8)"
+    }
+  },
+  "mapping": {
+    "after_sampled_clear": "inductive",
+    "cells_sim_sha256": "b5b2bcd86c0d6eea269015aaebff1d5fb66e7ec3f7eded0bde07406e5ac99527",
+    "detected_faults": [
+      "RADDR",
+      "WDATA"
+    ],
+    "gate": "0cca6afa7a6717a00165ac477fd2ebc8c64b04e4dd339301efa05635ea3a76f8",
+    "mapped_miter_sha256": "f8f9ef1c071c664cc00b656a34199e3c60eacb15df37bdd3a73c8f5e5f7c7f81",
+    "monitor_sha256": "d53459671c314f1dd7cc02adbe6f7a6a8cfe025a5854c5637c05185dad1ec4ed",
+    "script_sha256": "83fdb6ea96d05179761747cee82a2d699c154834223c8f85f5776c439686421b",
+    "slots": 64,
+    "source_step_sha256": "1fd1c619b751b132abf10d3a333599f6eba73b3300ed2220f11b637a45a4a45b"
+  },
+  "revision": "18ab84d607fd9cb2e766e9941fcf9e764474b47c",
+  "tools": {
+    "checker_sha256": "f745c078468de5f1a1f178ced71123bb5efc01e23986b79616809652658591ed",
+    "iverilog": "Icarus Verilog version 14.0 (devel) (s20260301-670-g2b8d42dc0-dirty)",
+    "nextpnr": "\"nextpnr-ice40\" -- Next Generation Place and Route (Version nextpnr-0.11.1-79-g22c5adf4)",
+    "python": "3.13.18",
+    "yosys": "Yosys 0.70+219 (git sha1 5053d0e26, Release, Clang /usr/bin/clang++ 21.1.8)",
+    "z3": "Z3 version 4.15.5 - 64 bit"
+  }
+}

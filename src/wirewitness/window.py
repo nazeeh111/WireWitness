@@ -31,7 +31,8 @@ class Action:
 
 
 class Window:
-    def __init__(self, circuit):
+    def __init__(self, circuit, *, origin=None):
+        self.origin = origin
         self.circuit = circuit
         self.spec = s = circuit.spec
         self.graph = g = circuit.graph

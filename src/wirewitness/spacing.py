@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from .common import Limit, canonical
 from .hardware import probe_map
 from .obligations import Network
+from .plant import explicit_columns, pack_words
 from .residual import _bits, _mux, _select
 from .spacing_rtl import SpacedRTL
 from .spec import integer, require
@@ -277,6 +278,7 @@ def rule_claim(p, chosen, plan, budget):
     path to s since the last hit. Before the first hit no restriction
     is needed. After a hit, age is zero and can grow by at most one.
     """
+    explicit_columns(p, chosen)
     h = plan["gap"] - 1
     seeds = {f"quiet:{s}:{j}": int(value > j) for s, value in enumerate(plan["age"]) for j in range(h)}
     for i, (_, word, hit, _, _) in enumerate(p.moves):
@@ -422,16 +424,15 @@ class Spaced(SpacedRTL):
         self.fill = delay + prior
         if not 1 <= len(chosen) <= MAX_WORD:
             raise Limit("Pulse coding needs from one to eight explicit bus bits")
+        explicit_columns(p, chosen)
+        self._origin = p.w.origin
         self.chosen = sorted(chosen, key=lambda i: p.w.all_taps[i].label)
         self.pins = probe_map(p.w, self)
         self.width = len(self.pins)
         require(self.width == len(self.chosen), "Aliased pulse pins")
         if record is None:
             cap = integer(cap, "pulse block limit", 1, MAX_BLOCK)
-            symbols = [
-                sum((word >> k & 1) << i for i, k in enumerate(self.chosen))
-                for _, word, _, _, _ in p.moves
-            ]
+            symbols = pack_words(p.moves, self.chosen)
             record = discover(p, symbols, self.width, budget)
             counts = cardinalities(delay, record["gap"])
             sizes, potential = choose_blocks(counts, cap)

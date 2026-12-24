@@ -16,7 +16,57 @@ class RingRTL(Monitor):
     """Hardware and independent induction for a certified pulse resolver."""
 
     async_clear = False
-    when_zero = ()
+    candidate = confirm = when_zero = ()
+    code = None
+
+    def _resolver(self):
+        """Encode first samples by equality and decode the next by code."""
+        w = self.width
+        if self.code is None:
+            answer = "pending && confirm"
+            if self.when_zero:
+                answer = f"pending ? confirm : ({_predicate(self.when_zero, w)})"
+            return (
+                f"""    wire candidate = {_predicate(self.candidate, w)};
+    wire confirm = {_predicate(self.confirm, w)};
+    reg pending, warmed;""",
+                answer,
+            )
+        code = self.code
+        lines = [f"    wire [{code.bits - 1}:0] candidate;"]
+        for j in range(code.bits):
+            words = [x for x, c in enumerate(code.send) if c >> j & 1]
+            lines.append(f"    assign candidate[{j}] = {_predicate(words, w)};")
+        lines.extend([f"    reg [{code.bits - 1}:0] pending;", "    reg warmed;"])
+        terms = [
+            f"(pending == {code.bits}'d{c} && ({_predicate(words, w)}))"
+            for c, words in enumerate(code.accept)
+            if words
+        ]
+        return "\n".join(lines), " || ".join(terms) or "1'b0"
+
+    def _reference(self):
+        """Index independent truth masks with the packed code and probe."""
+        w = self.width
+        if self.code is None:
+            starts = sum(1 << x for x in self.candidate)
+            confirms = sum(1 << x for x in self.confirm)
+            when_zero = sum(1 << x for x in self.when_zero)
+            tables = f"""    localparam [{(1 << w) - 1}:0] START = {1 << w}'h{starts:x};
+    localparam [{(1 << w) - 1}:0] CONFIRM = {1 << w}'h{confirms:x};
+    localparam [{(1 << w) - 1}:0] ZERO = {1 << w}'h{when_zero:x};"""
+            return tables, "!clear && START[probe]", "(previous ? CONFIRM[probe] : ZERO[probe])"
+        n = 1 << w
+        code = self.code
+        masks = []
+        for i in range(code.bits):
+            mask = sum(((c >> i) & 1) << x for x, c in enumerate(code.send))
+            masks.append(f"    localparam [{n - 1}:0] START_{i} = {n}'h{mask:x};")
+        table = sum(1 << (n * c + y) for c, row in enumerate(code.accept) for y in row)
+        total = n << code.bits
+        masks.append(f"    localparam [{total - 1}:0] RESOLVE = {total}'h{table:x};")
+        start = "{" + ", ".join(f"START_{j}[probe]" for j in reversed(range(code.bits))) + "}"
+        return "\n".join(masks), "clear ? 0 : " + start, "RESOLVE[{previous, probe}]"
 
     def rtl(self):
         d, a = self.delay, self.address_bits
@@ -37,9 +87,7 @@ class RingRTL(Monitor):
             "Invalid pulse resolver masks",
         )
         legend = "\n".join(f"// probe[{p['index']}] = {p['net']}" for p in self.pins)
-        answer = "pending && confirm"
-        if self.when_zero:
-            answer = f"pending ? confirm : ({_predicate(self.when_zero, self.width)})"
+        logic, answer = self._resolver()
         return f"""// WireWitness. Sample before every rising edge, including idle clocks.
 // A valid alarm at t reports the event at t - {d}.
 // Sample clear high first. Wait for {self.fill} active edges before valid.
@@ -51,9 +99,7 @@ module ww_monitor (
     output wire valid, alarm,
     output reg sticky
 );
-    wire candidate = {_predicate(self.candidate, self.width)};
-    wire confirm = {_predicate(self.confirm, self.width)};
-    reg pending, warmed;
+{logic}
     reg [{a - 1}:0] cursor;
     // One clock resolves the candidate. Another clocks the RAM output.
     // A nonzero distance below the depth keeps both ports distinct.
@@ -88,16 +134,19 @@ endmodule
         d, a, w = self.delay, self.address_bits, self.width
         depth = 1 << a
         slots = "\n".join(f"        .\\memory[{i}] (store[{i}])," for i in range(depth))
-        starts = sum(1 << x for x in self.candidate)
-        confirms = sum(1 << x for x in self.confirm)
-        when_zero = sum(1 << x for x in self.when_zero)
+        masks, start, resolved = self._reference()
+        outputs = "warmed, pending, delayed;"
+        state = "previous, expected_sticky, applied;"
+        if self.code:
+            outputs = f"warmed, delayed;\n    wire [{self.code.bits - 1}:0] pending;"
+            state = f"[{self.code.bits - 1}:0] previous;\n    reg expected_sticky, applied;"
         return f"""module ww_step(
     input wire clk, clear,
     input wire [{w - 1}:0] probe,
     input wire [{a - 1}:0] address,
     output wire outputs_ok, state_ok
 );
-    wire valid, alarm, sticky, warmed, pending, delayed;
+    wire valid, alarm, sticky, {outputs}
     wire [{a - 1}:0] cursor, read_slot;
     wire [{depth - 1}:0] store;
     ww_monitor dut(
@@ -105,13 +154,11 @@ endmodule
         .*
     );
     // Independent truth masks and shift register over arbitrary probe words.
-    localparam [{(1 << w) - 1}:0] START = {1 << w}'h{starts:x};
-    localparam [{(1 << w) - 1}:0] CONFIRM = {1 << w}'h{confirms:x};
-    localparam [{(1 << w) - 1}:0] ZERO = {1 << w}'h{when_zero:x};
+{masks}
     localparam integer D = {d}, FILL = {self.fill};
     reg [D-2:0] queue;
     reg [{self.fill.bit_length() - 1}:0] age;
-    reg previous, expected_sticky, applied;
+    reg {state}
     reg [{a - 1}:0] chosen;
     wire ready = !clear && age == FILL;
     wire hit = ready && queue[D-2];
@@ -141,8 +188,8 @@ endmodule
     always @(posedge clk) begin
         chosen <= address;
         applied <= applies;
-        previous <= !clear && START[probe];
-        queue <= clear ? 0 : {{queue[D-3:0], (previous ? CONFIRM[probe] : ZERO[probe])}};
+        previous <= {start};
+        queue <= clear ? 0 : {{queue[D-3:0], {resolved}}};
         expected_sticky <= !clear && (expected_sticky || hit);
         if (clear) age <= 0;
         else if (age < FILL) age <= age + 1'b1;
@@ -191,6 +238,10 @@ sat -verify -seq 2 -enable_undef -set-def-inputs -set-init-def -prove-skip 1 -pr
         quiet = next((w for w in words if w not in self.candidate), 0)
         take = next(iter(self.candidate), 0)
         yes = next(iter(self.confirm), 0)
+        if self.code:
+            take, yes = next(
+                (x, row[0]) for x, c in enumerate(self.code.send) if (row := self.code.accept[c])
+            )
         pulse = [quiet] * self.prior + [take, yes] + [quiet] * (self.delay - 2)
         return [
             None,
@@ -219,7 +270,9 @@ sat -verify -seq 2 -enable_undef -set-def-inputs -set-init-def -prove-skip 1 -pr
                 continue
             valid = len(epoch) >= self.fill
             hit = False
-            if valid:
+            if valid and self.code:
+                hit = self.code.event(epoch[-self.delay], epoch[1 - self.delay])
+            elif valid:
                 saved = epoch[-self.delay] in self.candidate
                 hit = epoch[1 - self.delay] in (self.confirm if saved else self.when_zero)
             epoch.append(word)

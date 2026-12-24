@@ -26,12 +26,14 @@ BEST = [0, 0, 513, *BOUND[2:], 1, 1, 2, 2, 3, 0, 1, 2, 0, 0]
 # x -> !x on slot 3 -> x on slot 4. Buy !x for three and invert
 # the purchased sample in the separate detector. The lower witnesses
 # are x=1 and x=0. The upper tree splits on slot 3 after the first gate.
+# fmt: off
 PREFIX = [
     0, 0, 514, 1, 1, 1, 3,
     3, 2, 2, 2, 3, 3, 1, 4, 0, 1, 3,
     0, 0, 3, 3, 1, 0, 1, 1, 0, 1, 0,
     1, 1, 2, 2, 3,
 ]
+# fmt: on
 BRANCH = [0, 1, 3, 0, 0]
 DISCOVER = [1, 3, 1, 3]
 PREFIX_REPLY = b"1 3\n0\n0\n"

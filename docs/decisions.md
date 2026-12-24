@@ -2,6 +2,10 @@
 
 This is an index of decisions that affect interpretation of evidence. For commands, start at [installation](install.md) and [replay](verification.md). Each receipt describes one run. Build locally to check it again.
 
+## 2026-12-24 · Bind the saved word to every move
+
+Review of the two-reading RAM path found that a Python caller could supply projected-away payload pins or a coalesced first-word array. Both could omit necessary responses while the remaining questions passed. A changed ACK condition behind the same ports also escaped a low-level installation check. Now check every packed word before grouping, reject omitted columns and bind installation to project, source and netlist bytes. Copy returned reports so annotating one cannot silently change a later price claim. The [SERV regression](../tests/test_delay_ram.py) includes an [attached simulation](../tests/serv_probe.sv) with two payload values. The ordinary CLI already projected out the independent pin.
+
 ## 2026-12-24 · Price storage separately from probes
 
 Two detectors can agree on every legal execution yet need different memory on impossible input words. Preserve the original completion when it matters. On a refinement, require a verified upper bound on all legal moves and concrete, mutually distinguishable legal histories for the lower bound. The [AXI comparison](../benchmarks/residual/) keeps three earlier inconclusive runs. Paired projection recovered them with the original native search budget.

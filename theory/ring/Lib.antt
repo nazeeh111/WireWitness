@@ -15,8 +15,8 @@ from std.Path use ap, sym, refl, ◌≡◌, ◌∙◌
 from residual.Observer use Mealy, memory
 from residual use gate
 from access use Plant, Legal, Correct
-from residual.Counts use Slots, count, capacity
-from residual use Tape, number, bits, bits-number
+from residual.Counts use Slots, count, capacity, Clique, clique-bound
+from residual use Tape, number, bits, bits-number, encode, decode, roundtrip
 from std.Bool use false≢true
 from std.Nat use suc-ne-zero, suc_inj
 from std.Logic use ◌↔◌
@@ -45,20 +45,26 @@ pub record Schedule {A : Type 0} (l : Layout A) (k f : ℕ) : Type 0 where
     pub cold : (j : ℕ) → j < f → l.stop (offset l l.origin j) ≡ false
     pub full : l.stop (offset l l.origin f) ≡ true
 
-pub record Registers (A : Type 0) : Type 0 where
+-- Only the previous candidate needs to range over M. All resolved
+-- reports, the memory array and its synchronous read port stay binary.
+pub record Storage (A M : Type 0) : Type 0 where
     pub cursor : A
     pub filled : Bool
-    pub prior : Bool
+    pub prior : M
     pub ram : A → Bool
     pub readout : Bool
     pub sticky : Bool
+
+-- The binary case remains the interface for spacing certificates.
+abbrev pub Registers : Type 0 → Type 0
+Registers A = Storage A Bool
 
 mod _ {A : Type 0} (l : Layout A) where
     pub next : (q : A) (j : ℕ) → l.advance (offset l q j) ≡ offset l q (suc j)
     next q zero = refl
     next q (suc j) = next (l.advance q) j
 
-    abbrev pub store : Registers A → Bool → A → Bool
+    abbrev pub store : {M : Type 0} → Storage A M → Bool → A → Bool
     store r bit addr = ite (l.eq addr r.cursor) bit (r.ram addr)
 
     mod _ (k f : ℕ) (schedule : Schedule l k f) where
@@ -67,22 +73,22 @@ mod _ {A : Type 0} (l : Layout A) where
 
         -- The memory output cannot depend on whether a primitive samples
         -- before or after the write. Both ports use the old cursor.
-        pub read-order : (r : Registers A) (bit : Bool) →
+        pub read-order : {M : Type 0} (r : Storage A M) (bit : Bool) →
             store r bit (l.head r.cursor) ≡ r.ram (l.head r.cursor)
         read-order r bit = if_neg (l.eq (l.head r.cursor) r.cursor)
             (no-collision r.cursor) bit (r.ram (l.head r.cursor))
 
-        pub arrives : (r : Registers A) (b : Bool) →
+        pub arrives : {M : Type 0} (r : Storage A M) (b : Bool) →
             store r b (l.head (offset l r.cursor k)) ≡ b
         arrives r b = if_pos (l.eq (l.head (offset l r.cursor k)) r.cursor)
             (schedule.returns r.cursor) b (r.ram (l.head (offset l r.cursor k)))
 
-        pub preserved : (r : Registers A) (b : Bool) (j : ℕ) → j < k →
+        pub preserved : {M : Type 0} (r : Storage A M) (b : Bool) (j : ℕ) → j < k →
             store r b (l.head (offset l r.cursor j)) ≡ r.ram (l.head (offset l r.cursor j))
         preserved r b j before = if_neg (l.eq (l.head (offset l r.cursor j)) r.cursor)
             (schedule.apart r.cursor j before) b (r.ram (l.head (offset l r.cursor j)))
 
-abbrev pub output : {A : Type 0} → Registers A → Bool → Bool × Bool
+abbrev pub output : {A M : Type 0} → Storage A M → Bool → Bool × Bool
 output r true = (false, false)
 output r false = (r.filled, r.filled && r.readout)
 
@@ -99,25 +105,27 @@ mod _ {E : Type 0} (hit : E → Bool) (k f : ℕ) where
 
 -- The plant hypothesis speaks only about adjacent samples. In particular
 -- no refractory period is needed when the RAM stores every resolved bit.
-mod _ {S E W : Type 0} (p : Plant S E) (hit : E → Bool) (see : E → W)
-      (candidate : W → Bool) where
-    abbrev pub Resolves : (Bool → W → Bool) → Type 0
+mod _ {S E W M : Type 0} (p : Plant S E) (hit : E → Bool) (see : E → W)
+      (candidate : W → M) where
+    abbrev pub Resolves : (M → W → Bool) → Type 0
     Resolves resolve = (s : S) (xs : List E) (x y : E) → Legal p s (y ∷ x ∷ xs) →
         resolve (candidate (see x)) (see y) ≡ hit x
 
-    pub from-rows : (resolve : Bool → W → Bool) →
+    pub from-rows : (resolve : M → W → Bool) →
         ((x y : E) → p.allow x ≡ true → p.allow y ≡ true → p.source y ≡ p.next x →
             resolve (candidate (see x)) (see y) ≡ hit x) → Resolves resolve
     from-rows resolve good s xs x y path = good x y path.0.2 path.2 path.1
 
+mod _ {S E W : Type 0} (p : Plant S E) (hit : E → Bool) (see : E → W)
+      (candidate : W → Bool) where
     pub from-spacing : (h : ℕ) (confirm : W → Bool) → Rules p hit h see candidate confirm →
-        Resolves (λ b w. b && confirm w)
+        Resolves p hit see candidate (λ b w. b && confirm w)
     from-spacing h confirm rules = rules.0
 
-mod _ {A W : Type 0} (l : Layout A) (candidate : W → Bool) (resolve : Bool → W → Bool) where
+mod _ {A W M : Type 0} (l : Layout A) (candidate : W → M) (resolve : M → W → Bool) where
     -- The input register and the read port still sample on a clear.
     -- Neither RAM nor the registered read data needs initialization.
-    abbrev pub tick : Registers A → Bool → W → Registers A
+    abbrev pub tick : Storage A M → Bool → W → Storage A M
     tick r true x = record {
         cursor = l.origin; filled = false; prior = candidate x;
         ram = cond l.write-on-clear (store l r (resolve r.prior x)) r.ram;
@@ -129,7 +137,7 @@ mod _ {A W : Type 0} (l : Layout A) (candidate : W → Bool) (resolve : Bool →
         readout = r.ram (l.head r.cursor); sticky = (output r false).1 || r.sticky
     }
 
-    pub sampled-clear : (r : Registers A) (w : W) →
+    pub sampled-clear : (r : Storage A M) (w : W) →
         (output r true ≡ (false, false)) ×
         ((tick r true w).cursor ≡ l.origin) × ((tick r true w).filled ≡ false) ×
         ((tick r true w).sticky ≡ false) ×
@@ -138,8 +146,8 @@ mod _ {A W : Type 0} (l : Layout A) (candidate : W → Bool) (resolve : Bool →
         ((tick r true w).prior ≡ candidate w)
     sampled-clear r w = (refl, refl, refl, refl, refl, refl, refl)
 
-    mod _ (initial : Registers A) (start : W) where
-        abbrev pub machine : Mealy (Registers A) W
+    mod _ (initial : Storage A M) (start : W) where
+        abbrev pub machine : Mealy (Storage A M) W
         machine = record {
             initial = tick initial true start;
             update = λ r x. tick r false x;
@@ -147,7 +155,7 @@ mod _ {A W : Type 0} (l : Layout A) (candidate : W → Bool) (resolve : Bool →
         }
 
         mod _ {E : Type 0} (see : E → W) where
-            abbrev pub state : List E → Registers A
+            abbrev pub state : List E → Storage A M
             state xs = memory machine (map see xs)
 
             pub cursor : (xs : List E) → (state xs).cursor ≡ offset l l.origin (length xs)
@@ -168,12 +176,12 @@ mod _ {A W : Type 0} (l : Layout A) (candidate : W → Bool) (resolve : Bool →
                         ∙ schedule.full
                     | inr later ↦ ap (λ b. b || l.stop (state xs).cursor) (warm xs later) ]
 
-mod _ {A W E S : Type 0} (l : Layout A) (k f : ℕ) (schedule : Schedule l k f)
+mod _ {A W E S M : Type 0} (l : Layout A) (k f : ℕ) (schedule : Schedule l k f)
       (p : Plant S E) (hit : E → Bool) (see : E → W)
-      (candidate : W → Bool) (resolve : Bool → W → Bool)
+      (candidate : W → M) (resolve : M → W → Bool)
       (good : Resolves p hit see candidate resolve) where
-    mod _ (initial : Registers A) (start : W) where
-        abbrev regs : List E → Registers A
+    mod _ (initial : Storage A M) (start : W) where
+        abbrev regs : List E → Storage A M
         regs = state l candidate resolve initial start see
 
         mod _ (s : S) where
@@ -245,7 +253,7 @@ mod _ {A W E S : Type 0} (l : Layout A) (k f : ℕ) (schedule : Schedule l k f)
     -- Arbitrary values of every register, RAM bit and clear-edge probe
     -- are allowed before each new interval. The three visible outputs
     -- on its next active sample cannot reveal those stale values.
-    pub independent : (r q : Registers A) (u v : W) (s : S) (xs : List E) → Legal p s xs →
+    pub independent : (r q : Storage A M) (u v : W) (s : S) (xs : List E) → Legal p s xs →
         (output (state l candidate resolve r u see xs) false ≡
             output (state l candidate resolve q v see xs) false) ×
         ((state l candidate resolve r u see xs).sticky ≡ (state l candidate resolve q v see xs).sticky)
@@ -264,17 +272,17 @@ epoch [] = []
 epoch (clear w ∷ xs) = []
 epoch (sample x ∷ xs) = x ∷ epoch xs
 
-mod _ {A W E : Type 0} (l : Layout A) (candidate : W → Bool) (resolve : Bool → W → Bool)
-      (see : E → W) (initial : Registers A) (start : W) where
+mod _ {A W E M : Type 0} (l : Layout A) (candidate : W → M) (resolve : M → W → Bool)
+      (see : E → W) (initial : Storage A M) (start : W) where
     -- Start just before a mandatory sampled clear. execute returns the
     -- register values after that edge and all later clocks in xs.
-    abbrev pub execute : List (Clock E W) → Registers A
+    abbrev pub execute : List (Clock E W) → Storage A M
     execute [] = tick l candidate resolve initial true start
     execute (clear w ∷ xs) = tick l candidate resolve (execute xs) true w
     execute (sample x ∷ xs) = tick l candidate resolve (execute xs) false (see x)
 
     pub restart : (xs : List (Clock E W)) →
-        (r : Registers A) × (w : W) × (execute xs ≡ state l candidate resolve r w see (epoch xs))
+        (r : Storage A M) × (w : W) × (execute xs ≡ state l candidate resolve r w see (epoch xs))
     restart [] = (initial, start, refl)
     restart (clear w ∷ xs) = (execute xs, w, refl)
     restart (sample x ∷ xs) =
@@ -401,9 +409,11 @@ mod _ (d prior n : ℕ) (fits : prior + suc (suc (suc d)) ≤ n)
             correct layout (suc d) (suc (suc (prior + d))) schedule p hit see candidate
                 (λ b x. b && confirm x) (from-spacing p hit see candidate h confirm laws) initial start
 
-        -- A row certificate can instead justify an arbitrary binary
+    mod _ {E S W M : Type 0} (p : Plant S E) (hit : E → Bool) (see : E → W)
+          (candidate : W → M) (initial : Storage (Fin n) M) (start : W) where
+        -- A row certificate can instead justify an arbitrary message
         -- resolver without a spacing premise.
-        pub circular-trace : (resolve : Bool → W → Bool) →
+        pub circular-trace : (resolve : M → W → Bool) →
             ((x y : E) → p.allow x ≡ true → p.allow y ≡ true → p.source y ≡ p.next x →
                 resolve (candidate (see x)) (see y) ≡ hit x) →
             (s : S) (xs : List (Clock E W)) → Legal p s (epoch xs) →
@@ -535,7 +545,7 @@ mod _ {W : Type 0} where
     clocks u [] = refl
     clocks u (x ∷ xs) = ap suc (clocks x xs)
 
-    mod _ (candidate : W → Bool) (resolve : Bool → W → Bool) where
+    mod _ {M : Type 0} (candidate : W → M) (resolve : M → W → Bool) where
         abbrev label : W × W → Bool
         label edge = resolve (candidate edge.0) edge.1
 
@@ -575,7 +585,7 @@ mod _ {W : Type 0} where
             -- equality to raw probe history. The resolver certificate is
             -- needed separately to identify the report with a DUT event.
             pub raw-trace : {A : Type 0} (l : Layout A) → Schedule l k f →
-                (initial : Registers A) (start : W) (xs : List (Clock W W)) →
+                (initial : Storage A M) (start : W) (xs : List (Clock W W)) →
                 let r = execute l candidate resolve (λ x. x) initial start xs in
                 (output r false ≡ expected (epoch xs)) × (r.sticky ≡ latched (epoch xs))
             raw-trace l ok initial start xs =
@@ -590,3 +600,50 @@ mod _ {W : Type 0} where
                  (λ i. (shift i).sticky) ∙
                  sticky-exact l k f ok graph label graph.source candidate resolve rows
                     cut.0 cut.1 (oldest start ws) es (path start ws) ∙ held start ws)
+
+-- The pending register is a one-way message. A sender observes the
+-- first word. The receiver sees the message and only the next word.
+-- Use actual legal paths here. Unreachable rows cannot raise the bound.
+mod _ {S E W : Type 0} (p : Plant S E) (hit : E → Bool) (see : E → W) where
+    abbrev pub Consecutive : Type 0
+    Consecutive = (s : S) × (xs : List E) × (x : E) × (y : E) × Legal p s (y ∷ x ∷ xs)
+
+    abbrev first-word : Consecutive → W
+    first-word row = see row.2
+
+    abbrev next-word : Consecutive → W
+    next-word row = see row.3
+
+    abbrev earlier-hit : Consecutive → Bool
+    earlier-hit row = hit row.2
+
+    -- Each pair of distinct vertices needs two paths with those first
+    -- words, a common second word and opposite answers.
+    mod _ (k : ℕ) (vertex : Slots k → W) where
+        abbrev pub PendingClique : Type 0
+        PendingClique = Clique first-word next-word earlier-hit vertex
+
+        pub pending-bits : PendingClique → (w : ℕ) (send : W → Tape Bool w)
+            (read : Tape Bool w → W → Bool) → Resolves p hit see send read → k ≤ capacity w
+        pending-bits edges w send read ok =
+            let inject = clique-bound first-word next-word earlier-hit vertex edges send read
+                (λ row. ok row.0 row.1 row.2 row.3 row.4) in
+            count k (capacity w) (λ i. number w (send (vertex i)))
+                (λ i j eq. inject i j (sym (bits-number w (send (vertex i)))
+                    ∙ ap (bits w) eq ∙ bits-number w (send (vertex j))))
+
+        -- With a matching k-symbol resolver this is an exact width
+        -- criterion, restricted to the one-message architecture.
+        pub pending-width : PendingClique → (seed : W) (send : W → Slots k)
+            (read : Slots k → W → Bool) → Resolves p hit see send read → (w : ℕ) →
+            ((f : W → Tape Bool w) × (g : Tape Bool w → W → Bool) ×
+                Resolves p hit see f g) ↔ (k ≤ capacity w)
+        pending-width edges seed send read ok w =
+            (λ fg. pending-bits edges w fg.0 fg.1 fg.2,
+             λ room. let m : Mealy (Slots k) W = record {
+                initial = send seed; update = λ q x. send x; output = read
+             } in
+             (λ x. encode k m w room (send x),
+              λ q. read (decode k m w room q),
+              λ s xs x y path. ap (λ q. read q (see y))
+                (roundtrip k m w room (send (see x))) ∙ ok s xs x y path))

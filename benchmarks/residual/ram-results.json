@@ -4,8 +4,8 @@
     "10": {
       "checker_sha256": "f745c078468de5f1a1f178ced71123bb5efc01e23986b79616809652658591ed",
       "compile": {
-        "elapsed_ns": 1841783451,
-        "peak_child_bytes": 89604096
+        "elapsed_ns": 2296230265,
+        "peak_child_bytes": 89874432
       },
       "delay": 10,
       "eda": {
@@ -91,8 +91,8 @@
         }
       ],
       "replay": {
-        "elapsed_ns": 1089016037,
-        "peak_child_bytes": 100188160
+        "elapsed_ns": 1344333559,
+        "peak_child_bytes": 99528704
       },
       "sha256": {
         "attached.sv": "c077db2742ea47ceb7462664064d6107559b33873cde75ce85fcb6c244c573b2",
@@ -205,8 +205,8 @@
       },
       "checker_sha256": "f745c078468de5f1a1f178ced71123bb5efc01e23986b79616809652658591ed",
       "compile": {
-        "elapsed_ns": 3197309074,
-        "peak_child_bytes": 137359360
+        "elapsed_ns": 3698860739,
+        "peak_child_bytes": 137203712
       },
       "delay": 128,
       "eda": {
@@ -292,8 +292,8 @@
         }
       ],
       "replay": {
-        "elapsed_ns": 2344223940,
-        "peak_child_bytes": 137297920
+        "elapsed_ns": 2697019511,
+        "peak_child_bytes": 137330688
       },
       "sha256": {
         "attached.sv": "c077db2742ea47ceb7462664064d6107559b33873cde75ce85fcb6c244c573b2",
@@ -403,8 +403,8 @@
     "3": {
       "checker_sha256": "f745c078468de5f1a1f178ced71123bb5efc01e23986b79616809652658591ed",
       "compile": {
-        "elapsed_ns": 1801027061,
-        "peak_child_bytes": 88891392
+        "elapsed_ns": 2200894921,
+        "peak_child_bytes": 89243648
       },
       "delay": 3,
       "eda": {
@@ -493,8 +493,8 @@
         }
       ],
       "replay": {
-        "elapsed_ns": 1090081063,
-        "peak_child_bytes": 99500032
+        "elapsed_ns": 1293760758,
+        "peak_child_bytes": 99627008
       },
       "sha256": {
         "attached.sv": "c077db2742ea47ceb7462664064d6107559b33873cde75ce85fcb6c244c573b2",
@@ -557,8 +557,8 @@
     "4": {
       "checker_sha256": "f745c078468de5f1a1f178ced71123bb5efc01e23986b79616809652658591ed",
       "compile": {
-        "elapsed_ns": 1791555726,
-        "peak_child_bytes": 88010752
+        "elapsed_ns": 2195867748,
+        "peak_child_bytes": 88842240
       },
       "delay": 4,
       "eda": {
@@ -647,8 +647,8 @@
         }
       ],
       "replay": {
-        "elapsed_ns": 1039904279,
-        "peak_child_bytes": 99315712
+        "elapsed_ns": 1293635446,
+        "peak_child_bytes": 99569664
       },
       "sha256": {
         "attached.sv": "c077db2742ea47ceb7462664064d6107559b33873cde75ce85fcb6c244c573b2",
@@ -761,8 +761,8 @@
       },
       "checker_sha256": "f745c078468de5f1a1f178ced71123bb5efc01e23986b79616809652658591ed",
       "compile": {
-        "elapsed_ns": 2342990754,
-        "peak_child_bytes": 92815360
+        "elapsed_ns": 2847128466,
+        "peak_child_bytes": 92483584
       },
       "delay": 64,
       "eda": {
@@ -848,8 +848,8 @@
         }
       ],
       "replay": {
-        "elapsed_ns": 1590477637,
-        "peak_child_bytes": 103538688
+        "elapsed_ns": 1894713095,
+        "peak_child_bytes": 103624704
       },
       "sha256": {
         "attached.sv": "c077db2742ea47ceb7462664064d6107559b33873cde75ce85fcb6c244c573b2",
@@ -957,9 +957,9 @@
       }
     }
   },
-  "checker": "cc679b2d0a5e959f7a1dc2a6626fd2933302f0b91a425cf444febef104806a40",
+  "checker": "9a431d1b1046f34fdbda735eb0401215e40bdd2b0984cdc556725fee94e462d8",
   "protocol_pdr": "proved",
-  "revision": "737d8e2d971aa07d7b39f62659f447f5a446f64b",
+  "revision": "18ab84d607fd9cb2e766e9941fcf9e764474b47c",
   "tools": {
     "checker_sha256": "f745c078468de5f1a1f178ced71123bb5efc01e23986b79616809652658591ed",
     "iverilog": "Icarus Verilog version 14.0 (devel) (s20260301-670-g2b8d42dc0-dirty)",

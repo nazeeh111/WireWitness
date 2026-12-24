@@ -367,6 +367,29 @@ def check(compared=None):
         "Changed D4 or D128 proof inputs, RTL or statement set",
     )
     receipts["pulse/bank"] = bank
+    ram = read(EVIDENCE / "axi-ram.json")
+    ring = read(ROOT / "benchmarks/residual/ram-results.json")["cases"]["128"]
+    goals, libraries = bank_subjects(include_bank=True, include_ram=True)
+    installed = ram["inputs"]["ram"]
+    ensure(
+        ram["upstream"] == REVISION
+        and not ram["extensions"]
+        and ram["declarations"] == 427
+        and set(ram["statements"]) == set(goals)
+        and bank["statements"].items() <= ram["statements"].items()
+        and ram["imports"] == {k: sha(ROOT / k) for k in libraries.values()}
+        and all(
+            ram["inputs"][k] == v for k, v in bank["inputs"].items() if k not in ("manifest", "pulse")
+        )
+        and all(ram["inputs"]["pulse"][k] == v for k, v in bank_input.items() if k != "manifest")
+        and installed["binding"] == bank_input["binding"]
+        and all(
+            installed[k] == ring["sha256"][k]
+            for k in ("monitor.sv", "instrumented.sv", "attached.sv", "horizon.json", "closed.ww")
+        ),
+        "Changed AXI RAM source, bank comparison or proof obligations",
+    )
+    receipts["ram/axi-ram"] = ram
     for receipt in receipts.values():
         ensure(
             receipt["axioms"] == [] and receipt["kernels"] == ["new", "proved"],
@@ -385,10 +408,12 @@ def check(compared=None):
             for key in strip:
                 actual.pop(key, None)
                 reference.pop(key, None)
-            if name == "pulse/bank":
+            if name in ("pulse/bank", "ram/axi-ram"):
                 for item in (actual, reference):
                     item["inputs"].pop("manifest")
                     item["inputs"]["pulse"].pop("manifest")
+                    if name == "ram/axi-ram":
+                        item["inputs"]["ram"].pop("manifest")
             if name == "windows-proof":
                 # The verified manifests also bind the viewer and checker build.
                 # Compare all quoted subjects, including reports, RTL and models.

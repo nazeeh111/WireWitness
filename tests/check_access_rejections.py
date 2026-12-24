@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Challenge the D=4 AXI-Lite reader and proof or the D=128 pulse extension."""
+"""Challenge the D=4 AXI-Lite proof or a D=128 implementation extension."""
 
 from __future__ import annotations
 
@@ -14,16 +14,19 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 import bank_terms
+import ram_terms
 from access_terms import emit
-from check_access_quote import source, stage
+from check_access_quote import proof_report, source, stage
 from check_quote import evidence_json
 from deps import ROOT, check_source
 from scan_terms import expect
 
+from wirewitness.common import Error
+
 
 def mutated(bundle):
     model, report, netlist = (
-        evidence_json((bundle / name).read_bytes())
+        (proof_report if name == "report.json" else evidence_json)((bundle / name).read_bytes())
         for name in ("horizon.json", "report.json", "miter.json")
     )
     monitor = report["monitor"]
@@ -92,7 +95,7 @@ def mutated(bundle):
 
 
 def changed(data, before, after):
-    expect(data.count(before) == 1, f"Changed pulse monitor shape at {before!r}")
+    expect(data.count(before) == 1, f"Changed monitor shape at {before!r}")
     return data.replace(before, after)
 
 
@@ -179,6 +182,78 @@ def mutated_bank(bundle, pulse):
     )
 
 
+def mutated_ram(bundle, pulse, ram):
+    bank, _ = source(bundle, pulse)
+    rtl = (ram / "monitor.sv").read_bytes()
+
+    # Only the discarded mapping record can contain finite decimals.
+    expect(
+        proof_report(b'{"mapping":{"mhz":207.039},"delay":128}') == {"delay": 128},
+        "Mapping leaked into proof inputs",
+    )
+    for invalid in (b'{"delay":128.0}', b'{"mapping":1e999}', b'{"x":1,"x":1}', b'{"mapping":NaN}'):
+        try:
+            proof_report(invalid)
+        except (Error, ValueError):
+            continue
+        raise AssertionError(f"RAM reader accepted ambiguous report {invalid!r}")
+
+    # In particular the RAM access must also happen on a clear edge.
+    for before, after in (
+        (b"wire [6:0] read_slot", b"wire [7:0] read_slot"),
+        (b"reg memory [0:127]", b"reg memory [0:126]"),
+        (b"cursor - 7'd126", b"cursor - 7'd128"),
+        (b"memory[cursor] <=", b"if (!clear) memory[cursor] <="),
+        (b"delayed <= memory[read_slot]", b"delayed <= memory[cursor]"),
+        (b"pending <= candidate", b"pending <= !clear && candidate"),
+        (b"cursor <= 0;", b"cursor <= 1;"),
+        (b"reg delayed;", b"reg delayed = 0;"),
+        (b"posedge clk) begin\n        pending", b"negedge clk) begin\n        pending"),
+        (b"endmodule\n", b"endmodule\nmodule extra; endmodule\n"),
+    ):
+        bad = changed(rtl, before, after)
+        try:
+            ram_terms.decode(bad)
+        except ValueError:
+            continue
+        raise AssertionError(f"RAM reader accepted {after!r}")
+
+    bad = rtl
+    for before, after in (
+        (b"3'd6", b"3'd5"),
+        (b"7'd126", b"7'd125"),
+        (b"!clear && warmed", b"clear && warmed"),
+        (b"if (clear)", b"if (!clear)"),
+        (b"if (alarm)", b"if (!alarm)"),
+    ):
+        bad = changed(bad, before, after)
+    yield (
+        "RAM read distance, pin, clear, mask and sticky",
+        ram_terms.emit(bank, bad),
+        {"ram-literals", "ram-taps", "ram-mask", "ram-clear-edge", "ram-latch"},
+    )
+
+    bad = changed(rtl, b"7'd127", b"7'd126")
+    bad = changed(bad, b"pending && confirm", b"!pending && confirm")
+    bad = changed(bad, b"valid && delayed", b"valid && !delayed")
+    yield (
+        "RAM startup, stored bit and readout",
+        ram_terms.emit(bank, bad),
+        {"ram-literals", "ram-taps", "ram-mask"},
+    )
+
+    bad = changed(rtl, b"cursor + 1'b1", b"cursor + 1'b0")
+    bad = changed(bad, b"confirm = probe == 3'd0", b"confirm = probe == 3'd1")
+    terms = ram_terms.emit(bank, bad)
+    terms = changed(terms, "raw-states = b1 (", "raw-states = b2 (")
+    terms = changed(terms, "fire = (six-word, idle-word);", "fire = (idle-word, idle-word);")
+    yield (
+        "RAM stride, confirmation and raw lower bound",
+        terms,
+        {"ram-literals", "ram-taps", "raw-count", "unrestricted-cycle"},
+    )
+
+
 def reject(project, cache, expected):
     command = [
         "antt",
@@ -221,22 +296,30 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("bundle", type=Path)
     p.add_argument("--pulse", type=Path, help="test the D=128 pulse bank on this controller")
+    p.add_argument("--ram", type=Path, help="test the D=128 RAM comparison with --pulse")
     p.add_argument("--upstream", type=Path, default=ROOT / "build/rattle")
     args = p.parse_args()
+    if args.ram is not None and args.pulse is None:
+        p.error("--ram requires --pulse on the same design")
     upstream = args.upstream.resolve()
     check_source(upstream)
-    clean, inputs = source(args.bundle, args.pulse)
-    cases = mutated(args.bundle) if args.pulse is None else mutated_bank(args.bundle, args.pulse)
+    clean, inputs = source(args.bundle, args.pulse, args.ram)
+    if args.ram is not None:
+        cases = mutated_ram(args.bundle, args.pulse, args.ram)
+    elif args.pulse is not None:
+        cases = mutated_bank(args.bundle, args.pulse)
+    else:
+        cases = mutated(args.bundle)
     for label, body, expected in cases:
         print(label, flush=True)
         expect(body != clean, "Missing mutation")
         with tempfile.TemporaryDirectory(prefix="ww-legal-") as name:
             folder = Path(name)
-            project, _ = stage(folder, upstream, body, args.pulse)
+            project, _ = stage(folder, upstream, body, args.pulse, args.ram)
             cache = folder / "cache"
             cache.mkdir()
             reject(project, cache, expected)
-    expect(source(args.bundle, args.pulse) == (clean, inputs), "Changed source bundle")
+    expect(source(args.bundle, args.pulse, args.ram) == (clean, inputs), "Changed source bundle")
 
 
 if __name__ == "__main__":

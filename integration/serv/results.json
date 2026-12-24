@@ -1,0 +1,2224 @@
+{
+  "checker_release": "0.3.0",
+  "compiler": {
+    "inputs": {
+      "LICENSE": "d9a1bd691f04280a8369a4aa69b6be20c0e2ee6d164a17ad8a8ef49da8ea0ea9",
+      "README.md": "2f35551bac78e9123fd9b5f3d1f8e287920ebf451a484cda1ed7ddc9e5194c23",
+      "advance.json": "6ef31f506ed096d467220577547900f7a7601f1ec9324e06742fbc68100c5086",
+      "complete.json": "7e055abd3593e1a707b4855b0cddea91a039ba7dc2aef80ac73d7df034e06c3c",
+      "serv_aligner.v": "adeff8f442db6c93f48e551721146b40c398ab14dcb5b22339746329e7a24f3b",
+      "stray.json": "d34acc285efd4407e3666281c5fe5d51f75c014249ad93cf8eb71d115bdffae5"
+    },
+    "trials": {
+      "advance-block3": {
+        "compile_ns": 1468163166,
+        "exit": 3,
+        "reason": "Limit reached \u2014 No two-factor resolver found on this bus. Try --legal-data.",
+        "status": "limit"
+      },
+      "advance-legal": {
+        "bands": [
+          {
+            "cost": 2,
+            "end": 0,
+            "minimum_history": 0,
+            "pins": [
+              "i_ibus_adr[1]",
+              "i_ibus_adr[2]",
+              "i_wb_ibus_ack",
+              "o_wb_ibus_adr[2]"
+            ],
+            "start": 0
+          },
+          {
+            "cost": 0,
+            "end": null,
+            "minimum_history": 0,
+            "pins": [
+              "i_ibus_adr[2]",
+              "o_wb_ibus_adr[2]"
+            ],
+            "start": 1
+          }
+        ],
+        "binding": {
+          "netlist": "7de29cc19cbdcaa80dc988ac9820f3eb0233f98659d82ab1b033aa823e00d12a",
+          "project": "1de51495eb46593b1bc8ed649ddb5849f25a488b617020058dc0205b4530444f",
+          "sources": {
+            "serv_aligner.v": "adeff8f442db6c93f48e551721146b40c398ab14dcb5b22339746329e7a24f3b"
+          }
+        },
+        "checker": "4e443ad6ff30dba8055aaf92c14569730543d0c394c596f52825cd371eb3a554",
+        "compile_ns": 9280225500,
+        "eda": {
+          "attachment": {
+            "dut_ports": 10,
+            "pin_bits": 2
+          },
+          "dut_preservation": {
+            "dut_output_bits": 66,
+            "state_bits": 17,
+            "tap_bus_bits": 2
+          },
+          "integration_elaborated": true,
+          "integration_replay": true,
+          "monitor_replay": true,
+          "source_replay": true,
+          "state_relation": "all_representative_transitions",
+          "window_equivalence": {
+            "pin_bits": 2,
+            "samples": 5,
+            "word_bits": 10
+          },
+          "yosys_sat_checks": 7
+        },
+        "exit": 0,
+        "mapping": {
+          "carry": 1,
+          "cells": {
+            "SB_CARRY": 1,
+            "SB_DFFESR": 4,
+            "SB_DFFSR": 4,
+            "SB_LUT4": 10
+          },
+          "ff": 8,
+          "lut4": 10,
+          "ram": 0
+        },
+        "monitor": {
+          "band": 1,
+          "data_bits": 4,
+          "data_states": 16,
+          "delay": 4,
+          "history_bits": 8,
+          "kind": "window",
+          "legal_data": {
+            "all_menu": true,
+            "cut": 4,
+            "data_bits_lower": 3,
+            "data_bits_upper": 4,
+            "data_states_lower": 8,
+            "data_states_upper": 16,
+            "pairs": 28
+          },
+          "pins": [
+            {
+              "index": 0,
+              "net": "i_ibus_adr[2]",
+              "oldest": 4
+            },
+            {
+              "index": 1,
+              "net": "o_wb_ibus_adr[2]",
+              "oldest": 4
+            }
+          ],
+          "startup_bits": 3,
+          "state_bits": 8,
+          "sticky_bits": 1,
+          "total_detector": {
+            "data_bits": 4,
+            "data_states": 16,
+            "minimum_for": "total_detector",
+            "separating_tests": 15
+          },
+          "valid": "warm"
+        },
+        "moves": 32,
+        "questions": 55,
+        "replay_ns": 3723186875,
+        "sha256": {
+          "attached.sv": "c2f0e02da1ec05f08557e8dd4d43d2a32f4065b930520ba7e740754a4f6f71df",
+          "closed.ww": "407b65ff06448b437892395d70e99c4e4f5faec1a3042b429fbb579fce0e2d02",
+          "horizon.json": "b044f69c5f85b7a2c9f21e141ae648b0c98fada41234717c98a419e9442ac222",
+          "instrumented.sv": "ae39a5a6c5c91aa4b1bfcbabeb505e5bfbc4e6cec326e09f7b7a3180e969155d",
+          "monitor.sv": "683f6a46e2e08a9b7f62331a7f4bf1eab824c4523d246a13500c792982e3efce"
+        },
+        "states": 2,
+        "status": "replayed"
+      },
+      "advance-plan": {
+        "bands": [
+          {
+            "cost": 2,
+            "end": 0,
+            "minimum_history": 0,
+            "pins": [
+              "i_ibus_adr[1]",
+              "i_ibus_adr[2]",
+              "i_wb_ibus_ack",
+              "o_wb_ibus_adr[2]"
+            ],
+            "start": 0
+          },
+          {
+            "cost": 0,
+            "end": null,
+            "minimum_history": 0,
+            "pins": [
+              "i_ibus_adr[2]",
+              "o_wb_ibus_adr[2]"
+            ],
+            "start": 1
+          }
+        ],
+        "binding": {
+          "netlist": "7de29cc19cbdcaa80dc988ac9820f3eb0233f98659d82ab1b033aa823e00d12a",
+          "project": "1de51495eb46593b1bc8ed649ddb5849f25a488b617020058dc0205b4530444f",
+          "sources": {
+            "serv_aligner.v": "adeff8f442db6c93f48e551721146b40c398ab14dcb5b22339746329e7a24f3b"
+          }
+        },
+        "checker": "4e443ad6ff30dba8055aaf92c14569730543d0c394c596f52825cd371eb3a554",
+        "compile_ns": 2451750000,
+        "eda": {},
+        "exit": 0,
+        "mapping": null,
+        "monitor": null,
+        "moves": 32,
+        "questions": 44,
+        "replay_ns": 1638217375,
+        "sha256": {
+          "closed.ww": "2c9a2df2e50b35dcc01f3a8073f42e473c02e14f98e6d68cc2bbf327b2cd4429",
+          "horizon.json": "3106c05e5d863e649fd44ac546a351fd0b2b040e56332d1645e9f59fc8928b89"
+        },
+        "states": 2,
+        "status": "replayed"
+      },
+      "advance-ram": {
+        "bands": [
+          {
+            "cost": 2,
+            "end": 0,
+            "minimum_history": 0,
+            "pins": [
+              "i_ibus_adr[1]",
+              "i_ibus_adr[2]",
+              "i_wb_ibus_ack",
+              "o_wb_ibus_adr[2]"
+            ],
+            "start": 0
+          },
+          {
+            "cost": 0,
+            "end": null,
+            "minimum_history": 0,
+            "pins": [
+              "i_ibus_adr[2]",
+              "o_wb_ibus_adr[2]"
+            ],
+            "start": 1
+          }
+        ],
+        "binding": {
+          "netlist": "7de29cc19cbdcaa80dc988ac9820f3eb0233f98659d82ab1b033aa823e00d12a",
+          "project": "1de51495eb46593b1bc8ed649ddb5849f25a488b617020058dc0205b4530444f",
+          "sources": {
+            "serv_aligner.v": "adeff8f442db6c93f48e551721146b40c398ab14dcb5b22339746329e7a24f3b"
+          }
+        },
+        "checker": "4e443ad6ff30dba8055aaf92c14569730543d0c394c596f52825cd371eb3a554",
+        "compile_ns": 11556589334,
+        "eda": {
+          "attachment": {
+            "dut_ports": 10,
+            "pin_bits": 2
+          },
+          "dut_preservation": {
+            "dut_output_bits": 66,
+            "state_bits": 17,
+            "tap_bus_bits": 2
+          },
+          "ring_relation": "inductive_resolver_queue",
+          "simulated_reset_edges": 6,
+          "simulated_samples": 330,
+          "yosys_step_checks": 2
+        },
+        "exit": 0,
+        "mapping": {
+          "carry": 7,
+          "cells": {
+            "SB_CARRY": 7,
+            "SB_DFF": 1,
+            "SB_DFFESR": 2,
+            "SB_DFFSR": 6,
+            "SB_LUT4": 18,
+            "SB_RAM40_4K": 1
+          },
+          "ff": 9,
+          "lut4": 18,
+          "ram": 1
+        },
+        "monitor": {
+          "address_bits": 6,
+          "band": 1,
+          "candidate": [
+            1,
+            2
+          ],
+          "confirm_one": [
+            0,
+            3
+          ],
+          "confirm_zero": [
+            1,
+            2
+          ],
+          "delay": 64,
+          "kind": "ram",
+          "pins": [
+            {
+              "index": 0,
+              "net": "i_ibus_adr[2]",
+              "oldest": 0
+            },
+            {
+              "index": 1,
+              "net": "o_wb_ibus_adr[2]",
+              "oldest": 0
+            }
+          ],
+          "previous_samples": 0,
+          "ram_bits": 64,
+          "register_bits": 10,
+          "state_bits": 74,
+          "sticky_bits": 1,
+          "valid": "warm"
+        },
+        "moves": 32,
+        "questions": 46,
+        "replay_ns": 5170761667,
+        "sha256": {
+          "attached.sv": "c2f0e02da1ec05f08557e8dd4d43d2a32f4065b930520ba7e740754a4f6f71df",
+          "closed.ww": "6632f62f7cec258d024dabc4405832adff0e7446b78e0077e21e79e2c290fcc6",
+          "horizon.json": "9dbe61fd062fa9fa27da158f1ba7e993e8b406bd24a2421b02c2e3476e19e4c0",
+          "instrumented.sv": "ae39a5a6c5c91aa4b1bfcbabeb505e5bfbc4e6cec326e09f7b7a3180e969155d",
+          "monitor.sv": "fc210d6364b57c28d6b93389fac656034783b5b8853301913884a3af4d52f246"
+        },
+        "states": 2,
+        "status": "replayed"
+      },
+      "complete-block3": {
+        "bands": [
+          {
+            "cost": 2,
+            "end": 0,
+            "minimum_history": 0,
+            "pins": [
+              "i_ibus_adr[1]",
+              "i_ibus_adr[2]",
+              "i_wb_ibus_ack",
+              "o_wb_ibus_adr[2]"
+            ],
+            "start": 0
+          },
+          {
+            "cost": 0,
+            "end": null,
+            "minimum_history": 0,
+            "pins": [
+              "i_ibus_adr[2]",
+              "o_wb_ibus_adr[2]"
+            ],
+            "start": 1
+          }
+        ],
+        "binding": {
+          "netlist": "7de29cc19cbdcaa80dc988ac9820f3eb0233f98659d82ab1b033aa823e00d12a",
+          "project": "cf091baceb8b9f4ec52889ba95d08b76f39b630e4acc611cc9a3c8991605f769",
+          "sources": {
+            "serv_aligner.v": "adeff8f442db6c93f48e551721146b40c398ab14dcb5b22339746329e7a24f3b"
+          }
+        },
+        "checker": "4e443ad6ff30dba8055aaf92c14569730543d0c394c596f52825cd371eb3a554",
+        "compile_ns": 9166856333,
+        "eda": {
+          "attachment": {
+            "dut_ports": 10,
+            "pin_bits": 2
+          },
+          "block_relation": "all_binary_transitions",
+          "dut_preservation": {
+            "dut_output_bits": 66,
+            "state_bits": 17,
+            "tap_bus_bits": 2
+          },
+          "simulated_reset_edges": 4,
+          "simulated_samples": 398,
+          "yosys_step_checks": 2
+        },
+        "exit": 0,
+        "mapping": {
+          "carry": 5,
+          "cells": {
+            "SB_CARRY": 5,
+            "SB_DFFESR": 8,
+            "SB_DFFSR": 64,
+            "SB_LUT4": 13
+          },
+          "ff": 72,
+          "lut4": 13,
+          "ram": 0
+        },
+        "monitor": {
+          "band": 1,
+          "block_lengths": [
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1
+          ],
+          "block_limit": 3,
+          "candidate": [
+            1,
+            2
+          ],
+          "confirm": [
+            0,
+            3
+          ],
+          "data_bits": 64,
+          "delay": 64,
+          "kind": "pulse",
+          "minimum_bits": 45,
+          "minimum_states": "27777890035288",
+          "pins": [
+            {
+              "index": 0,
+              "net": "i_ibus_adr[2]",
+              "oldest": 0
+            },
+            {
+              "index": 1,
+              "net": "o_wb_ibus_adr[2]",
+              "oldest": 0
+            }
+          ],
+          "previous_samples": 0,
+          "pulse_distance": 2,
+          "pulse_scope": "reportable_events",
+          "startup_bits": 7,
+          "state_bits": 72,
+          "sticky_bits": 1,
+          "valid": "warm"
+        },
+        "moves": 32,
+        "questions": 50,
+        "replay_ns": 4699837666,
+        "sha256": {
+          "attached.sv": "c2f0e02da1ec05f08557e8dd4d43d2a32f4065b930520ba7e740754a4f6f71df",
+          "closed.ww": "056dd295dcdeb3015d8b2f6790462bdff9240738192f10ce679fdf648ce1160b",
+          "horizon.json": "c01becfaf4ec262f8f4bb470ed8f5ead946eb5db30b6491b8d5167b809b8d635",
+          "instrumented.sv": "ae39a5a6c5c91aa4b1bfcbabeb505e5bfbc4e6cec326e09f7b7a3180e969155d",
+          "monitor.sv": "baac2f83e09ad902b91f93e9a4686a588b116c0188d313af651cb44cb6ad7984"
+        },
+        "states": 2,
+        "status": "replayed"
+      },
+      "complete-block4": {
+        "bands": [
+          {
+            "cost": 2,
+            "end": 0,
+            "minimum_history": 0,
+            "pins": [
+              "i_ibus_adr[1]",
+              "i_ibus_adr[2]",
+              "i_wb_ibus_ack",
+              "o_wb_ibus_adr[2]"
+            ],
+            "start": 0
+          },
+          {
+            "cost": 0,
+            "end": null,
+            "minimum_history": 0,
+            "pins": [
+              "i_ibus_adr[2]",
+              "o_wb_ibus_adr[2]"
+            ],
+            "start": 1
+          }
+        ],
+        "binding": {
+          "netlist": "7de29cc19cbdcaa80dc988ac9820f3eb0233f98659d82ab1b033aa823e00d12a",
+          "project": "cf091baceb8b9f4ec52889ba95d08b76f39b630e4acc611cc9a3c8991605f769",
+          "sources": {
+            "serv_aligner.v": "adeff8f442db6c93f48e551721146b40c398ab14dcb5b22339746329e7a24f3b"
+          }
+        },
+        "checker": "4e443ad6ff30dba8055aaf92c14569730543d0c394c596f52825cd371eb3a554",
+        "compile_ns": 9640602000,
+        "eda": {
+          "attachment": {
+            "dut_ports": 10,
+            "pin_bits": 2
+          },
+          "block_relation": "all_binary_transitions",
+          "dut_preservation": {
+            "dut_output_bits": 66,
+            "state_bits": 17,
+            "tap_bus_bits": 2
+          },
+          "simulated_reset_edges": 4,
+          "simulated_samples": 398,
+          "yosys_step_checks": 2
+        },
+        "exit": 0,
+        "mapping": {
+          "carry": 5,
+          "cells": {
+            "SB_CARRY": 5,
+            "SB_DFFESR": 8,
+            "SB_DFFSR": 48,
+            "SB_LUT4": 76
+          },
+          "ff": 56,
+          "lut4": 76,
+          "ram": 0
+        },
+        "monitor": {
+          "band": 1,
+          "block_lengths": [
+            4,
+            4,
+            4,
+            4,
+            4,
+            4,
+            4,
+            4,
+            4,
+            4,
+            4,
+            4,
+            4,
+            4,
+            4,
+            4
+          ],
+          "block_limit": 4,
+          "candidate": [
+            1,
+            2
+          ],
+          "confirm": [
+            0,
+            3
+          ],
+          "data_bits": 48,
+          "delay": 64,
+          "kind": "pulse",
+          "minimum_bits": 45,
+          "minimum_states": "27777890035288",
+          "pins": [
+            {
+              "index": 0,
+              "net": "i_ibus_adr[2]",
+              "oldest": 0
+            },
+            {
+              "index": 1,
+              "net": "o_wb_ibus_adr[2]",
+              "oldest": 0
+            }
+          ],
+          "previous_samples": 0,
+          "pulse_distance": 2,
+          "pulse_scope": "reportable_events",
+          "startup_bits": 7,
+          "state_bits": 56,
+          "sticky_bits": 1,
+          "valid": "warm"
+        },
+        "moves": 32,
+        "questions": 50,
+        "replay_ns": 5021079083,
+        "sha256": {
+          "attached.sv": "c2f0e02da1ec05f08557e8dd4d43d2a32f4065b930520ba7e740754a4f6f71df",
+          "closed.ww": "9b697c347ac3d8a38af15c561c342ad6d3721bb8153a110fd4ea67654cd6d8c4",
+          "horizon.json": "6615231fa0e77a9957a0f6ab32d1128a05f61ffd6ced58cdb83ced872e2b2246",
+          "instrumented.sv": "ae39a5a6c5c91aa4b1bfcbabeb505e5bfbc4e6cec326e09f7b7a3180e969155d",
+          "monitor.sv": "469de85cdf42259892a44be6fcbb1134c75c23ccb5938784bc6e04016d89dc43"
+        },
+        "states": 2,
+        "status": "replayed"
+      },
+      "complete-legal": {
+        "bands": [
+          {
+            "cost": 2,
+            "end": 0,
+            "minimum_history": 0,
+            "pins": [
+              "i_ibus_adr[1]",
+              "i_ibus_adr[2]",
+              "i_wb_ibus_ack",
+              "o_wb_ibus_adr[2]"
+            ],
+            "start": 0
+          },
+          {
+            "cost": 0,
+            "end": null,
+            "minimum_history": 0,
+            "pins": [
+              "i_ibus_adr[2]",
+              "o_wb_ibus_adr[2]"
+            ],
+            "start": 1
+          }
+        ],
+        "binding": {
+          "netlist": "7de29cc19cbdcaa80dc988ac9820f3eb0233f98659d82ab1b033aa823e00d12a",
+          "project": "cf091baceb8b9f4ec52889ba95d08b76f39b630e4acc611cc9a3c8991605f769",
+          "sources": {
+            "serv_aligner.v": "adeff8f442db6c93f48e551721146b40c398ab14dcb5b22339746329e7a24f3b"
+          }
+        },
+        "checker": "4e443ad6ff30dba8055aaf92c14569730543d0c394c596f52825cd371eb3a554",
+        "compile_ns": 9121329875,
+        "eda": {
+          "attachment": {
+            "dut_ports": 10,
+            "pin_bits": 2
+          },
+          "dut_preservation": {
+            "dut_output_bits": 66,
+            "state_bits": 17,
+            "tap_bus_bits": 2
+          },
+          "integration_elaborated": true,
+          "integration_replay": true,
+          "monitor_replay": true,
+          "source_replay": true,
+          "state_relation": "all_representative_transitions",
+          "window_equivalence": {
+            "pin_bits": 2,
+            "samples": 5,
+            "word_bits": 10
+          },
+          "yosys_sat_checks": 7
+        },
+        "exit": 0,
+        "mapping": {
+          "carry": 1,
+          "cells": {
+            "SB_CARRY": 1,
+            "SB_DFFESR": 4,
+            "SB_DFFSR": 3,
+            "SB_LUT4": 13
+          },
+          "ff": 7,
+          "lut4": 13,
+          "ram": 0
+        },
+        "monitor": {
+          "band": 1,
+          "data_bits": 3,
+          "data_states": 8,
+          "delay": 4,
+          "history_bits": 8,
+          "kind": "window",
+          "legal_data": {
+            "all_menu": true,
+            "cut": 5,
+            "data_bits_lower": 3,
+            "data_bits_upper": 3,
+            "data_states_lower": 8,
+            "data_states_upper": 8,
+            "pairs": 28
+          },
+          "pins": [
+            {
+              "index": 0,
+              "net": "i_ibus_adr[2]",
+              "oldest": 4
+            },
+            {
+              "index": 1,
+              "net": "o_wb_ibus_adr[2]",
+              "oldest": 4
+            }
+          ],
+          "startup_bits": 3,
+          "state_bits": 7,
+          "sticky_bits": 1,
+          "total_detector": {
+            "data_bits": 3,
+            "data_states": 8,
+            "minimum_for": "total_detector",
+            "separating_tests": 7
+          },
+          "valid": "warm"
+        },
+        "moves": 32,
+        "questions": 55,
+        "replay_ns": 3668196959,
+        "sha256": {
+          "attached.sv": "c2f0e02da1ec05f08557e8dd4d43d2a32f4065b930520ba7e740754a4f6f71df",
+          "closed.ww": "7bd1bafa322319580e6ab62c68d10389a8b37d1d07c4eceaf76b9f7dd7f1cb24",
+          "horizon.json": "999487dfad9720a31035369d841dda305baac109e4a4da77a58a0a994eb9c828",
+          "instrumented.sv": "ae39a5a6c5c91aa4b1bfcbabeb505e5bfbc4e6cec326e09f7b7a3180e969155d",
+          "monitor.sv": "7ad8a7c04b52804d52a4b5258f2b6364952807ee702666ff592c9f54965dc606"
+        },
+        "states": 2,
+        "status": "replayed"
+      },
+      "complete-plan": {
+        "bands": [
+          {
+            "cost": 2,
+            "end": 0,
+            "minimum_history": 0,
+            "pins": [
+              "i_ibus_adr[1]",
+              "i_ibus_adr[2]",
+              "i_wb_ibus_ack",
+              "o_wb_ibus_adr[2]"
+            ],
+            "start": 0
+          },
+          {
+            "cost": 0,
+            "end": null,
+            "minimum_history": 0,
+            "pins": [
+              "i_ibus_adr[2]",
+              "o_wb_ibus_adr[2]"
+            ],
+            "start": 1
+          }
+        ],
+        "binding": {
+          "netlist": "7de29cc19cbdcaa80dc988ac9820f3eb0233f98659d82ab1b033aa823e00d12a",
+          "project": "cf091baceb8b9f4ec52889ba95d08b76f39b630e4acc611cc9a3c8991605f769",
+          "sources": {
+            "serv_aligner.v": "adeff8f442db6c93f48e551721146b40c398ab14dcb5b22339746329e7a24f3b"
+          }
+        },
+        "checker": "4e443ad6ff30dba8055aaf92c14569730543d0c394c596f52825cd371eb3a554",
+        "compile_ns": 3058007875,
+        "eda": {},
+        "exit": 0,
+        "mapping": null,
+        "monitor": null,
+        "moves": 32,
+        "questions": 44,
+        "replay_ns": 1795488167,
+        "sha256": {
+          "closed.ww": "53924c9c1b86e5f53736378bce7fd102ac5daffe1ec5b668f77990e63484d06f",
+          "horizon.json": "b36e2b3c77147afdea7f856949c70bd2a52875a62091d3b5b09c3d5c1a918820"
+        },
+        "states": 2,
+        "status": "replayed"
+      },
+      "complete-ram": {
+        "bands": [
+          {
+            "cost": 2,
+            "end": 0,
+            "minimum_history": 0,
+            "pins": [
+              "i_ibus_adr[1]",
+              "i_ibus_adr[2]",
+              "i_wb_ibus_ack",
+              "o_wb_ibus_adr[2]"
+            ],
+            "start": 0
+          },
+          {
+            "cost": 0,
+            "end": null,
+            "minimum_history": 0,
+            "pins": [
+              "i_ibus_adr[2]",
+              "o_wb_ibus_adr[2]"
+            ],
+            "start": 1
+          }
+        ],
+        "binding": {
+          "netlist": "7de29cc19cbdcaa80dc988ac9820f3eb0233f98659d82ab1b033aa823e00d12a",
+          "project": "cf091baceb8b9f4ec52889ba95d08b76f39b630e4acc611cc9a3c8991605f769",
+          "sources": {
+            "serv_aligner.v": "adeff8f442db6c93f48e551721146b40c398ab14dcb5b22339746329e7a24f3b"
+          }
+        },
+        "checker": "4e443ad6ff30dba8055aaf92c14569730543d0c394c596f52825cd371eb3a554",
+        "compile_ns": 12331615625,
+        "eda": {
+          "attachment": {
+            "dut_ports": 10,
+            "pin_bits": 2
+          },
+          "dut_preservation": {
+            "dut_output_bits": 66,
+            "state_bits": 17,
+            "tap_bus_bits": 2
+          },
+          "ring_relation": "inductive_resolver_queue",
+          "simulated_reset_edges": 6,
+          "simulated_samples": 330,
+          "yosys_step_checks": 2
+        },
+        "exit": 0,
+        "mapping": {
+          "carry": 7,
+          "cells": {
+            "SB_CARRY": 7,
+            "SB_DFF": 1,
+            "SB_DFFESR": 2,
+            "SB_DFFSR": 6,
+            "SB_LUT4": 18,
+            "SB_RAM40_4K": 1
+          },
+          "ff": 9,
+          "lut4": 18,
+          "ram": 1
+        },
+        "monitor": {
+          "address_bits": 6,
+          "band": 1,
+          "candidate": [
+            1,
+            2
+          ],
+          "confirm_one": [
+            0,
+            3
+          ],
+          "confirm_zero": [],
+          "delay": 64,
+          "kind": "ram",
+          "pins": [
+            {
+              "index": 0,
+              "net": "i_ibus_adr[2]",
+              "oldest": 0
+            },
+            {
+              "index": 1,
+              "net": "o_wb_ibus_adr[2]",
+              "oldest": 0
+            }
+          ],
+          "previous_samples": 0,
+          "ram_bits": 64,
+          "register_bits": 10,
+          "state_bits": 74,
+          "sticky_bits": 1,
+          "valid": "warm"
+        },
+        "moves": 32,
+        "questions": 46,
+        "replay_ns": 5258535000,
+        "sha256": {
+          "attached.sv": "c2f0e02da1ec05f08557e8dd4d43d2a32f4065b930520ba7e740754a4f6f71df",
+          "closed.ww": "5dbc429cb6943267547126877586ddde6c902c1812c15724020b83d308564458",
+          "horizon.json": "5aa8d731b5f614a6c4ba9e6ef3253ae16eb99d4e57714d24f991829a01ba942e",
+          "instrumented.sv": "ae39a5a6c5c91aa4b1bfcbabeb505e5bfbc4e6cec326e09f7b7a3180e969155d",
+          "monitor.sv": "036468b86057031561cf79e4efd66c459a13d0021017a1c00034cfd3a8364604"
+        },
+        "states": 2,
+        "status": "replayed"
+      },
+      "stray-legal": {
+        "bands": [
+          {
+            "cost": 3,
+            "end": 0,
+            "minimum_history": 0,
+            "pins": [
+              "i_ibus_adr[1]",
+              "i_ibus_adr[2]",
+              "i_wb_ibus_ack",
+              "o_wb_ibus_adr[2]",
+              "o_wb_ibus_cyc"
+            ],
+            "start": 0
+          },
+          {
+            "cost": 1,
+            "end": null,
+            "minimum_history": 0,
+            "pins": [
+              "i_ibus_adr[2]",
+              "o_wb_ibus_adr[2]",
+              "o_wb_ibus_cyc"
+            ],
+            "start": 1
+          }
+        ],
+        "binding": {
+          "netlist": "7de29cc19cbdcaa80dc988ac9820f3eb0233f98659d82ab1b033aa823e00d12a",
+          "project": "ae64464cc3f03baa5bb9be6b49bb6488a4a4dcc8b2cdcaff12f862deb7be6630",
+          "sources": {
+            "serv_aligner.v": "adeff8f442db6c93f48e551721146b40c398ab14dcb5b22339746329e7a24f3b"
+          }
+        },
+        "checker": "4e443ad6ff30dba8055aaf92c14569730543d0c394c596f52825cd371eb3a554",
+        "compile_ns": 15898227750,
+        "eda": {
+          "attachment": {
+            "dut_ports": 10,
+            "pin_bits": 3
+          },
+          "dut_preservation": {
+            "dut_output_bits": 66,
+            "state_bits": 17,
+            "tap_bus_bits": 3
+          },
+          "integration_elaborated": true,
+          "integration_replay": true,
+          "monitor_replay": true,
+          "source_replay": true,
+          "state_relation": "all_representative_transitions",
+          "window_equivalence": {
+            "pin_bits": 3,
+            "samples": 5,
+            "word_bits": 15
+          },
+          "yosys_sat_checks": 7
+        },
+        "exit": 0,
+        "mapping": {
+          "carry": 1,
+          "cells": {
+            "SB_CARRY": 1,
+            "SB_DFFESR": 4,
+            "SB_DFFSR": 5,
+            "SB_LUT4": 30
+          },
+          "ff": 9,
+          "lut4": 30,
+          "ram": 0
+        },
+        "monitor": {
+          "band": 1,
+          "data_bits": 5,
+          "data_states": 24,
+          "delay": 4,
+          "history_bits": 12,
+          "kind": "window",
+          "legal_data": {
+            "all_menu": true,
+            "cut": 4,
+            "data_bits_lower": 4,
+            "data_bits_upper": 5,
+            "data_states_lower": 16,
+            "data_states_upper": 24,
+            "pairs": 120
+          },
+          "pins": [
+            {
+              "index": 0,
+              "net": "i_ibus_adr[2]",
+              "oldest": 4
+            },
+            {
+              "index": 1,
+              "net": "o_wb_ibus_adr[2]",
+              "oldest": 4
+            },
+            {
+              "index": 2,
+              "net": "o_wb_ibus_cyc",
+              "oldest": 4
+            }
+          ],
+          "startup_bits": 3,
+          "state_bits": 9,
+          "sticky_bits": 1,
+          "total_detector": {
+            "data_bits": 5,
+            "data_states": 24,
+            "minimum_for": "total_detector",
+            "separating_tests": 23
+          },
+          "valid": "warm"
+        },
+        "moves": 32,
+        "questions": 58,
+        "replay_ns": 6751701958,
+        "sha256": {
+          "attached.sv": "8b2acf51de4485c081df8ac1b33102529406f83ee0e3d761db3de6428467d4ad",
+          "closed.ww": "cb1057ed07a664bc29b2282b7f33c631cdfe81cceca01fe30ff265c5d5d1860e",
+          "horizon.json": "e677b1e51cce09a46ee64cbc2f3d338dba1d620091700b876b2dda8e73901e9a",
+          "instrumented.sv": "a726d72638e9f51e3f9550444058976ddca09977d363308033ec6a1647410680",
+          "monitor.sv": "0d6833b6ea6615ff6e28434dfe3f021fda839fee36fde4adf06e6848d6d45657"
+        },
+        "states": 2,
+        "status": "replayed"
+      },
+      "stray-plan": {
+        "bands": [
+          {
+            "cost": 3,
+            "end": 0,
+            "minimum_history": 0,
+            "pins": [
+              "i_ibus_adr[1]",
+              "i_ibus_adr[2]",
+              "i_wb_ibus_ack",
+              "o_wb_ibus_adr[2]",
+              "o_wb_ibus_cyc"
+            ],
+            "start": 0
+          },
+          {
+            "cost": 1,
+            "end": null,
+            "minimum_history": 0,
+            "pins": [
+              "i_ibus_adr[2]",
+              "o_wb_ibus_adr[2]",
+              "o_wb_ibus_cyc"
+            ],
+            "start": 1
+          }
+        ],
+        "binding": {
+          "netlist": "7de29cc19cbdcaa80dc988ac9820f3eb0233f98659d82ab1b033aa823e00d12a",
+          "project": "ae64464cc3f03baa5bb9be6b49bb6488a4a4dcc8b2cdcaff12f862deb7be6630",
+          "sources": {
+            "serv_aligner.v": "adeff8f442db6c93f48e551721146b40c398ab14dcb5b22339746329e7a24f3b"
+          }
+        },
+        "checker": "4e443ad6ff30dba8055aaf92c14569730543d0c394c596f52825cd371eb3a554",
+        "compile_ns": 2940925708,
+        "eda": {},
+        "exit": 0,
+        "mapping": null,
+        "monitor": null,
+        "moves": 32,
+        "questions": 45,
+        "replay_ns": 1520700916,
+        "sha256": {
+          "closed.ww": "49264cb2e4436350b354bf4a6fb162ff5be2d8501c8f98948d475d8fc4153c5a",
+          "horizon.json": "9a3c0478d7a6d9935b5b9dbfd56a058dd7df94289f9a5db330af023de9a9d872"
+        },
+        "states": 2,
+        "status": "replayed"
+      },
+      "stray-ram": {
+        "compile_ns": 1455976834,
+        "exit": 3,
+        "reason": "Limit reached \u2014 This two-sample implementation needs more than one bit between readings. Try --compact.",
+        "status": "limit"
+      }
+    }
+  },
+  "hardware": {
+    "inputs": {
+      "cells_sim.v": "b5b2bcd86c0d6eea269015aaebff1d5fb66e7ec3f7eded0bde07406e5ac99527",
+      "cuts.sv": "0d9aa7518f18270343a39dff084f359f461f56430a200ab4a494888b9c1d5738",
+      "miter.sv": "4e7a154d4a909211f934772bae436e3314471cf01478c6e2cb0d03673f3e0c21",
+      "serv_aligner.v": "adeff8f442db6c93f48e551721146b40c398ab14dcb5b22339746329e7a24f3b",
+      "sim.sv": "01e232d7f634a1728d7c84a85658c7099e9ef55eccfe50be5f7c7813bd15cc18"
+    },
+    "profiles": {
+      "advance-legal": {
+        "cuts": [
+          [
+            0,
+            0,
+            207821287,
+            0,
+            1,
+            202950,
+            0
+          ],
+          [
+            3,
+            0,
+            207830471,
+            1,
+            1,
+            202950,
+            1
+          ],
+          [
+            6,
+            0,
+            208124359,
+            3,
+            1,
+            202950,
+            2
+          ],
+          [
+            9,
+            0,
+            208117223,
+            2,
+            1,
+            202950,
+            3
+          ],
+          [
+            12,
+            0,
+            217528775,
+            7,
+            1,
+            202950,
+            4
+          ],
+          [
+            15,
+            0,
+            217521639,
+            6,
+            1,
+            202950,
+            5
+          ],
+          [
+            18,
+            0,
+            217291239,
+            4,
+            1,
+            202950,
+            6
+          ],
+          [
+            21,
+            0,
+            217300423,
+            5,
+            1,
+            202950,
+            7
+          ],
+          [
+            24,
+            0,
+            518470087,
+            15,
+            1,
+            202950,
+            8
+          ],
+          [
+            27,
+            0,
+            518462951,
+            14,
+            1,
+            202950,
+            9
+          ],
+          [
+            30,
+            0,
+            518232551,
+            12,
+            1,
+            202950,
+            10
+          ],
+          [
+            33,
+            0,
+            518241735,
+            13,
+            1,
+            202950,
+            11
+          ],
+          [
+            36,
+            0,
+            510859751,
+            8,
+            1,
+            202950,
+            12
+          ],
+          [
+            39,
+            0,
+            510868935,
+            9,
+            1,
+            202950,
+            13
+          ],
+          [
+            42,
+            0,
+            511162823,
+            11,
+            1,
+            202950,
+            14
+          ],
+          [
+            45,
+            0,
+            511155687,
+            10,
+            1,
+            202950,
+            15
+          ]
+        ],
+        "faults": {
+          "address": {
+            "edge": 1,
+            "pdr_frame": 1
+          },
+          "aliased_tap": {
+            "edge": 5,
+            "pdr_frame": 5
+          }
+        },
+        "pdr": {
+          "attached": "proved",
+          "flat": "proved",
+          "restart": "proved"
+        },
+        "simulation": {
+          "attached": {
+            "advances": 795,
+            "alarms": 770,
+            "cancelled": 2,
+            "clears": 39,
+            "completions": 389,
+            "edges": 1251,
+            "stalls": 147,
+            "strays": 389,
+            "wraps": 330
+          },
+          "flat": {
+            "advances": 795,
+            "alarms": 770,
+            "cancelled": 2,
+            "clears": 39,
+            "completions": 389,
+            "edges": 1251,
+            "stalls": 147,
+            "strays": 389,
+            "wraps": 330
+          },
+          "restart": {
+            "advances": 794,
+            "alarms": 763,
+            "cancelled": 4,
+            "clears": 43,
+            "completions": 389,
+            "edges": 1251,
+            "stalls": 146,
+            "strays": 389,
+            "wraps": 330
+          }
+        }
+      },
+      "advance-ram": {
+        "faults": {
+          "address": {
+            "edge": 1
+          },
+          "aliased_tap": {
+            "edge": 65
+          }
+        },
+        "mapped": {
+          "advances": 794,
+          "alarms": 634,
+          "cancelled": 5,
+          "clears": 43,
+          "completions": 389,
+          "edges": 1431,
+          "stalls": 326,
+          "strays": 389,
+          "wraps": 330
+        },
+        "routes": [
+          {
+            "cells": 24,
+            "io": 7,
+            "mhz": 194.363,
+            "ram": 1,
+            "seed": 1
+          },
+          {
+            "cells": 24,
+            "io": 7,
+            "mhz": 171.497,
+            "ram": 1,
+            "seed": 7
+          },
+          {
+            "cells": 24,
+            "io": 7,
+            "mhz": 181.291,
+            "ram": 1,
+            "seed": 29
+          }
+        ],
+        "simulation": {
+          "attached": {
+            "advances": 795,
+            "alarms": 675,
+            "cancelled": 3,
+            "clears": 39,
+            "completions": 389,
+            "edges": 1431,
+            "stalls": 327,
+            "strays": 389,
+            "wraps": 330
+          },
+          "flat": {
+            "advances": 795,
+            "alarms": 675,
+            "cancelled": 3,
+            "clears": 39,
+            "completions": 389,
+            "edges": 1431,
+            "stalls": 327,
+            "strays": 389,
+            "wraps": 330
+          },
+          "restart": {
+            "advances": 794,
+            "alarms": 634,
+            "cancelled": 5,
+            "clears": 43,
+            "completions": 389,
+            "edges": 1431,
+            "stalls": 326,
+            "strays": 389,
+            "wraps": 330
+          }
+        }
+      },
+      "complete-block3": {
+        "faults": {
+          "address": {
+            "edge": 1
+          },
+          "aliased_tap": {
+            "edge": 133
+          }
+        },
+        "mapped": {
+          "advances": 794,
+          "alarms": 315,
+          "cancelled": 3,
+          "clears": 43,
+          "completions": 389,
+          "edges": 1431,
+          "stalls": 326,
+          "strays": 389,
+          "wraps": 330
+        },
+        "routes": [
+          {
+            "cells": 79,
+            "io": 7,
+            "mhz": 288.85,
+            "ram": 0,
+            "seed": 1
+          },
+          {
+            "cells": 79,
+            "io": 7,
+            "mhz": 242.307,
+            "ram": 0,
+            "seed": 7
+          },
+          {
+            "cells": 79,
+            "io": 7,
+            "mhz": 239.063,
+            "ram": 0,
+            "seed": 29
+          }
+        ],
+        "simulation": {
+          "attached": {
+            "advances": 795,
+            "alarms": 336,
+            "cancelled": 2,
+            "clears": 39,
+            "completions": 389,
+            "edges": 1431,
+            "stalls": 327,
+            "strays": 389,
+            "wraps": 330
+          },
+          "flat": {
+            "advances": 795,
+            "alarms": 336,
+            "cancelled": 2,
+            "clears": 39,
+            "completions": 389,
+            "edges": 1431,
+            "stalls": 327,
+            "strays": 389,
+            "wraps": 330
+          },
+          "restart": {
+            "advances": 794,
+            "alarms": 315,
+            "cancelled": 3,
+            "clears": 43,
+            "completions": 389,
+            "edges": 1431,
+            "stalls": 326,
+            "strays": 389,
+            "wraps": 330
+          }
+        }
+      },
+      "complete-block4": {
+        "faults": {
+          "address": {
+            "edge": 1
+          },
+          "aliased_tap": {
+            "edge": 133
+          }
+        },
+        "mapped": {
+          "advances": 794,
+          "alarms": 315,
+          "cancelled": 3,
+          "clears": 43,
+          "completions": 389,
+          "edges": 1431,
+          "stalls": 326,
+          "strays": 389,
+          "wraps": 330
+        },
+        "routes": [
+          {
+            "cells": 80,
+            "io": 7,
+            "mhz": 241.08,
+            "ram": 0,
+            "seed": 1
+          },
+          {
+            "cells": 80,
+            "io": 7,
+            "mhz": 241.08,
+            "ram": 0,
+            "seed": 7
+          },
+          {
+            "cells": 80,
+            "io": 7,
+            "mhz": 241.896,
+            "ram": 0,
+            "seed": 29
+          }
+        ],
+        "simulation": {
+          "attached": {
+            "advances": 795,
+            "alarms": 336,
+            "cancelled": 2,
+            "clears": 39,
+            "completions": 389,
+            "edges": 1431,
+            "stalls": 327,
+            "strays": 389,
+            "wraps": 330
+          },
+          "flat": {
+            "advances": 795,
+            "alarms": 336,
+            "cancelled": 2,
+            "clears": 39,
+            "completions": 389,
+            "edges": 1431,
+            "stalls": 327,
+            "strays": 389,
+            "wraps": 330
+          },
+          "restart": {
+            "advances": 794,
+            "alarms": 315,
+            "cancelled": 3,
+            "clears": 43,
+            "completions": 389,
+            "edges": 1431,
+            "stalls": 326,
+            "strays": 389,
+            "wraps": 330
+          }
+        }
+      },
+      "complete-legal": {
+        "cuts": [
+          [
+            0,
+            0,
+            207820998,
+            0,
+            0,
+            202950,
+            0
+          ],
+          [
+            3,
+            0,
+            207830246,
+            1,
+            0,
+            202950,
+            1
+          ],
+          [
+            6,
+            0,
+            208116934,
+            2,
+            0,
+            202950,
+            2
+          ],
+          [
+            12,
+            0,
+            217290950,
+            3,
+            0,
+            202950,
+            4
+          ],
+          [
+            15,
+            0,
+            217300198,
+            4,
+            0,
+            202950,
+            5
+          ],
+          [
+            24,
+            0,
+            510859462,
+            5,
+            0,
+            202950,
+            8
+          ],
+          [
+            27,
+            0,
+            510868710,
+            6,
+            0,
+            202950,
+            9
+          ],
+          [
+            30,
+            0,
+            511155398,
+            7,
+            0,
+            202950,
+            10
+          ]
+        ],
+        "faults": {
+          "address": {
+            "edge": 1,
+            "pdr_frame": 1
+          },
+          "aliased_tap": {
+            "edge": 13,
+            "pdr_frame": 6
+          }
+        },
+        "pdr": {
+          "attached": "proved",
+          "flat": "proved",
+          "restart": "proved"
+        },
+        "simulation": {
+          "attached": {
+            "advances": 795,
+            "alarms": 383,
+            "cancelled": 2,
+            "clears": 39,
+            "completions": 389,
+            "edges": 1251,
+            "stalls": 147,
+            "strays": 389,
+            "wraps": 330
+          },
+          "flat": {
+            "advances": 795,
+            "alarms": 383,
+            "cancelled": 2,
+            "clears": 39,
+            "completions": 389,
+            "edges": 1251,
+            "stalls": 147,
+            "strays": 389,
+            "wraps": 330
+          },
+          "restart": {
+            "advances": 794,
+            "alarms": 379,
+            "cancelled": 3,
+            "clears": 43,
+            "completions": 389,
+            "edges": 1251,
+            "stalls": 146,
+            "strays": 389,
+            "wraps": 330
+          }
+        }
+      },
+      "complete-ram": {
+        "faults": {
+          "address": {
+            "edge": 1
+          },
+          "aliased_tap": {
+            "edge": 133
+          }
+        },
+        "mapped": {
+          "advances": 794,
+          "alarms": 315,
+          "cancelled": 3,
+          "clears": 43,
+          "completions": 389,
+          "edges": 1431,
+          "stalls": 326,
+          "strays": 389,
+          "wraps": 330
+        },
+        "routes": [
+          {
+            "cells": 24,
+            "io": 7,
+            "mhz": 194.363,
+            "ram": 1,
+            "seed": 1
+          },
+          {
+            "cells": 24,
+            "io": 7,
+            "mhz": 171.497,
+            "ram": 1,
+            "seed": 7
+          },
+          {
+            "cells": 24,
+            "io": 7,
+            "mhz": 181.291,
+            "ram": 1,
+            "seed": 29
+          }
+        ],
+        "simulation": {
+          "attached": {
+            "advances": 795,
+            "alarms": 336,
+            "cancelled": 2,
+            "clears": 39,
+            "completions": 389,
+            "edges": 1431,
+            "stalls": 327,
+            "strays": 389,
+            "wraps": 330
+          },
+          "flat": {
+            "advances": 795,
+            "alarms": 336,
+            "cancelled": 2,
+            "clears": 39,
+            "completions": 389,
+            "edges": 1431,
+            "stalls": 327,
+            "strays": 389,
+            "wraps": 330
+          },
+          "restart": {
+            "advances": 794,
+            "alarms": 315,
+            "cancelled": 3,
+            "clears": 43,
+            "completions": 389,
+            "edges": 1431,
+            "stalls": 326,
+            "strays": 389,
+            "wraps": 330
+          }
+        }
+      },
+      "stray-legal": {
+        "cuts": [
+          [
+            0,
+            0,
+            134217860,
+            8,
+            0,
+            135300,
+            0
+          ],
+          [
+            0,
+            1,
+            134217860,
+            8,
+            0,
+            405900,
+            0
+          ],
+          [
+            1,
+            0,
+            132,
+            0,
+            0,
+            135300,
+            0
+          ],
+          [
+            1,
+            1,
+            132,
+            0,
+            0,
+            405900,
+            8
+          ],
+          [
+            2,
+            0,
+            277094532,
+            20,
+            0,
+            135300,
+            8
+          ],
+          [
+            2,
+            1,
+            277094532,
+            20,
+            0,
+            405900,
+            0
+          ],
+          [
+            3,
+            0,
+            134226052,
+            9,
+            0,
+            135300,
+            1
+          ],
+          [
+            3,
+            1,
+            134226052,
+            9,
+            0,
+            405900,
+            1
+          ],
+          [
+            4,
+            0,
+            8324,
+            1,
+            0,
+            135300,
+            1
+          ],
+          [
+            4,
+            1,
+            8324,
+            1,
+            0,
+            405900,
+            9
+          ],
+          [
+            5,
+            0,
+            277086340,
+            21,
+            0,
+            135300,
+            9
+          ],
+          [
+            5,
+            1,
+            277086340,
+            21,
+            0,
+            405900,
+            1
+          ],
+          [
+            6,
+            0,
+            134488196,
+            11,
+            0,
+            135300,
+            2
+          ],
+          [
+            6,
+            1,
+            134488196,
+            11,
+            0,
+            405900,
+            2
+          ],
+          [
+            7,
+            0,
+            270468,
+            3,
+            0,
+            135300,
+            2
+          ],
+          [
+            7,
+            1,
+            270468,
+            3,
+            0,
+            405900,
+            10
+          ],
+          [
+            8,
+            0,
+            276824196,
+            23,
+            0,
+            135300,
+            10
+          ],
+          [
+            8,
+            1,
+            276824196,
+            23,
+            0,
+            405900,
+            2
+          ],
+          [
+            9,
+            0,
+            134480004,
+            10,
+            0,
+            135300,
+            3
+          ],
+          [
+            9,
+            1,
+            134480004,
+            10,
+            0,
+            405900,
+            3
+          ],
+          [
+            10,
+            0,
+            262276,
+            2,
+            0,
+            135300,
+            3
+          ],
+          [
+            10,
+            1,
+            262276,
+            2,
+            0,
+            405900,
+            11
+          ],
+          [
+            11,
+            0,
+            276832388,
+            22,
+            0,
+            135300,
+            11
+          ],
+          [
+            11,
+            1,
+            276832388,
+            22,
+            0,
+            405900,
+            3
+          ],
+          [
+            12,
+            0,
+            142876804,
+            14,
+            0,
+            135300,
+            4
+          ],
+          [
+            12,
+            1,
+            142876804,
+            14,
+            0,
+            405900,
+            4
+          ],
+          [
+            13,
+            0,
+            8659076,
+            6,
+            0,
+            135300,
+            4
+          ],
+          [
+            13,
+            1,
+            8659076,
+            6,
+            0,
+            405900,
+            12
+          ],
+          [
+            14,
+            0,
+            268435588,
+            16,
+            0,
+            135300,
+            12
+          ],
+          [
+            14,
+            1,
+            268435588,
+            16,
+            0,
+            405900,
+            4
+          ],
+          [
+            15,
+            0,
+            142868612,
+            15,
+            0,
+            135300,
+            5
+          ],
+          [
+            15,
+            1,
+            142868612,
+            15,
+            0,
+            405900,
+            5
+          ],
+          [
+            16,
+            0,
+            8650884,
+            7,
+            0,
+            135300,
+            5
+          ],
+          [
+            16,
+            1,
+            8650884,
+            7,
+            0,
+            405900,
+            13
+          ],
+          [
+            17,
+            0,
+            268443780,
+            17,
+            0,
+            135300,
+            13
+          ],
+          [
+            17,
+            1,
+            268443780,
+            17,
+            0,
+            405900,
+            5
+          ],
+          [
+            18,
+            0,
+            142606468,
+            12,
+            0,
+            135300,
+            6
+          ],
+          [
+            18,
+            1,
+            142606468,
+            12,
+            0,
+            405900,
+            6
+          ],
+          [
+            19,
+            0,
+            8388740,
+            4,
+            0,
+            135300,
+            6
+          ],
+          [
+            19,
+            1,
+            8388740,
+            4,
+            0,
+            405900,
+            14
+          ],
+          [
+            20,
+            0,
+            268705924,
+            19,
+            0,
+            135300,
+            14
+          ],
+          [
+            20,
+            1,
+            268705924,
+            19,
+            0,
+            405900,
+            6
+          ],
+          [
+            21,
+            0,
+            142614660,
+            13,
+            0,
+            135300,
+            7
+          ],
+          [
+            21,
+            1,
+            142614660,
+            13,
+            0,
+            405900,
+            7
+          ],
+          [
+            22,
+            0,
+            8396932,
+            5,
+            0,
+            135300,
+            7
+          ],
+          [
+            22,
+            1,
+            8396932,
+            5,
+            0,
+            405900,
+            15
+          ],
+          [
+            23,
+            0,
+            268697732,
+            18,
+            0,
+            135300,
+            15
+          ],
+          [
+            23,
+            1,
+            268697732,
+            18,
+            0,
+            405900,
+            7
+          ]
+        ],
+        "faults": {
+          "address": {
+            "edge": 1,
+            "pdr_frame": 1
+          },
+          "aliased_tap": {
+            "edge": 13,
+            "pdr_frame": 5
+          }
+        },
+        "pdr": {
+          "attached": "proved",
+          "flat": "proved",
+          "restart": "proved"
+        },
+        "simulation": {
+          "attached": {
+            "advances": 795,
+            "alarms": 383,
+            "cancelled": 1,
+            "clears": 39,
+            "completions": 389,
+            "edges": 1251,
+            "stalls": 147,
+            "strays": 389,
+            "wraps": 330
+          },
+          "flat": {
+            "advances": 795,
+            "alarms": 383,
+            "cancelled": 1,
+            "clears": 39,
+            "completions": 389,
+            "edges": 1251,
+            "stalls": 147,
+            "strays": 389,
+            "wraps": 330
+          },
+          "restart": {
+            "advances": 794,
+            "alarms": 380,
+            "cancelled": 2,
+            "clears": 43,
+            "completions": 389,
+            "edges": 1251,
+            "stalls": 146,
+            "strays": 389,
+            "wraps": 330
+          }
+        }
+      }
+    },
+    "protocol_pdr": "proved",
+    "tools": {
+      "iverilog": "Icarus Verilog version 14.0 (devel) (s20260301-670-g2b8d42dc0-dirty)",
+      "nextpnr-ice40": "\"nextpnr-ice40\" -- Next Generation Place and Route (Version nextpnr-0.11.1-79-g22c5adf4)",
+      "yosys": "Yosys 0.70+219 (git sha1 5053d0e26, Release, Clang /usr/local/osxcross/target/bin/aarch64-apple-darwin25.5-clang++ 21.1.8)"
+    }
+  },
+  "host": "7cc008a29c5f7b2022291c2e3b155a0bd0ff2d58",
+  "host_tree": "5e6caeb5d896996bfcd6b4ee4e90c51005500011",
+  "platform": "macOS arm64, native x86-64 checker via file-limited elfuse",
+  "protocol": "ac4aec45739766159ead0577038302a14e25588e",
+  "target": {
+    "part": "iCE40-HX8K-CT256",
+    "pin_constraints": false,
+    "requested_mhz": 48
+  }
+}

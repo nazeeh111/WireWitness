@@ -18,6 +18,8 @@ from .validation import check_eda
 
 class Tail:
     def __init__(self, project, plant, chosen, delay, budget, record=None, *, prior=0):
+        self._origin = plant.w.origin
+        project.check_origin(self._origin)
         self.memory = None
         self.access = None
         self.recode = None
@@ -102,6 +104,7 @@ class Tail:
         self.problems.append(self.recode.problem(self.memory))
 
     def files(self, project):
+        project.check_origin(self._origin)
         if self.recode is not None:
             require(
                 self.recode.problem(self.memory) == self.problems[-1],
@@ -117,6 +120,7 @@ class Tail:
         return files
 
     def validate(self, project, files, timeout):
+        project.check_origin(self._origin)
         result = check_eda(
             files,
             project.sources,

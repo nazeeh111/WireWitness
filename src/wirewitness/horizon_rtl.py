@@ -142,6 +142,7 @@ class DelayedMonitor(Monitor):
 
     def __init__(self, plant, chosen, symbols, delay, *, budget=None):
         self.delay = integer(delay, "detection delay")
+        self._origin = getattr(plant.w, "origin", None)
         self.plant = plant
         self.chosen = list(chosen)
         self.symbols = list(symbols)

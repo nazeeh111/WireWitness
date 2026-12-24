@@ -8,13 +8,19 @@ from __future__ import annotations
 
 from collections import deque
 
+from . import temporal_code
 from .common import Limit, canonical
 from .hardware import probe_map
 from .obligations import Network
+from .plant import explicit_columns, pack_words
 from .residual import _bits, _mux, _select
 from .spacing import MAX_DELAY, MAX_WORD, _add, _bounded, _equal, _lift
 from .spacing_ring_rtl import RingRTL
 from .spec import integer, require
+
+
+class NeedsCode(Limit):
+    """A one-bit partition failed. Try a general channel certificate."""
 
 
 def _members(mask):
@@ -77,8 +83,8 @@ def factor(p, symbols, width, budget):
                 opposite = adj[v]
                 marked = opposite & known
                 if marked & (high if (high >> v) & 1 else ~high):
-                    raise Limit(
-                        "This two-sample implementation needs more than one bit between readings. Try --compact."
+                    raise NeedsCode(
+                        "This two-sample implementation needs more than one bit between readings."
                     )
                 added = opposite & ~known
                 if not ((high >> v) & 1):
@@ -97,6 +103,7 @@ def factor(p, symbols, width, budget):
 
 def resolve_claim(p, chosen, record, budget):
     """Check all adjacent moves, independently of the bipartite graph."""
+    explicit_columns(p, chosen)
     if len(p.moves) * (1 + len(chosen)) > 65534:
         raise Limit("Too many inputs to the RAM resolver proof")
     seeds = {}
@@ -179,25 +186,29 @@ class DelayedRAM(RingRTL):
         self.fill = delay + prior
         if not 1 <= len(chosen) <= MAX_WORD:
             raise Limit("The RAM implementation needs one to eight explicit pins")
+        explicit_columns(p, chosen)
+        self._origin = p.w.origin
         self.chosen = sorted(chosen, key=lambda k: p.w.all_taps[k].label)
         self.pins = probe_map(p.w, self)
         self.width = len(self.pins)
         require(self.width == len(chosen), "Aliased RAM tap")
+        symbols = pack_words(p.moves, self.chosen)
         if record is None:
-            symbols = [
-                sum(((bus >> k) & 1) << j for j, k in enumerate(self.chosen))
-                for _, bus, _, _, _ in p.moves
-            ]
-            record = factor(p, symbols, self.width, budget)
+            try:
+                record = factor(p, symbols, self.width, budget)
+            except NeedsCode:
+                record = {"channel": temporal_code.discover(p, symbols, self.width, budget)}
             record.update(
                 address_bits=(self.fill - 1).bit_length(), distance=delay - 2, stop=self.fill - 1
             )
         require(
             isinstance(record, dict)
-            and set(record) == {"candidate", "zero", "one", "address_bits", "distance", "stop"},
+            and set(record) - {"address_bits", "distance", "stop"}
+            in ({"candidate", "zero", "one"}, {"channel"})
+            and {"address_bits", "distance", "stop"} <= record.keys(),
             "Malformed RAM certificate",
         )
-        for key in ("candidate", "zero", "one"):
+        for key in () if "channel" in record else ("candidate", "zero", "one"):
             values = record[key]
             require(
                 isinstance(values, list) and len(values) <= 1 << self.width, "Invalid resolver table"
@@ -211,13 +222,17 @@ class DelayedRAM(RingRTL):
             integer(record[key], key, 0, (1 << self.address_bits) - 1)
         self.record = record
         self._subject = canonical([record, self.chosen, self.pins, delay, prior])
-        self.candidate = record["candidate"]
-        self.confirm = record["one"]
-        self.when_zero = record["zero"]
-        self.problems = [
-            resolve_claim(p, self.chosen, record, budget),
-            schedule_claim(record, self.delay, self.fill),
-        ]
+        if "channel" in record:
+            self.code, self.problems = temporal_code.verify(
+                p, self.chosen, symbols, record["channel"], budget
+            )
+        else:
+            self.candidate = record["candidate"]
+            self.confirm = record["one"]
+            self.when_zero = record["zero"]
+            self.problems = [resolve_claim(p, self.chosen, record, budget)]
+        self._verified_code = self.code
+        self.problems.append(schedule_claim(record, self.delay, self.fill))
         budget.remaining()
 
     def check_binding(self):
@@ -229,8 +244,12 @@ class DelayedRAM(RingRTL):
             and self.address_bits == r["address_bits"]
             and r["stop"] == self.fill - 1
             and r["distance"] == self.delay - 2
-            and canonical([self.candidate, self.when_zero, self.confirm])
-            == canonical([r["candidate"], r["zero"], r["one"]]),
+            and self.code == self._verified_code
+            and (
+                self.code is not None
+                or canonical([self.candidate, self.when_zero, self.confirm])
+                == canonical([r["candidate"], r["zero"], r["one"]])
+            ),
             "RAM implementation differs from the proof subject",
         )
 
@@ -241,6 +260,23 @@ class DelayedRAM(RingRTL):
     def stats(self):
         self.check_binding()
         depth = 1 << self.address_bits
+        registers = self.address_bits + 3 + (self.code.bits if self.code else 1)
+        if self.code:
+            plan = self.record["channel"]
+            info = {
+                "pending_code": {
+                    "bits": self.code.bits,
+                    "raw_bits": len(plan["raw"]),
+                    "clique": plan["clique"],
+                    "messages": len({k for _, k in plan["encoder"]}),
+                }
+            }
+        else:
+            info = {
+                "candidate": self.candidate,
+                "confirm_zero": self.when_zero,
+                "confirm_one": self.confirm,
+            }
         return {
             "kind": "ram",
             "valid": "warm",
@@ -248,10 +284,8 @@ class DelayedRAM(RingRTL):
             "previous_samples": self.prior,
             "address_bits": self.address_bits,
             "ram_bits": depth,
-            "register_bits": self.address_bits + 4,
-            "state_bits": depth + self.address_bits + 4,
+            "register_bits": registers,
+            "state_bits": depth + registers,
             "sticky_bits": 1,
-            "candidate": self.candidate,
-            "confirm_zero": self.when_zero,
-            "confirm_one": self.confirm,
+            **info,
         }

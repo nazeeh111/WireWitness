@@ -8,7 +8,7 @@ KIT = build/community
 export PYTHONDONTWRITEBYTECODE := 1
 export PYTHONPATH := $(CURDIR)/src
 
-.PHONY: help ram-study pulse-study pulse-proof pulse-compare access-proof access-study memory-study memory-proof wide-axi window-proof window-study horizon-study horizon-proof tape-proof recurrence filters filter-proof restart-proof scan-study scan-proof scan-check source bootstrap kernel community community-deps check-logic quote adaptive-proof tracking-proof channel-proof axis-proof cell-proof channels peripherals channel-map lut-proof check-tour doctor test test-all test-ui test-live test-portable stress-observer demo studio tour bench integrated scaling scope arbiter fifo wheel release
+.PHONY: help ram-study ram-proof serv-study pulse-study pulse-proof pulse-compare access-proof access-study memory-study memory-proof wide-axi window-proof window-study horizon-study horizon-proof tape-proof recurrence filters filter-proof restart-proof scan-study scan-proof scan-check source bootstrap kernel community community-deps check-logic quote adaptive-proof tracking-proof channel-proof axis-proof cell-proof channels peripherals channel-map lut-proof check-tour doctor test test-all test-ui test-live test-portable stress-observer demo studio tour bench integrated scaling scope arbiter fifo wheel release
 
 help:
 	@printf '%s\n' \
@@ -37,6 +37,8 @@ help:
 	  'make access-proof  Prove the six-state AXI-Lite monitor and all-delay bounds after access-study' \
 	  'make pulse-study   Compare delayed AXI writes through 128 clocks after access-study' \
 	  'make ram-study     Prove and route circular storage after access-study' \
+	  'make ram-proof     Prove when the bank and the RAM agree after pulse-study and ram-study' \
+	  'make serv-study    Rebuild the SERV aligner experiments and compare with the first trial' \
 	  'make pulse-proof   Recheck the physical 86-bit bank in AnTT after pulse-study' \
 	  'make pulse-compare Compare installed logic and a hand RAM after the full pulse-study' \
 	  'make memory-study  Check minimum data states on three CLI projects and eight decoders' \
@@ -184,6 +186,20 @@ access-proof:
 RAM_ROOT ?= build/ram
 ram-study:
 	$(PYTHON) benchmarks/residual/ram.py --base "$(ACCESS_ROOT)/axil_d4-legal" --out "$(RAM_ROOT)" $(RAM_FLAGS)
+
+ram-proof:
+	$(PYTHON) tools/check_access_quote.py "$(ACCESS_ROOT)/axil_d4-legal" --pulse "$(PULSE_ROOT)/d128cap3" --ram "$(RAM_ROOT)/d128" --out "$(RAM_ROOT)/axi-ram.json"
+	$(PYTHON) tests/check_access_rejections.py "$(ACCESS_ROOT)/axil_d4-legal" --pulse "$(PULSE_ROOT)/d128cap3" --ram "$(RAM_ROOT)/d128"
+	sed 's/^module ww_monitor (/module ww_bank (/' "$(PULSE_ROOT)/d128cap3/monitor.sv" > "$(RAM_ROOT)/bank.sv"
+	iverilog -g2012 -s verify -o "$(RAM_ROOT)/raw.vvp" integration/axil_write/axil_reg_if_wr.v "$(RAM_ROOT)/d128/monitor.sv" "$(RAM_ROOT)/d128/attached.sv" "$(RAM_ROOT)/bank.sv" tests/axi_ram.sv
+	vvp "$(RAM_ROOT)/raw.vvp"
+
+SERV_ROOT ?= build/serv
+serv-study:
+	$(PYTHON) integration/serv/run.py --out "$(SERV_ROOT)" $(SERV_FLAGS)
+	$(PYTHON) integration/serv/check.py "$(SERV_ROOT)"
+	$(PYTHON) benchmarks/residual/mapped_ring.py --controls "$(SERV_ROOT)/stray-ram" > "$(SERV_ROOT)/stray-map.json"
+	$(PYTHON) integration/serv/audit.py --compare "$(SERV_ROOT)" --current
 
 PULSE_ROOT ?= build/pulse
 pulse-study:

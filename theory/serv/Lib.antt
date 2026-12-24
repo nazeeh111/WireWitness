@@ -1,0 +1,219 @@
+-- SERV aligner projection for integration/serv/stray.json. This is a
+-- mathematical model of the active control path, not a Verilog parser.
+from std.Bool use Bool, true, false, not, cond, ◌&&◌, true≢false, false≢true
+from std.List use List, [], ◌∷◌
+from std.Logic use inl, inr, ◌↔◌
+from std.Nat use ℕ, one, two, suc, ◌≤◌, suc-le-suc, zero-le, Fin, ◌+◌, ◌-◌, le_refl
+from std.Nat use le_of_suc-le-suc, not-suc-le-zero
+from std.Path use ap, refl, ◌≡◌, ◌∙◌
+from access use Plant, Legal
+from residual.Counts use Slots, capacity
+from residual use Tape
+use ring as R
+
+-- An edge records phase, address bits 2 and 1, memory ack and request.
+-- Memory data and the remaining address bits do not feed this control.
+abbrev pub Edge : Type 0
+Edge = Bool × Bool × Bool × Bool × Bool
+abbrev pub Word : Type 0
+Word = Bool × Bool × Bool
+
+abbrev advance : Edge → Bool
+advance x = x.3 && x.2
+abbrev finish : Edge → Bool
+finish x = cond (advance x) (not x.0) x.0
+abbrev pub stray : Edge → Bool
+stray x = advance x && not x.4
+
+-- Both phase values are reachable. A first edge after reset may already
+-- select the next phase with its memory acknowledge.
+abbrev pub aligner : Plant Bool Edge
+aligner = record {
+    start = λ s. true; source = λ x. x.0; next = finish; allow = λ x. true
+}
+
+-- i_ibus_adr[2], o_wb_ibus_adr[2], o_wb_ibus_cyc. Adding four
+-- toggles bit 2 regardless of carries to the higher address bits.
+abbrev pub pins : Edge → Word
+pins x = (x.1, cond x.0 (not x.1) x.1, x.4)
+abbrev phase : Word → Bool
+phase w = cond w.0 (not w.1) w.1
+
+pub observe : (x : Edge) → phase (pins x) ≡ x.0
+observe (false, false, a, b, c) = refl
+observe (false, true, a, b, c) = refl
+observe (true, false, a, b, c) = refl
+observe (true, true, a, b, c) = refl
+
+abbrev three : ℕ
+three = suc two
+abbrev code : Bool → Bool → Slots three
+code true q = inl tt
+code false false = inr (inl tt)
+code false true = inr (inr (inl tt))
+
+-- Only three response functions occur, constant zero and the two
+-- possible polarities of the phase on the second sample.
+abbrev answer : Slots three → Bool → Bool
+answer (inl a) q = false
+answer (inr (inl a)) q = q
+answer (inr (inr (inl a))) q = not q
+answer (inr (inr (inr a))) q = absurd a
+
+law : (cyc q toggle : Bool) →
+    answer (code cyc q) (cond toggle (not q) q) ≡ (toggle && not cyc)
+law true q false = refl
+law true q true = refl
+law false false false = refl
+law false false true = refl
+law false true false = refl
+law false true true = refl
+
+abbrev pub send : Word → Slots three
+send w = code w.2 (phase w)
+abbrev pub read : Slots three → Word → Bool
+read m w = answer m (phase w)
+pub resolves : R.Resolves aligner stray pins send read
+resolves s xs x y legal =
+    (λ i. answer (code x.4 (observe x i)) (observe y i)) ∙
+    ap (answer (code x.4 x.0)) legal.1 ∙ law x.4 x.0 (advance x)
+
+-- Equal-length, reset-based paths for all six directed conflicts.
+-- The vertices are probe words 4, 0 and 1 in LSB-first order.
+-- q is the phase at the first reading, controlled by a prefix edge.
+abbrev first : Slots three → Word
+first (inl a) = (false, false, true)
+first (inr (inl a)) = (false, false, false)
+first (inr (inr (inl a))) = (true, false, false)
+first (inr (inr (inr a))) = absurd a
+
+abbrev seed : Bool → Edge
+seed q = (false, false, true, q, true)
+ready : (q : Bool) → q ≡ finish (seed q)
+ready false = refl
+ready true = refl
+
+abbrev run : Bool → Bool → Bool → R.Consecutive aligner stray pins
+run q cyc ack =
+    let x : Edge = (q, q, true, ack, cyc) in
+    (false, seed q ∷ [], x, (finish x, false, false, false, true),
+     (((refl, refl, refl), ready q, refl), refl, refl))
+
+pub triangle : R.PendingClique aligner stray pins three first
+triangle (inl a) (inl b) = inl refl
+triangle (inl a) (inr (inl b)) =
+    inr (run false true true, run false false true, refl, refl, refl, false≢true)
+triangle (inl a) (inr (inr (inl b))) =
+    inr (run false true false, run true false true, refl, refl, refl, false≢true)
+triangle (inr (inl a)) (inl b) =
+    inr (run false false true, run false true true, refl, refl, refl, true≢false)
+triangle (inr (inl a)) (inr (inl b)) = inl refl
+triangle (inr (inl a)) (inr (inr (inl b))) =
+    inr (run false false true, run true false false, refl, refl, refl, true≢false)
+triangle (inr (inr (inl a))) (inl b) =
+    inr (run true false true, run false true false, refl, refl, refl, true≢false)
+triangle (inr (inr (inl a))) (inr (inl b)) =
+    inr (run true false false, run false false true, refl, refl, refl, false≢true)
+triangle (inr (inr (inl a))) (inr (inr (inl b))) = inl refl
+triangle (inr (inr (inr a))) j = absurd a
+triangle i (inr (inr (inr b))) = absurd b
+
+abbrev pub Works : ℕ → Type 0
+Works w = (f : Word → Tape Bool w) × (g : Tape Bool w → Word → Bool) ×
+    R.Resolves aligner stray pins f g
+
+pub pending : (w : ℕ) → Works w ↔ (three ≤ capacity w)
+pending = R.pending-width aligner stray pins three first triangle
+    (false, false, false) send read resolves
+pub insufficient : Works one → ⊥
+insufficient fg = not-suc-le-zero (le_of_suc-le-suc
+    (le_of_suc-le-suc ((pending one).0 fg)))
+pub single-bit : (f : Word → Bool) (g : Bool → Word → Bool) →
+    R.Resolves aligner stray pins f g → ⊥
+single-bit f g ok = insufficient ((λ w. (f w, tt)), (λ m. g m.0), ok)
+
+-- Packed pending words are LSB first. The selected three probes are
+-- numbered in pin order. The encoder on words 0..7 is 0,1,1,0,2,2,2,2.
+abbrev Code : Type 0
+Code = Tape Bool two
+abbrev a : Code
+a = (false, (false, tt))
+abbrev b : Code
+b = (true, (false, tt))
+abbrev c : Code
+c = (false, (true, tt))
+
+abbrev pack : Slots three → Code
+pack (inl i) = c
+pack (inr (inl i)) = a
+pack (inr (inr (inl i))) = b
+pack (inr (inr (inr i))) = absurd i
+abbrev pub encoded : Word → Code
+encoded w = pack (send w)
+abbrev pub reply : Code → Word → Bool
+reply m w = cond m.1.0 false (cond m.0 (not (phase w)) (phase w))
+
+abbrev table : {T : Type 0} → (Word → T) → T × T × T × T × T × T × T × T
+table f =
+    (f (false, false, false), f (true, false, false), f (false, true, false), f (true, true, false),
+     f (false, false, true), f (true, false, true), f (false, true, true), f (true, true, true))
+pub encoder : table encoded ≡ (a, b, b, a, c, c, c, c)
+encoder = refl
+pub decoder :
+    (table (reply a) ≡ (false, true, true, false, false, true, true, false)) ×
+    (table (reply b) ≡ (true, false, false, true, true, false, false, true)) ×
+    (table (reply c) ≡ (false, false, false, false, false, false, false, false))
+decoder = (refl, refl, refl)
+
+unpack : (i : Slots three) (w : Word) → reply (pack i) w ≡ read i w
+unpack (inl i) w = refl
+unpack (inr (inl i)) w = refl
+unpack (inr (inr (inl i))) w = refl
+unpack (inr (inr (inr i))) w = absurd i
+pub packed-resolver : R.Resolves aligner stray pins encoded reply
+packed-resolver s xs x y ok = unpack (send (pins x)) (pins y) ∙ resolves s xs x y ok
+
+abbrev pub enough : Works two
+enough = (encoded, reply, packed-resolver)
+
+-- The chosen two-bit encoding handles arbitrary initial binary values
+-- including its fourth code. Only resolved one-bit events enter memory.
+mod _ {A : Type 0} (l : R.Layout A) (k f : ℕ) (ok : R.Schedule l k f)
+      (r : R.Storage A (Tape Bool two)) (u : Word) where
+    pub monitored : (s : Bool) (xs : List (R.Clock Edge Word)) →
+        Legal aligner s (R.epoch xs) →
+        let q = R.execute l enough.0 enough.1 pins r u xs in
+        (R.output q false ≡ R.answer stray k f (R.epoch xs)) ×
+        (q.sticky ≡ R.fired stray k f (R.epoch xs))
+    monitored = R.every-clock l enough.0 enough.1 pins r u k f ok aligner stray enough.2
+
+-- D = 64 and no added lookback. Read the slot 62 positions behind
+-- the writer. The first valid pre-edge report is at offset 64.
+abbrev six : ℕ
+six = three + three
+abbrev depth : ℕ
+depth = capacity six
+abbrev lag : ℕ
+lag = depth - two
+abbrev threshold : ℕ
+threshold = suc lag
+abbrev pub RAM : Type 0
+RAM = R.Storage (Fin depth) Code
+abbrev pub ports : R.Layout (Fin depth)
+ports = R.circle depth lag threshold (le_refl depth) true
+
+pub timing : R.Schedule ports lag threshold
+timing = R.circular depth lag threshold (le_refl depth) true (suc-le-suc zero-le) (le_refl depth)
+
+pub installed : (r : RAM) (u : Word) (s : Bool) (xs : List (R.Clock Edge Word)) →
+    Legal aligner s (R.epoch xs) →
+    let q = R.execute ports encoded reply pins r u xs in
+    (R.output q false ≡ R.answer stray lag threshold (R.epoch xs)) ×
+    (q.sticky ≡ R.fired stray lag threshold (R.epoch xs))
+installed = monitored ports lag threshold timing
+
+pub probes : (r : RAM) (u : Word) (xs : List (R.Clock Word Word)) →
+    let q = R.execute ports encoded reply (λ w. w) r u xs in
+    (R.output q false ≡ R.expected encoded reply lag threshold (R.epoch xs)) ×
+    (q.sticky ≡ R.latched encoded reply lag threshold (R.epoch xs))
+probes = R.raw-trace encoded reply lag threshold ports timing

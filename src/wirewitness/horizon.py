@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import json
+from copy import deepcopy
 from pathlib import Path
 
 from . import horizon_claims, horizon_graph, horizon_witness, proof, stream_traces
-from .common import Budget, Limit, canonical
+from .common import Budget, Limit, canonical, digest
 from .engine import MAX_FILE_BYTES, Project, read_files, read_record, verify_artifacts, write_files
 from .horizon_rtl import DelayedMonitor
 from .plant import Plant, last_sample, reuse
@@ -126,6 +127,8 @@ class Horizon:
         )
         require(record is None or lookback is None, "Replay uses the saved lookback contract")
         self.project = project.fresh()
+        self._origin = self.project.origin
+        record = deepcopy(record)
         budget = Budget(timeout)
         previous = saved_window = saved_memory = None
         min_data = min_data or counter or legal_data
@@ -339,7 +342,23 @@ class Horizon:
                 canonical(record) == canonical(self.record), "Modified delay evidence or probe menu"
             )
         self.traces, self.waves = evidence(plant, frontier["witnesses"])
+        self._subject = self._identity()
         budget.remaining()
+
+    def _identity(self):
+        pins = self.monitor.pins if self.monitor else None
+        return digest(
+            canonical(
+                [
+                    self.record,
+                    self.costs,
+                    self.band,
+                    self.lookback,
+                    self.implement,
+                    pins,
+                ]
+            )
+        )
 
     def _check_storage(self):
         for key, obj in (("pulse", self.pulse), ("ram", self.ram)):
@@ -353,6 +372,13 @@ class Horizon:
                 f"Changed {key} implementation or deadline",
             )
             obj.check_binding()
+        require(
+            self.frontier is self.record.get("frontier")
+            and self.plant.record is self.record.get("plant")
+            and self._subject == self._identity(),
+            "Changed observation plan or proof subject",
+        )
+        self.project.check_origin(self._origin)
 
     def certify(self, trees=None, timeout=240):
         self._check_storage()
@@ -440,6 +466,11 @@ class Horizon:
 
     def report(self):
         self._check_storage()
+        # A caller may annotate the returned witnesses or pin lists. They
+        # must never mutate a subsequent proof, export or reported price.
+        return deepcopy(self._report())
+
+    def _report(self):
         p = self.plant
         spec = p.w.spec
         bands = list(self.intervals())
@@ -628,9 +659,16 @@ def run(args):
         m = r["monitor"]
         if result.ram:
             print(f"  Circular delay  ·  {m['ram_bits']} × 1 RAM  ·  {m['address_bits']} address bits")
-            print(
-                "  One stored bit and the next reading resolve the event. Valid indicates warm-up only."
-            )
+            if code := m.get("pending_code"):
+                print(
+                    f"  Minimum information between adjacent readings on these pins  ·  "
+                    f"{code['bits']} coded bits  ·  {code['raw_bits']} raw bits"
+                )
+                print("  The RAM stores one resolved event per clock. Valid indicates warm-up only.")
+            else:
+                print(
+                    "  One stored bit and the next reading resolve the event. Valid indicates warm-up only."
+                )
         elif result.pulse:
             print(f"  Minimum spacing of reportable events  ·  {_count(m['pulse_distance'], 'clock')}")
             print(

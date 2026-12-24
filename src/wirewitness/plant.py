@@ -36,6 +36,39 @@ def last_sample(p):
     return None
 
 
+def explicit_columns(p, chosen):
+    """Only concrete columns can serve as a decoder alphabet.
+
+    A representative stores zero in every projected-away position even
+    though the actual wire can be either value on every edge.
+    """
+    require(
+        isinstance(chosen, (list, tuple))
+        and all(type(i) is int and 0 <= i < len(p.ports) for i in chosen)
+        and len(set(chosen)) == len(chosen),
+        "Invalid or repeated probe column",
+    )
+    require(
+        all(not (p.independent >> i & 1) for i in chosen),
+        "Cannot use a projected independent input as a concrete probe column",
+    )
+
+
+def pack_words(moves, chosen):
+    return [sum((move[1] >> k & 1) << j for j, k in enumerate(chosen)) for move in moves]
+
+
+def check_projection(p, chosen, symbols):
+    """Check all moves before joining, coalescing or dropping duplicates."""
+    explicit_columns(p, chosen)
+    require(
+        isinstance(symbols, (list, tuple))
+        and all(type(x) is int for x in symbols)
+        and list(symbols) == pack_words(p.moves, chosen),
+        "Probe words disagree with the transition table",
+    )
+
+
 def live_registers(window):
     """Follow next-state dependencies until no new current state bit appears."""
     g = window.graph
@@ -229,6 +262,11 @@ class Plant:
     def check_pins(self, selected, pins):
         """Check the implemented bus directly against purchases, without bit masks."""
         available = {t.label for t in self.w.bought(selected)}
+        removed = {t.label for i, t in enumerate(self.w.all_taps) if self.independent >> i & 1}
+        require(
+            all(pin["net"] not in removed for pin in pins),
+            "Monitor reads a projected independent input",
+        )
         require(
             all(pin["net"] in available for pin in pins),
             "Monitor uses a signal outside the purchased menu",
@@ -337,8 +375,7 @@ class Plant:
         """Return port positions and compact little-endian symbols for each row."""
         mask &= ~self.independent
         chosen = [k for k in range(len(self.ports)) if mask & (1 << k)]
-        symbols = [sum(((move[1] >> k) & 1) << j for j, k in enumerate(chosen)) for move in self.moves]
-        return chosen, symbols
+        return chosen, pack_words(self.moves, chosen)
 
     def vector(self, edges, names, *, reachable=False):
         first = self.moves[edges[0]][0]

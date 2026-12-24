@@ -16,6 +16,7 @@ from .spec import require
 
 class Monitor:
     def __init__(self, w, chosen, machine, *, async_clear=False, recurrence=None):
+        self._origin = w.origin
         self.recurrence = recurrence
         self.async_clear = async_clear
         self.chosen = chosen
@@ -197,6 +198,7 @@ class Monitor:
         return "\n".join(code)
 
     def files(self, project):
+        project.check_origin(self._origin)
         wrapper = source_attachment(project.circuit, self.pins)
         return {
             "monitor.sv": self.rtl(),
@@ -208,6 +210,7 @@ class Monitor:
         }
 
     def validate(self, project, files, timeout):
+        project.check_origin(self._origin)
         result = {}
         c = project.circuit
         with TemporaryDirectory(prefix="ww-step-") as wd:

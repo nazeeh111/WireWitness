@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from copy import deepcopy
 from pathlib import Path
 
 from . import causal, proof, stream_traces
@@ -24,6 +25,7 @@ class Tracker:
         require(type(async_clear) is bool, "Asynchronous clear requires a boolean")
         require(record is None or not async_clear, "Replay uses the reset style in the saved bundle")
         self.project = project.fresh()
+        record = deepcopy(record)
         w = self.project.window
         budget = Budget(timeout)
         discover = record is None
@@ -135,7 +137,7 @@ class Tracker:
     def hardware(self):
         if self._hardware is None:
             self._hardware = self.monitor.files(self.project) if self.monitor else {}
-        return self._hardware
+        return dict(self._hardware)
 
     def validate(self, timeout=120):
         if self.monitor:
@@ -146,6 +148,9 @@ class Tracker:
             self.mapping = ice40(self.hardware()["monitor.sv"], route=route, timeout=timeout)
 
     def report(self):
+        return deepcopy(self._report())
+
+    def _report(self):
         w = self.project.window
         spec = w.spec
         p = self.plant

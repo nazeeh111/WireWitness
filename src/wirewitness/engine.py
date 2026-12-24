@@ -30,25 +30,37 @@ class Netlist:
     """Bind the imported source before selecting a sample or observation model."""
 
     def __init__(self, cfg, sources, *, design=None, seconds=90):
-        self.cfg = cfg
-        self.spec = s = Spec.parse(cfg)
+        self.cfg = deepcopy(cfg)
+        self.spec = s = Spec.parse(self.cfg)
         self.sources = {k: sources[k] for k in s.sources}
         self.design = design if design is not None else lower(s, sources, seconds)
-        self.binding = {
-            "project": digest(canonical(cfg)),
+        self.binding = self._identity()
+        self.origin = canonical(self.binding)
+
+    def _identity(self):
+        return {
+            "project": digest(canonical(self.cfg)),
             "sources": {k: digest(v.encode()) for k, v in self.sources.items()},
             "netlist": digest(canonical(self.design)),
         }
+
+    def check_origin(self, origin):
+        """Never install a monitor against different RTL with matching port names."""
+        require(
+            self.origin == origin == canonical(self.binding) == canonical(self._identity()),
+            "Project or RTL changed since the observation proof was prepared",
+        )
 
 
 class Project(Netlist):
     def __init__(self, cfg, sources, *, design=None, seconds=90):
         super().__init__(cfg, sources, design=design, seconds=seconds)
         self.circuit = Circuit(self.design, self.spec)
-        self.window = Window(self.circuit)
+        self.window = Window(self.circuit, origin=self.origin)
 
     def fresh(self):
         """Rebuild just the lazy graph. Source elaboration can be safely reused."""
+        self.check_origin(self.origin)
         return Project(deepcopy(self.cfg), self.sources, design=self.design)
 
     def search(self, budget, shrink=True, *, full_model=False, min_data=False, counter=False):

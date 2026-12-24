@@ -1,0 +1,195 @@
+-- What would it cost to implement that resolver on *all* binary probe
+-- streams? Consecutive words are edges of the complete graph. A word
+-- cannot be both a candidate and a confirmation, so two hits need at
+-- least one intervening zero. The idle/six cycle shows this is tight.
+abbrev Window : Type 0
+Window = Word × Word
+abbrev unlimited : Plant Word Window
+unlimited = record {
+    start = λ w. true; source = λ p. p.0; next = λ p. p.1; allow = λ p. true
+}
+abbrev pair-hit : Window → Bool
+pair-hit p = candidate p.0 && confirm p.1
+abbrev older-word : Window → Word
+older-word p = p.0
+
+one-gap : (w : Word) → candidate w ≡ true → confirm w ≡ false
+one-gap (a, (false, t)) on = absurd (false≢true on)
+one-gap (false, (true, t)) on = refl
+one-gap (true, (true, t)) on = refl
+
+pub unrestricted-rules : Gap.Rules unlimited pair-hit one older-word candidate confirm
+unrestricted-rules = (λ s xs x y path. ap (λ w. candidate x.0 && confirm w) path.1, excludes)
+  where
+    excludes : (s : Word) (xs : List Window) (x : Window) → Legal unlimited s (x ∷ xs) →
+        candidate x.0 ≡ true → Gap.Blank one (map pair-hit xs)
+    excludes s [] x path on = tt
+    excludes s (y ∷ ys) x path on =
+        (ap (λ w. candidate y.0 && confirm w) (sym path.1) ∙
+         ap (λ b. candidate y.0 && b) (one-gap x.0 on) ∙ and-false (candidate y.0), tt)
+
+abbrev alternating : ℕ → Word
+alternating zero = idle-word
+alternating (suc n) = six-word
+pub unrestricted-cycle : Gap.Cycle unlimited pair-hit one zero
+unrestricted-cycle = record {
+    q = alternating;
+    hold = (idle-word, idle-word);
+    fire = (six-word, idle-word);
+    step = λ t. (idle-word, six-word);
+    at-rest = (refl, refl, refl, refl);
+    pulse = (refl, refl, refl, refl);
+    tick = tick;
+    seed = (idle-word, [], refl, refl);
+    begins = refl;
+    empty = tt
+}
+  where
+    tick : (t : ℕ) → t < one → Gap.Row unlimited pair-hit
+        (alternating t) (alternating (suc t)) false (idle-word, six-word)
+    tick zero ok = (refl, refl, refl, refl)
+    tick (suc t) ok = absurd (not-suc-le-zero (le_of_suc-le-suc ok))
+
+abbrev raw-answer : List Word → Bool
+raw-answer = R.pair ram-start ram-resolve
+aligned : (k : ℕ) (s : Word) (xs : List Window) → Legal unlimited s xs →
+    raw-answer (drop k (map older-word xs)) ≡ Gap.event pair-hit (drop (suc k) xs)
+aligned zero s [] legal = refl
+aligned zero s [ x ] legal = refl
+aligned zero s (x ∷ y ∷ ys) legal =
+    (ram-taps (ram-start y.0) x.0).1 ∙
+    (λ i. (ram-taps false y.0).0 i && confirm (legal.1 i))
+aligned (suc k) s [] legal = refl
+aligned (suc k) s (x ∷ xs) legal = aligned k s xs legal.0
+
+-- Each arbitrary finite probe record is such a path. The unobserved
+-- successor of the last word never influences a positive-delay report.
+abbrev windows : Word → List Word → List Window
+windows v [] = []
+windows v (w ∷ xs) = (w, v) ∷ windows w xs
+abbrev origin : Word → List Word → Word
+origin v [] = v
+origin v (w ∷ xs) = origin w xs
+freely : (v : Word) (xs : List Word) →
+    Legal unlimited (origin v xs) (windows v xs) × (map older-word (windows v xs) ≡ xs)
+freely v [] = (refl, refl)
+freely v [ x ] = ((refl, refl, refl), refl)
+freely v (x ∷ y ∷ ys) = let a = freely x (y ∷ ys) in
+    ((a.0, refl, refl), λ i. x ∷ a.1 i)
+
+-- Counts follow F(n+2). As for the AXI bound, arithmetic is verified
+-- against the same unary count used by the packing theorem.
+abbrev fib : ℕ → Bin × Bin
+fib zero = (b1 b0, b1 b0)
+fib (suc n) = let c = fib n in (c.1 +ᶠ c.0, c.0)
+
+fib-count : (n : ℕ) → (to_ℕᵇ (fib n).0 ≡ Gap.size one n) ×
+    (to_ℕᵇ (fib n).1 ≡ Gap.ways one n one)
+fib-count zero = (refl, refl)
+fib-count (suc n) =
+    let p = fib-count n in
+    (to_ℕᵇ-+ᶠ (fib n).1 (fib n).0 ∙ (λ i. p.1 i + p.0 i), p.0)
+
+abbrev eighty-nine : ℕ
+eighty-nine = sixty-four + sixteen + eight + one
+abbrev pub raw-states : Bin
+raw-states = @raw-count@
+abbrev raw-excess : Bin
+raw-excess = @raw-excess@
+abbrev raw-room : Bin
+raw-room = @raw-room@
+
+pub raw-count : (fib delay).0 ≡ raw-states
+raw-count = refl
+pub raw-cardinality : to_ℕᵇ raw-states ≡ Gap.size one delay
+raw-cardinality = ap to_ℕᵇ (sym raw-count) ∙ (fib-count delay).0
+
+pub raw-limits : (capacity eighty-nine < Gap.size one delay) ×
+    (Gap.size one delay ≤ capacity (suc eighty-nine))
+raw-limits =
+    let size = raw-cardinality in
+    (binary-bound (suc (capacity eighty-nine)) (Gap.size one delay)
+        (sucᵇ (cells eighty-nine)) raw-states raw-excess
+        (to_ℕᵇ-sucᵇ (cells eighty-nine) ∙ ap suc (binary-cells eighty-nine)) size refl,
+     binary-bound (Gap.size one delay) (capacity (suc eighty-nine))
+        raw-states (cells (suc eighty-nine)) raw-room size (binary-cells (suc eighty-nine)) refl)
+
+abbrev pub RawReports : (List Word → Word → Bool) → Type 0
+RawReports raw = (xs : List Word) (x : Word) → delay ≤ length xs →
+    raw xs x ≡ raw-answer (drop lag xs)
+
+abbrev as-sample : Word → RawClock
+as-sample x = R.sample x
+sample-epoch : (xs : List Word) → R.epoch (map as-sample xs) ≡ xs
+sample-epoch [] = refl
+sample-epoch (x ∷ xs) = ap (λ ys. x ∷ ys) (sample-epoch xs)
+
+-- Give every competitor the same raw specification as the decoded RAM.
+pub raw-contract : (r : RAM) (w : Word) →
+    RawReports (λ xs x. (ram-output (ram-raw r w (map as-sample xs)) false).1)
+raw-contract r w xs x warm =
+    let checked = (ram-raw-exact r w (map as-sample xs)).0 ∙
+        ap (R.expected ram-start ram-resolve lag limit) (sample-epoch xs) in
+    (λ i. (checked i).1) ∙ active (dec_le delay (length xs))
+  where
+    active : (on : Dec (delay ≤ length xs)) →
+        (gate on (raw-answer (drop lag xs))).1 ≡ raw-answer (drop lag xs)
+    active (yes h) = refl
+    active (no off) = absurd (off warm)
+
+realize-raw : {M : Type 0} (m : Mealy M Word) →
+    Correct unlimited (Gap.event pair-hit) delay delay (le_refl delay) older-word m →
+    RawReports (read m)
+realize-raw m ok xs x warm =
+    let s = origin x xs in
+    let p = freely idle-word (x ∷ xs) in
+    let seen = (freely x xs).1 in
+    let enough = ap length (sym seen) ∙ length-map (windows x xs) older-word in
+    ap (λ ws. read m ws x) (sym seen) ∙
+    ok s (windows x xs) (x, idle-word) p.0 (le_trans warm (le_of_eq enough)) ∙
+    sym (aligned lag s (windows x xs) p.0.0) ∙ ap (λ ws. raw-answer (drop lag ws)) seen
+
+pub raw-fit : (m : Mealy (Tape Bool (suc eighty-nine)) Word) × RawReports (read m)
+raw-fit =
+    let a = Gap.binary-upper one (pred delay) candidate confirm unlimited pair-hit older-word
+        unrestricted-rules delay (le_refl delay) (suc eighty-nine) raw-limits.1 in
+    (a.0, realize-raw a.0 a.1)
+
+raw-transfer : (raw : List Word → Word → Bool) → RawReports raw →
+    (s : Word) (xs : List Window) (x : Window) → Legal unlimited s (x ∷ xs) →
+    delay ≤ length xs → raw (map older-word xs) x.0 ≡ Gap.event pair-hit (drop delay (x ∷ xs))
+raw-transfer raw good s xs x path warm =
+    good (map older-word xs) x.0 (le_trans warm (le_of_eq (sym (length-map xs older-word)))) ∙
+    aligned lag s xs path.0
+
+pub raw-state-optimum :
+    ((m : Mealy (Slots (Gap.size one delay)) Word) × RawReports (read m)) ×
+    ((j : ℕ) (m : Mealy (Slots j) Word) → RawReports (read m) → Gap.size one delay ≤ j)
+raw-state-optimum =
+    let m = Gap.observer one (pred delay) candidate confirm in
+    ((m, realize-raw m (Gap.upper one (pred delay) candidate confirm unlimited pair-hit older-word
+            unrestricted-rules delay (le_refl delay))),
+     λ j mach good. Gap.lower unlimited pair-hit one zero unrestricted-cycle delay delay
+        (le_refl delay) older-word j mach (raw-transfer (read mach) good))
+
+-- No choice of an alternative encoding inside the same 86-bit data
+-- budget can repair the discrepancy on all raw words.
+pub raw-no-bank : (m : Mealy DataBank Word) → RawReports (read m) → ⊥
+raw-no-bank m good =
+    let bound = Gap.bit-lower unlimited pair-hit one zero unrestricted-cycle delay delay
+        (le_refl delay) older-word (Gap.storage layout) m (raw-transfer (read m) good) in
+    not-le_of_lt (le-add_right (suc (Gap.storage layout)) three)
+        (P.price (Gap.size one delay) (suc eighty-nine) (Gap.storage layout) raw-limits.0 bound)
+
+pub raw-minimum : (raw : List Word → Word → Bool) → RawReports raw →
+    {M : Type 0} (save : List Word → M) (predict : M → Bool → List Word → Word → Bool) →
+    ((xs ys : List Word) (y : Word) → length xs ≡ zero + (delay + one) + delay →
+        predict (save xs) (sticky delay raw xs) ys y ≡ raw (ys ++ xs) y) →
+    (w : ℕ) (write : M → Tape Bool w) → Injective write → suc eighty-nine ≤ w
+raw-minimum raw good save predict factors w write inj =
+    P.price (Gap.size one delay) (suc eighty-nine) w raw-limits.0
+        (Gap.feedback-lower unlimited pair-hit one zero unrestricted-cycle delay delay
+            (le_refl delay) older-word raw (raw-transfer raw good) save predict
+            (λ a t. factors (map older-word a.1) (map older-word t.0) t.1.0
+                (length-map a.1 older-word ∙ a.3)
+             ∙ ap (λ l. raw l t.1.0) (sym (map-append older-word t.0 a.1))) w write inj)

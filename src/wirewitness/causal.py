@@ -13,7 +13,7 @@ from itertools import pairwise, product
 from . import packing
 from .common import Limit, canonical
 from .obligations import indices, lower_bound
-from .plant import MAX_HORIZON
+from .plant import MAX_HORIZON, check_projection
 from .search import weighted_cover
 from .spec import integer, require
 
@@ -357,6 +357,7 @@ def induction(p, chosen, symbols, machine, lower):
     """Build one universal event and next-relation check per supported pair."""
     from .reach import Transition
 
+    check_projection(p, chosen, symbols)
     require(
         isinstance(machine, dict) and set(machine) == {"support", "table"},
         "Invalid observer record",
