@@ -1,0 +1,971 @@
+{
+  "baseline": "e1d33c61205303a2dd968a8f615bb837c0abf652da86b9e2672bcff94eb7b1fc",
+  "cases": {
+    "10": {
+      "checker_sha256": "f745c078468de5f1a1f178ced71123bb5efc01e23986b79616809652658591ed",
+      "compile": {
+        "elapsed_ns": 1841783451,
+        "peak_child_bytes": 89604096
+      },
+      "delay": 10,
+      "eda": {
+        "attachment": {
+          "dut_ports": 19,
+          "pin_bits": 3
+        },
+        "dut_preservation": {
+          "dut_output_bits": 74,
+          "state_bits": 74,
+          "tap_bus_bits": 3
+        },
+        "ring_relation": "inductive_resolver_queue",
+        "simulated_reset_edges": 6,
+        "simulated_samples": 86,
+        "yosys_step_checks": 2
+      },
+      "mapping": {
+        "carry": 2,
+        "cells": {
+          "SB_CARRY": 2,
+          "SB_DFF": 1,
+          "SB_DFFESR": 2,
+          "SB_DFFSR": 4,
+          "SB_LUT4": 12,
+          "SB_RAM40_4K": 1
+        },
+        "ff": 7,
+        "lut4": 12,
+        "ram": 1
+      },
+      "monitor": {
+        "address_bits": 4,
+        "band": 1,
+        "candidate": [
+          6,
+          7
+        ],
+        "confirm_one": [
+          0
+        ],
+        "confirm_zero": [],
+        "delay": 10,
+        "kind": "ram",
+        "pins": [
+          {
+            "index": 0,
+            "net": "reg_wr_en",
+            "oldest": 0
+          },
+          {
+            "index": 1,
+            "net": "s_axil_awready",
+            "oldest": 0
+          },
+          {
+            "index": 2,
+            "net": "s_axil_wready",
+            "oldest": 0
+          }
+        ],
+        "previous_samples": 0,
+        "ram_bits": 16,
+        "register_bits": 8,
+        "state_bits": 24,
+        "sticky_bits": 1,
+        "valid": "warm"
+      },
+      "obligations": 339,
+      "pdr": {},
+      "ram_checks": [
+        {
+          "free": 0,
+          "gates": 9319,
+          "label": "Resolve the event from one stored bit and the next probe word",
+          "sha256": "1302065eefd9a19c7d2c8ce05f2b359700c89366f40c00b72d8b3b1cd30f7139"
+        },
+        {
+          "free": 4,
+          "gates": 1569,
+          "label": "Check every wrap, first read and startup threshold of the circular buffer",
+          "sha256": "ff43a68f54a9750f6aa703a91dac33840ba9ca7a17d14ec33f83473874ff2a4f"
+        }
+      ],
+      "replay": {
+        "elapsed_ns": 1089016037,
+        "peak_child_bytes": 100188160
+      },
+      "sha256": {
+        "attached.sv": "c077db2742ea47ceb7462664064d6107559b33873cde75ce85fcb6c244c573b2",
+        "closed.ww": "292df1bdcbbb54ee15907e7e3f49bd79904a9e0c16674fbf9a3e1ca81495dcb6",
+        "horizon.json": "31f02c8738fa3550728e94dc54c3584effc5b63a0dffa3352ce022955de42ebe",
+        "instrumented.sv": "b6cb287add15cbf2f73097a91b94b5223255f9e7263a79286b2a23ae1c80472c",
+        "monitor.sv": "0634e20d6fe254b973450d9eedb30fbd80fe9945182caf4a811c7904c126709f",
+        "step.sv": "ed72c4dbdf1f3b50f2a1182803afd98e9d39d5eed09dd8fec58895f770ac2998",
+        "step.ys": "25f696829e76f40260f500d76708871d259b6217aa73451a1f104c8cdf48c81e"
+      },
+      "simulation": {
+        "attached": {
+          "alarms": 16,
+          "both_accepted": 36,
+          "both_blocked": 133,
+          "cancelled": 1,
+          "clears": 22,
+          "edges": 1210,
+          "idle": 127,
+          "queued": 23,
+          "resets": 22
+        },
+        "flattened": {
+          "alarms": 16,
+          "both_accepted": 36,
+          "both_blocked": 133,
+          "cancelled": 1,
+          "clears": 22,
+          "edges": 1210,
+          "idle": 127,
+          "queued": 23,
+          "resets": 22
+        },
+        "independent_clear": {
+          "alarms": 15,
+          "both_accepted": 36,
+          "both_blocked": 129,
+          "cancelled": 2,
+          "clears": 35,
+          "edges": 1210,
+          "idle": 126,
+          "queued": 23,
+          "resets": 22
+        }
+      },
+      "translated": {
+        "after_sampled_clear": "inductive",
+        "cells_sim_sha256": "b5b2bcd86c0d6eea269015aaebff1d5fb66e7ec3f7eded0bde07406e5ac99527",
+        "detected_faults": [
+          "RADDR",
+          "WDATA"
+        ],
+        "gate": "1d50cf98762b660731a6b0dc150e0a7c8ee6a60ce05f8fc35dd4f924df16036c",
+        "mapped_miter_sha256": "e08136ee06c802128893ce91c837168965385ace0feeb306fd566d20a3f40da0",
+        "script_sha256": "ed2a92d2cc94aa31c2b3a8bb67c2a6cd6d13ff6d081e690bf92b29e5c78597f4",
+        "slots": 16,
+        "source_step_sha256": "ed72c4dbdf1f3b50f2a1182803afd98e9d39d5eed09dd8fec58895f770ac2998"
+      }
+    },
+    "128": {
+      "attached": {
+        "cells": {
+          "$scopeinfo": 2,
+          "SB_CARRY": 9,
+          "SB_DFF": 1,
+          "SB_DFFE": 68,
+          "SB_DFFESR": 2,
+          "SB_DFFESS": 2,
+          "SB_DFFSR": 11,
+          "SB_LUT4": 34,
+          "SB_RAM40_4K": 1
+        },
+        "ff": 84,
+        "lut4": 34,
+        "mapped_simulation": {
+          "alarms": 134,
+          "both_accepted": 154,
+          "both_blocked": 133,
+          "cancelled": 1,
+          "clears": 22,
+          "edges": 2154,
+          "idle": 717,
+          "queued": 141,
+          "resets": 22
+        },
+        "ram": 1,
+        "routes": [
+          {
+            "io": 155,
+            "logic_cells": 108,
+            "mhz": 135.373,
+            "ram": 1,
+            "seed": 1
+          },
+          {
+            "io": 155,
+            "logic_cells": 108,
+            "mhz": 160.772,
+            "ram": 1,
+            "seed": 7
+          },
+          {
+            "io": 155,
+            "logic_cells": 108,
+            "mhz": 200.08,
+            "ram": 1,
+            "seed": 29
+          }
+        ]
+      },
+      "checker_sha256": "f745c078468de5f1a1f178ced71123bb5efc01e23986b79616809652658591ed",
+      "compile": {
+        "elapsed_ns": 3197309074,
+        "peak_child_bytes": 137359360
+      },
+      "delay": 128,
+      "eda": {
+        "attachment": {
+          "dut_ports": 19,
+          "pin_bits": 3
+        },
+        "dut_preservation": {
+          "dut_output_bits": 74,
+          "state_bits": 74,
+          "tap_bus_bits": 3
+        },
+        "ring_relation": "inductive_resolver_queue",
+        "simulated_reset_edges": 6,
+        "simulated_samples": 658,
+        "yosys_step_checks": 2
+      },
+      "mapping": {
+        "carry": 9,
+        "cells": {
+          "SB_CARRY": 9,
+          "SB_DFF": 1,
+          "SB_DFFESR": 2,
+          "SB_DFFSR": 7,
+          "SB_LUT4": 21,
+          "SB_RAM40_4K": 1
+        },
+        "ff": 10,
+        "lut4": 21,
+        "ram": 1
+      },
+      "monitor": {
+        "address_bits": 7,
+        "band": 1,
+        "candidate": [
+          6,
+          7
+        ],
+        "confirm_one": [
+          0
+        ],
+        "confirm_zero": [],
+        "delay": 128,
+        "kind": "ram",
+        "pins": [
+          {
+            "index": 0,
+            "net": "reg_wr_en",
+            "oldest": 0
+          },
+          {
+            "index": 1,
+            "net": "s_axil_awready",
+            "oldest": 0
+          },
+          {
+            "index": 2,
+            "net": "s_axil_wready",
+            "oldest": 0
+          }
+        ],
+        "previous_samples": 0,
+        "ram_bits": 128,
+        "register_bits": 11,
+        "state_bits": 139,
+        "sticky_bits": 1,
+        "valid": "warm"
+      },
+      "obligations": 339,
+      "pdr": {},
+      "ram_checks": [
+        {
+          "free": 0,
+          "gates": 9319,
+          "label": "Resolve the event from one stored bit and the next probe word",
+          "sha256": "1302065eefd9a19c7d2c8ce05f2b359700c89366f40c00b72d8b3b1cd30f7139"
+        },
+        {
+          "free": 7,
+          "gates": 36608,
+          "label": "Check every wrap, first read and startup threshold of the circular buffer",
+          "sha256": "a7b92ac94173ead7a02c2db08bbb41d8e3763b2c56978476cb280ca8bcdb9ddc"
+        }
+      ],
+      "replay": {
+        "elapsed_ns": 2344223940,
+        "peak_child_bytes": 137297920
+      },
+      "sha256": {
+        "attached.sv": "c077db2742ea47ceb7462664064d6107559b33873cde75ce85fcb6c244c573b2",
+        "closed.ww": "7e2ddb74407d2820e0d8b9aa83401935a962d192d754a738ff97d43cf6dd0d0c",
+        "horizon.json": "d45a8e2322868a4825ab8bf869f5bad389d4e605d6e129edfec4e8196189dfd3",
+        "instrumented.sv": "b6cb287add15cbf2f73097a91b94b5223255f9e7263a79286b2a23ae1c80472c",
+        "monitor.sv": "9a54c4957eaf728e2e5265a5e27e3d7d28cc9ae80a8d25d60d10d1ba3ca0723b",
+        "step.sv": "eb0e0ae23fb498f5d46fa7bcf63890411cb9614e9400f57710e577e5266acfee",
+        "step.ys": "da0768219bd1180554910c4a7d624594cc765c5f73d9ae1414539ea847faa89f"
+      },
+      "simulation": {
+        "attached": {
+          "alarms": 134,
+          "both_accepted": 154,
+          "both_blocked": 133,
+          "cancelled": 1,
+          "clears": 22,
+          "edges": 2154,
+          "idle": 717,
+          "queued": 141,
+          "resets": 22
+        },
+        "flattened": {
+          "alarms": 134,
+          "both_accepted": 154,
+          "both_blocked": 133,
+          "cancelled": 1,
+          "clears": 22,
+          "edges": 2154,
+          "idle": 717,
+          "queued": 141,
+          "resets": 22
+        },
+        "independent_clear": {
+          "alarms": 133,
+          "both_accepted": 154,
+          "both_blocked": 129,
+          "cancelled": 2,
+          "clears": 35,
+          "edges": 2154,
+          "idle": 716,
+          "queued": 141,
+          "resets": 22
+        }
+      },
+      "standalone": {
+        "cells": {
+          "SB_CARRY": 9,
+          "SB_DFF": 1,
+          "SB_DFFESR": 2,
+          "SB_DFFSR": 7,
+          "SB_LUT4": 21,
+          "SB_RAM40_4K": 1
+        },
+        "ff": 10,
+        "lut4": 21,
+        "mapped_simulation": {
+          "alarms": 133,
+          "both_accepted": 154,
+          "both_blocked": 129,
+          "cancelled": 2,
+          "clears": 35,
+          "edges": 2154,
+          "idle": 716,
+          "queued": 141,
+          "resets": 22
+        },
+        "ram": 1,
+        "routes": [
+          {
+            "io": 8,
+            "logic_cells": 27,
+            "mhz": 207.039,
+            "ram": 1,
+            "seed": 1
+          },
+          {
+            "io": 8,
+            "logic_cells": 27,
+            "mhz": 192.271,
+            "ram": 1,
+            "seed": 7
+          },
+          {
+            "io": 8,
+            "logic_cells": 27,
+            "mhz": 198.138,
+            "ram": 1,
+            "seed": 29
+          }
+        ]
+      },
+      "translated": {
+        "after_sampled_clear": "inductive",
+        "cells_sim_sha256": "b5b2bcd86c0d6eea269015aaebff1d5fb66e7ec3f7eded0bde07406e5ac99527",
+        "detected_faults": [
+          "RADDR",
+          "WDATA"
+        ],
+        "gate": "76e164a9a2e1096f9aaa3eb77a187def760617b85d5750c5d0d354de292d9478",
+        "mapped_miter_sha256": "9fc6cb124d16eb4de42676a89b36fb26c3df1ba8a7742754b52e7b5394cccee9",
+        "script_sha256": "e42a70b2d32503641de5ae3a0cd6e76dfc3bed546b79fba1a2b2ff85f0fcc3bd",
+        "slots": 128,
+        "source_step_sha256": "eb0e0ae23fb498f5d46fa7bcf63890411cb9614e9400f57710e577e5266acfee"
+      }
+    },
+    "3": {
+      "checker_sha256": "f745c078468de5f1a1f178ced71123bb5efc01e23986b79616809652658591ed",
+      "compile": {
+        "elapsed_ns": 1801027061,
+        "peak_child_bytes": 88891392
+      },
+      "delay": 3,
+      "eda": {
+        "attachment": {
+          "dut_ports": 19,
+          "pin_bits": 3
+        },
+        "dut_preservation": {
+          "dut_output_bits": 74,
+          "state_bits": 74,
+          "tap_bus_bits": 3
+        },
+        "ring_relation": "inductive_resolver_queue",
+        "simulated_reset_edges": 6,
+        "simulated_samples": 36,
+        "yosys_step_checks": 2
+      },
+      "mapping": {
+        "carry": 0,
+        "cells": {
+          "SB_DFF": 1,
+          "SB_DFFESR": 2,
+          "SB_DFFSR": 2,
+          "SB_LUT4": 9,
+          "SB_RAM40_4K": 1
+        },
+        "ff": 5,
+        "lut4": 9,
+        "ram": 1
+      },
+      "monitor": {
+        "address_bits": 2,
+        "band": 1,
+        "candidate": [
+          6,
+          7
+        ],
+        "confirm_one": [
+          0
+        ],
+        "confirm_zero": [],
+        "delay": 3,
+        "kind": "ram",
+        "pins": [
+          {
+            "index": 0,
+            "net": "reg_wr_en",
+            "oldest": 0
+          },
+          {
+            "index": 1,
+            "net": "s_axil_awready",
+            "oldest": 0
+          },
+          {
+            "index": 2,
+            "net": "s_axil_wready",
+            "oldest": 0
+          }
+        ],
+        "previous_samples": 0,
+        "ram_bits": 4,
+        "register_bits": 6,
+        "state_bits": 10,
+        "sticky_bits": 1,
+        "valid": "warm"
+      },
+      "obligations": 339,
+      "pdr": {
+        "attached": "proved",
+        "flattened": "proved",
+        "independent_clear": "proved"
+      },
+      "ram_checks": [
+        {
+          "free": 0,
+          "gates": 9319,
+          "label": "Resolve the event from one stored bit and the next probe word",
+          "sha256": "1302065eefd9a19c7d2c8ce05f2b359700c89366f40c00b72d8b3b1cd30f7139"
+        },
+        {
+          "free": 2,
+          "gates": 213,
+          "label": "Check every wrap, first read and startup threshold of the circular buffer",
+          "sha256": "ba683a2426e38a4a150bbcaf2db980da6c8479b03ce58f143b49dc687df4e8f7"
+        }
+      ],
+      "replay": {
+        "elapsed_ns": 1090081063,
+        "peak_child_bytes": 99500032
+      },
+      "sha256": {
+        "attached.sv": "c077db2742ea47ceb7462664064d6107559b33873cde75ce85fcb6c244c573b2",
+        "closed.ww": "a5724dbf5355aa7bc5e4ff570fd8ff0ddd0eca14dd57c9874c58031704db0753",
+        "horizon.json": "9b71b1e5b5e762fa9bb7bdaad6070c21bc3746c90314e4a5e454deaa9180c925",
+        "instrumented.sv": "b6cb287add15cbf2f73097a91b94b5223255f9e7263a79286b2a23ae1c80472c",
+        "monitor.sv": "de7897c63f56556b446579057f690f9b0ec5b4259ef8dd196b70ff8feded0635",
+        "step.sv": "c9b4095787ca62d0cd17b239ed5a2b9be72f8a359cf7444fe593ee93bfb3ee55",
+        "step.ys": "fea62fef6a85ffd55077e6389f514b27e5ff95e89fe2fbf17e2a78391f182e56"
+      },
+      "simulation": {
+        "attached": {
+          "alarms": 15,
+          "both_accepted": 29,
+          "both_blocked": 133,
+          "cancelled": 1,
+          "clears": 22,
+          "edges": 1154,
+          "idle": 92,
+          "queued": 16,
+          "resets": 22
+        },
+        "flattened": {
+          "alarms": 15,
+          "both_accepted": 29,
+          "both_blocked": 133,
+          "cancelled": 1,
+          "clears": 22,
+          "edges": 1154,
+          "idle": 92,
+          "queued": 16,
+          "resets": 22
+        },
+        "independent_clear": {
+          "alarms": 14,
+          "both_accepted": 29,
+          "both_blocked": 129,
+          "cancelled": 2,
+          "clears": 35,
+          "edges": 1154,
+          "idle": 91,
+          "queued": 16,
+          "resets": 22
+        }
+      },
+      "translated": {
+        "after_sampled_clear": "inductive",
+        "cells_sim_sha256": "b5b2bcd86c0d6eea269015aaebff1d5fb66e7ec3f7eded0bde07406e5ac99527",
+        "detected_faults": [
+          "RADDR",
+          "WDATA"
+        ],
+        "gate": "3b64b00ccb4bdee76a1595c806fdb3974d8f204865322750a3cce7918f7d552d",
+        "mapped_miter_sha256": "e3a922bf7183ab7647b53702f1065bbd2319b4c09582c96bb74d511ea547fe88",
+        "script_sha256": "5e27b837a3e60266f3077aca73b9ebeb817ba7da406c5f3c77104d68bcedf794",
+        "slots": 4,
+        "source_step_sha256": "c9b4095787ca62d0cd17b239ed5a2b9be72f8a359cf7444fe593ee93bfb3ee55"
+      }
+    },
+    "4": {
+      "checker_sha256": "f745c078468de5f1a1f178ced71123bb5efc01e23986b79616809652658591ed",
+      "compile": {
+        "elapsed_ns": 1791555726,
+        "peak_child_bytes": 88010752
+      },
+      "delay": 4,
+      "eda": {
+        "attachment": {
+          "dut_ports": 19,
+          "pin_bits": 3
+        },
+        "dut_preservation": {
+          "dut_output_bits": 74,
+          "state_bits": 74,
+          "tap_bus_bits": 3
+        },
+        "ring_relation": "inductive_resolver_queue",
+        "simulated_reset_edges": 6,
+        "simulated_samples": 38,
+        "yosys_step_checks": 2
+      },
+      "mapping": {
+        "carry": 0,
+        "cells": {
+          "SB_DFF": 1,
+          "SB_DFFESR": 2,
+          "SB_DFFSR": 2,
+          "SB_LUT4": 9,
+          "SB_RAM40_4K": 1
+        },
+        "ff": 5,
+        "lut4": 9,
+        "ram": 1
+      },
+      "monitor": {
+        "address_bits": 2,
+        "band": 1,
+        "candidate": [
+          6,
+          7
+        ],
+        "confirm_one": [
+          0
+        ],
+        "confirm_zero": [],
+        "delay": 4,
+        "kind": "ram",
+        "pins": [
+          {
+            "index": 0,
+            "net": "reg_wr_en",
+            "oldest": 0
+          },
+          {
+            "index": 1,
+            "net": "s_axil_awready",
+            "oldest": 0
+          },
+          {
+            "index": 2,
+            "net": "s_axil_wready",
+            "oldest": 0
+          }
+        ],
+        "previous_samples": 0,
+        "ram_bits": 4,
+        "register_bits": 6,
+        "state_bits": 10,
+        "sticky_bits": 1,
+        "valid": "warm"
+      },
+      "obligations": 339,
+      "pdr": {
+        "attached": "proved",
+        "flattened": "proved",
+        "independent_clear": "proved"
+      },
+      "ram_checks": [
+        {
+          "free": 0,
+          "gates": 9319,
+          "label": "Resolve the event from one stored bit and the next probe word",
+          "sha256": "1302065eefd9a19c7d2c8ce05f2b359700c89366f40c00b72d8b3b1cd30f7139"
+        },
+        {
+          "free": 2,
+          "gates": 295,
+          "label": "Check every wrap, first read and startup threshold of the circular buffer",
+          "sha256": "b7b548a32545bda959c07d0bf089cc03c69998962cd0bbf1f4f894dee510dd34"
+        }
+      ],
+      "replay": {
+        "elapsed_ns": 1039904279,
+        "peak_child_bytes": 99315712
+      },
+      "sha256": {
+        "attached.sv": "c077db2742ea47ceb7462664064d6107559b33873cde75ce85fcb6c244c573b2",
+        "closed.ww": "1faa48dfc135ef7a8918b4e4bcdda940505920f7d7f908c40bcfa0753a592129",
+        "horizon.json": "86c6d78148bccdefd1efdc9b91f86807fe7142ae0412c6ce4eb86264ce0360dd",
+        "instrumented.sv": "b6cb287add15cbf2f73097a91b94b5223255f9e7263a79286b2a23ae1c80472c",
+        "monitor.sv": "63e06b35a81cb2d00f5cee9379af10a444b62edac4fdd7ba9131be83a3c9cc28",
+        "step.sv": "b1427d5cb8c69c9f70f9f84876841dd339a13eabfb8e38ce3fc39214eab8f36c",
+        "step.ys": "fea62fef6a85ffd55077e6389f514b27e5ff95e89fe2fbf17e2a78391f182e56"
+      },
+      "simulation": {
+        "attached": {
+          "alarms": 16,
+          "both_accepted": 30,
+          "both_blocked": 133,
+          "cancelled": 1,
+          "clears": 22,
+          "edges": 1162,
+          "idle": 97,
+          "queued": 17,
+          "resets": 22
+        },
+        "flattened": {
+          "alarms": 16,
+          "both_accepted": 30,
+          "both_blocked": 133,
+          "cancelled": 1,
+          "clears": 22,
+          "edges": 1162,
+          "idle": 97,
+          "queued": 17,
+          "resets": 22
+        },
+        "independent_clear": {
+          "alarms": 15,
+          "both_accepted": 30,
+          "both_blocked": 129,
+          "cancelled": 2,
+          "clears": 35,
+          "edges": 1162,
+          "idle": 96,
+          "queued": 17,
+          "resets": 22
+        }
+      },
+      "translated": {
+        "after_sampled_clear": "inductive",
+        "cells_sim_sha256": "b5b2bcd86c0d6eea269015aaebff1d5fb66e7ec3f7eded0bde07406e5ac99527",
+        "detected_faults": [
+          "RADDR",
+          "WDATA"
+        ],
+        "gate": "354b605dfe39fcbc6f3ddaccc25ead837ad414a60cb1fa8213c1c827d841dbdc",
+        "mapped_miter_sha256": "11442e50f56af49c0b9d27a992a1a9647696b8d625b355c620e57f7d95b1a1c2",
+        "script_sha256": "5e27b837a3e60266f3077aca73b9ebeb817ba7da406c5f3c77104d68bcedf794",
+        "slots": 4,
+        "source_step_sha256": "b1427d5cb8c69c9f70f9f84876841dd339a13eabfb8e38ce3fc39214eab8f36c"
+      }
+    },
+    "64": {
+      "attached": {
+        "cells": {
+          "$scopeinfo": 2,
+          "SB_CARRY": 7,
+          "SB_DFF": 1,
+          "SB_DFFE": 68,
+          "SB_DFFESR": 2,
+          "SB_DFFESS": 2,
+          "SB_DFFSR": 10,
+          "SB_LUT4": 31,
+          "SB_RAM40_4K": 1
+        },
+        "ff": 83,
+        "lut4": 31,
+        "mapped_simulation": {
+          "alarms": 70,
+          "both_accepted": 90,
+          "both_blocked": 133,
+          "cancelled": 1,
+          "clears": 22,
+          "edges": 1642,
+          "idle": 397,
+          "queued": 77,
+          "resets": 22
+        },
+        "ram": 1,
+        "routes": [
+          {
+            "io": 155,
+            "logic_cells": 105,
+            "mhz": 159.084,
+            "ram": 1,
+            "seed": 1
+          },
+          {
+            "io": 155,
+            "logic_cells": 105,
+            "mhz": 167.476,
+            "ram": 1,
+            "seed": 7
+          },
+          {
+            "io": 155,
+            "logic_cells": 105,
+            "mhz": 203.832,
+            "ram": 1,
+            "seed": 29
+          }
+        ]
+      },
+      "checker_sha256": "f745c078468de5f1a1f178ced71123bb5efc01e23986b79616809652658591ed",
+      "compile": {
+        "elapsed_ns": 2342990754,
+        "peak_child_bytes": 92815360
+      },
+      "delay": 64,
+      "eda": {
+        "attachment": {
+          "dut_ports": 19,
+          "pin_bits": 3
+        },
+        "dut_preservation": {
+          "dut_output_bits": 74,
+          "state_bits": 74,
+          "tap_bus_bits": 3
+        },
+        "ring_relation": "inductive_resolver_queue",
+        "simulated_reset_edges": 6,
+        "simulated_samples": 338,
+        "yosys_step_checks": 2
+      },
+      "mapping": {
+        "carry": 7,
+        "cells": {
+          "SB_CARRY": 7,
+          "SB_DFF": 1,
+          "SB_DFFESR": 2,
+          "SB_DFFSR": 6,
+          "SB_LUT4": 18,
+          "SB_RAM40_4K": 1
+        },
+        "ff": 9,
+        "lut4": 18,
+        "ram": 1
+      },
+      "monitor": {
+        "address_bits": 6,
+        "band": 1,
+        "candidate": [
+          6,
+          7
+        ],
+        "confirm_one": [
+          0
+        ],
+        "confirm_zero": [],
+        "delay": 64,
+        "kind": "ram",
+        "pins": [
+          {
+            "index": 0,
+            "net": "reg_wr_en",
+            "oldest": 0
+          },
+          {
+            "index": 1,
+            "net": "s_axil_awready",
+            "oldest": 0
+          },
+          {
+            "index": 2,
+            "net": "s_axil_wready",
+            "oldest": 0
+          }
+        ],
+        "previous_samples": 0,
+        "ram_bits": 64,
+        "register_bits": 10,
+        "state_bits": 74,
+        "sticky_bits": 1,
+        "valid": "warm"
+      },
+      "obligations": 339,
+      "pdr": {},
+      "ram_checks": [
+        {
+          "free": 0,
+          "gates": 9319,
+          "label": "Resolve the event from one stored bit and the next probe word",
+          "sha256": "1302065eefd9a19c7d2c8ce05f2b359700c89366f40c00b72d8b3b1cd30f7139"
+        },
+        {
+          "free": 6,
+          "gates": 15635,
+          "label": "Check every wrap, first read and startup threshold of the circular buffer",
+          "sha256": "7aaa98296cfec41cee50ba10271d806a4da3ef69315f903765dfcdaa88ba51ee"
+        }
+      ],
+      "replay": {
+        "elapsed_ns": 1590477637,
+        "peak_child_bytes": 103538688
+      },
+      "sha256": {
+        "attached.sv": "c077db2742ea47ceb7462664064d6107559b33873cde75ce85fcb6c244c573b2",
+        "closed.ww": "e174783289c126d728189c249942d45794ae34db45ebcab57cf098db8137cc25",
+        "horizon.json": "5245bc44ca0ff08ff5b4b08024a545dcaa2dae2e5f2304287fc40db094947f96",
+        "instrumented.sv": "b6cb287add15cbf2f73097a91b94b5223255f9e7263a79286b2a23ae1c80472c",
+        "monitor.sv": "ea20cfde6bc179161448854b72e1dcaf2a4fbdd5dc66dd4600277267367e6ba1",
+        "step.sv": "0e02c67d01a377cbbd2fed2ccb38d524fbc13da5fd747ae8aa3566490b6c79f7",
+        "step.ys": "140475c83f31a47d973af8919b70e544baeed3d75d20378c9a5a8e52ee62de69"
+      },
+      "simulation": {
+        "attached": {
+          "alarms": 70,
+          "both_accepted": 90,
+          "both_blocked": 133,
+          "cancelled": 1,
+          "clears": 22,
+          "edges": 1642,
+          "idle": 397,
+          "queued": 77,
+          "resets": 22
+        },
+        "flattened": {
+          "alarms": 70,
+          "both_accepted": 90,
+          "both_blocked": 133,
+          "cancelled": 1,
+          "clears": 22,
+          "edges": 1642,
+          "idle": 397,
+          "queued": 77,
+          "resets": 22
+        },
+        "independent_clear": {
+          "alarms": 69,
+          "both_accepted": 90,
+          "both_blocked": 129,
+          "cancelled": 2,
+          "clears": 35,
+          "edges": 1642,
+          "idle": 396,
+          "queued": 77,
+          "resets": 22
+        }
+      },
+      "standalone": {
+        "cells": {
+          "SB_CARRY": 7,
+          "SB_DFF": 1,
+          "SB_DFFESR": 2,
+          "SB_DFFSR": 6,
+          "SB_LUT4": 18,
+          "SB_RAM40_4K": 1
+        },
+        "ff": 9,
+        "lut4": 18,
+        "mapped_simulation": {
+          "alarms": 69,
+          "both_accepted": 90,
+          "both_blocked": 129,
+          "cancelled": 2,
+          "clears": 35,
+          "edges": 1642,
+          "idle": 396,
+          "queued": 77,
+          "resets": 22
+        },
+        "ram": 1,
+        "routes": [
+          {
+            "io": 8,
+            "logic_cells": 24,
+            "mhz": 224.266,
+            "ram": 1,
+            "seed": 1
+          },
+          {
+            "io": 8,
+            "logic_cells": 24,
+            "mhz": 241.313,
+            "ram": 1,
+            "seed": 7
+          },
+          {
+            "io": 8,
+            "logic_cells": 24,
+            "mhz": 221.484,
+            "ram": 1,
+            "seed": 29
+          }
+        ]
+      },
+      "translated": {
+        "after_sampled_clear": "inductive",
+        "cells_sim_sha256": "b5b2bcd86c0d6eea269015aaebff1d5fb66e7ec3f7eded0bde07406e5ac99527",
+        "detected_faults": [
+          "RADDR",
+          "WDATA"
+        ],
+        "gate": "2f268de1044b8e03ff7aa76016592aa248bd567914329336f11362bb2b967602",
+        "mapped_miter_sha256": "57d35d3ab7e4c501a0808f02f7d87c829d83d45958a759524f31b93c31336cc6",
+        "script_sha256": "83fdb6ea96d05179761747cee82a2d699c154834223c8f85f5776c439686421b",
+        "slots": 64,
+        "source_step_sha256": "0e02c67d01a377cbbd2fed2ccb38d524fbc13da5fd747ae8aa3566490b6c79f7"
+      }
+    }
+  },
+  "checker": "cc679b2d0a5e959f7a1dc2a6626fd2933302f0b91a425cf444febef104806a40",
+  "protocol_pdr": "proved",
+  "revision": "737d8e2d971aa07d7b39f62659f447f5a446f64b",
+  "tools": {
+    "checker_sha256": "f745c078468de5f1a1f178ced71123bb5efc01e23986b79616809652658591ed",
+    "iverilog": "Icarus Verilog version 14.0 (devel) (s20260301-670-g2b8d42dc0-dirty)",
+    "nextpnr": "\"nextpnr-ice40\" -- Next Generation Place and Route (Version nextpnr-0.11.1-79-g22c5adf4)",
+    "python": "3.13.18",
+    "yosys": "Yosys 0.70+219 (git sha1 5053d0e26, Release, Clang /usr/bin/clang++ 21.1.8)",
+    "z3": "Z3 version 4.15.5 - 64 bit"
+  }
+}

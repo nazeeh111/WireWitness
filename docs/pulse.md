@@ -40,7 +40,7 @@ For this reporting contract the global data bound is the bit width of N(D) − 1
 
 Replay checks a table of lower bounds V with V(0) = 0. For any admissible length k, V(t + k) ≤ V(t) + ceil(log₂ N(k)) wherever the endpoints fit. Chaining those inequalities along a competing layout proves its width is at least V(D). The submitted partition must attain V(D). In this example 42 three-sample blocks and two one-sample blocks use 86 bits. [The proof guide](verification.md#why-the-bound-holds-at-every-positive-delay) separates this restricted optimum from the global one.
 
-[Compare all 17 implementations](../benchmarks/residual/#when-the-state-table-would-have-billions-of-rows) and the [installed shift and RAM baselines](../benchmarks/residual/hand.md). On the 128-clock example, three-sample blocks save 42 placed logic cells against the hand shift register in the controller. A ring buffer can use fewer logic cells if one embedded RAM is available.
+[Compare all 17 implementations](../benchmarks/residual/#when-the-state-table-would-have-billions-of-rows) and the [installed shift and RAM baselines](../benchmarks/residual/hand.md). On the 128-clock example, three-sample blocks save 42 placed logic cells against the hand shift register in the controller. [Generate a ring buffer](ram.md) to use fewer logic cells if one embedded RAM is available.
 
 ## What replay establishes
 

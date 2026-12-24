@@ -55,6 +55,12 @@ copyright (c) 2019 russell-merrick. The upstream MIT license accompanies
 the source in integration/spi/LICENSE.
 https://github.com/nandland/spi-master/tree/1ab581969f8ea2f794072a144b55cd74e5a54f34
 
+The unmodified instruction fetch aligner under integration/serv/serv_aligner.v
+is copyright 2022 Olof Kindgren. It is distributed under the ISC license.
+Its copyright notice appears in the source. The original permission notice
+and license accompany it in integration/serv/LICENSE.
+https://github.com/olofk/serv/blob/f200eb2ed7b69ac1c6b8eddd47654522aeee5ce8/rtl/serv_aligner.v
+
 Other third-party RTL used for measurements is fetched separately.
 Its original license terms apply. See benchmarks/sources.json and the
 arbiter and WBScope integration guides for source revisions. The bundled

@@ -90,6 +90,10 @@ The [paired window check](window-memory.md#projecting-the-encoder-check) uses th
 
 Numbering constrained strings is established coding theory. See [Immink on enumerative coding](https://www.turing-machines.com/pdf/enum.pdf) and [Immink and Cai on constrained block codes](https://www.turing-machines.com/pdf/highefficiency.pdf). Counting strings that satisfy a spacing rule gives a storage **upper bound** if the observer can update their codes. A real controller might generate very few of those strings. WireWitness also seeks a reset path, quiet hold and return cycle that make every counted string realizable and distinguishable under one common continuation. [For the AXI write controller](../integration/axil_write/delay-family.md), this second step makes the count a necessary memory bound even when the competitor can read the entire offered bus.
 
+### Sending a bit to the next clock
+
+[Input incompatibility and graph coloring](https://web.cecs.pdx.edu/~mperkows/%3DPUBLICATIONS/PER/G1992/00246238.pdf) are established techniques for decomposing partially specified functions. The [RAM observer](ram.md) applies this principle across time. The first reading plays the role of a sender word. The second is side information available one clock later. Reachable adjacent moves supply the care set. A certified schedule then places the recovered answer at its exact reporting deadline. A conflict for this two-sample implementation says nothing about the existence of a different observer with more history or more lookahead.
+
 ## Delayed knowledge on a single trace
 
 [Yin, Proposition 3 and Algorithm 4](https://arxiv.org/pdf/1903.11413#page=8) compute a delayed state estimate by intersecting forward reachability with a reverse observer. [Mombourquette, Muise and McIlraith](https://www.haz.ca/papers/momb-aaai17.pdf) study logical smoothing to revise prior beliefs as observations arrive. Hardware engineers also use [forward and backward restoration](https://faculty.eng.ufl.edu/sandip/wp-content/uploads/sites/681/2026/02/idt17_postsilicon.pdf#page=13) to recover untraced values. The two directions of reasoning are established techniques.

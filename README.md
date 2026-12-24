@@ -53,8 +53,9 @@ The information minimum is **71 data bits**. Requiring independent codebooks spa
 | With a hand-written shift register | 225 | 0 |
 | With generated three-sample blocks | 183 | 0 |
 | With a hand-written ring buffer | 109 | 1 |
+| With a [generated ring buffer](docs/ram.md) | 108 | 1 |
 
-These [place-and-route estimates](benchmarks/residual/hand.md) use the same event, three monitor pins and 128-cycle delay. The RAM design wins on logic cells if the device can spare a block. The [raw comparisons](benchmarks/residual/) include LUT counts, simulations, timing estimates, search limits and examples where compression hurts.
+These [place-and-route estimates](benchmarks/residual/hand.md) use the same event, three monitor pins and 128-cycle delay. To try the RAM design, replace `--pulse-block 3` with `--delay-ram` and use a fresh output directory. The generated ring uses one fewer cell than the hand ring but has a lower median timing estimate. The [raw comparisons](benchmarks/residual/) include LUT counts, simulations, timing estimates, search limits and examples where compression hurts.
 
 ## Choose the question
 

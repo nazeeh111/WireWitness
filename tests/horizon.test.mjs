@@ -276,3 +276,16 @@ test("pulse reports preserve decimal counts beyond the safe integer range",{skip
   Object.assign(m,{delay:4,minimum_states:"6",minimum_bits:3,data_bits:3,state_bits:7,block_lengths:[1,3]});
   assert.match(await hardware(),/reaches the global minimum/);
 });
+
+test("RAM reports distinguish logical storage from block and register counts",{skip},async()=>{
+  const c=structuredClone(cases[0]);
+  c.report.monitor={kind:"ram",pins:[{net:"ready"}],delay:128,previous_samples:0,
+    ram_bits:128,register_bits:11,state_bits:139};
+  c.report.mapping={lut4:21,ff:10,ram:1};
+  const {el}=await view([c]);
+  const text=el("#hardware").textContent;
+  assert.match(text,/128 × 1 synchronous RAM and 11 register bits/);
+  assert.match(text,/10 FF with 1 RAM block/);
+  assert.match(text,/First valid sample 128/);
+  assert.doesNotMatch(text,/undefined|null|NaN|Impossible readings|minimum/);
+});

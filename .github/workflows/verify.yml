@@ -36,6 +36,7 @@ jobs:
       - run: python3 -B benchmarks/residual/audit.py
       - run: python3 -B benchmarks/residual/legal.py --audit
       - run: python3 -B benchmarks/residual/pulse.py --audit
+      - run: python3 -B benchmarks/residual/ram.py --audit
       - name: Check both platform records of the hand and generated designs
         run: |
           for host in results linux; do
@@ -142,6 +143,11 @@ jobs:
           make pulse-study PULSE_FLAGS="--quick --route"
           make pulse-proof
           python3 -B benchmarks/residual/pulse.py --compare build/pulse --quick --route
+      - name: Prove the delayed RAM maps and reject wrong addressing and stale outputs
+        run: |
+          python3 -B tests/check_ring_rejections.py --out build/ring-rejections
+          make ram-study RAM_FLAGS=--quick
+          python3 -B benchmarks/residual/ram.py --quick --compare build/ram
       - name: Check the iCE40 netlists and 64 changed circuits
         run: python3 -B benchmarks/residual/mapped.py --study build/window-memory/comparison --check
       - name: Rebuild and replay the registered SPI cases and counter implementations

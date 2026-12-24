@@ -111,6 +111,8 @@ To bound the memory of competing reporters on legal streams, try [`--legal-data`
 
 For a repeating event that resolves one sample later, try [pulse blocks](pulse.md). WireWitness searches the selected bus for a candidate and confirmation, then checks a spacing bound and a matching family of actual executions. This can cover a long delay without building a machine with one row per possible history. `--pulse-block 3` permits independent blocks of one, two or three samples. Use `--pulse-block 1` as a shift-register comparison.
 
+If an embedded RAM is available, try [`--delay-ram`](ram.md) on delays of 3 to 128 clocks. The event must be recoverable from two consecutive bus readings on the selected plan. This option can work without any minimum spacing between events.
+
 ## Reuse evidence
 
 - `--from-track DIR` reuses the reset and one-step transition records in a tracking result. Native replay checks the corresponding trees on the current project.
