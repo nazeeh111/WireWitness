@@ -1,0 +1,281 @@
+-- Data memory on a legal plant. Lists are newest first throughout.
+-- A row can contain a pre-state, actual inputs, and any internal signals.
+-- Tie the four plant functions to the same sampled design for replay.
+from std.Bool use Bool, true, false, false≢true, true≢false, ◌||◌
+from std.List use List, [], ◌∷◌, ◌++◌, drop, length, length-append, map, length-map, map-append, map-map
+from std.Logic use ◌↔◌, ◌≢◌, inl, inr, ◌⊎◌
+from std.Nat use ℕ, zero, suc, one, two, ◌≤◌, zero-le, suc-le-suc, le_of_suc-le-suc
+from std.Nat use le_refl, le_trans, le_of_eq, le-add_left, not-suc-le-zero, dec_le, not-suc-le_self, le_of_suc-le
+from std.Path use ap, sym, refl, subst, ◌≡◌, ◌∙◌
+from residual.Observer use Mealy, memory
+from residual.Counts use Injective, Slots, count, capacity
+from residual use Tape, pad, roll, run, resume, gate, number, bits, bits-number
+from residual use Exact, checked, packed, packed-exact, lag, lag-lower
+
+pub record Plant (S E : Type 0) : Type 0 where
+    pub start : S → Bool
+    pub source : E → S
+    pub next : E → S
+    pub allow : E → Bool
+
+mod _ {S E : Type 0} (p : Plant S E) where
+    abbrev pub end-state : S → List E → S
+    end-state s [] = s
+    end-state s (x ∷ xs) = p.next x
+
+    abbrev pub Legal : S → List E → Type 0
+    Legal s [] = p.start s ≡ true
+    Legal s (x ∷ xs) = Legal s xs × (p.source x ≡ end-state s xs) × (p.allow x ≡ true)
+
+    -- All witnesses for a given index use this very same seed and prefix.
+    abbrev pub Prefix : ℕ → Type 0
+    Prefix fill = (s : S) × (xs : List E) × Legal s xs × (length xs ≡ fill)
+
+    abbrev pub Extension : {fill : ℕ} → Prefix fill → Type 0
+    Extension a = (ys : List E) × (y : E) × Legal a.0 (y ∷ (ys ++ a.1))
+
+    -- Removing d newest edges from a live report leaves the legal
+    -- nonempty path ending at its target. The target may precede the cut.
+    pub target-path : (s : S) (xs : List E) (x : E) → Legal s (x ∷ xs) →
+        (d : ℕ) → d ≤ length xs →
+        (y : E) × (ys : List E) × (drop d (x ∷ xs) ≡ y ∷ ys) × Legal s (y ∷ ys)
+    target-path s xs x path zero ok = (x, xs, refl, path)
+    target-path s [] x path (suc d) ok = absurd (not-suc-le-zero ok)
+    target-path s (y ∷ ys) x path (suc d) ok =
+        target-path s ys y path.0 d (le_of_suc-le-suc ok)
+
+    mod _ (event : List E → Bool) (d fill : ℕ) (timed : d ≤ fill) where
+        abbrev pub label : (a : Prefix fill) → Extension a → Bool
+        label a b = event (drop d (b.1 ∷ (b.0 ++ a.1)))
+
+        pub ready : (a : Prefix fill) (b : Extension a) → fill ≤ length (b.0 ++ a.1)
+        ready a b = subst (λ n. fill ≤ n) (sym (length-append b.0 a.1))
+            (le_trans (le_of_eq (sym a.3)) (le-add_left (length a.1) (length b.0)))
+
+        pub delivered : (a : Prefix fill) (b : Extension a) →
+            (y : E) × (ys : List E) × Legal a.0 (y ∷ ys) ×
+            (drop d (b.1 ∷ (b.0 ++ a.1)) ≡ y ∷ ys) × (label a b ≡ event (y ∷ ys))
+        delivered a b =
+            let q = target-path a.0 (b.0 ++ a.1) b.1 b.2 d (le_trans timed (ready a b)) in
+            (q.0, q.1, q.3, q.2, ap event q.2)
+
+        mod _ {W : Type 0} (see : E → W) where
+            -- Pair witnesses may choose different hidden traces. Every
+            -- sampled word of the common continuation must agree.
+            abbrev pub Split : Prefix fill → Prefix fill → Type 0
+            Split a b = (u : Extension a) × (v : Extension b) ×
+                (map see u.0 ≡ map see v.0) × (see u.1 ≡ see v.1) × (label a u ≢ label b v)
+
+            pub same-duration : (a b : Prefix fill) (s : Split a b) →
+                length (s.0.1 ∷ s.0.0) ≡ length (s.1.1 ∷ s.1.0)
+            same-duration a b s = ap suc (sym (length-map s.0.0 see) ∙
+                ap length s.2 ∙ length-map s.1.0 see)
+
+            abbrev pub Packing : ℕ → Type 0
+            Packing k = (a : Slots k → Prefix fill) ×
+                ((i j : Slots k) → (i ≡ j) ⊎ Split (a i) (a j))
+
+            -- Any public schedule and any subsequent sticky feedback
+            -- may be part of predict. The only data about the prefix
+            -- available to it is save, evaluated before the first report.
+            abbrev pub Predicts : {M : Type 0} → (List W → M) →
+                (M → List W → W → Bool) → Type 0
+            Predicts save predict = (a : Prefix fill) (u : Extension a) →
+                predict (save (map see a.1)) (map see u.0) (see u.1) ≡ label a u
+
+            pub snapshot : (k : ℕ) (c : Packing k) → {M : Type 0} →
+                (save : List W → M) (predict : M → List W → W → Bool) →
+                Predicts save predict → Injective (λ i. save (map see (c.0 i).1))
+            snapshot k c save predict ok i j eq = elim (c.1 i j)
+                [ inl same ↦ same
+                | inr s ↦ absurd (s.4 (sym (ok (c.0 i) s.0) ∙
+                    (λ r. predict (eq r) (s.2 r) (s.3 r)) ∙ ok (c.0 j) s.1)) ]
+
+            pub data-bits : (k : ℕ) → Packing k → (w : ℕ) →
+                (save : List W → Tape Bool w) (predict : Tape Bool w → List W → W → Bool) →
+                Predicts save predict → k ≤ capacity w
+            data-bits k c w save predict ok =
+                let code = λ (i : Slots k). save (map see (c.0 i).1) in
+                let inj = snapshot k c save predict ok in
+                count k (capacity w) (λ i. number w (code i)) (λ i j e. inj i j
+                    (sym (bits-number w (code i)) ∙ ap (bits w) e ∙ bits-number w (code j)))
+
+            abbrev pub Correct : {M : Type 0} → Mealy M W → Type 0
+            Correct m = (s : S) (xs : List E) (x : E) → Legal s (x ∷ xs) →
+                fill ≤ length xs →
+                m.output (memory m (map see xs)) (see x) ≡ event (drop d (x ∷ xs))
+
+            abbrev pub future : {M : Type 0} → Mealy M W → M → List W → W → Bool
+            future m q ys y = m.output (run m q ys) y
+
+            pub from-machine : {M : Type 0} (m : Mealy M W) → Correct m →
+                Predicts (memory m) (future m)
+            from-machine m ok a u =
+                ap (λ q. m.output q (see u.1)) (resume m (map see u.0) (map see a.1) ∙
+                    ap (memory m) (sym (map-append see u.0 a.1))) ∙
+                ok a.0 (u.0 ++ a.1) u.1 u.2 (ready a u)
+
+            pub states : (k : ℕ) (c : Packing k) (j : ℕ) (m : Mealy (Slots j) W) →
+                Correct m → k ≤ j
+            states k c j m ok = count k j (λ i. memory m (map see (c.0 i).1))
+                (snapshot k c (memory m) (future m) (from-machine m ok))
+
+            -- The chosen total function need only agree with the plant
+            -- on legal histories at valid times. Competitors are free to
+            -- choose every other entry differently.
+            mod _ (h : ℕ) (f : Tape W h → W → Bool) (z : W) where
+                abbrev pub Completes : Type 0
+                Completes = (s : S) (xs : List E) (x : E) → Legal s (x ∷ xs) →
+                    fill ≤ length xs →
+                    f (roll h (pad h z) (map see xs)) (see x) ≡ event (drop d (x ∷ xs))
+
+                pub restrict : Completes → {M : Type 0} (m : Mealy M W) →
+                    Exact h f z m fill → Correct m
+                restrict valid m exact s xs x legal warm =
+                    exact (map see xs) (subst (λ n. fill ≤ n) (sym (length-map xs see)) warm)
+                        (see x) ∙ valid s xs x legal warm
+
+                pub width-iff : Completes → (k : ℕ) → Packing k →
+                    (m : Mealy (Slots k) W) → Exact h f z m fill → (w : ℕ) →
+                    ((n : Mealy (Tape Bool w) W) × Correct n) ↔ (k ≤ capacity w)
+                width-iff valid k c m exact w =
+                    (λ n. data-bits k c w (memory n.0) (future n.0) (from-machine n.0 n.1),
+                     λ fits. (packed k m w fits, restrict valid (packed k m w fits)
+                        (packed-exact k m w fits h f z fill exact)))
+
+        -- Deleting or recoding observed pins preserves the very same
+        -- witnesses. Equality need only be shown for one larger bus.
+        pub project : {W V : Type 0} (see : E → W) (reduce : W → V) (k : ℕ) → Packing see k →
+            Packing (λ x. reduce (see x)) k
+        project see reduce k c = (c.0, λ i j. elim (c.1 i j)
+            [ inl same ↦ inl same
+            | inr s ↦ inr (s.0, s.1, sym (map-map reduce see s.0.0) ∙
+                ap (map reduce) s.2 ∙ map-map reduce see s.1.0, ap reduce s.3, s.4) ])
+
+        -- A separate maximal bus can cover each affordable plan.
+        -- The choice of witnesses may differ between maximal buses.
+        mod _ {Plan Bus : Type 0} (price : Plan → ℕ) (budget k : ℕ)
+              (W : Plan → Type 0) (see : (a : Plan) → E → W a)
+              (V : Bus → Type 0) (big : (b : Bus) → E → V b) where
+            abbrev pub Cover : Type 0
+            Cover = (a : Plan) → price a ≤ budget →
+                (b : Bus) × (reduce : V b → W a) × (see a ≡ (λ x. reduce (big b x)))
+
+            pub budget-bits : Cover → ((b : Bus) → Packing (big b) k) →
+                (a : Plan) → price a ≤ budget → (w : ℕ) →
+                (save : List (W a) → Tape Bool w)
+                (predict : Tape Bool w → List (W a) → W a → Bool) →
+                Predicts (see a) save predict → k ≤ capacity w
+            budget-bits cover packs a cheap w save predict ok =
+                let top = cover a cheap in
+                let c = project (big top.0) top.1 k (packs top.0) in
+                data-bits (see a) k (subst (λ f. Packing f k) (sym top.2) c) w save predict ok
+
+-- With the usual sticky register there is no free information at
+-- the cut. F samples occupy indices 0..F-1 and all were suppressed.
+mod _ {W : Type 0} (fill : ℕ) (raw : List W → W → Bool) where
+    abbrev pub sticky : List W → Bool
+    sticky [] = false
+    sticky (x ∷ xs) = (gate (dec_le fill (length xs)) (raw xs x)).1 || sticky xs
+
+    pub quiet : (xs : List W) → length xs ≤ fill → sticky xs ≡ false
+    quiet [] bound = refl
+    quiet (x ∷ xs) bound = step (quiet xs (le_of_suc-le bound)) (dec_le fill (length xs))
+      where
+        step : sticky xs ≡ false → (on : Dec (fill ≤ length xs)) →
+            ((gate on (raw xs x)).1 || sticky xs) ≡ false
+        step prior (yes live) = absurd (not-suc-le_self (length xs) (le_trans bound live))
+        step prior (no early) = prior
+
+    pub common-cut : {S E : Type 0} (p : Plant S E) (see : E → W) (a : Prefix p fill) →
+        (length (map see a.1) ≡ fill) × (sticky (map see a.1) ≡ false)
+    common-cut p see a =
+        let age = length-map a.1 see ∙ a.3 in
+        (age, quiet (map see a.1) (le_of_eq age))
+
+-- Control pair. Both plants may present either bit at the cut.
+-- The event is the bit at the target, with one cycle of delay.
+abbrev recent : List Bool → Bool
+recent [] = false
+recent (x ∷ xs) = x
+
+abbrev held : Plant Bool Bool
+held = record { start = λ s. true; source = λ x. x; next = λ x. x; allow = λ x. true }
+
+abbrev wire : Mealy (Tape Bool zero) Bool
+wire = record { initial = tt; output = λ q x. x; update = λ q x. tt }
+
+pub held-prefix : Bool → Prefix held one
+held-prefix b = (b, [ b ], (refl, refl, refl), refl)
+
+pub held-completion : Completes held recent one one (le_refl one) (λ x. x) one (lag one) false
+held-completion s [] x legal warm = absurd (not-suc-le-zero warm)
+held-completion s (y ∷ ys) x legal warm = refl
+
+pub held-wire : Correct held recent one one (le_refl one) (λ x. x) wire
+held-wire s [] x legal warm = absurd (not-suc-le-zero warm)
+held-wire s (y ∷ ys) x legal warm = legal.1
+
+-- Total lag requires at least one register. No valid two-prefix
+-- packing can exist for held, even though both prefixes are legal.
+pub completion-gap :
+    ((m : Mealy (Tape Bool zero) Bool) → Exact one (lag one) false m one → ⊥) ×
+    (Packing held recent one one (le_refl one) (λ x. x) two → ⊥)
+completion-gap =
+    (λ m exact. not-suc-le-zero (lag-lower one one (le_refl one) zero m exact),
+     λ c. not-suc-le-zero (le_of_suc-le-suc
+        (data-bits held recent one one (le_refl one) (λ x. x) two c zero
+            (memory wire) (future held recent one one (le_refl one) (λ x. x) wire)
+            (from-machine held recent one one (le_refl one) (λ x. x) wire held-wire))))
+
+-- A free input is stored in the plant for a cycle. Only its new
+-- value is seen. The two final rows differ in hidden pre-state,
+-- agree on the bus, and report events inside the fixed prefixes.
+abbrev free : Plant Bool (Bool × Bool)
+free = record { start = λ s. true; source = λ x. x.0; next = λ x. x.1; allow = λ x. true }
+
+abbrev input : Bool × Bool → Bool
+input x = x.1
+
+abbrev target : List (Bool × Bool) → Bool
+target [] = false
+target (x ∷ xs) = input x
+
+abbrev first : Slots two → Prefix free one
+first (inl p) = (false, [ (false, false) ], (refl, refl, refl), refl)
+first (inr (inl p)) = (false, [ (false, true) ], (refl, refl, refl), refl)
+first (inr (inr p)) = absurd p
+
+pub free-packing : Packing free target one one (le_refl one) input two
+free-packing = (first, pairs)
+  where
+    pairs : (i j : Slots two) → (i ≡ j) ⊎
+        Split free target one one (le_refl one) input (first i) (first j)
+    pairs (inl p) (inl q) = inl refl
+    pairs (inl p) (inr (inl q)) = inr
+        (([], (false, false), ((refl, refl, refl), refl, refl)),
+         ([], (true, false), ((refl, refl, refl), refl, refl)), refl, refl, false≢true)
+    pairs (inr (inl p)) (inl q) = inr
+        (([], (true, false), ((refl, refl, refl), refl, refl)),
+         ([], (false, false), ((refl, refl, refl), refl, refl)), refl, refl, true≢false)
+    pairs (inr (inl p)) (inr (inl q)) = inl refl
+    pairs (inr (inr p)) j = absurd p
+    pairs i (inr (inr q)) = absurd q
+
+abbrev delay-bit : Mealy (Slots two) Bool
+delay-bit = record {
+    initial = number one (pad one false);
+    output = λ q x. lag one (bits one q) x;
+    update = λ q x. number one (x, tt)
+}
+
+pub free-width : (w : ℕ) →
+    ((m : Mealy (Tape Bool w) Bool) × Correct free target one one (le_refl one) input m) ↔
+    (two ≤ capacity w)
+free-width = width-iff free target one one (le_refl one) input one (lag one) false
+    agree two free-packing delay-bit (checked one (lag one) false delay-bit (number one)
+        (refl, λ u x. (ap (λ t. lag one t x) (bits-number one u), refl)) one)
+  where
+    agree : Completes free target one one (le_refl one) input one (lag one) false
+    agree s [] x legal warm = absurd (not-suc-le-zero warm)
+    agree s (y ∷ ys) x legal warm = refl

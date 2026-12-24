@@ -103,6 +103,33 @@ JOBS = [
         ),
     ),
     (
+        "access",
+        "theory/access/Lib.antt",
+        (),
+        (
+            "target-path",
+            "ready",
+            "delivered",
+            "same-duration",
+            "snapshot",
+            "data-bits",
+            "from-machine",
+            "states",
+            "restrict",
+            "width-iff",
+            "project",
+            "budget-bits",
+            "quiet",
+            "common-cut",
+            "held-prefix",
+            "held-completion",
+            "held-wire",
+            "completion-gap",
+            "free-packing",
+            "free-width",
+        ),
+    ),
+    (
         "ww",
         "kernel/specs/Lib.antt",
         ("nat",),
@@ -661,6 +688,19 @@ def check(args, folder):
             imported = {
                 dep / "src/Lib.antt": "theory/horizon/Lib.antt",
                 dep / "src/History.antt": "theory/hindsight/Lib.antt",
+            }
+        if name == "access":
+            # Keep the same Mealy, Tape and Slots types as the total decoder.
+            dep = project / "residual"
+            (dep / "src").mkdir(parents=True)
+            (dep / "antt-project.json").write_text(
+                json.dumps({"name": "residual", "mounts": {"std": str(std)}})
+            )
+            mounts["residual"] = str(dep.resolve())
+            imported = {
+                dep / "src/Lib.antt": "theory/residual/Lib.antt",
+                dep / "src/Observer.antt": "theory/src/Lib.antt",
+                dep / "src/Counts.antt": "theory/channel/Lib.antt",
             }
         # Mount each dependency once, in order, keeping the nominal
         # horizon row type and prior proof objects shared across imports.
