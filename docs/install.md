@@ -68,7 +68,21 @@ The result is explicitly unchecked. The generated files include pending native q
 
 ## Check the published examples
 
-With the checker and EDA tools on your path, `make check-tour` unpacks and replays the studio downloads, including both diagnosis and adaptive policy data, and checks the FIFO, CPU bus and missing-beat labs. Run `python3 tools/check_horizon.py` for all eleven delay bundles and `python3 tools/state_lab.py --replay` for the six AXI-Lite histories. `make scan-proof` checks the four recorded timelines and an independent export of the refill case. To check your own short capture, [quote its bundle](scan.md#prove-a-short-capture-in-antt). `make tracking-proof` checks continuous and finite history results using AnTT. `make tape-proof` checks the FIFO arithmetic implementation and its 152-leaf native certificate. `make filters` followed by `make restart-proof` checks the two OpenTitan filters, compares their wrappers and proves restart behavior. `make recurrence` maps and routes the FIFO with three monitors and a bare control. `make channel-proof` checks the shared observation bus examples. `make channels` connects those circuits to an AXI stream register and a PicoRV32 simulation. After this run, `make axis-proof` checks the complete AXI control recurrence and its binary encoder in both AnTT kernels. `make test-live` starts the HTTP server on loopback, checks origin rejection, compiles RTL and exercises both capture operations. [The router guide](readings.md) lets you replay one policy directly. [The arbiter exercise](../integration/arbiter/README.md) checks original and wrapped third-party RTL.
+Use fresh output directories in the release archive or source checkout. The first group needs the checker and EDA tools. The last column uses the pinned AnTT toolchain from the [community bootstrap](#community-bootstrap).
+
+| Example | Try it or replay the evidence | Additional proof work |
+| --- | --- | --- |
+| Offline studio | `make check-tour` checks the project, diagnosis and policy downloads | [Replay the router policy](readings.md) |
+| Reporting deadlines | `python3 tools/check_horizon.py` checks eleven bundles | `make horizon-proof` includes the AXI monitor |
+| Six write histories | `python3 tools/state_lab.py --replay` | `make access-study` then `make access-proof` |
+| Long delays | Run `make pulse-study` and `make ram-study` after the access study | `make ram-proof` checks the register bank and circular memory |
+| SERV fetch aligner | `make serv-study` and the [eight purchases](../integration/serv/menu.md) | `make serv-proof` reads the controller and generated monitor |
+| Shared channels | `make channels` exercises AXI and PicoRV32 in Icarus | `make channel-proof` and `make axis-proof` |
+| FIFO | `make recurrence` compares three monitors with the bare design | `make tracking-proof` and `make tape-proof` |
+| OpenTitan filters | `make filters` checks both resets and the original RTL | `make restart-proof` |
+| Waveform diagnosis | [Inspect the missing beat](scan.md) | `make scan-proof` or [quote a short capture](scan.md#prove-a-short-capture-in-antt) |
+
+For the local web server, `make test-live` checks origin rejection, compiles RTL and exercises both capture operations. The [arbiter exercise](../integration/arbiter/README.md) compares original and wrapped third-party RTL.
 
 ## Build from source
 

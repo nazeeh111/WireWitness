@@ -38,6 +38,7 @@ jobs:
       - run: python3 -B benchmarks/residual/pulse.py --audit
       - run: python3 -B benchmarks/residual/ram.py --audit
       - run: python3 -B integration/serv/audit.py
+      - run: python3 -B integration/serv/menu.py --bits 4
       - name: Check both platform records of the hand and generated designs
         run: |
           for host in results linux; do
@@ -154,6 +155,7 @@ jobs:
         run: |
           make serv-study
           make serv-proof
+          python3 -B integration/serv/menu.py --out build/serv-menu --compare
       - name: Check the iCE40 netlists and 64 changed circuits
         run: python3 -B benchmarks/residual/mapped.py --study build/window-memory/comparison --check
       - name: Rebuild and replay the registered SPI cases and counter implementations

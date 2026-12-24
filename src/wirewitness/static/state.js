@@ -184,11 +184,11 @@
     $("spoken").textContent=$("collision").textContent+". Sample "+t+". "+note+answer;
     const id=letters[pair[1]];
     $("commands").textContent=[
-      "wirewitness horizon project/payload.json \\",
-      "  --replay evidence --timeout 480",
+      "./ww horizon axi-traces/project/payload.json \\",
+      "  --replay axi-traces/evidence --timeout 480",
       "",
-      "wirewitness scan project/payload.json six.vcd \\",
-      "  --from-horizon evidence --scope "+id+" \\",
+      "./ww scan axi-traces/project/payload.json axi-traces/six.vcd \\",
+      "  --from-horizon axi-traces/evidence --scope "+id+" \\",
       "  --tap-bus "+id+".probe --reset-net "+id+".rst \\",
       "  --skip 1 --anchor reset --at "+source+" --timeout 480"
     ].join("\n");

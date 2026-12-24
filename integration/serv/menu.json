@@ -1,0 +1,459 @@
+{
+  "inputs": {
+    "stray.json": "d34acc285efd4407e3666281c5fe5d51f75c014249ad93cf8eb71d115bdffae5",
+    "serv_aligner.v": "adeff8f442db6c93f48e551721146b40c398ab14dcb5b22339746329e7a24f3b",
+    "miter.sv": "4e7a154d4a909211f934772bae436e3314471cf01478c6e2cb0d03673f3e0c21",
+    "sim.sv": "01e232d7f634a1728d7c84a85658c7099e9ef55eccfe50be5f7c7813bd15cc18"
+  },
+  "kernel": "4e443ad6ff30dba8055aaf92c14569730543d0c394c596f52825cd371eb3a554",
+  "rows": {
+    "none": {
+      "price": 0,
+      "binding": "fda22a3c415092ce6330c63afccbeef4d2a2a78b5fd42f602ac8d8b436120abc",
+      "bus": [
+        "i_ibus_adr[2]",
+        "o_wb_ibus_adr[2]"
+      ],
+      "questions": 22,
+      "moves": 12,
+      "earliest": null,
+      "loop": 3,
+      "sha256": {
+        "horizon.json": "15a428f8d8e987a1dbc58757df6ecfb77ad91ca1135955470dd745dcb805fb0d",
+        "closed.ww": "c233d9d1d454203f1a82cb9c205337704b7086c1f520e65490d4e80af1108cfd",
+        "pair-1.vcd": "163e4db10229523e88049babddde2eb2d2e88c79f498d47b80f0530a2e89c979"
+      }
+    },
+    "C": {
+      "price": 1,
+      "binding": "7bb805a9f2c8f5cb42a2475f8dedcb5dd0725bf32dc50683e441573365a78ce4",
+      "bus": [
+        "i_ibus_adr[2]",
+        "o_wb_ibus_adr[2]",
+        "o_wb_ibus_cyc"
+      ],
+      "questions": 40,
+      "moves": 16,
+      "earliest": 1,
+      "independent": {
+        "simulation": {
+          "edges": 1251,
+          "clears": 39,
+          "wraps": 330,
+          "stalls": 147,
+          "advances": 795,
+          "completions": 389,
+          "strays": 389,
+          "alarms": 383,
+          "cancelled": 1
+        },
+        "attached": "proved",
+        "flat": "proved"
+      },
+      "pins": [
+        "i_ibus_adr[2]",
+        "o_wb_ibus_adr[2]",
+        "o_wb_ibus_cyc"
+      ],
+      "legal": {
+        "sticky": false,
+        "prefix_paths": 40,
+        "cut": 5,
+        "pairs": 276,
+        "all_menu": true,
+        "data_states_lower": 24,
+        "data_states_upper": 24,
+        "data_bits_lower": 5,
+        "data_bits_upper": 5
+      },
+      "mapping": {
+        "lut4": 30,
+        "ff": 9,
+        "carry": 1,
+        "ram": 0,
+        "cells": {
+          "SB_CARRY": 1,
+          "SB_DFFESR": 4,
+          "SB_DFFSR": 5,
+          "SB_LUT4": 30
+        }
+      },
+      "eda": {
+        "integration_replay": true,
+        "source_replay": true,
+        "monitor_replay": true,
+        "integration_elaborated": true,
+        "dut_preservation": {
+          "state_bits": 17,
+          "dut_output_bits": 66,
+          "tap_bus_bits": 3
+        },
+        "window_equivalence": {
+          "pin_bits": 3,
+          "samples": 5,
+          "word_bits": 15
+        },
+        "state_relation": "all_representative_transitions",
+        "attachment": {
+          "dut_ports": 10,
+          "pin_bits": 3
+        },
+        "yosys_sat_checks": 7
+      },
+      "state_bits": 9,
+      "sha256": {
+        "horizon.json": "0be7d241eab24470309f71560e516fcd70c43869422efc284f63e93cb35150ac",
+        "closed.ww": "d1370f6d39c222df57beba40e611cc5ba779dd81023e9d4ea93566d9308aa8ce",
+        "monitor.sv": "0d6833b6ea6615ff6e28434dfe3f021fda839fee36fde4adf06e6848d6d45657",
+        "attached.sv": "8b2acf51de4485c081df8ac1b33102529406f83ee0e3d761db3de6428467d4ad",
+        "instrumented.sv": "a726d72638e9f51e3f9550444058976ddca09977d363308033ec6a1647410680"
+      }
+    },
+    "A": {
+      "price": 1,
+      "binding": "775611a9b5fce5d78c0e661d2730773401455b514468126574c43308cc81ce99",
+      "bus": [
+        "i_ibus_adr[2]",
+        "o_wb_ibus_adr[2]",
+        "i_wb_ibus_ack"
+      ],
+      "questions": 26,
+      "moves": 16,
+      "earliest": null,
+      "loop": 2,
+      "sha256": {
+        "horizon.json": "a615f1fe68bdd0aebd713d5c83ae7341a09580df66325b57b7307fca7e243c9e",
+        "closed.ww": "ddd188dd2147dcb52a4ba0991ed2e7f1cc3c437dee72fe130f5166de23aa0424",
+        "pair-1.vcd": "315ea1e706195d9a5212424abb2a1bfeff3bb7cb8b7c6d3aed7dde2f1bacab3d"
+      }
+    },
+    "CA": {
+      "price": 2,
+      "binding": "61ddd8681dc8dfc82c9e21183d9bdc13e0dd46c74e25c83eae6d0744799b8aa1",
+      "bus": [
+        "i_ibus_adr[2]",
+        "o_wb_ibus_adr[2]",
+        "o_wb_ibus_cyc",
+        "i_wb_ibus_ack"
+      ],
+      "questions": 48,
+      "moves": 24,
+      "earliest": 1,
+      "independent": {
+        "simulation": {
+          "edges": 1251,
+          "clears": 39,
+          "wraps": 330,
+          "stalls": 147,
+          "advances": 795,
+          "completions": 389,
+          "strays": 389,
+          "alarms": 383,
+          "cancelled": 1
+        },
+        "attached": "proved",
+        "flat": "proved"
+      },
+      "pins": [
+        "i_ibus_adr[2]",
+        "o_wb_ibus_adr[2]",
+        "o_wb_ibus_cyc"
+      ],
+      "legal": {
+        "sticky": false,
+        "prefix_paths": 40,
+        "cut": 5,
+        "pairs": 276,
+        "all_menu": true,
+        "data_states_lower": 24,
+        "data_states_upper": 24,
+        "data_bits_lower": 5,
+        "data_bits_upper": 5
+      },
+      "mapping": {
+        "lut4": 30,
+        "ff": 9,
+        "carry": 1,
+        "ram": 0,
+        "cells": {
+          "SB_CARRY": 1,
+          "SB_DFFESR": 4,
+          "SB_DFFSR": 5,
+          "SB_LUT4": 30
+        }
+      },
+      "eda": {
+        "integration_replay": true,
+        "source_replay": true,
+        "monitor_replay": true,
+        "integration_elaborated": true,
+        "dut_preservation": {
+          "state_bits": 17,
+          "dut_output_bits": 66,
+          "tap_bus_bits": 3
+        },
+        "window_equivalence": {
+          "pin_bits": 3,
+          "samples": 5,
+          "word_bits": 15
+        },
+        "state_relation": "all_representative_transitions",
+        "attachment": {
+          "dut_ports": 10,
+          "pin_bits": 3
+        },
+        "yosys_sat_checks": 7
+      },
+      "state_bits": 9,
+      "control": {
+        "edge": [
+          0,
+          1
+        ],
+        "changed": [
+          "i_wb_ibus_ack"
+        ],
+        "connected": "accepted",
+        "purchased": "rejected"
+      },
+      "sha256": {
+        "horizon.json": "2cf769cc72f0ee0fc26e8eb0888912ec1602aa61d16ff1e7887a3f1ee8ebdf02",
+        "closed.ww": "4360ea10a0679965aa88774c37415ec1853e768d2cd1917331213fba56b02243",
+        "monitor.sv": "0d6833b6ea6615ff6e28434dfe3f021fda839fee36fde4adf06e6848d6d45657",
+        "attached.sv": "8b2acf51de4485c081df8ac1b33102529406f83ee0e3d761db3de6428467d4ad",
+        "instrumented.sv": "a726d72638e9f51e3f9550444058976ddca09977d363308033ec6a1647410680"
+      }
+    },
+    "H": {
+      "price": 1,
+      "binding": "0c066f40dc9c4ac0a9aa60035b1b28b33cf8455b9f56cfee63fa9d90e1a3e0bc",
+      "bus": [
+        "i_ibus_adr[2]",
+        "o_wb_ibus_adr[2]",
+        "i_ibus_adr[1]"
+      ],
+      "questions": 26,
+      "moves": 16,
+      "earliest": null,
+      "loop": 2,
+      "sha256": {
+        "horizon.json": "36bffaf9fb19eabd841c8baf43c553ef9ecf9d86d5ee012cb403229fbf176dca",
+        "closed.ww": "60a2700a021294c8df0efd99c8d2696d9174824aba8120136389895b2fbdf324",
+        "pair-1.vcd": "54b925d7d244d3d1f33e8ebe01a016250182ed2f12cf73b11efbd0c0e9ff0834"
+      }
+    },
+    "CH": {
+      "price": 2,
+      "binding": "edd6c67240111e4f77ee31988283db3db10dfe387968947104febd8d6a9d92ee",
+      "bus": [
+        "i_ibus_adr[2]",
+        "o_wb_ibus_adr[2]",
+        "o_wb_ibus_cyc",
+        "i_ibus_adr[1]"
+      ],
+      "questions": 48,
+      "moves": 24,
+      "earliest": 1,
+      "independent": {
+        "simulation": {
+          "edges": 1251,
+          "clears": 39,
+          "wraps": 330,
+          "stalls": 147,
+          "advances": 795,
+          "completions": 389,
+          "strays": 389,
+          "alarms": 383,
+          "cancelled": 1
+        },
+        "attached": "proved",
+        "flat": "proved"
+      },
+      "pins": [
+        "i_ibus_adr[2]",
+        "o_wb_ibus_adr[2]",
+        "o_wb_ibus_cyc"
+      ],
+      "legal": {
+        "sticky": false,
+        "prefix_paths": 40,
+        "cut": 5,
+        "pairs": 276,
+        "all_menu": true,
+        "data_states_lower": 24,
+        "data_states_upper": 24,
+        "data_bits_lower": 5,
+        "data_bits_upper": 5
+      },
+      "mapping": {
+        "lut4": 30,
+        "ff": 9,
+        "carry": 1,
+        "ram": 0,
+        "cells": {
+          "SB_CARRY": 1,
+          "SB_DFFESR": 4,
+          "SB_DFFSR": 5,
+          "SB_LUT4": 30
+        }
+      },
+      "eda": {
+        "integration_replay": true,
+        "source_replay": true,
+        "monitor_replay": true,
+        "integration_elaborated": true,
+        "dut_preservation": {
+          "state_bits": 17,
+          "dut_output_bits": 66,
+          "tap_bus_bits": 3
+        },
+        "window_equivalence": {
+          "pin_bits": 3,
+          "samples": 5,
+          "word_bits": 15
+        },
+        "state_relation": "all_representative_transitions",
+        "attachment": {
+          "dut_ports": 10,
+          "pin_bits": 3
+        },
+        "yosys_sat_checks": 7
+      },
+      "state_bits": 9,
+      "control": {
+        "edge": [
+          0,
+          1
+        ],
+        "changed": [
+          "i_ibus_adr[1]"
+        ],
+        "connected": "accepted",
+        "purchased": "rejected"
+      },
+      "sha256": {
+        "horizon.json": "3ac0f9f9af58b531a6a7443551e3304f01699c52c2c2a56a229c1a31e8e818c4",
+        "closed.ww": "9f2019c86fd576da3dd869cc028903efcdc59a2700142335a1cbabcdc540224a",
+        "monitor.sv": "0d6833b6ea6615ff6e28434dfe3f021fda839fee36fde4adf06e6848d6d45657",
+        "attached.sv": "8b2acf51de4485c081df8ac1b33102529406f83ee0e3d761db3de6428467d4ad",
+        "instrumented.sv": "a726d72638e9f51e3f9550444058976ddca09977d363308033ec6a1647410680"
+      }
+    },
+    "AH": {
+      "price": 2,
+      "binding": "7ede4e122b31a7b1a8d8a16fe5970369c0dbd6b7888837acfc244cb5d5949009",
+      "bus": [
+        "i_ibus_adr[2]",
+        "o_wb_ibus_adr[2]",
+        "i_wb_ibus_ack",
+        "i_ibus_adr[1]"
+      ],
+      "questions": 30,
+      "moves": 20,
+      "earliest": null,
+      "loop": 2,
+      "sha256": {
+        "horizon.json": "904d13f8e2a43543981e71f7b15196ce0edee774c1fa1823a3430043e23d8e9b",
+        "closed.ww": "13a1ae118e529e9606a943bc0258128047e9a57c35ce59530c1e75e05987a1ab",
+        "pair-1.vcd": "6e7e4369a012a330879e7cb2577159c2ae0e6d36df18a7928499fd118af87d2c"
+      }
+    },
+    "CAH": {
+      "price": 3,
+      "binding": "d65bd70b0792218c7f985a031fae33137c0535b255f613f5d7851712b2634064",
+      "bus": [
+        "i_ibus_adr[2]",
+        "o_wb_ibus_adr[2]",
+        "o_wb_ibus_cyc",
+        "i_wb_ibus_ack",
+        "i_ibus_adr[1]"
+      ],
+      "questions": 57,
+      "moves": 32,
+      "earliest": 0,
+      "independent": {
+        "simulation": {
+          "edges": 1251,
+          "clears": 39,
+          "wraps": 330,
+          "stalls": 147,
+          "advances": 795,
+          "completions": 389,
+          "strays": 389,
+          "alarms": 383,
+          "cancelled": 1
+        },
+        "attached": "proved",
+        "flat": "proved"
+      },
+      "pins": [
+        "i_ibus_adr[1]",
+        "i_wb_ibus_ack",
+        "o_wb_ibus_cyc"
+      ],
+      "legal": {
+        "cut": 4,
+        "pairs": 120,
+        "all_menu": true,
+        "data_states_lower": 16,
+        "data_states_upper": 16,
+        "data_bits_lower": 4,
+        "data_bits_upper": 4
+      },
+      "mapping": {
+        "lut4": 11,
+        "ff": 8,
+        "carry": 1,
+        "ram": 0,
+        "cells": {
+          "SB_CARRY": 1,
+          "SB_DFFESR": 4,
+          "SB_DFFSR": 4,
+          "SB_LUT4": 11
+        }
+      },
+      "eda": {
+        "integration_replay": true,
+        "source_replay": true,
+        "monitor_replay": true,
+        "integration_elaborated": true,
+        "dut_preservation": {
+          "state_bits": 17,
+          "dut_output_bits": 66,
+          "tap_bus_bits": 3
+        },
+        "window_equivalence": {
+          "pin_bits": 3,
+          "samples": 5,
+          "word_bits": 15
+        },
+        "state_relation": "all_representative_transitions",
+        "attachment": {
+          "dut_ports": 10,
+          "pin_bits": 3
+        },
+        "yosys_sat_checks": 7
+      },
+      "state_bits": 8,
+      "control": {
+        "edge": [
+          0,
+          4
+        ],
+        "changed": [
+          "i_ibus_adr[2]",
+          "o_wb_ibus_adr[2]"
+        ],
+        "connected": "accepted",
+        "purchased": "rejected"
+      },
+      "sha256": {
+        "horizon.json": "d9ede70f2c3f1f7e2e1ec2ac702e6ade7708a524a4adf8493be17fb476652846",
+        "closed.ww": "9604ceffcac1c574c1d87b7d7d8f407af5fe5b2a412f63c8763531b84f96d883",
+        "monitor.sv": "b8b5223fc8d1d535e2518aefaa4dcea4a0d4cad53bc4d37a63694d18e773691d",
+        "attached.sv": "6abbfef97ef0e13801a55ca3dcea06cb3a99c352830bb99872ab70ee62b455cc",
+        "instrumented.sv": "66d8b27de8ad3a96de5a31a68668a0dae1e5785b8769e8827baa608a42a4ee52"
+      }
+    }
+  }
+}

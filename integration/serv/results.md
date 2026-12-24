@@ -49,6 +49,8 @@ For Stray choose any D − 1 earlier pending answers using idle cycles. Pick the
 
 ## Native follow-up on the same D4 hardware
 
+[Compare all eight purchases](menu.md). Cycle alone suffices at five data bits. Adding either ACK or offset still needs five. Only buying all three permits four. Each lower bound in that separate experiment covers the whole purchase even if the implementation drops an unused wire.
+
 The [observed-prefix certificates](observed.json) close both original gaps. These runs used the earlier compatible Rattle executable and the same stimulus contract. The compiler retained the monitor, reference, attachment, flattened RTL and representative relation byte for byte. Only the lower-bound question changed in each native transcript. Complete already had matching bounds and its export is unchanged.
 
 | Event | Minimum data states / bits | Cut | Sticky | Observed prefixes | Concrete paths | Pair checks | Scope of lower bound |

@@ -44,10 +44,10 @@ const WWCapture=(()=>{
   }
   function command(r,c,replay=false) {
     const s=c?.report.settings||startSettings(r);
-    const quote=t=>"'"+String(t).replaceAll("'","'\\''")+"'";
+    const quote=shellWord;
     return ["./ww diagnose",item().sources?"design.wwproj":"project.json","capture.vcd","--clock",quote(s.clock),
       "--skip",s.skip,...(s.reset?["--reset-net",quote(s.reset)]:[]),...Object.entries(s.map).flatMap(([k,v])=>["--probe",quote(k+"="+v)]),
-      replay?"--replay evidence":"-o evidence"].join(" ");
+      ...samplingOptions(),replay?"--replay evidence":"-o evidence"].join(" ");
   }
   function history(c) {
     if(!c?.recording)return "";
@@ -84,8 +84,8 @@ const WWCapture=(()=>{
       ${any?timingPanel(display):""}
       ${history(c)}
       <article class="panel body block"><h2>${d?"Reproduce the diagnosis":"Read your VCD"}</h2>
-      <p class="muted">Use the active project and a VCD with the mapped paths. ${d?"Download the evidence and extract it to a directory named evidence.":"Edit the signal names in this example command."}</p>
-      <pre class="cmd" tabindex="0">${esc(command(r,c,!!d))}</pre>
+      <p class="muted">Use the active project and a VCD with the mapped paths. ${d?(checked(d)?"Download the evidence and extract it to a directory named evidence.":"Keep the unchecked trial and run a fresh diagnosis with the checker installed."):"Edit the signal names in this example command."}</p>
+      <pre class="cmd" tabindex="0">${esc(command(r,c,!!d&&checked(d)))}</pre>
       ${item().sources?'<div><button data-save="project" class="outlined">Save project</button></div>':""}
       <p class="muted small">${app.key?"Input and output stay in the local studio.":"Run ./ww studio to load new captures interactively."}</p></article>
       </div><div class="stack">${app.key?editor(r,c):""}${summary}${delays(r)}</div></div>`;

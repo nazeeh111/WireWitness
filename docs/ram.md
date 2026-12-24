@@ -36,7 +36,7 @@ For each intermediate controller state collect arriving words by event polarity.
 
 If the graph has an odd cycle, WireWitness tries a wider code. Each first reading is a vertex. An edge joins two vertices when the same next reading forces opposite answers. Adjacent vertices must send different messages. This is the [one-way communication problem](channels.md) applied across a clock boundary.
 
-On the [SERV fetch aligner](../integration/serv/results.md), two address bits reveal the alignment phase. Add the instruction cycle signal to detect a phase advance outside a request.
+[Try the interactive table](https://nazeeh111.github.io/WireWitness/horizon.html#handoff). On the [SERV fetch aligner](../integration/serv/results.md), two address bits reveal the alignment phase. Add the instruction cycle signal to detect a phase advance outside a request.
 
 | First reading | Saved code | When to report a stray advance |
 | --- | --- | --- |

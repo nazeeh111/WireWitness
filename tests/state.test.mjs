@@ -141,3 +141,12 @@ test("downloads return the exact replay, sampled VCD and actual hardware",{skip}
   assert.equal(await saved[2].text(),lab.waveform);
   assert.equal(await saved[3].text(),lab.monitor);
 });
+
+test("both replay commands use the extracted Linux launcher and one archive directory",{skip},async()=>{
+  const {el}=await page();
+  const cmd=el("#commands").textContent;
+  assert.ok(cmd.startsWith("./ww horizon axi-traces/project/payload.json"));
+  assert.ok(cmd.includes("--replay axi-traces/evidence"));
+  assert.ok(cmd.includes("./ww scan axi-traces/project/payload.json axi-traces/six.vcd"));
+  assert.ok(cmd.includes("--from-horizon axi-traces/evidence"));
+});

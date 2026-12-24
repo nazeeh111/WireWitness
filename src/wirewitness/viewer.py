@@ -152,7 +152,10 @@ def document(name, css, js, config, *, live=False, channel=False):
 
 # Single-project offline page from 0.3.0. Never accept a changed script,
 # stylesheet, or policy just because the JSON data and manifest still match.
-EARLIER_SHELLS = {"5897d0e16352b9023b1402f02f8b8b0045d6f6bef6333235e972b4fa00fe2bda"}
+EARLIER_SHELLS = {
+    "5897d0e16352b9023b1402f02f8b8b0045d6f6bef6333235e972b4fa00fe2bda",  # 0.3.0
+    "d11e1dd78efc28fdc7a4cd60fddbf77be23792f04a0281f609e5915dfb090caa",  # fead7f0
+}
 
 
 def earlier_view(saved, rebuilt, identities=EARLIER_SHELLS):

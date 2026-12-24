@@ -300,6 +300,7 @@ test("SERV drilldown answers every next reading and returns to the other designs
   const {el,document,click,choose}=await view(cases,"#handoff");
   assert.equal(el("#handoff").hidden,false);
   assert.equal(el("#deadline").value,"64");
+  assert.equal(el("#horizon-command").textContent,"./ww horizon inputs/project.json --replay evidence --timeout 480");
   assert.equal(el("#price").textContent,"1");
   assert.match(el("#code-count").textContent,/000, 001, 100 each require a different code/);
   assert.match(el("#hardware").textContent,/2 coded bits or 3 raw bits/);

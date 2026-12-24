@@ -33,7 +33,7 @@ For checked results, [install](docs/install.md) Python 3.10+, Yosys, Z3, Icarus 
 ./ww verify lab/project.json result --delay 1 --full-model
 ```
 
-Open `result/report.html` to inspect the histories, probe prices, HDL and proof. To edit the design locally, run `./ww studio lab/project.json`. [The project format](docs/projects.md) explains how to set a clock, reset, event, assumptions, observed signals and candidate prices. Treat RTL and EDA inputs as trusted local code.
+The mailbox costs two extra probes at delay zero and none after one clock. Open `result/report.html` to inspect the histories, probe prices, HDL and proof. To edit the design locally, run `./ww studio lab/project.json`. [The project format](docs/projects.md) explains how to set a clock, reset, event, assumptions, observed signals and candidate prices. Treat RTL and EDA inputs as trusted local code.
 
 ## How much hardware will the trigger cost?
 
@@ -66,7 +66,7 @@ These [place-and-route estimates](benchmarks/residual/hand.md) use the same even
 | Decide what can still be reported with too few probes | [Possible and certain outputs](docs/guards.md) |
 | Trade history and latency against probe cost | [Explore every deadline](https://nazeeh111.github.io/WireWitness/horizon.html) · [`ww horizon`](docs/horizon.md) |
 | Prove a million more samples still won’t help | [FIFO experiment](https://nazeeh111.github.io/WireWitness/memory.html) · [`ww track`](docs/tracking.md) |
-| See why one saved bit fails on a real CPU | [Compare SERV readings](https://nazeeh111.github.io/WireWitness/horizon.html#handoff) · [All 12 trials](integration/serv/results.md) |
+| Decide whether a second trace wire saves a register | [Eight SERV purchases](integration/serv/menu.md) · [Compare readings](https://nazeeh111.github.io/WireWitness/horizon.html#handoff) |
 | Share a narrow observation bus across events | [PicoRV32 transfer](https://nazeeh111.github.io/WireWitness/channel.html) · [`ww encode`](docs/channels.md) |
 | Install a trigger and read back the trace | [WBScope walkthrough](integration/wbscope/README.md) |
 | Compare equally priced designs after synthesis | [`ww variants`](docs/variants.md) · [Worked examples](docs/examples.md) |

@@ -491,9 +491,14 @@
       hashes.push(name+"  "+data.sha256);
       return button;
     }));
-    $("bundle").textContent=item.downloads["project.zip"]?
-      "Unzip project.zip here and evidence.zip into an empty evidence directory. Run with WireWitness on your PATH.":
-      "Use this report’s evidence directory and the matching project and source files.";
+    const demo=!!item.downloads["project.zip"];
+    $("bundle").textContent=(demo?
+      "Extract project.zip into inputs and evidence.zip into evidence under the Linux archive or checkout root.":
+      "Substitute the original project path and the directory containing this report.")+
+      " Run from the archive or checkout root. With the wheel, replace ./ww with wirewitness.";
+    $("horizon-command").textContent=demo?
+      "./ww horizon inputs/project.json --replay evidence --timeout 480":
+      "./ww horizon path/to/project.json --replay path/to/bundle --timeout 480";
     $("hashes").textContent="SHA-256\n"+hashes.join("\n");
     jump(delay);
   }

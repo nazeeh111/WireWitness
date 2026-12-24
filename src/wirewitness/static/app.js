@@ -279,6 +279,30 @@ function hardware(r) {
    ${cells?`<article class="panel body block"><h2>Standalone iCE40</h2>${pairs([["LUT4",cells.lut4],["Flip-flops",cells.ff],["Carry cells",cells.carry],["Routed logic cells",cells.route?.logic_cells]])}
    <p class="small muted">${cells.route?"HX8K, CT256. Unconstrained pins. ":""}No board measurements.</p></article>`:""}</div></div>`;
 }
+// Use the effective config in a source-free CLI report. Supplying absent
+// defaults would change the project digest. A portable project already
+// contains the active settings, including the selected delay profile.
+function shellWord(value) {
+  return "'"+String(value).replaceAll("'","'\\''")+"'";
+}
+function samplingOptions() {
+  if(item().sources) return [];
+  const cfg=activeConfig(), flags=[];
+  for(const key of ["delay","history","budget"]) {
+    if(Number.isInteger(cfg[key])) flags.push("--"+key,String(cfg[key]));
+  }
+  if(typeof cfg.event==="string") flags.push("--event="+shellWord(cfg.event));
+  return flags;
+}
+function proofCommand(r) {
+  const source=item().sources?"design.wwproj":"project.json";
+  const args=checked(r)?["./ww","verify",source,"path/to/bundle"]:
+    ["./ww","build",source,"-o","checked-result"];
+  args.push(...samplingOptions());
+  if(r.certificate_path==="optimum"||r.certificate_path==="hidden") args.push("--full-model");
+  if(!checked(r)&&r.memory) args.push(r.memory.counter?"--counter":"--min-data");
+  return args.join(" ");
+}
 function evidence(r) {
   const tests=r.proof_questions;
   const meaning={
@@ -296,8 +320,11 @@ function evidence(r) {
    <article class="panel body block"><h2>What is checked</h2>
    <p class="muted">${checked(r)?(meaning[r.certificate_path]||"The checker accepted the recorded mathematical questions."):"The claims below still need native verification."} The host translates RTL, observations and costs into these questions. That translation and Yosys remain trusted.</p>
    <p class="muted">${scope(r)} ${r.assume.length?"The checks depend on "+esc(r.assume.join(" and "))+".":"No additional environment assumptions."}</p>
-   <p class="muted">Unzip the bundle into a fresh directory. From a checkout, use the project and the matching detector delay to replay the result.</p>
-   <pre class="cmd" tabindex="0">./ww verify ${item().sources?"design.wwproj":"project.json"} path/to/bundle${r.certificate_path==="optimum"?" --full-model":""}</pre></article></div>
+   <p class="muted">${checked(r)?"Extract the bundle to a new directory and substitute its path below.":"Keep this unchecked trial. With the native checker installed, build again in a fresh directory."}
+   ${item().sources?"Save the active project as design.wwproj.":"Use the path to your original project in place of project.json."}
+   Run from the Linux archive or checkout root. With the wheel, replace <code>./ww</code> with <code>wirewitness</code>.</p>
+   ${item().sources?'<div><button data-save="project" class="outlined">Save project</button></div>':""}
+   <pre id="proof-command" class="cmd" tabindex="0">${esc(proofCommand(r))}</pre></article></div>
    <div class="stack"><article class="panel body block"><h2>Independent checks</h2>
    ${pairs([["Rattle",checked(r)?"Accepted":"Skipped"],["Yosys SAT",r.eda.yosys_sat_checks?plural(r.eda.yosys_sat_checks,"check"):"—"],
    ["Source simulation",r.eda.source_replay?"Passed":"—"],["Monitor simulation",r.eda.monitor_replay?"Passed":"—"],

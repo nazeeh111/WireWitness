@@ -241,3 +241,43 @@ test("public example permalinks choose a precomputed capture, ignoring unknown n
   const unknown=await load(false,"#external/capture");
   assert.match(unknown.el("#heading").textContent,/Hidden/);
 });
+
+test("the evidence panel keeps effective CLI flags and never replays an unchecked trial",{skip},async()=>{
+  const input=structuredClone(payload);
+  const item=input.designs[0];
+  item.sources=null;
+  const r=item.profiles[1].report;
+  item.profiles=[item.profiles[1]];
+  item.config.delay=1;
+  item.config.event="put && full && !take";
+  const show=async()=>{
+    const ui=await load(false,"",input);
+    ui.click('[data-page="proof"]');
+    return ui.el("#proof-command").textContent;
+  };
+  const flags=" --delay 1 --history 9 --budget 2 --event='put && full && !take' --full-model";
+  assert.equal(await show(),"./ww verify project.json path/to/bundle"+flags);
+  r.proof="unchecked";
+  assert.equal(await show(),"./ww build project.json -o checked-result"+flags);
+  r.memory={counter:{limit:4}};
+  assert.ok((await show()).endsWith(" --counter"));
+  delete item.config.history;
+  delete item.config.delay;
+  delete item.config.budget;
+  r.delay=0;
+  delete r.memory;
+  item.config.event="ready == 1'b1";
+  const command=await show();
+  assert.doesNotMatch(command,/--history|--delay|--budget|--explore|verify/);
+  assert.ok(command.includes("--event='ready == 1'\\''b1'"));
+});
+
+test("a portable project carries the same delay as the active replay",{skip},async()=>{
+  const {el,click,saved}=await load();
+  click('[data-profile="1"]');
+  click('[data-page="proof"]');
+  click('#screen [data-save="project"]');
+  const current=JSON.parse(await saved[0].text());
+  assert.equal(current.config.delay,1);
+  assert.equal(el("#proof-command").textContent,"./ww verify design.wwproj path/to/bundle --full-model");
+});

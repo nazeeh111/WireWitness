@@ -16,7 +16,7 @@ Each RTL observation result has a specified sampling window and entry condition.
 
 [Three SPI questions](../integration/spi/) were published before the first attempt on Nandland’s controller. The follow-up keeps the earlier search limits and negative control in view. It compares the same detector implemented by shifts, minimum-state logic and inferred counters against hand implementations.
 
-[The SERV fetch aligner](../integration/serv/results.md) needed more than one bit between readings. Compare the twelve registered trials with a two-bit encoder, the original limits, the 64-clock RAM map and the measured cost of saving registers.
+[The SERV fetch aligner](../integration/serv/results.md) needed more than one bit between readings. Compare the twelve registered trials with a two-bit encoder, the original limits, the 64-clock RAM map and the measured cost of saving registers. The [eight purchase subsets](../integration/serv/menu.md) show when another tap actually reduces the minimum memory.
 
 ## What if the decision can wait?
 
