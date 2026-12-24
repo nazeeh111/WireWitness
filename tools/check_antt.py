@@ -393,6 +393,10 @@ JOBS = [
             "read-defined",
             "concrete-answer",
             "singleton-answer",
+            "append-bit",
+            "matrix-empty",
+            "matrix-cons",
+            "bind-matrix",
         ),
     ),
     (

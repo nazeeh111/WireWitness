@@ -951,3 +951,60 @@ singleton-answer forward old tail n reply t rs gs root tree start ok reply-is in
     let result = recognized-sound old tail [] reply t rs gs root tree ok reply-is question.1 in
     let concrete = concrete-answer old tail [] reply t rs gs root tree ok reply-is question.1 in
     (question.0, result.0, result.1, result.2, result.3, concrete.0, concrete.1)
+
+-- A binary vector is a different input language from a rail vector.
+-- The code for a free rail has no binary representation.
+abbrev pub digit : Bool → ℕ
+digit false = 0
+digit true = 1
+
+abbrev pub bit-words : List Bool → List ℕ → List ℕ
+bit-words [] rest = rest
+bit-words (b ∷ bs) rest = digit b ∷ bit-words bs rest
+
+abbrev pub BitsRead : List ℕ → List ℕ → ℕ → List Bool → Type 0
+BitsRead old tail n bs = (length bs ≡ n) × (reverse old ≡ bit-words bs (reverse tail))
+
+pub append-bit : (bs : List Bool) (b : Bool) (rest : List ℕ) →
+    bit-words (bs ++ [ b ]) rest ≡ bit-words bs (digit b ∷ rest)
+append-bit [] b rest = refl
+append-bit (x ∷ xs) b rest = λ i. digit x ∷ append-bit xs b rest i
+
+-- One row consumes exactly n binary words. Its pins and every NAND
+-- gate are evaluated on that same row. Keep the stack after each row.
+abbrev pub MatrixRows : List ℕ → List ℕ → ℕ → List Gate → ℕ → ℕ → Type 0
+MatrixRows old tail n gs root zero = old ≡ tail
+MatrixRows old tail n gs root (suc k) =
+    (mid : List ℕ) × (bs : List Bool) × BitsRead old mid n bs ×
+    Inputs n bs × (value gs bs root ≡ false) × MatrixRows mid tail n gs root k
+
+pub matrix-empty : (xs : List ℕ) (n : ℕ) (gs : List Gate) (root : ℕ) →
+    MatrixRows xs xs n gs root 0
+matrix-empty xs n gs root = refl
+
+pub matrix-cons : (old mid tail : List ℕ) (n : ℕ) (gs : List Gate) (root left : ℕ)
+    (bs : List Bool) → 0 < left → BitsRead old mid n bs → Inputs n bs →
+    value gs bs root ≡ false → MatrixRows mid tail n gs root (left - 1) →
+    MatrixRows old tail n gs root left
+matrix-cons old mid tail n gs root zero bs live read pins pass rest = absurd omega
+matrix-cons old mid tail n gs root (suc k) bs live read pins pass rest =
+    let pred : suc k - 1 ≡ k = omega in
+    (mid, bs, read, pins, pass, rw (← pred) rest)
+
+-- Shape of the accepted suffix after the tag. The graph and row
+-- dimensions are read once, in order, before any row is interpreted.
+abbrev pub MatrixRead : List ℕ → List ℕ → Type 0
+MatrixRead old tail =
+    (n : ℕ) × (gs : List Gate) × (root : ℕ) × (k : ℕ) × (start : List ℕ) ×
+    (2 ≤ n) × (n ≤ 65536) × Wired n gs × (root < n + length gs) × (0 < k) ×
+    (reverse old ≡ n ∷ length gs ∷ gate-words gs (root ∷ k ∷ reverse start)) ×
+    MatrixRows start tail n gs root k
+
+pub bind-matrix : (old a b c d start tail : List ℕ) (n ng : ℕ) (gs : List Gate) (root k : ℕ) →
+    reverse old ≡ n ∷ reverse a → 2 ≤ n → n ≤ 65536 →
+    reverse a ≡ ng ∷ reverse b → GatesRead b c n ng gs →
+    reverse c ≡ root ∷ reverse d → root < n + ng →
+    reverse d ≡ k ∷ reverse start → 0 < k →
+    MatrixRows start tail n gs root k → MatrixRead old tail
+bind-matrix old a b c d start tail n ng gs root k first low high size gates output bound count live rows =
+    (n, gs, root, k, start, low, high, gates.1, omega gates.0, live, cc, rows)
