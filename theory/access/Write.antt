@@ -1,3 +1,5 @@
+use spacing as Gap
+from std.Bool use and-false
 -- AXI-Lite delayed write detector. The projected control state is
 -- (BVALID, WR_EN, T0, T1, AW_VALID, W_VALID). T0 is the low timer bit.
 -- The current drive is (ACK, WAIT, AWVALID, BREADY, WVALID).

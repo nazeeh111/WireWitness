@@ -140,7 +140,20 @@ def evidence(directory=None):
     """Audit historical hashes. A new run must preserve the actual proof subjects."""
     data = read(Path(__file__).with_name("legal-results.json"))
     quote = data["quote"]
+    family = read(ROOT / "docs/evidence/axi-spacing.json")
     subject = quote["inputs"]
+    require(
+        family["inputs"] == subject
+        and family["kernels"] == ["new", "proved"]
+        and not family["axioms"]
+        and not family["extensions"]
+        and len(family["statements"]) == 63
+        and family["declarations"] == 222
+        and quote["statements"].items() <= family["statements"].items(),
+        "Changed four-clock or all-delay quotation",
+    )
+    for path, ref in family["imports"].items():
+        require(hashlib.sha256((ROOT / path).read_bytes()).hexdigest() == ref, f"Changed {path}")
     require(
         quote["kernels"] == ["new", "proved"]
         and not quote["extensions"]
@@ -195,11 +208,11 @@ def evidence(directory=None):
         current = read(directory / "axi.json")
         # The manifest covers the renderer and historical kernel identity.
         # Compare every other binding, including the concrete source and each proof.
-        for item in (current, quote):
+        for item in (current, family):
             item["inputs"].pop("manifest")
             item.pop("antt")
             item.pop("antt-core")
-        require(current == quote, "Different four-clock proof")
+        require(current == family, "Different all-delay proof")
         for name, record in data["pdr"].items():
             require(
                 read(directory / name / "results.json") == record,

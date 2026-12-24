@@ -166,6 +166,7 @@ def emit(model, monitor, rtl, module):
     p = Plant(model)
     slots = {
         "table": p.table(),
+        "modes": "\n".join(f"mode-law m-{n} = (refl, refl, refl, refl)" for n in range(len(p.modes))),
         "drives": p.drives(),
         "timer": reset_terms(p),
         "witnesses": witnesses(p, model["access"]),
@@ -182,7 +183,9 @@ def emit(model, monitor, rtl, module):
         ),
         fill=hardware.counter(4, 3),
     )
-    source = "\n".join((BASE / name).read_text() for name in ("Write.antt", "WriteRTL.antt"))
+    source = "\n".join(
+        (BASE / name).read_text() for name in ("Write.antt", "WriteRTL.antt", "WriteFamily.antt")
+    )
     for name, value in slots.items():
         marker = "-- @" + name
         expect(source.count(marker) == 1, "Missing proof slot")
