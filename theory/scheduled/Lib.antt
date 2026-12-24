@@ -1,0 +1,337 @@
+-- A finite reporter indexed by elapsed time, data, previous sticky
+-- and the current purchased word. Histories are newest first.
+from std.Bool use Bool, true, false, ◌||◌
+from std.Logic use inl, ◌↔◌
+from std.List use List, [], ◌∷◌, length, map, drop, length-map
+from std.Nat use ℕ, Fin, Fin-val_path, zero, suc, ◌+◌, ◌≤◌, ◌<◌, dec_le, zero-le
+from std.Nat use le_trans, le_refl, le_of_eq, le_ind, le_step, le_of_suc-le, le-add_right
+from std.Nat use suc-le-suc, le_of_suc-le-suc, lt_of_not-le, not-suc-le_self, not-suc-le-zero
+from std.Option use Option
+from std.Path use ap, sym, refl, subst, ◌≡◌, ◌∙◌
+from residual.Counts use Slots
+from residual use Tape, pad, push, roll, lag, gate, Clock, clear, sample, epoch
+from access use Plant, Legal, end-state
+from sticky use Reporter, run, raw, latch, fired, matches
+from allocation use Plan, observe, Works, Accurate
+
+-- L transient positions followed by P = suc p repeating positions.
+-- The counter has L + P addresses. Its successor is independent of
+-- every data input. Every address is reached in the first traversal.
+abbrev pub Phase : ℕ → ℕ → Type 0
+Phase l p = Fin (suc (l + p))
+
+mod _ (l p : ℕ) where
+    abbrev step : (i : Phase l p) → Dec (suc i.0 ≤ l + p) → Phase l p
+    step i (yes more) = (suc i.0, suc-le-suc more)
+    step i (no last) = (l, suc-le-suc (le-add_right l p))
+
+    abbrev pub next : Phase l p → Phase l p
+    next i = step i (dec_le (suc i.0) (l + p))
+
+    abbrev pub phase : ℕ → Phase l p
+    phase zero = (zero, suc-le-suc zero-le)
+    phase (suc t) = next (phase t)
+
+    pub first-pass : (t : ℕ) → t ≤ l + p → (phase t).0 ≡ t
+    first-pass zero live = refl
+    first-pass (suc t) live =
+        let prev = first-pass t (le_of_suc-le live) in
+        advance (phase t) prev (dec_le (suc (phase t).0) (l + p))
+      where
+        advance : (i : Phase l p) → i.0 ≡ t → (test : Dec (suc i.0 ≤ l + p)) →
+            (step i test).0 ≡ suc t
+        advance i same (yes more) = ap suc same
+        advance i same (no last) = absurd (last (le_trans (le_of_eq (ap suc same)) live))
+
+    pub reached : (i : Phase l p) → phase i.0 ≡ i
+    reached i = Fin-val_path (first-pass i.0 (le_of_suc-le-suc i.1))
+
+    pub periodic : (t : ℕ) → phase (suc (l + p) + t) ≡ phase (l + t)
+    periodic zero = Fin-val_path (wrap (phase (l + p)) (first-pass (l + p) (le_refl (l + p)))
+        (dec_le (suc (phase (l + p)).0) (l + p)) ∙ sym (first-pass l (le-add_right l p)))
+      where
+        wrap : (i : Phase l p) → i.0 ≡ l + p → (test : Dec (suc i.0 ≤ l + p)) →
+            (step i test).0 ≡ l
+        wrap i same (no last) = refl
+        wrap i same (yes more) = absurd (not-suc-le_self (l + p)
+            (le_trans (le_of_eq (sym (ap suc same))) more))
+    periodic (suc t) = ap next (periodic t)
+
+    mod _ (warm : ℕ) (steady : warm ≤ l) where
+        -- A wrap cannot re-enter startup.
+        pub ready : (t : ℕ) → warm ≤ t → warm ≤ (phase t).0
+        ready = le_ind (λ t. warm ≤ (phase t).0)
+            (le_of_eq (sym (first-pass warm (le_trans steady (le-add_right l p)))))
+            (λ t active prev. advance (phase t) prev (dec_le (suc (phase t).0) (l + p)))
+          where
+            advance : (i : Phase l p) → warm ≤ i.0 → (on : Dec (suc i.0 ≤ l + p)) →
+                warm ≤ (step i on).0
+            advance i live (yes more) = le_step live
+            advance i live (no last) = steady
+
+        pub valid : (t : ℕ) → (warm ≤ (phase t).0) ↔ (warm ≤ t)
+        valid t = (forward, ready t)
+          where
+            forward : warm ≤ (phase t).0 → warm ≤ t
+            forward live = elim (dec_le warm t)
+                [ yes on ↦ on
+                | no cold ↦ le_trans live (le_of_eq (first-pass t
+                    (le_trans (le_of_suc-le (lt_of_not-le cold))
+                        (le_trans steady (le-add_right l p))))) ]
+
+        pub timing : (t : ℕ) (bit : Bool) →
+            gate (dec_le warm (phase t).0) bit ≡ gate (dec_le warm t) bit
+        timing t bit = compare (dec_le warm (phase t).0) (dec_le warm t)
+          where
+            compare : (a : Dec (warm ≤ (phase t).0)) (b : Dec (warm ≤ t)) →
+                gate a bit ≡ gate b bit
+            compare (yes ok) (yes on) = refl
+            compare (no early) (no cold) = refl
+            compare (yes ok) (no cold) = absurd (cold ((valid t).0 ok))
+            compare (no early) (yes on) = absurd (early ((valid t).1 on))
+
+-- The queue is specification state. The machine never sees it.
+abbrev clip : (d : ℕ) → Tape Bool (suc d) → Tape Bool d
+clip d q = (push (suc d) q false).1
+
+clip-zero : (d : ℕ) → clip d (pad (suc d) false) ≡ pad d false
+clip-zero zero = refl
+clip-zero (suc d) = λ i. (false, clip-zero d i)
+
+clip-shift : (d : ℕ) (q : Tape Bool (suc d)) (x : Bool) →
+    clip d (push (suc d) q x) ≡ push d (clip d q) x
+clip-shift zero q x = refl
+clip-shift (suc d) q x = refl
+
+mod _ {E : Type 0} (hit : E → Bool) where
+    abbrev pub event : List E → Bool
+    event [] = false
+    event (x ∷ xs) = hit x
+
+    abbrev pub queue : (d : ℕ) → List E → Tape Bool d
+    queue d xs = roll d (pad d false) (map hit xs)
+
+    shorter : (d : ℕ) (xs : List E) → clip d (queue (suc d) xs) ≡ queue d xs
+    shorter d [] = clip-zero d
+    shorter d (x ∷ xs) = clip-shift d (queue (suc d) xs) (hit x)
+        ∙ ap (λ q. push d q (hit x)) (shorter d xs)
+
+    -- At D = 0 the event is current. Otherwise the oldest queued
+    -- event becomes due before the new one shifts into the queue.
+    pub due : (d : ℕ) (xs : List E) (x : E) → d ≤ length xs →
+        lag d (queue d xs) (hit x) ≡ event (drop d (x ∷ xs))
+    due zero xs x ready-now = refl
+    due (suc d) [] x ready-now = absurd (not-suc-le-zero ready-now)
+    due (suc d) (y ∷ ys) x ready-now =
+        ap (λ q. lag d q (hit y)) (shorter d ys) ∙ due d ys y (le_of_suc-le-suc ready-now)
+
+-- The table has suc k data codes and returns (next code, raw answer).
+-- The previous sticky flag, including its value on a firing cycle,
+-- is supplied to both results. No transition reads the event queue.
+abbrev pub Code : ℕ → Type 0
+Code k = Slots (suc k)
+
+abbrev pub Registers : ℕ → ℕ → ℕ → Type 0
+Registers l p k = Phase l p × Code k × Bool
+
+abbrev pub Table : ℕ → ℕ → ℕ → Type 0 → Type 0
+Table l p k W = Phase l p → Code k → Bool → W → Code k × Bool
+
+abbrev pub initial : (l p k : ℕ) → Registers l p k
+initial l p k = (phase l p zero, inl tt, false)
+
+mod _ {W : Type 0} (l p k : ℕ) (table : Table l p k W) where
+    -- Public time replaces only the phase register when measuring
+    -- data capacity. A physical implementation retains the phase.
+    abbrev pub reporter : Reporter (Code k) W
+    reporter = record {
+        initial = inl tt;
+        update = λ t q old w. (table (phase l p t) q old w).0;
+        answer = λ t q old w. (table (phase l p t) q old w).1
+    }
+
+    abbrev pub read : Registers l p k → W → Code k × Bool
+    read r w = table r.0 r.1 r.2 w
+
+    mod _ (warm : ℕ) where
+        abbrev pub output : Registers l p k → W → Bool × Bool
+        output r w = gate (dec_le warm r.0.0) (read r w).1
+
+        abbrev pub advance : Registers l p k → W → Registers l p k
+        advance r w = (next l p r.0, (read r w).0, (output r w).1 || r.2)
+
+        abbrev pub snapshot : List W → Registers l p k
+        snapshot ws =
+            let q = run warm reporter ws in
+            (phase l p (length ws), q.0, q.1)
+
+        pub one-step : warm ≤ l → (ws : List W) (w : W) →
+            advance (snapshot ws) w ≡ snapshot (w ∷ ws)
+        one-step steady ws w =
+            let r = snapshot ws in
+            let valid-now = timing l p warm steady (length ws) (read r w).1 in
+            λ i. (next l p r.0, (read r w).0, (valid-now i).1 || r.2)
+
+        mod _ {E : Type 0} (see : E → W) where
+            abbrev pub signals : Registers l p k → Clock E → Bool × Bool
+            signals r clear = (false, false)
+            signals r (sample x) = output r (see x)
+
+            abbrev pub edge : Registers l p k → Clock E → Registers l p k
+            edge r clear = initial l p k
+            edge r (sample x) = advance r (see x)
+
+            pub rearm : (r : Registers l p k) →
+                (signals r clear ≡ (false, false)) × (edge r clear ≡ initial l p k)
+            rearm r = (refl, refl)
+
+            -- Start immediately after a sampled clear. Further such
+            -- edges cancel all pending answers and restart warm-up.
+            abbrev pub execute : List (Clock E) → Registers l p k
+            execute [] = initial l p k
+            execute (x ∷ xs) = edge (execute xs) x
+
+            pub restart : warm ≤ l → (xs : List (Clock E)) →
+                execute xs ≡ snapshot (map see (epoch xs))
+            restart steady [] = refl
+            restart steady (clear ∷ xs) = refl
+            restart steady (sample x ∷ xs) =
+                ap (λ r. advance r (see x)) (restart steady xs)
+                ∙ one-step steady (map see (epoch xs)) (see x)
+
+-- The finite certificate includes every represented control state at
+-- an independent clear, then one local obligation for each admitted
+-- register/state/queue tuple and each legal move from its source.
+mod _ {S E W : Type 0} (plant : Plant S E) (hit : E → Bool) (see : E → W)
+      (d warm l p k : ℕ) (table : Table l p k W)
+      (R : Registers l p k → S → Tape Bool d → Type 0) where
+
+    abbrev pub Checked : Type 0
+    Checked = ((s : S) → R (initial l p k) s (pad d false)) ×
+        ((r : Registers l p k) (q : Tape Bool d) (x : E) →
+            plant.allow x ≡ true → R r (plant.source x) q →
+            ((warm ≤ r.0.0) → (read l p k table r (see x)).1 ≡ lag d q (hit x)) ×
+            R (advance l p k table warm r (see x)) (plant.next x) (push d q (hit x)))
+
+    mod _ (early : d ≤ warm) (steady : warm ≤ l) (ok : Checked) where
+        abbrev here : List E → Registers l p k
+        here xs = snapshot l p k table warm (map see xs)
+
+        pub linked : (s : S) (xs : List E) → Legal plant s xs →
+            R (here xs) (end-state plant s xs) (queue hit d xs)
+        linked s [] path = ok.0 s
+        linked s (x ∷ xs) path =
+            let q = queue hit d xs in
+            let before = subst (λ t. R (here xs) t q) (sym path.1) (linked s xs path.0) in
+            subst (λ r. R r (plant.next x) (push d q (hit x)))
+                (one-step l p k table warm steady (map see xs) (see x))
+                (ok.1 (here xs) q x path.2 before).1
+
+        pub accurate : Accurate plant (event hit) d warm early see (reporter l p k table)
+        accurate s xs x path live =
+            let q = queue hit d xs in
+            let before = subst (λ t. R (here xs) t q) (sym path.1) (linked s xs path.0) in
+            let active = ready l p warm steady (length (map see xs))
+                (le_trans live (le_of_eq (sym (length-map xs see)))) in
+            (ok.1 (here xs) q x path.2 before).0 active
+            ∙ due hit d xs x (le_trans early live)
+
+        pub pre-edge : (s : S) (xs : List E) (x : E) → Legal plant s (x ∷ xs) →
+            output l p k table warm (here xs) (see x) ≡
+            gate (dec_le warm (length xs)) (event hit (drop d (x ∷ xs)))
+        pre-edge s xs x path =
+            let bit = raw warm (reporter l p k table) (map see xs) (see x) in
+            timing l p warm steady (length (map see xs)) bit
+            ∙ ap (λ t. gate (dec_le warm t) bit) (length-map xs see)
+            ∙ agree (dec_le warm (length xs))
+          where
+            agree : (valid-now : Dec (warm ≤ length xs)) →
+                gate valid-now (raw warm (reporter l p k table) (map see xs) (see x))
+                    ≡ gate valid-now (event hit (drop d (x ∷ xs)))
+            agree (no cold) = refl
+            agree (yes live) = ap (λ b. (true, b)) (accurate s xs x path live)
+
+        pub previous-sticky : (s : S) (xs : List E) → Legal plant s xs →
+            (here xs).2 ≡ fired (event hit) d warm xs
+        previous-sticky s xs path =
+            latch warm (reporter l p k table) (map see xs)
+            ∙ matches plant (event hit) d warm warm early (le_refl warm) false see
+                (raw warm (reporter l p k table)) accurate s xs path
+
+        -- Only the active suffix since the latest sampled clear is
+        -- required to be legal. Alarm and sticky are read pre-edge.
+        pub every-clock : (s : S) (xs : List (Clock E)) (x : E) →
+            Legal plant s (x ∷ epoch xs) →
+            (signals l p k table warm see (execute l p k table warm see xs) (sample x) ≡
+                gate (dec_le warm (length (epoch xs))) (event hit (drop d (x ∷ epoch xs)))) ×
+            ((execute l p k table warm see xs).2 ≡ fired (event hit) d warm (epoch xs))
+        every-clock s xs x path =
+            let eq = restart l p k table warm see steady xs in
+            (ap (λ r. output l p k table warm r (see x)) eq ∙ pre-edge s (epoch xs) x path,
+             (λ t. (eq t).2) ∙ previous-sticky s (epoch xs) path.0)
+
+        pub after-edge : (s : S) (xs : List (Clock E)) (x : E) →
+            Legal plant s (x ∷ epoch xs) →
+            (execute l p k table warm see (sample x ∷ xs)).2 ≡
+                fired (event hit) d warm (x ∷ epoch xs)
+        after-edge s xs x path =
+            let eq = restart l p k table warm see steady (sample x ∷ xs) in
+            (λ t. (eq t).2) ∙ previous-sticky s (x ∷ epoch xs) path
+
+-- Bind the chosen plan to a pointwise readback from its purchased
+-- bus. Only the suc k data codes count against the allocation bound.
+mod _ {S E W F G : Type 0} (plant : Plant S E) (hit : E → Bool)
+      (n : ℕ) (free : E → F) (group : Slots n → E → G) (buy : Plan n)
+      (decode : F × (Slots n → Option G) → W)
+      (d h l p k : ℕ) (table : Table l p k W)
+      (R : Registers l p k → S → Tape Bool d → Type 0) where
+
+    pub works : d + h ≤ l →
+        Checked plant hit (λ e. decode (observe n free group buy e)) d (d + h) l p k table R →
+        Works plant (event hit) d (d + h) (le-add_right d h) n free group buy (suc k)
+    works steady ok = (record {
+        Word = W; reduce = decode;
+        Memory = Code k; machine = reporter l p k table;
+        save = λ q. q; inject = λ i j eq. eq
+    }, accurate plant hit (λ e. decode (observe n free group buy e)) d (d + h)
+        l p k table R (le-add_right d h) steady ok)
+
+-- On the reachable control table the observer may be cleared
+-- independently of the DUT. The same local certificate works even
+-- if the original start predicate names only reset successors.
+abbrev pub armed : {S E : Type 0} → Plant S E → Plant S E
+armed plant = record {
+    start = λ s. true; source = plant.source; next = plant.next; allow = plant.allow
+}
+
+pub independent : {S E W F G : Type 0} (plant : Plant S E) (hit : E → Bool)
+    (n : ℕ) (free : E → F) (group : Slots n → E → G) (buy : Plan n)
+    (decode : F × (Slots n → Option G) → W)
+    (d h l p k : ℕ) (table : Table l p k W)
+    (R : Registers l p k → S → Tape Bool d → Type 0) → d + h ≤ l →
+    Checked plant hit (λ e. decode (observe n free group buy e)) d (d + h) l p k table R →
+    Works (armed plant) (event hit) d (d + h) (le-add_right d h) n free group buy (suc k)
+independent plant = works (armed plant)
+
+-- A quoted relation can index its concrete tuples by finite row IDs.
+-- One plant endpoint may occur with several different register states.
+-- It suffices to check every allowed outgoing move of every listed tuple.
+abbrev pub Listed : {S I : Type 0} (d l p k : ℕ) →
+    (I → Registers l p k × S × Tape Bool d) →
+    Registers l p k → S → Tape Bool d → Type 0
+Listed {S} {I} d l p k row r s q = (i : I) × (row i ≡ (r, s, q))
+
+mod _ {S E W I : Type 0} (plant : Plant S E) (hit : E → Bool) (see : E → W)
+      (d warm l p k : ℕ) (table : Table l p k W)
+      (row : I → Registers l p k × S × Tape Bool d) where
+    abbrev pub Follows : Registers l p k × S × Tape Bool d → Type 0
+    Follows a = (x : E) → plant.allow x ≡ true → plant.source x ≡ a.1 →
+        ((warm ≤ a.0.0.0) → (read l p k table a.0 (see x)).1 ≡ lag d a.2 (hit x)) ×
+        Listed d l p k row (advance l p k table warm a.0 (see x))
+            (plant.next x) (push d a.2 (hit x))
+
+    pub from-rows : ((s : S) → Listed d l p k row (initial l p k) s (pad d false)) →
+        ((i : I) → Follows (row i)) →
+        Checked plant hit see d warm l p k table (Listed d l p k row)
+    from-rows base each = (base, λ r q x allowed member.
+        subst Follows member.1 (each member.0) x allowed refl)

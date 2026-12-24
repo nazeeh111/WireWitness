@@ -195,12 +195,37 @@ PLAN_CASES = {
 }
 
 
+SCHEDULE_CASES = {
+    "wrap-to-zero": (
+        "step i (no last) = (l, suc-le-suc (le-add_right l p))",
+        "step i (no last) = (zero, suc-le-suc zero-le)",
+        "periodic",
+    ),
+    "cold-reentry": ("(steady : warm ≤ l) where", "(steady : zero ≤ l) where", "ready"),
+    "raw-latch": ("(output r w).1 || r.2", "(read r w).1 || r.2", "one-step"),
+    "stale-clear": ("edge r clear = initial l p k", "edge r clear = r", "rearm"),
+    "wrong-successor": (
+        "R (advance l p k table warm r (see x)) (plant.next x)",
+        "R (advance l p k table warm r (see x)) (plant.source x)",
+        "linked",
+    ),
+    "first-alarm-missing": ("((warm ≤ r.0.0) → (read", "((suc warm ≤ r.0.0) → (read", "accurate"),
+    "unseen-old-sticky": (
+        "answer = λ t q old w. (table (phase l p t) q old w).1",
+        "answer = λ t q old w. (table (phase l p t) q false w).1",
+        "one-step",
+    ),
+    "fresh-not-delayed": ("lag d (queue d xs) (hit x) ≡ event", "hit x ≡ event", "due"),
+}
+
+
 SUITES = {
     "ring": CASES,
     "serv": SERV_CASES,
     "sticky": STICKY_CASES,
     "allocation": ALLOCATION_CASES,
     "plans": PLAN_CASES,
+    "scheduled": SCHEDULE_CASES,
 }
 
 
@@ -238,9 +263,9 @@ def run(out, upstream, name, cases):
     libs = dict(LIBRARIES)
     if name == "serv":
         libs["ring/src/Lib.antt"] = "theory/ring/Lib.antt"
-    if name in ("allocation", "plans"):
+    if name in ("allocation", "plans", "scheduled"):
         libs["sticky/src/Lib.antt"] = "theory/sticky/Lib.antt"
-    if name == "plans":
+    if name in ("plans", "scheduled"):
         libs["allocation/src/Lib.antt"] = "theory/allocation/Lib.antt"
     project, contents = stage_libraries(out, upstream, good, libs)
     (out / "cache").mkdir()
@@ -267,7 +292,7 @@ def run(out, upstream, name, cases):
             # Skipped dependents never count as direct rejections.
             kind = (
                 "BoundaryMismatch"
-                if goal in ("sticky-exact", "latch", "matches", "factors", "mask")
+                if goal in ("one-step", "sticky-exact", "latch", "matches", "factors", "mask")
                 else "TypeMismatch"
             )
             # The raw probe theorem compares the delayed answer to an
