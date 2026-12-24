@@ -1,0 +1,72 @@
+-- A finite potential table certifies the minimum physical memory cost
+-- among partitions into accepted pulse blocks. Each block stores the
+-- complete local codebook for its length, independently of its neighbors.
+from std.Bool use Bool, true
+from std.List use List, [], ◌∷◌
+from std.Nat use ℕ, zero, suc, ◌≤◌, ◌<◌, ◌+◌, zero-le, le_refl, le_trans, le_of_eq
+from std.Nat use le-add_right, le_ind, add-le-add, lt_of_not-le, not-le_of_lt
+from std.Path use subst, ◌≡◌
+from residual.Counts use capacity
+from spacing use Block, span, storage, size, Fits
+
+-- Length k is represented by suc b.0 and cost by b.1. A permitted
+-- length may use any number of bits that fits the complete codebook.
+mod _ (allow : ℕ → Bool) where
+    abbrev pub Permitted : List Block → Type 0
+    Permitted [] = Unit {0}
+    Permitted (b ∷ bs) = (allow (suc b.0) ≡ true) × Permitted bs
+
+mod _ (h limit : ℕ) (allow : ℕ → Bool) (V : ℕ → ℕ) where
+    abbrev pub Potential : Type 0
+    Potential = (V zero ≡ zero) × ((t k b : ℕ) → t + suc k ≤ limit →
+        allow (suc k) ≡ true → size h (suc k) ≤ capacity b →
+        V (t + suc k) ≤ V t + b)
+
+    pub block-bound : Potential → (bs : List Block) → span bs ≤ limit →
+        Permitted allow bs → Fits h bs → V (span bs) ≤ storage bs
+    block-bound cert [] length legal fits = le_of_eq cert.0
+    block-bound cert (b ∷ bs) length legal fits =
+        let shorter = le_trans (le-add_right (span bs) (suc b.0)) length in
+        le_trans (cert.1 (span bs) b.0 b.1 length legal.0 fits.0)
+            (add-le-add (block-bound cert bs shorter legal.1 fits.1) (le_refl b.1))
+
+    abbrev pub Admissible : List Block → Type 0
+    Admissible bs = (span bs ≡ limit) × Permitted allow bs × Fits h bs
+
+    pub budget : Potential → (bs : List Block) → Admissible bs → V limit ≤ storage bs
+    budget cert bs ok = subst (λ k. V k ≤ storage bs) ok.0
+        (block-bound cert bs (le_of_eq ok.0) ok.1 ok.2)
+
+    -- Matching the bound is sufficient. A tie-breaking objective
+    -- such as table size is outside this certificate.
+    pub least-storage : Potential → (chosen : List Block) → Admissible chosen →
+        storage chosen ≡ V limit →
+        (other : List Block) → Admissible other → storage chosen ≤ storage other
+    least-storage cert chosen feasible tight other ok =
+        le_trans (le_of_eq tight) (budget cert other ok)
+
+-- The unbounded width quantifier in Potential can be discharged
+-- from one finite inequality for each permitted length and offset.
+grow : (i j : ℕ) → i ≤ j → capacity i ≤ capacity j
+grow i = le_ind (λ j. capacity i ≤ capacity j) (le_refl (capacity i))
+    (λ j room old. le_trans old (le-add_right (capacity j) (capacity j)))
+
+abbrev pub Cost : ℕ → ℕ → Type 0
+Cost k zero = Unit {0}
+Cost k (suc j) = capacity j < k
+
+pub price : (k c b : ℕ) → Cost k c → k ≤ capacity b → c ≤ b
+price k zero b lower fits = zero-le
+price k (suc c) b lower fits = lt_of_not-le
+    (λ cheap. not-le_of_lt lower (le_trans fits (grow b c cheap)))
+
+mod _ (h limit : ℕ) (allow : ℕ → Bool) (V cost : ℕ → ℕ) where
+    abbrev pub Finite : Type 0
+    Finite = (V zero ≡ zero) × ((t k : ℕ) → t + suc k ≤ limit → allow (suc k) ≡ true →
+        Cost (size h (suc k)) (cost (suc k)) × (V (t + suc k) ≤ V t + cost (suc k)))
+
+    pub finite-potential : Finite → Potential h limit allow V
+    finite-potential cert = (cert.0, λ t k b length legal fits.
+        let e = cert.1 t k length legal in
+        le_trans e.1 (add-le-add (le_refl (V t))
+            (price (size h (suc k)) (cost (suc k)) b e.0 fits)))

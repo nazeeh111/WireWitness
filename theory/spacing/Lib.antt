@@ -1,0 +1,879 @@
+-- State complexity of resolving a pulse one clock later and reporting
+-- it after any positive delay. Histories and queues are newest first.
+-- A separation of g clocks means h = g - 1 forced zeros after a pulse.
+from std.Bool use Bool, true, false, true≢false, false≢true, Bool-discrete, cond, ◌&&◌
+from std.Logic use ◌↔◌, ◌≢◌, inl, inr, ◌⊎◌
+from std.List use List, [], ◌∷◌, ◌++◌, map, drop, length, replicate
+from std.Nat use ℕ, zero, suc, one, two, ◌+◌, ◌-◌, ◌≤◌, ◌<◌
+from std.Nat use le_refl, le_trans, le-add_left, le-add_right, le_dest, le_of_suc-le
+from std.Nat use zero-le, suc-le-suc, le_of_suc-le-suc, not-suc-le-zero, suc-add
+from std.Nat use pred, zero-sub, suc-sub-suc, add_comm, suc-ne-zero
+from std.Path use ap, sym, refl, subst, ◌≡◌, ◌∙◌
+from residual.Observer use Mealy, memory
+from residual.Counts use Slots, Injective, capacity
+from residual use Tape, packed, packed-memory, encode, decode, roundtrip
+from access use Plant, Legal, end-state, Prefix, Extension, Split, Packing, Correct
+from access use Clear, sticky, later-bits, data-bits, from-machine, future, states
+
+-- Inverse injections for two disjoint blocks of finite slots.
+abbrev merge : (n m : ℕ) → (Slots n ⊎ Slots m) → Slots (m + n)
+merge zero m (inl x) = absurd x
+merge zero m (inr x) = x
+merge (suc n) m (inl (inl x)) = inl x
+merge (suc n) m (inl (inr x)) = inr (merge n m (inl x))
+merge (suc n) m (inr x) = inr (merge n m (inr x))
+
+abbrev bump : (n m : ℕ) → (Slots n ⊎ Slots m) → (Slots (suc n) ⊎ Slots m)
+bump n m (inl x) = inl (inr x)
+bump n m (inr x) = inr x
+
+abbrev split : (n m : ℕ) → Slots (m + n) → (Slots n ⊎ Slots m)
+split zero m x = inr x
+split (suc n) m (inl x) = inl (inl x)
+split (suc n) m (inr x) = bump n m (split n m x)
+
+split-merge : (n m : ℕ) (x : Slots n ⊎ Slots m) → split n m (merge n m x) ≡ x
+split-merge zero m (inl x) = absurd x
+split-merge zero m (inr x) = refl
+split-merge (suc n) m (inl (inl x)) = refl
+split-merge (suc n) m (inl (inr x)) = ap (bump n m) (split-merge n m (inl x))
+split-merge (suc n) m (inr x) = ap (bump n m) (split-merge n m (inr x))
+
+merge-bump : (n m : ℕ) (x : Slots n ⊎ Slots m) →
+    merge (suc n) m (bump n m x) ≡ inr (merge n m x)
+merge-bump n m (inl x) = refl
+merge-bump n m (inr x) = refl
+
+merge-split : (n m : ℕ) (x : Slots (m + n)) → merge n m (split n m x) ≡ x
+merge-split zero m x = refl
+merge-split (suc n) m (inl x) = refl
+merge-split (suc n) m (inr x) =
+    merge-bump n m (split n m x) ∙ ap inr (merge-split n m x)
+
+
+-- Read d slots. When the first t positions are reserved for zeros
+-- there is only one choice until t runs out. Otherwise a one reserves
+-- the following h positions. No multiplication or exponentiation here.
+mod _ (h : ℕ) where
+    abbrev pub ways : ℕ → ℕ → ℕ
+    ways zero t = one
+    ways (suc d) zero = ways d h + ways d zero
+    ways (suc d) (suc t) = ways d t
+
+    abbrev pub size : ℕ → ℕ
+    size d = ways d zero
+
+    pub delayed-size : (d t : ℕ) → ways d t ≡ size (d - t)
+    delayed-size d zero = refl
+    delayed-size zero (suc t) = sym (ap size (zero-sub (suc t)))
+    delayed-size (suc d) (suc t) = delayed-size d t ∙ sym (ap size (suc-sub-suc d t))
+
+    pub recurrence : (d : ℕ) → size (suc d) ≡ size d + size (d - h)
+    recurrence d = add_comm (ways d h) (size d) ∙ ap (λ n. size d + n) (delayed-size d h)
+
+
+-- Missing history before startup reads as zero. Slots are ordered
+-- first by the newest bit, then recursively on the remaining queue.
+abbrev first : List Bool → Bool
+first [] = false
+first (x ∷ xs) = x
+
+abbrev rest : List Bool → List Bool
+rest [] = []
+rest (x ∷ xs) = xs
+
+abbrev keep : ℕ → List Bool → List Bool
+keep zero xs = []
+keep (suc d) xs = first xs ∷ keep d (rest xs)
+
+mod _ (h : ℕ) where
+    abbrev pub Sparse : ℕ → List Bool → Type 0
+    Sparse t [] = Unit {0}
+    Sparse t (false ∷ xs) = Sparse (pred t) xs
+    Sparse t (true ∷ xs) = (t ≡ zero) × Sparse h xs
+
+    abbrev pub rank : (d t : ℕ) → List Bool → Slots (ways h d t)
+    rank zero t xs = inl tt
+    rank (suc d) zero xs = merge (size h d) (ways h d h)
+        (cond (first xs) (inr (rank d h (rest xs))) (inl (rank d zero (rest xs))))
+    rank (suc d) (suc t) xs = rank d t (rest xs)
+
+    abbrev part : (d : ℕ) → (Slots (size h d) → List Bool) →
+        (Slots (ways h d h) → List Bool) →
+        (Slots (size h d) ⊎ Slots (ways h d h)) → List Bool
+    part d f g (inl i) = false ∷ f i
+    part d f g (inr i) = true ∷ g i
+
+    abbrev pub word : (d t : ℕ) → Slots (ways h d t) → List Bool
+    word zero t i = []
+    word (suc d) zero i = part d (word d zero) (word d h) (split (size h d) (ways h d h) i)
+    word (suc d) (suc t) i = false ∷ word d t i
+
+    pub rank-word : (d t : ℕ) (i : Slots (ways h d t)) → rank d t (word d t i) ≡ i
+    rank-word zero t (inl i) = refl
+    rank-word zero t (inr i) = absurd i
+    rank-word (suc d) (suc t) i = rank-word d t i
+    rank-word (suc d) zero i =
+        let q = split (size h d) (ways h d h) i in
+        code q (rank-word d zero) (rank-word d h) ∙ merge-split (size h d) (ways h d h) i
+      where
+        code : (q : Slots (size h d) ⊎ Slots (ways h d h)) →
+            ((a : Slots (size h d)) → rank d zero (word d zero a) ≡ a) →
+            ((a : Slots (ways h d h)) → rank d h (word d h a) ≡ a) →
+            rank (suc d) zero (part d (word d zero) (word d h) q) ≡ merge (size h d) (ways h d h) q
+        code (inl a) left right = ap (λ v. merge (size h d) (ways h d h) (inl v)) (left a)
+        code (inr a) left right = ap (λ v. merge (size h d) (ways h d h) (inr v)) (right a)
+
+    rank-keep : (d t : ℕ) (xs : List Bool) → rank d t (keep d xs) ≡ rank d t xs
+    rank-keep zero t xs = refl
+    rank-keep (suc d) zero xs =
+        λ i. merge (size h d) (ways h d h) (cond (first xs)
+            (inr (rank-keep d h (rest xs) i)) (inl (rank-keep d zero (rest xs) i)))
+    rank-keep (suc d) (suc t) xs = rank-keep d t (rest xs)
+
+    low : (d : ℕ) (xs : List Bool) → first xs ≡ false →
+        word (suc d) zero (rank (suc d) zero xs) ≡ false ∷ word d zero (rank d zero (rest xs))
+    low d xs bit =
+        let x : Slots (size h d) ⊎ Slots (ways h d h) = inl (rank d zero (rest xs)) in
+        ap (part d (word d zero) (word d h))
+            (split-merge (size h d) (ways h d h) (cond (first xs)
+                 (inr (rank d h (rest xs))) x)
+                ∙ ap (λ b. cond b (inr (rank d h (rest xs))) x) bit)
+
+    high : (d : ℕ) (xs : List Bool) →
+        word (suc d) zero (rank (suc d) zero (true ∷ xs)) ≡ true ∷ word d h (rank d h xs)
+    high d xs = ap (part d (word d zero) (word d h))
+        (split-merge (size h d) (ways h d h) (inr (rank d h xs)))
+
+    pub word-rank : (d t : ℕ) (xs : List Bool) → Sparse t xs →
+        word d t (rank d t xs) ≡ keep d xs
+    word-rank zero t xs ok = refl
+    word-rank (suc d) zero [] ok = low d [] refl ∙ ap (λ r. false ∷ r) (word-rank d zero [] tt)
+    word-rank (suc d) zero (false ∷ xs) ok =
+        low d (false ∷ xs) refl ∙ ap (λ r. false ∷ r) (word-rank d zero xs ok)
+    word-rank (suc d) zero (true ∷ xs) ok =
+        high d xs ∙ ap (λ r. true ∷ r) (word-rank d h xs ok.1)
+    word-rank (suc d) (suc t) [] ok = ap (λ r. false ∷ r) (word-rank d t [] tt)
+    word-rank (suc d) (suc t) (false ∷ xs) ok = ap (λ r. false ∷ r) (word-rank d t xs ok)
+    word-rank (suc d) (suc t) (true ∷ xs) ok = absurd (suc-ne-zero t ok.0)
+
+
+-- The last item of a positive-delay queue is a promise. Resolve it
+-- against the present reading before delivering or shifting any bits.
+abbrev amend : Bool → List Bool → List Bool
+amend y [] = []
+amend y (x ∷ xs) = (x && y) ∷ xs
+
+amend-keep : (d : ℕ) (y : Bool) (xs : List Bool) →
+    amend y (keep d xs) ≡ keep d (amend y xs)
+amend-keep zero y xs = refl
+amend-keep (suc d) y [] = refl
+amend-keep (suc d) y (x ∷ xs) = refl
+
+keep-more : (d : ℕ) (xs : List Bool) → keep d (keep (suc d) xs) ≡ keep d xs
+keep-more zero xs = refl
+keep-more (suc d) xs = ap (λ r. first xs ∷ r) (keep-more d (rest xs))
+
+drop-rest : (d : ℕ) (xs : List Bool) → drop d (rest xs) ≡ drop (suc d) xs
+drop-rest zero [] = refl
+drop-rest (suc d) [] = refl
+drop-rest d (x ∷ xs) = refl
+
+delivered-bit : (d : ℕ) (xs : List Bool) →
+    first (drop d (keep (suc d) xs)) ≡ first (drop d xs)
+delivered-bit zero xs = refl
+delivered-bit (suc d) xs = delivered-bit d (rest xs) ∙ ap first (drop-rest d xs)
+
+map-drop : {E : Type 0} (hit : E → Bool) (d : ℕ) (xs : List E) →
+    drop d (map hit xs) ≡ map hit (drop d xs)
+map-drop hit zero xs = refl
+map-drop hit (suc d) [] = refl
+map-drop hit (suc d) (x ∷ xs) = map-drop hit d xs
+
+abbrev pub event : {E : Type 0} → (E → Bool) → List E → Bool
+event hit xs = first (map hit xs)
+
+-- No pulse among the most recent t edges of xs, however short xs is.
+abbrev pub Blank : ℕ → List Bool → Type 0
+Blank zero xs = Unit {0}
+Blank (suc t) [] = Unit {0}
+Blank (suc t) (x ∷ xs) = (x ≡ false) × Blank t xs
+
+mod _ (h : ℕ) where
+    protect : (t : ℕ) (xs : List Bool) → Sparse h zero xs → Blank t xs → Sparse h t xs
+    protect zero xs ok clean = ok
+    protect (suc t) [] ok clean = tt
+    protect (suc t) (false ∷ xs) ok clean = protect t xs ok clean.1
+    protect (suc t) (true ∷ xs) ok clean = absurd (true≢false clean.0)
+
+    front : (x : Bool) (xs : List Bool) → Sparse h zero xs →
+        (x ≡ true → Blank h xs) → Sparse h zero (x ∷ xs)
+    front false xs ok safe = ok
+    front true xs ok safe = (refl, protect h xs ok (safe refl))
+
+    shifted : (d : ℕ) (x : Bool) (xs : List Bool) →
+        rank h (suc d) zero (x ∷ keep (suc d) xs) ≡ rank h (suc d) zero (x ∷ xs)
+    shifted d x xs = λ i. merge (size h d) (ways h d h)
+        (cond x (inr (same h i)) (inl (same zero i)))
+      where
+        same : (t : ℕ) → rank h d t (keep (suc d) xs) ≡ rank h d t xs
+        same t = sym (rank-keep h d t (keep (suc d) xs)) ∙
+            ap (rank h d t) (keep-more d xs) ∙ rank-keep h d t xs
+
+-- These are the only two plant hypotheses needed for synthesis.
+-- Every adjacent pair resolves the earlier event. The candidate at
+-- an edge excludes events on the h preceding edges.
+mod _ {S E W : Type 0} (p : Plant S E) (hit : E → Bool) (h : ℕ)
+      (see : E → W) (candidate confirm : W → Bool) where
+    abbrev pub Rules : Type 0
+    Rules = ((s : S) (xs : List E) (x y : E) → Legal p s (y ∷ x ∷ xs) →
+            (candidate (see x) && confirm (see y)) ≡ hit x) ×
+        ((s : S) (xs : List E) (x : E) → Legal p s (x ∷ xs) →
+            candidate (see x) ≡ true → Blank h (map hit xs))
+
+abbrev pub pending : {E W : Type 0} → (E → Bool) → (E → W) → (W → Bool) → List E → List Bool
+pending hit see candidate [] = []
+pending hit see candidate (x ∷ xs) = candidate (see x) ∷ map hit xs
+
+abbrev and-left : (x y : Bool) → (x && y) ≡ true → x ≡ true
+and-left false y eq = absurd (false≢true eq)
+and-left true y eq = refl
+
+-- The physical clock delay is D = suc d. A zero delay would need
+-- another way of obtaining today's event.
+mod _ {W : Type 0} (h d : ℕ) (candidate confirm : W → Bool) where
+    abbrev resolved : Slots (size h (suc d)) → W → List Bool
+    resolved q w = amend (confirm w) (word h (suc d) zero q)
+
+    abbrev pub observer : Mealy (Slots (size h (suc d))) W
+    observer = record {
+        initial = rank h (suc d) zero [];
+        output = λ q w. first (drop d (resolved q w));
+        update = λ q w. rank h (suc d) zero (candidate w ∷ resolved q w)
+    }
+
+    mod _ {S E : Type 0} (p : Plant S E) (hit : E → Bool) (see : E → W)
+          (ok : Rules p hit h see candidate confirm) (s : S) where
+        earlier : (xs : List E) (x : E) → Legal p s (x ∷ xs) → Sparse h zero (map hit xs)
+        earlier [] x legal = tt
+        earlier (y ∷ ys) x legal = front h (hit y) (map hit ys) (earlier ys y legal.0)
+            (λ b. ok.1 s ys y legal.0 (and-left (candidate (see y)) (confirm (see x))
+                (ok.0 s ys y x legal ∙ b)))
+
+        pub pending-sparse : (xs : List E) → Legal p s xs →
+            Sparse h zero (pending hit see candidate xs)
+        pending-sparse [] path = tt
+        pending-sparse (x ∷ xs) path = front h (candidate (see x)) (map hit xs)
+            (earlier xs x path) (ok.1 s xs x path)
+
+        amend-pending : (xs : List E) (x : E) → Legal p s (x ∷ xs) →
+            amend (confirm (see x)) (pending hit see candidate xs) ≡ map hit xs
+        amend-pending [] x path = refl
+        amend-pending (y ∷ ys) x path = ap (λ b. b ∷ map hit ys) (ok.0 s ys y x path)
+
+        pub resolve-step : (xs : List E) (x : E) → Legal p s (x ∷ xs) →
+            resolved (rank h (suc d) zero (pending hit see candidate xs)) (see x) ≡
+                keep (suc d) (map hit xs)
+        resolve-step xs x path =
+            let old = pending hit see candidate xs in
+            ap (amend (confirm (see x))) (word-rank h (suc d) zero old (pending-sparse xs path.0))
+                ∙ amend-keep (suc d) (confirm (see x)) old
+                ∙ ap (keep (suc d)) (amend-pending xs x path)
+
+        pub observer-state : (xs : List E) → Legal p s xs →
+            memory observer (map see xs) ≡ rank h (suc d) zero (pending hit see candidate xs)
+        observer-state [] path = refl
+        observer-state (x ∷ xs) path =
+            ap (λ q. observer.update q (see x)) (observer-state xs path.0)
+            ∙ ap (λ r. rank h (suc d) zero (candidate (see x) ∷ r)) (resolve-step xs x path)
+            ∙ shifted h d (candidate (see x)) (map hit xs)
+
+    mod _ {S E : Type 0} (p : Plant S E) (hit : E → Bool) (see : E → W)
+          (ok : Rules p hit h see candidate confirm)
+          (fill : ℕ) (bound : suc d ≤ fill) where
+        pub upper : Correct p (event hit) (suc d) fill bound see observer
+        upper s xs x path ready =
+            let same = observer-state p hit see ok s xs path.0 in
+            ap (λ q. observer.output q (see x)) same
+            ∙ ap (λ u. first (drop d u)) (resolve-step p hit see ok s xs x path)
+            ∙ delivered-bit d (map hit xs)
+            ∙ ap first (map-drop hit d xs)
+
+        pub binary-upper : (w : ℕ) → size h (suc d) ≤ capacity w →
+            (m : Mealy (Tape Bool w) W) × Correct p (event hit) (suc d) fill bound see m
+        binary-upper w fits =
+            let k = size h (suc d) in
+            (packed k observer w fits, λ s xs x path ready.
+                ap (λ q. observer.output q (see x))
+                    (packed-memory k observer w fits (map see xs)) ∙ upper s xs x path ready)
+
+
+-- Here are sufficient local graph conditions for the matching lower
+-- bound. The observed bus is arbitrary. Every suffix uses the same
+-- exact row in both histories, even if all plant inputs are visible.
+mod _ {E : Type 0} (hit : E → Bool) where
+    abbrev pub Silent : List E → Type 0
+    Silent [] = Unit {0}
+    Silent (x ∷ xs) = Silent xs × (hit x ≡ false)
+
+    silent-first : (xs : List E) → Silent xs → event hit xs ≡ false
+    silent-first [] off = refl
+    silent-first (x ∷ xs) off = off.1
+
+    silent-tail : (d : ℕ) (x : E) (xs : List E) → Silent (drop d (x ∷ xs)) → Silent (drop d xs)
+    silent-tail zero x xs off = off.0
+    silent-tail (suc d) x [] off = tt
+    silent-tail (suc d) x (y ∷ ys) off = silent-tail d y ys off
+
+mod _ {S E W : Type 0} (p : Plant S E) (hit : E → Bool) (d fill : ℕ)
+      (bound : d ≤ fill) (see : E → W) where
+    pub no-earlier-report : (xs : List E) → Silent hit (drop d xs) →
+        Clear p (event hit) d fill bound see xs
+    no-earlier-report [] off = tt
+    no-earlier-report (x ∷ xs) off =
+        (no-earlier-report xs (silent-tail hit d x xs off),
+         λ ready. silent-first hit (drop d (x ∷ xs)) off)
+
+mod _ {S E : Type 0} (p : Plant S E) (hit : E → Bool) where
+    abbrev pub Row : S → S → Bool → E → Type 0
+    Row a b v x = (p.source x ≡ a) × (p.next x ≡ b) × (p.allow x ≡ true) × (hit x ≡ v)
+
+-- q 0 is a holding state, q h is a firing state. There is a silent
+-- path of h edges from q 0 to q h, a firing edge back to q 0, and a
+-- silent loop at q 0. We need no additional loop at q h.
+pub record Cycle {S E : Type 0} (p : Plant S E) (hit : E → Bool) (h l : ℕ) : Type 0 where
+    pub q : ℕ → S
+    pub hold : E
+    pub fire : E
+    pub step : ℕ → E
+    pub at-rest : Row p hit (q zero) (q zero) false hold
+    pub pulse : Row p hit (q h) (q zero) true fire
+    pub tick : (t : ℕ) → t < h → Row p hit (q t) (q (suc t)) false (step t)
+    pub seed : Prefix p l
+    pub begins : end-state p seed.0 seed.1 ≡ q zero
+    pub empty : Silent hit seed.1
+
+mod _ {S E : Type 0} (p : Plant S E) (hit : E → Bool) (h l : ℕ)
+      (g : Cycle p hit h l) where
+    abbrev prepend : (n : ℕ) (a : Prefix p n) (t u : ℕ) (v : Bool) (x : E) →
+        end-state p a.0 a.1 ≡ g.q t → Row p hit (g.q t) (g.q u) v x → Prefix p (suc n)
+    prepend n a t u v x at edge =
+        (a.0, x ∷ a.1, (a.2, edge.0 ∙ sym at, edge.2), ap suc a.3)
+
+    -- With at least h padding steps every point along the return
+    -- path is available at the same age. Wait before traversing it.
+    pub prepare : (n t : ℕ) → t ≤ n → t ≤ h →
+        (a : Prefix p (l + n)) × (end-state p a.0 a.1 ≡ g.q t) × Silent hit a.1
+    prepare zero zero ok range = (g.seed, g.begins, g.empty)
+    prepare zero (suc t) ok range = absurd (not-suc-le-zero ok)
+    prepare (suc n) zero ok range =
+        let a = prepare n zero zero-le zero-le in
+        (prepend (l + n) a.0 zero zero false g.hold a.1 g.at-rest,
+         g.at-rest.1, (a.2, g.at-rest.3))
+    prepare (suc n) (suc t) ok range =
+        let a = prepare n t (le_of_suc-le-suc ok) (le_of_suc-le range) in
+        let step = g.tick t range in
+        (prepend (l + n) a.0 t (suc t) false (g.step t) a.1 step, step.1, (a.2, step.3))
+
+    mod _ (n : ℕ) (enough : h ≤ n) where
+        abbrev pub Loaded : (d t : ℕ) → Slots (ways h d t) → Type 0
+        Loaded d t i = (a : Prefix p (l + n + d)) ×
+            (end-state p a.0 a.1 ≡ g.q t) × Silent hit (drop d a.1) ×
+            (rank h d t (map hit a.1) ≡ i)
+
+        append-zero : (d : ℕ) (i : Slots (size h d)) → Loaded d zero i →
+            Loaded (suc d) zero (merge (size h d) (ways h d h) (inl i))
+        append-zero d i u =
+            let b = prepend (l + n + d) u.0 zero zero false g.hold u.1 g.at-rest in
+            let xs = map hit u.0.1 in
+            (b, g.at-rest.1, u.2,
+             ap (λ x. rank h (suc d) zero (x ∷ xs)) g.at-rest.3
+                ∙ ap (λ r. merge (size h d) (ways h d h) (inl r)) u.3)
+
+        append-one : (d : ℕ) (i : Slots (ways h d h)) → Loaded d h i →
+            Loaded (suc d) zero (merge (size h d) (ways h d h) (inr i))
+        append-one d i u =
+            let b = prepend (l + n + d) u.0 h zero true g.fire u.1 g.pulse in
+            let xs = map hit u.0.1 in
+            (b, g.pulse.1, u.2,
+             ap (λ x. rank h (suc d) zero (x ∷ xs)) g.pulse.3
+                ∙ ap (λ r. merge (size h d) (ways h d h) (inr r)) u.3)
+
+        pub load : (d t : ℕ) → t ≤ h → (i : Slots (ways h d t)) → Loaded d t i
+        load zero t bound (inl i) =
+            let a = prepare n t (le_trans bound enough) bound in
+            (a.0, a.1, a.2, refl)
+        load zero t bound (inr i) = absurd i
+        load (suc d) (suc t) bound i =
+            let a = load d t (le_of_suc-le bound) i in
+            let edge = g.tick t bound in
+            (prepend (l + n + d) a.0 t (suc t) false (g.step t) a.1 edge, edge.1, a.2, a.3)
+        load (suc d) zero bound i =
+            let key = split (size h d) (ways h d h) i in
+            subst (Loaded (suc d) zero) (merge-split (size h d) (ways h d h) i)
+                (choose key (load d zero zero-le) (load d h (le_refl h)))
+          where
+            choose : (q : Slots (size h d) ⊎ Slots (ways h d h)) →
+                ((a : Slots (size h d)) → Loaded d zero a) →
+                ((a : Slots (ways h d h)) → Loaded d h a) →
+                Loaded (suc d) zero (merge (size h d) (ways h d h) q)
+            choose (inl a) f g' = append-zero d a (f a)
+            choose (inr a) f g' = append-one d a (g' a)
+
+
+-- Compare oldest or newest as needed. An inequality at position j
+-- becomes visible on the (d-j)-th common holding edge.
+abbrev pub Difference : ℕ → List Bool → List Bool → Type 0
+Difference d xs ys = (j : ℕ) × (j < d) × (first (drop j xs) ≢ first (drop j ys))
+
+pub compare : (d : ℕ) (xs ys : List Bool) →
+    (keep d xs ≡ keep d ys) ⊎ Difference d xs ys
+compare zero xs ys = inl refl
+compare (suc d) xs ys = elim (Bool-discrete (first xs) (first ys))
+    [ no distinct ↦ inr (zero, suc-le-suc zero-le, distinct)
+    | yes equal ↦ elim (compare d (rest xs) (rest ys))
+        [ inl same ↦ inl (λ i. equal i ∷ same i)
+        | inr z ↦ inr (suc z.0, suc-le-suc z.1, λ e. z.2
+            (ap first (drop-rest z.0 xs) ∙ e ∙ sym (ap first (drop-rest z.0 ys)))) ] ]
+
+mod _ {E : Type 0} (x : E) (xs : List E) (j : ℕ) where
+    remove : (m : ℕ) → drop (j + m) (replicate m x ++ xs) ≡ drop j xs
+    remove zero = refl
+    remove (suc m) = remove m
+
+    read-back : (hit : E → Bool) (m d : ℕ) → suc j + m ≡ d →
+        event hit (drop d (x ∷ (replicate m x ++ xs))) ≡ first (drop j (map hit xs))
+    read-back hit m d eq =
+        let len = sym eq ∙ suc-add j m in
+        ap (λ k. event hit (drop k (x ∷ (replicate m x ++ xs)))) len
+            ∙ ap (event hit) (remove m) ∙ sym (ap first (map-drop hit j xs))
+
+mod _ {S E : Type 0} (p : Plant S E) (hit : E → Bool) (h l : ℕ)
+      (g : Cycle p hit h l) where
+    mod _ (cut : ℕ) (a : Prefix p cut) (at : end-state p a.0 a.1 ≡ g.q zero) where
+        wait : (m : ℕ) → Legal p a.0 (replicate m g.hold ++ a.1) ×
+            (end-state p a.0 (replicate m g.hold ++ a.1) ≡ g.q zero)
+        wait zero = (a.2, at)
+        wait (suc m) =
+            let r = wait m in
+            ((r.0, g.at-rest.0 ∙ sym r.1, g.at-rest.2), g.at-rest.1)
+
+        abbrev follow : ℕ → Extension p a
+        follow m = (replicate m g.hold, g.hold, (wait (suc m)).0)
+
+    mod _ (n : ℕ) (enough : h ≤ n) (d : ℕ) {W : Type 0} (see : E → W) where
+        abbrev height : ℕ
+        height = l + n + d
+
+        pub clocked : d ≤ height
+        clocked = le-add_left d (l + n)
+
+        abbrev chosen : (i : Slots (size h d)) → Loaded p hit h l g n enough d zero i
+        chosen i = load p hit h l g n enough d zero zero-le i
+
+        abbrev history : Slots (size h d) → Prefix p height
+        history i = (chosen i).0
+
+        pub split-pair : (i j : Slots (size h d)) → (i ≡ j) ⊎
+            Split p (event hit) d height clocked see (history i) (history j)
+        split-pair i j =
+            let a = history i in
+            let b = history j in
+            let xs = map hit a.1 in
+            let ys = map hit b.1 in
+            elim (compare d xs ys)
+                [ inl same ↦ inl (sym (chosen i).3 ∙ sym (rank-keep h d zero xs)
+                    ∙ ap (rank h d zero) same ∙ rank-keep h d zero ys ∙ (chosen j).3)
+                | inr z ↦
+                    let k = le_dest z.1 in
+                    inr (follow height a (chosen i).1 k.0, follow height b (chosen j).1 k.0, refl, refl,
+                         λ e. z.2 (sym (read-back g.hold a.1 z.0 hit k.0 d k.1)
+                            ∙ e ∙ read-back g.hold b.1 z.0 hit k.0 d k.1)) ]
+
+        abbrev pub witnesses : Packing p (event hit) d height clocked see (size h d)
+        witnesses = (history, split-pair)
+
+        pub no-latch : (fill : ℕ) (early : d ≤ fill) (i : Slots (size h d)) →
+            Clear p (event hit) d fill early see (history i).1
+        no-latch fill early i = no-earlier-report p hit d fill early see (history i).1 (chosen i).2
+
+
+-- The same construction works even when the reporter may ignore a
+-- longer warm-up. The chosen histories begin with ample silent padding.
+mod _ {S E : Type 0} (p : Plant S E) (hit : E → Bool) (h l : ℕ)
+      (g : Cycle p hit h l) (d fill : ℕ) (early : d ≤ fill) {W : Type 0} (see : E → W) where
+    abbrev pub cut : ℕ
+    cut = l + (fill + h) + d
+
+    past : fill ≤ cut
+    past = le_trans (le-add_right fill h)
+        (le_trans (le-add_left (fill + h) l) (le-add_right (l + (fill + h)) d))
+
+    abbrev pack : Packing p (event hit) d cut (le_trans early past) see (size h d)
+    pack = witnesses p hit h l g (fill + h) (le-add_left h fill) d see
+
+    -- The lower bound holds for any observations of the same plant.
+    -- A competing machine is free to disagree on every impossible word.
+    pub lower : (j : ℕ) (m : Mealy (Slots j) W) →
+        Correct p (event hit) d fill early see m → size h d ≤ j
+    lower j m good =
+        states p (event hit) d cut (le_trans early past) see (size h d) pack j m
+            (λ s xs x path live. good s xs x path (le_trans past live))
+
+    pub bit-lower : (w : ℕ) (m : Mealy (Tape Bool w) W) →
+        Correct p (event hit) d fill early see m → size h d ≤ capacity w
+    bit-lower w m good =
+        let live = le_trans early past in
+        data-bits p (event hit) d cut live see (size h d) pack w
+            (memory m) (future p (event hit) d cut live see m)
+            (from-machine p (event hit) d cut live see m
+                (λ s xs x path ready. good s xs x path (le_trans past ready)))
+
+    -- Save every data bit at the common cut. A predictor may also use the
+    -- actual sticky value there and all later observations. At equal age
+    -- this represents an arbitrary public startup schedule and includes
+    -- designs that feed the sticky value back into their own transitions.
+    pub feedback-lower :
+        (raw : List W → W → Bool) →
+        ((s : S) (xs : List E) (x : E) → Legal p s (x ∷ xs) →
+            fill ≤ length xs → raw (map see xs) (see x) ≡ event hit (drop d (x ∷ xs))) →
+        {M : Type 0} (save : List W → M) (predict : M → Bool → List W → W → Bool) →
+        ((a : Prefix p cut) (u : Extension p a) →
+            predict (save (map see a.1)) (sticky fill raw (map see a.1))
+                (map see u.0) (see u.1) ≡ raw (map see (u.0 ++ a.1)) (see u.1)) →
+        (w : ℕ) (write : M → Tape Bool w) → Injective write → size h d ≤ capacity w
+    feedback-lower raw works save predict factors w write inj =
+        let off = no-latch p hit h l g (fill + h) (le-add_left h fill) d see fill early in
+        later-bits p (event hit) d fill early see raw works cut past (size h d)
+            pack off save predict factors w write inj
+
+-- Combine the two independent hypotheses. The observer can use just
+-- the bus of the resolver. No competitor on any larger bus can improve
+-- the state count. No solver or RTL importer occurs in these theorems.
+mod _ {S E W : Type 0} (p : Plant S E) (hit : E → Bool) (h l : ℕ)
+      (g : Cycle p hit h l) (see : E → W) (candidate confirm : W → Bool)
+      (ok : Rules p hit h see candidate confirm) (d fill : ℕ) (early : suc d ≤ fill) where
+    pub optimal :
+        Correct p (event hit) (suc d) fill early see (observer h d candidate confirm) ×
+        ((V : Type 0) (bus : E → V) (j : ℕ) (m : Mealy (Slots j) V) →
+            Correct p (event hit) (suc d) fill early bus m → size h (suc d) ≤ j)
+    optimal =
+        (upper h d candidate confirm p hit see ok fill early,
+         λ V bus. lower p hit h l g (suc d) fill early bus)
+
+    pub exact-width : (w : ℕ) →
+        ((m : Mealy (Tape Bool w) W) × Correct p (event hit) (suc d) fill early see m) ↔
+            (size h (suc d) ≤ capacity w)
+    exact-width w =
+        (λ n. bit-lower p hit h l g (suc d) fill early see w n.0 n.1,
+         binary-upper h d candidate confirm p hit see ok fill early w)
+
+-- At minimum pulse distance three, delays 0 through 4 give 1,2,3,4,6
+-- slots. The zero case describes the empty word only. The resolver
+-- theorem above always assumes a positive delay.
+pub four-clock-count :
+    (size two zero ≡ one) × (size two one ≡ two) × (size two two ≡ suc two) ×
+    (size two (suc two) ≡ suc (suc two)) × (size two (suc (suc two)) ≡ suc (suc (suc (suc two))))
+four-clock-count = (refl, refl, refl, refl, refl)
+
+-- The implementation checks pointwise facts about legal rows. Interpret
+-- quiet s j as the certificate bit promising j quiet preceding edges at s
+-- (or as many as have occurred since startup). Bit zero is always true.
+pub record LocalRules {S E W : Type 0} (p : Plant S E) (hit : E → Bool) (h : ℕ)
+        (see : E → W) (candidate confirm : W → Bool) : Type 0 where
+    pub quiet : S → ℕ → Bool
+    pub allowed : (x : E) → p.allow x ≡ true → candidate (see x) ≡ true →
+        quiet (p.source x) h ≡ true
+    pub advance : (x : E) (j : ℕ) → j < h → p.allow x ≡ true →
+        quiet (p.next x) (suc j) ≡ true → (hit x ≡ false) × (quiet (p.source x) j ≡ true)
+    pub resolve : (x y : E) → p.allow x ≡ true → p.allow y ≡ true → p.source y ≡ p.next x →
+        (candidate (see x) && confirm (see y)) ≡ hit x
+
+mod _ {S E W : Type 0} (p : Plant S E) (hit : E → Bool) (h : ℕ)
+      (see : E → W) (candidate confirm : W → Bool)
+      (cert : LocalRules p hit h see candidate confirm) where
+    pub quiet-path : (s : S) (xs : List E) → Legal p s xs →
+        (j : ℕ) → j ≤ h → cert.quiet (end-state p s xs) j ≡ true →
+            Blank j (map hit xs)
+    quiet-path s xs path zero room on = tt
+    quiet-path s [] path (suc j) room on = tt
+    quiet-path s (x ∷ xs) path (suc j) room on =
+        let prev = cert.advance x j room path.2 on in
+        (prev.0, quiet-path s xs path.0 j (le_of_suc-le room)
+            (sym (ap (λ q. cert.quiet q j) path.1) ∙ prev.1))
+
+    pub local-rules : Rules p hit h see candidate confirm
+    local-rules =
+        (λ s xs x y path. cert.resolve x y path.0.2 path.2 path.1,
+         λ s xs x path on. quiet-path s xs path.0 h (le_refl h)
+            (sym (ap (λ q. cert.quiet q h) path.1) ∙ cert.allowed x path.2 on))
+
+
+-- A segment of length suc b.0 is allocated b.1 physical bits.
+-- The list starts at the youngest position. The short local rank
+-- tables exchange only one Boolean answer across each boundary.
+abbrev pub Block : Type 0
+Block = ℕ × ℕ
+
+abbrev pub span : List Block → ℕ
+span [] = zero
+span (b ∷ bs) = span bs + suc b.0
+
+abbrev pub storage : List Block → ℕ
+storage [] = zero
+storage (b ∷ bs) = storage bs + b.1
+
+off-strip : (n : ℕ) (xs : List Bool) → rest (drop n xs) ≡ drop (suc n) xs
+off-strip zero [] = refl
+off-strip zero (x ∷ xs) = refl
+off-strip (suc n) [] = refl
+off-strip (suc n) (x ∷ xs) = off-strip n xs
+
+off-both : (n m : ℕ) (xs : List Bool) → drop (n + m) xs ≡ drop n (drop m xs)
+off-both n zero xs = refl
+off-both zero (suc m) [] = refl
+off-both (suc n) (suc m) [] = refl
+off-both n (suc m) (x ∷ xs) = off-both n m xs
+
+off-prior : (n : ℕ) (y : Bool) (xs : List Bool) →
+    drop (suc n) (amend y xs) ≡ drop (suc n) xs
+off-prior n y [] = refl
+off-prior n y (x ∷ xs) = refl
+
+masked-tail : (n : ℕ) (y : Bool) (xs : List Bool) →
+    rest (drop n (amend y xs)) ≡ drop (suc n) xs
+masked-tail n y xs = off-strip n (amend y xs) ∙ off-prior n y xs
+
+off-bit : (n : ℕ) (xs : List Bool) →
+    first (drop n (first xs ∷ rest xs)) ≡ first (drop n xs)
+off-bit zero xs = refl
+off-bit (suc n) xs = ap first (drop-rest n xs)
+
+no-mask : (xs : List Bool) → amend true xs ≡ xs
+no-mask [] = refl
+no-mask (false ∷ xs) = refl
+no-mask (true ∷ xs) = refl
+
+mod _ (h : ℕ) where
+    weaker : (t : ℕ) (xs : List Bool) → Sparse h t xs → Sparse h zero xs
+    weaker t [] ok = tt
+    weaker t (true ∷ xs) ok = (refl, ok.1)
+    weaker t (false ∷ xs) ok = weaker (pred t) xs ok
+
+    pub sparse-drop : (n : ℕ) (xs : List Bool) → Sparse h zero xs → Sparse h zero (drop n xs)
+    sparse-drop zero xs ok = ok
+    sparse-drop (suc n) [] ok = tt
+    sparse-drop (suc n) (false ∷ xs) ok = sparse-drop n xs ok
+    sparse-drop (suc n) (true ∷ xs) ok = sparse-drop n xs (weaker h xs ok.1)
+
+    sparse-keep : (d t : ℕ) (xs : List Bool) → Sparse h t xs → Sparse h t (keep d xs)
+    sparse-keep zero t xs ok = tt
+    sparse-keep (suc d) t [] ok = sparse-keep d (pred t) [] tt
+    sparse-keep (suc d) t (false ∷ xs) ok = sparse-keep d (pred t) xs ok
+    sparse-keep (suc d) t (true ∷ xs) ok = (ok.0, sparse-keep d h xs ok.1)
+
+    padded : (xs : List Bool) → Sparse h zero xs → Sparse h zero (first xs ∷ rest xs)
+    padded [] ok = tt
+    padded (x ∷ xs) ok = ok
+
+    sparse-rest : (xs : List Bool) → Sparse h zero xs → Sparse h zero (rest xs)
+    sparse-rest [] ok = tt
+    sparse-rest (x ∷ xs) ok = sparse-drop one (x ∷ xs) ok
+
+
+-- Give every local code a finite physical width, with a total
+-- interpretation even of spare bit patterns. The packed observer
+-- starts at encoded zero and always writes an encoded successor.
+
+abbrev join : (m n : ℕ) → Tape Bool m → Tape Bool n → Tape Bool (n + m)
+join zero n xs ys = ys
+join (suc m) n xs ys = (xs.0, join m n xs.1 ys)
+
+abbrev halves : (m n : ℕ) → Tape Bool (n + m) → Tape Bool m × Tape Bool n
+halves zero n ys = (tt, ys)
+halves (suc m) n ys =
+    let rest = halves m n ys.1 in
+    ((ys.0, rest.0), rest.1)
+
+halves-join : (m n : ℕ) (xs : Tape Bool m) (ys : Tape Bool n) →
+    halves m n (join m n xs ys) ≡ (xs, ys)
+halves-join zero n xs ys = refl
+halves-join (suc m) n xs ys =
+    let eq = halves-join m n xs.1 ys in λ i. ((xs.0, (eq i).0), (eq i).1)
+
+
+-- The position of each rank within a register is arbitrary. Only
+-- require the transition for legal entries and sparse updates.
+-- A nonleading block needs to handle y = true only.
+abbrev pub local-step : (h d : ℕ) → Slots (size h (suc d)) → Bool → Bool →
+    Bool × Slots (size h (suc d))
+local-step h d i y x =
+    let old = amend y (word h (suc d) zero i) in
+    (first (drop d old), rank h (suc d) zero (x ∷ old))
+
+abbrev pub send : {A B : Type 0} → (A → B) → Bool × A → Bool × B
+send f q = (q.0, f q.1)
+
+abbrev pub active : Bool → Bool → Type 0
+active true y = Unit {0}
+active false y = (y ≡ true)
+
+pub record Table (h : ℕ) (b : Block) (lead : Bool) : Type 0 where
+    pub code : Slots (size h (suc b.0)) → Tape Bool b.1
+    pub edge : Tape Bool b.1 → Bool → Bool → Bool × Tape Bool b.1
+    pub law : (i : Slots (size h (suc b.0))) (y x : Bool) → active lead y →
+        Sparse h zero (x ∷ amend y (word h (suc b.0) zero i)) →
+        edge (code i) y x ≡ send code (local-step h b.0 i y x)
+
+mod _ (h : ℕ) (b : Block) (lead : Bool) where
+    local-edge : (a : Table h b lead) (xs : List Bool) → Sparse h zero xs →
+        (y x : Bool) → active lead y → Sparse h zero (x ∷ amend y xs) →
+        a.edge (a.code (rank h (suc b.0) zero xs)) y x ≡
+            (first (drop b.0 (amend y xs)), a.code (rank h (suc b.0) zero (x ∷ amend y xs)))
+    local-edge a xs before y x go valid =
+        let q = rank h (suc b.0) zero xs in
+        let k = suc b.0 in
+        let norm = ap (amend y) (word-rank h k zero xs before) ∙ amend-keep k y xs in
+        let bounded = sparse-keep h (suc k) zero (x ∷ amend y xs) valid in
+        let ready = subst (λ u. Sparse h zero (x ∷ u)) (sym norm) bounded in
+        let carry = ap (λ u. first (drop b.0 u)) norm ∙ delivered-bit b.0 (amend y xs) in
+        let next = ap (λ u. rank h k zero (x ∷ u)) norm ∙ shifted h b.0 x (amend y xs) in
+        a.law q y x go ready ∙ (λ i. (carry i, a.code (next i)))
+
+    pub make-table : size h (suc b.0) ≤ capacity b.1 → Table h b lead
+    make-table fits =
+        let k = size h (suc b.0) in
+        let m = observer h b.0 (λ (w : Bool). w) (λ w. true) in
+        let f = encode k m b.1 fits in
+        record {
+            code = f;
+            edge = λ q y x. send f (local-step h b.0 (decode k m b.1 fits q) y x);
+            law = λ i y x go legal. ap (λ q. send f (local-step h b.0 q y x)) (roundtrip k m b.1 fits i)
+        }
+
+mod _ (h : ℕ) where
+    abbrev pub Plan : Bool → List Block → Type 0
+    Plan lead [] = Unit {0}
+    Plan lead (b ∷ bs) = Table h b lead × Plan false bs
+
+    abbrev pub Fits : List Block → Type 0
+    Fits [] = Unit {0}
+    Fits (b ∷ bs) = (size h (suc b.0) ≤ capacity b.1) × Fits bs
+
+    pub canonical : (lead : Bool) (bs : List Block) → Fits bs → Plan lead bs
+    canonical lead [] fits = tt
+    canonical lead (b ∷ bs) fits = (make-table h b lead fits.0, canonical false bs fits.1)
+
+
+    abbrev pub registers : (lead : Bool) (bs : List Block) → Plan lead bs →
+        List Bool → Tape Bool (storage bs)
+    registers lead [] plan xs = tt
+    registers lead (b ∷ bs) plan xs =
+        join b.1 (storage bs) (plan.0.code (rank h (suc b.0) zero xs))
+            (registers false bs plan.1 (drop (suc b.0) xs))
+
+    off-registers : (bs : List Block) (p : Plan false bs) (xs : List Bool) →
+        registers false bs p (first xs ∷ rest xs) ≡ registers false bs p xs
+    off-registers [] p xs = refl
+    off-registers (b ∷ bs) p xs =
+        ap (λ u. join b.1 (storage bs) (p.0.code (rank h (suc b.0) zero xs))
+            (registers false bs p.1 u)) (drop-rest b.0 xs)
+
+    abbrev pub shift : (lead : Bool) (bs : List Block) → Plan lead bs →
+        Tape Bool (storage bs) → Bool → Bool → Bool × Tape Bool (storage bs)
+    shift lead [] p q y x = (x, tt)
+    shift lead (b ∷ bs) p q y x =
+        let old = halves b.1 (storage bs) q in
+        let now = p.0.edge old.0 y x in
+        let later = shift false bs p.1 old.1 true now.0 in
+        (later.0, join b.1 (storage bs) now.1 later.1)
+
+    abbrev ideal : (lead : Bool) (bs : List Block) → Plan lead bs → List Bool →
+        Bool × Tape Bool (storage bs)
+    ideal lead bs p xs = (first (drop (span bs) xs), registers lead bs p xs)
+
+    abbrev AllSteps : (lead : Bool) (bs : List Block) → Plan lead bs → Type 0
+    AllSteps lead bs p =
+        (xs : List Bool) → Sparse h zero xs → (y x : Bool) → active lead y →
+            Sparse h zero (x ∷ amend y xs) →
+            shift lead bs p (registers lead bs p xs) y x ≡ ideal lead bs p (x ∷ amend y xs)
+
+    pass : (bs : List Block) (p : Plan false bs) (xs : List Bool) →
+        Sparse h zero xs → AllSteps false bs p →
+        shift false bs p (registers false bs p (rest xs)) true (first xs) ≡ ideal false bs p xs
+    pass bs p xs ok ih =
+        let same = ap (λ u. first xs ∷ u) (no-mask (rest xs)) in
+        let ready = subst (Sparse h zero) (sym same) (padded h xs ok) in
+        ih (rest xs) (sparse-rest h xs ok) true (first xs) refl ready ∙
+        ap (ideal false bs p) same ∙
+        (λ i. (off-bit (span bs) xs i, off-registers bs p xs i))
+
+    pub shift-correct : (lead : Bool) (bs : List Block) (p : Plan lead bs) → AllSteps lead bs p
+    shift-correct lead [] p xs ok y x go valid = refl
+    shift-correct lead (b ∷ bs) p xs ok y x go valid =
+        let slow = registers false bs p.1 (drop (suc b.0) xs) in
+        let pieces = halves-join b.1 (storage bs) (p.0.code (rank h (suc b.0) zero xs)) slow in
+        let eta = ap (λ r. assemble (p.0.edge r.0 y x) r.1) pieces in
+        let z = amend y xs in
+        let local = local-edge h b lead p.0 xs ok y x go valid in
+        let tail = masked-tail b.0 y xs in
+        let remain = sparse-drop h (suc b.0) (x ∷ z) valid in
+        let following = pass bs p.1 (drop b.0 z) remain (shift-correct false bs p.1) in
+        let answer = ap (λ r. r.0) following ∙ sym (ap first (off-both (span bs) b.0 z)) in
+        eta ∙ (λ i. assemble (local i) (registers false bs p.1 (sym tail i)))
+            ∙ (λ i. (answer i, join b.1 (storage bs) (p.0.code (rank h (suc b.0) zero (x ∷ z))) (following i).1))
+      where
+        assemble : Bool × Tape Bool b.1 → Tape Bool (storage bs) → Bool × Tape Bool (storage bs + b.1)
+        assemble now q =
+            let later = shift false bs p.1 q true now.0 in
+            (later.0, join b.1 (storage bs) now.1 later.1)
+
+
+mod _ {W : Type 0} (h : ℕ) (bs : List Block) (plan : Plan h true bs)
+      (candidate confirm : W → Bool) where
+    abbrev pub bank : Mealy (Tape Bool (storage bs)) W
+    bank = record {
+        initial = registers h true bs plan [];
+        output = λ q w. (shift h true bs plan q (confirm w) (candidate w)).0;
+        update = λ q w. (shift h true bs plan q (confirm w) (candidate w)).1
+    }
+
+    mod _ {S E : Type 0} (p : Plant S E) (hit : E → Bool) (see : E → W)
+          (ok : Rules p hit h see candidate confirm) (s : S) where
+        bank-step : (xs : List E) (x : E) → Legal p s (x ∷ xs) →
+            shift h true bs plan (registers h true bs plan (pending hit see candidate xs))
+                (confirm (see x)) (candidate (see x)) ≡
+            ideal h true bs plan (pending hit see candidate (x ∷ xs))
+        bank-step xs x path =
+            let sparse = pending-sparse h zero candidate confirm p hit see ok s in
+            let same = ap (λ a. candidate (see x) ∷ a)
+                (amend-pending h zero candidate confirm p hit see ok s xs x path) in
+            let valid = subst (Sparse h zero) (sym same) (sparse (x ∷ xs) path) in
+            shift-correct h true bs plan (pending hit see candidate xs) (sparse xs path.0)
+                (confirm (see x)) (candidate (see x)) tt valid
+             ∙ ap (ideal h true bs plan) same
+
+        pub bank-memory : (xs : List E) → Legal p s xs →
+            memory bank (map see xs) ≡ registers h true bs plan (pending hit see candidate xs)
+        bank-memory [] path = refl
+        bank-memory (x ∷ xs) path = ap (λ q. bank.update q (see x)) (bank-memory xs path.0)
+            ∙ ap (λ u. u.1) (bank-step xs x path)
+
+mod _ {W : Type 0} (h : ℕ) (b : Block) (bs : List Block) (plan : Plan h true (b ∷ bs))
+      (candidate confirm : W → Bool)
+      {S E : Type 0} (p : Plant S E) (hit : E → Bool) (see : E → W)
+      (ok : Rules p hit h see candidate confirm)
+      (fill : ℕ) (early : span (b ∷ bs) ≤ fill) where
+    pub bank-correct : Correct p (event hit) (span (b ∷ bs)) fill early see
+        (bank h (b ∷ bs) plan candidate confirm)
+    bank-correct s xs x path warm =
+        let m = bank h (b ∷ bs) plan candidate confirm in
+        ap (λ q. m.output q (see x))
+            (bank-memory h (b ∷ bs) plan candidate confirm p hit see ok s xs path.0)
+        ∙ ap (λ u. u.0) (bank-step h (b ∷ bs) plan candidate confirm p hit see ok s xs x path)
+        ∙ ap first (map-drop hit (span bs + b.0) xs)
+
+    pub storage-bound : (l : ℕ) → Cycle p hit h l → size h (span (b ∷ bs)) ≤ capacity (storage (b ∷ bs))
+    storage-bound l g =
+        bit-lower p hit h l g (span (b ∷ bs)) fill early see (storage (b ∷ bs))
+            (bank h (b ∷ bs) plan candidate confirm) bank-correct

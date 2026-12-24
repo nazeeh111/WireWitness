@@ -137,6 +137,55 @@ JOBS = [
         ),
     ),
     (
+        "spacing",
+        "theory/spacing/Lib.antt",
+        (),
+        (
+            "delayed-size",
+            "recurrence",
+            "rank-word",
+            "word-rank",
+            "pending-sparse",
+            "resolve-step",
+            "observer-state",
+            "upper",
+            "binary-upper",
+            "no-earlier-report",
+            "prepare",
+            "load",
+            "compare",
+            "split-pair",
+            "no-latch",
+            "lower",
+            "bit-lower",
+            "feedback-lower",
+            "optimal",
+            "exact-width",
+            "four-clock-count",
+            "quiet-path",
+            "local-rules",
+            "sparse-drop",
+            "make-table",
+            "canonical",
+            "shift-correct",
+            "bank-memory",
+            "bank-correct",
+            "storage-bound",
+        ),
+    ),
+    (
+        "potential",
+        "theory/potential/Lib.antt",
+        (),
+        (
+            "block-bound",
+            "budget",
+            "least-storage",
+            "price",
+            "finite-potential",
+        ),
+    ),
+    (
         "ww",
         "kernel/specs/Lib.antt",
         ("nat",),
@@ -699,7 +748,7 @@ def check(args, folder):
                 dep / "src/Lib.antt": "theory/horizon/Lib.antt",
                 dep / "src/History.antt": "theory/hindsight/Lib.antt",
             }
-        if name == "access":
+        if name in ("access", "spacing", "potential"):
             # Keep the same Mealy, Tape and Slots types as the total decoder.
             dep = project / "residual"
             (dep / "src").mkdir(parents=True)
@@ -715,6 +764,8 @@ def check(args, folder):
         # Mount each dependency once, in order, keeping the nominal
         # horizon row type and prior proof objects shared across imports.
         chain = {
+            "spacing": ("access",),
+            "potential": ("access", "spacing"),
             "terminal": ("window",),
             "interval": ("window", "terminal"),
             "payload": ("window", "terminal", "interval"),
