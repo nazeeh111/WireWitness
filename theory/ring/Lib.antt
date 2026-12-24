@@ -1,0 +1,592 @@
+-- Synchronous ring observer. The head of a history is its newest sample.
+-- A resolver takes one clock. The RAM read takes one more. For latency
+-- D = k + 2 we therefore read each write exactly k active clocks later.
+from std.Bool use Bool, true, false, cond, ◌&&◌, ◌||◌
+from std.List use List, [], ◌∷◌, drop, length, map
+from std.Logic use ◌≢◌, inl, inr, ite, if_pos, if_neg
+from std.Nat use ℕ, zero, suc, ◌+◌, ◌≤◌, ◌<◌, zero-add, suc-add, le-add_right
+from std.Nat use dec_le, le_trans, le_of_eq, eq-or-lt_of_le, le_of_suc-le-suc
+from std.Nat use not-suc-le-zero, suc-le-suc, zero-le, le_of_suc-le, lt_of_not-le
+from std.Nat use Fin, Fin-discrete, Fin-val_path, ℕ_discrete, ◌%◌, ◌-◌, mod-lt, mod-eq_of_lt
+from std.Nat use suc-mod, mod-add-mod, add-mod-mod, add-mod_right, add-mod_left, mod_self, add_assoc
+from std.Nat use le_refl, le-add_left, not-le_of_lt, add-lt-add_of_lt_of_le
+from std.Nat use add-sub_of_le, sub-add_cancel, sub-pos_iff_lt
+from std.Path use ap, sym, refl, ◌≡◌, ◌∙◌
+from residual.Observer use Mealy, memory
+from residual use gate
+from access use Plant, Legal, Correct
+from residual.Counts use Slots, count, capacity
+from residual use Tape, number, bits, bits-number
+from std.Bool use false≢true
+from std.Nat use suc-ne-zero, suc_inj
+from std.Logic use ◌↔◌
+from spacing use event, Rules
+
+-- No assumption about power-of-two depth, native arithmetic or wrap
+-- behavior is needed. All address obligations are finite on a finite A.
+pub record Layout (A : Type 0) : Type 0 where
+    pub origin : A
+    pub advance : A → A
+    pub head : A → A
+    pub stop : A → Bool
+    pub write-on-clear : Bool
+    pub eq : (a b : A) → Dec (a ≡ b)
+
+abbrev pub offset : {A : Type 0} → Layout A → A → ℕ → A
+offset l a zero = a
+offset l a (suc j) = offset l (l.advance a) j
+
+-- f is the last pre-edge age with valid low. First valid age is f+1.
+pub record Schedule {A : Type 0} (l : Layout A) (k f : ℕ) : Type 0 where
+    pub positive : zero < k
+    pub ready : suc (suc k) ≤ suc f
+    pub returns : (q : A) → l.head (offset l q k) ≡ q
+    pub apart : (q : A) (j : ℕ) → j < k → l.head (offset l q j) ≢ q
+    pub cold : (j : ℕ) → j < f → l.stop (offset l l.origin j) ≡ false
+    pub full : l.stop (offset l l.origin f) ≡ true
+
+pub record Registers (A : Type 0) : Type 0 where
+    pub cursor : A
+    pub filled : Bool
+    pub prior : Bool
+    pub ram : A → Bool
+    pub readout : Bool
+    pub sticky : Bool
+
+mod _ {A : Type 0} (l : Layout A) where
+    pub next : (q : A) (j : ℕ) → l.advance (offset l q j) ≡ offset l q (suc j)
+    next q zero = refl
+    next q (suc j) = next (l.advance q) j
+
+    abbrev pub store : Registers A → Bool → A → Bool
+    store r bit addr = ite (l.eq addr r.cursor) bit (r.ram addr)
+
+    mod _ (k f : ℕ) (schedule : Schedule l k f) where
+        pub no-collision : (q : A) → l.head q ≢ q
+        no-collision q = schedule.apart q zero schedule.positive
+
+        -- The memory output cannot depend on whether a primitive samples
+        -- before or after the write. Both ports use the old cursor.
+        pub read-order : (r : Registers A) (bit : Bool) →
+            store r bit (l.head r.cursor) ≡ r.ram (l.head r.cursor)
+        read-order r bit = if_neg (l.eq (l.head r.cursor) r.cursor)
+            (no-collision r.cursor) bit (r.ram (l.head r.cursor))
+
+        pub arrives : (r : Registers A) (b : Bool) →
+            store r b (l.head (offset l r.cursor k)) ≡ b
+        arrives r b = if_pos (l.eq (l.head (offset l r.cursor k)) r.cursor)
+            (schedule.returns r.cursor) b (r.ram (l.head (offset l r.cursor k)))
+
+        pub preserved : (r : Registers A) (b : Bool) (j : ℕ) → j < k →
+            store r b (l.head (offset l r.cursor j)) ≡ r.ram (l.head (offset l r.cursor j))
+        preserved r b j before = if_neg (l.eq (l.head (offset l r.cursor j)) r.cursor)
+            (schedule.apart r.cursor j before) b (r.ram (l.head (offset l r.cursor j)))
+
+abbrev pub output : {A : Type 0} → Registers A → Bool → Bool × Bool
+output r true = (false, false)
+output r false = (r.filled, r.filled && r.readout)
+
+-- Just before the next active edge, xs contains earlier active samples
+-- only. The target is k+2 samples back from that next edge. The latch
+-- contains the OR of earlier delivered alarms, excluding this one.
+mod _ {E : Type 0} (hit : E → Bool) (k f : ℕ) where
+    abbrev pub answer : List E → Bool × Bool
+    answer xs = gate (dec_le (suc f) (length xs)) (event hit (drop (suc k) xs))
+
+    abbrev pub fired : List E → Bool
+    fired [] = false
+    fired (x ∷ xs) = (answer xs).1 || fired xs
+
+-- The plant hypothesis speaks only about adjacent samples. In particular
+-- no refractory period is needed when the RAM stores every resolved bit.
+mod _ {S E W : Type 0} (p : Plant S E) (hit : E → Bool) (see : E → W)
+      (candidate : W → Bool) where
+    abbrev pub Resolves : (Bool → W → Bool) → Type 0
+    Resolves resolve = (s : S) (xs : List E) (x y : E) → Legal p s (y ∷ x ∷ xs) →
+        resolve (candidate (see x)) (see y) ≡ hit x
+
+    pub from-rows : (resolve : Bool → W → Bool) →
+        ((x y : E) → p.allow x ≡ true → p.allow y ≡ true → p.source y ≡ p.next x →
+            resolve (candidate (see x)) (see y) ≡ hit x) → Resolves resolve
+    from-rows resolve good s xs x y path = good x y path.0.2 path.2 path.1
+
+    pub from-spacing : (h : ℕ) (confirm : W → Bool) → Rules p hit h see candidate confirm →
+        Resolves (λ b w. b && confirm w)
+    from-spacing h confirm rules = rules.0
+
+mod _ {A W : Type 0} (l : Layout A) (candidate : W → Bool) (resolve : Bool → W → Bool) where
+    -- The input register and the read port still sample on a clear.
+    -- Neither RAM nor the registered read data needs initialization.
+    abbrev pub tick : Registers A → Bool → W → Registers A
+    tick r true x = record {
+        cursor = l.origin; filled = false; prior = candidate x;
+        ram = cond l.write-on-clear (store l r (resolve r.prior x)) r.ram;
+        readout = r.ram (l.head r.cursor); sticky = false
+    }
+    tick r false x = record {
+        cursor = l.advance r.cursor; filled = r.filled || l.stop r.cursor;
+        prior = candidate x; ram = store l r (resolve r.prior x);
+        readout = r.ram (l.head r.cursor); sticky = (output r false).1 || r.sticky
+    }
+
+    pub sampled-clear : (r : Registers A) (w : W) →
+        (output r true ≡ (false, false)) ×
+        ((tick r true w).cursor ≡ l.origin) × ((tick r true w).filled ≡ false) ×
+        ((tick r true w).sticky ≡ false) ×
+        ((tick r true w).ram ≡ cond l.write-on-clear (store l r (resolve r.prior w)) r.ram) ×
+        ((tick r true w).readout ≡ r.ram (l.head r.cursor)) ×
+        ((tick r true w).prior ≡ candidate w)
+    sampled-clear r w = (refl, refl, refl, refl, refl, refl, refl)
+
+    mod _ (initial : Registers A) (start : W) where
+        abbrev pub machine : Mealy (Registers A) W
+        machine = record {
+            initial = tick initial true start;
+            update = λ r x. tick r false x;
+            output = λ r x. (output r false).1
+        }
+
+        mod _ {E : Type 0} (see : E → W) where
+            abbrev pub state : List E → Registers A
+            state xs = memory machine (map see xs)
+
+            pub cursor : (xs : List E) → (state xs).cursor ≡ offset l l.origin (length xs)
+            cursor [] = refl
+            cursor (x ∷ xs) = ap l.advance (cursor xs) ∙ next l l.origin (length xs)
+
+            mod _ (k f : ℕ) (schedule : Schedule l k f) where
+                pub before : (xs : List E) → length xs ≤ f → (state xs).filled ≡ false
+                before [] cold = refl
+                before (x ∷ xs) cold = (λ i. before xs (le_of_suc-le cold) i || l.stop (cursor xs i))
+                    ∙ schedule.cold (length xs) cold
+
+                pub warm : (xs : List E) → suc f ≤ length xs → (state xs).filled ≡ true
+                warm [] live = absurd (not-suc-le-zero live)
+                warm (x ∷ xs) live = elim (eq-or-lt_of_le (le_of_suc-le-suc live))
+                    [ inl here ↦ (λ i. before xs (le_of_eq (sym here)) i ||
+                        l.stop (cursor xs i)) ∙ ap l.stop (ap (offset l l.origin) (sym here))
+                        ∙ schedule.full
+                    | inr later ↦ ap (λ b. b || l.stop (state xs).cursor) (warm xs later) ]
+
+mod _ {A W E S : Type 0} (l : Layout A) (k f : ℕ) (schedule : Schedule l k f)
+      (p : Plant S E) (hit : E → Bool) (see : E → W)
+      (candidate : W → Bool) (resolve : Bool → W → Bool)
+      (good : Resolves p hit see candidate resolve) where
+    mod _ (initial : Registers A) (start : W) where
+        abbrev regs : List E → Registers A
+        regs = state l candidate resolve initial start see
+
+        mod _ (s : S) where
+            -- The first active write may depend on the clear sample.
+            -- Starting with the second write, every bit is resolved.
+            pub write-bit : (xs : List E) (x : E) → Legal p s (x ∷ xs) →
+                zero < length xs →
+                resolve (regs xs).prior (see x) ≡ event hit xs
+            write-bit [] x path prior = absurd (not-suc-le-zero prior)
+            write-bit (y ∷ ys) x path prior = good s ys y x path
+
+            -- A scheduled read j clocks ahead concerns a write made t
+            -- clocks ago, j+t=k. Only live writes have an obligation.
+            -- The newest one arrives at its address. Every older one
+            -- survives because intervening writes miss its read address.
+            pub in-flight : (xs : List E) → Legal p s xs →
+                (j t : ℕ) → zero < t → j + t ≡ k → t < length xs →
+                (regs xs).ram (l.head (offset l (regs xs).cursor j)) ≡ event hit (drop t xs)
+            in-flight [] path j t pos bound live = absurd (not-suc-le-zero live)
+            in-flight (x ∷ xs) path j zero pos bound live = absurd (not-suc-le-zero pos)
+            in-flight (x ∷ xs) path j (suc zero) pos bound live =
+                let r = regs xs in
+                let b = resolve r.prior (see x) in
+                ap (λ n. store l r b (l.head (offset l r.cursor n))) bound
+                ∙ arrives l k f schedule r b
+                ∙ write-bit xs x path (le_of_suc-le-suc live)
+            in-flight (x ∷ xs) path j (suc (suc t)) pos bound live =
+                let r = regs xs in
+                let b = resolve r.prior (see x) in
+                preserved l k f schedule r b (suc j)
+                    (le_trans (suc-le-suc (suc-le-suc (le-add_right j t))) (le_of_eq bound))
+                ∙ in-flight xs path.0 (suc j) (suc t) (suc-le-suc zero-le)
+                    (ap suc (suc-add j t) ∙ bound) (le_of_suc-le-suc live)
+
+            pub registered : (xs : List E) → Legal p s xs → suc (suc k) ≤ length xs →
+                (regs xs).readout ≡ event hit (drop (suc k) xs)
+            registered [] path ready = absurd (not-suc-le-zero ready)
+            registered (x ∷ xs) path ready =
+                in-flight xs path.0 zero k schedule.positive (zero-add k) (le_of_suc-le-suc ready)
+
+            pub pre-edge : (xs : List E) → Legal p s xs →
+                output (regs xs) false ≡ answer hit k f xs
+            pre-edge xs path = decide (dec_le (suc f) (length xs))
+              where
+                decide : (on : Dec (suc f ≤ length xs)) →
+                    output (regs xs) false ≡ gate on (event hit (drop (suc k) xs))
+                decide (no cold) =
+                    let off = before l candidate resolve initial start see k f schedule xs
+                        (le_of_suc-le-suc (lt_of_not-le cold)) in
+                    λ i. (off i, off i && (regs xs).readout)
+                decide (yes ready) =
+                    let on = warm l candidate resolve initial start see k f schedule xs ready in
+                    let exact = registered xs path (le_trans schedule.ready ready) in
+                    λ i. (on i, on i && exact i)
+
+            pub sticky-exact : (xs : List E) → Legal p s xs →
+                (regs xs).sticky ≡ fired hit k f xs
+            sticky-exact [] path = refl
+            sticky-exact (x ∷ xs) path =
+                λ i. (pre-edge xs path.0 i).1 || sticky-exact xs path.0 i
+
+        pub correct : Correct p (event hit) (suc (suc k)) (suc f) schedule.ready
+            see (machine l candidate resolve initial start)
+        correct s xs x path ready =
+            let on = warm l candidate resolve initial start see k f schedule xs ready in
+            let exact = registered s xs path.0 (le_trans schedule.ready ready) in
+            λ i. on i && exact i
+
+    -- Arbitrary values of every register, RAM bit and clear-edge probe
+    -- are allowed before each new interval. The three visible outputs
+    -- on its next active sample cannot reveal those stale values.
+    pub independent : (r q : Registers A) (u v : W) (s : S) (xs : List E) → Legal p s xs →
+        (output (state l candidate resolve r u see xs) false ≡
+            output (state l candidate resolve q v see xs) false) ×
+        ((state l candidate resolve r u see xs).sticky ≡ (state l candidate resolve q v see xs).sticky)
+    independent r q u v s xs path =
+        (pre-edge r u s xs path ∙ sym (pre-edge q v s xs path),
+         sticky-exact r u s xs path ∙ sym (sticky-exact q v s xs path))
+
+-- A clear carries an arbitrary word. It does not have to correspond
+-- to a legal active transition of the observed design.
+pub data Clock (E W : Type 0) : Type 0 where
+    clear : W → Clock E W
+    sample : E → Clock E W
+
+abbrev pub epoch : {E W : Type 0} → List (Clock E W) → List E
+epoch [] = []
+epoch (clear w ∷ xs) = []
+epoch (sample x ∷ xs) = x ∷ epoch xs
+
+mod _ {A W E : Type 0} (l : Layout A) (candidate : W → Bool) (resolve : Bool → W → Bool)
+      (see : E → W) (initial : Registers A) (start : W) where
+    -- Start just before a mandatory sampled clear. execute returns the
+    -- register values after that edge and all later clocks in xs.
+    abbrev pub execute : List (Clock E W) → Registers A
+    execute [] = tick l candidate resolve initial true start
+    execute (clear w ∷ xs) = tick l candidate resolve (execute xs) true w
+    execute (sample x ∷ xs) = tick l candidate resolve (execute xs) false (see x)
+
+    pub restart : (xs : List (Clock E W)) →
+        (r : Registers A) × (w : W) × (execute xs ≡ state l candidate resolve r w see (epoch xs))
+    restart [] = (initial, start, refl)
+    restart (clear w ∷ xs) = (execute xs, w, refl)
+    restart (sample x ∷ xs) =
+        let tail = restart xs in
+        (tail.0, tail.1, ap (λ r. tick l candidate resolve r false (see x)) tail.2)
+
+    pub interrupted : (xs : List (Clock E W)) (w : W) →
+        (output (execute xs) true ≡ (false, false)) ×
+        ((execute (clear w ∷ xs)).sticky ≡ false)
+    interrupted xs w = (refl, refl)
+
+    -- Only the interval since the last clear must be legal. Previous
+    -- traffic may be arbitrary. Sticky changes on the reporting edge.
+    mod _ {S : Type 0} (k f : ℕ) (schedule : Schedule l k f)
+          (p : Plant S E) (hit : E → Bool)
+          (good : Resolves p hit see candidate resolve) where
+        pub every-clock : (s : S) (xs : List (Clock E W)) → Legal p s (epoch xs) →
+            (output (execute xs) false ≡ answer hit k f (epoch xs)) ×
+            ((execute xs).sticky ≡ fired hit k f (epoch xs))
+        every-clock s xs path =
+            let cut = restart xs in
+            (ap (λ r. output r false) cut.2 ∙
+                pre-edge l k f schedule p hit see candidate resolve good cut.0 cut.1 s (epoch xs) path,
+             (λ i. (cut.2 i).sticky) ∙
+                sticky-exact l k f schedule p hit see candidate resolve good cut.0 cut.1 s (epoch xs) path)
+
+        pub after-edge : (s : S) (xs : List (Clock E W)) (x : E) → Legal p s (epoch xs) →
+            (execute (sample x ∷ xs)).sticky ≡
+                (answer hit k f (epoch xs)).1 || fired hit k f (epoch xs)
+        after-edge s xs x path =
+            let old = every-clock s xs path in
+            λ i. (old.0 i).1 || old.1 i
+
+-- Discharge the schedule for an arbitrary circular store. A wrapping
+-- unsigned w-bit cursor is modeled by setting n to 2^w. Subtraction
+-- wraps by adding n-k, never by natural truncated subtraction of k.
+mod _ (n k f : ℕ) (fits : f < n) (write-on-clear : Bool) where
+    abbrev nonempty : zero < n
+    nonempty = le_trans (suc-le-suc zero-le) fits
+
+    abbrev pub circle : Layout (Fin n)
+    circle = record {
+        origin = (zero, nonempty);
+        advance = λ q. (suc q.0 % n, mod-lt (suc q.0) nonempty);
+        head = λ q. ((q.0 + (n - k)) % n, mod-lt (q.0 + (n - k)) nonempty);
+        stop = λ q. ite (ℕ_discrete q.0 f) true false;
+        write-on-clear = write-on-clear;
+        eq = Fin-discrete n
+    }
+
+    pub pointer : (q : Fin n) (j : ℕ) → (offset circle q j).0 ≡ (q.0 + j) % n
+    pointer q zero = sym (mod-eq_of_lt q.1)
+    pointer q (suc j) =
+        (λ i. (sym (next circle q j) i).0) ∙
+        ap (λ t. suc t % n) (pointer q j) ∙ sym (suc-mod (q.0 + j) n)
+
+    pub address : (q : Fin n) (j : ℕ) →
+        (circle.head (offset circle q j)).0 ≡ (q.0 + (j + (n - k))) % n
+    address q j =
+        ap (λ t. (t + (n - k)) % n) (pointer q j) ∙ mod-add-mod (q.0 + j) n (n - k) ∙
+        ap (λ t. t % n) (add_assoc q.0 j (n - k))
+
+    start-pointer : (j : ℕ) → j < n → (offset circle circle.origin j).0 ≡ j
+    start-pointer j small =
+        pointer circle.origin j ∙ ap (λ t. t % n) (zero-add j) ∙ mod-eq_of_lt small
+
+    cancel : (q : Fin n) (d : ℕ) → (q.0 + d) % n ≡ q.0 → d % n ≡ zero
+    cancel q d back =
+        let restore = sub-add_cancel (le_of_suc-le q.1) in
+        sym (add-mod_left n d) ∙ ap (λ t. (t + d) % n) (sym restore) ∙
+        ap (λ t. t % n) (add_assoc (n - q.0) q.0 d) ∙
+        sym (add-mod-mod (n - q.0) (q.0 + d) n) ∙
+        ap (λ t. (n - q.0 + t) % n) back ∙ ap (λ t. t % n) restore ∙ mod_self n
+
+    mod _ (positive : zero < k) (ready : suc (suc k) ≤ suc f) where
+        distance : k < n
+        distance = le_of_suc-le (le_trans ready fits)
+
+        pub returns : (q : Fin n) → circle.head (offset circle q k) ≡ q
+        returns q = Fin-val_path {i = circle.head (offset circle q k)} {j = q}
+            (address q k ∙ ap (λ t. (q.0 + t) % n) (add-sub_of_le (le_of_suc-le distance)) ∙
+             add-mod_right q.0 n ∙ mod-eq_of_lt q.1)
+
+        pub apart : (q : Fin n) (j : ℕ) → j < k → circle.head (offset circle q j) ≢ q
+        apart q j early equal =
+            let back = sym (address q j) ∙ (λ i. (equal i).0) in
+            let small = le_trans (add-lt-add_of_lt_of_le early (le_refl (n - k)))
+                (le_of_eq (add-sub_of_le (le_of_suc-le distance))) in
+            let large = le_trans (sub-pos_iff_lt.1 distance) (le-add_left (n - k) j) in
+            not-suc-le-zero (le_trans large
+                (le_of_eq (sym (mod-eq_of_lt small) ∙ cancel q (j + (n - k)) back)))
+
+        pub circular : Schedule circle k f
+        circular = record {
+            positive = positive; ready = ready; returns = returns; apart = apart;
+            cold = λ j early. if_neg (ℕ_discrete (offset circle circle.origin j).0 f)
+                (λ equal. not-le_of_lt early (le_of_eq
+                    (sym equal ∙ start-pointer j (le_trans early (le_of_suc-le fits)))))
+                true false;
+            full = if_pos (ℕ_discrete (offset circle circle.origin f).0 f)
+                (start-pointer f fits) true false
+        }
+
+-- Public interface with D=d+3, F=prior+D and any n≥F. At offset F
+-- the first valid report is the event at offset prior. All subsequent
+-- reports use the same D, including across arbitrarily many wraps.
+mod _ (d prior n : ℕ) (fits : prior + suc (suc (suc d)) ≤ n)
+      (write-on-clear : Bool) where
+    abbrev pub layout : Layout (Fin n)
+    layout = circle n (suc d) (suc (suc (prior + d))) fits write-on-clear
+
+    pub schedule : Schedule layout (suc d) (suc (suc (prior + d)))
+    schedule = circular n (suc d) (suc (suc (prior + d))) fits write-on-clear
+        (suc-le-suc zero-le) (le-add_left (suc (suc (suc d))) prior)
+
+    mod _ {E S W : Type 0} (p : Plant S E) (hit : E → Bool) (see : E → W)
+          (candidate : W → Bool) (initial : Registers (Fin n)) (start : W) where
+        -- The usual conjunction resolver needs only the first field of
+        -- the spacing certificate. Its exclusion radius is immaterial.
+        pub pulse : (h : ℕ) (confirm : W → Bool) → Rules p hit h see candidate confirm →
+            Correct p (event hit) (suc (suc (suc d))) (prior + suc (suc (suc d)))
+                schedule.ready see (machine layout candidate (λ b x. b && confirm x) initial start)
+        pulse h confirm laws =
+            correct layout (suc d) (suc (suc (prior + d))) schedule p hit see candidate
+                (λ b x. b && confirm x) (from-spacing p hit see candidate h confirm laws) initial start
+
+        -- A row certificate can instead justify an arbitrary binary
+        -- resolver without a spacing premise.
+        pub circular-trace : (resolve : Bool → W → Bool) →
+            ((x y : E) → p.allow x ≡ true → p.allow y ≡ true → p.source y ≡ p.next x →
+                resolve (candidate (see x)) (see y) ≡ hit x) →
+            (s : S) (xs : List (Clock E W)) → Legal p s (epoch xs) →
+            (output (execute layout candidate resolve see initial start xs) false ≡
+                gate (dec_le (prior + suc (suc (suc d))) (length (epoch xs)))
+                    (event hit (drop (suc (suc d)) (epoch xs)))) ×
+            ((execute layout candidate resolve see initial start xs).sticky ≡
+                fired hit (suc d) (suc (suc (prior + d))) (epoch xs))
+        circular-trace resolve rows =
+            every-clock layout candidate resolve see initial start (suc d)
+                (suc (suc (prior + d))) schedule p hit (from-rows p hit see candidate resolve rows)
+
+-- Minimum depth for the specific architecture in which the write address
+-- is also the entire startup counter. A separate counter can change this
+-- constraint. No state-minimality claim for general reporters is implied.
+abbrev age : (n : ℕ) → Slots n → ℕ
+age zero i = absurd i
+age (suc n) (inl p) = zero
+age (suc n) (inr i) = suc (age n i)
+
+young : (n : ℕ) (i : Slots n) → age n i < n
+young zero i = absurd i
+young (suc n) (inl p) = suc-le-suc zero-le
+young (suc n) (inr i) = suc-le-suc (young n i)
+
+unique : (n : ℕ) (i j : Slots n) → age n i ≡ age n j → i ≡ j
+unique zero i j same = absurd i
+unique (suc n) (inl p) (inl q) same = refl
+unique (suc n) (inl p) (inr j) same = absurd (suc-ne-zero (age n j) (sym same))
+unique (suc n) (inr i) (inl q) same = absurd (suc-ne-zero (age n i) same)
+unique (suc n) (inr i) (inr j) same = ap inr (unique n i j (suc_inj same))
+
+abbrev slot : (n i : ℕ) → i < n → Slots n
+slot zero i small = absurd (not-suc-le-zero small)
+slot (suc n) zero small = inl tt
+slot (suc n) (suc i) small = inr (slot n i (le_of_suc-le-suc small))
+
+recover : (n i : ℕ) (small : i < n) → age n (slot n i small) ≡ i
+recover zero i small = absurd (not-suc-le-zero small)
+recover (suc n) zero small = refl
+recover (suc n) (suc i) small = ap suc (recover n i (le_of_suc-le-suc small))
+
+mod _ {A : Type 0} (l : Layout A) where
+    more : (q : A) (i j : ℕ) → offset l q (i + j) ≡ offset l (offset l q i) j
+    more q i zero = refl
+    more q i (suc j) = sym (next l q (i + j)) ∙
+        ap l.advance (more q i j) ∙ next l (offset l q i) j
+
+    mod _ (k f : ℕ) (ok : Schedule l k f) where
+        -- If two startup addresses agreed, moving both up to the first
+        -- stop would make an earlier stop unavoidable.
+        distinct : (i j : ℕ) → i < j → j ≤ f →
+            offset l l.origin i ≢ offset l l.origin j
+        distinct i j early small same =
+            let d = f - j in
+            let last = add-sub_of_le small in
+            let cold = le_trans (add-lt-add_of_lt_of_le early (le_refl d)) (le_of_eq last) in
+            let shifted = more l.origin i d ∙ ap (λ q. offset l q d) same ∙
+                sym (more l.origin j d) ∙ ap (offset l l.origin) last in
+            false≢true (sym (ok.cold (i + d) cold) ∙ ap l.stop shifted ∙ ok.full)
+
+        pub startup : (i j : ℕ) → i ≤ f → j ≤ f →
+            offset l l.origin i ≡ offset l l.origin j → i ≡ j
+        startup i j a b same = elim (dec_le i j)
+            [ yes first ↦ elim (eq-or-lt_of_le first)
+                [ inl equal ↦ equal
+                | inr early ↦ absurd (distinct i j early b same) ]
+            | no second ↦ absurd (distinct j i (lt_of_not-le second) a (sym same)) ]
+
+        pub cursor-width : (w : ℕ) (write : A → Tape Bool w) →
+            ((a b : A) → write a ≡ write b → a ≡ b) → suc f ≤ capacity w
+        cursor-width w write recover-write =
+            let ptr = λ (i : Slots (suc f)). offset l l.origin (age (suc f) i) in
+            count (suc f) (capacity w) (λ i. number w (write (ptr i)))
+                (λ i j eq. unique (suc f) i j (startup (age (suc f) i) (age (suc f) j)
+                    (le_of_suc-le-suc (young (suc f) i)) (le_of_suc-le-suc (young (suc f) j))
+                    (recover-write (ptr i) (ptr j)
+                        (sym (bits-number w (write (ptr i))) ∙ ap (bits w) eq ∙
+                            bits-number w (write (ptr j))))))
+
+pub address-bound : (n k f : ℕ) (l : Layout (Fin n)) →
+    Schedule l k f → suc f ≤ n
+address-bound n k f l ok =
+    let at-age = λ (i : Slots (suc f)). offset l l.origin (age (suc f) i) in
+    let code = λ (i : Fin n). slot n i.0 i.1 in
+    count (suc f) n (λ i. code (at-age i)) (λ i j eq. unique (suc f) i j
+        (startup l k f ok (age (suc f) i) (age (suc f) j)
+            (le_of_suc-le-suc (young (suc f) i)) (le_of_suc-le-suc (young (suc f) j))
+            (Fin-val_path {i = at-age i} {j = at-age j}
+                (sym (recover n (at-age i).0 (at-age i).1) ∙ ap (age n) eq ∙
+                    recover n (at-age j).0 (at-age j).1))))
+
+pub depth-iff : (d prior n : ℕ) (write-on-clear : Bool) →
+    ((l : Layout (Fin n)) × Schedule l (suc d) (suc (suc (prior + d))) ×
+        (l.write-on-clear ≡ write-on-clear)) ↔ (prior + suc (suc (suc d)) ≤ n)
+depth-iff d prior n clear-writing =
+    (λ r. address-bound n (suc d) (suc (suc (prior + d))) r.0 r.1,
+     λ room. (layout d prior n room clear-writing, schedule d prior n room clear-writing, refl))
+
+-- Independent of the design, every probe word may occur in any order.
+-- Regard consecutive probes as edges of the complete graph on W. An
+-- arbitrary successor u completes the last edge without affecting any
+-- report. This is also the reference used by the raw queue miter.
+mod _ {W : Type 0} where
+    abbrev graph : Plant W (W × W)
+    graph = record {
+        start = λ x. true; source = λ e. e.0; next = λ e. e.1; allow = λ e. true
+    }
+
+    abbrev track : W → List W → List (W × W)
+    track u [] = []
+    track u (x ∷ xs) = (x, u) ∷ track x xs
+
+    abbrev oldest : W → List W → W
+    oldest u [] = u
+    oldest u (x ∷ xs) = oldest x xs
+
+    path : (u : W) (xs : List W) → Legal graph (oldest u xs) (track u xs)
+    path u [] = refl
+    path u (x ∷ []) = (refl, refl, refl)
+    path u (x ∷ y ∷ ys) = (path x (y ∷ ys), refl, refl)
+
+    observed : (u : W) (xs : List W) →
+        map graph.source (track u xs) ≡ map (λ x. x) xs
+    observed u [] = refl
+    observed u (x ∷ xs) = λ i. x ∷ observed x xs i
+
+    clocks : (u : W) (xs : List W) → length (track u xs) ≡ length xs
+    clocks u [] = refl
+    clocks u (x ∷ xs) = ap suc (clocks x xs)
+
+    mod _ (candidate : W → Bool) (resolve : Bool → W → Bool) where
+        abbrev label : W × W → Bool
+        label edge = resolve (candidate edge.0) edge.1
+
+        rows : Resolves graph label graph.source candidate resolve
+        rows s xs x y legal = ap (resolve (candidate x.0)) legal.1
+
+        -- Of two adjacent samples, the older supplies the candidate.
+        abbrev pub pair : List W → Bool
+        pair [] = false
+        pair (x ∷ []) = false
+        pair (x ∷ y ∷ xs) = resolve (candidate y) x
+
+        pub adjacent : (k : ℕ) (u : W) (xs : List W) →
+            event label (drop (suc k) (track u xs)) ≡ pair (drop k xs)
+        adjacent zero u [] = refl
+        adjacent zero u (x ∷ []) = refl
+        adjacent zero u (x ∷ y ∷ ys) = refl
+        adjacent (suc k) u [] = refl
+        adjacent (suc k) u (x ∷ xs) = adjacent k x xs
+
+        mod _ (k f : ℕ) where
+            abbrev pub expected : List W → Bool × Bool
+            expected xs = gate (dec_le (suc f) (length xs)) (pair (drop k xs))
+
+            abbrev pub latched : List W → Bool
+            latched [] = false
+            latched (x ∷ xs) = (expected xs).1 || latched xs
+
+            agreement : (u : W) (xs : List W) → answer label k f (track u xs) ≡ expected xs
+            agreement u xs = λ i. gate (dec_le (suc f) (clocks u xs i)) (adjacent k u xs i)
+
+            held : (u : W) (xs : List W) → fired label k f (track u xs) ≡ latched xs
+            held u [] = refl
+            held u (x ∷ xs) = λ i. (agreement x xs i).1 || held x xs i
+
+            -- No design, row law or spacing premise is required for the
+            -- equality to raw probe history. The resolver certificate is
+            -- needed separately to identify the report with a DUT event.
+            pub raw-trace : {A : Type 0} (l : Layout A) → Schedule l k f →
+                (initial : Registers A) (start : W) (xs : List (Clock W W)) →
+                let r = execute l candidate resolve (λ x. x) initial start xs in
+                (output r false ≡ expected (epoch xs)) × (r.sticky ≡ latched (epoch xs))
+            raw-trace l ok initial start xs =
+                let cut = restart l candidate resolve (λ x. x) initial start xs in
+                let ws = epoch xs in
+                let es = track start ws in
+                let shift = cut.2 ∙ ap (memory (machine l candidate resolve cut.0 cut.1))
+                    (sym (observed start ws)) in
+                (ap (λ r. output r false) shift ∙
+                 pre-edge l k f ok graph label graph.source candidate resolve rows
+                    cut.0 cut.1 (oldest start ws) es (path start ws) ∙ agreement start ws,
+                 (λ i. (shift i).sticky) ∙
+                 sticky-exact l k f ok graph label graph.source candidate resolve rows
+                    cut.0 cut.1 (oldest start ws) es (path start ws) ∙ held start ws)
