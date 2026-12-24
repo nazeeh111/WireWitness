@@ -1,0 +1,36 @@
+{
+  "advance-legal": {
+    "legal_data": {
+      "all_menu": true,
+      "cut": 6,
+      "data_bits_lower": 4,
+      "data_bits_upper": 4,
+      "data_states_lower": 16,
+      "data_states_upper": 16,
+      "pairs": 120,
+      "prefix_paths": 16,
+      "sticky": true
+    },
+    "sha256": {
+      "closed.ww": "d0c660f5808a30983d35068acbbcf9100301924c84b385914afb1d2c5d04c185",
+      "horizon.json": "42faf4559dad2b7c8e99f04430ad904aa1b66ec9b895398328998f9e4a8454ef"
+    }
+  },
+  "stray-legal": {
+    "legal_data": {
+      "all_menu": false,
+      "cut": 5,
+      "data_bits_lower": 5,
+      "data_bits_upper": 5,
+      "data_states_lower": 24,
+      "data_states_upper": 24,
+      "pairs": 276,
+      "prefix_paths": 40,
+      "sticky": false
+    },
+    "sha256": {
+      "closed.ww": "fa25b782645cf42f20f02edd43581061c17c8e64bd32e3b9c6a62441d011660b",
+      "horizon.json": "7eda3de3be34684c9a5ac9d283304a5c131c55eed22ba2d7d4bf34fc76870b7f"
+    }
+  }
+}

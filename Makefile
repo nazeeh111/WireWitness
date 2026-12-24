@@ -8,7 +8,7 @@ KIT = build/community
 export PYTHONDONTWRITEBYTECODE := 1
 export PYTHONPATH := $(CURDIR)/src
 
-.PHONY: help ram-study ram-proof serv-study pulse-study pulse-proof pulse-compare access-proof access-study memory-study memory-proof wide-axi window-proof window-study horizon-study horizon-proof tape-proof recurrence filters filter-proof restart-proof scan-study scan-proof scan-check source bootstrap kernel community community-deps check-logic quote adaptive-proof tracking-proof channel-proof axis-proof cell-proof channels peripherals channel-map lut-proof check-tour doctor test test-all test-ui test-live test-portable stress-observer demo studio tour bench integrated scaling scope arbiter fifo wheel release
+.PHONY: help ram-study ram-proof serv-study serv-proof pulse-study pulse-proof pulse-compare access-proof access-study memory-study memory-proof wide-axi window-proof window-study horizon-study horizon-proof tape-proof recurrence filters filter-proof restart-proof scan-study scan-proof scan-check source bootstrap kernel community community-deps check-logic quote adaptive-proof tracking-proof channel-proof axis-proof cell-proof channels peripherals channel-map lut-proof check-tour doctor test test-all test-ui test-live test-portable stress-observer demo studio tour bench integrated scaling scope arbiter fifo wheel release
 
 help:
 	@printf '%s\n' \
@@ -39,6 +39,7 @@ help:
 	  'make ram-study     Prove and route circular storage after access-study' \
 	  'make ram-proof     Prove when the bank and the RAM agree after pulse-study and ram-study' \
 	  'make serv-study    Rebuild the SERV aligner experiments and compare with the first trial' \
+	  'make serv-proof    Quote the installed SERV monitor and the fetched address cone after serv-study' \
 	  'make pulse-proof   Recheck the physical 86-bit bank in AnTT after pulse-study' \
 	  'make pulse-compare Compare installed logic and a hand RAM after the full pulse-study' \
 	  'make memory-study  Check minimum data states on three CLI projects and eight decoders' \
@@ -200,6 +201,10 @@ serv-study:
 	$(PYTHON) integration/serv/check.py "$(SERV_ROOT)"
 	$(PYTHON) benchmarks/residual/mapped_ring.py --controls "$(SERV_ROOT)/stray-ram" > "$(SERV_ROOT)/stray-map.json"
 	$(PYTHON) integration/serv/audit.py --compare "$(SERV_ROOT)" --current
+
+serv-proof:
+	$(PYTHON) tools/check_serv_quote.py "$(SERV_ROOT)/stray-ram" --out "$(SERV_ROOT)/quoted.json"
+	$(PYTHON) tests/check_serv_rejections.py "$(SERV_ROOT)/stray-ram" --out "$(SERV_ROOT)/rejections"
 
 PULSE_ROOT ?= build/pulse
 pulse-study:

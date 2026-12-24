@@ -687,6 +687,12 @@ def run(args):
                 scope = "all offered pins" if bounds["all_menu"] else "the implemented pins"
                 interval = _count(lo, "state") if lo == hi else f"{lo} ≤ states ≤ {hi}"
                 print(f"  Legal data  ·  {interval}  ·  lower bound with {scope}")
+                if "sticky" in bounds:
+                    flag = "set" if bounds["sticky"] else "clear"
+                    print(
+                        f"  Cut after {_count(bounds['cut'], 'sample')}  ·  sticky {flag}  ·  "
+                        f"{lo} observed histories from {bounds['prefix_paths']} legal paths"
+                    )
                 print(
                     f"  Stored data  ·  {m['data_bits']} bits  ·  total window {m['total_detector']['data_bits']}  ·  direct shift {m['history_bits']}"
                 )

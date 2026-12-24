@@ -111,6 +111,31 @@ SERV_CASES = {
 }
 
 
+STICKY_CASES = {
+    "premature-alarm": (
+        "(gate (dec_le warm (length xs)) (event (drop d (x ∷ xs)))).1 || fired xs",
+        "event (drop d (x ∷ xs)) || fired xs",
+        "matches",
+    ),
+    "prefix-varies": ("map see a.1 ≡ ws", "map see a.1 ≡ map see a.1", "reply"),
+    "free-sticky": (
+        "fired event d warm a.1 ≡ flag",
+        "fired event d warm a.1 ≡ fired event d warm a.1",
+        "reply",
+    ),
+    "last-alarm-only": (
+        "(m.answer n q.0 q.1 x)).1 || q.1",
+        "(m.answer n q.0 q.1 x)).1 || false",
+        "latch",
+    ),
+    "public-time": (
+        "m.answer (length ys + cut) state.0 state.1 y",
+        "m.answer cut state.0 state.1 y",
+        "factors",
+    ),
+}
+
+
 def elaborate(folder):
     run = subprocess.run(
         [
@@ -168,7 +193,11 @@ def run(out, upstream, name, cases):
                 if d["status"] == "rejected"
             }
             # Skipped dependents never count as direct rejections.
-            kind = "BoundaryMismatch" if goal == "sticky-exact" else "TypeMismatch"
+            kind = (
+                "BoundaryMismatch"
+                if goal in ("sticky-exact", "latch", "matches", "factors")
+                else "TypeMismatch"
+            )
             # The raw probe theorem compares the delayed answer to an
             # independently indexed pair. Require its failure as well.
             if case == "wrong-delay":
@@ -194,13 +223,15 @@ def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--out", type=Path, required=True, help="fresh proof staging directory")
     cli.add_argument("--upstream", type=Path, default=ROOT / "build/rattle")
-    cli.add_argument("--only", action="append", choices=CASES.keys() | SERV_CASES.keys())
+    cli.add_argument(
+        "--only", action="append", choices=CASES.keys() | SERV_CASES.keys() | STICKY_CASES.keys()
+    )
     args = cli.parse_args()
     upstream = args.upstream.resolve()
     check_source(upstream)
     out = args.out.resolve()
     out.mkdir(parents=True)
-    for name, cases in (("ring", CASES), ("serv", SERV_CASES)):
+    for name, cases in (("ring", CASES), ("serv", SERV_CASES), ("sticky", STICKY_CASES)):
         selected = {k: v for k, v in cases.items() if not args.only or k in args.only}
         if selected:
             run(out / name, upstream, name, selected)

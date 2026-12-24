@@ -1,0 +1,250 @@
+-- D64 SERV quotation. Words, pending messages and probe indices are LSB
+-- first. Six-bit unsigned address literals below are written MSB first.
+from std.Bool use Bool, true, false, not, cond, beq, ◌&&◌, ◌||◌
+from std.List use List, [], ◌∷◌
+from std.Path use ap, refl, sym, ◌≡◌, ◌∙◌
+from std.Logic use ite, ◌≢◌
+from std.Nat use ℕ, zero, suc, two, ◌+◌, ◌-◌, Fin, ℕ_discrete, le_refl
+from residual.Counts use capacity
+from residual use Tape
+from access use Legal, end-state
+from serv use Edge, Word, RAM
+use serv as S
+use ring as R
+
+-- The full menu, event and destination from each horizon table row.
+abbrev row : Edge → (Bool × Bool × Bool × Bool × Bool) × Bool × Bool
+@table@
+
+pub plant : (x : Edge) → row x ≡
+    ((x.2, x.1, x.3, (S.pins x).1, x.4), S.stray x, S.aligner.next x)
+@plant@
+
+-- The original wrapper selects these three named ports. The flattened
+-- design instead supplies actual gates for its taps and next phase.
+abbrev attach : Word → Word
+attach w = @attached@
+pub attachment : (w : Word) → attach w ≡ w
+attachment w = refl
+abbrev visible : Bool → Edge → Word
+visible c x = @visible@
+abbrev taps : Bool → Edge → Word
+taps c x = @taps@
+abbrev phase : Bool → Edge → Bool
+phase c x = @phase@
+
+pub tap-order : (c : Bool) (x : Edge) →
+    (taps c x ≡ attach (visible c x)) × (visible c x ≡ S.pins x)
+@pins@
+pub phase-step : (x : Edge) →
+    (phase true x ≡ false) × (phase false x ≡ S.aligner.next x)
+@control@
+
+abbrev Code : Type 0
+Code = Tape Bool two
+abbrev equals : Word → Word → Bool
+equals x y = beq x.0 y.0 && beq x.1 y.1 && beq x.2 y.2
+abbrev same : Code → Code → Bool
+same x y = beq x.0 y.0 && beq x.1.0 y.1.0
+
+-- Pending equations read from the monitor, including stale code 3.
+abbrev pub candidate : Word → Code
+candidate x = ((@lo@), ((@hi@), tt))
+abbrev pub resolve : Code → Word → Bool
+resolve m x = (same m @a@ && (@first@)) || (same m @b@ && (@second@))
+
+-- The separately exported channel omits code 3. Complete it with false.
+abbrev code : Word → Code
+@code@
+abbrev truth : Code → Word → Bool
+@truth@
+
+pub encoder : (x : Word) → (candidate x ≡ code x) × (candidate x ≡ S.encoded x)
+@encoder@
+pub decoder : (m : Code) (x : Word) →
+    (resolve m x ≡ truth m x) × (resolve m x ≡ S.reply m x)
+@decoder@
+
+abbrev view : Edge → Word
+view x = taps false x
+pins : (x : Edge) → view x ≡ S.pins x
+pins x = (tap-order false x).0 ∙ attachment (visible false x) ∙ (tap-order false x).1
+
+-- Minimal pending width for a resolver of consecutive readings on the
+-- decoded taps. The converse ranges over every one-bit encoding.
+pub minimum : R.Resolves S.aligner S.stray view candidate resolve ×
+    ((f : Word → Bool) (g : Bool → Word → Bool) →
+        R.Resolves S.aligner S.stray view f g → ⊥)
+minimum =
+    (λ s xs x y ok. (λ i. resolve (candidate (pins x i)) (pins y i)) ∙
+        (decoder (candidate (S.pins x)) (S.pins y)).1 ∙
+        ap (λ m. S.reply m (S.pins y)) (encoder (S.pins x)).1 ∙ S.packed-resolver s xs x y ok,
+     λ f g good. S.single-bit f g (λ s xs x y ok.
+        sym (λ i. g (f (pins x i)) (pins y i)) ∙ good s xs x y ok))
+
+abbrev six : ℕ
+six = suc (suc (two + two))
+abbrev depth : ℕ
+depth = capacity six
+abbrev lag : ℕ
+lag = depth - two
+abbrev unsigned : (n : ℕ) → Tape Bool n → ℕ
+unsigned zero t = zero
+unsigned (suc n) t = cond t.0 (capacity n + unsigned n t.1) (unsigned n t.1)
+abbrev distance : ℕ
+distance = unsigned six @distance@
+abbrev stop : ℕ
+stop = unsigned six @stop@
+abbrev pub ports : R.Layout (Fin depth)
+ports = record {
+    origin = S.ports.origin;
+    advance = λ q. cond @stride@ (S.ports.advance q) q;
+    head = (R.circle depth distance (suc lag) (le_refl depth) true).head;
+    stop = λ q. ite (ℕ_discrete q.0 stop) true false;
+    write-on-clear = true;
+    eq = S.ports.eq
+}
+pub geometry : ports ≡ S.ports
+geometry = refl
+
+pub no-alias : (q : Fin depth) → ports.head q ≢ q
+no-alias q eq = R.no-collision S.ports lag (suc lag) S.timing q
+    (sym (λ i. (geometry i).head q) ∙ eq)
+
+-- All right-hand sides in both always blocks see the old registers.
+abbrev valid : Bool → Bool → Bool
+valid c ready = (@mask@) && ready
+abbrev alarm : Bool → Bool → Bool
+alarm on d = on && (@alarm@)
+abbrev pub report : RAM → Bool → Bool × Bool
+report r c = (valid c r.filled, alarm (valid c r.filled) r.readout)
+abbrev reset : Bool → Bool
+reset c = @clear@
+abbrev latch : Bool → Bool → Bool
+latch hit old = cond (@latch@) true old
+abbrev pub step : RAM → Bool → Word → RAM
+step r c x = record {
+    cursor = cond (reset c) ports.origin (ports.advance r.cursor);
+    filled = cond (reset c) false (cond (ports.stop r.cursor) true r.filled);
+    prior = candidate x;
+    ram = R.store ports r (resolve r.prior x);
+    readout = r.ram (ports.head r.cursor);
+    sticky = cond (reset c) false (latch (report r c).1 r.sticky)
+}
+
+pub mask : (r : RAM) (c : Bool) → report r c ≡ R.output r c
+mask r true = refl
+mask r false = refl
+held : (hit old : Bool) → latch hit old ≡ (hit || old)
+held false old = refl
+held true old = refl
+warm : (ready old : Bool) → cond ready true old ≡ (old || ready)
+warm false false = refl
+warm false true = refl
+warm true false = refl
+warm true true = refl
+
+pub clear-edge : (r : RAM) (w : Word) →
+    (report r true ≡ (false, false)) × ((step r true w).sticky ≡ false)
+clear-edge r w = (refl, refl)
+registers : (r : RAM) (c : Bool) (w : Word) →
+    step r c w ≡ R.tick ports candidate resolve r c w
+registers r true w = refl
+registers r false w =
+    let sticky = held (report r false).1 r.sticky ∙ ap (λ b. b.1 || r.sticky) (mask r false) in
+    λ i. record {
+        cursor = ports.advance r.cursor;
+        filled = warm (ports.stop r.cursor) r.filled i;
+        prior = candidate w;
+        ram = R.store ports r (resolve r.prior w);
+        readout = r.ram (ports.head r.cursor);
+        sticky = sticky i
+    }
+
+pub update : (r : RAM) (c : Bool) (w : Word) →
+    step r c w ≡ R.tick S.ports S.encoded S.reply r c w
+update r c w = registers r c w ∙
+    (λ i. R.tick (geometry i) (λ x. (encoder x).1 i) (λ m x. (decoder m x).1 i) r c w)
+
+-- Mandatory first sampled clear with an arbitrary pending word and RAM.
+mod _ (initial : RAM) (u : Word) where
+    mod _ {E : Type 0} (read : E → Word) where
+        abbrev pub run : List (R.Clock E Word) → RAM
+        run [] = step initial true u
+        run (R.clear w ∷ xs) = step (run xs) true w
+        run (R.sample x ∷ xs) = step (run xs) false (read x)
+
+        mod _ (wanted : E → Word) (ok : (x : E) → read x ≡ wanted x) where
+            pub lockstep : (xs : List (R.Clock E Word)) → run xs ≡
+                R.execute S.ports S.encoded S.reply wanted initial u xs
+            lockstep [] = update initial true u
+            lockstep (R.clear w ∷ xs) =
+                ap (λ r. step r true w) (lockstep xs) ∙
+                update (R.execute S.ports S.encoded S.reply wanted initial u xs) true w
+            lockstep (R.sample x ∷ xs) =
+                (λ i. step (lockstep xs i) false (ok x i)) ∙
+                update (R.execute S.ports S.encoded S.reply wanted initial u xs) false (wanted x)
+
+    pub raw : (xs : List (R.Clock Word Word)) →
+        let q = run (λ x. x) xs in
+        (report q false ≡ R.expected S.encoded S.reply lag (suc lag) (R.epoch xs)) ×
+        (q.sticky ≡ R.latched S.encoded S.reply lag (suc lag) (R.epoch xs))
+    raw xs =
+        let eq = lockstep (λ x. x) (λ x. x) (λ x. refl) xs in
+        let law = S.probes initial u xs in
+        (mask (run (λ x. x) xs) false ∙ ap (λ r. R.output r false) eq ∙ law.0,
+         (λ i. (eq i).sticky) ∙ law.1)
+
+-- Arbitrary external commands are reset, address[2], address[1], ack and
+-- request cycle. Construct each legal epoch from the actual phase gates.
+abbrev pub Drive : Type 0
+Drive = Bool × Bool × Bool × Bool × Bool
+abbrev edge : Bool → Drive → Edge
+edge q d = (q, d.1, d.2, d.3, d.4)
+abbrev pub state : List Drive → Bool
+state [] = false
+state (d ∷ ds) = phase d.0 (edge (state ds) d)
+abbrev pub trace : List Drive → List (R.Clock Edge Word)
+trace [] = []
+trace ((true, a, b, y, z) ∷ ds) =
+    R.clear (taps true (state ds, a, b, y, z)) ∷ trace ds
+trace ((false, a, b, y, z) ∷ ds) =
+    R.sample (state ds, a, b, y, z) ∷ trace ds
+abbrev history : List Drive → List Edge
+history ds = R.epoch (trace ds)
+
+aligned : (ds : List Drive) → state ds ≡ end-state S.aligner false (history ds)
+aligned [] = refl
+aligned ((true, a, b, y, z) ∷ ds) = (phase-step (state ds, a, b, y, z)).0
+aligned ((false, a, b, y, z) ∷ ds) = (phase-step (state ds, a, b, y, z)).1
+
+pub legal : (ds : List Drive) → Legal S.aligner false (history ds)
+legal [] = refl
+legal ((true, a, b, y, z) ∷ ds) = refl
+legal ((false, a, b, y, z) ∷ ds) = (legal ds, aligned ds, refl)
+
+pub installed : (initial : RAM) (u : Word) (ds : List Drive) →
+    let q = run initial u view (trace ds) in
+    (report q false ≡ R.answer S.stray lag (suc lag) (history ds)) ×
+    (q.sticky ≡ R.fired S.stray lag (suc lag) (history ds))
+installed initial u ds =
+    let eq = lockstep initial u view S.pins pins (trace ds) in
+    let law = S.installed initial u false (trace ds) (legal ds) in
+    (mask (run initial u view (trace ds)) false ∙ ap (λ r. R.output r false) eq ∙ law.0,
+     (λ i. (eq i).sticky) ∙ law.1)
+
+-- Sample the valid/alarm pair before this edge, then observe sticky
+-- immediately after it. A reset at the reporting deadline cancels it.
+pub sampled : (initial : RAM) (u : Word) (ds : List Drive) (d : Drive) →
+    let q = run initial u view (trace ds) in
+    let next = run initial u view (trace (d ∷ ds)) in
+    let result = R.answer S.stray lag (suc lag) (history ds) in
+    let previous = R.fired S.stray lag (suc lag) (history ds) in
+    (report q d.0 ≡ cond d.0 (false, false) result) ×
+    (next.sticky ≡ cond d.0 false (result.1 || previous))
+sampled initial u ds (true, a, b, y, z) =
+    clear-edge (run initial u view (trace ds)) (taps true (state ds, a, b, y, z))
+sampled initial u ds (false, a, b, y, z) =
+    let q = run initial u view (trace ds) in
+    let law = installed initial u ds in
+    (law.0, held (report q false).1 q.sticky ∙ (λ i. (law.0 i).1 || law.1 i))

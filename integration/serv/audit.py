@@ -34,6 +34,49 @@ def stable(row):
     return {k: v for k, v in row.items() if k not in {"compile_ns", "replay_ns", "checker", "routes"}}
 
 
+def observed_bounds(rows):
+    """Two follow-ups change only the lower witnesses and their reports."""
+    data = json.loads((HERE / "observed.json").read_bytes())
+    require(set(data) == {"advance-legal", "stray-legal"}, "Changed follow-up set")
+    result = {}
+    for key, lower, states, cut, paths, flag, scope in (
+        ("advance-legal", 8, 16, 6, 16, True, True),
+        ("stray-legal", 16, 24, 5, 40, False, False),
+    ):
+        change, old = data[key], rows[key]
+        summary = change["legal_data"]
+        require(
+            old["monitor"]["data_states"] == states
+            and old["monitor"]["legal_data"]["data_states_lower"] == lower
+            and old["monitor"]["legal_data"]["all_menu"] is True
+            and summary["sticky"] is flag
+            and summary["all_menu"] is scope
+            and summary
+            == {
+                "data_states_lower": states,
+                "data_states_upper": states,
+                "data_bits_lower": (states - 1).bit_length(),
+                "data_bits_upper": (states - 1).bit_length(),
+                "cut": cut,
+                "pairs": states * (states - 1) // 2,
+                "sticky": flag,
+                "prefix_paths": paths,
+                "all_menu": scope,
+            }
+            and set(change["sha256"]) == {"horizon.json", "closed.ww"}
+            and all(
+                len(v) == 64 and set(v) <= set("0123456789abcdef") for v in change["sha256"].values()
+            ),
+            f"Changed observed-prefix result at {key}",
+        )
+        result[key] = {
+            **stable(old),
+            "monitor": {**old["monitor"], "legal_data": summary},
+            "sha256": {**old["sha256"], **change["sha256"]},
+        }
+    return result
+
+
 def validate_hardware(row, result, delay, index):
     require(row["eda"]["dut_preservation"]["dut_output_bits"] == 66, "Missing output checks")
     sims = result["simulation"]
@@ -94,6 +137,7 @@ def verify(compiler, hw, baseline=None):
             sum(r.get("questions", 0) for r in cases.values()) == 493,
             "Changed original obligation count",
         )
+    followups = observed_bounds(baseline["compiler"]["trials"] if baseline else cases)
     seen = set()
     for key, project, d, _ in trials():
         if key not in cases:
@@ -132,7 +176,10 @@ def verify(compiler, hw, baseline=None):
             f"Changed price or history on {key}",
         )
         if initial and initial["status"] == "replayed":
-            require(stable(row) == stable(initial), f"Changed proof or implementation at {key}")
+            require(
+                stable(row) in (stable(initial), followups.get(key)),
+                f"Changed proof or implementation at {key}",
+            )
         if d is None:
             continue
         required = ["i_ibus_adr[2]", "o_wb_ibus_adr[2]"]
@@ -233,4 +280,9 @@ if __name__ == "__main__":
         verify(compiler, hardware, first)
         if args.current:
             compare_code(args.compare, coded, compiler, hardware)
+            if set(compiler["trials"]) != {"stray-ram"}:
+                for key, updated in observed_bounds(first["compiler"]["trials"]).items():
+                    require(
+                        stable(compiler["trials"][key]) == updated, f"Missing improved bound on {key}"
+                    )
     print("SERV inputs, price bands, simulated state distinctions and hardware outcomes agree.")

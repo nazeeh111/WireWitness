@@ -45,6 +45,19 @@ For Complete choose each of the D target phases to match the required answer bit
 
 For Stray choose any D − 1 earlier pending answers using idle cycles. Pick the phase after setup by XORing their parity with the desired final target phase. Both setup cycles are active so all histories are still quiet before the target interval. The three final classes above work for every such prefix. A matching observer stores those D − 1 resolved answers and the class of the newest reading. The count on this particular bus is 3 × 2^(D − 1). The hidden final ACK can differ between continuations, but the observer sees the same prefix for each. This detail prevents carrying the 24-state bound over to observers with the entire menu.
 
+## Native follow-up on the same D4 hardware
+
+The [observed-prefix certificates](observed.json) close both original gaps. These runs used the earlier compatible Rattle executable and the same stimulus contract. The compiler retained the monitor, reference, attachment, flattened RTL and representative relation byte for byte. Only the lower-bound question changed in each native transcript. Complete already had matching bounds and its export is unchanged.
+
+| Event | Minimum data states / bits | Cut | Sticky | Observed prefixes | Concrete paths | Pair checks | Scope of lower bound |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Advance | 16 / 4 | 6 | Set | 16 | 16 | 120 | All five offered pins |
+| Stray | 24 / 5 | 5 | Clear | 24 | 40 | 276 | Two address taps and cycle |
+
+For Stray, 16 of the 24 prefixes have two hidden realizations. Rattle re-evaluates the RTL model for both paths and checks all three observed bits at every sample. Offering the hidden ACK and offset too would invalidate this argument. The earlier full-menu lower bound of 16 states is tight for that wider offer. A second build with all five pins available for free selected just the ACK, offset and cycle, using 16 data states and four bits. To reproduce that control, copy `stray.json` beside the source, append each candidate signal to `observed`, empty `candidates` and rerun `ww horizon` with `--lookback finite --implement 4 --legal-data`.
+
+These are fixed-delay results on the translated binary plant. The [AnTT feedback argument](../../theory/sticky/Lib.antt) covers the general inference from legal paths to a bound. It assumes the correspondence between the certificate and those paths.
+
 ## Revisiting the RAM limit
 
 The [follow-up](coded.json) used the [temporal encoder](../../docs/ram.md#when-the-first-reading-needs-more-than-a-bit). The first phase and cycle bit determine one of three response functions. Retaining the function takes two bits. Retaining the raw probes takes three. This resolves the original Stray limit while keeping one bit per stored alarm. Advance still needs more than the conjunction supported by `--pulse-block`.

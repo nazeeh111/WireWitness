@@ -1,8 +1,9 @@
 """Certify memory bounds on legal streams after a sampled clear.
 
-One fixed prefix per vertex is crucial. Different pairs may choose
-different hidden continuations, but cannot change their prefixes. See
-theory/access/Lib.antt. Use move indices in chronological order.
+One fixed observed prefix per vertex is crucial. Different pairs may
+choose different hidden paths, but cannot change the observed prefix
+or the common sticky bit. See theory/access and theory/sticky.
+Use move indices in chronological order.
 Lower witnesses start from sampled reset. The upper invariant supports
 an independent monitor clear at any reachable plant state.
 """
@@ -180,6 +181,95 @@ def _discover(p, mask, delay, fill, goal, budget):
     return best
 
 
+class _Observed:
+    """A vertex fixes every observed sample, including its last one.
+
+    A selected bus can hide which control state and event queue a prefix
+    reaches. A comparison may choose any compatible realization on each
+    side. Never join histories on their endpoint alone.
+    """
+
+    def __init__(self, graph):
+        self.graph = graph
+
+    def choose(self, left, right):
+        return next(((a, b) for a, b in product(left, right) if self.graph.length(a, b)), None)
+
+    def length(self, left, right):
+        pair = self.choose(left, right)
+        return self.graph.length(*pair) if pair else 0
+
+    def certificate(self, frontier, sticky, rows):
+        # Save only paths used in the clique. Each pair selects a path
+        # within its own fixed observation class on either side.
+        picked = [{} for _ in rows]
+        pairs = []
+        for i, j in combinations(range(len(rows)), 2):
+            a, b = self.choose(rows[i], rows[j])
+            u = picked[i].setdefault(a, len(picked[i]))
+            v = picked[j].setdefault(b, len(picked[j]))
+            xs, ys = self.graph.witness(a, b)
+            pairs.append([[u, xs], [v, ys]])
+        groups = [
+            [frontier[sticky, row][x] for x in used] for row, used in zip(rows, picked, strict=True)
+        ]
+        return {"sticky": sticky, "prefixes": groups, "pairs": pairs}
+
+
+def _refine(p, mask, delay, fill, goal, lower, budget):
+    """Try stronger witnesses only while the original bounds differ.
+
+    Subset construction on (control, pending events), partitioned by
+    sticky. Equal subsets have exactly the same available splits. Keep
+    one observed history per subset and one path per member of that
+    subset. Stop the optional refinement if the frontier grows too large.
+    """
+    graph = _Observed(_Split(p, mask, delay, fill, budget))
+    initial = {(q, 0): [] for q in p.initial}
+    frontier = {(False, tuple(sorted(initial))): initial}
+    hold = (1 << delay) - 1
+    best = None
+    for time in range(MAX_CUT):
+        later = {}
+        size = expanded = 0
+        for (sticky, _), paths in frontier.items():
+            groups = {}
+            for (q, pending), prefix in paths.items():
+                budget.remaining()
+                expanded += len(p.out[q])
+                if expanded > MAX_ARCS:
+                    return best
+                for i in p.out[q]:
+                    _, word, alarm, b, _ = p.moves[i]
+                    shifted = (pending << 1) | alarm
+                    flag = sticky or (time >= fill and bool(shifted >> delay))
+                    endpoints = groups.setdefault((flag, word & mask), {})
+                    endpoints.setdefault((b, shifted & hold), (prefix, i))
+            for (flag, _), endpoints in groups.items():
+                key = flag, tuple(sorted(endpoints))
+                if key not in later:
+                    size += len(endpoints)
+                    if size > MAX_PAIRS:
+                        return best
+                    later[key] = {x: [*path, i] for x, (path, i) in endpoints.items()}
+        if not later or (time >= fill and later.keys() == frontier.keys()):
+            break
+        frontier = later
+        if time + 1 < fill:
+            continue
+        for flag in (False, True):
+            candidates = [row for sticky, row in frontier if sticky == flag]
+            if len(candidates) <= lower:
+                continue
+            rows = _clique(candidates, graph, goal, lower, budget)
+            if rows:
+                best = graph.certificate(frontier, flag, rows)
+                lower = len(rows)
+                if lower == goal:
+                    return best
+    return best
+
+
 def _pins(p, tail):
     require(tail is not None and tail.memory is not None, "Legal memory requires a window encoding")
     index = {tap.label: i for i, tap in enumerate(p.w.all_taps)}
@@ -316,7 +406,8 @@ def _invariant(p, pins, memory, masks, reduce, encode, width, budget):
 def _shape(p, tail, record, pins):
     """Bound the structural translation and index each fixed prefix once."""
     require(
-        isinstance(record, dict) and set(record) == {"prefixes", "pairs", "invariant", "reduce"},
+        isinstance(record, dict)
+        and set(record) - {"sticky"} == {"prefixes", "pairs", "invariant", "reduce"},
         "Invalid legal memory certificate",
     )
     prefixes, pairs, masks = record["prefixes"], record["pairs"], record["invariant"]
@@ -349,44 +440,74 @@ def _shape(p, tail, record, pins):
             "Disconnected legal history",
         )
 
-    cut = None
-    for prefix in prefixes:
-        path(prefix, cut or max(1, tail.fill), cut or MAX_CUT)
-        cut = len(prefix)
-        require(p.moves[prefix[0]][0] in p.initial, "Legal history must begin at reset")
+    # Legacy records use one concrete path per vertex and require a
+    # clear sticky register. Normalize them without changing any question.
+    sticky = record.get("sticky", False)
+    require(type(sticky) is bool, "Expected a common sticky bit")
+    if "sticky" not in record:
+        prefixes = [[row] for row in prefixes]
         require(
-            not any(p.moves[j][2] for j in prefix[tail.prior : cut - tail.delay]),
-            "Sticky is not clear at the common cut",
+            all(isinstance(pair, list) and len(pair) == 2 for pair in pairs),
+            "Expected two legal continuations",
         )
-    total = cut * count
-    diff = 0
-    for (a, b), pair in zip(combinations(prefixes, 2), pairs, strict=True):
+        pairs = [[[0, x], [0, y]] for x, y in pairs]
+
+    cut = None
+    total = diff = 0
+    for group in prefixes:
+        require(isinstance(group, list) and 1 <= len(group) < count, "Invalid prefix realizations")
+        for prefix in group:
+            path(prefix, cut or max(1, tail.fill), cut or MAX_CUT)
+            cut = len(prefix)
+            total += cut
+            if total > MAX_STEPS:
+                raise Limit("Legal memory certificate exceeds the step limit")
+            require(p.moves[prefix[0]][0] in p.initial, "Legal history must begin at reset")
+            require(
+                any(p.moves[j][2] for j in prefix[tail.prior : cut - tail.delay]) == sticky,
+                "Wrong sticky value at the common cut",
+            )
+            for i, j in zip(group[0], prefix, strict=True):
+                diff |= p.moves[i][1] ^ p.moves[j][1]
+    used_paths = [set() for _ in prefixes]
+    for (a, b), pair in zip(combinations(range(count), 2), pairs, strict=True):
         require(isinstance(pair, list) and len(pair) == 2, "Expected two legal continuations")
-        xs, ys = pair
+        for vertex, side in zip((a, b), pair, strict=True):
+            require(
+                isinstance(side, list) and len(side) == 2, "Expected a path index and continuation"
+            )
+            index = integer(side[0], "prefix realization", 0, len(prefixes[vertex]) - 1)
+            used_paths[vertex].add(index)
+        (u, xs), (v, ys) = pair
         path(xs, 1, tail.fill)
         path(ys, len(xs), len(xs))
         total += 2 * len(xs)
         if total > MAX_STEPS:
             raise Limit("Legal memory certificate exceeds the step limit")
-        for start, suffix in ((a, xs), (b, ys)):
+        left, right = prefixes[a][u], prefixes[b][v]
+        for start, suffix in ((left, xs), (right, ys)):
             require(
                 p.moves[start[-1]][3] == p.moves[suffix[0]][0],
                 "Continuation does not follow its fixed prefix",
             )
         for i, j in zip(xs, ys, strict=True):
             diff |= p.moves[i][1] ^ p.moves[j][1]
-        x, y = (a + xs)[-1 - tail.delay], (b + ys)[-1 - tail.delay]
+        x, y = (left + xs)[-1 - tail.delay], (right + ys)[-1 - tail.delay]
         require(p.moves[x][2] != p.moves[y][2], "Lagged targets agree")
-    require(not any(diff >> j & 1 for j in pins), "Continuation observations differ")
-    return tuple(i for i in range(tail.memory.k) if used >> i & 1), diff == 0
+    require(
+        all(len(group) == len(indices) for group, indices in zip(prefixes, used_paths, strict=True)),
+        "Unused prefix realization",
+    )
+    require(not any(diff >> j & 1 for j in pins), "Prefix or continuation observations differ")
+    live = tuple(i for i in range(tail.memory.k) if used >> i & 1)
+    return live, diff == 0, prefixes, pairs
 
 
-def _packing(p, tail, record, pins, budget):
+def _packing(p, tail, prefixes, pairs, sticky, pins, budget):
     """Re-evaluate actual reset and active inputs in the original one-step graph."""
-    prefixes, pairs = record["prefixes"], record["pairs"]
-    used = {i for row in prefixes for i in row}
-    used.update(i for pair in pairs for row in pair for i in row)
-    starts = sorted({p.moves[row[0]][0] for row in prefixes})
+    used = {i for group in prefixes for row in group for i in row}
+    used.update(i for pair in pairs for _, row in pair for i in row)
+    starts = sorted({p.moves[row[0]][0] for group in prefixes for row in group})
     graph = p.reset.graph
     if len(starts) * len(graph.names) + len(used) * len(p.inputs) > MAX_SEEDS:
         raise Limit("Legal continuation proof exceeds the native input limit")
@@ -425,25 +546,43 @@ def _packing(p, tail, record, pins, budget):
         controls = {k: n.wire[f"reset:{q}:{name}"] for k, name in graph.names.items()}
         reset = n.lower(graph, p.reset.after, controls)
         checks.append(n.matches(reset[::-1], p.states[q]))
-        state, events, _ = follow(reset, prefix)
-        checks.extend(n.inv(hit) for hit in events[tail.prior : len(events) - tail.delay])
-        return state, events
+        state, events, words = follow(reset, prefix)
+        clear = [n.inv(hit) for hit in events[tail.prior : len(events) - tail.delay]]
+        if sticky:
+            checks.append(n.inv(n.all(clear)))
+        else:
+            checks.extend(clear)
+        return state, events, words
 
     def extend(start, suffix):
         state, events = start
         _, hits, words = follow(state, suffix)
         return (events + hits)[-1 - tail.delay], words
 
-    cuts = [begin(row) for row in prefixes]
-    for (a, b), (xs, ys) in zip(combinations(cuts, 2), pairs, strict=True):
-        x, left = extend(a, xs)
-        y, right = extend(b, ys)
+    cuts = []
+    for group in prefixes:
+        paths = []
+        for row in group:
+            state, events, words = begin(row)
+            if not paths:
+                fixed = words
+            else:
+                checks.extend(n.inv(n.xor(i, j)) for i, j in zip(fixed, words, strict=True))
+                if len(n.gates) + 2 * len(checks) > MAX_GATES:
+                    raise Limit("Legal continuation proof exceeds the native question size")
+            paths.append((state, events))
+        cuts.append(paths)
+    for (a, b), ((u, xs), (v, ys)) in zip(combinations(cuts, 2), pairs, strict=True):
+        x, left = extend(a[u], xs)
+        y, right = extend(b[v], ys)
         checks.append(n.xor(x, y))
         checks.extend(n.inv(n.xor(i, j)) for i, j in zip(left, right, strict=True))
         if len(n.gates) + 2 * len(checks) > MAX_GATES:
             raise Limit("Legal continuation proof exceeds the native question size")
     return n.problem(
-        "Quiet reset histories, common legal continuations and differing delayed events",
+        f"Fixed observed prefixes with sticky {int(sticky)}, common continuations and differing events"
+        if sticky is not None
+        else "Quiet reset histories, common legal continuations and differing delayed events",
         n.inv(n.all(checks)),
     )
 
@@ -459,7 +598,7 @@ class Packing:
 
     def __init__(self, plant, tail, budget, record):
         pins = _pins(plant, tail)
-        self.live_codes, self.all_menu = _shape(plant, tail, record, pins)
+        self.live_codes, self.all_menu, prefixes, pairs = _shape(plant, tail, record, pins)
         self.representative_map = tuple(record["reduce"])
         self.representatives = tuple(sorted(set(self.representative_map)))
         self.upper = len(self.representatives)
@@ -468,7 +607,7 @@ class Packing:
         self.initial = self.encode[tail.memory.initial]
         bus = list(range(len(plant.ports))) if self.all_menu else pins
         self.problems = [
-            _packing(plant, tail, record, bus, budget),
+            _packing(plant, tail, prefixes, pairs, record.get("sticky"), bus, budget),
             _invariant(
                 plant,
                 pins,
@@ -484,8 +623,17 @@ class Packing:
 
     def stats(self):
         lower = len(self.record["prefixes"])
+        first = self.record["prefixes"][0]
+        details = {}
+        if "sticky" in self.record:
+            first = first[0]
+            details = {
+                "sticky": self.record["sticky"],
+                "prefix_paths": sum(map(len, self.record["prefixes"])),
+            }
         return {
-            "cut": len(self.record["prefixes"][0]),
+            **details,
+            "cut": len(first),
             "pairs": len(self.record["pairs"]),
             "all_menu": self.all_menu,
             "data_states_lower": lower,
@@ -506,11 +654,14 @@ def find(plant, tail, budget):
         used |= mask
     if used.bit_count() < 2:
         return None
-    record = _discover(
-        plant, sum(1 << i for i in pins), tail.delay, tail.fill, used.bit_count(), budget
-    )
+    mask = sum(1 << i for i in pins)
+    record = _discover(plant, mask, tail.delay, tail.fill, used.bit_count(), budget)
+    lower = len(record["prefixes"]) if record else 1
+    live = tuple(i for i in range(tail.memory.k) if used >> i & 1)
+    table = _reduce(plant, pins, tail.memory, masks, live, lower, budget)
+    goal = len(set(table))
+    if lower < goal:
+        record = _refine(plant, mask, tail.delay, tail.fill, goal, lower, budget) or record
     if record is None:
         return None
-    live = tuple(i for i in range(tail.memory.k) if used >> i & 1)
-    table = _reduce(plant, pins, tail.memory, masks, live, len(record["prefixes"]), budget)
     return Packing(plant, tail, budget, {**record, "invariant": masks, "reduce": table})
