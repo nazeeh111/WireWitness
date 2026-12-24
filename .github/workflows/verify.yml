@@ -34,6 +34,7 @@ jobs:
       - run: wirewitness --version
       - run: python3 benchmarks/audit
       - run: python3 -B benchmarks/residual/audit.py
+      - run: python3 -B benchmarks/residual/legal.py --audit
       - run: python3 -B integration/spi/audit.py
       - run: python3 -B integration/spi/check_routes.py
       - run: python3 benchmarks/scan/check.py
@@ -128,6 +129,7 @@ jobs:
         run: |
           make access-study
           make access-proof
+          python3 -B benchmarks/residual/legal.py --compare build/legal-data
       - name: Check the iCE40 netlists and 64 changed circuits
         run: python3 -B benchmarks/residual/mapped.py --study build/window-memory/comparison --check
       - name: Rebuild and replay the registered SPI cases and counter implementations

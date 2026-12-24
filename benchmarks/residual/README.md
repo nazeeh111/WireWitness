@@ -25,6 +25,31 @@ The [measurement driver](study.py) uses `synth_ice40` and nextpnr-ice40 on an HX
 
 [Mapped-netlist validation](mapped.md) repeats all 16 mappings and checks every binary sequence after clear using an inductive relation. It includes 64 deliberately faulty netlists. These fresh SAT checks are separate from the historical placement measurements.
 
+## What changes when the controller restricts the inputs?
+
+[Raw comparison and AnTT receipt](legal-results.json) · [Tested revision](https://github.com/nazeeh111/WireWitness/tree/95d51539d65da3ee2c57f6786275743c276065f0) · [Linux replay](https://github.com/nazeeh111/WireWitness/actions/runs/51601586276)
+
+Each row compiles its own sliding detector from the actual RTL and refines that exact table. The pin price and warm-up stay fixed. The first state count preserves the answer even on impossible words. The second allows differences on those words. The last column counts transitions in an independent traversal of the controller, original and packed code, warm-up and delayed event queue from every reachable entry.
+
+| Design and delay | Data states | Data bits | FF / LUT4 | Transitions |
+| --- | ---: | ---: | ---: | ---: |
+| AXI-Lite D1 | 2 | 1 | 3 / 7 | 472 |
+| D2 | 3 | 2 | 5 / 10 | 776 |
+| D3 | 5 → 4 | 3 → 2 | 6 / 15 → 5 / 9 | 1,168 |
+| D4 | 10 → 6 | 4 → 3 | 8 / 32 → 7 / 15 | 2,016 |
+| D5 | 13 → 9 | 4 | 8 / 22 → 8 / 21 | 2,688 |
+| OpenTitan filter D0 | 4 | 2 | 5 / 10 | 300 |
+
+All six lower bounds matched the constructive upper bounds. D5 saves four states but no bits. The first attempt on D6 through D8 exhausted the 100,000-node native search limit for the total detector. This gives no verdict at those deadlines. D4 above has a different off-domain completion than the fixed retiming case.
+
+```sh
+make access-study ACCESS_SWEEP=--sweep
+make access-proof
+python3 benchmarks/residual/legal.py --compare build/legal-data
+```
+
+The default study omits the additional deadlines and checks D1, D4 and the filter. The comparison checks these three against the archived results. It excludes elapsed times, compiler binaries and the viewer manifest. For D1 and D4 it also requires the same independent simulations, PDR outcomes and synthesis counts. The [controller experiment](../../integration/axil_write/delay-family.md) checks 74 original outputs, all three observer outputs and seven faulty implementations across the two deadlines. Two additional clock inversions are rejected before solving. Integrated D4 maps to 81 FF and 27 LUT4, versus 74 FF and 13 LUT4 for the bare controller.
+
 ## What was compared
 
 This is a follow-up on known cases, with intentionally favorable and unfavorable synthetic controls. The [fixed signed AND graphs](workloads.py) freeze answers even on words the design cannot generate. The [anchor checks](anchors.py) compare three of them with the original exports. The [CLI exercise](profiles.py) also regenerates the full AXI-Lite write, filter and qualifier cases from RTL, checking source bindings, both hardware descriptions and the extra transition relation. The two sets of three overlap on AXI-Lite and the filter. The other four cases test data-state logic directly.

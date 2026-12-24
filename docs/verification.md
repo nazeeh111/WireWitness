@@ -218,6 +218,19 @@ The legal variant retains the total detector’s proofs and adds three Boolean q
 
 `make access-study` compiles AXI-Lite and OpenTitan, replays both versions, traverses the reachable product against an event queue and exercises the [independent AXI-Lite checks](../integration/axil_write/delay-family.md#replay-and-scope). `make access-proof` asks both AnTT kernels about the four-clock case and runs changed-input controls.
 
+### The decoded four-clock AXI-Lite controller
+
+The [two-kernel receipt](../benchmarks/residual/legal-results.json) includes 45 selected statements in 188 admitted declarations, no native extensions and no reported axioms. The [Linux run](https://github.com/nazeeh111/WireWitness/actions/runs/51601586276) also exercises malformed inputs and false claims. Use `make access-study` followed by `make access-proof`. For inspection, run `python3 tools/check_access_quote.py build/legal-data/axil_d4-legal --emit build/terms-d4`.
+
+What is joined in this instance?
+
+- [The reader](../tools/access_terms.py) follows the live combinational cone in `miter.json`. The proof compares its six control registers, five control inputs and three monitor taps against explicit [controller equations](../theory/access/Write.antt). Across 17 reachable control states, each of the 544 control choices corresponds to the projected table of 208 moves. Payload values remain arbitrary. No payload bit appears in this control cone.
+- `separation` handles the 15 comparisons between six fixed prefixes. `concrete-lower` allows the real sticky bit as feedback. `menu-states` rules out fewer than six data states even for a reporter given a function of the complete 78-bit menu. `fixed-states` and `fixed-width` cover a fixed starting image as well. The two unreset timeout bits cannot affect the bus trace after reset because the empty address slot forces a reload.
+- `queue-invariant` links the controller state and the original detector code to the pending event queue. A search proposes the entries. The proof checks their preservation on every move. `compact-correct` connects that queue to the six-state implementation.
+- [The installed monitor](../theory/access/WriteRTL.antt) uses the register and output equations read from the entire generated module. `wired` checks all eight data patterns, including two spare codes, against all eight input words. `reset-exact` covers delayed responses after sampled reset, and `sticky-law` checks the recorded alarm history.
+
+This links two **decoded** circuits. The user’s choice of event, original RTL elaboration, interpretation of the decoded gates, Python readers, wiring review and bit order are trusted. The checks pin the project, controller and source attachment by hash. Separate ABC PDR comparisons test original, flattened, independently cleared and iCE40-mapped circuits. They are external solver results. No argument here establishes analog reset behavior, a routed netlist or physical timing.
+
 ## Whole-capture diagnosis
 
 [`ww scan`](scan.md) uses the same closed control relation as `ww track`. Starting states are either the exact reset image or the entire reachable domain. Each VCD sample supplies a mask and the values at its known positions. Missing bits impose no restriction. A history must fit every sample in the selected prefix, with adjacent state labels equal. A legal finite history needs no outgoing transition after its last edge.

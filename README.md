@@ -89,7 +89,13 @@ The [history selector](docs/horizon.md#decide-how-much-of-the-past-is-available)
 
 In [a proof of the emitted filter hardware](docs/verification.md#an-implemented-opentitan-window-from-reset-to-sticky), both AnTT kernels check the two price optima and the valid, alarm and sticky outputs after sampled resets. The proof also gives a counterexample for a reset pulse between edges.
 
-## Can I keep 64 samples in six bits?
+## How many bits must a monitor remember?
+
+On an AXI-Lite write controller, two address and data slots can fill while the preceding response is stalled. Report that event four clocks later. Shifting the raw probe histories uses 11 data bits. Preserving the detector on all binary words takes four. On legal streams, **three bits are necessary and sufficient**, even if a competitor can observe all 78 offered signals.
+
+[Inspect six actual executions](integration/axil_write/delay-family.md) · [Compile the monitor](docs/window-memory.md#what-if-the-rtl-forbids-some-readings) · [Check the concrete AnTT proof](docs/verification.md#the-decoded-four-clock-axi-lite-controller)
+
+### A 64-sample qualifier
 
 Suppose a trigger needs 64 consecutive good readings on a two-wire link. Shifting both pins stores 126 bits. WireWitness derives a six-bit saturating run length and provides evidence that fewer data bits cannot reproduce the same trigger on every binary input. Startup and sticky add seven registers.
 
