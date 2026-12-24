@@ -64,6 +64,28 @@ histories from their future answers. Consecutive strobes can be physically
 impossible. These lower bounds concern the total Boolean detector, with
 validity and sticky held separately.
 
+## Follow-up on the same inputs
+
+[Results](results.json) · [Linux reproduction](https://github.com/nazeeh111/WireWitness/actions/runs/51595957321) · [Exact source revision](https://github.com/nazeeh111/WireWitness/tree/81983c5459786742846b9a815faa4152ba689249)
+
+All nine builds passed full-model Rattle replay, Icarus and independent Yosys checks. The columns show FF / LUT4 / carry cells for the standalone iCE40 monitors.
+
+| Trigger | Shift | State table | Counter request | Hand RTL |
+| --- | ---: | ---: | ---: | ---: |
+| Overdue | 40 / 22 / 9 | 13 / 47 / 9 | **13 / 21 / 12** | 13 / 23 / 18 |
+| Idle high | 35 / 19 / 7 | 11 / 48 / 7 | **11 / 18 / 14** | 11 / 20 / 14 |
+| Last pair | 9 / 9 / 1 | 9 / 10 / 1 | 9 / 10 / 1, table | 9 / 10 / 1 |
+
+The counters save two LUTs each against these hand implementations. Against tables, carry use increases. Last pair fits neither count direction, and the compiler emits exactly the same table as `--min-data`. The shift register is slightly smaller here. Measured build times including synthesis were 1.4–4.1 s on one Linux runner, with maximum process RSS below 114 MiB. These are individual runs, with no inference about expected build time on a workstation.
+
+**Why the proofs now fit.** For overdue, the original model uses both ready and its inverse. Moving both sides of the inversion before the first split lost their correlation, leaving 67 independently considered rails. Moving only the source of each inversion leaves 34. The [joint prefix checker](../../docs/frame.md#joint-proof-with-a-shared-gate-prefix) runs 3,774 gates before checking the remaining cone with 35 leaves. For idle high the joint proof runs 4,197 prefix gates and uses 31 leaves. Separately the encoder identity keeps all 60 tape inputs but chooses only active split positions, closing with 62 leaves. The last-pair proof uses the earlier full-model checker and 960 leaves. The source NAND graph and detector together contain 6,343, 6,998 and 878 gates respectively.
+
+```sh
+python3 integration/spi/audit.py --compare build/spi-joint
+```
+
+The comparison rechecks the protocol, RTL, proof transcripts, control counts, mapping and independent implementation outcomes. It allows fresh process measurements and a rebuilt checker identity. To reproduce the earlier limits, use the first compiler revision in a separate checkout and invoke the driver **without** `--counters`, passing `--root` and that checkout’s `WIREWITNESS_KERNEL`. Use separate output folders for the ordinary and joint runs.
+
 ## First candidate
 
 The [original run](initial-results.json) used

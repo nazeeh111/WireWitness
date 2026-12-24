@@ -12,6 +12,8 @@ Each RTL observation result has a specified sampling window and entry condition.
 
 [Eight pairs of monitors](residual/) compare shifting the raw probes with retaining only the data needed to answer future queries. They include two third-party designs, a 64-sample qualifier, a parity counterexample, 18,284 simulated edges and 48 seeded iCE40 placements. The cases measure data-state minima separately from mapped area and estimated frequency.
 
+[Three SPI questions](../integration/spi/) were published before the first attempt on Nandland’s controller. The follow-up keeps the earlier search limits and negative control in view. It compares the same detector implemented by shifts, minimum-state logic and inferred counters against hand implementations.
+
 ## What if the decision can wait?
 
 [Compare every fixed reporting delay](horizon/README.md) on eleven profiles. The experiment independently enumerates all 50 priced menus, then compiles default and compact observers at the feasible price changes. It includes cases where a smaller price costs more logic and cases where no later sample can help.

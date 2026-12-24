@@ -23,6 +23,8 @@ Each arrow compares a bank of shift registers with the verified state encoding. 
 
 The [measurement driver](study.py) uses `synth_ice40` and nextpnr-ice40 on an HX8K, CT256, at a requested 48 MHz, seeds 1, 7 and 29. Pins are unconstrained. Logic cells are the reported ICESTORM_LC usage for a standalone top. These rates are register-path estimates on tiny monitors. They do not predict whole-design timing, board frequency or electrical behavior. Each method used the same pin order, valid interval, sticky semantics and target. The encoded machine requests preservation of its binary state assignment. With automatic FSM recoding a pilot filter mapping used six FF despite five declared registers.
 
+[Mapped-netlist validation](mapped.md) repeats all 16 mappings and checks every binary sequence after clear using an inductive relation. It includes 64 deliberately faulty netlists. These fresh SAT checks are separate from the historical placement measurements.
+
 ## What was compared
 
 This is a follow-up on known cases, with intentionally favorable and unfavorable synthetic controls. The [fixed signed AND graphs](workloads.py) freeze answers even on words the design cannot generate. The [anchor checks](anchors.py) compare three of them with the original exports. The [CLI exercise](profiles.py) also regenerates the full AXI-Lite write, filter and qualifier cases from RTL, checking source bindings, both hardware descriptions and the extra transition relation. The two sets of three overlap on AXI-Lite and the filter. The other four cases test data-state logic directly.
