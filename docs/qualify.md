@@ -40,6 +40,12 @@ The original plan `b4` guaranteed one delivery and used four data bits. Here the
 
 On the [128-stage OpenTitan filter](../integration/erasures/qualified/) the default used 428 placed logic cells. Five-digit packing reduced the flip-flop count by 38 but used 1,055 cells. Check the actual mapping before spending logic on a smaller code.
 
+## Use a spare block RAM
+
+Add `--delay-ram` in place of `--block` when several pending events can travel together. The compiler searches for a common delay across gaps and shares one memory between all the columns. An intervening tap always remains a separate observation. If every gap is shorter than two clocks, use direct registers. The [worked example](../integration/erasures/qualified/word.md) reduces a three-tap OpenTitan installation from 490 to 270 estimated logic cells with one RAM. Reproduce the complete comparison with register and two-memory baselines before choosing for your own device.
+
+The JSON distinguishes pending data bits, declared storage with address padding, read and control registers, and actual mapped resources. A mapped block occupies more bits than a small logical memory. The reported word depth is the period of a column. It need not equal the deadline.
+
 ## Replay and trust
 
 Keep the qualification directory intact. It contains the source allocation record, regenerated monitors, checks and one closed Rattle batch. Replaying it requires the original project and matching toolchain. It does not need the old curve directory or a price search. `--no-eda` on replay skips the additional SAT and simulation checks. Yosys still reads the trusted project and the regenerated monitor.

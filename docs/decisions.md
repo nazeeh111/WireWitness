@@ -2,6 +2,12 @@
 
 This is an index of decisions that affect interpretation of evidence. For commands, start at [installation](install.md) and [replay](verification.md). Each receipt describes one run. Build locally to check it again.
 
+## 2026-12-26 · Share delay storage without changing the observed lanes
+
+On the same two-pin plan, reducing the code width by 38 bits added 627 placed logic cells. Keep direct registers as the default. When the engineer opts into a [word RAM](../integration/erasures/qualified/word.md), delay equal-length chunks together with one pointer and keep any remainder in registers. Report logical history, address padding, output registers and mapped RAM separately. Preserve the original physical tap order across the new storage choice.
+
+A dynamic queue proof reached a local time limit on the larger examples. Check the actual write, hold, read and control equations directly for each compiled design. Retain independent unbounded queue inductions on the two installed filters. A separate SAT check on the synthesized store expands the pinned iCE40 cell model and compares the physical lanes. It carries no claim about the full mapped DUT or a physical device.
+
 ## 2026-12-26 · Check spare codes on the reset edge
 
 A register may hold any value before the first clear. The initial native cut for the output flags checked the three legal digits only. Yosys caught two synthetic bugs that survived those rows. Include digit three for both previous sticky values when clear is asserted. [Both variants](../tests/test_qualify.py) now reach the native checker and fail there. Verify the parsed project configuration too, so replacing the Python specification cannot silently change the event printed in a report.

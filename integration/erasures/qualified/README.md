@@ -6,6 +6,8 @@ Keep the same two physical taps on the [128-stage OpenTitan filter](../deep/). R
 
 **Yes.** In one test the recorder delivered exactly one lane per clock, yet 256 of 506 due events lost both copies. The monitor reported unknown for each one. Across the entire test, 514 of the 1,034 unknowns hid high input bits. A high input is the chosen trigger in this experiment. It does not imply a bug in the filter.
 
+With a spare RAM, [share a word between gaps](word.md). This reduces the two-tap installation from 428 to 256 logic cells. A separate three-tap case compares one shared memory with a conventional memory per gap.
+
 ## What to build
 
 Use the default `--block 1` when logic is tight. On this design, packing five ternary digits per block saved 38 flip-flops but cost 627 extra placed logic cells. Each block needs arithmetic to evict the oldest digit and insert another. A two-digit block needs the same four data bits as two single-digit cells and still pays for arithmetic.
