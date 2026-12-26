@@ -17,6 +17,7 @@ ROOT = HERE.parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 
 from wirewitness.common import digest, execute, tool
+from wirewitness.proof import executable
 from wirewitness.spec import require
 from wirewitness.validation import ice40
 
@@ -224,18 +225,38 @@ def experiment(wd):
     }
 
 
+def compare(receipt, result, checker):
+    """Allow separate checker builds, but bind both and compare the actual questions."""
+    recorded = json.loads((ROOT / "docs/evidence/rattle.json").read_bytes())["steps"][-1]["sha256"]
+    require(receipt["tools"]["checker_sha256"] == recorded, "Unexpected published checker")
+    saved = receipt["data"]
+
+    def logical(row, expected):
+        comparable = {k: v for k, v in row.items() if k not in ("mapping", "resources", "curves")}
+        curves = {}
+        for name, curve in row["curves"].items():
+            require(curve["kernel_sha256"] == expected, f"Unexpected checker in {name}")
+            curves[name] = {k: v for k, v in curve.items() if k != "kernel_sha256"}
+        return {**comparable, "curves": curves}
+
+    require(
+        logical(result, checker) == logical(saved, recorded), "Logical results or hardware changed"
+    )
+    print("Published checker", recorded, "local checker", checker)
+    print("All logical results and hardware hashes matched")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, required=True, help="new evidence directory")
     parser.add_argument("--compare", action="store_true", help="compare logical and RTL results")
     args = parser.parse_args()
     folder = args.out.resolve()
+    binary = executable()
+    require(binary is not None, "Install the Rattle checker first")
+    checker = digest(binary.read_bytes())
     result = experiment(folder)
+    require(digest(binary.read_bytes()) == checker, "Checker changed during the experiment")
     (folder / "results.json").write_text(json.dumps(result, indent=2, sort_keys=True) + "\n")
     if args.compare:
-        saved = json.loads((HERE / "results.json").read_bytes())
-        saved = saved.get("data", saved)
-        for row in (saved, result):
-            del row["mapping"], row["resources"]
-        require(result == saved, "Logical results or hardware changed")
-        print("All logical results and hardware hashes matched")
+        compare(json.loads((HERE / "results.json").read_bytes()), result, checker)

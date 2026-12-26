@@ -15,7 +15,7 @@ python3 -B integration/erasures/deep/run.py --out build/deep
 ./ww allocate build/deep/project.json --replay build/deep/e1 --data-bits 96
 ```
 
-Open `build/deep/e1/report.html` to query the tradeoff. The script materializes the project beside the checked source, runs and replays the CLI for all four loss budgets, and leaves every installation, simulation, induction script and transcript available for inspection. Run `yosys -s invariant-0.ys` inside `build/deep` to repeat the 96-bit installation proof. The `--compare` option requires the archived `results.json` beside the script. It compares logical results, simulations, proof artifacts and HDL hashes, excluding mapping and resource measurements.
+Open `build/deep/e1/report.html` to query the tradeoff. The script materializes the project beside the checked source, runs and replays the CLI for all four loss budgets, and leaves every installation, simulation, induction script and transcript available for inspection. Run `yosys -s invariant-0.ys` inside `build/deep` to repeat the 96-bit installation proof. The `--compare` option requires the archived `results.json` beside the script. It compares logical results, simulations, native transcript digests and HDL hashes, excluding mapping and resource measurements. It checks the published checker identity against the archived build and every fresh curve against the local executable. Rattle can generate different executable bytes under different memory limits. Both checker identities are printed on comparison.
 
 ## What the extra taps buy
 
