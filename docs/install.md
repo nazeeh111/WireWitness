@@ -74,7 +74,7 @@ python3 -m venv .venv
 
 **Upgrading to 0.2.0** · Replay existing bundles before using them on a new design. This release rejects ambiguous VCD aliases and selected event variables. For measured asynchronous reset it checks the skipped prefix for unclocked assertions before reachable entry. If an old capture fails that check, retain the original capture and restart at a full reset edge. Rebuild earlier HTML reports of counters with ascending or partial packed vectors to obtain corrected state labels. Saved checker and mapping identities describe their own run.
 
-**Coming from v0.1.0** — Regenerate earlier results that involve unknown values, potentially out-of-range indexing or division. The old importer could discard an unknown selector before proof construction. See [the example and scope](projects.md#unknowns-during-rtl-import). The new verifier still checks the older producer's reports when their netlist, regenerated hardware and questions agree.
+**Coming from v0.1.0**. Regenerate earlier results that involve unknown values, potentially out-of-range indexing or division. The old importer could discard an unknown selector before proof construction. See [the example and scope](projects.md#unknowns-during-rtl-import). The new verifier still checks the older producer's reports when their netlist, regenerated hardware and questions agree.
 
 ## Five-minute tour without a compiler build
 
