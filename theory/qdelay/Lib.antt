@@ -1,0 +1,195 @@
+-- One synchronous memory stores any word, including parallel trit columns.
+-- The logical depth L = m+2 need not be a power of two. At cursor q we
+-- write q and register a read of (q+1) mod L. Lists put the newest edge first.
+from std.Bool use Bool, true, false
+from std.List use List, [], ◌∷◌, length, map
+from std.Logic use ◌≢◌, ite, if_pos, if_neg
+from std.Nat use ℕ, zero, one, suc, ◌+◌, ◌-◌, ◌%◌, ◌≤◌, ◌<◌, zero-le, suc-le-suc
+from std.Nat use dec_le, le_of_eq, le_of_suc-le, le_of_suc-le-suc, le_trans, not-suc-le-zero
+from std.Nat use le-add_right, lt_of_not-le, zero-add, suc-add, add_assoc, sub-add_cancel
+from std.Nat use Fin, Fin-discrete, Fin-val_path, mod-lt, mod-eq_of_lt, mod_self
+from std.Nat use mod-add-mod, add-mod-mod, add-mod_right, add-mod_left
+from std.Path use ap, refl, sym, ◌≡◌, ◌∙◌
+from residual use pad
+from residual.Counts use capacity
+from stepped use Bits, At, unsigned, start, following, advance
+from ternary use Trit, blank
+
+abbrev pub depth : ℕ → ℕ
+depth m = suc (suc m)
+
+mod _ (m : ℕ) where
+    abbrev pub Address : Type 0
+    Address = Fin (depth m)
+
+    abbrev pub jump : Address → ℕ → Address
+    jump q j = ((q.0 + j) % depth m, mod-lt (q.0 + j) (suc-le-suc zero-le))
+
+    pub later : (q : Address) (j : ℕ) → jump (jump q one) j ≡ jump q (suc j)
+    later q j = Fin-val_path {i = jump (jump q one) j} {j = jump q (suc j)}
+        (mod-add-mod (suc q.0) (depth m) j ∙ ap (λ t. t % depth m) (suc-add q.0 j))
+
+    pub returns : (q : Address) → jump q (depth m) ≡ q
+    returns q = Fin-val_path {i = jump q (depth m)} {j = q}
+        (add-mod_right q.0 (depth m) ∙ mod-eq_of_lt q.1)
+
+    pub apart : (q : Address) (j : ℕ) → j < suc m → jump q (suc j) ≢ q
+    apart q j small same =
+        let n = depth m in
+        let back = sub-add_cancel (le_of_suc-le q.1) in
+        let cancel = sym (add-mod_left n (suc j))
+            ∙ ap (λ r. (r + suc j) % n) (sym back)
+            ∙ ap (λ r. r % n) (add_assoc (n - q.0) q.0 (suc j))
+            ∙ sym (add-mod-mod (n - q.0) (q.0 + suc j) n)
+            ∙ (λ i. (n - q.0 + (same i).0) % n)
+            ∙ ap (λ r. r % n) back ∙ mod_self n in
+        not-suc-le-zero (le_of_eq (sym (mod-eq_of_lt (suc-le-suc small)) ∙ cancel))
+
+    pub no-collision : (q : Address) → jump q one ≢ q
+    no-collision q = apart q zero (suc-le-suc zero-le)
+
+abbrev pub Clock : Type 0 → Type 0
+Clock W = Bool × W
+
+abbrev pub epoch : {W : Type 0} → List (Clock W) → List W
+epoch [] = []
+epoch ((true, w) ∷ cs) = []
+epoch ((false, w) ∷ cs) = w ∷ epoch cs
+
+abbrev pub sample : {W : Type 0} → W → ℕ → List W → W
+sample z j [] = z
+sample z zero (w ∷ xs) = w
+sample z (suc j) (w ∷ xs) = sample z j xs
+
+absent : {W : Type 0} (z : W) (j : ℕ) (xs : List W) → length xs ≤ j → sample z j xs ≡ z
+absent z j [] short = refl
+absent z zero (w ∷ xs) short = absurd (not-suc-le-zero short)
+absent z (suc j) (w ∷ xs) short = absent z j xs (le_of_suc-le-suc short)
+
+pub record State (m p : ℕ) (W : Type 0) : Type 0 where
+    pub cursor : Address m
+    pub phase : Bits p
+    pub ram : Address m → W
+    pub readout : W
+
+mod _ {W : Type 0} (m p : ℕ) where
+    abbrev pub store : State m p W → W → Address m → W
+    store s w a = ite (Fin-discrete (depth m) a s.cursor) w (s.ram a)
+
+    pub read-order : (s : State m p W) (w : W) →
+        store s w (jump m s.cursor one) ≡ s.ram (jump m s.cursor one)
+    read-order s w = if_neg (Fin-discrete (depth m) (jump m s.cursor one) s.cursor)
+        (no-collision m s.cursor) w (s.ram (jump m s.cursor one))
+
+    -- A clear sets only the controls. The whole array and registered
+    -- memory output may take arbitrary values, even on repeated clears.
+    abbrev pub reset : (Address m → W) × W → State m p W
+    reset values = record {
+        cursor = (zero, suc-le-suc zero-le); phase = pad p false;
+        ram = values.0; readout = values.1
+    }
+
+    abbrev pub output : W → State m p W → Bool → W
+    output z s true = z
+    output z s false = ite (dec_le (depth m) (unsigned p s.phase)) s.readout z
+
+    mod _ (last : ℕ) (clear-port : State m p W → W → (Address m → W) × W) where
+        abbrev pub tick : State m p W → Clock W → State m p W
+        tick s (true, w) = reset (clear-port s w)
+        tick s (false, w) = record {
+            cursor = jump m s.cursor one; phase = following p last s.phase;
+            ram = store s w; readout = s.ram (jump m s.cursor one)
+        }
+
+        mod _ (boot : (Address m → W) × W) where
+            abbrev pub execute : List (Clock W) → State m p W
+            execute [] = reset boot
+            execute (c ∷ cs) = tick (execute cs) c
+
+            pub phase-time : last < capacity p → (cs : List (Clock W)) →
+                At p last (length (epoch cs)) (execute cs).phase
+            phase-time fits [] = start p last
+            phase-time fits ((true, w) ∷ cs) = start p last
+            phase-time fits ((false, w) ∷ cs) = advance p last fits (length (epoch cs))
+                (execute cs).phase (phase-time fits cs)
+
+            pub pointer : (cs : List (Clock W)) →
+                (execute cs).cursor.0 ≡ length (epoch cs) % depth m
+            pointer [] = refl
+            pointer ((true, w) ∷ cs) = refl
+            pointer ((false, w) ∷ cs) = ap (λ r. suc r % depth m) (pointer cs)
+                ∙ mod-add-mod (length (epoch cs)) (depth m) one
+
+            -- At age t+1 the word is j rows ahead of the current cursor,
+            -- with j+t = L-1. One synchronous read takes it to the output.
+            pub in-flight : (z : W) (cs : List (Clock W)) (j t : ℕ) → j + t ≡ suc m →
+                t < length (epoch cs) →
+                (execute cs).ram (jump m (execute cs).cursor j) ≡ sample z t (epoch cs)
+            in-flight z [] j t bound live = absurd (not-suc-le-zero live)
+            in-flight z ((true, w) ∷ cs) j t bound live = absurd (not-suc-le-zero live)
+            in-flight z ((false, w) ∷ cs) j zero bound live =
+                let s = execute cs in
+                let addr = jump m (jump m s.cursor one) j in
+                if_pos (Fin-discrete (depth m) addr s.cursor) (later m s.cursor j
+                    ∙ ap (λ r. jump m s.cursor (suc r)) bound ∙ returns m s.cursor) w (s.ram addr)
+            in-flight z ((false, w) ∷ cs) j (suc t) bound live =
+                let s = execute cs in
+                let addr = jump m s.cursor (suc j) in
+                let small = le_trans (suc-le-suc (le-add_right j t)) (le_of_eq bound) in
+                ap (store s w) (later m s.cursor j)
+                ∙ if_neg (Fin-discrete (depth m) addr s.cursor) (apart m s.cursor j small) w (s.ram addr)
+                ∙ in-flight z cs (suc j) t (suc-add j t ∙ bound) (le_of_suc-le-suc live)
+
+            pub registered : (z : W) (cs : List (Clock W)) → depth m ≤ length (epoch cs) →
+                (execute cs).readout ≡ sample z (suc m) (epoch cs)
+            registered z [] live = absurd (not-suc-le-zero live)
+            registered z ((true, w) ∷ cs) live = absurd (not-suc-le-zero live)
+            registered z ((false, w) ∷ cs) live = in-flight z cs one m
+                (suc-add zero m ∙ ap suc (zero-add m)) (le_of_suc-le-suc live)
+
+abbrev pub target : {W : Type 0} → ℕ → W → Bool → List W → W
+target m z true xs = z
+target m z false xs = sample z (suc m) xs
+
+read-map : {W C : Type 0} (get : W → C) (z : W) (j : ℕ) (xs : List W) →
+    get (sample z j xs) ≡ sample (get z) j (map get xs)
+read-map get z j [] = refl
+read-map get z zero (w ∷ xs) = refl
+read-map get z (suc j) (w ∷ xs) = read-map get z j xs
+
+mod _ {W : Type 0} (m p last : ℕ) (clear-port : State m p W → W → (Address m → W) × W)
+      (boot : (Address m → W) × W) (fits : last < capacity p) (enough : depth m ≤ last) where
+    abbrev state : List (Clock W) → State m p W
+    state = execute m p last clear-port boot
+
+    warm : (cs : List (Clock W)) → depth m ≤ length (epoch cs) →
+        depth m ≤ unsigned p (state cs).phase
+    warm cs live =
+        let at = phase-time m p last clear-port boot fits cs in
+        elim (dec_le last (length (epoch cs)))
+        [ yes done ↦ le_trans enough (le_of_eq (sym (at.1 done)))
+        | no before ↦ le_trans live (le_of_eq (sym (at.0 (le_of_suc-le (lt_of_not-le before))))) ]
+
+    pub every-clock : (z : W) (cs : List (Clock W)) (clear : Bool) →
+        output m p z (state cs) clear ≡ target m z clear (epoch cs)
+    every-clock z cs true = refl
+    every-clock z cs false =
+        let d = dec_le (depth m) (unsigned p (state cs).phase) in
+        let x = (state cs).readout in
+        let at = phase-time m p last clear-port boot fits cs in
+        elim (dec_le (depth m) (length (epoch cs)))
+        [ yes live ↦ if_pos d (warm cs live) x z ∙ registered m p last clear-port boot z cs live
+        | no off ↦ if_neg d (λ on. off (le_trans on
+              (le_of_eq (at.0 (le_trans (le_of_suc-le (lt_of_not-le off)) enough))))) x z
+            ∙ sym (absent z (suc m) (epoch cs) (le_of_suc-le-suc (lt_of_not-le off))) ]
+
+    pub projection : {C : Type 0} (get : W → C) (z : W) (cs : List (Clock W)) (clear : Bool) →
+        get (output m p z (state cs) clear) ≡ target m (get z) clear (map get (epoch cs))
+    projection get z cs true = refl
+    projection get z cs false = ap get (every-clock z cs false) ∙ read-map get z (suc m) (epoch cs)
+
+    pub trit-lane : (get : W → Trit) (z : W) → get z ≡ blank →
+        (cs : List (Clock W)) (clear : Bool) →
+        get (output m p z (state cs) clear) ≡ target m blank clear (map get (epoch cs))
+    trit-lane get z empty cs clear = projection get z cs clear
+        ∙ ap (λ x. target m x clear (map get (epoch cs))) empty
