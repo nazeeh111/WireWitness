@@ -204,9 +204,13 @@ def evidence(directory=None, sweep=False):
     d4 = profiles["axil_d4"]["legal"]
     for name in ("monitor.sv", "closed.ww", "horizon.json"):
         require(d4["sha256"][name] == subject[name], f"Different proof subject {name}")
+    # This experiment used the v0.4.0 checker. A fresh build can change
+    # that binary while still replaying the identical evidence below.
+    producer = ROOT / "docs/evidence/rattle-0.4.0.json"
     require(
-        data["tools"]["checker_sha256"]
-        == read(ROOT / "docs/evidence/rattle.json")["steps"][-1]["sha256"],
+        hashlib.sha256(producer.read_bytes()).hexdigest()
+        == "08ef67901d27c54db23673131733bcd1ae7d90d3622428858268d153852ac0c7"
+        and data["tools"]["checker_sha256"] == read(producer)["steps"][-1]["sha256"],
         "Changed historical checker",
     )
     source = ROOT / "integration/axil_write"
