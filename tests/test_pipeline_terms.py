@@ -17,6 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 
 import pipeline_terms as terms
+from stepped_terms import hardware
 
 
 @unittest.skipUnless(shutil.which("yosys") and shutil.which("z3"), "requires Yosys and Z3")
@@ -140,3 +141,37 @@ class PipelineTermTests(unittest.TestCase):
         self.assertIn("stage j = (inl tt)", source)
         self.assertIn("row-b0 : G.Row n m p a circuit menu d h 0 0 0 1", source)
         self.assertNotIn("no-tap", names)
+
+    def test_decoded_monitor_widths_and_ownership(self):
+        for result in (self.run5, Pipeline(self.base, delay=0), Pipeline(self.base, delay=4)):
+            files = {p.name + "-monitor.sv": p.tail.rtl().encode() for p in result.points}
+            text, names = hardware(result, files, *terms.emit(result))
+            for point in result.points:
+                with self.subTest(delay=result.time.delay, bits=point.bits):
+                    self.assertIn(f"step-{point.name}", names)
+                    self.assertIn(f"sampled-{point.name}", names)
+                    self.assertIn(f"G.mask n m p a circuit menu buy-{point.name}", text)
+                    self.assertIn(
+                        f"R.Correct {result.time.fill.bit_length()} {point.bits} d (d + h)", text
+                    )
+
+    def test_monitor_reader_rejects_wrong_physical_step(self):
+        q = self.run5
+        base = terms.emit(q)
+        files = {p.name + "-monitor.sv": p.tail.rtl().encode() for p in q.points}
+        key = "b2-monitor.sv"
+        for before, after in (
+            (b"posedge clk", b"negedge clk"),
+            (b"3'd7", b"3'd6"),
+            (b"phase != LAST", b"phase < LAST"),
+            (b"history[0:0]", b"history[1:0]"),
+            (b"valid && history[1]", b"valid && history[0]"),
+            (b"!clear && ", b""),
+            (b"sticky <= 1", b"sticky <= 0"),
+            (b"endmodule", b"assign valid = 1;\nendmodule"),
+        ):
+            with self.subTest(mutation=before):
+                self.assertIn(before, files[key])
+                changed = {**files, key: files[key].replace(before, after, 1)}
+                with self.assertRaises(ValueError):
+                    hardware(q, changed, *base)

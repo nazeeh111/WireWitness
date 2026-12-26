@@ -1,4 +1,4 @@
-"""Prove two priced menus and one impossible deadline on actual RTL."""
+"""Prove prices, sampled monitor equations and an impossible deadline on RTL."""
 
 from __future__ import annotations
 
@@ -22,6 +22,7 @@ def inputs():
     yield "denied", cfg, sources, 5, 2, [(2, 11), (3, 7), (5, 0)]
     late = {**cfg, "observed": ["stages[2]"], "candidates": []}
     yield "late", late, sources, 2, 2, []
+    yield "zero", cfg, sources, 0, 0, [(0, 0)]
     # This question about the OpenTitan filter concerns its sampled
     # input, independent of the filtered decision.
     c, sources = load_project(ROOT / "integration/filters/vector.json")
@@ -91,7 +92,7 @@ def check(out, prove):
                 and all(
                     f"{kind}-b{k}" in claims
                     for k, _ in expected
-                    for kind in ("row", "price", "chosen")
+                    for kind in ("row", "price", "chosen", "step", "sampled")
                 ),
                 "Missing capacity, price or implementation statement",
             )
@@ -117,6 +118,6 @@ def check(out, prove):
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--out", type=Path, required=True, help="fresh working directory")
-    p.add_argument("--prove", action="store_true", help="check AnTT terms and seven false variants")
+    p.add_argument("--prove", action="store_true", help="check AnTT terms and ten false variants")
     args = p.parse_args()
     check(args.out.resolve(), args.prove)

@@ -29,6 +29,19 @@ def variants(text):
         ("price", "fee (inl p) = 7", "fee (inl p) = 8", "chosen-b3"),
         ("storage", "works buy u → capacity 2 ≤ u", "works buy u → capacity 3 ≤ u", "minimum"),
         ("boundary", "u < capacity 5 → 7 ≤", "u ≤ capacity 5 → 7 ≤", "price-b3"),
+        (
+            "phase",
+            "let valid = R.full 3 7 q.0 in\n    let alarm = valid && lag 2",
+            "let valid = R.full 3 6 q.0 in\n    let alarm = valid && lag 2",
+            "step-b2",
+        ),
+        ("history", "push 3 q.1 probe", "push 3 q.1 false", "step-b3"),
+        (
+            "sticky",
+            "push 5 q.1 probe, cond alarm true q.2",
+            "push 5 q.1 probe, cond alarm true false",
+            "step-b5",
+        ),
     ):
         expect(text.count(before) == 1, f"Missing mutation site for {name}")
         yield name, text.replace(before, after), goal

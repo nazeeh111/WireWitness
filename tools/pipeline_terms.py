@@ -15,6 +15,7 @@ from pathlib import Path
 from residual_terms import by_state, cardinal, named, number, tape
 from scan_terms import bit, expect
 
+from wirewitness.allocation import PIPELINE_FORMAT
 from wirewitness.pipeline import Pipeline, menu
 
 TEMPLATE = Path(__file__).resolve().parents[1] / "theory/grouped/Quote.antt"
@@ -23,6 +24,7 @@ TEMPLATE = Path(__file__).resolve().parents[1] / "theory/grouped/Quote.antt"
 def _bounds(result):
     """Reject large inputs before expanding groups, unary terms or plan proofs."""
     expect(isinstance(result, Pipeline), "Expected a reconstructed pipeline")
+    expect(result.record.get("format") == PIPELINE_FORMAT, "This quotation requires intact taps")
     line = result.plant
     model, w = line.model, line.w
     n, m = len(model["registers"]), len(model["inputs"])
