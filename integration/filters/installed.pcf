@@ -1,0 +1,8 @@
+set_io clk J3
+set_io rst_n H1
+set_io raw J1
+set_io enable H2
+set_io value H13
+set_io ready H16
+set_io alarm J13
+set_io seen G16
