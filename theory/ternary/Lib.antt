@@ -155,7 +155,7 @@ mod _ {S E : Type 0} (p : Plant S E) (hit : E → Bool) (held : ℕ → S → Bo
 
 -- The oldest pending trit reaches the output through today's lane.
 -- Younger trits become the next data register.
-abbrev cell : (r : ℕ) → Tape Trit r → ℕ → Trit
+abbrev pub cell : (r : ℕ) → Tape Trit r → ℕ → Trit
 cell zero q i = blank
 cell (suc r) q zero = q.0
 cell (suc r) q (suc i) = cell r q.1 i
@@ -164,7 +164,7 @@ abbrev cells : (r : ℕ) → (ℕ → Trit) → Tape Trit r
 cells zero f = tt
 cells (suc r) f = (f zero, cells r (λ i. f (suc i)))
 
-indexed : (r : ℕ) (f : ℕ → Trit) (i : ℕ) → i < r → cell r (cells r f) i ≡ f i
+pub indexed : (r : ℕ) (f : ℕ → Trit) (i : ℕ) → i < r → cell r (cells r f) i ≡ f i
 indexed zero f i ok = absurd (not-suc-le-zero ok)
 indexed (suc r) f zero ok = refl
 indexed (suc r) f (suc i) ok = indexed r (λ n. f (suc n)) i (le_of_suc-le-suc ok)
@@ -544,3 +544,9 @@ mod _ {S E A : Type 0} (p : Plant S E) (hit : E → Bool) (g : Driver p hit A)
         let y = replace x t b in
         (past p hit g y n, feasible p hit g y n, alternate b n (le_refl n) ok,
             previous p hit g y d (t + d) t refl ∙ changed x t b)
+
+-- Public projection of the construction for downstream clock refinements.
+pub overwrite-correct : {S E : Type 0} (p : Plant S E) (hit : E → Bool) (held : ℕ → S → Bool)
+    (sel : Ages) (k r h : ℕ) → Before sel k → Correct p hit held sel (k + r) h (overwrite k r)
+unfolding upper
+overwrite-correct p hit held sel k r h first = (upper p hit held sel k r h first).4

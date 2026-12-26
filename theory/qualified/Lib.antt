@@ -1,0 +1,411 @@
+-- A qualified reporter emits (valid, known, alarm) and the pre-edge
+-- sticky flag. Clear consumes no sample. A first sampled clear is
+-- mandatory. Later clears can interrupt any run, including warmup.
+from std.Bool use Bool, true, false, false≢true, cond, ◌||◌, ◌&&◌
+from std.List use List, [], ◌∷◌, length, drop, map
+from std.Logic use inl, inr, ite, ◌⊎◌
+from std.Nat use ℕ, zero, one, suc, ◌≤◌, ◌<◌, ◌+◌, ◌-◌, dec_le, ℕ_discrete
+from std.Nat use le_trans, le_of_eq, le_refl, le_of_suc-le, lt_of_not-le
+from std.Nat use le-add_right, add_comm, sub-add_cancel, add-le-add_iff_right
+from std.Nat use not-suc-le_self, suc-add
+from std.Nat use ◌*◌, ◌/◌, ◌%◌, zero-le, suc-le-suc, zero-add, add_assoc, mul_assoc, mul-add, one-mul
+from std.Nat use mul-le-mul_left, add-mul-mod_self_left, add-mul-div_left, mod-eq_of_lt, div-eq_of_lt
+from std.Path use ap, sym, refl, subst, ◌≡◌, ◌∙◌
+from residual.Counts use capacity, Slots
+from residual use Tape, pad, gate
+from access use Plant, Legal
+from lags use Shift
+from scheduled use event
+from stepped use Bits, At, full, following, start, advance, ready, unsigned
+from erasures use Ages, View, Bounded, Trace
+from masked use Clock, epoch
+from ternary use pack, unpack, unpack-pack
+from ternary use Trit, blank, known, failed, insert, Bus, history, status, slot, overwrite
+from ternary use cell, indexed, triple, codes, run, readout, Before, overwrite-correct, Lost, lost-blank, truth
+
+abbrev pub marked : Trit → Bool
+marked blank = false
+marked (known b) = true
+
+abbrev pub Pulse : Type 0
+Pulse = Bool × Bool × Bool
+
+abbrev pub emit : Bool → Trit → Pulse
+emit b x = (b, b && marked x, b && failed x)
+
+abbrev pub wait : Pulse
+wait = (false, false, false)
+
+-- Physical words use pin indices. The view maps these to ages.
+-- The carrier Q can include spare hardware codes. Active obligations
+-- cover encoded states only, clear covers any raw data and phase.
+abbrev pub State : ℕ → Type 0 → Type 0
+State p Q = Bits p × Q × Bool
+
+abbrev pub Machine : ℕ → Type 0 → Type 0
+Machine p Q = State p Q → Bool → View → Pulse × Bool × State p Q
+
+abbrev pub observe : (View → View) → Bus → Bus
+observe view w t = view (w t)
+
+mod _ {Q : Type 0} (p r : ℕ) (encode : Tape Trit r → Q) where
+    abbrev pub empty : State p Q
+    empty = (pad p false, encode (pad r blank), false)
+
+    mod _ (k last : ℕ) where
+        abbrev pub active : Bits p → Tape Trit r → Bool → View → Pulse × Bool × State p Q
+        active phase q st v =
+            let answer = emit (full p last phase) (slot k r q v r) in
+            let next = encode ((overwrite k r).update zero q st v) in
+            (answer, st, (following p last phase, next, cond answer.2 true st))
+
+        abbrev pub Matches : (View → View) → Machine p Q → Type 0
+        Matches view m =
+            ((s : State p Q) (b : View) → m s true b ≡ (wait, s.2, empty)) ×
+            ((phase : Bits p) → unsigned p phase ≤ last → (q : Tape Trit r) (st : Bool) (b : View) →
+                m (phase, encode q, st) false b ≡ active phase q st (view b))
+
+    abbrev pub fresh : Machine p Q → List View → State p Q
+    fresh m [] = empty
+    fresh m (b ∷ bs) = (m (fresh m bs) false b).2
+
+-- One concrete instance uses exactly the ternary data alphabet.
+-- A block-padded binary implementation may have additional raw codes.
+mod _ (p k r last : ℕ) (view : View → View) where
+    abbrev pub compact : Machine p (Slots (codes r))
+    compact s true b = (wait, s.2, empty p r (pack r))
+    compact s false b = active p r (pack r) k last s.0 (unpack r s.1) s.2 (view b)
+
+    pub compact-step : Matches p r (pack r) k last view compact
+    compact-step = (λ s b. refl, λ phase legal q st b.
+        ap (λ z. active p r (pack r) k last phase z st (view b)) (unpack-pack r q))
+
+abbrev pub execute : {Q : Type 0} (p : ℕ) → Machine p Q → State p Q → View → List Clock → State p Q
+execute p m initial bus [] = (m initial true bus).2
+execute p m initial bus ((b, w) ∷ cs) = (m (execute p m initial bus cs) b w).2
+
+mod _ {Q : Type 0} (p r : ℕ) (encode : Tape Trit r → Q) (k last : ℕ) (view : View → View)
+      (m : Machine p Q) (check : Matches p r encode k last view m) where
+    pub rearm : (s : State p Q) (b : View) → m s true b ≡ (wait, s.2, empty p r encode)
+    rearm = check.0
+
+    pub suffix : (initial : State p Q) (bus : View) (cs : List Clock) →
+        execute p m initial bus cs ≡ fresh p r encode m (epoch cs)
+    suffix initial bus [] = λ i. (check.0 initial bus i).2
+    suffix initial bus ((true, w) ∷ cs) = λ i. (check.0 (execute p m initial bus cs) w i).2
+    suffix initial bus ((false, w) ∷ cs) = ap (λ q. (m q false w).2) (suffix initial bus cs)
+
+-- The generic state invariant does not assume the readings are true.
+-- It tracks exactly what an arbitrary input prefix makes the monitor do.
+mod _ {Q : Type 0} (p r : ℕ) (encode : Tape Trit r → Q) (k last : ℕ) where
+    abbrev pub Tracks : Bus → ℕ → State p Q → Type 0
+    Tracks x t s =
+        let q = run last (overwrite k r) x t in
+        At p last t s.0 × (s.1 ≡ encode q.0) × (s.2 ≡ q.1)
+
+    abbrev pub Response : Bus → ℕ → Pulse × Bool × State p Q → Type 0
+    Response x t reply =
+        let due = (gate (dec_le last t) false).0 in
+        (reply.0 ≡ emit due (readout last (overwrite k r) x t)) ×
+        (reply.1 ≡ (run last (overwrite k r) x t).1) × Tracks x (suc t) reply.2
+
+latch : (b old : Bool) → cond b true old ≡ (b || old)
+latch true old = refl
+latch false old = refl
+
+phase-bound : (p last t : ℕ) (q : Bits p) → At p last t q → unsigned p q ≤ last
+phase-bound p last t q at = elim (dec_le t last)
+    [ yes less ↦ le_trans (le_of_eq (at.0 less)) less
+    | no more ↦ le_of_eq (at.1 (le_of_suc-le (lt_of_not-le more))) ]
+
+mod _ {Q : Type 0} (p r : ℕ) (encode : Tape Trit r → Q) (k last : ℕ)
+      (fits : last < capacity p) (view : View → View)
+      (m : Machine p Q) (check : Matches p r encode k last view m) (w : Bus) where
+
+    abbrev x : Bus
+    x = observe view w
+
+    pub one-step : (t : ℕ) (s : State p Q) → Tracks p r encode k last x t s →
+        Response p r encode k last x t (m s false (w t))
+    one-step t s before =
+        let q = run last (overwrite k r) x t in
+        let y = readout last (overwrite k r) x t in
+        let ref = active p r encode k last s.0 q.0 q.1 (x t) in
+        let eq = (λ i. m (s.0, before.1 i, before.2 i) false (w t)) ∙
+            check.1 s.0 (phase-bound p last t s.0 before.0) q.0 q.1 (w t) in
+        let valid = ready p last t s.0 before.0 false in
+        let fire = ready p last t s.0 before.0 (failed y) in
+        let next : Tracks p r encode k last x (suc t) ref.2 =
+            (advance p last fits t s.0 before.0, refl,
+            latch ref.0.2 q.1 ∙ (λ i. (fire i).1 || q.1)) in
+        ((λ i. (eq i).0) ∙ (λ i. emit (valid i).0 y), (λ i. (eq i).1),
+            subst (Tracks p r encode k last x (suc t)) (sym (λ i. (eq i).2)) next)
+
+    pub prefix : (t : ℕ) → Tracks p r encode k last x t (fresh p r encode m (history w t))
+    prefix zero = (start p last, refl, refl)
+    prefix (suc t) = (one-step t (fresh p r encode m (history w t)) (prefix t)).2
+
+    pub every-clock : (initial : State p Q) (bus : View) (cs : List Clock) (t : ℕ) →
+        epoch cs ≡ history w t →
+        Response p r encode k last x t (m (execute p m initial bus cs) false (w t))
+    every-clock initial bus cs t align =
+        let eq = suffix p r encode k last view m check initial bus cs ∙
+            ap (fresh p r encode m) align in
+        one-step t (execute p m initial bus cs)
+            (subst (Tracks p r encode k last x t) (sym eq) (prefix t))
+
+-- No completeness premise on input streams. Any finite post-clear
+-- suffix and next word can be represented by the prefix used above.
+abbrev put : Bus → ℕ → View → Bus
+put w n b i = ite (ℕ_discrete i n) b (w i)
+
+latest : (w : Bus) (n : ℕ) (b : View) → put w n b n ≡ b
+latest w n b = pick (ℕ_discrete n n)
+  where
+    pick : (d : Dec (n ≡ n)) → ite d b (w n) ≡ b
+    pick (yes ok) = refl
+    pick (no bad) = absurd (bad refl)
+
+kept : (w : Bus) (n : ℕ) (b : View) (t : ℕ) → t ≤ n →
+    history (put w n b) t ≡ history w t
+kept w n b zero small = refl
+kept w n b (suc t) small =
+    let head = pick (ℕ_discrete t n) in
+    let tail = kept w n b t (le_of_suc-le small) in λ i. head i ∷ tail i
+  where
+    pick : (d : Dec (t ≡ n)) → ite d b (w t) ≡ w t
+    pick (yes eq) = absurd (not-suc-le_self t (le_trans small (le_of_eq (sym eq))))
+    pick (no diff) = refl
+
+pub covers : (bs : List View) (b : View) → (w : Bus) ×
+    (history w (length bs) ≡ bs) × (w (length bs) ≡ b)
+covers [] b = (λ t. b, refl, refl)
+covers (a ∷ bs) b =
+    let prev = covers bs a in
+    let n = suc (length bs) in
+    (put prev.0 n b, kept prev.0 n b n (le_refl n) ∙ (λ i. prev.2 i ∷ prev.1 i),
+        latest prev.0 n b)
+
+-- Independently accumulate prior due failures from the marked diagonals.
+-- For t < d, subtraction saturates at zero, and the gate ignores it.
+abbrev pub alarms : ℕ → ℕ → Bus → ℕ → Bool
+alarms d h x zero = false
+alarms d h x (suc t) =
+    (gate (dec_le (d + h) t) (failed (status x (t - d) d))).1 || alarms d h x t
+
+mod _ {S E : Type 0} (plant : Plant S E) (hit : E → Bool) (held : ℕ → S → Bool)
+      (sel : Ages) (k r h : ℕ) (first : Before sel k) (x : Bus) where
+    abbrev d : ℕ
+    d = k + r
+    abbrev warm : ℕ
+    warm = d + h
+
+    due : (t : ℕ) → warm ≤ t → (s : S) (xs : List E) → Legal plant s xs →
+        Trace plant hit held sel xs (history x (suc t)) →
+        readout warm (overwrite k r) x t ≡ status x (t - d) d
+    due t ready s xs path ok =
+        let eq = sub-add_cancel (le_trans (le-add_right d h) ready) in
+        let owed = (add-le-add_iff_right d {n = h} {m = t - d}).0
+            (le_trans (le_of_eq (add_comm h d)) (le_trans ready (le_of_eq (sym eq)))) in
+        ap (readout warm (overwrite k r) x) (sym eq) ∙
+            overwrite-correct plant hit held sel k r h first x (t - d) owed s xs path
+                (subst (λ j. Trace plant hit held sel xs (history x (suc j))) (sym eq) ok)
+
+    pub remembered : (n : ℕ) (s : S) (xs : List E) → Legal plant s xs →
+        Trace plant hit held sel xs (history x n) →
+        (run warm (overwrite k r) x n).1 ≡ alarms d h x n
+    remembered zero s xs path ok = refl
+    remembered (suc t) s [] path ok = absurd ok
+    remembered (suc t) s (a ∷ xs) path ok =
+        let now = agree (dec_le warm t) in
+        let old = remembered t s xs path.0 ok.0 in λ i. now i || old i
+      where
+        agree : (on : Dec (warm ≤ t)) →
+            (gate on (failed (readout warm (overwrite k r) x t))).1 ≡
+            (gate on (failed (status x (t - d) d))).1
+        agree (no off) = refl
+        agree (yes live) = ap failed (due t live s (a ∷ xs) path ok)
+
+    -- With truthful marks, the pulse is idle before warmup. At each
+    -- deadline it is either unknown with no copies or known and exact.
+    abbrev pub Meaning : ℕ → List E → Pulse → Type 0
+    Meaning t xs signal =
+        ((t < warm) × (signal ≡ wait)) ⊎
+        ((warm ≤ t) × ((Lost x (t - d) d × (signal ≡ (true, false, false))) ⊎
+            ((Lost x (t - d) d → ⊥) × (signal ≡ (true, true, event hit (drop d xs))))))
+
+    mod _ (limit : ℕ) (moves : Shift plant hit held limit) (bound : Bounded sel limit) where
+        interpret : (t : ℕ) (s : S) (xs : List E) → Legal plant s xs →
+            Trace plant hit held sel xs (history x (suc t)) → (on : Dec (warm ≤ t)) →
+            Meaning t xs (emit (gate on false).0 (readout warm (overwrite k r) x t))
+        interpret t s xs path ok (no off) = inl (lt_of_not-le off, refl)
+        interpret t s xs path ok (yes live) =
+            let eq = sub-add_cancel (le_trans (le-add_right d h) live) in
+            let exact = due t live s xs path ok in
+            let trace = subst (λ j. Trace plant hit held sel xs (history x (suc j))) (sym eq) ok in
+            inr (live, elim (truth plant hit held limit moves sel bound x (t - d) d s xs path trace)
+                [ inl gone ↦ inl (gone, ap (emit true) (exact ∙ lost-blank x (t - d) d gone))
+                | inr same ↦ inr ((λ gone. false≢true (ap marked
+                      (sym (lost-blank x (t - d) d gone) ∙ same))), ap (emit true) (exact ∙ same)) ])
+
+        pub verdict : {Q : Type 0} (p : ℕ) (encode : Tape Trit r → Q) (t : ℕ)
+            (s : S) (xs : List E) (a : E) → Legal plant s (a ∷ xs) →
+            Trace plant hit held sel (a ∷ xs) (history x (suc t)) →
+            (reply : Pulse × Bool × State p Q) → Response p r encode k warm x t reply →
+            Meaning t (a ∷ xs) reply.0 × (reply.1 ≡ alarms d h x t) ×
+            Tracks p r encode k warm x (suc t) reply.2
+        verdict p encode t s xs a path ok reply good =
+            (subst (Meaning t (a ∷ xs)) (sym good.0)
+                (interpret t s (a ∷ xs) path ok (dec_le warm t)),
+             good.1 ∙ remembered t s xs path.0 ok.0, good.2)
+
+seen : (view : View → View) (w : Bus) (n : ℕ) →
+    history (observe view w) n ≡ map view (history w n)
+seen view w zero = refl
+seen view w (suc n) = λ i. view (w n) ∷ seen view w n i
+
+-- Compose the reset, arbitrary-word, and truthful-mark results.
+-- Only the suffix after the last clear needs a plant realization.
+pub installed : {S E Q : Type 0} (plant : Plant S E) (hit : E → Bool) (held : ℕ → S → Bool)
+    (limit : ℕ) → Shift plant hit held limit → (sel : Ages) → Bounded sel limit →
+    (k r h : ℕ) (first : Before sel k) (p : ℕ) → k + r + h < capacity p →
+    (encode : Tape Trit r → Q) (view : View → View) (m : Machine p Q) →
+    Matches p r encode k (k + r + h) view m →
+    (initial : State p Q) (bus : View) (cs : List Clock) (b : View)
+    (s : S) (xs : List E) (a : E) → Legal plant s (a ∷ xs) →
+    Trace plant hit held sel (a ∷ xs) (view b ∷ map view (epoch cs)) →
+    let t = length (epoch cs) in
+    let x = observe view (covers (epoch cs) b).0 in
+    let reply = m (execute p m initial bus cs) false b in
+    Meaning plant hit held sel k r h first x t (a ∷ xs) reply.0 ×
+    (reply.1 ≡ alarms (k + r) h x t) × Tracks p r encode k (k + r + h) x (suc t) reply.2
+installed plant hit held limit moves sel bound k r h first p fits encode view m check
+          initial bus cs b s xs a path ok =
+    let u = covers (epoch cs) b in
+    let t = length (epoch cs) in
+    let x = observe view u.0 in
+    let tail = seen view u.0 t ∙ ap (map view) u.1 in
+    let eq : history x (suc t) ≡ view b ∷ map view (epoch cs) =
+        λ i. view (u.2 i) ∷ tail i in
+    let trace = subst (Trace plant hit held sel (a ∷ xs)) (sym eq) ok in
+    let reply = m (execute p m initial bus cs) false in
+    let step = every-clock p r encode k (k + r + h) fits view m check u.0 initial bus cs t (sym u.1) in
+    verdict plant hit held sel k r h first x limit moves bound p encode t s xs a path trace
+        (reply b) (subst (λ w. Response p r encode k (k + r + h) x t (reply w)) u.2 step)
+
+-- One packed cell, least significant trit newest. The exact two
+-- Euclidean operations below are the quotient and remainder rows
+-- expected of a cut cell. This arithmetic does not assume a word size.
+abbrev pub digit : Trit → ℕ
+digit blank = zero
+digit (known false) = one
+digit (known true) = suc one
+
+abbrev pub number : (r : ℕ) → Tape Trit r → ℕ
+number zero q = zero
+number (suc r) q = triple (number r q.1) + digit q.0
+
+abbrev pub shift : (r : ℕ) → Tape Trit r → Trit → Tape Trit r × Trit
+shift zero q a = (tt, a)
+shift (suc r) q a = let rest = shift r q.1 q.0 in ((a, rest.0), rest.1)
+
+small : (n : ℕ) (x : Trit) → triple n + digit x < triple (suc n)
+small n blank = le-add_right (suc (triple n)) (suc one)
+small n (known false) = le-add_right (suc (suc (triple n))) one
+small n (known true) = le_refl (triple (suc n))
+
+pub range : (r : ℕ) (q : Tape Trit r) → number r q < codes r
+range zero q = le_refl one
+range (suc r) q = le_trans (small (number r q.1) q.0)
+    (mul-le-mul_left (suc (suc one)) (range r q.1))
+
+rotate : (x c a b : ℕ) → triple (x + c * a) + b ≡ triple x + b + triple c * a
+rotate x c a b =
+    let radix = suc (suc one) in
+    let tail = triple c * a in
+    ap (λ n. n + b) (mul-add radix x (c * a) ∙
+        ap (λ n. triple x + n) (sym (mul_assoc radix c a))) ∙
+    add_assoc (triple x) tail b ∙ ap (λ n. triple x + n) (add_comm tail b) ∙
+    sym (add_assoc (triple x) b tail)
+
+split : (r : ℕ) (q : Tape Trit r) (a : Trit) →
+    triple (number r q) + digit a ≡ number r (shift r q a).0 + codes r * digit (shift r q a).1
+split zero q a = ap (λ n. zero + n) (sym (one-mul (digit a)))
+split (suc r) q a =
+    let rest = shift r q.1 q.0 in
+    ap (λ n. triple n + digit a) (split r q.1 q.0) ∙
+    rotate (number r rest.0) (codes r) (digit rest.1) (digit a)
+
+pub packed-step : (r : ℕ) (q : Tape Trit r) (a : Trit) →
+    let total = triple (number r q) + digit a in
+    (total % codes r ≡ number r (shift r q a).0) × (total / codes r ≡ digit (shift r q a).1)
+packed-step r q a =
+    let n = number r (shift r q a).0 in
+    let y = digit (shift r q a).1 in
+    let eq = split r q a in
+    let fits = range r (shift r q a).0 in
+    let pos = le_trans (suc-le-suc zero-le) fits in
+    (ap (λ z. z % codes r) eq ∙ add-mul-mod_self_left n (codes r) y ∙ mod-eq_of_lt fits,
+     ap (λ z. z / codes r) eq ∙ add-mul-div_left n y pos ∙
+        ap (λ z. z + y) (div-eq_of_lt fits) ∙ zero-add y)
+
+-- A physical block starts at slot j (age k+j). It may begin on a tap
+-- or inside a gap. No later slot *inside* this block takes a new copy.
+-- The next boundary, including the combinational deadline, is unrestricted.
+abbrev pub segment : (r n : ℕ) → Tape Trit r → ℕ → Tape Trit n
+segment r zero q j = tt
+segment r (suc n) q j = (cell r q j, segment r n q (suc j))
+
+abbrev pub Gap : ℕ → View → ℕ → ℕ → Type 0
+Gap k w j zero = Unit {0}
+Gap k w j (suc n) = ((w (k + suc j)).0 ≡ false) × Gap k w (suc j) n
+
+pub inserted : (v : Bool × Bool) (a : Trit) →
+    digit (insert v a) ≡ cond v.0 (cond v.1 (suc one) one) (digit a)
+inserted (false, b) a = refl
+inserted (true, false) a = refl
+inserted (true, true) a = refl
+
+cold-cell : (r j : ℕ) → cell r (pad r blank) j ≡ blank
+cold-cell zero j = refl
+cold-cell (suc r) zero = refl
+cold-cell (suc r) (suc j) = cold-cell r j
+
+pub zero-block : (r n j : ℕ) → number n (segment r n (pad r blank) j) ≡ zero
+zero-block r zero j = refl
+zero-block r (suc n) j = λ i. triple (zero-block r n (suc j) i) + digit (cold-cell r j i)
+
+mod _ (r : ℕ) (q : Tape Trit r) where
+    oldest : (n j : ℕ) (a : Trit) →
+        (shift (suc n) (segment r (suc n) q j) a).1 ≡ cell r q (j + n)
+    oldest zero j a = refl
+    oldest (suc n) j a = oldest n (suc j) (cell r q j) ∙ ap (cell r q) (suc-add j n)
+
+    mod _ (k : ℕ) (w : View) where
+        abbrev next : Tape Trit r
+        next = (overwrite k r).update zero q false w
+
+        sampled : (j : ℕ) → j < r → cell r next j ≡ slot k r q w j
+        sampled j valid = indexed r (slot k r q w) j valid
+
+        shifted : (n j : ℕ) → j + suc n ≤ r → Gap k w j n →
+            segment r (suc n) next j ≡
+            (shift (suc n) (segment r (suc n) q j) (slot k r q w j)).0
+        shifted zero j valid gap = λ i. (sampled j valid i, tt)
+        shifted (suc n) j valid gap =
+            let size = le_trans (le_of_eq (suc-add j (suc n))) valid in
+            let head = sampled j (le_trans (le-add_right (suc j) (suc n)) size) in
+            let pass = ap (λ b. cond b (known (w (k + suc j)).1) (cell r q j)) gap.0 in
+            let rest = shifted n (suc j) size gap.1 ∙
+                ap (λ a. (shift (suc n) (segment r (suc n) q (suc j)) a).0) pass in
+            λ i. (head i, rest i)
+
+        pub block-step : (n j : ℕ) → j + suc n ≤ r → Gap k w j n →
+            let len = suc n in
+            let total = triple (number len (segment r len q j)) + digit (slot k r q w j) in
+            (total % codes len ≡ number len (segment r len next j)) ×
+            (total / codes len ≡ digit (cell r q (j + n)))
+        block-step n j valid gap =
+            let row = packed-step (suc n) (segment r (suc n) q j) (slot k r q w j) in
+            (row.0 ∙ ap (number (suc n)) (sym (shifted n j valid gap)),
+                row.1 ∙ ap digit (oldest n j (slot k r q w j)))
