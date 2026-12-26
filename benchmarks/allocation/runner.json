@@ -1,0 +1,13 @@
+{
+  "receipt": "41818db70f9335c5ebd4e8baa85041a537534f38ebbe19ebe26b60a90c863277",
+  "revision": "be712af2d48a155e010e875ebc82ad7d1e6fcf3c",
+  "run": 51905374761,
+  "tools": {
+    "checker_sha256": "9664eb2701e2a98ca8a0a2e52a4aebd40e28584494325bb3b78f4b612f3ad90b",
+    "compiler": "g++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
+    "iverilog": "Icarus Verilog version 14.0 (devel) (s20260301-670-g2b8d42dc0-dirty)",
+    "python": "3.13.18",
+    "yosys": "Yosys 0.70+219 (git sha1 5053d0e26, Release, Clang /usr/bin/clang++ 21.1.8)",
+    "z3": "Z3 version 4.15.5 - 64 bit"
+  }
+}

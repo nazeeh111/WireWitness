@@ -80,6 +80,18 @@ function recommend(){
   by("answer").classList.toggle("warn",!result.q);
   by("answer").dataset.plan=result.q?.name||"";
   if (result.q) inspect(result.q);
+  else if (current) eligibility(current);
+}
+
+function eligibility(q){
+  const recommended=by("answer").dataset.plan;
+  const named=by("use-states").getAttribute("aria-pressed")==="true";
+  const cap=read("bits",named?2**512:512,Infinity);
+  const over=(named?q.states:q.bits)>cap || q.cost>read("budget",1e15,Infinity);
+  by("eligibility").hidden=q.name===recommended;
+  const note=over?"This plan exceeds the current limits.":
+    recommended?"The current limits favor "+recommended+".":"These limits have no confirmed choice.";
+  set("eligibility","Inspecting "+q.name+" for comparison. "+note);
 }
 
 function units(named) {
@@ -91,7 +103,7 @@ function units(named) {
 }
 function defaults() {
   units(r.initial?.states!=null);
-  by("bits").value=String(data.state_limit??r.initial?.bits??(lab?"2":""));
+  by("bits").value=String(data.state_limit??r.initial?.bits??(lab?"3":""));
   by("budget").value=String(r.initial?.budget??r.budget??"");
   by("rate").value=String(r.initial?.rate??0);
   recommend();
@@ -125,6 +137,7 @@ function draw(id, tracks, {at,split,limit=40}={}) {
   }
   for(const [row,track] of tracks.entries()){
     const y=44+row*34;
+    if(track.mark!=null) picture.append(svg("rect",{class:track.color?"recovered":"missing",x:left+step*track.mark+2,y:y-14,width:step-4,height:28,rx:3}));
     const title=track.label.length>limit ? "…"+track.label.slice(1-limit) : track.label;
     const name=svg("text",{class:"net",x:left-12,y:y+4,"text-anchor":"end"},title);
     name.append(svg("title",{},track.label));
@@ -162,7 +175,8 @@ function captured() {
   const tracks=current.pins.map(p=>{
     const age=/^stored_vector_q\[(\d+)\]$/.exec(p.net);
     const label=age?"Age "+(Number(age[1])+1):({filter_i:"Input",filter_o:"Output",enable_i:"Enable"})[p.net];
-    return {label,bits:w.map(x=>x.at(-p.index-1)).join(""),color:age?"hot":""};
+    const mark=age?Number(age[1])+2:(p.net==="filter_i"?1:null);
+    return {label,bits:w.map(x=>x.at(-p.index-1)).join(""),color:age?"hot":"",mark};
   });
   draw("traces",tracks,{at:t});
   set("cursor","Sample "+t);
@@ -174,13 +188,14 @@ function captured() {
 function captureInfo(q){
   const c=lab[q.name];
   const hidden=c.focus.verdict==="ambiguous";
-  set("view-heading","Did the four highs arrive?");
+  set("view-heading","Did the pulse last four clocks?");
+  set("compare",hidden?"Recover the missing bit with Age 2 →":"Compare with public pins only →");
   set("view-description","The VCD lost the input at sample 1. The monitor itself saw every bit. Inspect the readings just before each edge.");
   by("sample").max=String(c.samples-1);
   const banner=node("strong",hidden?"Still ambiguous at sample 15. ":"Confirmed at sample 4. ",hidden?"warn":"");
   let message="Both 1011 and 1111 fit the first four inputs. The public pins never recover the missing bit in this capture.";
   if(!hidden) {
-    const first=q.selected[0]+1;
+    const first=Math.min(...q.selected)+1;
     message="Age "+first+" copies the missing input into sample "+(first+1)+". It reads high, completing 1111 before the falling edge.";
   }
   by("diagnosis").replaceChildren(banner,document.createTextNode(message));
@@ -189,6 +204,7 @@ function captureInfo(q){
 
 function inspect(q){
   current=q;
+  eligibility(q);
   for(const other of points) by("choice-"+other.name).setAttribute("aria-pressed",String(q===other));
   const m=q.monitor;
   const cost=q.cost, high=q.price_through;
@@ -232,7 +248,8 @@ function reasons(){
   set("why",summary);
   by("cut").hidden=by("pair").hidden=!r.cuts.length;
   if(!r.cuts.length){
-    set("why","A single data state with the free readings already achieves zero cost.");
+    set("why",r.complete?"The free readings need only one data state.":
+      "The free readings suffice with "+unit(q.states,"data state")+". The minimum memory is unresolved.");
     return;
   }
   const inputs=r.cuts.map((c,i)=>{
@@ -313,7 +330,7 @@ function commands(){
 function start(){
   set("subject",lab?"OpenTitan / prim_filter":r.top+" / Probe planner");
   set("title",lab?"One sample short":"Which probes can you leave out?");
-  set("lead",lab?"Five highs would switch the filter. Did the input fall after just four? Switch between the plans to see what survives one missing reading.":
+  set("lead",lab?"The filter switches after five high samples. The recording lost one. Compare the public pins with a delayed copy of the input.":
     "Compare purchases at the same reporting deadline. Inspect the signals, memory and evidence for each design.");
   const lag=r.delay?unit(r.delay,"clock")+" later":"Same edge";
   set("timing",lag+" · first valid sample "+(r.history+r.delay));
@@ -328,7 +345,7 @@ function start(){
   if(points.length) {
     priceRows();
     for(const k of ["bits","budget","rate"]) by(k).oninput=recommend;
-    by("reset").onclick=defaults;
+    by("reset").onclick=()=>{by("sample").value="4";defaults();};
     for(const u of ["bits","states"]) by("use-"+u).onclick=()=>{
       if(by("use-"+u).getAttribute("aria-pressed")==="true") return;
       units(u==="states");
@@ -337,6 +354,11 @@ function start(){
     };
     if(!r.complete) set("instructions","Prices are exact from "+unit(points[0].states,"data state")+" up. At least "+unit(r.minimum_states_lower,"state")+" required. Smaller capacities may be unresolved.");
     if(lab){
+      by("compare").onclick=()=>{
+        const add=current.name==="s5";
+        by("sample").value=add?"3":"1";
+        inspect(points.find(p=>p.name===(add?"s3":"s5")));
+      };
       by("sample").oninput=captured;
       for(const [id,delta] of [["prev",-1],["next",1]]) by(id).onclick=()=>{
         by("sample").value=String(Number(by("sample").value)+delta);

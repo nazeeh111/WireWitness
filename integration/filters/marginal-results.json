@@ -1,0 +1,1035 @@
+{
+  "checks": {
+    "packings": [
+      {
+        "ages": [],
+        "prefixes": [
+          "0000",
+          "0001",
+          "0011",
+          "0111",
+          "1111"
+        ]
+      },
+      {
+        "ages": [
+          1
+        ],
+        "prefixes": [
+          "0001",
+          "0011",
+          "0111",
+          "1111"
+        ]
+      },
+      {
+        "ages": [
+          2
+        ],
+        "prefixes": [
+          "0011",
+          "0111",
+          "1111"
+        ]
+      },
+      {
+        "ages": [
+          3
+        ],
+        "prefixes": [
+          "0110",
+          "0111",
+          "1111"
+        ]
+      },
+      {
+        "ages": [
+          4
+        ],
+        "prefixes": [
+          "1010",
+          "1011",
+          "1111"
+        ]
+      },
+      {
+        "ages": [
+          1,
+          2
+        ],
+        "prefixes": [
+          "0011",
+          "0111",
+          "1111"
+        ]
+      },
+      {
+        "ages": [
+          1,
+          3
+        ],
+        "prefixes": [
+          "0101",
+          "1111"
+        ]
+      },
+      {
+        "ages": [
+          1,
+          4
+        ],
+        "prefixes": [
+          "0101",
+          "0111"
+        ]
+      },
+      {
+        "ages": [
+          2,
+          3
+        ],
+        "prefixes": [
+          "0110",
+          "1111"
+        ]
+      },
+      {
+        "ages": [
+          2,
+          4
+        ],
+        "prefixes": [
+          "1010",
+          "1111"
+        ]
+      },
+      {
+        "ages": [
+          3,
+          4
+        ],
+        "prefixes": [
+          "0110",
+          "0111"
+        ]
+      },
+      {
+        "ages": [
+          1,
+          2,
+          3
+        ],
+        "prefixes": [
+          "0111",
+          "1111"
+        ]
+      },
+      {
+        "ages": [
+          1,
+          2,
+          4
+        ],
+        "prefixes": [
+          "1011",
+          "1111"
+        ]
+      },
+      {
+        "ages": [
+          1,
+          3,
+          4
+        ],
+        "prefixes": [
+          "1101",
+          "1111"
+        ]
+      },
+      {
+        "ages": [
+          2,
+          3,
+          4
+        ],
+        "prefixes": [
+          "1110",
+          "1111"
+        ]
+      },
+      {
+        "ages": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "prefixes": [
+          "0000"
+        ]
+      }
+    ],
+    "s1": {
+      "abc": {
+        "independent_clear": "proved",
+        "instrumented": "proved"
+      },
+      "capture": {
+        "bus": [
+          "0000011",
+          "00010x1",
+          "0011110",
+          "0111011",
+          "1111001",
+          "1110001",
+          "1100001",
+          "1000001",
+          "0000001",
+          "0000011",
+          "0001011",
+          "0011011",
+          "0111011",
+          "1111110",
+          "1111101",
+          "1110101"
+        ],
+        "focus": {
+          "decided_at": 4,
+          "delay": 0,
+          "nearest": [],
+          "online": "failure",
+          "opposed_through": null,
+          "sample": 4,
+          "single_reads": null,
+          "time": 55000,
+          "verdict": "failure"
+        },
+        "questions": 282,
+        "samples": 16,
+        "transcript": "e0fdb93aa117e9a12bc33c019b5282b759b72343a2fca3b56d2617ddb93709f1",
+        "vcd_sha256": "42dd9b0c0d78f7d36a7ac2da552fe6908a2708b337baa8e08b6501b0d17324c0"
+      },
+      "fault_frames": {
+        "ignore_bypass": 5,
+        "miss_rearm": 5,
+        "three_highs": 5
+      },
+      "sha256": {
+        "instrumented.sv": "5d7d59c719825411cfccbcae4d401c9962447300fb0463009359588843b95a78",
+        "miter.sv": "b3a5b2759ad2915dc1d4fe5de8822696205ecba0ce56f3aa33f87641ff3267b1",
+        "monitor.sv": "cf50b8cbb393d6e3de3b6e51cc2e7c499bfe792c35fb4ff4b6aff262d8ca87f8",
+        "origin.sv": "a93454041ca882103395f8b1ce418591368de67b6e60edd395a8a158494c554a"
+      }
+    },
+    "s2": {
+      "abc": {
+        "independent_clear": "proved",
+        "instrumented": "proved"
+      },
+      "capture": {
+        "bus": [
+          "00011",
+          "010x1",
+          "01110",
+          "11011",
+          "11001",
+          "10001",
+          "10001",
+          "00001",
+          "00001",
+          "00011",
+          "01011",
+          "01011",
+          "11011",
+          "11110",
+          "11101",
+          "10101"
+        ],
+        "focus": {
+          "decided_at": 4,
+          "delay": 0,
+          "nearest": [],
+          "online": "failure",
+          "opposed_through": null,
+          "sample": 4,
+          "single_reads": null,
+          "time": 55000,
+          "verdict": "failure"
+        },
+        "questions": 300,
+        "samples": 16,
+        "transcript": "87cab5b34cd8567b56dc9d8cee086c507802fbae66c4989a301fbe06a97bd42c",
+        "vcd_sha256": "bac93a92d1680b16c398b613d91c4f81099d6b4d26bedfc840c3b1ef824811f0"
+      },
+      "fault_frames": {
+        "ignore_bypass": 5,
+        "miss_rearm": 5,
+        "three_highs": 5
+      },
+      "sha256": {
+        "instrumented.sv": "ad9695482bd822d5733ca2e7655791a0623f90ae55fc0a88ec7b525582ee186f",
+        "miter.sv": "b3a5b2759ad2915dc1d4fe5de8822696205ecba0ce56f3aa33f87641ff3267b1",
+        "monitor.sv": "5768d5af2b446b81b26ee245f0bfa6ffdd97529a71bd70bb3c5b269f23e67642",
+        "origin.sv": "a93454041ca882103395f8b1ce418591368de67b6e60edd395a8a158494c554a"
+      }
+    },
+    "s3": {
+      "abc": {
+        "independent_clear": "proved",
+        "instrumented": "proved"
+      },
+      "capture": {
+        "bus": [
+          "0011",
+          "00x1",
+          "1110",
+          "1011",
+          "1001",
+          "1001",
+          "0001",
+          "0001",
+          "0001",
+          "0011",
+          "0011",
+          "1011",
+          "1011",
+          "1110",
+          "1101",
+          "1101"
+        ],
+        "focus": {
+          "decided_at": 4,
+          "delay": 0,
+          "nearest": [],
+          "online": "failure",
+          "opposed_through": null,
+          "sample": 4,
+          "single_reads": null,
+          "time": 55000,
+          "verdict": "failure"
+        },
+        "questions": 298,
+        "samples": 16,
+        "transcript": "dfea4644a08236d4629914b85c5a0bde466322b632c0c697d1e1f265fbb10a18",
+        "vcd_sha256": "41f498bd9505a5edbf2770b9b24942d0c38992087e101955c571f228d3314711"
+      },
+      "fault_frames": {
+        "ignore_bypass": 5,
+        "miss_rearm": 5,
+        "three_highs": 5
+      },
+      "sha256": {
+        "instrumented.sv": "947c4ef6263b5f46c7f94fd2e0bc6e2a820e2bc7a32e2e657d7c978741af1c72",
+        "miter.sv": "b3a5b2759ad2915dc1d4fe5de8822696205ecba0ce56f3aa33f87641ff3267b1",
+        "monitor.sv": "4e47e6d02cef9df678c8550ac3500b6ba895d04a87615d2354f4c2c885fb89e1",
+        "origin.sv": "a93454041ca882103395f8b1ce418591368de67b6e60edd395a8a158494c554a"
+      }
+    },
+    "s5": {
+      "abc": {
+        "attached": "proved",
+        "independent_clear": "proved",
+        "instrumented": "proved"
+      },
+      "capture": {
+        "bus": [
+          "011",
+          "0x1",
+          "110",
+          "011",
+          "001",
+          "001",
+          "001",
+          "001",
+          "001",
+          "011",
+          "011",
+          "011",
+          "011",
+          "110",
+          "101",
+          "101"
+        ],
+        "focus": {
+          "decided_at": null,
+          "delay": null,
+          "nearest": [
+            {
+              "failure_if": 1,
+              "sample": 4,
+              "signal": "stored_vector_q[2]"
+            },
+            {
+              "failure_if": 1,
+              "sample": 3,
+              "signal": "stored_vector_q[1]"
+            },
+            {
+              "failure_if": 1,
+              "sample": 5,
+              "signal": "stored_vector_q[3]"
+            },
+            {
+              "failure_if": 1,
+              "sample": 2,
+              "signal": "stored_vector_q[0]"
+            },
+            {
+              "failure_if": 1,
+              "sample": 1,
+              "signal": "filter_i"
+            }
+          ],
+          "online": "ambiguous",
+          "opposed_through": 15,
+          "sample": 4,
+          "single_reads": 5,
+          "time": 55000,
+          "verdict": "ambiguous"
+        },
+        "questions": 317,
+        "samples": 16,
+        "transcript": "aa236eeb85022c3d2c0e613024d809e0ff338bb8a65299448b0b75e28e4bf4dc",
+        "vcd_sha256": "5e327d325e1914fc25e032fcbeab92b6902b21d6d0bfabec1da12e1d51bf87d7"
+      },
+      "fault_frames": {
+        "ignore_bypass": 5,
+        "miss_rearm": 5,
+        "three_highs": 5
+      },
+      "sha256": {
+        "attached.sv": "ed1b4e51e38c45c1688257d43cd7d129e4201d0b5712062fd09feb531d199b22",
+        "instrumented.sv": "2b94268377da0c5e4658f21680b9775122f25badef099bc571862d638ea4807f",
+        "miter.sv": "b3a5b2759ad2915dc1d4fe5de8822696205ecba0ce56f3aa33f87641ff3267b1",
+        "monitor.sv": "47f5739864130345dfe6024f4a118e09df7946b58f99d38b08e0d3e95350ed74",
+        "origin.sv": "a93454041ca882103395f8b1ce418591368de67b6e60edd395a8a158494c554a"
+      }
+    }
+  },
+  "closed": "8788234912d9aa797cea216a557ebcab9b484be88668521129baa5ffd48515df",
+  "record": "101278610c7e44fb0851d42d03f7ce9aea3b1bccb76c3e626bc28ae57fe1327e",
+  "report": {
+    "actions": [
+      {
+        "cost": 1,
+        "depth": 0,
+        "name": "Age 1",
+        "signals": [
+          "stored_vector_q[0]"
+        ]
+      },
+      {
+        "cost": 1,
+        "depth": 0,
+        "name": "Age 2",
+        "signals": [
+          "stored_vector_q[1]"
+        ]
+      },
+      {
+        "cost": 1,
+        "depth": 0,
+        "name": "Age 3",
+        "signals": [
+          "stored_vector_q[2]"
+        ]
+      },
+      {
+        "cost": 1,
+        "depth": 0,
+        "name": "Age 4",
+        "signals": [
+          "stored_vector_q[3]"
+        ]
+      }
+    ],
+    "assume": [],
+    "binding": {
+      "netlist": "4692d38b5a99141fb8313017aa949950e565dac6f3b103b3ac19f74de23e70d3",
+      "project": "d2479eaa53cd55b3e5444b4b9eb8c98e80c00dd3fefe9cbcc38028b7137268ef",
+      "sources": {
+        "prim_filter.sv": "a93454041ca882103395f8b1ce418591368de67b6e60edd395a8a158494c554a"
+      }
+    },
+    "budget": null,
+    "clock": "clk_i",
+    "complete": true,
+    "control": {
+      "moves": 128,
+      "states": 32
+    },
+    "cuts": [
+      {
+        "kind": "packing",
+        "separators": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "states": 5
+      },
+      {
+        "kind": "packing",
+        "separators": [
+          1,
+          2,
+          3
+        ],
+        "states": 4
+      },
+      {
+        "kind": "packing",
+        "separators": [
+          2,
+          3
+        ],
+        "states": 3
+      },
+      {
+        "kind": "packing",
+        "separators": [
+          0,
+          1,
+          3
+        ],
+        "states": 3
+      },
+      {
+        "kind": "packing",
+        "separators": [
+          0,
+          1,
+          2
+        ],
+        "states": 3
+      },
+      {
+        "kind": "packing",
+        "separators": [
+          1
+        ],
+        "states": 2
+      },
+      {
+        "kind": "packing",
+        "separators": [
+          0
+        ],
+        "states": 2
+      },
+      {
+        "kind": "packing",
+        "separators": [
+          3
+        ],
+        "states": 2
+      },
+      {
+        "kind": "packing",
+        "separators": [
+          2
+        ],
+        "states": 2
+      }
+    ],
+    "delay": 0,
+    "eda": {
+      "s1": {
+        "dut_preservation": {
+          "dut_output_bits": 1,
+          "state_bits": 5,
+          "tap_bus_bits": 7
+        },
+        "integration_elaborated": true,
+        "integration_replay": true,
+        "monitor_replay": true,
+        "source_replay": true,
+        "state_relation": "all_binary_transitions",
+        "window_equivalence": {
+          "pin_bits": 7,
+          "samples": 5,
+          "word_bits": 35
+        },
+        "yosys_sat_checks": 7
+      },
+      "s2": {
+        "dut_preservation": {
+          "dut_output_bits": 1,
+          "state_bits": 5,
+          "tap_bus_bits": 5
+        },
+        "integration_elaborated": true,
+        "integration_replay": true,
+        "monitor_replay": true,
+        "source_replay": true,
+        "state_relation": "all_representative_transitions",
+        "window_equivalence": {
+          "pin_bits": 5,
+          "samples": 5,
+          "word_bits": 25
+        },
+        "yosys_sat_checks": 7
+      },
+      "s3": {
+        "dut_preservation": {
+          "dut_output_bits": 1,
+          "state_bits": 5,
+          "tap_bus_bits": 4
+        },
+        "integration_elaborated": true,
+        "integration_replay": true,
+        "monitor_replay": true,
+        "source_replay": true,
+        "state_relation": "all_representative_transitions",
+        "window_equivalence": {
+          "pin_bits": 4,
+          "samples": 5,
+          "word_bits": 20
+        },
+        "yosys_sat_checks": 7
+      },
+      "s5": {
+        "attachment": {
+          "dut_ports": 5,
+          "pin_bits": 3
+        },
+        "dut_preservation": {
+          "dut_output_bits": 1,
+          "state_bits": 5,
+          "tap_bus_bits": 3
+        },
+        "integration_elaborated": true,
+        "integration_replay": true,
+        "monitor_replay": true,
+        "source_replay": true,
+        "state_relation": "all_representative_transitions",
+        "window_equivalence": {
+          "pin_bits": 3,
+          "samples": 5,
+          "word_bits": 15
+        },
+        "yosys_sat_checks": 7
+      }
+    },
+    "entry": "reachable",
+    "event": "enable_i && !stored_value_q && !filter_i && stored_vector_q[0] && stored_vector_q[1] && stored_vector_q[2] && stored_vector_q[3]",
+    "format": "wirewitness.allocation/1",
+    "history": 4,
+    "mapping": {
+      "s1": {
+        "carry": 1,
+        "cells": {
+          "SB_CARRY": 1,
+          "SB_DFFESR": 4,
+          "SB_LUT4": 9
+        },
+        "ff": 4,
+        "lut4": 9,
+        "ram": 0,
+        "route": {
+          "clock_mhz": {
+            "clk$SB_IO_IN_$glb_clk": 290.613
+          },
+          "logic_cells": 14,
+          "part": "iCE40-HX8K-CT256",
+          "pin_constraints": false,
+          "seed": 1,
+          "target_mhz": 48,
+          "unconstrained_io": true
+        }
+      },
+      "s2": {
+        "carry": 1,
+        "cells": {
+          "SB_CARRY": 1,
+          "SB_DFFESR": 4,
+          "SB_DFFSR": 1,
+          "SB_LUT4": 9
+        },
+        "ff": 5,
+        "lut4": 9,
+        "ram": 0,
+        "route": {
+          "clock_mhz": {
+            "clk$SB_IO_IN_$glb_clk": 242.307
+          },
+          "logic_cells": 14,
+          "part": "iCE40-HX8K-CT256",
+          "pin_constraints": false,
+          "seed": 1,
+          "target_mhz": 48,
+          "unconstrained_io": true
+        }
+      },
+      "s3": {
+        "carry": 1,
+        "cells": {
+          "SB_CARRY": 1,
+          "SB_DFFESR": 4,
+          "SB_DFFSR": 2,
+          "SB_LUT4": 12
+        },
+        "ff": 6,
+        "lut4": 12,
+        "ram": 0,
+        "route": {
+          "clock_mhz": {
+            "clk$SB_IO_IN_$glb_clk": 262.329
+          },
+          "logic_cells": 16,
+          "part": "iCE40-HX8K-CT256",
+          "pin_constraints": false,
+          "seed": 1,
+          "target_mhz": 48,
+          "unconstrained_io": true
+        }
+      },
+      "s5": {
+        "carry": 1,
+        "cells": {
+          "SB_CARRY": 1,
+          "SB_DFFESR": 4,
+          "SB_DFFSR": 3,
+          "SB_LUT4": 12
+        },
+        "ff": 7,
+        "lut4": 12,
+        "ram": 0,
+        "route": {
+          "clock_mhz": {
+            "clk$SB_IO_IN_$glb_clk": 239.006
+          },
+          "logic_cells": 16,
+          "part": "iCE40-HX8K-CT256",
+          "pin_constraints": false,
+          "seed": 1,
+          "target_mhz": 48,
+          "unconstrained_io": true
+        }
+      }
+    },
+    "minimum_states_lower": 1,
+    "observed": [
+      "filter_i",
+      "enable_i",
+      "filter_o"
+    ],
+    "points": [
+      {
+        "active": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8
+        ],
+        "bits": 0,
+        "charges": [
+          [
+            5,
+            1
+          ],
+          [
+            6,
+            1
+          ],
+          [
+            7,
+            1
+          ],
+          [
+            8,
+            1
+          ]
+        ],
+        "cost": 4,
+        "minimal_at_price": true,
+        "monitor": {
+          "data_bits": 0,
+          "data_states": 1,
+          "delay": 0,
+          "history_bits": 0,
+          "kind": "window",
+          "minimum_for": "total_detector",
+          "previous_samples": 4,
+          "separating_tests": 0,
+          "startup_bits": 3,
+          "state_bits": 4,
+          "sticky_bits": 1,
+          "valid": "warm"
+        },
+        "name": "s1",
+        "pins": [
+          {
+            "index": 0,
+            "net": "enable_i",
+            "oldest": 0
+          },
+          {
+            "index": 1,
+            "net": "filter_i",
+            "oldest": 0
+          },
+          {
+            "index": 2,
+            "net": "filter_o",
+            "oldest": 0
+          },
+          {
+            "index": 3,
+            "net": "stored_vector_q[0]",
+            "oldest": 0
+          },
+          {
+            "index": 4,
+            "net": "stored_vector_q[1]",
+            "oldest": 0
+          },
+          {
+            "index": 5,
+            "net": "stored_vector_q[2]",
+            "oldest": 0
+          },
+          {
+            "index": 6,
+            "net": "stored_vector_q[3]",
+            "oldest": 0
+          }
+        ],
+        "price_through": 1,
+        "rtl": "s1-monitor.sv",
+        "selected": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "states": 1
+      },
+      {
+        "active": [
+          0,
+          1,
+          2,
+          3,
+          4
+        ],
+        "bits": 1,
+        "charges": null,
+        "cost": 2,
+        "minimal_at_price": true,
+        "monitor": {
+          "data_bits": 1,
+          "data_states": 2,
+          "delay": 0,
+          "history_bits": 2,
+          "kind": "window",
+          "legal_data": {
+            "all_menu": false,
+            "cut": 4,
+            "data_bits_lower": 1,
+            "data_bits_upper": 1,
+            "data_states_lower": 2,
+            "data_states_upper": 2,
+            "pairs": 1
+          },
+          "previous_samples": 4,
+          "startup_bits": 3,
+          "state_bits": 5,
+          "sticky_bits": 1,
+          "total_detector": {
+            "data_bits": 1,
+            "data_states": 2,
+            "minimum_for": "total_detector",
+            "separating_tests": 1
+          },
+          "valid": "warm"
+        },
+        "name": "s2",
+        "pins": [
+          {
+            "index": 0,
+            "net": "enable_i",
+            "oldest": 0
+          },
+          {
+            "index": 1,
+            "net": "filter_i",
+            "oldest": 0
+          },
+          {
+            "index": 2,
+            "net": "filter_o",
+            "oldest": 0
+          },
+          {
+            "index": 3,
+            "net": "stored_vector_q[0]",
+            "oldest": 1
+          },
+          {
+            "index": 4,
+            "net": "stored_vector_q[2]",
+            "oldest": 1
+          }
+        ],
+        "price_through": 2,
+        "rtl": "s2-monitor.sv",
+        "selected": [
+          0,
+          2
+        ],
+        "states": 2
+      },
+      {
+        "active": [
+          0
+        ],
+        "bits": 2,
+        "charges": [
+          [
+            0,
+            1
+          ]
+        ],
+        "cost": 1,
+        "minimal_at_price": true,
+        "monitor": {
+          "data_bits": 2,
+          "data_states": 3,
+          "delay": 0,
+          "history_bits": 3,
+          "kind": "window",
+          "legal_data": {
+            "all_menu": false,
+            "cut": 4,
+            "data_bits_lower": 2,
+            "data_bits_upper": 2,
+            "data_states_lower": 3,
+            "data_states_upper": 3,
+            "pairs": 3
+          },
+          "previous_samples": 4,
+          "startup_bits": 3,
+          "state_bits": 6,
+          "sticky_bits": 1,
+          "total_detector": {
+            "data_bits": 2,
+            "data_states": 3,
+            "minimum_for": "total_detector",
+            "separating_tests": 2
+          },
+          "valid": "warm"
+        },
+        "name": "s3",
+        "pins": [
+          {
+            "index": 0,
+            "net": "enable_i",
+            "oldest": 0
+          },
+          {
+            "index": 1,
+            "net": "filter_i",
+            "oldest": 1
+          },
+          {
+            "index": 2,
+            "net": "filter_o",
+            "oldest": 0
+          },
+          {
+            "index": 3,
+            "net": "stored_vector_q[1]",
+            "oldest": 2
+          }
+        ],
+        "price_through": 4,
+        "rtl": "s3-monitor.sv",
+        "selected": [
+          1
+        ],
+        "states": 3
+      },
+      {
+        "active": [],
+        "bits": 3,
+        "charges": null,
+        "cost": 0,
+        "minimal_at_price": true,
+        "monitor": {
+          "data_bits": 3,
+          "data_states": 5,
+          "delay": 0,
+          "history_bits": 4,
+          "kind": "window",
+          "legal_data": {
+            "all_menu": false,
+            "cut": 4,
+            "data_bits_lower": 3,
+            "data_bits_upper": 3,
+            "data_states_lower": 5,
+            "data_states_upper": 5,
+            "pairs": 10
+          },
+          "previous_samples": 4,
+          "startup_bits": 3,
+          "state_bits": 7,
+          "sticky_bits": 1,
+          "total_detector": {
+            "data_bits": 3,
+            "data_states": 5,
+            "minimum_for": "total_detector",
+            "separating_tests": 4
+          },
+          "valid": "warm"
+        },
+        "name": "s5",
+        "pins": [
+          {
+            "index": 0,
+            "net": "enable_i",
+            "oldest": 0
+          },
+          {
+            "index": 1,
+            "net": "filter_i",
+            "oldest": 4
+          },
+          {
+            "index": 2,
+            "net": "filter_o",
+            "oldest": 0
+          }
+        ],
+        "price_through": null,
+        "rtl": "s5-monitor.sv",
+        "selected": [],
+        "states": 5
+      }
+    ],
+    "proof": "rattle",
+    "questions": 304,
+    "reset": {
+      "active": 0,
+      "signal": "rst_ni"
+    },
+    "sampling_phase": "before_rising_edge",
+    "status": "exact",
+    "top": "prim_filter"
+  },
+  "revision": "5ef3a13912ff4463ea122013a6b55c13e242a35f",
+  "run": 51637301483,
+  "tools": {
+    "checker_sha256": "f745c078468de5f1a1f178ced71123bb5efc01e23986b79616809652658591ed",
+    "iverilog": "Icarus Verilog version 14.0 (devel) (s20260301-670-g2b8d42dc0-dirty)",
+    "python": "3.13.18",
+    "yosys": "Yosys 0.70+219 (git sha1 5053d0e26, Release, Clang /usr/bin/clang++ 21.1.8)",
+    "z3": "Z3 version 4.15.5 - 64 bit"
+  }
+}

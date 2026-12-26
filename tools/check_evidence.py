@@ -23,6 +23,9 @@ from check_filter_quote import CLAIMS as FILTER_CLAIMS
 from check_filter_quote import LIBRARIES as FILTER_IMPORTS
 from check_scan_quote import CASES as SCAN_CASES
 from check_scan_quote import source as scan_source
+from check_scheduled_quote import CLAIMS as SCHEDULED_CLAIMS
+from check_scheduled_quote import LIBRARIES as SCHEDULED_LIBRARIES
+from check_scheduled_quote import MINIMUM as SCHEDULED_MINIMUM
 from check_serv_quote import CLAIMS as SERV_CLAIMS
 from check_serv_quote import LIBRARIES as SERV_LIBRARIES
 from check_tape import source as packed_source
@@ -82,6 +85,40 @@ def archived_examples(current):
         )
         outputs[path.parent] = receipt
     return outputs
+
+
+def scheduled_receipts(kernel):
+    schedules = read(EVIDENCE / "schedules.json")
+    root = ROOT / "benchmarks/allocation"
+    published = read(root / "runner.json")
+    data = {
+        "tools": published["tools"],
+        "revision": published["revision"],
+        "paired": read(root / "paired.json"),
+        "schedules": schedules,
+    }
+    ensure(
+        published["tools"]["checker_sha256"] == kernel
+        and hash_bytes((json.dumps(data, indent=2, sort_keys=True) + "\n").encode())
+        == published["receipt"],
+        "Changed comparison, scheduled proofs or producer",
+    )
+    ensure(
+        set(schedules) == {"combined", "constrained", "feedback", "same_bits", "time"},
+        "Incomplete set of scheduled quotations",
+    )
+    for name, receipt in schedules.items():
+        point = "s3" if name in ("constrained", "same_bits") else "s2"
+        ensure(
+            receipt["upstream"] == REVISION
+            and not receipt["extensions"]
+            and receipt["inputs"]["point"] == point
+            and receipt["inputs"]["rattle"] == kernel
+            and set(receipt["statements"]) == set(SCHEDULED_CLAIMS + SCHEDULED_MINIMUM)
+            and receipt["imports"] == {k: sha(ROOT / k) for k in SCHEDULED_LIBRARIES.values()},
+            f"Changed scheduled theorem or subject for {name}",
+        )
+    return {f"schedules/{name}/receipt": result for name, result in schedules.items()}
 
 
 def check(compared=None):
@@ -404,6 +441,7 @@ def check(compared=None):
         "Changed SERV RAM implementation or statement set",
     )
     receipts["serv/quoted"] = serv
+    receipts.update(scheduled_receipts(recorded["steps"][-1]["sha256"]))
     for receipt in receipts.values():
         ensure(
             receipt["axioms"] == [] and receipt["kernels"] == ["new", "proved"],
@@ -422,6 +460,14 @@ def check(compared=None):
             for key in strip:
                 actual.pop(key, None)
                 reference.pop(key, None)
+            if name.startswith("schedules/"):
+                # Verify the actual local producer separately. The original
+                # producer is bound to the published comparison above.
+                ensure(
+                    actual["inputs"].pop("rattle") == sha(compared / "wirewitness-kernel"),
+                    f"Wrong scheduled checker in {name}",
+                )
+                reference["inputs"].pop("rattle")
             if name in ("pulse/bank", "ram/axi-ram"):
                 for item in (actual, reference):
                     item["inputs"].pop("manifest")

@@ -142,6 +142,56 @@ def smoke(root, work):
         raise SystemExit("Unexpected delayed mailbox detector in the quick start")
     print("Quick start replayed both detector and price", flush=True)
 
+    filters = root / "integration/filters"
+    config = filters / "marginal.json"
+    args = ["allocate", config, "--json", "--timeout", "480"]
+    curve = json.loads(run(*args, "--delay", "0", "--history", "4", "-o", "curve"))
+    proof("curve")
+    choice = json.loads(run(*args, "--replay", "curve", "--data-bits", "2"))
+    if (
+        curve.pop("decision")["name"] != "s5"
+        or choice.pop("decision")["name"] != "s3"
+        or choice != curve
+        or not curve["complete"]
+        or [(p["states"], p["cost"]) for p in curve["points"]] != [(1, 4), (2, 2), (3, 1), (5, 0)]
+        or not (work / "curve/report.html").is_file()
+    ):
+        raise SystemExit("Unexpected probe allocation in the filter example")
+    for name, expect in (("s5", "ambiguous"), ("s3", "failure")):
+        args = [
+            "scan",
+            config,
+            filters / f"near-miss-{name}.vcd",
+            "--from-allocation",
+            "curve",
+            "--plan",
+            name,
+            "--tap-bus",
+            "near_miss.captured",
+            "--scope",
+            "near_miss",
+            "--skip",
+            "1",
+            "--anchor",
+            "reset",
+            "--reset-net",
+            "near_miss.rst_ni",
+            "--at",
+            "4",
+            "--timeout",
+            "480",
+            "--json",
+        ]
+        capture = json.loads(run(*args, "-o", name))
+        proof(name)
+        if (
+            capture["focus"]["verdict"] != expect
+            or capture["unknown"] != 1
+            or capture != json.loads(run(*args, "--replay", name))
+        ):
+            raise SystemExit(f"Unexpected allocation recording on {name}")
+    print("Four filter allocations and two recordings replayed", flush=True)
+
     run("init", "timing", "--example", "alignment")
     args = ["horizon", "timing/project.json", "--json", "--timeout", "300"]
     plan = json.loads(

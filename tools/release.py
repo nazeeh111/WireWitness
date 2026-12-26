@@ -100,6 +100,7 @@ def files(root=ROOT, notices=None):
         "docs/scan.html",
         "docs/horizon.html",
         "docs/state.html",
+        "docs/allocation.html",
         "kernel/src/main.rt",
         "LICENSE",
         "NOTICE",

@@ -212,5 +212,12 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("bundle", type=Path)
     parser.add_argument("--out", required=True, type=Path)
+    parser.add_argument("--compare", action="store_true", help="match the published study")
     args = parser.parse_args()
     study(args.out, args.bundle)
+    if args.compare:
+        recorded = json.loads((HERE / "marginal-results.json").read_bytes())
+        check(
+            json.loads((args.out / "results.json").read_bytes()) == recorded["checks"],
+            "Changed plans, hardware checks or diagnosis",
+        )

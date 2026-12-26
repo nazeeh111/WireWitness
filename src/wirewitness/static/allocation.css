@@ -102,6 +102,12 @@ output{font:13px var(--mono)}
 #diagnosis{margin-top:12px;font-size:15px;color:var(--text)}
 #diagnosis strong{color:var(--mint)}
 #diagnosis .warn{color:var(--gold)}
+#eligibility{margin:12px 0 0;font-size:14px;color:var(--gold)}
+#compare{color:var(--mint);text-decoration:underline;text-underline-offset:4px;min-height:42px}
+#compare:hover{color:var(--ink)}
+#scope+#details{margin-top:10px}
+.trace .missing{fill:#ffac9920;stroke:#ffac99}
+.trace .recovered{fill:#79e6c21c;stroke:#79e6c2}
 #metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:15px 0 6px;gap:8px}
 #metrics div{padding-right:4px}
 #metrics dt{font-size:13px;color:var(--quiet)}

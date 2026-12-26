@@ -54,6 +54,7 @@
     <section class="panel inspection" aria-labelledby="view-heading">
       <div class="row"><h2 id="view-heading"></h2><span class="pill" id="selected"></span></div>
       <p class="sub" id="view-description"></p>
+      <p id="eligibility" role="status" hidden></p>
       <div id="scope" hidden>
         <div id="traces" class="scope" role="region" aria-label="Trace readings" tabindex="0"></div>
         <div class="scrub">
@@ -64,9 +65,10 @@
         </div>
         <p id="reading" class="mono"></p>
         <div id="diagnosis" aria-live="polite"></div>
+        <button id="compare" type="button"></button>
       </div>
       <div id="details">
-        <h3>Installed monitor</h3>
+        <h3>Monitor hardware</h3>
         <dl id="metrics"></dl>
         <p id="mapping" class="sub"></p>
         <details id="pinout"><summary id="pin-heading">See probe order</summary>

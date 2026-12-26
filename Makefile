@@ -1,14 +1,14 @@
 PYTHON ?= python3
 BAZEL ?= bazel
 JOBS ?= 1
-UI_TESTS = tests/studio.test.mjs tests/track.test.mjs tests/channel.test.mjs tests/scan.test.mjs tests/horizon.test.mjs tests/state.test.mjs
+UI_TESTS = tests/studio.test.mjs tests/track.test.mjs tests/channel.test.mjs tests/scan.test.mjs tests/horizon.test.mjs tests/state.test.mjs tests/allocation.test.mjs
 WW = $(PYTHON) -B ./ww
 RATTLE = build/rattle/rattle
 KIT = build/community
 export PYTHONDONTWRITEBYTECODE := 1
 export PYTHONPATH := $(CURDIR)/src
 
-.PHONY: help ram-study ram-proof serv-study serv-proof pulse-study pulse-proof pulse-compare access-proof access-study memory-study memory-proof wide-axi window-proof window-study horizon-study horizon-proof tape-proof recurrence filters filter-proof restart-proof scan-study scan-proof scan-check source bootstrap kernel community community-deps check-logic quote adaptive-proof tracking-proof channel-proof axis-proof cell-proof channels peripherals channel-map lut-proof check-tour doctor test test-all test-ui test-live test-portable stress-observer demo studio tour bench integrated scaling scope arbiter fifo wheel release
+.PHONY: help allocation-study allocation-proof ram-study ram-proof serv-study serv-proof pulse-study pulse-proof pulse-compare access-proof access-study memory-study memory-proof wide-axi window-proof window-study horizon-study horizon-proof tape-proof recurrence filters filter-proof restart-proof scan-study scan-proof scan-check source bootstrap kernel community community-deps check-logic quote adaptive-proof tracking-proof channel-proof axis-proof cell-proof channels peripherals channel-map lut-proof check-tour doctor test test-all test-ui test-live test-portable stress-observer demo studio tour bench integrated scaling scope arbiter fifo wheel release
 
 help:
 	@printf '%s\n' \
@@ -33,6 +33,8 @@ help:
 	  'make test-live     Exercise a real local HTTP studio from inspection to replay evidence' \
 	  'make tour          Rebuild all six recorded experiments for the offline studio' \
 	  'make scan-proof    Recheck four whole AXI timelines and reading advice with both AnTT kernels' \
+	  'make allocation-study  Rebuild, route and check the OpenTitan probe and memory curve' \
+	  'make allocation-proof  Prove five scheduled observers and reject nine altered claims' \
 	  'make access-study  Compare legal alphabets, independent clears and monitored writes' \
 	  'make access-proof  Prove the six-state AXI-Lite monitor and all-delay bounds after access-study' \
 	  'make pulse-study   Compare delayed AXI writes through 128 clocks after access-study' \
@@ -162,6 +164,7 @@ tour:
 	$(PYTHON) tools/tour.py --build
 	$(PYTHON) tools/channel_lab.py --render
 	$(PYTHON) tools/check_scan.py --render
+	$(PYTHON) tools/allocation_lab.py --render
 	$(PYTHON) tools/state_lab.py --render
 	$(PYTHON) tools/identity.py
 
@@ -169,9 +172,18 @@ check-tour:
 	$(PYTHON) tools/check_tour.py
 	$(PYTHON) tools/state_lab.py --replay
 	$(PYTHON) tools/check_memory.py
+	$(PYTHON) tools/allocation_lab.py --replay
 	$(PYTHON) tools/check_scan.py
 	$(PYTHON) tools/channel_lab.py --replay
 	$(WW) track src/wirewitness/examples/pipeline.json --replay docs/evidence/pipeline/bundle --timeout 420
+
+ALLOCATION_ROOT ?= build/allocation
+allocation-study:
+	$(WW) allocate integration/filters/marginal.json --delay 0 --history 4 --route --timeout 480 -o "$(ALLOCATION_ROOT)/curve"
+	$(PYTHON) integration/filters/check_marginal.py "$(ALLOCATION_ROOT)/curve" --out "$(ALLOCATION_ROOT)/comparison" --compare
+
+allocation-proof:
+	$(PYTHON) benchmarks/allocation/schedules.py --out build/schedules --prove
 
 ACCESS_ROOT ?= build/legal-data
 access-study:
