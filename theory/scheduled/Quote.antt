@@ -1,0 +1,167 @@
+-- Input order and both tapes are least significant bit first.
+-- Every legal drive has the effect of a row in the control table.
+from std.Bool use Bool, true, false, not, ◌&&◌, false≢true, true≢false
+from std.List use List, [], map, ◌∷◌, drop, length
+from std.Logic use inl, inr, ◌⊎◌
+from std.Nat use ℕ, zero, suc, ◌≤◌, ◌+◌, dec_le, zero-le, suc-le-suc
+from std.Nat use le-add_right, not-suc-le-zero, le_of_suc-le-suc
+from std.Option use Option, none, some, get_or
+from std.Path use sym, refl, subst, ◌≡◌
+from residual.Counts use Slots
+from residual use Tape, lag, gate, push, pad, Clock, sample, epoch
+from access use Plant, Legal, Prefix, end-state
+from allocation use Plan, observe, Works, master, states, Evidence, transport
+from sticky use fired, Distinguishes
+use scheduled as S
+
+@dimensions@
+
+pub data Control : Type 0 where
+@states@
+
+abbrev Drive : Type 0
+Drive = Tape Bool inputs
+abbrev Move : Type 0
+Move = Control × Drive
+abbrev Bus : Type 0
+Bus = Tape Bool width
+abbrev Probe : Type 0
+Probe = Tape Bool pins
+
+-- Disallowed drive words have no transition in the quoted model.
+abbrev row : Control → Drive → Bool × Bus × Bool × Control
+@moves@
+
+abbrev reset : Control → Bool
+@reset@
+
+abbrev plant : Plant Control Move
+plant = record {
+    start = reset; source = λ x. x.0;
+    next = λ x. (row x.0 x.1).3; allow = λ x. (row x.0 x.1).0
+}
+
+abbrev hit : Move → Bool
+hit x = (row x.0 x.1).2
+abbrev menu : Move → Bus
+menu x = (row x.0 x.1).1
+
+-- These are the two signed AND graphs, before any enumeration of
+-- their answers. Every incoming reset valuation has an image and
+-- every independent observer entry has a reset-rooted access path.
+abbrev Seed : Type 0
+Seed = Tape Bool seeds
+abbrev Bits : Type 0
+Bits = Tape Bool registers
+abbrev encode : Control → Bits
+@encoding@
+abbrev reset-logic : Seed → Bits
+reset-logic u =
+@initial@
+abbrev boot : Seed → Control
+@boot@
+pub seeded : (u : Seed) → (encode (boot u) ≡ reset-logic u) × (reset (boot u) ≡ true)
+@seeded@
+pub image : (s : Control) → reset s ≡ true → (u : Seed) × (boot u ≡ s)
+@image@
+pub reachable : (s : Control) → (u : Seed) × (xs : List Move) ×
+    Legal plant (boot u) xs × (end-state plant (boot u) xs ≡ s)
+@reachable@
+
+abbrev logic : Bits → Drive → Bool × Bus × Bool × Bits
+logic q u =
+@graph@
+pub modeled : (s : Control) (u : Drive) →
+    let a = logic (encode s) u in
+    let e : Move = (s, u) in
+    (a.0 ≡ plant.allow e) ×
+    (plant.allow e ≡ true → (a.1 ≡ menu e) × (a.2 ≡ hit e) × (a.3 ≡ encode (plant.next e)))
+@modeled@
+
+-- Padding hidden entries with false keeps the group positions fixed.
+abbrev free : Move → Bus
+free e = @free@
+@group@
+@buy@
+abbrev decode : Bus × (Slots actions → Option Bus) → Probe
+decode b = @decode@
+abbrev see : Move → Probe
+see e = decode (observe actions free group buy e)
+
+pub observations : (e : Move) → see e ≡ (let v = menu e in @project@)
+@observations@
+
+-- Hardware lookup. Read the case assignments independently of the
+-- six-field allocation rules. Include the emitted zero default.
+@phase@
+@memory@
+abbrev hardware : Tape Bool key-width → S.Code k × Bool
+@hardware@
+abbrev table : S.Table l p k Probe
+table i q st w =
+    let a = phase-bits i.0 in
+    let b = data-bits q in
+    hardware @key@
+
+pub data Rule : Type 0 where
+@rules@
+abbrev declared : Rule → S.Phase l p × Bool × S.Code k × Probe × Bool × S.Code k
+@declared@
+pub agrees : (r : Rule) →
+    let a = declared r in table a.0 a.2 a.1 a.3 ≡ (a.5, a.4)
+@agreement@
+
+-- Multiple register states can correspond to the same plant state.
+-- The relation stores the complete D-bit pending queue for each.
+pub data Index : Type 0 where
+@indices@
+abbrev Tuple : Type 0
+Tuple = S.Registers l p k × Control × Tape Bool d
+abbrev item : Index → Tuple
+@relation@
+
+abbrev R : S.Registers l p k → Control → Tape Bool d → Type 0
+R = S.Listed d l p k item
+
+pub initialize : (s : Control) → R (S.initial l p k) s (pad d false)
+@initialize@
+
+abbrev Goal : Tuple → Move → Type 0
+Goal a x = plant.allow x ≡ true →
+    ((warm ≤ a.0.0.0) →
+        (S.read l p k table a.0 (see x)).1 ≡ lag d a.2 (hit x)) ×
+    R (S.advance l p k table warm a.0 (see x)) (plant.next x) (push d a.2 (hit x))
+
+-- Every input drive is checked at every row, including different
+-- realizations of the same current probe symbol.
+pub transitions : (i : Index) (u : Drive) → Goal (item i) ((item i).1, u)
+@transitions@
+
+pub follows : (i : Index) → S.Follows plant hit see d warm l p k table item (item i)
+follows i (s, u) allowed same =
+    subst (Goal (item i)) (sym (λ t. (same t, u))) (transitions i u) allowed
+
+pub certificate : S.Checked plant hit see d warm l p k table R
+certificate = S.from-rows plant hit see d warm l p k table item initialize follows
+
+steady : warm ≤ l
+steady = @steady@
+
+pub implemented : Works (S.armed plant) (S.event hit) d warm (le-add_right d h)
+    actions free group buy (suc k)
+implemented = S.independent plant hit actions free group buy decode d h l p k table R steady certificate
+
+abbrev regs : List (Clock Move) → S.Registers l p k
+regs = S.execute l p k table warm see
+
+pub active : (s : Control) (xs : List (Clock Move)) (x : Move) →
+    Legal (S.armed plant) s (x ∷ epoch xs) →
+    (S.signals l p k table warm see (regs xs) (sample x) ≡
+        gate (dec_le warm (length (epoch xs))) (S.event hit (drop d (x ∷ epoch xs)))) ×
+    ((regs xs).2 ≡ fired (S.event hit) d warm (epoch xs))
+active = S.every-clock (S.armed plant) hit see d warm l p k table R (le-add_right d h) steady certificate
+
+pub latched : (s : Control) (xs : List (Clock Move)) (x : Move) →
+    Legal (S.armed plant) s (x ∷ epoch xs) →
+    (regs (sample x ∷ xs)).2 ≡ fired (S.event hit) d warm (x ∷ epoch xs)
+latched = S.after-edge (S.armed plant) hit see d warm l p k table R (le-add_right d h) steady certificate

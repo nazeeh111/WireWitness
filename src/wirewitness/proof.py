@@ -11,6 +11,7 @@ import shutil
 from pathlib import Path
 
 from .common import Budget, Error, Limit, ProcessFailure, canonical, digest, execute
+from .matrix import Matrix
 from .model_claim import ModelClaim
 from .optimum import Optimum
 from .packing import Payment
@@ -36,7 +37,7 @@ def executable():
 def inputs(problem):
     if isinstance(problem, Optimum):
         return len(problem.model.inputs) + problem.prefix
-    return 0 if isinstance(problem, (Payment, ModelClaim)) else len(problem.seeds)
+    return 0 if isinstance(problem, (Payment, ModelClaim, Matrix)) else len(problem.seeds)
 
 
 def words(problem, tree=None, limit=100000):
@@ -49,8 +50,8 @@ def words(problem, tree=None, limit=100000):
         if tree is None:
             return problem.header() + [1, limit, len(problem.order), *problem.order]
         return problem.header() + [0, *tree]
-    if isinstance(problem, (Payment, ModelClaim)):
-        require(tree is None or tree == [0], "Model or payment response must be a single leaf")
+    if isinstance(problem, (Payment, ModelClaim, Matrix)):
+        require(tree is None or tree == [0], "Expected a single proof leaf")
         return problem.header()
     if tree is None:
         if problem.seeds.count(2) > 512:
@@ -61,11 +62,15 @@ def words(problem, tree=None, limit=100000):
 
 def frame(problems, trees=None, limit=100000):
     require(trees is None or len(trees) == len(problems), "Wrong number of proofs")
-    lines = [f"771 {len(problems)}"]
+    lines = [f"771 {len(problems)}".encode("ascii")]
     for i, p in enumerate(problems):
-        values = words(p, trees[i] if trees is not None else None, limit)
-        lines.append(" ".join(map(str, values)))
-    return ("\n".join(lines) + "\n").encode("ascii")
+        tree = trees[i] if trees is not None else None
+        if isinstance(p, Matrix):
+            require(tree is None or tree == [0], "Expected a single proof leaf")
+            lines.append(p.encode())
+        else:
+            lines.append(" ".join(map(str, words(p, tree, limit))).encode("ascii"))
+    return b"\n".join([*lines, b""])
 
 
 def shape(tokens, num_seeds):

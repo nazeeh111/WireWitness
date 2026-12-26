@@ -18,10 +18,11 @@ from .horizon_tail import Tail
 from .obligations import indices
 from .plant import Plant, last_sample
 from .scheduled import Scheduled
-from .spec import integer, require
+from .spec import MAX_BUDGET, integer, require
 from .validation import ice40
 
 FORMAT = "wirewitness.allocation/1"
+MATRIX_FORMAT = "wirewitness.allocation/2"
 MAX_TRIALS = 128
 MAX_POINTS = 64
 MAX_FILES = 5 + 3 * MAX_POINTS
@@ -43,12 +44,12 @@ class Point:
         return (self.states - 1).bit_length()
 
 
-def implementation(project, p, time, plan, budget):
+def implementation(project, p, time, plan, budget, *, legacy):
     if isinstance(plan, dict) and "scheduled" in plan:
         require(set(plan) == {"selected", "scheduled", "charges"}, "Invalid scheduled reporter")
         buy = indices(plan["selected"], p.w)
         pins, _ = p.project(p.mask(buy))
-        t = Scheduled(p, time, pins, plan["scheduled"], budget)
+        t = Scheduled(p, time, pins, plan["scheduled"], budget, legacy=legacy)
         p.check_pins(buy, t.pins)
         return Point(t, t.states, sum(p.costs[i] for i in buy), tuple(buy))
     require(
@@ -70,14 +71,34 @@ def implementation(project, p, time, plan, budget):
     return Point(t, states, sum(p.costs[i] for i in buy), tuple(buy))
 
 
+def check_query(query):
+    require(
+        isinstance(query, dict) and set(query) == {"bits", "states", "rate", "budget"},
+        "Invalid allocation query",
+    )
+    bits, states = query["bits"], query["states"]
+    require(bits is None or states is None, "Choose a limit in either data bits or states")
+    if bits is not None:
+        integer(bits, "data bits", 0, 512)
+    if states is not None:
+        integer(states, "data states", 1, 1 << 512)
+    integer(query["rate"], "bit cost")
+    if query["budget"] is not None:
+        integer(query["budget"], "probe budget", 0, MAX_BUDGET)
+
+
 class Allocation:
-    def __init__(self, project, record=None, *, delay=None, history=None, limit=None, timeout=300):
+    def __init__(
+        self, project, record=None, *, delay=None, history=None, limit=None, initial=None, timeout=300
+    ):
         self.project = project = project.fresh()
         self._origin = project.origin
         budget = Budget(timeout)
         if record is None:
             from .allocation_search import discover
 
+            if initial is not None:
+                check_query(initial)
             prior = 0 if history is None else history
             trials = (
                 MAX_TRIALS
@@ -86,15 +107,21 @@ class Allocation:
             )
             p = Plant(project, budget=budget, auto_project=True)
         else:
-            require(delay is history is limit is None, "Replay uses the saved allocation contract")
+            require(
+                delay is history is limit is initial is None,
+                "Replay uses the saved allocation contract",
+            )
             record = deepcopy(record)
             require(
                 isinstance(record, dict)
-                and set(record) == {"format", "delay", "history", "plant", "cuts", "plans"}
-                and record["format"] == FORMAT
+                and set(record) - {"initial"}
+                == {"format", "delay", "history", "plant", "cuts", "plans"}
+                and record["format"] in (FORMAT, MATRIX_FORMAT)
                 and isinstance(record["plant"], dict),
                 "Invalid allocation record",
             )
+            if "initial" in record:
+                check_query(record["initial"])
             delay, prior = record["delay"], record["history"]
             p = Plant(project, record=record["plant"])
         self.time = time = Clock(integer(delay, "delay", 0, 64), integer(prior, "history", 0, 64))
@@ -108,8 +135,12 @@ class Allocation:
                 "delay": delay,
                 "history": prior,
                 "plant": p.record,
+                **({"initial": deepcopy(initial)} if initial is not None else {}),
                 **discover(project, p, time, budget, trials),
             }
+            # Only schedule tables use the shared native step circuit.
+            if any("scheduled" in plan for plan in record["plans"]):
+                record["format"] = MATRIX_FORMAT
         require(canonical(record["plant"]) == canonical(p.record), "Changed transition table")
         rows, plans = record["cuts"], record["plans"]
         require(
@@ -118,6 +149,11 @@ class Allocation:
             and isinstance(plans, list)
             and len(plans) <= MAX_POINTS,
             "Too many allocation points or obstacles",
+        )
+        require(
+            record["format"] == FORMAT
+            or any(isinstance(plan, dict) and "scheduled" in plan for plan in plans),
+            "Missing scheduled observer in matrix bundle",
         )
         self.record = record
         self.problems = list(p.problems)
@@ -131,7 +167,7 @@ class Allocation:
 
         self.points = []
         for plan in plans:
-            point = implementation(project, p, time, plan, budget)
+            point = implementation(project, p, time, plan, budget, legacy=record["format"] == FORMAT)
             if self.points:
                 last = self.points[-1]
                 require(
@@ -232,7 +268,7 @@ class Allocation:
         self._check()
         p = self.plant
         result = {
-            "format": FORMAT,
+            "format": self.record["format"],
             "binding": self.project.binding,
             "top": p.w.spec.top,
             "event": p.w.spec.event,
@@ -246,6 +282,7 @@ class Allocation:
             "observed": list(p.w.spec.observed),
             "actions": p.w.public_actions(),
             "budget": p.w.spec.budget,
+            **({"initial": self.record["initial"]} if "initial" in self.record else {}),
             "control": {
                 "states": len(p.states),
                 "moves": len(p.moves),
@@ -298,15 +335,22 @@ class Allocation:
                     files[name + "-" + key] = hardware[key].encode()
         return files
 
+    def render(self, files):
+        from .allocation_viewer import render
+
+        return render(self, files)
+
     def save(self, path):
         require(self.trees, "Allocation needs native checks")
-        write_files(path, self.project.binding, self.files(), max_files=MAX_FILES)
+        files = self.files()
+        files["report.html"] = self.render(files)
+        write_files(path, self.project.binding, files, max_files=MAX_FILES)
 
     @classmethod
     def replay(cls, project, path, *, timeout=300, eda=True):
         data = read_files(path, project.binding, max_files=MAX_FILES)
         obj = cls(project, read_record(data, "allocation.json"), timeout=timeout)
-        verify_artifacts(obj, data, timeout, measurements=True)
+        verify_artifacts(obj, data, timeout, measurements=True, viewer=True)
         if eda:
             obj.validate(timeout)
         return obj

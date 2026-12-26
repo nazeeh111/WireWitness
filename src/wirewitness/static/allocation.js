@@ -1,0 +1,367 @@
+"use strict";
+const by = id => document.getElementById(id);
+const set = (id,text) => { by(id).textContent = text; };
+const node = (tag, text="", style="") => {
+  const result = document.createElement(tag);
+  result.textContent = text;
+  if (style) result.className = style;
+  return result;
+};
+const data = JSON.parse(by("experiment").textContent);
+const r = data.report, points = r.points, lab = data.captures;
+const number = n => n.toLocaleString("en-US");
+const unit = (n, label) => number(n)+" "+label+(n===1?"":"s");
+const names = indices => indices.map(i=>r.actions[i].name).join(" + ");
+const file = Object.keys(data.downloads).find(name => name.endsWith(".zip"));
+let current, witness = 0, pair = 0;
+
+function download(name) {
+  const bytes = Uint8Array.from(atob(data.downloads[name].data),c=>c.charCodeAt(0));
+  const a=node("a");
+  a.href=URL.createObjectURL(new Blob([bytes],{type:"application/octet-stream"}));
+  a.download=name;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+
+function read(id, max, empty) {
+  const field=by(id);
+  if (field.validity?.badInput) return NaN;
+  if (field.value==="") return empty;
+  if (!/^\d+$/.test(field.value)) return NaN;
+  const value=Number(field.value);
+  return value<=max ? value : NaN;
+}
+
+// Match the CLI. Prices of incomplete curves are proved only on their covered suffix.
+function decide(bits, budget, rate, named=false) {
+  if ([bits,budget,rate].some(Number.isNaN)) return {message:"Use whole numbers within the limits. State counts start at one."};
+  if (!points.length) return {message:"No exact report at this deadline."};
+  const fits=points.filter(q=>(named?q.states:q.bits)<=bits);
+  if (!fits.length) {
+    return {message:bits < (named?r.minimum_states_lower:Math.ceil(Math.log2(r.minimum_states_lower)))
+      ?"Even the full menu needs at least "+unit(r.minimum_states_lower,"data state")+"."
+      :"Unknown at this storage limit. The search stopped before resolving it."};
+  }
+  const available=fits.filter(q=>q.cost<=budget);
+  if (!available.length) return {message:"This data limit requires a probe budget of at least "+number(fits.at(-1).cost)+"."};
+  const cost=q=>q.bits*rate+q.cost;
+  available.sort((a,b)=>cost(a)-cost(b) || a.cost-b.cost || a.states-b.states);
+  const q=available[0];
+  const prefix=!rate||r.complete ? "Minimum" : "Feasible";
+  const message=rate ? prefix+" total "+number(cost(q))+" with "+q.name+" · "+number(q.cost)+" for probes + "+number(q.bits*rate)+" for data."
+    :prefix+" probe price "+number(q.cost)+" with "+q.name+".";
+  return {q, message};
+}
+
+function priceRows() {
+  const root=by("frontier"), header=node("div","","keys");
+  for (const label of ["States","Bits","Purchase","Price"]) header.append(node("span",label));
+  root.append(header);
+  for (const q of points) {
+    const btn=node("button","","slot");
+    btn.id="choice-"+q.name;
+    btn.append(node("span",number(q.states)),node("span",number(q.bits)),
+               node("span",names(q.selected)||"No added probes"),node("strong",number(q.cost)));
+    btn.setAttribute("aria-label", unit(q.states,"data state")+", "+unit(q.bits,"bit")+", "+
+      (names(q.selected)||"no added probes")+", price "+q.cost);
+    btn.onclick=()=>inspect(q);
+    root.append(btn);
+  }
+}
+
+function recommend(){
+  const named=by("use-states").getAttribute("aria-pressed")==="true";
+  const cap=read("bits",named?2**512:512,Infinity);
+  const result=decide(named && cap===0 ? NaN : cap,read("budget",1e15,Infinity),read("rate",1e9,0),named);
+  set("answer",result.message);
+  by("answer").classList.toggle("warn",!result.q);
+  by("answer").dataset.plan=result.q?.name||"";
+  if (result.q) inspect(result.q);
+}
+
+function units(named) {
+  by("use-bits").setAttribute("aria-pressed",String(!named));
+  by("use-states").setAttribute("aria-pressed",String(named));
+  by("bits").min=named?"1":"0";
+  by("bits").max=named?(1n<<512n).toString():"512";
+  set("capacity-label",named?"Data states":"Data bits");
+}
+function defaults() {
+  units(r.initial?.states!=null);
+  by("bits").value=String(data.state_limit??r.initial?.bits??(lab?"2":""));
+  by("budget").value=String(r.initial?.budget??r.budget??"");
+  by("rate").value=String(r.initial?.rate??0);
+  recommend();
+}
+
+function svg(tag,attrs,text) {
+  const x=document.createElementNS("http://www.w3.org/2000/svg",tag);
+  for(const [name,value] of Object.entries(attrs)) x.setAttribute(name,String(value));
+  if(text!=null) x.textContent=text;
+  return x;
+}
+
+// Each column is a single settled pre-edge reading. Break the trace at unknowns.
+function draw(id, tracks, {at,split,limit=40}={}) {
+  const n=tracks[0].bits.length;
+  const step=n>22?31:n>10?42:64;
+  const left=Math.max(90,Math.min(limit,Math.max(...tracks.map(x=>x.label.length)))*8+23);
+  const w=left+n*step+14, h=42+tracks.length*34;
+  const space=by(id);
+  const picture=svg("svg",{class:"trace",viewBox:"0 0 "+w+" "+h,role:"img",
+    "aria-label":tracks.map(t=>t.label+" "+t.bits).join(". ")});
+  // Reserve a legible width for long buses, then allow horizontal scrolling.
+  picture.style.minWidth=Math.min(w,Math.max(410,w*.81))+"px";
+  picture.style.maxWidth=Math.round(w*1.32)+"px";
+  if(split!=null) picture.append(svg("rect",{class:"pair-zone",x:left+split*step,y:0,width:(n-split)*step,height:h}));
+  if(at!=null) picture.append(svg("rect",{class:"cursor",x:left+at*step,y:0,width:step,height:h}));
+  for(let i=0;i<n;i++) {
+    const x=left+i*step;
+    picture.append(svg("line",{class:"grid",x1:x,x2:x,y1:27,y2:h-8}),
+      svg("text",{class:"tick",x:x+step/2,y:20,"text-anchor":"middle"},i));
+  }
+  for(const [row,track] of tracks.entries()){
+    const y=44+row*34;
+    const title=track.label.length>limit ? "…"+track.label.slice(1-limit) : track.label;
+    const name=svg("text",{class:"net",x:left-12,y:y+4,"text-anchor":"end"},title);
+    name.append(svg("title",{},track.label));
+    picture.append(name);
+    let path="",last=false;
+    for(let i=0;i<n;i++) {
+      const x=left+i*step, bit=track.bits[i];
+      const level=y+(bit==="1"?-9:9);
+      if(bit==="0"||bit==="1") {
+        path+=(last?"V"+level:"M"+x+" "+level)+"H"+(x+step);
+        last=true;
+      } else {
+        const c=x+step/2;
+        picture.append(svg("path",{class:"unknown",d:"M"+(c-7)+" "+(y-7)+"l14 14m0 -14l-14 14"}));
+        last=false;
+      }
+    }
+    picture.append(svg("path",{class:"wire "+(track.color||""), d:path}));
+  }
+  if(split!=null) {
+    const x=left+split*step;
+    picture.append(svg("line",{class:"mark",x1:x,x2:x,y1:25,y2:h-7}));
+  }
+  space.replaceChildren(picture);
+  if(at!=null && space.clientWidth>0) {
+    const x=(left+(at+.5)*step)*picture.clientWidth/w;
+    if(x<space.scrollLeft||x>space.scrollLeft+space.clientWidth)
+      space.scrollLeft=Math.max(0,x-.65*space.clientWidth);
+  }
+}
+
+function captured() {
+  const t=Number(by("sample").value);
+  const w=lab[current.name].bus;
+  const tracks=current.pins.map(p=>{
+    const age=/^stored_vector_q\[(\d+)\]$/.exec(p.net);
+    const label=age?"Age "+(Number(age[1])+1):({filter_i:"Input",filter_o:"Output",enable_i:"Enable"})[p.net];
+    return {label,bits:w.map(x=>x.at(-p.index-1)).join(""),color:age?"hot":""};
+  });
+  draw("traces",tracks,{at:t});
+  set("cursor","Sample "+t);
+  by("prev").disabled=t===0;
+  by("next").disabled=t===w.length-1;
+  set("reading",tracks.map(b=>b.label+" "+(b.bits[t]==="x"?"unknown":b.bits[t])).join("  ·  "));
+}
+
+function captureInfo(q){
+  const c=lab[q.name];
+  const hidden=c.focus.verdict==="ambiguous";
+  set("view-heading","Did the four highs arrive?");
+  set("view-description","The VCD lost the input at sample 1. The monitor itself saw every bit. Inspect the readings just before each edge.");
+  by("sample").max=String(c.samples-1);
+  const banner=node("strong",hidden?"Still ambiguous at sample 15. ":"Confirmed at sample 4. ",hidden?"warn":"");
+  let message="Both 1011 and 1111 fit the first four inputs. The public pins never recover the missing bit in this capture.";
+  if(!hidden) {
+    const first=q.selected[0]+1;
+    message="Age "+first+" copies the missing input into sample "+(first+1)+". It reads high, completing 1111 before the falling edge.";
+  }
+  by("diagnosis").replaceChildren(banner,document.createTextNode(message));
+  captured();
+}
+
+function inspect(q){
+  current=q;
+  for(const other of points) by("choice-"+other.name).setAttribute("aria-pressed",String(q===other));
+  const m=q.monitor;
+  const cost=q.cost, high=q.price_through;
+  const range=high==null ? number(q.states)+" or more" : high===q.states?number(high):number(q.states)+"–"+number(high);
+  set("selected",q.name+" · price "+number(cost));
+  if(lab) captureInfo(q);
+  else {
+    set("view-heading",names(q.selected)||"No added probes");
+    set("view-description","This purchase is cheapest at "+range+" data "+(high===1?"state":"states")+". "+
+      (m.kind==="scheduled"?"The clock starts repeating at sample "+m.transient+" with period "+m.period+".":"The phase counter stops when the reporter is ready."));
+  }
+  const fields=[["Data bits",q.bits],["Phase bits",m.phase_bits??m.startup_bits],["Sticky",m.sticky_bits],["RTL bits",m.state_bits]];
+  by("metrics").replaceChildren(...fields.map(([label,value])=>{
+    const item=node("div");
+    item.append(node("dt",label),node("dd",value));
+    return item;
+  }));
+  const map=r.mapping?.[q.name];
+  set("mapping",map ? "Recorded standalone iCE40 estimate · "+map.ff+" FF · "+map.lut4+" LUT4"+
+    (map.route?" · "+map.route.logic_cells+" placed logic cells":"")+".": "The total counts declared state bits before synthesis. Probe price measures the purchase only.");
+  set("pin-heading",unit(q.pins.length,"connected pin")+" · bit order");
+  set("pins",q.pins.map(p=>"probe["+p.index+"]  "+p.net).join("\n")||"The placeholder port supplies no data.");
+  const available=!!data.downloads[q.rtl];
+  by("rtl").hidden=!available;
+  set("rtl","Save "+q.rtl);
+  by("rtl").onclick=()=>download(q.rtl);
+  set("top",available?"SystemVerilog · ww_monitor":"See "+q.rtl+" in your export.");
+  reasons();
+  commands();
+}
+
+function reasons(){
+  const q=current;
+  let summary;
+  if(!q) summary="The whole menu hides a difference. More data states cannot help at this deadline.";
+  else if(!q.cost) summary="No purchase can beat a price of zero. The comparisons below show when a smaller data allowance forces a purchase.";
+  else if(q.charges) {
+    const claims=q.charges.map(([j,c])=>"rule "+(q.active[j]+1)+" pays "+number(c)).join(", ");
+    summary="Price "+number(q.cost)+" is necessary. In the checked accounting, "+claims+". Total charges to any one action fit its price.";
+  } else summary="The active requirements overlap. The checked cover excludes every purchase below "+number(q.cost)+".";
+  set("why",summary);
+  by("cut").hidden=by("pair").hidden=!r.cuts.length;
+  if(!r.cuts.length){
+    set("why","A single data state with the free readings already achieves zero cost.");
+    return;
+  }
+  const inputs=r.cuts.map((c,i)=>{
+    const text="Rule "+(i+1)+" · "+(c.kind==="collision"?"every capacity":"below "+number(c.states)+" states");
+    const option=node("option",text+(q?.active.includes(i)?" · active":""));
+    option.value=String(i);
+    return option;
+  });
+  const first=q?.charges?.[0]?.[0];
+  witness=first==null ? (q?.active[0]??0) : q.active[first];
+  by("cut").replaceChildren(...inputs);
+  inputs[witness].selected=true;
+  pair=0;
+  showPair();
+}
+
+function showPair(){
+  const c = r.cuts[witness], proof = data.witnesses[witness];
+  const packing=c.kind==="packing";
+  let paths=proof.paths, split=0;
+  if(packing){
+    let i=0,j=1;
+    for(let h=0;h<pair;h++) {
+      j++;
+      if(j===c.states){i++;j=i+1;}
+    }
+    paths=proof.pairs[pair].map(([choice,tail],side)=>proof.prefixes[side?j:i][choice].concat(tail));
+    split=proof.prefixes[0][0].length;
+    set("premise", "Histories "+(i+1)+" and "+(j+1)+" of "+c.states+
+      " · after "+unit(split,"sample")+" · sticky "+proof.sticky+" · "+proof.entry+" entry");
+    set("pair-index", (pair+1)+" / "+number(proof.pairs.length));
+    by("earlier").disabled=pair===0;
+    by("later").disabled=pair+1===proof.pairs.length;
+  } else set("premise","Opposite answers from an identical recording · reachable entry");
+  by("pair-move").hidden=!packing||proof.pairs.length<=1;
+  const available=new Set(data.free);
+  data.groups.forEach((bits,i)=>{if(!c.separators.includes(i)) bits.forEach(bit=>available.add(bit));});
+  const symbols=(i,k)=>paths[i].map(edge=>data.moves[edge][k]).join("");
+  const tracks=[];
+  // Show both paths explicitly, including the equality of the tail.
+  for(const bit of [...available].slice(0,4)) {
+    tracks.push({label:"A · "+data.signals[bit],bits:symbols(0,bit+1)});
+    tracks.push({label:"B · "+data.signals[bit],bits:symbols(1,bit+1),color:"alt"});
+  }
+  tracks.push({label:"A · event",bits:symbols(0,0),color:"hot"},
+              {label:"B · event",bits:symbols(1,0),color:"alt"});
+  draw("twins",tracks,{split,limit:30});
+  const end=paths[0].length-1, event=end-r.delay;
+  const result="The event differs at sample "+event+". The alarms must differ at sample "+end+".";
+  const agreement=available.size?
+    (available.size===1?"The available signal agrees":"All "+unit(available.size,"available signal")+" agree")+
+    (packing?" from sample "+split+". ":" throughout. "):"No available pins can distinguish the pair. ";
+  const conclusion=packing?"The two prefixes therefore need distinct data codes. Every pair among the "+c.states+" histories has such a test.":"No amount of memory separates these paths.";
+  set("meaning",agreement+result+" "+conclusion);
+  const show=available.size>4?"Showing four of "+available.size+" signals. ":"";
+  const need=packing?"Below "+c.states+" data states, ":"At this deadline, ";
+  const alternatives=c.separators.map(i=>r.actions[i].name);
+  const separator=alternatives.length ? need+"at least one of these purchases is necessary for the whole rule. "+alternatives.join(" · ")+"."
+    :"The rule still holds with the entire menu.";
+  set("separator",show+separator+(alternatives.length?" A listed action alone may be insufficient.":""));
+}
+
+function commands(){
+  const base=file==="near-miss.zip"?"project.json":"PROJECT.json";
+  const curve=file==="near-miss.zip"?"evidence":"BUNDLE";
+  const command="wirewitness allocate "+base+" --replay "+curve;
+  let lines=[command+(current?" --data-states "+current.states+" --budget "+current.cost:"")];
+  if(lab&&current&&["s3","s5"].includes(current.name)){
+    lines.push("wirewitness scan project.json near-miss-"+current.name+".vcd --from-allocation evidence --plan "+current.name+
+      " --tap-bus near_miss.captured --scope near_miss --skip 1 --anchor reset --reset-net near_miss.rst_ni --at 4");
+  }
+  set("commands",lines.join("\n\n"));
+  set("package",lab?
+    "Extract the zip and run these commands in that directory. It includes the RTL, project, evidence, and the s3 and s5 captures. In a source checkout use the absolute path to ww in place of wirewitness.":
+    "Use your original project for PROJECT.json and the evidence directory for BUNDLE. Compile a single monitor with the matching prefixed wrapper.");
+}
+
+function start(){
+  set("subject",lab?"OpenTitan / prim_filter":r.top+" / Probe planner");
+  set("title",lab?"One sample short":"Which probes can you leave out?");
+  set("lead",lab?"Five highs would switch the filter. Did the input fall after just four? Switch between the plans to see what survives one missing reading.":
+    "Compare purchases at the same reporting deadline. Inspect the signals, memory and evidence for each design.");
+  const lag=r.delay?unit(r.delay,"clock")+" later":"Same edge";
+  set("timing",lag+" · first valid sample "+(r.history+r.delay));
+  set("entry",unit(r.control.states,"control state")+" · "+unit(r.control.moves,"transition"));
+  set("predicate",r.event);
+  set("assumptions","Read before each rising edge of "+r.clock+". Reset "+r.reset.signal+
+    " is active "+(r.reset.active?"high":"low")+". The monitor may clear at any reachable state. A missed reset pulse is outside this sampled contract. "+
+    (r.assume.length?"Active assumptions include "+r.assume.join(", ")+".":"No additional input restrictions."));
+  set("status",r.complete?(points.length?"Exact prices":"Hidden"):"Partial curve");
+  by("status").classList.toggle("warn",!r.complete||!points.length);
+  by("scope").hidden=!lab;
+  if(points.length) {
+    priceRows();
+    for(const k of ["bits","budget","rate"]) by(k).oninput=recommend;
+    by("reset").onclick=defaults;
+    for(const u of ["bits","states"]) by("use-"+u).onclick=()=>{
+      if(by("use-"+u).getAttribute("aria-pressed")==="true") return;
+      units(u==="states");
+      by("bits").value=current?String(current[u]):"";
+      recommend();
+    };
+    if(!r.complete) set("instructions","Prices are exact from "+unit(points[0].states,"data state")+" up. At least "+unit(r.minimum_states_lower,"state")+" required. Smaller capacities may be unresolved.");
+    if(lab){
+      by("sample").oninput=captured;
+      for(const [id,delta] of [["prev",-1],["next",1]]) by(id).onclick=()=>{
+        by("sample").value=String(Number(by("sample").value)+delta);
+        captured();
+      };
+    }
+    defaults();
+    if(!current) inspect(points.at(-1));
+  } else {
+    set("instructions","Even buying every offered probe hides a required decision.");
+    set("view-heading","No exact monitor");
+    set("view-description","Compare the executions below. Try a later reporting deadline or a new signal.");
+    by("frontier").hidden=by("limits").hidden=by("details").hidden=by("selected").hidden=true;
+    reasons();
+    commands();
+  }
+  by("cut").onchange=()=>{witness=Number(by("cut").value);pair=0;showPair();};
+  by("earlier").onclick=()=>{pair--;showPair();};
+  by("later").onclick=()=>{pair++;showPair();};
+  set("scope-proof","Rattle accepted "+number(r.questions)+" obligations. Replay reconstructs the questions, prices and generated files. The RTL import and question construction remain trusted. Mapping numbers are recorded estimates. No board was tested.");
+  set("digest","Closed transcript · SHA-256 "+data.transcript);
+  by("evidence").hidden=!file;
+  if(file){
+    set("evidence",lab?"Download experiment":"Download evidence");
+    by("evidence").onclick=()=>download(file);
+  }
+}
+start();

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import resource
 import sys
 from itertools import groupby
 from pathlib import Path
@@ -34,16 +35,22 @@ def project(name):
     raise ValueError(name)
 
 
-def bind(out):
+def bind(out, *, expanded=False):
     data = json.loads((out / "results.json").read_bytes())
     require(proof.executable(), "Build the native checker first")
-    receipt = {"kernel": sha(proof.executable().read_bytes()), "checks": {}}
+    receipt = {
+        "kernel": sha(proof.executable().read_bytes()),
+        "encoding": "expanded" if expanded else "matrix",
+        "input": sha((out / "results.json").read_bytes()),
+        "checks": {},
+    }
     work = enumerate(zip(trials(), data["trials"], strict=True))
     for name, group in groupby(work, lambda row: row[1][0][0]):
         budget = Budget(420)
         p = Plant(project(name), budget=budget)
         batch = list(p.problems)
         included = []
+        transitions = 0
         for i, ((_, buy, cost, timing, edges, _), trial) in group:
             require(
                 trial["design"] == name
@@ -69,19 +76,22 @@ def bind(out):
             require(all(trial[k] == v for k, v in check.items()), "Different replay")
             clock = Clock(timing.delay, timing.history)
             pins, _ = p.project(p.mask(buy))
-            q = Scheduled(p, clock, pins, table, budget)
+            q = Scheduled(p, clock, pins, table, budget, legacy=expanded)
+            transitions += q.transitions
             p.check_pins(buy, q.pins)
             batch.extend(q.problems)
             included.append(i)
         if included:
             trees = proof.check(batch, timeout=420)
-            size = len(proof.frame(batch, trees))
+            transcript = proof.frame(batch, trees)
+            size = len(transcript)
             receipt["checks"][name] = {
                 "trials": included,
                 "questions": len(trees),
                 "plant_questions": len(p.problems),
                 "closed_bytes": size,
-                "transcript": sha(proof.frame(batch, trees)),
+                "transitions": transitions,
+                "transcript": sha(transcript),
             }
             print(
                 name,
@@ -99,9 +109,16 @@ def bind(out):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path, help="results from memin.py")
+    parser.add_argument(
+        "--expanded", action="store_true", help="use the earlier one-gate-network-per-step control"
+    )
+    parser.add_argument("--out", type=Path, help="fresh receipt")
     args = parser.parse_args()
-    dest = args.folder / "bindings.json"
+    dest = args.out or args.folder / ("expanded.json" if args.expanded else "bindings.json")
     if dest.exists():
         parser.error("Choose a new output folder for the comparison")
-    result = bind(args.folder)
+    result = bind(args.folder, expanded=args.expanded)
+    unit = 1 if sys.platform == "darwin" else 1024
+    result["driver_peak_bytes"] = unit * resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    result["max_child_peak_bytes"] = unit * resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss
     dest.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n")

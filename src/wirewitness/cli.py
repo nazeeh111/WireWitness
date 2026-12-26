@@ -61,6 +61,7 @@ def doctor():
         ok &= p.returncode == 0 or not required
     print(f"  {'Rattle kernel':<19} {proof.executable() or 'missing'}")
     if proof.executable():
+        from .matrix import Matrix
         from .model_claim import ModelClaim
         from .obligations import Problem
         from .optimum import Optimum
@@ -75,15 +76,24 @@ def doctor():
         cut = ModelClaim(inputs, [(2, 2), (3, 3)], 1, 4, [], [[3]], trials, price.payment)
         prefix = Optimum(cut, [1], [(2, 2)], 3, [3], prefix=1)
         try:
-            accepted = proof.check([sample, price, hidden, optimum, prefix])
+            matrix = Matrix(
+                "two rows",
+                tuple(inputs),
+                ((2, 2), (2, 3), (4, 4)),
+                5,
+                (bytes([0, 1, 0]), bytes([0, 1, 1])),
+            )
+            accepted = proof.check([sample, price, hidden, optimum, prefix, matrix])
         except Error as exc:
             raise Error(
                 "Kernel self-test failed. Check that the native executable supports "
-                f"joint prefix proofs (WireWitness 0.4 or newer).\n{exc}"
+                f"matrix proofs (WireWitness 0.5 or newer).\n{exc}"
             ) from exc
-        if accepted != [[1, 0, 0, 0], [0], [0], [1, 2, 0, 0], [1, 3, 0, 0]]:
+        if accepted != [[1, 0, 0, 0], [0], [0], [1, 2, 0, 0], [1, 3, 0, 0], [0]]:
             raise Error("Kernel self-test failed")
-        print("  Native split tree, price, impossibility, detector and prefix self-tests passed")
+        print(
+            "  Native split tree, price, impossibility, detector, prefix and matrix self-tests passed"
+        )
     else:
         print("  Build the kernel for checked results. Use --explore only for preliminary searches.")
         ok = False

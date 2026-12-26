@@ -113,17 +113,20 @@ def reuse(project, path, kind):
     from .engine import read_files, read_record
 
     if kind == "allocation":
-        from .allocation import MAX_FILES
+        from .allocation import FORMAT, MATRIX_FORMAT, MAX_FILES
 
         source = read_files(path, project.binding, max_files=MAX_FILES)
     else:
         source = read_files(path, project.binding)
     record = read_record(source, f"{kind}.json")
     require(isinstance(record.get("plant"), dict), "Missing transition certificate")
-    # Allocation supports projected rows from its first format.
-    version = 2 if "independent" in record["plant"] and kind != "allocation" else 1
-    require(version == 1 or kind == "horizon", "Unexpected symbolic rows in tracker certificate")
-    require(record.get("format") == f"wirewitness.{kind}/{version}", f"Expected a {kind} bundle")
+    if kind == "allocation":
+        # Both matrix and original allocation proofs may use projected rows.
+        require(record.get("format") in (FORMAT, MATRIX_FORMAT), "Expected an allocation bundle")
+    else:
+        version = 2 if "independent" in record["plant"] else 1
+        require(version == 1 or kind == "horizon", "Unexpected symbolic rows in tracker certificate")
+        require(record.get("format") == f"wirewitness.{kind}/{version}", f"Expected a {kind} bundle")
     plant = Plant(project, record=record["plant"])
     trees = read_record(source, "proof.json").get("trees")
     require(

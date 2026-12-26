@@ -6,9 +6,9 @@ import json
 from pathlib import Path
 
 from . import proof
-from .allocation import MAX_TRIALS, Allocation
+from .allocation import MAX_TRIALS, Allocation, check_query
 from .engine import Project
-from .spec import MAX_BUDGET, integer, load_project, require
+from .spec import load_project, require
 
 
 def decision(report, bits=None, rate=0, budget=None, *, states=None):
@@ -18,14 +18,10 @@ def decision(report, bits=None, rate=0, budget=None, *, states=None):
     return the minimum price required to lift it. Unit charges on data
     bits are an optional second objective, unrelated to mapped area.
     """
-    bits = None if bits is None else integer(bits, "data bits", 0, 512)
-    rate = integer(rate, "bit cost")
-    require(bits is None or states is None, "Choose a limit in either data bits or states")
-    if states is not None:
-        states = integer(states, "data states", 1, 1 << 512)
+    check_query({"bits": bits, "states": states, "rate": rate, "budget": budget})
     cap = states if bits is None else 1 << bits
     fitting = [row for row in report["points"] if cap is None or row["states"] <= cap]
-    budget = report["budget"] if budget is None else integer(budget, "probe budget", 0, MAX_BUDGET)
+    budget = report["budget"] if budget is None else budget
     query = {
         "data_bits": bits,
         "data_states": states,
@@ -112,13 +108,15 @@ def describe(report, answer, path):
 
 def run(args):
     require(proof.executable(), "Allocation needs the native checker. Run ww doctor.")
-    if args.data_bits is not None:
-        integer(args.data_bits, "data bits", 0, 512)
-    if args.data_states is not None:
-        integer(args.data_states, "data states", 1, 1 << 512)
-    integer(args.bit_cost, "bit cost")
-    if args.budget is not None:
-        integer(args.budget, "probe budget", 0, MAX_BUDGET)
+    request = None
+    if any(x is not None for x in (args.data_bits, args.data_states, args.bit_cost, args.budget)):
+        request = {
+            "bits": args.data_bits,
+            "states": args.data_states,
+            "rate": args.bit_cost or 0,
+            "budget": args.budget,
+        }
+        check_query(request)
     project = Project(*load_project(args.project), seconds=args.timeout)
     path = args.replay or args.out
     if args.replay:
@@ -131,7 +129,12 @@ def run(args):
         require(args.delay is not None, "Choose a reporting delay with --delay")
         require(not path.exists() and not path.is_symlink(), "Choose a fresh output directory")
         plan = Allocation(
-            project, delay=args.delay, history=args.history, limit=args.limit, timeout=args.timeout
+            project,
+            delay=args.delay,
+            history=args.history,
+            limit=args.limit,
+            initial=request,
+            timeout=args.timeout,
         )
         plan.certify(timeout=args.timeout)
         if not args.no_eda:
@@ -141,7 +144,7 @@ def run(args):
     if not args.replay:
         plan.save(path)
     report = plan.report()
-    answer = decision(report, args.data_bits, args.bit_cost, args.budget, states=args.data_states)
+    answer = decision(report, **(request or report.get("initial", {})))
     if args.json:
         print(json.dumps({**report, "decision": answer}, sort_keys=True))
     else:
@@ -168,7 +171,6 @@ def add_parser(sub):
     p.add_argument(
         "--bit-cost",
         type=int,
-        default=0,
         help="add this integer price per data bit, independent of the probe budget",
     )
     p.add_argument(

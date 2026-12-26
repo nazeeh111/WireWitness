@@ -12,6 +12,7 @@ from collections import deque
 from .access import MAX_GATES, MAX_SEEDS
 from .common import Limit, canonical, digest
 from .hardware import probe_map
+from .matrix import Matrix
 from .obligations import Network
 from .plant import explicit_columns, pack_words
 from .scheduled_rtl import ScheduledRTL
@@ -131,8 +132,140 @@ def _step_problem(p, t, rows, edges, budget):
     )
 
 
+def _step_matrix(p, t, rows, edges, budget):
+    """A shared circuit checks an initial state and an active step on every row.
+
+    Build two independent lists of obligations. Zip by position, cycling
+    the shorter list. This covers even initial states with no outgoing
+    move. Every row must pass both checks, with no mode bit or padding.
+    """
+    count, a, b = t._shape()
+    w = len(p.state_names)
+    names = []
+    widths = []
+
+    def field(name, width):
+        first = 2 + len(names)
+        widths.append(width)
+        names.extend(f"{name}:{j}" for j in range(width))
+        return list(range(first, first + width))
+
+    def registers(key):
+        return (
+            field(key + ".phase", a),
+            field(key + ".sticky", 1),
+            field(key + ".control", w),
+            field(key + ".queue", t.delay),
+            field(key + ".code", b),
+        )
+
+    initial, clear, seed, empty, zero = registers("initial")
+    entry = field("entry", w)
+    phase, flag, state, queue, data = registers("source")
+    clock = field("rule.phase", a)
+    sticky = field("rule.sticky", 1)
+    key = field("rule.code", b)
+    symbol = field("rule.word", len(t.chosen))
+    reply = field("rule.alarm", 1)
+    step = field("rule.next", b)
+    later, held, target, shifted, code = registers("target")
+    source = field("move.source", w)
+    drive = field("move.drive", len(p.inputs))
+    event = field("move.event", 1)
+    next_state = field("move.target", w)
+
+    n = Network(dict.fromkeys(names, 0))
+    checks = [n.matches(initial + clear + empty + zero, 0)]
+
+    def equal(left, right):
+        checks.extend(n.inv(n.xor(x, y)) for x, y in zip(left, right, strict=True))
+
+    equal(seed, entry)
+    equal(state, source)
+    equal(phase + flag + data, clock + sticky + key)
+    equal(step, code)
+    equal(target, next_state)
+
+    # The plant proofs fix the menu and complete set of legal moves.
+    # Re-evaluate the actual input, control successor and paid readings.
+    drives = dict(zip(p.state_names, state, strict=True))
+    drives.update(zip(p.inputs, drive, strict=True))
+    mapping = {k: drives[name] for k, name in p.w.graph.names.items()}
+    roots = [p.w.legal, p.w.event, *(p.ports[j] for j in t.chosen), *p.after]
+    legal, hit, *values = n.lower(p.w.graph, roots, mapping)
+    checks.append(legal)
+    equal([hit], event)
+    equal(values, symbol + target)
+    delayed = [hit, *queue]
+    equal(delayed[:-1], shifted)
+
+    def either(x, y):
+        return n.nand(n.inv(x), n.inv(y))
+
+    def at_least(bound):
+        # Little-endian. Each higher bit supersedes the earlier comparison
+        # when unequal, and passes it through when equal.
+        if bound >= 1 << a:
+            return 0
+        result = 1
+        for j, x in enumerate(phase):
+            result = n.land(x, result) if bound >> j & 1 else either(x, result)
+        return result
+
+    # No input supplies the expected answer or clock update.
+    checks.append(n.inv(at_least(count)))
+    wrap = n.matches(phase[::-1], count - 1)
+    carry = 1
+    following = []
+    for j, x in enumerate(phase):
+        y = n.xor(x, carry)
+        following.append(either(wrap, y) if t.transient >> j & 1 else n.land(n.inv(wrap), y))
+        carry = n.land(x, carry)
+    equal(later, following)
+    equal(reply, [n.land(at_least(t.fill), delayed[-1])])
+    equal(held, [either(flag[0], reply[0])])
+
+    root = n.inv(n.all(checks))
+    size = max(len(p.states), len(edges))
+    Matrix.check_size(len(n.inputs), len(n.gates), size)
+
+    def register_values(i):
+        age, flag, q, pending, data = rows[i]
+        return age, flag, p.states[q], pending, data
+
+    def encode(i):
+        budget.remaining()
+        j = i % len(p.states)
+        src, idx, rule, dst = edges[i % len(edges)]
+        q, _, event, target, drive = p.moves[idx]
+        values = (
+            *register_values(j),
+            p.states[j],
+            *register_values(src),
+            *t.rules[rule],
+            *register_values(dst),
+            p.states[q],
+            drive,
+            event,
+            p.states[target],
+        )
+        bits = bytearray((0, 1))
+        for value, width in zip(values, widths, strict=True):
+            require(0 <= value < 1 << width, "Unrepresentable scheduled field")
+            bits.extend((value >> k) & 1 for k in range(width))
+        return bytes(bits)
+
+    return Matrix(
+        "Scheduled rules on every legal step from any reachable entry",
+        tuple(n.inputs),
+        tuple(n.gates),
+        root,
+        tuple(encode(i) for i in range(size)),
+    )
+
+
 class Scheduled(ScheduledRTL):
-    def __init__(self, p, time, chosen, record, budget):
+    def __init__(self, p, time, chosen, record, budget, *, legacy=False):
         require(
             isinstance(record, dict) and set(record) == {"transient", "period", "states", "rules"},
             "Invalid scheduled implementation",
@@ -159,7 +292,8 @@ class Scheduled(ScheduledRTL):
         self._shape()
         rows, edges = _closure(p, self, budget)
         self.relation, self.transitions = len(rows), len(edges)
-        self.problems = [_step_problem(p, self, rows, edges, budget)]
+        translate = _step_problem if legacy else _step_matrix
+        self.problems = [translate(p, self, rows, edges, budget)]
 
     def _identity(self):
         return digest(

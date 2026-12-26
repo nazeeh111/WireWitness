@@ -1,0 +1,35 @@
+-- A matched packing bound applies to competitors using any fixed
+-- function of the purchased observations, including duplicate taps.
+abbrev Offered : Type 0
+Offered = Bus × (Slots actions → Option Bus)
+@restore-groups@
+abbrev expand : Probe → Offered
+expand w = (@restore-free@, λ i. restore i w)
+@restore-proof@
+pub readback : (x : Move) → expand (see x) ≡ observe actions free group buy x
+readback x = λ t. (free x, λ i. restored i x t)
+
+abbrev cut : ℕ
+cut = @cut@
+abbrev flag : Bool
+flag = @flag@
+pub past : warm ≤ cut
+past = @past@
+
+@paths@
+@histories@
+pub distinct : (i j : S.Code k) → (i ≡ j) ⊎
+    Distinguishes (S.armed plant) (S.event hit) d warm cut
+        (le-add_right d h) past flag see (history i) (history j)
+@pairs@
+
+pub lower : (m : ℕ) → Works (S.armed plant) (S.event hit) d warm (le-add_right d h)
+    actions free group buy m → suc k ≤ m
+lower =
+    let early = le-add_right d h in
+    let need = states (suc k) in
+    let base = transport (S.armed plant) (S.event hit) d warm early see expand need
+        (cut, past, flag, (history, distinct)) in
+    master (S.armed plant) (S.event hit) d warm early (observe actions free group buy) need
+        (subst (λ bus. Evidence (S.armed plant) (S.event hit) d warm early bus need)
+            (λ t x. readback x t) base)

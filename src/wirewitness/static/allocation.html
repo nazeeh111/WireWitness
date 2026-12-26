@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="@policy@">
+<meta name="description" content="Explore the price of observing a hardware event. Trade probe wires for monitor memory and inspect the histories behind each limit.">
+<title>WireWitness · Probe planner</title>
+<style>@css@</style>
+</head>
+<body>
+<a class="skip" href="#choice">Skip to probe choices</a>
+<header>
+  <div class="wrap bar">
+    <div class="brand"><svg viewBox="0 0 56 36" width="39" height="26" fill="none" stroke-width="4" aria-hidden="true">
+      <path d="M2 3H10V32H22V3H34V32H46V3H54" stroke="currentColor"/>
+      <path d="M2 14H10V32H22V14H34V21H46V14H54" stroke="var(--mint)"/>
+    </svg>WireWitness</div>
+    <nav aria-label="Report"><a href="#reasons">Why this price?</a>
+      <a href="#replay">Replay</a>
+      <a href="https://github.com/nazeeh111/WireWitness/blob/main/docs/allocation.md" rel="noreferrer">Guide ↗</a></nav>
+  </div>
+</header>
+<main class="wrap">
+  <div class="intro">
+    <div><p class="eyebrow" id="subject"></p>
+      <h1 id="title">Which probes can you leave out?</h1>
+      <p id="lead"></p></div>
+    <div class="contract"><p id="timing"></p><p id="entry"></p></div>
+  </div>
+  <details id="model"><summary>Sampling contract and RTL condition</summary>
+    <pre id="predicate"></pre><p id="assumptions"></p>
+  </details>
+  <div id="desk">
+    <section class="panel" id="choice" aria-labelledby="plan-heading">
+      <div class="row"><h2 id="plan-heading">Probe choices</h2><span class="pill" id="status"></span></div>
+      <p class="sub" id="instructions">Choose a row to inspect its hardware and evidence.</p>
+      <div id="frontier"></div>
+      <div id="limits">
+        <div class="row"><h3>Set your limits</h3><button type="button" id="reset">Reset</button></div>
+        <div id="units" role="group" aria-label="Memory units">
+          <button type="button" id="use-bits" aria-pressed="true">Binary bits</button>
+          <button type="button" id="use-states" aria-pressed="false">Data states</button>
+        </div>
+        <div class="inputs">
+          <label><span id="capacity-label">Data bits</span><input id="bits" type="number" min="0" max="512" step="1" inputmode="numeric" placeholder="Any"></label>
+          <label>Probe budget<input id="budget" type="number" min="0" max="1000000000000000" step="1" inputmode="numeric" placeholder="Any"></label>
+          <label>Cost per bit<input id="rate" type="number" min="0" max="1000000000" step="1" inputmode="numeric" value="0"></label>
+        </div>
+        <p id="answer" role="status"></p>
+        <p class="sub">Budget covers probes only. The bit price applies to data, excluding phase and sticky.</p>
+      </div>
+    </section>
+    <section class="panel inspection" aria-labelledby="view-heading">
+      <div class="row"><h2 id="view-heading"></h2><span class="pill" id="selected"></span></div>
+      <p class="sub" id="view-description"></p>
+      <div id="scope" hidden>
+        <div id="traces" class="scope" role="region" aria-label="Trace readings" tabindex="0"></div>
+        <div class="scrub">
+          <button id="prev" aria-label="Previous sample">−</button>
+          <input id="sample" type="range" min="0" value="4" step="1" aria-label="Inspect sample">
+          <button id="next" aria-label="Next sample">+</button>
+          <output id="cursor" for="sample"></output>
+        </div>
+        <p id="reading" class="mono"></p>
+        <div id="diagnosis" aria-live="polite"></div>
+      </div>
+      <div id="details">
+        <h3>Installed monitor</h3>
+        <dl id="metrics"></dl>
+        <p id="mapping" class="sub"></p>
+        <details id="pinout"><summary id="pin-heading">See probe order</summary>
+          <pre id="pins"></pre>
+        </details>
+        <div class="actions"><button class="download" id="rtl">Save monitor</button><span id="top"></span></div>
+      </div>
+    </section>
+  </div>
+  <section id="reasons" aria-labelledby="reasons-heading">
+    <div class="row"><h2 id="reasons-heading">What rules out a cheaper solution?</h2>
+      <select id="cut" aria-label="Choose a proof witness"></select></div>
+    <p id="why"></p>
+    <div id="pair">
+      <div class="row pair-head">
+        <p id="premise"></p>
+        <div id="pair-move"><button id="earlier" aria-label="Previous pair">←</button>
+        <output id="pair-index"></output><button id="later" aria-label="Next pair">→</button></div>
+      </div>
+      <div class="scroll" tabindex="0" role="region" aria-label="Aligned observations and event values"><div id="twins"></div></div>
+      <p id="meaning"></p>
+      <p id="separator" class="sub"></p>
+    </div>
+  </section>
+  <section id="replay" aria-labelledby="replay-heading">
+    <div class="row"><h2 id="replay-heading">Replay the evidence</h2><button id="evidence" class="download"></button></div>
+    <p id="scope-proof"></p>
+    <pre id="commands"></pre>
+    <p id="package"></p>
+    <p id="digest" class="mono"></p>
+  </section>
+</main>
+<footer class="wrap"><span>WireWitness · Probe planner</span>
+  <a href="https://github.com/nazeeh111/WireWitness" rel="noreferrer">Source and installation ↗</a></footer>
+<noscript>Enable JavaScript to explore this offline report. The same results are available in report.json.</noscript>
+<script type="application/json" id="experiment">@payload@</script>
+<script>@app@</script>
+<!-- @licenses@ -->
+</body></html>
