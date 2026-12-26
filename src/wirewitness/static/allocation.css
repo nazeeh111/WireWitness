@@ -70,6 +70,7 @@ details[open] summary{margin-bottom:12px}
 .slot:hover{background:var(--soft)}
 .slot[aria-pressed="true"]{background:#18372e;border-left-color:var(--mint);color:var(--ink)}
 .slot[aria-pressed="true"] strong{color:var(--mint)}
+.slot span:first-child,.slot span:nth-child(2){white-space:nowrap}
 .slot span:nth-child(3){font:400 13px/1.4 "Public Sans",sans-serif}
 #limits,#details{margin-top:20px;border-top:1px solid var(--rule);padding-top:18px}
 #reset{font-size:14px;color:var(--mint)}
@@ -138,7 +139,7 @@ footer{margin-top:36px!important;border-top:1px solid var(--rule);padding-block:
 #path .delayed{color:var(--gold)}
 .transport-band{display:flex;gap:2px;margin:12px 0 7px;border-radius:3px;overflow:hidden}
 .transport-band span{background:currentColor;height:10px}
-.arrival-table{min-width:280px;max-height:320px;overflow:auto;font:13px/1.45 var(--mono)}
+.arrival-table{min-width:0;max-height:320px;overflow:auto;font:13px/1.45 var(--mono)}
 .arrival-table>div{display:grid;grid-template-columns:1fr 72px 110px;gap:6px;padding:11px 15px;border-bottom:1px solid var(--soft);overflow-wrap:anywhere}
 .arrival-table .strong{color:var(--quiet)}
 .arrival-table .wanted{color:var(--mint);background:#182923}
@@ -156,11 +157,20 @@ footer{margin-top:36px!important;border-top:1px solid var(--rule);padding-block:
   .panel,#pair{padding:14px}
   #metrics{grid-template-columns:repeat(2,1fr)}
   #frontier{margin-inline:-6px}
-  .slot,.keys{padding-inline:6px;grid-template-columns:41px 35px minmax(55px,1fr) 42px;gap:6px}
+  .slot,.keys{padding-inline:6px;grid-template-columns:52px 34px minmax(55px,1fr) 42px;gap:6px}
+  .arrival-table>div{grid-template-columns:minmax(0,1fr) 54px 96px;padding:9px 10px}
   .slot{min-height:47px}
   .slot strong{font-size:18px}
   select,.download,#pair-move{width:100%}
   #pair-move{justify-content:space-between}
   #cut{font-size:14px}
   #reasons,#replay{margin-top:22px}
+}
+@media(max-width:425px){
+  .arrival-table{max-height:380px}
+  .arrival-table>div{grid-template-columns:minmax(0,1fr) 55px;gap:1px 8px;padding:8px 10px}
+  .arrival-table span:nth-child(2){text-align:right}
+  .arrival-table span:last-child{grid-column:1/-1;font-size:12px}
+  .arrival-table .strong span:last-child{position:absolute;clip-path:inset(50%)}
+  .arrival-table>div:not(.strong) span:first-child{font-weight:550}
 }

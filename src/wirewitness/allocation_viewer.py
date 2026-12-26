@@ -21,6 +21,7 @@ def earlier_view(saved, rebuilt):
             "499faaef160dec1222977aecfc5cf3e369d82e52c20e290b0439b862033d8ba8",  # 0.5.0
             "3917f99e0700cb0f0ee6b71b7787c9b1a09de966ddc171999c8221a5ca28a8ab",  # 773cf16
             "4cbe01741b40eea9fa1fdac2b22bdd46478cd4427ded4d4cf569851be9a3c2a9",  # eceea95
+            "b9e658fd8dfbe7e0e76347d10c60f7bb4a79c82c4001fd1224eb2ee5321db9b5",  # e590941
         },
     )
 

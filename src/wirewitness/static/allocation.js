@@ -229,7 +229,7 @@ function inspect(q){
   if(lab) captureInfo(q);
   else if(losses){
     set("view-heading",q.pins.length+" copies of one event");
-    set("view-description","Take the first available copy, then overwrite it if a later copy arrives. At least one must arrive for every event. The valid flag only measures elapsed time.");
+    set("view-description","Take the first available copy, then overwrite it if a later copy arrives. At least one must arrive for each event owed. The valid flag only measures elapsed time.");
     pathDiagram(q);
   } else if(pipeline){
     const age=m.age;
@@ -454,7 +454,7 @@ function start(){
   if(losses) {
     set("title","What survives a missing reading?");
     set("lead","Allow up to "+unit(losses,"lost reading")+
-      " of each event across different clocks. A limit per clock would give a different guarantee.");
+      " of each owed event across different clocks. A limit per clock would give a different guarantee.");
   }
   if(deep){
     set("subject","OpenTitan / 128-stage input filter");
