@@ -2,6 +2,12 @@
 
 This is an index of decisions that affect interpretation of evidence. For commands, start at [installation](install.md) and [replay](verification.md). Each receipt describes one run. Build locally to check it again.
 
+## 2026-12-26 · Separate elapsed time from knowledge
+
+The [moving outage](../integration/erasures/switched.vcd) leaves alarm low for a real pulse. Preserve the compact Boolean monitor for designs with a delivery guarantee. On [request](qualify.md), retain exactly its physical pins and carry a third value for a missing event. The original probe price remains a fact about the original contract. The [new bound](../theory/ternary/Lib.antt) concerns data states on these fixed pins when any number of copies may disappear.
+
+Rebuild the allocation inside the new bundle. Cut the regenerated monitor at the register bits, digit cells and physical taps, then check distinct local NAND questions with Rattle. Independently compare the full step with two Boolean queues in Yosys. Neither check detects an incorrect presence flag or a reset pulse that misses every clock.
+
 ## 2026-12-26 · Recover signed pin labels and separate audit counts from deadlines
 
 A bus declared `[-1:0]` passed import, synthesis and Icarus. Its own packed VCD failed when the scanner rejected `pipe[-1]`. Allow signed final selectors only in capture mappings, still resolved against the imported circuit. The [round trip](../tests/test_erasure_io.py) uses the generated wrapper with reversed age order, an unowed launch lost before warm-up and three correct alarms. Count all missing launches but warn about due alarms only under an identified schedule. Copy scan settings and public reports to keep caller annotations separate from replay inputs.

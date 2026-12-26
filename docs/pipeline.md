@@ -44,6 +44,10 @@ Drive `ww_present[i]` on either wrapper, or `present[i]` on the standalone monit
 
 For each owed event at time `u ≥ H`, at least one of the selected copies must be present at its own arrival time `u + age[i]`. Missed data on the other lanes may be arbitrary. The monitor carries the earliest available value and overwrites it on a later valid copy. No mask history is stored. **Valid means the deadline has arrived.** This circuit does not detect a violation of the delivery assumption. A failed sensor that silently supplies a wrong bit, a missing clock or a delayed validity flag is outside the model.
 
+### Distinguish a clear result from a missed sample
+
+If the delivery assumption can break, keep the same lanes and generate a [monitor with a known bit](qualify.md). It reports an unknown result when every selected copy of a due event is absent. This costs extra memory because a pending event now has three possible readings.
+
 ### When the input has a long history
 
 [Open the long-delay planner](https://nazeeh111.github.io/WireWitness/deep.html) or use [the offline copy](deep.html). Choose **2¹²⁷ − 1**, then **2¹²⁷**. The price drops from five to one. The first choice retains the age-127 tap and needs only 96 data bits. Allowing exactly one more code makes it possible to keep the earlier sample in a 127-bit reporter instead. Download the project and [replay either choice](../integration/erasures/deep/replay.md).

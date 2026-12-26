@@ -7,9 +7,9 @@ import re
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from .attachment import check_attachment
+from .attachment import check_attachment, check_qualified_ports
 from .common import Error, Limit, execute, tool
-from .hardware import GUARD_OUTPUTS
+from .hardware import wrapper_outputs
 from .rtl import PRIMS
 from .spec import require
 
@@ -37,10 +37,10 @@ def _interface(p):
     return (p["direction"], len(p["bits"]), p.get("offset", 0), p.get("upto", 0), p.get("signed", 0))
 
 
-def _wiring(top, circuit, guard, width, *, masked=False):
+def _wiring(top, circuit, guard, width, *, masked=False, qualified=False):
     """Check actual instance connections independently of the Verilog emitter."""
     ports, cells, s = top["ports"], top["cells"], circuit.spec
-    flags = ("valid", *(GUARD_OUTPUTS if guard else ("alarm", "sticky")))
+    flags = wrapper_outputs(guard, masked, qualified, width)
     expected = {k: _interface(v) for k, v in circuit.ports.items()}
     expected.update({"ww_" + k: ("output", 1, 0, 0, 0) for k in flags})
     if not s.reset:
@@ -48,6 +48,11 @@ def _wiring(top, circuit, guard, width, *, masked=False):
     if masked:
         expected["ww_present"] = ("input", width, 0, 0, 0)
     require({k: _interface(v) for k, v in ports.items()} == expected, "Wrapper port shape changed")
+    if qualified:
+        ids = [bit for p in ports.values() for bit in p["bits"]]
+        require(
+            all(type(bit) is int for bit in ids) and len(set(ids)) == len(ids), "Aliased port bits"
+        )
     observer_type = "ww_guard" if guard else "ww_monitor"
 
     def only(kind):
@@ -211,7 +216,7 @@ def _compare(job, circuit, gate, taps, timeout):
     }
 
 
-def check_preservation(job, circuit, rtl, timeout, taps, *, masked=False):
+def check_preservation(job, circuit, rtl, timeout, taps, *, masked=False, qualified=False):
     """Re-import the actual generated wrapper and check its DUT and taps."""
     require(rtl in ("monitor.sv", "guard.sv"), "Unexpected observer file")
     script = (
@@ -221,7 +226,17 @@ def check_preservation(job, circuit, rtl, timeout, taps, *, masked=False):
     )
     execute([tool("yosys"), "-Q", "-p", script], cwd=job, timeout=timeout)
     revised = json.loads((job / "reimport.json").read_text())["modules"]
-    _wiring(revised["ww_instrumented"], circuit, rtl == "guard.sv", len(taps["bits"]), masked=masked)
+    width = len(taps["bits"])
+    _wiring(
+        revised["ww_instrumented"],
+        circuit,
+        rtl == "guard.sv",
+        width,
+        masked=masked,
+        qualified=qualified,
+    )
+    if qualified:
+        check_qualified_ports(revised, width)
     return _compare(job, circuit, revised["ww_exposed"], taps, timeout)
 
 

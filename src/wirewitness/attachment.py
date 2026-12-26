@@ -7,7 +7,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from .common import execute, tool
-from .hardware import GUARD_OUTPUTS, clear_signal, instance, port_decls
+from .hardware import clear_signal, instance, port_decls, wrapper_outputs
 from .rtl import port_labels
 from .spec import require
 
@@ -50,12 +50,9 @@ def subject(circuit):
     return instance(circuit, name="ww_subject", module=module)
 
 
-def _outputs(guard):
-    return ("valid", *(GUARD_OUTPUTS if guard else ("alarm", "sticky")))
-
-
-def source_attachment(circuit, pins, *, guard=False, masked=False):
+def source_attachment(circuit, pins, *, guard=False, masked=False, qualified=False):
     """Return a synthesizable wrapper, or None when probes require internal nets."""
+    outputs = wrapper_outputs(guard, masked, qualified, len(pins))
     if unavailable_pins(circuit, pins):
         return None
     s = circuit.spec
@@ -72,15 +69,14 @@ def source_attachment(circuit, pins, *, guard=False, masked=False):
     if s.reset is None:
         ports.append("input wire ww_clear")
     if masked:
-        require(pins and not guard, "Masked monitors need live probes")
         ports.append(f"input wire [{len(pins) - 1}:0] ww_present")
-    ports.extend(f"output wire ww_{k}" for k in _outputs(guard))
+    ports.extend(f"output wire ww_{k}" for k in outputs)
     observer = "ww_guard" if guard else "ww_monitor"
     filename = "guard.sv" if guard else "monitor.sv"
     connections = [f".clk({s.clock})", f".clear({clear_signal(s)})", f".probe({probe})"]
     if masked:
         connections.append(".present(ww_present)")
-    connections.extend(f".{k}(ww_{k})" for k in _outputs(guard))
+    connections.extend(f".{k}(ww_{k})" for k in outputs)
     return "\n".join(
         [
             f"// Compile with the original RTL and {filename}. Use ww_attached as top.",
@@ -124,6 +120,19 @@ def _shape(port):
     )
 
 
+def check_qualified_ports(modules, width):
+    """A named connection alone does not fix direction or vector indexing."""
+    ports = modules["ww_monitor"]["ports"]
+    expected = {
+        "clk": ("input", 1, 0, 0, 0),
+        "clear": ("input", 1, 0, 0, 0),
+        "probe": ("input", width, 0, 0, 0),
+        "present": ("input", width, 0, 0, 0),
+        **{k: ("output", 1, 0, 0, 0) for k in ("valid", "known", "alarm", "sticky")},
+    }
+    require({k: _shape(p) for k, p in ports.items()} == expected, "Qualified monitor ports changed")
+
+
 def _connection(ports, token):
     """Resolve an original index independently of the generated concatenation."""
     if "[" not in token:
@@ -138,9 +147,19 @@ def _connection(ports, token):
 
 
 def check_attachment(
-    circuit, pins, sources, observer_text, wrapper_text, *, guard=False, masked=False, timeout=120
+    circuit,
+    pins,
+    sources,
+    observer_text,
+    wrapper_text,
+    *,
+    guard=False,
+    masked=False,
+    qualified=False,
+    timeout=120,
 ):
     """Re-elaborate. Check wiring and parameters, separately from observer correctness."""
+    outputs = wrapper_outputs(guard, masked, qualified, len(pins))
     s = circuit.spec
     require(not unavailable_pins(circuit, pins), "Internal net in source attachment")
     require(set(sources) == set(s.sources), "Source list differs from project")
@@ -153,7 +172,7 @@ def check_attachment(
         expected["ww_clear"] = ("input", 1, 0, 0, 0)
     if masked:
         expected["ww_present"] = ("input", len(pins), 0, 0, 0)
-    for name in _outputs(guard):
+    for name in outputs:
         expected["ww_" + name] = ("output", 1, 0, 0, 0)
     require({name: _shape(p) for name, p in ports.items()} == expected, "Changed source interface")
     ids = [bit for p in ports.values() for bit in p["bits"]]
@@ -188,11 +207,13 @@ def check_attachment(
         "clear": clear,
         "probe": [_connection(ports, k) for k in nets] or ["0"],
         **({"present": ports["ww_present"]["bits"]} if masked else {}),
-        **{k: ports["ww_" + k]["bits"] for k in _outputs(guard)},
+        **{k: ports["ww_" + k]["bits"] for k in outputs},
     }
     require(
         observer["type"] == ("ww_guard" if guard else "ww_monitor")
         and observer["connections"] == expected_connections,
         "Observer or probe wiring changed",
     )
+    if qualified:
+        check_qualified_ports(modules, len(pins))
     return {"dut_ports": len(circuit.ports), "pin_bits": len(nets)}
