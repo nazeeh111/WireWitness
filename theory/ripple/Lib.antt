@@ -1,0 +1,262 @@
+-- Natural-number interpretation of the sparse coverage row arithmetic.
+-- Binary words are little-endian. Each sum retains its final carry.
+-- A reduction tree may pair adjacent components in any parenthesization.
+from std.Bool use Bool, true, false, not, ◌&&◌, false≢true, and-eq-true_iff
+from std.List use List, [], ◌∷◌, ◌++◌
+from std.Nat use ℕ, zero, suc, ◌+◌, ◌≤◌, ◌<◌, le_of_suc-le, suc-le-suc, zero-le
+from std.Nat use suc-add, zero-add, add_assoc, add_left_comm, le_trans, le_of_eq
+from std.Nat use add-le-add, le-add_right, not-le_of_lt
+from std.Path use ap, sym, refl, ◌≡◌, ◌∙◌
+from erasures use Ages, total
+from frontier use fresh
+from columns use Subset, weight, zeroes, lanes, pack, packed-gain
+
+abbrev pub Bits : Type 0
+Bits = List Bool
+
+abbrev unit : Bool → ℕ
+unit false = zero
+unit true = suc zero
+
+abbrev digit : Bool → ℕ → ℕ
+digit x n = n + n + unit x
+
+abbrev pub value : Bits → ℕ
+value [] = zero
+value (x ∷ xs) = digit x (value xs)
+
+abbrev nand : Bool → Bool → Bool
+nand x y = not (x && y)
+
+abbrev xor : Bool → Bool → Bool
+xor false y = y
+xor true y = not y
+
+abbrev sum : Bool → Bool → Bool → Bool
+sum x y b = xor (xor x y) b
+
+abbrev carry : Bool → Bool → Bool → Bool
+carry x y b = nand (nand x y) (nand (xor x y) b)
+
+abbrev pub ripple : Bits → Bits → Bool → Bits
+ripple [] [] b = b ∷ []
+ripple [] (y ∷ ys) b = sum false y b ∷ ripple [] ys (carry false y b)
+ripple (x ∷ xs) [] b = sum x false b ∷ ripple xs [] (carry x false b)
+ripple (x ∷ xs) (y ∷ ys) b = sum x y b ∷ ripple xs ys (carry x y b)
+
+abbrev pub add : Bits → Bits → Bits
+add x y = ripple x y false
+
+cross : (a b c d : ℕ) → a + b + (c + d) ≡ a + c + (b + d)
+cross a b c d = add_assoc a b (c + d) ∙ ap (λ n. a + n) (add_left_comm b c d)
+    ∙ sym (add_assoc a c (b + d))
+
+pub full : (x y b : Bool) → digit (sum x y b) (unit (carry x y b)) ≡ unit x + unit y + unit b
+full false false false = refl
+full false false true = refl
+full false true false = refl
+full false true true = refl
+full true false false = refl
+full true false true = refl
+full true true false = refl
+full true true true = refl
+
+column : (x y b : Bool) (m n : ℕ) →
+    digit (sum x y b) (m + n + unit (carry x y b)) ≡ digit x m + digit y n + unit b
+column x y b m n =
+    let c = unit (carry x y b) in
+    let t = unit (sum x y b) in
+    let h = m + m + (n + n) in
+    ap (λ z. z + t) (cross (m + n) c (m + n) c ∙
+        ap (λ z. z + (c + c)) (cross m n m n)) ∙
+    add_assoc h (c + c) t ∙ ap (λ z. h + z) (full x y b) ∙
+    sym (add_assoc h (unit x + unit y) (unit b)) ∙
+    ap (λ z. z + unit b) (cross (m + m) (n + n) (unit x) (unit y))
+
+pub exact : (xs ys : Bits) (b : Bool) →
+    value (ripple xs ys b) ≡ value xs + value ys + unit b
+exact [] [] b = refl
+exact [] (y ∷ ys) b = ap (digit (sum false y b)) (exact [] ys (carry false y b))
+    ∙ column false y b zero (value ys)
+exact (x ∷ xs) [] b = ap (digit (sum x false b)) (exact xs [] (carry x false b))
+    ∙ column x false b (value xs) zero
+exact (x ∷ xs) (y ∷ ys) b = ap (digit (sum x y b)) (exact xs ys (carry x y b))
+    ∙ column x y b (value xs) (value ys)
+
+pub data Tree : Type 0 where
+    empty : Tree
+    leaf : Bool → Tree
+    pair : Tree → Tree → Tree
+
+abbrev pub bits : Tree → Bits
+bits empty = []
+bits (leaf b) = b ∷ []
+bits (pair x y) = bits x ++ bits y
+
+abbrev pub count : Tree → Bits
+count empty = []
+count (leaf b) = b ∷ []
+count (pair x y) = add (count x) (count y)
+
+join : (xs ys : Bits) → weight (xs ++ ys) ≡ weight xs + weight ys
+join [] ys = sym (zero-add (weight ys))
+join (false ∷ xs) ys = join xs ys
+join (true ∷ xs) ys = ap suc (join xs ys) ∙ sym (suc-add (weight xs) (weight ys))
+
+pub population : (t : Tree) → value (count t) ≡ weight (bits t)
+population empty = refl
+population (leaf false) = refl
+population (leaf true) = refl
+population (pair x y) = exact (count x) (count y) false ∙
+    (λ i. population x i + population y i) ∙ sym (join (bits x) (bits y))
+
+pub pad : (xs : Bits) (n : ℕ) → value (xs ++ zeroes n) ≡ value xs
+pad [] n = base n
+  where
+    base : (m : ℕ) → value (zeroes m) ≡ zero
+    base zero = refl
+    base (suc m) = ap (digit false) (base m)
+pad (x ∷ xs) n = ap (digit x) (pad xs n)
+
+-- Start with borrow=true for A−B−1. The remaining comparison is strict
+-- if the low prefix did not borrow, inclusive otherwise.
+abbrev borrow : Bool → Bool → Bool → Bool
+borrow x y b = nand (nand (not x) y) (nand (not (xor x y)) b)
+
+abbrev pub compare : Bits → Bits → Bool → Bool
+compare [] [] b = b
+compare [] (y ∷ ys) b = compare [] ys (borrow false y b)
+compare (x ∷ xs) [] b = compare xs [] (borrow x false b)
+compare (x ∷ xs) (y ∷ ys) b = compare xs ys (borrow x y b)
+
+abbrev relation : Bool → ℕ → ℕ → Type 0
+relation true m n = m ≤ n
+relation false m n = m < n
+
+gap : (m n : ℕ) → m < n → suc (suc (m + m)) ≤ n + n
+gap m n h = le_trans (le_of_eq (sym (ap suc (suc-add m m)))) (add-le-add h h)
+
+shift : (x y b : Bool) (m n : ℕ) → relation (borrow x y b) m n →
+    relation b (digit x m) (digit y n)
+shift false false false m n h = le_of_suc-le (gap m n h)
+shift false false true m n h = add-le-add h h
+shift false true false m n h = suc-le-suc (add-le-add h h)
+shift false true true m n h = le_trans (add-le-add h h) (le-add_right (n + n) 1)
+shift true false false m n h = gap m n h
+shift true false true m n h = le_of_suc-le (gap m n h)
+shift true true false m n h = suc-le-suc (le_of_suc-le (gap m n h))
+shift true true true m n h = suc-le-suc (add-le-add h h)
+
+pub sound : (xs ys : Bits) (b : Bool) → compare xs ys b ≡ true → relation b (value xs) (value ys)
+sound [] [] false ok = absurd (false≢true ok)
+sound [] [] true ok = zero-le
+sound [] (y ∷ ys) b ok = shift false y b zero (value ys) (sound [] ys (borrow false y b) ok)
+sound (x ∷ xs) [] b ok = shift x false b (value xs) zero (sound xs [] (borrow x false b) ok)
+sound (x ∷ xs) (y ∷ ys) b ok = shift x y b (value xs) (value ys) (sound xs ys (borrow x y b) ok)
+
+flip : (x y b : Bool) → borrow y x (not b) ≡ not (borrow x y b)
+flip false false false = refl
+flip false false true = refl
+flip false true false = refl
+flip false true true = refl
+flip true false false = refl
+flip true false true = refl
+flip true true false = refl
+flip true true true = refl
+
+pub dual : (xs ys : Bits) (b : Bool) → compare ys xs (not b) ≡ not (compare xs ys b)
+dual [] [] b = refl
+dual [] (y ∷ ys) b = ap (compare ys []) (flip false y b) ∙ dual [] ys (borrow false y b)
+dual (x ∷ xs) [] b = ap (compare [] xs) (flip x false b) ∙ dual xs [] (borrow x false b)
+dual (x ∷ xs) (y ∷ ys) b = ap (compare ys xs) (flip x y b) ∙ dual xs ys (borrow x y b)
+
+pub complete : (xs ys : Bits) → value xs ≤ value ys → compare xs ys true ≡ true
+complete xs ys le = decide (compare xs ys true)
+    (λ bad. not-le_of_lt (sound ys xs false (dual xs ys true ∙ ap not bad)) le)
+  where
+    decide : (b : Bool) → ((b ≡ false) → ⊥) → b ≡ true
+    decide true deny = refl
+    decide false deny = absurd (deny refl)
+
+abbrev same : Bits → Bits → Bool
+same [] [] = true
+same [] (y ∷ ys) = false
+same (x ∷ xs) [] = false
+same (x ∷ xs) (y ∷ ys) = not (xor x y) && same xs ys
+
+agrees : (xs ys : Bits) → same xs ys ≡ true → xs ≡ ys
+agrees [] [] ok = refl
+agrees [] (y ∷ ys) ok = absurd (false≢true ok)
+agrees (x ∷ xs) [] ok = absurd (false≢true ok)
+agrees (x ∷ xs) (y ∷ ys) ok =
+    let parts = (and-eq-true_iff (not (xor x y)) (same xs ys)).0 ok in
+    λ i. equal x y parts.0 i ∷ agrees xs ys parts.1 i
+  where
+    equal : (a b : Bool) → not (xor a b) ≡ true → a ≡ b
+    equal true true on = refl
+    equal true false on = absurd (false≢true on)
+    equal false true on = absurd (false≢true on)
+    equal false false on = refl
+
+-- The three arithmetic tests in a transition row. The live-vector
+-- equality is handled separately by columns.packed-next.
+mod _ (prior extra : Bits) (gains : Tree) (out : Bits) (padding : ℕ)
+      (label fee bound need claim : Bits) where
+    abbrev computed : Bits
+    computed = add (add prior extra) (count gains)
+
+    abbrev amount : Bool
+    amount = same computed (out ++ zeroes padding)
+
+    abbrev reached : Bool
+    reached = compare need out true
+
+    abbrev terminal : Bool
+    terminal = nand reached (not (same bound claim))
+
+    abbrev affordable : Bool
+    affordable = compare bound (add label fee) true
+
+    abbrev pub passes : Bool
+    passes = amount && terminal && affordable
+
+    pub decoded : passes ≡ true →
+        (value out ≡ value prior + value extra + weight (bits gains)) ×
+        (value bound ≤ value label + value fee) ×
+        (value need ≤ value out → value bound ≡ value claim)
+    decoded ok = (sum-ok, price-ok, finish-ok)
+      where
+        parts : ((amount && terminal) ≡ true) × (affordable ≡ true)
+        parts = (and-eq-true_iff (amount && terminal) affordable).0 ok
+
+        checks : (amount ≡ true) × (terminal ≡ true)
+        checks = (and-eq-true_iff amount terminal).0 parts.0
+
+        sum-ok : value out ≡ value prior + value extra + weight (bits gains)
+        sum-ok = sym (pad out padding) ∙
+            ap value (sym (agrees computed (out ++ zeroes padding) checks.0)) ∙
+            exact (add prior extra) (count gains) false ∙
+            (λ i. exact prior extra false i + population gains i)
+
+        price-ok : value bound ≤ value label + value fee
+        price-ok = le_trans (sound bound (add label fee) true parts.1)
+            (le_of_eq (exact label fee false))
+
+        enforced : (b : Bool) → nand true (not b) ≡ true → b ≡ true
+        enforced true valid = refl
+        enforced false valid = absurd (false≢true valid)
+
+        finish-ok : value need ≤ value out → value bound ≡ value claim
+        finish-ok le = ap value (agrees bound claim (enforced (same bound claim)
+            (ap (λ b. nand b (not (same bound claim))) (sym (complete need out le)) ∙ checks.1)))
+
+    -- Connect the arithmetic to the packed-column gain. The field
+    -- bindings remain explicit assumptions on decoding a physical row.
+    pub projected : passes ≡ true → (d n : ℕ) (seen x m : Ages) → Subset d seen m →
+        value extra ≡ total (fresh m x) d →
+        bits gains ≡ lanes (λ z v. v && not z) (pack m seen d ++ zeroes n) (pack m x d ++ zeroes n) →
+        value out ≡ value prior + total (fresh seen x) d
+    projected ok d n seen x m subset local-sum incoming =
+        (decoded ok).0 ∙ add_assoc (value prior) (value extra) (weight (bits gains)) ∙
+        ap (λ t. value prior + t)
+            ((λ i. local-sum i + weight (incoming i)) ∙ packed-gain d n seen x m subset)
