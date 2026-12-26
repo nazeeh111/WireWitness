@@ -4,6 +4,8 @@ A valid bit enters a JPEG inverse transform. Four clocks later it reaches the la
 
 These examples let you plan a tap, replay the exported monitor on the original RTL and diagnose two lost readings. The input is the launch signal at each isolated module boundary. No claim is made about image reconstruction or rotation accuracy.
 
+[Read the 127-clock results and run the offline audit](results.md) · [Raw measurements](results.json)
+
 ## Reproduce the experiment
 
 Run from the WireWitness root with Python 3.10+, Icarus Verilog (`iverilog` and `vvp`), Yosys and the [WireWitness toolchain](../../README.md). The package contains the harnesses, projects and a small clock-enable wrapper. Supply the upstream RTL locally with `--source-dir /path/to/checkout` or opt into a one-file download with `--fetch`. Both paths check the pinned SHA-256 before staging or compiling. Use trusted local inputs and keep the generated bundles private if they include upstream code.

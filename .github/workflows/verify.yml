@@ -52,6 +52,7 @@ jobs:
       - run: python3 integration/filters/audit.py
       - run: python3 -B integration/filters/check_installed.py
       - run: python3 integration/recurrence/audit.py
+      - run: python3 -B integration/transport/audit.py
       - run: python3 integration/channel/summarize.py --check
       - run: python3 benchmarks/model_proofs/report.py | diff -u benchmarks/model_proofs/report.md -
       - run: python3 -m unittest discover -s tests -p test_logic.py -v
