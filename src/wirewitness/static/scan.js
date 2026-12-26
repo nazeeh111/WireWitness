@@ -152,7 +152,7 @@ function describe() {
   if(bad()) {
     reason="No history matches the full capture. Sample "+conflict+" is the first contradiction.";
   } else if(paired) {
-    reason="The recordings match through sample "+limit()+". The event at "+target+" differs between histories.";
+    reason=(report.flag_audit?"Both histories agree with the observed tap values through sample "+limit()+". The flag check is separate.":"The recordings match through sample "+limit()+".")+" The event at "+target+" differs between histories.";
   } else if(r.verdict==="ambiguous") {
     reason="Both outcomes at "+target+" remain possible through the last sample.";
   } else if(r.delay===0) {
@@ -163,9 +163,9 @@ function describe() {
   }
   $("#targetTime").textContent="VCD tick "+r.time;
   const answer=$("#answer");
-  answer.textContent=paired?"Both histories fit":status[result];
+  answer.textContent=paired?(report.flag_audit?"Both fit the taps":"Both histories fit"):status[result];
   answer.className=result;
-  $("#reason").textContent=reason;
+  $("#reason").textContent=report.flag_audit && !paired?"Tap evidence only. "+reason:reason;
   const panel=$("#compare");
   panel.replaceChildren();
   if(paired && chosen) {
@@ -229,27 +229,28 @@ function arrivals() {
   for(const {pin,age,i,marks} of points) {
     const at=launch+age, mark=marks[at], bit=item.rows[at]?.word[pin];
     const id="lane"+i;
-    const value=mark==null?"Outside trace":mark==="0"?"Missing":mark==="?"?"Mark unknown":bit==="?"?"Data unknown":"Read "+bit;
+    const value=mark==null?"Outside trace":at>through?"After cutoff":mark==="0"?"Missing":mark==="?"?"Mark unknown":bit==="?"?"Data unknown":"Read "+bit;
     const b=button(id,null,()=>{
-      show(at);
-      plot();
+      if(at>through) setLimit(at);
+      else {show(at);plot()}
       focus(id);
     }, "Inspect lane "+i+" at sample "+at+" · "+item.signals[pin]+" · "+value);
     b.disabled=at>end();
     b.title=item.signals[pin]+" · age "+age;
-    b.append(tag("small","Lane "+i+" · "+at),tag("span",value,mark==="1"&&bit!=="?"?"clear":"ambiguous"));
+    b.append(tag("small","Lane "+i+" · "+at),tag("span",value,at>through?"quiet":mark==="1"&&bit!=="?"?"clear":"ambiguous"));
     if(at>=start && at<start+width()) b.classList.add("inView");
     line.append(b);
   }
   if(!waiting && due<=end()) {
+    const flags=due>through?"After cutoff":item.rows[due].flags;
     const b=button("deadline",null,()=>{
-      show(due);
-      plot();
+      if(due>through) setLimit(due);
+      else {show(due);plot()}
       focus("deadline");
-    },"Inspect flags at sample "+due+" · "+item.rows[due].flags);
+    },"Inspect flags at sample "+due+" · "+flags);
     b.className="deadline"+(due>=start && due<start+width()?" inView":"");
-    b.append(tag("small","Flags · "+due),tag("code",item.rows[due].flags,
-      due===audit.first_mismatch?.sample?"failure":""));
+    b.append(tag("small","Flags · "+due),due>through?tag("span",flags,"quiet"):
+      tag("code",flags,due===audit.first_mismatch?.sample?"failure":""));
     line.append(b);
   }
   path.append(line);
@@ -439,8 +440,15 @@ function flagAudit(audit) {
       "With the taps fixed, reports "+e.start+"–"+t+" conflict for either incoming sticky value.";
     box.append(tag("h3","First flag mismatch at sample "+t),
       tag("p","Recorded "+issue.observed+" · expected "+issue.expected.join(" or ")+
-        " in valid, known, alarm, sticky order. "+when));
-    buttons.append(button("reportEdge","Report "+t,()=>setTarget(t,true)));
+        " in valid, known, alarm, sticky order. "+when+" This check uses the full capture."));
+    buttons.append(button("reportEdge",issue.source==null?"Warmup "+t:"Report "+t,()=>{
+      // A reporting edge is not a new launch. Keep the event that produced it.
+      setTarget(issue.source ?? t);
+      through=Math.max(through,t);
+      show(t);
+      render();
+      focus("reportEdge");
+    }));
     if(issue.source!=null && issue.source!==t)
       buttons.append(button("launchEdge","Launch "+issue.source,()=>setTarget(issue.source,true)));
   } else if(audit.status==="inconsistent_inputs") {
@@ -449,7 +457,7 @@ function flagAudit(audit) {
   } else {
     box.append(tag("h3",audit.status==="match"?"All "+audit.exact+" flag words match":"A compatible flag history exists"),
       tag("p",audit.exact+" exact · "+audit.partial+" partial. Blue labels show the recorded flags. "+
-        "Event verdicts use only the taps. The first report is due at sample "+audit.first_due+"."));
+        "The flag check uses the full capture. The first report is due at sample "+audit.first_due+"."));
   }
   if(downloads?.["flag-lab.zip"]) {
     const peer=cases.findIndex(c=>c!==item && c.report.flag_audit);

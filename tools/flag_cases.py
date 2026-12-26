@@ -8,7 +8,7 @@ from deep_lab import sources as filter_sources
 
 from wirewitness.allocation_viewer import _download
 from wirewitness.capture import tap_bus
-from wirewitness.common import canonical, digest, parse_json
+from wirewitness.common import canonical, digest, execute, parse_json
 from wirewitness.engine import Project, manifest, read_files
 from wirewitness.qualify import Qualification
 from wirewitness.scan import Scan
@@ -99,7 +99,70 @@ def recordings(page, qualification=None):
             del item["downloads"]["evidence.zip"]  # Both scans share the complete archive.
             records.append(item)
         check(records)
+        simulate_pair(base, q.files(), records[0])
         return records, {NAME: _download(zip_files(items))}
+
+
+def original_edges(data):
+    """Independent reader for the five fixed Icarus identifiers in marked.vcd."""
+    state = {}
+    reset = False
+    widths = {"#": 3, "$": 3, "%": 4}
+    for tick in data.decode().split("$enddefinitions $end")[-1].split("\n#")[1:]:
+        time, *lines = tick.splitlines()
+        before = state.copy()
+        for line in lines:
+            if line.startswith("b"):
+                raw, key = line[1:].split()
+                state[key] = raw.rjust(widths[key], raw[0] if raw[0] in "xz" else "0")
+            elif line and line[0] in "01xz":
+                state[line[1:]] = line[0]
+        if before.get("!") == "0" and state["!"] == "1":
+            require(before['"'] == str(int(reset)), "Expected just one initial reset edge")
+            if reset:
+                yield time, before["$"], before["#"], before["%"]
+            reset = True
+
+
+def simulate_pair(base, hardware, item):
+    """Exercise the displayed source bits, not a stimulus designed for the monitor."""
+    edges = list(original_edges((base / "marked.vcd").read_bytes()))
+    pair = item["pair"]
+    require(pair["target"] == 14 and pair["end"] == len(edges) == 900, "Wrong witness range")
+    require(item["signals"][0] == "filter_i", "Expected source on the first displayed row")
+    with (base / "witness.txt").open("x") as out:
+        for side in ("clear", "failure"):
+            for i, (time, present, probes, flags) in enumerate(edges):
+                word = pair[side][i]
+                row = item["rows"][i]
+                require(
+                    row["time"] == time
+                    and row["flags"] == flags
+                    and set(word + present + flags) <= {"0", "1"},
+                    "Display disagrees with the original pre-edge recording",
+                )
+                out.write(f"{word[0]} {present} {probes} {flags}\n")
+    # Only compile regenerated HDL and the checked-in original and testbench.
+    for name in ("instrumented.sv", "monitor.sv"):
+        (base / name).write_bytes(hardware[name])
+    execute(
+        [
+            "iverilog",
+            "-g2012",
+            "-s",
+            "flag_pair",
+            "-o",
+            "sim",
+            HERE / "flag_pair.sv",
+            "prim_filter.sv",
+            "monitor.sv",
+            "instrumented.sv",
+        ],
+        cwd=base,
+    )
+    output = execute(["vvp", "-n", "sim"], cwd=base)
+    require("Matched both histories at 900 edges each" in output, "Incomplete pair simulation")
+    print(output.splitlines()[0])
 
 
 def check(records):

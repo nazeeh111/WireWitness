@@ -223,7 +223,8 @@ test("The report bus stays separate from event verdicts and reveals a sticky con
   assert.equal(el("#chart").querySelectorAll("tr.reported").length,4);
   assert.equal(el("#chart").querySelectorAll("td.conflict").length,1);
   click("#reportEdge");
-  assert.equal(el("#target").value,"6");
+  assert.equal(el("#target").value,"2");
+  assert.ok(el("#t6"));
   click("#launchEdge");
   assert.equal(el("#target").value,"2");
   click("#histories");
@@ -268,7 +269,7 @@ test("Follow a lost launch to its altered deadline in the real OpenTitan capture
   assert.deepEqual(delta,[141]);
   assert.deepEqual(original.rows.map(x=>x.word),changed.rows.map(x=>x.word));
   for(const width of [320,1280]) {
-    const {el,click,choose,at,saved}=await view(lab.cases,{hash:"#flags",width,downloads:lab.downloads});
+    const {el,click,choose,at,through,saved}=await view(lab.cases,{hash:"#flags",width,downloads:lab.downloads});
     assert.equal(el("#target").value,"14");
     assert.match(el("#flagAudit").textContent,/1101.*1001/);
     assert.equal(el("#answer").textContent,"Still ambiguous");
@@ -282,6 +283,11 @@ test("Follow a lost launch to its altered deadline in the real OpenTitan capture
       assert.match(el("#chart td.arrival").textContent,/\?/);
     }
     click("#deadline");
+    at(13);
+    click("#reportEdge");
+    assert.equal(el("#target").value,"14");
+    assert.equal(el("#answer").textContent,"Still ambiguous");
+    assert.ok(el("#t141"));
     assert.equal(el("#chart").querySelectorAll(".reported .due").length,4);
     assert.equal(el("#chart").querySelectorAll(".reported .conflict").length,1);
     assert.equal(el("#chart td.conflict").parentElement.querySelector("th").textContent,"Known");
@@ -293,7 +299,19 @@ test("Follow a lost launch to its altered deadline in the real OpenTitan capture
     assert.equal(el("#deadline code").textContent,"1101");
     click("#histories");
     assert.ok(el("#arrivals").hidden);
+    assert.equal(el("#answer").textContent,"Both fit the taps");
+    assert.match(el("#reason").textContent,/observed tap values through sample 899.*flag check is separate/);
     click("#recorded");
+    at(13);through(13);
+    assert.match(el("#lane0").textContent,/Read 0/);
+    assert.match(el("#lane2").textContent,/After cutoff/);
+    assert.match(el("#deadline").textContent,/After cutoff/);
+    click("#lane2");
+    assert.equal(el("#through").value,"44");
+    assert.match(el("#lane2").textContent,/Read 0/);
+    click("#deadline");
+    assert.equal(el("#through").value,"140");
+    assert.equal(el("#deadline code").textContent,"1101");
     at(0);
     assert.match(el("#arrivals").textContent,/Warmup/);
     at(899);

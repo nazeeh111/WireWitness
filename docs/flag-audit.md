@@ -8,14 +8,14 @@ The event is a high `filter_i` input on a 128-stage OpenTitan filter. The record
 
 1. Start with **Filter · Known flipped**. The top panel checks the whole capture. The gold sample in the waveform selects the event you are asking about.
 2. Follow the three lane buttons. The input could have been read directly at 14, in stage 30 at 45 or in stage 126 at 141. All three marks are low. The buttons move the view and keep the launch selected. The physical lanes are 0, 2, 1 in time order.
-3. Select **Flags · 141**. The word is `1101`. A high Known bit claims there was a reading. The low Alarm bit then claims the input was clear. Prior sticky is high because an earlier event was reported.
+3. Select **Flags · 141** or **Report 141**. Both keep 14 selected as the launch. The word is `1101`. A high Known bit claims there was a reading. The low Alarm bit then claims the input was clear. Prior sticky is high because an earlier event was reported.
 4. Select **Restore Known**. The [original recording](../integration/erasures/qualified/marked.vcd) reads `1001`. All 900 sampled flag words now match. **Two histories** still shows opposite values of the input at 14. Neither flag word is a source of evidence for the launch.
 
 The first trace is a negative control. We changed just the Known bit for one sampled interval in a copy of an Icarus VCD. Both scans use the same [installed design](../integration/erasures/qualified/word.md). A mismatch in a new capture could also indicate a wiring, reset or sampling error.
 
 ## Replay both captures
 
-Download **flag-lab.zip** under **Evidence**. It contains both VCDs, the original RTL and notices, the monitor, and the scan evidence. Use [WireWitness with the pinned EDA suite](install.md). In the unpacked directory run the following, using the path to your `ww` launcher.
+Download **flag-lab.zip** under **Evidence**. It contains both VCDs, the original RTL and notices, the monitor, and the scan evidence. Use [WireWitness with the pinned EDA suite](install.md). Run the following inside the unpacked directory. For a wheel installation, replace `ww` with `wirewitness`. For a checkout or the Linux archive, use the full path to its `ww` launcher.
 
 ```sh
 ww qualify project.json --replay evidence
@@ -29,6 +29,8 @@ done
 ```
 
 Use `-o "view-$capture"` in place of `--replay "$capture"` for new HTML reports. From a checkout use `python3 -B tools/check_scan.py` to check the embedded files, replay both experiments and reproduce the entire page including its four AXI scans.
+
+The [pair simulation](../integration/erasures/qualified/flag_pair.sv) drives the two displayed source histories through the original and instrumented filters. It compares each marked tap and all four flags against the original recording at 900 edges per history. The DUT outputs must agree before and after each edge within each run. Enable was unrecorded, so the test sets it low every fourth clock. It never drives the intentionally altered flag into the monitor.
 
 | What is being counted? | Result on the original 900 samples |
 | --- | --- |
@@ -48,7 +50,7 @@ wire [3:0] flags = {ww_valid, ww_known, ww_alarm, ww_sticky};
 
 Sample immediately **before** each rising edge. A high mark must guarantee a truthful binary value. Mark a dropped copy low. The plant and monitor must share the sampled reset. Select a single uninterrupted epoch with `--skip N --anchor reset`, where the last skipped rising edge had reset asserted. The next edge is sample 0. An asynchronous pulse missed by the capture can invalidate the model.
 
-Use the scan command above with your own paths and a fresh output directory. `--from-qualification` replays the saved pin mapping, schedule, monitor bytes and native evidence. The report bus is optional. Omitting `--report-bus` still diagnoses events and delivery. `--at` is a launch index. The flag check always covers the full recording even when the viewer limits the event evidence to a shorter prefix.
+Use the scan command above with your own paths and a fresh output directory. `--from-qualification` replays the saved pin mapping, schedule, monitor bytes and native evidence. The report bus is optional. Omitting `--report-bus` still diagnoses events and delivery. `--at` is a launch index. The flag check always covers the full recording even when the viewer limits the event evidence to a shorter prefix. Selecting a lane or flag word marked **After cutoff** extends that prefix to the selected edge.
 
 ## Interpret a machine-readable result
 

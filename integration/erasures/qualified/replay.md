@@ -6,8 +6,9 @@ intentionally changes one recorded Known bit. It is a negative control.
 No hardware fault was injected.
 
 Use WireWitness 0.7.0 with OSS CAD Suite 2026-10-25. Run these commands from
-the unpacked directory, with `ww` on PATH or replace `ww` with the absolute
-path to the launcher. Keep the old directories intact.
+the unpacked directory. For a wheel installation, replace `ww` with
+`wirewitness`. For a checkout or the Linux archive, use the full path to
+its `ww` launcher. Keep the old directories intact.
 
 ```sh
 ww qualify project.json --replay evidence
