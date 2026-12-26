@@ -334,7 +334,7 @@ function commands(){
 function start(){
   set("subject",lab?"OpenTitan / prim_filter":r.top+" / Probe planner");
   set("title",lab?"One sample short":"Which probes can you leave out?");
-  set("lead",lab?"The filter switches after five high samples. The recording lost one. Compare the public pins with a delayed copy of the input.":
+  set("lead",lab?"Five high samples set the filter’s stored value. The recorder missed one input. Can a delayed copy tell us if the pulse lasted four clocks?":
     "Compare purchases at the same reporting deadline. Inspect the signals, memory and evidence for each design.");
   const lag=r.delay?unit(r.delay,"clock")+" later":"Same edge";
   set("timing",lag+" · first valid sample "+(r.history+r.delay));

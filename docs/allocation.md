@@ -2,7 +2,7 @@
 
 [Open the planner](https://nazeeh111.github.io/WireWitness/allocation.html) · [Offline copy](allocation.html) · [Design and captures](../integration/filters/) · [Independent comparison](../benchmarks/allocation/README.md)
 
-A five-sample filter ignores short pulses. The input trace shows `1 ? 1 1 0`. Did it stay high for four clocks and fall just short of changing the output? The missing sample makes the difference between a near miss and an ordinary two-clock pulse.
+Five consecutive highs set the filter’s stored value. The input trace shows `1 ? 1 1 0`. Did the input stay high for four clocks and fall just short of setting that value? The missing sample makes the difference between a near miss and an ordinary two-clock pulse.
 
 1. Start with public pins. At sample 4 the recording admits both `1011` and `1111`. Stepping all the way to sample 15 still leaves both answers possible.
 2. Choose **Recover the missing bit with Age 2**. The filter already saved the input. Reading the second stage at sample 3 recovers sample 1. The fall at sample 4 now establishes the event.
@@ -21,7 +21,7 @@ cfg=integration/filters/marginal.json
 ./ww allocate "$cfg" --replay build/plans --budget 1 --bit-cost 2
 ```
 
-Open `build/plans/report.html` to compare alternatives, SystemVerilog and witnesses. The online example also packages simulation data in `near-miss.zip`. Local allocation works without a recording. Omit `--route` if nextpnr is unavailable.
+Open `build/plans/report.html` to compare alternatives, SystemVerilog and witnesses. Replay leaves this report intact. Set **Data bits** to 2 to see its recommendation change. The online example also packages simulation data in `near-miss.zip`. Local allocation works without a recording. Omit `--route` if nextpnr is unavailable.
 
 | Plan | Allowed data states | Binary data bits used | Additional wires | Minimum probe price | Total RTL bits |
 | --- | ---: | ---: | --- | ---: | ---: |
@@ -30,13 +30,14 @@ Open `build/plans/report.html` to compare alternatives, SystemVerilog and witnes
 | `s3` | 3–4 | 2 | Age 2 | 1 | 6 |
 | `s5` | 5 or more | 3 | None | 0 | 7 |
 
-An age counts rising edges since the input was sampled. The free pins are `filter_i`, `enable_i` and `filter_o`. During bypass the output follows the input and the history keeps advancing. The project asks for a fall after four highs with the filter enabled and its stored value still low. The [study](../integration/filters/marginal-results.json) includes each wire and nine lower-bound witnesses. All four monitors also use three startup bits and one sticky bit.
+An age counts rising edges since the input was sampled. The free pins are `filter_i`, `enable_i` and `filter_o`. At sample 2 bypass makes the output follow the high input. The history keeps advancing and the stored level stays low. The project asks for a fall after four highs with the filter enabled and its stored value still low. The [study](../integration/filters/marginal-results.json) includes each wire and nine lower-bound witnesses. All four monitors also use three startup bits and one sticky bit.
 
 `--data-states 3` admits three codes. `--data-bits 2` admits four. The default objective is the lowest probe price. `--budget` caps that price alone. With `--bit-cost 2`, each binary data bit adds two units to the score. The last command rules out `s1` and `s2`, then chooses `s3` at 1 + 2 × 2 = 5 over `s5` at 6. Equal scores favor cheaper probes, then fewer states. Changing these limits on replay requires no new search. Changing the timing, menu or individual action prices requires a new allocation.
 
 ## Use the hardware and the captured bus
 
 ```sh
+cfg=integration/filters/marginal.json
 iverilog -g2012 -s ww_instrumented -o build/filter \
   build/plans/s3-instrumented.sv build/plans/s3-monitor.sv
 ./ww scan "$cfg" integration/filters/near-miss-s3.vcd \

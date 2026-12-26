@@ -2,6 +2,12 @@
 
 Run these commands from the repository root after [installing the tools](install.md). Start with [the six-history experiment](https://nazeeh111.github.io/WireWitness/state.html) to see a hardware lower bound. The experiments below cover capture, installation and measurement.
 
+## Compare two real monitor simulations
+
+Run `python3 examples/mailbox_probe_delay_replay.py` for a [short Icarus walkthrough](../examples/mailbox_probe_delay_replay.py) without a native checker. It needs Yosys, Z3, Icarus Verilog and `vvp`. The script prices delays zero through three, generates two monitors and compares each valid alarm with the mailbox's dropped-write output. The immediate trigger needs `full`. At one clock of delay, `put` and `ack` suffice. The delayed monitor owes the last answer after the recording ends. The script uses `--explore`, so these are unchecked plans tested on one stimulus. [Run the checked version](../README.md#compile-your-first-monitor) to verify a detector and price.
+
+To go from a hardware budget to a packed waveform, try the [OpenTitan filter](allocation.md). Its four designs trade zero to three data bits against extra history wires.
+
 ## Find the missing beat
 
 [![A missing AXI-stream input becomes certain on the next output.](media/scan.svg)](https://nazeeh111.github.io/WireWitness/scan.html)

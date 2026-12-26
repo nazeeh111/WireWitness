@@ -192,6 +192,8 @@ jobs:
       - run: make test-all
       - run: make stress-observer
       - run: make test-live
+      - name: Simulate the immediate and delayed mailbox monitors on identical inputs
+        run: python3 -B examples/mailbox_probe_delay_replay.py
       - name: Recheck the AXI-Lite holdout and capture a generated monitor bus
         run: |
           python3 -B integration/axil_write/check.py --ww ./ww --out build/axil-write

@@ -44,7 +44,7 @@ To reproduce the filter experiment and change the budget without searching again
 ./ww allocate integration/filters/marginal.json --replay build/plans --data-bits 2
 ```
 
-Open `build/plans/report.html`. The three-state monitor buys one wire. [Scan the packed bus](docs/allocation.md#use-the-hardware-and-the-captured-bus) to see which reading resolved the pulse. The [installed comparison](integration/filters/installed.md) shows why a cheaper probe plan can still occupy the same number of logic cells.
+Open `build/plans/report.html` and set **Data bits** to 2. The three-state monitor buys one wire. [Scan the packed bus](docs/allocation.md#use-the-hardware-and-the-captured-bus) to see which reading resolved the pulse. The [installed comparison](integration/filters/installed.md) shows why a cheaper probe plan can still occupy the same number of logic cells.
 
 ## How much hardware will the trigger cost?
 
