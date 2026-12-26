@@ -1,0 +1,399 @@
+-- A selected age has its own validity bit. A missing reading may carry
+-- arbitrary data. The bound applies along a source event's diagonal:
+-- at age a, inspect lane a of the sample a clocks after that event.
+-- Every list is newest first. A sampled clear starts the empty history.
+from std.Bool use Bool, true, false, cond, false≢true, ◌&&◌, and-eq-true_iff
+from std.List use List, [], ◌∷◌, length, drop, map, map-id, map-map
+from std.Logic use inl, inr, ite, ◌⊎◌
+from std.Nat use ℕ, zero, suc, ◌+◌, ◌≤◌, ◌<◌, zero-le, suc-le-suc
+from std.Nat use dec_le, lt_of_not-le, le_of_suc-le, le_of_suc-le-suc, not-suc-le-zero
+from std.Nat use le_refl, le_trans, le_of_eq, not-suc-le_self, le-add_right
+from std.Path use ap, sym, refl, subst, ◌≡◌, ◌∙◌
+from residual.Counts use capacity
+from residual use Tape, pad, number, bits, bits-number
+from sticky use Reporter, run, raw
+from scheduled use event
+from access use Plant, Legal
+from allocation use Device, Viable
+from lags use Shift, Driver, edge, tap, cell, delivery, Outside, Scoped, lower, impossible, reflect
+
+-- A menu is a set of ages. Aliases at the same age count once.
+abbrev pub Ages : Type 0
+Ages = ℕ → Bool
+
+abbrev pub View : Type 0
+View = ℕ → Bool × Bool
+
+abbrev pub Bounded : Ages → ℕ → Type 0
+Bounded sel n = (a : ℕ) → sel a ≡ true → a ≤ n
+
+abbrev add-one : Bool → ℕ → ℕ
+add-one true n = suc n
+add-one false n = n
+
+abbrev tax : Bool → Bool → ℕ → ℕ
+tax chosen valid n = cond valid n (add-one chosen n)
+
+mod _ (sel : Ages) where
+    -- Number of purchased ages in (k, k+r] and in [0, d].
+    abbrev pub later : ℕ → ℕ → ℕ
+    later k zero = zero
+    later k (suc r) = add-one (sel (k + suc r)) (later k r)
+
+    abbrev pub total : ℕ → ℕ
+    total zero = add-one (sel zero) zero
+    total (suc d) = add-one (sel (suc d)) (total d)
+
+    abbrev fee : ℕ → Bool → ℕ → ℕ
+    fee a valid n = tax (sel a) valid n
+
+    abbrev earlier : ℕ → List View → ℕ
+    earlier zero ws = zero
+    earlier (suc d) [] = zero
+    earlier (suc d) (w ∷ ws) = fee d (w d).0 (earlier d ws)
+
+    abbrev pub missed : ℕ → View → List View → ℕ
+    missed d w ws = fee d (w d).0 (earlier d ws)
+
+    -- Only complete diagonals are charged. The proof still allows
+    -- arbitrary erasures of copies whose source predates the epoch.
+    abbrev pub Within : ℕ → ℕ → List View → Type 0
+    Within d e [] = Unit {0}
+    Within d e (w ∷ ws) = Within d e ws × (d ≤ length ws → missed d w ws ≤ e)
+
+mod _ {S E : Type 0} (p : Plant S E) (hit : E → Bool) (held : ℕ → S → Bool)
+      (sel : Ages) where
+    abbrev pub Sound : E → View → Type 0
+    Sound x w = (a : ℕ) → (w a).0 ≡ true →
+        (sel a ≡ true) × ((w a).1 ≡ tap p hit held a x)
+
+    abbrev pub Trace : List E → List View → Type 0
+    Trace [] [] = Unit {0}
+    Trace [] (w ∷ ws) = ⊥
+    Trace (x ∷ xs) [] = ⊥
+    Trace (x ∷ xs) (w ∷ ws) = Trace xs ws × Sound x w
+
+    pub clocks : (xs : List E) (ws : List View) → Trace xs ws → length xs ≡ length ws
+    clocks [] [] ok = refl
+    clocks [] (w ∷ ws) ok = absurd ok
+    clocks (x ∷ xs) [] ok = absurd ok
+    clocks (x ∷ xs) (w ∷ ws) ok = ap suc (clocks xs ws ok.0)
+
+    -- As in allocation.Viable, elapsed time and previous sticky
+    -- are public. A device can recode the entire current view.
+    abbrev pub Robust : ℕ → ℕ → ℕ → ℕ → Type 1
+    Robust d h erasures c = (dev : Device View c) ×
+        ((s : S) (xs : List E) (x : E) → Legal p s (x ∷ xs) → d + h ≤ length xs →
+         (ws : List View) (w : View) → Trace (x ∷ xs) (w ∷ ws) → Within sel d erasures (w ∷ ws) →
+            raw (d + h) dev.machine (map dev.reduce ws) (dev.reduce w) ≡
+                event hit (drop d (x ∷ xs)))
+
+-- Slot j is overwritten from age k+j if valid. Otherwise take slot
+-- j-1 of the previous data register. The final slot is combinational.
+abbrev cells : (r : ℕ) → (ℕ → Bool) → Tape Bool r
+cells zero f = tt
+cells (suc r) f = (f zero, cells r (λ j. f (suc j)))
+
+pub indexed : (r : ℕ) (f : ℕ → Bool) (j : ℕ) → j < r → cell r (cells r f) j ≡ f j
+indexed zero f j ok = absurd (not-suc-le-zero ok)
+indexed (suc r) f zero ok = refl
+indexed (suc r) f (suc j) ok = indexed r (λ n. f (suc n)) j (le_of_suc-le-suc ok)
+
+mod _ (k r : ℕ) where
+    abbrev shift : Tape Bool r → ℕ → Bool
+    shift q zero = false
+    shift q (suc j) = cell r q j
+
+    abbrev pub slot : Tape Bool r → View → ℕ → Bool
+    slot q w j = cond (w (k + j)).0 (w (k + j)).1 (shift q j)
+
+    abbrev pub overwrite : Reporter (Tape Bool r) View
+    overwrite = record {
+        initial = pad r false;
+        update = λ t q flag w. cells r (slot q w);
+        answer = λ t q flag w. slot q w r
+    }
+
+    mod _ (warm : ℕ) where
+        abbrev memory : List View → Tape Bool r
+        memory ws = (run warm overwrite ws).0
+
+        pub carried : (j : ℕ) → j < r → (ws : List View) (w : View) →
+            cell r (memory (w ∷ ws)) j ≡ slot (memory ws) w j
+        carried j ok ws w = indexed r (slot (memory ws) w) j ok
+
+cases : (b : Bool) → (b ≡ true) ⊎ (b ≡ false)
+cases true = inl refl
+cases false = inr refl
+
+-- A missing new copy increments both the guaranteed number of
+-- opportunities and the observed erasure count, if the lane exists.
+increment : (b : Bool) (m n : ℕ) → suc m ≤ n → suc (add-one b m) ≤ add-one b n
+increment false m n debt = debt
+increment true m n debt = suc-le-suc debt
+
+mod _ {S E : Type 0} (p : Plant S E) (hit : E → Bool) (held : ℕ → S → Bool)
+      (limit : ℕ) (moves : Shift p hit held limit)
+      (sel : Ages) (bound : Bounded sel limit)
+      (k r : ℕ) (bought : sel k ≡ true) (warm : ℕ) where
+
+    fresh : (j : ℕ) (s : S) (xs : List E) (x : E) → Legal p s (x ∷ xs) →
+        k + j ≤ length xs → (q : Tape Bool r) (w : View) → Sound p hit held sel x w →
+        (w (k + j)).0 ≡ true →
+        slot k r q w j ≡ event hit (drop (k + j) (x ∷ xs))
+    fresh j s xs x path live q w ok found =
+        let a = k + j in
+        let known = ok a found in
+        ap (λ b. cond b (w a).1 (shift k r q j)) found ∙ known.1 ∙
+            delivery p hit held limit moves a (bound a known.0) s xs x path live
+
+    -- Either the answer is correct or every selected copy from k
+    -- up to and including k+j was erased on this same diagonal.
+    pub recover : (j : ℕ) → j ≤ r → (s : S) (xs : List E) (x : E) → Legal p s (x ∷ xs) →
+        k + j ≤ length xs → (ws : List View) (w : View) → Trace p hit held sel (x ∷ xs) (w ∷ ws) →
+        (slot k r (memory k r warm ws) w j ≡ event hit (drop (k + j) (x ∷ xs))) ⊎
+        (suc (later sel k j) ≤ missed sel (k + j) w ws)
+    recover zero cap s xs x path live ws w ok = elim (cases (w k).0)
+        [ inl found ↦ inl (fresh zero s xs x path live (memory k r warm ws) w ok.1 found)
+        | inr gone ↦ inr (le_trans (suc-le-suc zero-le)
+            (le_of_eq (sym (ap (λ b. fee sel k b (earlier sel k ws)) gone ∙
+                ap (λ b. add-one b (earlier sel k ws)) bought)))) ]
+    recover (suc j) cap s [] x path live ws w ok = absurd (not-suc-le-zero live)
+    recover (suc j) cap s (y ∷ ys) x path live [] w ok = absurd ok.0
+    recover (suc j) cap s (y ∷ ys) x path live (v ∷ vs) w ok =
+        let a = k + suc j in
+        let q = memory k r warm (v ∷ vs) in
+        elim (cases (w a).0)
+            [ inl found ↦ inl (fresh (suc j) s (y ∷ ys) x path live q w ok.1 found)
+            | inr gone ↦ elim (recover j (le_of_suc-le cap) s ys y path.0
+                    (le_of_suc-le-suc live) vs v ok.0)
+                [ inl same ↦ inl (ap (λ b. cond b (w a).1 (cell r q j)) gone ∙
+                    carried k r warm j cap vs v ∙ same)
+                | inr debt ↦ inr (le_trans
+                    (increment (sel a) (later sel k j) (missed sel (k + j) v vs) debt)
+                    (le_of_eq (sym (ap (λ b. fee sel a b (earlier sel a (v ∷ vs))) gone)))) ] ]
+
+mod _ {S E : Type 0} (p : Plant S E) (hit : E → Bool) (held : ℕ → S → Bool)
+      (limit : ℕ) (moves : Shift p hit held limit)
+      (sel : Ages) (bound : Bounded sel limit)
+      (k r : ℕ) (bought : sel k ≡ true) where
+    -- The same k..D datapath tolerates any budget up to the number
+    -- of selected ages strictly after k through D, inclusive of D.
+    pub upper : (h e : ℕ) → e ≤ later sel k r →
+        Robust p hit held sel (k + r) h e (capacity r)
+    upper h e spare =
+        let t = k + r + h in
+        (record {
+            Word = View; reduce = λ z. z;
+            Memory = Tape Bool r;
+            machine = overwrite k r;
+            save = number r;
+            inject = λ x y eq. sym (bits-number r x) ∙ ap (bits r) eq ∙ bits-number r y
+        }, λ s xs x path valid ws w ok allowed.
+            let ready = le_trans (le-add_right (k + r) h) valid in
+            let counted = allowed.1 (le_trans ready (le_of_eq (clocks p hit held sel xs ws ok.0))) in
+            ap (λ vs. raw t (overwrite k r) vs w) (map-id ws) ∙
+            elim (recover p hit held limit moves sel bound k r bought t r (le_refl r)
+                    s xs x path ready ws w ok)
+                [ inl same ↦ same
+                | inr debt ↦ absurd (not-suc-le_self (later sel k r)
+                    (le_trans debt (le_trans counted spare))) ])
+
+-- Erasing a fixed set of lanes forever is a special case of the
+-- diagonal budget. Keep every copy arriving after the deadline.
+allow : (s b : Bool) (m n : ℕ) → m ≤ n → tax s b m ≤ add-one s n
+allow true true m n le = le_trans le (le_of_suc-le (le_refl (suc n)))
+allow true false m n le = suc-le-suc le
+allow false true m n le = le
+allow false false m n le = le
+
+exempt : (s b : Bool) → b ≡ true → tax s (s && b) zero ≡ zero
+exempt true b ok = ap (λ x. tax true x zero) ok
+exempt false b ok = refl
+
+identical : (b x y : Bool) → (b ≡ true → x ≡ y) → (b && x) ≡ (b && y)
+identical true x y eq = eq refl
+identical false x y eq = refl
+
+pub ceiling : (sel : Ages) (d : ℕ) (ws : List View) (w : View) →
+    missed sel d w ws ≤ total sel d
+ceiling sel zero ws w = allow (sel zero) (w zero).0 zero zero zero-le
+ceiling sel (suc d) [] w = allow (sel (suc d)) (w (suc d)).0 zero (total sel d) zero-le
+ceiling sel (suc d) (v ∷ vs) w = allow (sel (suc d)) (w (suc d)).0
+    (missed sel d v vs) (total sel d) (ceiling sel d vs v)
+
+mod _ {S E : Type 0} (p : Plant S E) (hit : E → Bool) (held : ℕ → S → Bool)
+      (sel keep : Ages) where
+    abbrev pub fixed : E → View
+    fixed x a = (sel a && keep a, (sel a && keep a) && tap p hit held a x)
+
+    pub history : (xs : List E) → Trace p hit held sel xs (map fixed xs)
+    history [] = tt
+    history (x ∷ xs) = (history xs, λ a valid.
+        (((and-eq-true_iff (sel a) (keep a)).0 valid).0,
+            ap (λ b. b && tap p hit held a x) valid))
+
+    -- Static masks retain the very same phase, sticky and data state.
+    pub restrict : (d h e c : ℕ) →
+        ((xs : List E) (x : E) → missed sel d (fixed x) (map fixed xs) ≤ e) →
+        Robust p hit held sel d h e c →
+        Viable p (event hit) d (d + h) (le-add_right d h) fixed c
+    restrict d h e c fits ok = (ok.0, λ s xs x legal live.
+        ap (λ vs. raw (d + h) ok.0.machine vs (ok.0.reduce (fixed x)))
+            (sym (map-map ok.0.reduce fixed xs)) ∙
+        ok.1 s xs x legal live (map fixed xs) (fixed x) (history (x ∷ xs)) (legal-mask (x ∷ xs)))
+      where
+        legal-mask : (ys : List E) → Within sel d e (map fixed ys)
+        legal-mask [] = tt
+        legal-mask (y ∷ ys) = (legal-mask ys, λ ready. fits ys y)
+
+    mod _ (k : ℕ) (show : (a : ℕ) → a ≤ k → keep a ≡ true) where
+        pub intact : (a : ℕ) → a ≤ k → (xs : List E) (x : E) →
+            missed sel a (fixed x) (map fixed xs) ≡ zero
+        intact zero bound xs x = exempt (sel zero) (keep zero) (show zero bound)
+        intact (suc a) bound [] x = exempt (sel (suc a)) (keep (suc a)) (show (suc a) bound)
+        intact (suc a) bound (y ∷ ys) x =
+            ap (fee sel (suc a) (fixed x (suc a)).0) (intact a (le_of_suc-le bound) ys y) ∙
+                exempt (sel (suc a)) (keep (suc a)) (show (suc a) bound)
+
+        pub affordable : (r : ℕ) (xs : List E) (x : E) →
+            missed sel (k + r) (fixed x) (map fixed xs) ≤ later sel k r
+        affordable zero xs x = le_of_eq (intact k (le_refl k) xs x)
+        affordable (suc r) [] x = allow (sel (k + suc r)) (fixed x (k + suc r)).0 zero
+            (later sel k r) zero-le
+        affordable (suc r) (y ∷ ys) x = allow (sel (k + suc r)) (fixed x (k + suc r)).0
+            (missed sel (k + r) (fixed y) (map fixed ys)) (later sel k r) (affordable r ys y)
+
+-- Keep all observations outside the rightmost interval (k, d].
+abbrev after : ℕ → ℕ → Bool
+after d a = ite (dec_le a d) false true
+
+abbrev pub erase : ℕ → ℕ → Ages
+erase k d a = ite (dec_le a k) true (after d a)
+
+show-young : (k d a : ℕ) → a ≤ k → erase k d a ≡ true
+show-young k d a le = result (dec_le a k)
+  where
+    result : (q : Dec (a ≤ k)) → ite q true (after d a) ≡ true
+    result (yes ok) = refl
+    result (no bad) = absurd (bad le)
+
+too-old : (d a : ℕ) → after d a ≡ true → d < a
+too-old d a = result (dec_le a d)
+  where
+    result : (q : Dec (a ≤ d)) → ite q false true ≡ true → d < a
+    result (yes ok) visible = absurd (false≢true visible)
+    result (no bad) visible = lt_of_not-le bad
+
+outside : (k d a : ℕ) → erase k d a ≡ true → Outside k d a
+outside k d a = result (dec_le a k)
+  where
+    result : (q : Dec (a ≤ k)) → ite q true (after d a) ≡ true → Outside k d a
+    result (yes ok) visible = inl ok
+    result (no bad) visible = inr (too-old d a visible)
+
+mod _ {S E A : Type 0} (p : Plant S E) (hit : E → Bool) (g : Driver p hit A)
+      (held : ℕ → S → Bool) (n : ℕ) (sel : Ages) (bounded : Bounded sel n) where
+    pub scope : (keep : Ages) (good : ℕ → Type 0) → ((a : ℕ) → keep a ≡ true → good a) →
+        Scoped p hit g held n good (fixed p hit held sel keep)
+    scope keep good sound x y t equal = λ i. λ a.
+        (sel a && keep a, identical (sel a && keep a)
+            (tap p hit held a (edge p hit g x t)) (tap p hit held a (edge p hit g y t))
+            (λ on. let flags = (and-eq-true_iff (sel a) (keep a)).0 on in
+                equal a (bounded a flags.0) (sound a flags.1)) i)
+
+    mod _ (moves : Shift p hit held n) where
+        pub minimum : (k r h e : ℕ) → later sel k r ≤ e →
+            (c : ℕ) → Robust p hit held sel (k + r) h e c → capacity r ≤ c
+        minimum k r h e paid c works =
+            let d = k + r in
+            let keep = erase k d in
+            lower p hit g held n moves k r h (fixed p hit held sel keep)
+                (scope keep (Outside k d) (outside k d)) c
+                (restrict p hit held sel keep d h e c
+                    (λ xs x. le_trans (affordable p hit held sel keep k
+                        (show-young k d) r xs x) paid) works)
+
+        -- If the data register is encoded by w bits, then w ≥ r.
+        pub width : (k r h e : ℕ) → later sel k r ≤ e →
+            (w : ℕ) → Robust p hit held sel (k + r) h e (capacity w) → r ≤ w
+        width k r h e paid w works = reflect r w (minimum k r h e paid (capacity w) works)
+
+        pub absent : (d h e : ℕ) → total sel d ≤ e →
+            (c : ℕ) → Robust p hit held sel d h e c → ⊥
+        absent d h e paid c works =
+            let keep = after d in
+            let observe = fixed p hit held sel keep in
+            impossible p hit g held n moves d h observe
+                (scope keep (λ a. d < a) (too-old d)) c
+                (restrict p hit held sel keep d h e c
+                    (λ xs x. le_trans (ceiling sel d (map observe xs) (observe x)) paid) works)
+
+        pub exact : (k r h e : ℕ) → sel k ≡ true → later sel k r ≡ e →
+            Robust p hit held sel (k + r) h e (capacity r) ×
+            ((c : ℕ) → Robust p hit held sel (k + r) h e c → capacity r ≤ c)
+        exact k r h e bought count =
+            (upper p hit held n moves sel bounded k r bought h e (le_of_eq (sym count)),
+             minimum k r h e (le_of_eq count))
+
+-- Count from the deadline towards the present. A successful result
+-- gives the rightmost selected age with exactly e later timely copies.
+mod _ (sel : Ages) where
+    abbrev pub Pivot : ℕ → ℕ → Type 0
+    Pivot d e = (k : ℕ) × (r : ℕ) × (k + r ≡ d) × (sel k ≡ true) × (later sel k r ≡ e)
+
+    abbrev pub Search : ℕ → ℕ → Type 0
+    Search d e = (total sel d ≤ e) ⊎ Pivot d e
+
+    extend : (d e : ℕ) → Search d e → Search (suc d) (add-one (sel (suc d)) e)
+    extend d e (inl short) = inl (lift (sel (suc d)))
+      where
+        lift : (b : Bool) → add-one b (total sel d) ≤ add-one b e
+        lift true = suc-le-suc short
+        lift false = short
+    extend d e (inr win) = inr (win.0, suc win.1, ap suc win.2, win.3,
+        ap (λ j. add-one (sel j) (later sel win.0 win.1)) (ap suc win.2) ∙
+        ap (add-one (sel (suc d))) win.4)
+
+    pub locate : (d e : ℕ) → Search d e
+    locate zero zero = elim (cases (sel zero))
+        [ inl on ↦ inr (zero, zero, refl, on, refl)
+        | inr off ↦ inl (le_of_eq (ap (λ b. add-one b zero) off)) ]
+    locate zero (suc e) = inl (one-at-most (sel zero))
+      where
+        one-at-most : (b : Bool) → add-one b zero ≤ suc e
+        one-at-most true = suc-le-suc zero-le
+        one-at-most false = zero-le
+    locate (suc d) zero = elim (cases (sel (suc d)))
+        [ inl on ↦ inr (suc d, zero, refl, on, refl)
+        | inr off ↦ subst (Search (suc d)) (ap (λ b. add-one b zero) off)
+            (extend d zero (locate d zero)) ]
+    locate (suc d) (suc e) = elim (cases (sel (suc d)))
+        [ inl on ↦ subst (Search (suc d)) (ap (λ b. add-one b e) on)
+            (extend d e (locate d e))
+        | inr off ↦ subst (Search (suc d)) (ap (λ b. add-one b (suc e)) off)
+            (extend d (suc e) (locate d (suc e))) ]
+
+mod _ {S E A : Type 0} (p : Plant S E) (hit : E → Bool) (g : Driver p hit A)
+      (held : ℕ → S → Bool) (n : ℕ) (sel : Ages) (bounded : Bounded sel n)
+      (moves : Shift p hit held n) (d h e : ℕ) where
+
+    abbrev pub Verdict : Type 1
+    Verdict =
+        ((total sel d ≤ e) × ((c : ℕ) → Robust p hit held sel d h e c → ⊥)) ⊎
+        ((win : Pivot sel d e) × Robust p hit held sel d h e (capacity win.1) ×
+            ((c : ℕ) → Robust p hit held sel d h e c → capacity win.1 ≤ c))
+
+    pub classify : Verdict
+    classify = elim (locate sel d e)
+        [ inl short ↦ inl (short, absent p hit g held n sel bounded moves d h e short)
+        | inr win ↦ finish win (subst (λ t.
+            Robust p hit held sel t h e (capacity win.1) ×
+            ((c : ℕ) → Robust p hit held sel t h e c → capacity win.1 ≤ c))
+                win.2 (exact p hit g held n sel bounded moves win.0 win.1 h e win.3 win.4)) ]
+
+      where
+        finish : (w : Pivot sel d e) →
+            (Robust p hit held sel d h e (capacity w.1) ×
+            ((c : ℕ) → Robust p hit held sel d h e c → capacity w.1 ≤ c)) → Verdict
+        finish w fitted = inr (w, fitted.0, fitted.1)

@@ -1,0 +1,326 @@
+-- PipelineRTL step equations. Tapes are LSB first. Clear is sampled at
+-- a rising edge. State can be arbitrary before the first clear.
+from std.Bool use Bool, true, false, cond, or_comm, or-true, or-false, ◌||◌, ◌&&◌
+from std.Logic use ite
+from std.List use List, [], ◌∷◌, length, drop
+from std.Nat use ℕ, zero, suc, ◌≤◌, ◌<◌, ◌+◌, zero-le, suc-le-suc, suc-add
+from std.Nat use le_of_suc-le, le_of_suc-le-suc, le_step, le_trans, le_of_eq
+from std.Nat use le-add_left, le-add_right, le_antisymm, lt_of_le_of_lt, lt_of_not-le
+from std.Nat use not-le_of_lt, not-suc-le_self, not-suc-le-zero, add-le-add, add-lt-add_of_lt_of_le
+from std.Nat use dec_le, ℕ_discrete
+from std.Path use ap, sym, refl, subst, ◌≡◌, ◌∙◌
+from residual.Counts use capacity
+from residual use Tape, pad, push, lag, gate
+from access use Plant, Legal
+from lags use tap, Shift, compose, cell
+from scheduled use event, queue, due
+from sticky use fired
+
+abbrev pub Bits : ℕ → Type 0
+Bits = Tape Bool
+
+abbrev pub unsigned : (p : ℕ) → Bits p → ℕ
+unsigned zero q = zero
+unsigned (suc p) (false, q) = unsigned p q + unsigned p q
+unsigned (suc p) (true, q) = suc (unsigned p q + unsigned p q)
+
+-- Increment modulo 2^p, including p=0. The carry falls off the MSB.
+abbrev pub inc : (p : ℕ) → Bits p → Bits p
+inc zero q = tt
+inc (suc p) (false, q) = (true, q)
+inc (suc p) (true, q) = (false, inc p q)
+
+twice : (x : ℕ) → suc x + suc x ≡ suc (suc (x + x))
+twice x = suc-add x (suc x)
+
+pub width : (p : ℕ) (q : Bits p) → unsigned p q < capacity p
+width zero q = suc-le-suc zero-le
+width (suc p) (false, q) = le_of_suc-le (le_trans (le_of_eq (sym (twice (unsigned p q))))
+    (add-le-add (width p q) (width p q)))
+width (suc p) (true, q) = le_trans (le_of_eq (sym (twice (unsigned p q))))
+    (add-le-add (width p q) (width p q))
+
+pub increment : (p : ℕ) (q : Bits p) → suc (unsigned p q) < capacity p →
+    unsigned p (inc p q) ≡ suc (unsigned p q)
+increment zero q small = absurd (not-suc-le_self (suc zero) small)
+increment (suc p) (false, q) small = refl
+increment (suc p) (true, q) small =
+    let x = unsigned p q in
+    let less : suc x < capacity p = lt_of_not-le (λ big. not-le_of_lt small
+        (le_trans (add-le-add big big) (le_of_eq (twice x)))) in
+    ap (λ n. n + n) (increment p q less) ∙ twice x
+
+half : (x y : ℕ) → x ≤ y → x + x ≡ y + y → x ≡ y
+half x y ok same = le_antisymm ok (le_of_suc-le-suc (lt_of_not-le
+    (λ more. not-le_of_lt (add-lt-add_of_lt_of_le more ok) (le_of_eq (sym same)))))
+
+pub rollover : (p : ℕ) (q : Bits p) → suc (unsigned p q) ≡ capacity p →
+    unsigned p (inc p q) ≡ zero
+rollover zero q end = refl
+rollover (suc p) (false, q) end =
+    let x = unsigned p q in
+    absurd (not-suc-le_self (suc (x + x)) (le_trans (le_of_eq (sym (twice x)))
+        (le_trans (add-le-add (width p q) (width p q)) (le_of_eq (sym end)))))
+rollover (suc p) (true, q) end =
+    ap (λ n. n + n) (rollover p q
+        (half (suc (unsigned p q)) (capacity p) (width p q) (twice (unsigned p q) ∙ end)))
+
+zero-value : (p : ℕ) → unsigned p (pad p false) ≡ zero
+zero-value zero = refl
+zero-value (suc p) = ap (λ n. n + n) (zero-value p)
+
+-- A phase match means equality, not "at least". Spare patterns are
+-- invalid and advance, just as in the cut-flop reference circuit.
+mod _ (p last : ℕ) where
+    abbrev pub full : Bits p → Bool
+    full q = ite (ℕ_discrete (unsigned p q) last) true false
+    abbrev pub following : Bits p → Bits p
+    following q = cond (full q) q (inc p q)
+
+    same : (q : Bits p) → unsigned p q ≡ last → full q ≡ true
+    same q eq = step (ℕ_discrete (unsigned p q) last)
+      where
+        step : (d : Dec (unsigned p q ≡ last)) → ite d true false ≡ true
+        step (yes e) = refl
+        step (no diff) = absurd (diff eq)
+
+    different : (q : Bits p) → ((unsigned p q ≡ last) → ⊥) → full q ≡ false
+    different q diff = step (ℕ_discrete (unsigned p q) last)
+      where
+        step : (d : Dec (unsigned p q ≡ last)) → ite d true false ≡ false
+        step (yes e) = absurd (diff e)
+        step (no ne) = refl
+
+    pub spare : (q : Bits p) → last < unsigned p q →
+        (full q ≡ false) × (following q ≡ inc p q)
+    spare q high =
+        let off = different q (λ e. not-le_of_lt high (le_of_eq e)) in
+        (off, ap (λ b. cond b q (inc p q)) off)
+
+    abbrev pub At : ℕ → Bits p → Type 0
+    At t q = ((t ≤ last) → unsigned p q ≡ t) × ((last ≤ t) → unsigned p q ≡ last)
+
+    pub start : At zero (pad p false)
+    start = (λ ok. zero-value p, λ ok. zero-value p ∙ le_antisymm zero-le ok)
+
+    cold : (t : ℕ) (q : Bits p) → At t q → ((last ≤ t) → ⊥) → full q ≡ false
+    cold t q at off = different q (λ eq. off (le_of_eq
+        (sym eq ∙ at.0 (le_of_suc-le (lt_of_not-le off)))))
+
+    pub advance : last < capacity p → (t : ℕ) (q : Bits p) → At t q →
+        At (suc t) (following q)
+    advance fits t q at = elim (dec_le last t)
+        [ yes on ↦ stay (at.1 on) (le_step on)
+        | no off ↦ progress (at.0 (le_of_suc-le (lt_of_not-le off)))
+            (lt_of_not-le off) (cold t q at off) ]
+      where
+        stay : unsigned p q ≡ last → last ≤ suc t → At (suc t) (following q)
+        stay eq done =
+            let val = ap (λ b. unsigned p (cond b q (inc p q))) (same q eq) ∙ eq in
+            (λ low. val ∙ le_antisymm done low, λ ok. val)
+
+        progress : unsigned p q ≡ t → suc t ≤ last → full q ≡ false → At (suc t) (following q)
+        progress eq low off =
+            let ok = lt_of_le_of_lt (le_trans (le_of_eq (ap suc eq)) low) fits in
+            let val = ap (λ b. unsigned p (cond b q (inc p q))) off
+                ∙ increment p q ok ∙ ap suc eq in
+            (λ before. val, λ done. val ∙ le_antisymm low done)
+
+    pub ready : (t : ℕ) (q : Bits p) → At t q → (x : Bool) →
+        (full q, full q && x) ≡ gate (dec_le last t) x
+    ready t q at x = compare (dec_le last t)
+      where
+        compare : (d : Dec (last ≤ t)) → (full q, full q && x) ≡ gate d x
+        compare (yes on) = λ i. (same q (at.1 on) i, same q (at.1 on) i && x)
+        compare (no off) = λ i. (cold t q at off i, cold t q at off i && x)
+
+-- The miter forms the (r+1)-bit word {history_q, probe}. Bit r is
+-- due before the edge. Its low r bits become the new register value.
+abbrev pub low : (r : ℕ) → Bits (suc r) → Bits r
+low r word = (push (suc r) word false).1
+
+pub low-index : (r : ℕ) (word : Bits (suc r)) (i : ℕ) → i < r →
+    cell r (low r word) i ≡ cell (suc r) word i
+low-index zero word i small = absurd (not-suc-le-zero small)
+low-index (suc r) word zero small = refl
+low-index (suc r) word (suc i) small = low-index r word.1 i (le_of_suc-le-suc small)
+
+pub enqueue : (r : ℕ) (q : Bits r) (b : Bool) → low r (b, q) ≡ push r q b
+enqueue zero q b = refl
+enqueue (suc r) q b = refl
+
+pub oldest : (r : ℕ) (q : Bits r) (b : Bool) → cell (suc r) (b, q) r ≡ lag r q b
+oldest zero q b = refl
+oldest (suc r) q b = oldest r q.1 q.0
+
+-- Inputs are old registers, clear and probe. Outputs are (valid,alarm),
+-- the PRE-edge sticky pin, and the complete D-side register tuple.
+abbrev pub Registers : ℕ → ℕ → Type 0
+Registers p r = Bits p × Bits r × Bool
+
+abbrev pub Machine : ℕ → ℕ → Type 0
+Machine p r = Registers p r → Bool → Bool → (Bool × Bool) × Bool × Registers p r
+
+abbrev pub empty : (p r : ℕ) → Registers p r
+empty p r = (pad p false, pad r false, false)
+
+latch : (st hit : Bool) → cond hit true st ≡ (st || hit)
+latch st false = sym (or-false st)
+latch st true = sym (or-true st)
+
+mod _ (p r last : ℕ) where
+    abbrev pub reference : Machine p r
+    reference q true b = ((false, false), q.2, empty p r)
+    reference q false b =
+        let word : Bits (suc r) = (b, q.1) in
+        let ready = full p last q.0 in
+        let hit = ready && cell (suc r) word r in
+        ((ready, hit), q.2, (following p last q.0, low r word, q.2 || hit))
+
+    abbrev pub Matches : Machine p r → Type 0
+    Matches m = (q : Registers p r) (clear bit : Bool) →
+        m q clear bit ≡ reference q clear bit
+
+    -- The shift expression, conditional increment and enabled sticky
+    -- assignment used in the monitor. The reference uses the word above.
+    abbrev pub monitor : Machine p r
+    monitor q true b = ((false, false), q.2, empty p r)
+    monitor q false b =
+        let valid = full p last q.0 in
+        let alarm = valid && lag r q.1 b in
+        ((valid, alarm), q.2, (following p last q.0, push r q.1 b, cond alarm true q.2))
+
+    pub compared : Matches monitor
+    compared q true b = refl
+    compared q false b =
+        let valid = full p last q.0 in
+        let advance = following p last q.0 in
+        let alarm = valid && lag r q.1 b in
+        (λ i. ((valid, alarm), q.2, (advance, push r q.1 b, latch q.2 alarm i))) ∙
+        (λ i. let hit = valid && sym (oldest r q.1 b) i in
+            ((valid, hit), q.2, (advance, sym (enqueue r q.1 b) i, q.2 || hit)))
+
+    pub rearm : (m : Machine p r) → Matches m → (q : Registers p r) (b : Bool) →
+        m q true b ≡ ((false, false), q.2, empty p r)
+    rearm m check q b = check q true b
+
+-- Newest first as elsewhere. A sampled clear carries an arbitrary
+-- probe bit, which need not come from a legal active move.
+pub data Clock (E : Type 0) : Type 0 where
+    clear : Bool → Clock E
+    sample : E → Clock E
+
+abbrev pub epoch : {E : Type 0} → List (Clock E) → List E
+epoch [] = []
+epoch (clear b ∷ xs) = []
+epoch (sample x ∷ xs) = x ∷ epoch xs
+
+mod _ {E : Type 0} (p r : ℕ) (m : Machine p r) (read : E → Bool)
+      (initial : Registers p r) (start-bit : Bool) where
+    -- There is a mandatory first sampled clear before the trace.
+    abbrev pub execute : List (Clock E) → Registers p r
+    execute [] = (m initial true start-bit).2
+    execute (clear b ∷ xs) = (m (execute xs) true b).2
+    execute (sample x ∷ xs) = (m (execute xs) false (read x)).2
+
+    -- After another clear the old prefix is wholly irrelevant,
+    -- including any spare encoding or sticky value at that edge.
+    pub restart : (last : ℕ) → Matches p r last m → (b : Bool) (xs : List (Clock E)) →
+        execute (clear b ∷ xs) ≡ empty p r
+    restart last check b xs = λ i. (check (execute xs) true b i).2
+
+-- Restart is independent of legality. Plant assumptions are needed
+-- only to identify the alarm and sticky bits with delayed events.
+mod _ {E : Type 0} (p r : ℕ) (m : Machine p r) (read : E → Bool) where
+    abbrev pub fresh : List E → Registers p r
+    fresh [] = empty p r
+    fresh (x ∷ xs) = (m (fresh xs) false (read x)).2
+
+    pub suffix : (last : ℕ) → Matches p r last m → (initial : Registers p r)
+        (b : Bool) (xs : List (Clock E)) →
+        execute p r m read initial b xs ≡ fresh (epoch xs)
+    suffix last check initial b [] = λ i. (check initial true b i).2
+    suffix last check initial b (clear bit ∷ xs) =
+        restart p r m read initial b last check bit xs
+    suffix last check initial b (sample x ∷ xs) =
+        ap (λ q. (m q false (read x)).2) (suffix last check initial b xs)
+
+mod _ {E : Type 0} (p r d warm : ℕ) (hit read : E → Bool) where
+    -- Every phase, residual-data and sticky register is accounted for.
+    abbrev pub Tracks : List E → Registers p r → Type 0
+    Tracks xs q = At p warm (length xs) q.0 × (q.1 ≡ queue read r xs) ×
+        (q.2 ≡ fired (event hit) d warm xs)
+
+    abbrev pub Decision : List E → E → Bool × Bool
+    Decision xs x = gate (dec_le warm (length xs)) (event hit (drop d (x ∷ xs)))
+
+    abbrev pub Response : List E → E → Machine p r → Registers p r → Type 0
+    Response xs x m q =
+        let reply = m q false (read x) in
+        (reply.0 ≡ Decision xs x) × (reply.1 ≡ fired (event hit) d warm xs) ×
+        Tracks (x ∷ xs) reply.2
+
+    -- Only the active suffix from the last sampled reset must be legal.
+    abbrev pub Correct : {S : Type 0} → Plant S E → Machine p r → Type 0
+    Correct {S} plant m = (initial : Registers p r) (b : Bool) (s : S) (xs : List (Clock E)) (x : E) →
+        Legal plant s (x ∷ epoch xs) →
+        Response (epoch xs) x m (execute p r m read initial b xs)
+
+mod _ {S E : Type 0} (plant : Plant S E) (hit : E → Bool) (held : ℕ → S → Bool)
+      (limit : ℕ) (chain : Shift plant hit held limit) (k r h : ℕ) (cap : k ≤ limit)
+      (read : E → Bool) (wire : (x : E) → plant.allow x ≡ true → read x ≡ tap plant hit held k x)
+      (p : ℕ) (fits : k + r + h < capacity p) where
+    abbrev d : ℕ
+    d = k + r
+    abbrev warm : ℕ
+    warm = d + h
+
+    pub alarm : (s : S) (xs : List E) (x : E) → Legal plant s (x ∷ xs) →
+        (q : Registers p r) → Tracks p r d warm hit read xs q →
+        (reference p r warm q false (read x)).0 ≡ Decision p r d warm hit read xs x
+    alarm s xs x ok q before =
+        ready p warm (length xs) q.0 before.0 (cell (suc r) (read x, q.1) r)
+            ∙ agree (dec_le warm (length xs))
+      where
+        agree : (on : Dec (warm ≤ length xs)) →
+            gate on (cell (suc r) (read x, q.1) r) ≡ gate on (event hit (drop d (x ∷ xs)))
+        agree (no off) = refl
+        agree (yes live) =
+            let enough = le_trans (le-add_right d h) live in
+            ap (λ b. (true, b)) (oldest r q.1 (read x) ∙
+                ap (λ tape. lag r tape (read x)) before.1 ∙
+                due read r xs x (le_trans (le-add_left r k) enough) ∙
+                compose plant hit held limit chain k cap read wire r s xs x ok enough)
+
+    mod _ (m : Machine p r) (check : Matches p r warm m) where
+        pub one-step : (s : S) (xs : List E) (x : E) → Legal plant s (x ∷ xs) →
+            (q : Registers p r) → Tracks p r d warm hit read xs q →
+            Response p r d warm hit read xs x m q
+        one-step s xs x ok q before =
+            let relation = check q false (read x) in
+            let answer = alarm s xs x ok q before in
+            let ref = reference p r warm q false (read x) in
+            let next : Tracks p r d warm hit read (x ∷ xs) ref.2 =
+                (advance p warm fits (length xs) q.0 before.0,
+                 enqueue r q.1 (read x) ∙ ap (λ tape. push r tape (read x)) before.1,
+                 or_comm q.2 ref.0.1 ∙ (λ i. (answer i).1 || before.2 i)) in
+            ((λ i. (relation i).0) ∙ answer, (λ i. (relation i).1) ∙ before.2,
+                subst (Tracks p r d warm hit read (x ∷ xs)) (sym (λ i. (relation i).2)) next)
+
+        pub active : (s : S) (xs : List E) → Legal plant s xs →
+            Tracks p r d warm hit read xs (fresh p r m read xs)
+        active s [] ok = (start p warm, refl, refl)
+        active s (x ∷ xs) ok = (one-step s xs x ok (fresh p r m read xs) (active s xs ok.0)).2
+
+        pub state : (initial : Registers p r) (b : Bool) (s : S) (xs : List (Clock E)) →
+            Legal plant s (epoch xs) →
+            Tracks p r d warm hit read (epoch xs) (execute p r m read initial b xs)
+        state initial b s xs ok = subst (Tracks p r d warm hit read (epoch xs))
+            (sym (suffix p r m read warm check initial b xs)) (active s (epoch xs) ok)
+
+        pub every-clock : Correct p r d warm hit read plant m
+        every-clock initial b s xs x legal = one-step s (epoch xs) x legal
+            (execute p r m read initial b xs) (state initial b s xs legal.0)
+
+    pub installed : Correct p r d warm hit read plant (monitor p r warm)
+    installed = every-clock (monitor p r warm) (compared p r warm)

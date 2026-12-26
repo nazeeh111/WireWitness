@@ -1,0 +1,52 @@
+-- The menu may result from grouped or overlapping purchases. Each age
+-- has one physical validity channel, even if several actions expose it.
+from std.Bool use Bool, true
+from std.Logic use inl, inr
+from std.Nat use ℕ, ◌+◌, ◌≤◌, le_refl, le_ind, le_trans, le_of_eq, le-add_right
+from std.Path use sym, subst, ◌≡◌
+from residual.Counts use capacity
+from access use Plant
+from lags use Shift, Driver, reflect
+from erasures use Ages, Bounded, later, Robust, upper, classify
+
+-- A short witness for e+1 distinct selected ages in [max(0,d-w), d].
+-- The first age a belongs to the interval, followed by at least e
+-- more purchased ages before or at the deadline. The verifier may
+-- accept any such a, even one that needs more data bits than optimal.
+abbrev pub Offer : Ages → ℕ → ℕ → ℕ → Type 0
+Offer sel d e w = (a : ℕ) × (r : ℕ) × (a + r ≡ d) × (sel a ≡ true) ×
+    (e ≤ later sel a r) × (r ≤ w)
+
+mono : (r w : ℕ) → r ≤ w → capacity r ≤ capacity w
+mono r = le_ind (λ w. capacity r ≤ capacity w) (le_refl (capacity r))
+    (λ k le ih. le_trans ih (le-add_right (capacity k) (capacity k)))
+
+mod _ {S E : Type 0} (p : Plant S E) (hit : E → Bool) (held : ℕ → S → Bool)
+      (n : ℕ) (moves : Shift p hit held n) (d h e w : ℕ) where
+
+    abbrev pub Fits : Ages → Type 1
+    Fits sel = (c : ℕ) × (c ≤ capacity w) × Robust p hit held sel d h e c
+
+    pub enough : (sel : Ages) → Bounded sel n → Offer sel d e w → Fits sel
+    enough sel bounded paid = (capacity paid.1, mono paid.1 w paid.5,
+        subst (λ t. Robust p hit held sel t h e (capacity paid.1)) paid.2
+            (upper p hit held n moves sel bounded paid.0 paid.1 paid.3 h e paid.4))
+
+    mod _ {A : Type 0} (g : Driver p hit A) where
+        pub required : (sel : Ages) → Bounded sel n → Fits sel → Offer sel d e w
+        required sel bounded ok = elim (classify p hit g held n sel bounded moves d h e)
+            [ inl short ↦ absurd (short.1 ok.0 ok.2)
+            | inr win ↦ (win.0.0, win.0.1, win.0.2, win.0.3, le_of_eq (sym win.0.4),
+                reflect win.0.1 w (le_trans (win.2 ok.0 ok.2) ok.1)) ]
+
+        -- Transfer a cost certificate for the finite-window condition
+        -- to all exact devices satisfying the data-state budget.
+        pub minimum : {Plan : Type 0} (sel : Plan → Ages)
+            (bounded : (buy : Plan) → Bounded (sel buy) n)
+            (quote : Plan → ℕ) (pick : Plan) →
+            Offer (sel pick) d e w →
+            ((other : Plan) → Offer (sel other) d e w → quote pick ≤ quote other) →
+            Fits (sel pick) × ((other : Plan) → Fits (sel other) → quote pick ≤ quote other)
+        minimum sel bounded quote pick paid best =
+            (enough (sel pick) (bounded pick) paid, λ other ok. best other
+                (required (sel other) (bounded other) ok))
