@@ -1,64 +1,347 @@
 {
-  "kernel": "f745c078468de5f1a1f178ced71123bb5efc01e23986b79616809652658591ed",
+  "kernel": "9664eb2701e2a98ca8a0a2e52a4aebd40e28584494325bb3b78f4b612f3ad90b",
   "mutations": {
+    "binary": {
+      "function": "proof_bit",
+      "phase": "theorem",
+      "sha256": "37673b92f325bd321028508acffaf46415b9ea85d2d8c910cb0deae177753b24"
+    },
+    "bit-order": {
+      "function": "input_bits",
+      "phase": "theorem",
+      "sha256": "4269f2aa30565cd7892a751c1d7a15572beea115269c8989139ce99749483dea"
+    },
     "boundary": {
       "function": "request",
       "phase": "theorem",
-      "sha256": "1da94c69f39e788e0a98dc542e05b964c23dae31b4ce633ab7b0873d51630e5e"
+      "sha256": "4d584f0740a8782b1477f040cbc1ed475876e9039e153cf06a8e2b18eb3e3300"
     },
     "commute": {
       "function": "read_gates",
       "phase": "theorem",
-      "sha256": "0b57e3608e977ed642ad883c86b236cd9845b52ee4a654a7ca458517a1c7418f"
+      "sha256": "825ebe52c473c1d112c6fb55824716571424211f8014a26d863bd785aee7de86"
     },
     "count": {
       "function": "start_batch",
       "phase": "theorem",
-      "sha256": "556844c46cb44ac520e8617a46ec935a9d299eb79a0b994ef249287fc656f473"
+      "sha256": "6ba65eff08699300552a2b9abe85add2323c654eef6f9f841d077842b008d67f"
     },
     "future": {
       "function": "read_gates",
       "phase": "theorem",
-      "sha256": "8740106c1818c61f59b856feac6d98cc5bc48b86d7ebcb624bef6c5753110526"
+      "sha256": "388be97313d5df1e5d5b54243498fb072aab8f25602395176583f476610a28b7"
+    },
+    "matrix-limit": {
+      "function": "matrix",
+      "phase": "theorem",
+      "sha256": "b219c278b53c617c3a0476b41a1503140497e0ca8ed8b99f389e9c28abc2da82"
+    },
+    "matrix-root": {
+      "function": "matrix_rows",
+      "phase": "theorem",
+      "sha256": "19ffb8d1164d8988ba27dbd8bad19ccb4a655c1a4b24f8c797d7bcad7713cfb5"
+    },
+    "matrix-skip": {
+      "function": "matrix_rows",
+      "phase": "theorem",
+      "sha256": "ac16d103f8cfdab9d2ab833aa719503ad903c6b5e1dba552eeafad16654aa932"
     },
     "mode": {
       "function": "read_problem",
       "phase": "theorem",
-      "sha256": "b30b273a2f0aa02aef94311e722a17702d45ec01683370d0e3e786197abc5346"
+      "sha256": "295b82d8cf4fddab1d9bf39b6d49320a20c2aef4e1484e77bf8569819e1f46af"
     },
     "prefix_lower": {
       "function": "prefix_witnessed",
       "phase": "theorem",
-      "sha256": "cebfb969cac6673cf1770e773e6239481101b1736aa262f5ca3e0d6ad9bbfc84"
+      "sha256": "f36d93bea23b5d0593ed52d024994c1f677c54dd9b9c2e30c24acebd9260521b"
     },
     "prefix_price": {
       "function": "prefix_optimal",
       "phase": "theorem",
-      "sha256": "4e7cc83e78aa9f1a4ebabdb3efb7063152c1fd4007b0f3ced335f0e3a757e9fc"
+      "sha256": "c12ac41126d2aa6c31b509ccd15c4e87aa3c5589d8a002c92ad02be38eb347a0"
     },
     "prefix_upper": {
       "function": "prefix_exact",
       "phase": "theorem",
-      "sha256": "9ca3b03214b32c3dc14d7024bbeffbae7b0d614879ee209a26ef8b4b4d934608"
+      "sha256": "33c2219872e0ff0f9608247c61f81535cc48a06db26eacc3aa5a5e5099c334ed"
     },
     "rail": {
       "function": "proof_rail",
       "phase": "theorem",
-      "sha256": "0ca67861253a20a85a40df36791e2819eefce1a450b54281c4317730e0e22df3"
+      "sha256": "a665f62f12786fe0ce14fd1eba8db5a86472c69e543e2d1c950778af5f5ce7a1"
     },
     "split": {
       "function": "tree",
       "phase": "theorem",
-      "sha256": "eefc58a3b5aaa2b7face18e85a709135a831fced85d58406cb2d806938c4add3"
+      "sha256": "4d2172af69c5a05eea9f32957f9b0a17cf27922683eeba7330ce09ac5797ab19"
     },
     "wrong_root": {
       "function": "replay_checked",
       "phase": "theorem",
-      "sha256": "ccdd9feb08070edbc61ac49ff18f48080e1f1b3eec4cc0a27b5fbd06fff1365e"
+      "sha256": "046074e938c3717fc9742ee363e82ea1a437e7ed31453854cf558ea96099cec1"
     }
   },
   "runner": false,
   "tests": [
+    {
+      "exit": 0,
+      "input": "00d0e8470249f0793da0eb5954f79291790c7ce06dfa0cc85361542120ffcefc",
+      "name": "ground matrix",
+      "stdout": "ab61832c467547b45863fec9beb9eb20133daf0ad086d3b97b07e687180646f0"
+    },
+    {
+      "exit": 0,
+      "input": "24846b11b8d961a021212264ef29948494d1b7927c0bb997c80d38cbc1848abe",
+      "name": "matrix consumes exact rows",
+      "stdout": "02a91ce3dc1ce8c6cde6e3b3e1e19e123d6472d909364f7788c73ce43a5a1478"
+    },
+    {
+      "exit": 0,
+      "input": "0f99b19a23379f0841fe4f21a1192eca0b3e0690b5d290554495a98321b3441d",
+      "name": "matrix without gates",
+      "stdout": "ab61832c467547b45863fec9beb9eb20133daf0ad086d3b97b07e687180646f0"
+    },
+    {
+      "exit": 0,
+      "input": "5da4b064ec68ec3ea7b01ac5a96d27f5d8f439e00037f46d8ad337d9f01ff60e",
+      "name": "matrix largest row count",
+      "stdout": "ab61832c467547b45863fec9beb9eb20133daf0ad086d3b97b07e687180646f0"
+    },
+    {
+      "exit": 1,
+      "input": "c08312392903b3b0686f93943e40f204a64c389b8f3f94642b78b18cacfb1cf3",
+      "name": "matrix false pin",
+      "stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "exit": 1,
+      "input": "101a88477c2bb985ad4e01c45815927ae2cb78165baceb6123de27ebd6c87465",
+      "name": "matrix true pin",
+      "stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "exit": 1,
+      "input": "7beb42a843a7deece8bab3ac545a69b2e985bd6a1fa9598e6fa4e18b0a31ff21",
+      "name": "matrix free rail",
+      "stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "exit": 1,
+      "input": "0bbafee63ae356aefeaa987a00bccdb1673164568ba5591207196f01a5e215de",
+      "name": "matrix first row",
+      "stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "exit": 1,
+      "input": "d1420fb2b38fa9977fd9a476b7d6533dcef0eb8bbd43de3f498f9de0b0a2027d",
+      "name": "matrix middle row",
+      "stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "exit": 1,
+      "input": "6397cec59860780b3c3c5e355ca3da703ab3dfe2098dcf883f935c76a874dc1c",
+      "name": "matrix last row",
+      "stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "exit": 1,
+      "input": "109359136c3ad46914e9fa126b372fb6364df6fb06f1d3e476d00e3f9ed804f1",
+      "name": "matrix self reference",
+      "stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "exit": 1,
+      "input": "92ca6ea8d314d42105de0913f9188d76acaf79294c3c25b71d7841070021b2c1",
+      "name": "matrix bad output",
+      "stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "exit": 1,
+      "input": "75405a55c114b81aca163bfbbfc58914ba3801b0e0d88f127996653fa1622dcb",
+      "name": "matrix wrong function",
+      "stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "exit": 1,
+      "input": "d3e342fc7ba64918463fa9731405ae19fd0468f95615474ac3ffbaf03672d274",
+      "name": "matrix truncated after 0",
+      "stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "exit": 1,
+      "input": "49deafb850aa433ee144def8e0370f0ef3d2a669f0322ba8364b4d4579eb452b",
+      "name": "matrix truncated after 1",
+      "stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "exit": 1,
+      "input": "42ae7feec26c7a94cc54b96e25a0b2aacf0226f1a14afd40d47a8eaf58b1d4f9",
+      "name": "matrix truncated after 2",
+      "stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "exit": 1,
+      "input": "3c641abc7d049f04d17fc97997fb57a587c82bba03256a2dae71be9614bfae14",
+      "name": "matrix truncated after 3",
+      "stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "exit": 1,
+      "input": "e7bb37492edd3bd013f5788a740167804f75e8754412e40d0f1a60e67c806b2c",
+      "name": "matrix truncated after 4",
+      "stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "exit": 1,
+      "input": "229b84bfc0091602d4f85c2ac75a4d8a96c917e511882bcd16514ec31746b855",
+      "name": "matrix truncated after 5",
+      "stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "exit": 1,
+      "input": "9b731368ecb69dbae7dcbc3c9acc9f8df3f827061600f5fdcbee6545ef04f482",
+      "name": "matrix truncated after 6",
+      "stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "exit": 1,
+      "input": "066ecec1bfe5bf993dd11c588518c5ca97d43c576572294241096e84866beb7c",
+      "name": "matrix truncated after 7",
+      "stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "exit": 1,
+      "input": "1054045247f5200c1192c13c000f0d7ff3687faf4b4ce6f7422da7fe4b9715cb",
+      "name": "matrix truncated after 8",
+      "stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "exit": 1,
+      "input": "e14423063042d280ad2b8e48e17a8cdda4be18a1a16830ac785a52ff0c450c49",
+      "name": "matrix truncated after 9",
+      "stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "exit": 1,
+      "input": "409705a0dede8aeefddbe77e4d4a4cd7a4c314b9bb923b8efd3bcb0614341599",
+      "name": "matrix truncated after 10",
+      "stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "exit": 1,
+      "input": "df78c15e311a133b006ab22457d16fd1d47d8357a32b1a3eec32a3e32064b8dc",
+      "name": "matrix truncated after 11",
+      "stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "exit": 1,
+      "input": "69b315460a1cefb2c5708800e428ba5173fa350e4d745b31b41303d57f7b7c30",
+      "name": "matrix truncated after 12",
+      "stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "exit": 1,
+      "input": "5d22f585cf1815ff668bded94fb59c8863e14e581338662ef044f1d1f0d82203",
+      "name": "matrix truncated after 13",
+      "stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "exit": 1,
+      "input": "c97c84698282b61f8b3e1a372614c04419872f7b9ce902a9a39696d35f5483ec",
+      "name": "matrix truncated after 14",
+      "stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "exit": 1,
+      "input": "956d9c47ca790cbde228336cca0bb97390d42d0e0413e4bb086fcf00a5e944fa",
+      "name": "matrix truncated after 15",
+      "stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "exit": 1,
+      "input": "d0494715ef0c24d836c969c5d545c8a5becee1230f7d9c6c69cc8be117413bdf",
+      "name": "matrix truncated after 16",
+      "stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "exit": 1,
+      "input": "3cc4ed98c58bc21e9bd6e54108841194ccae6127d8e4770c033e34100d9b0bfd",
+      "name": "matrix truncated after 17",
+      "stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "exit": 1,
+      "input": "62246ab4be95ef707d0109c4449afd16d20548ef08b27232263841b5d1186022",
+      "name": "matrix truncated after 18",
+      "stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "exit": 1,
+      "input": "2267121608942eede2068f4034fc535f3ec68280b2f6afadda7b04d3918f9ad6",
+      "name": "matrix truncated after 19",
+      "stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "exit": 1,
+      "input": "2fe007a56bd6e1e6cfac46fddb64757286721d149eb511f6522d412313468b9c",
+      "name": "matrix truncated after 20",
+      "stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "exit": 1,
+      "input": "a0805c88c7dcae33fc08ddc7d15584839230acca9b28417d713a915719a132c0",
+      "name": "matrix truncated after 21",
+      "stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "exit": 1,
+      "input": "0a6ad8dbc3c83990067549ce220db820ec63f319638a6f4a67c71ce170162b7a",
+      "name": "matrix truncated after 22",
+      "stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "exit": 1,
+      "input": "70881b3c69a27015ebfbc661dbe14e6b108115c8d0e9125ec2f753abc0da1670",
+      "name": "matrix empty",
+      "stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "exit": 1,
+      "input": "b7a87da6cb2a04698519b83531dc41fe1827ed92354156653903d8e05ee54572",
+      "name": "matrix short input",
+      "stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "exit": 0,
+      "input": "56ff37515dd6d0879defa870dbdd7a132ab22c27152785ccb1391da274a6db6c",
+      "name": "matrix maximum width",
+      "stdout": "ab61832c467547b45863fec9beb9eb20133daf0ad086d3b97b07e687180646f0"
+    },
+    {
+      "exit": 1,
+      "input": "309a36001ac4c0c26160e1a9e1b3a9167b516c959c16fba09d3395d96ee50152",
+      "name": "matrix too many rows",
+      "stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "exit": 1,
+      "input": "fc7ad7b4af6c128d2b35d50648b6c1e41d931d91f3712d3002a906d8c9a287d9",
+      "name": "matrix oversized width",
+      "stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "exit": 1,
+      "input": "fd11489e6daf0383978ff5b786129e350084329c3a1dc74c2d7cb2ec7f8e26f6",
+      "name": "matrix more than work cap",
+      "stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "exit": 1,
+      "input": "038a13140110f3b20b7e80413afc9d73008daeba428ff10bce224717d8e1e485",
+      "name": "matrix suffix",
+      "stdout": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa"
+    },
     {
       "exit": 0,
       "input": "09a4b858b456971c37744c6f52b8f69e44c5ae2949ab37cdbc38b851a8517013",
@@ -355,7 +638,7 @@
     },
     {
       "exit": 1,
-      "input": "159a6eae98167368b16622133e7da7e5834c2378c72f5c767babdc43d275b468",
+      "input": "08ff218cb303e2954de73db124f3204699454b562b51a46eefa7ee144b8b8cbd",
       "name": "prefix unknown version",
       "stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     },

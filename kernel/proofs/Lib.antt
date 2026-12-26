@@ -6,6 +6,7 @@ from Rattle.witness.crate.needs use
     bound-returns-goal, hidden-returns-goal, optimal-returns-goal, prefix_optimal-returns-goal, proof_word-returns-goal
 from Rattle.witness.specs use tape-pop, tape-fork, append-gate, wired-snoc, append-rail, live-snoc, holes-snoc, bind-replay
 from Rattle.witness.specs use bound-sound, hidden-sound, dual-sound, optimal-sound, prefix-optimal-sound, repeated-any, sound
+from Rattle.witness.specs use append-bit, matrix-cons, matrix-empty, bind-matrix
 from RattleDescriptions.Reader use recursively
 from std.Bool use true≢false
 from std.List use append-nil, append_assoc, reverse-reverse
@@ -60,4 +61,5 @@ proof_word-returns known n selected =
 
 pub ruleset default_tactic = (auto, with_elements, elements, append-nil, append_assoc, tape-fork,
     reverse-reverse, append-gate, wired-snoc, append-rail, live-snoc, holes-snoc, bind-replay,
+    append-bit, matrix-cons, matrix-empty, bind-matrix,
     get_or-eq_default, length-set, set_of_length-le, repeated-any, sound, dual-sound)

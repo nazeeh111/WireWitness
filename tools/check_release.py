@@ -12,17 +12,20 @@ import tempfile
 import zlib
 from pathlib import Path
 
-from release import PACKAGE, VERSION, digest, files
+from release import CHECKER, PACKAGE, VERSION, checker_files, digest, files
 
 
-def check(path: Path, notices=None):
+def check(path: Path, notices=None, *, checker_only=False):
     expected = files(notices=notices)
+    package = CHECKER if checker_only else PACKAGE
+    if checker_only:
+        expected = checker_files(expected)
     with tempfile.TemporaryDirectory(prefix="wirewitness release ") as temp:
-        root = Path(temp).resolve() / PACKAGE
+        root = Path(temp).resolve() / package
         try:
             with gzip.open(path, "rb") as stream, tarfile.open(fileobj=stream, mode="r:") as archive:
                 for item in archive:
-                    name = item.name.removeprefix(PACKAGE + "/")
+                    name = item.name.removeprefix(package + "/")
                     if not item.isfile() or name == item.name or name not in expected:
                         raise SystemExit(f"Unexpected archive member {item.name!r}")
                     data, mode = expected.pop(name)
@@ -50,7 +53,16 @@ def check(path: Path, notices=None):
             raise SystemExit(f"Invalid archive. {exc}") from exc
         if expected:
             raise SystemExit("Missing files " + ", ".join(sorted(expected)[:5]))
-        smoke(root, root.parent / "user workspace")
+        if checker_only:
+            env = {**os.environ, "WIREWITNESS_KERNEL": str(root / "wirewitness-kernel")}
+            subprocess.run(
+                [sys.executable, Path(__file__).resolve().parents[1] / "ww", "doctor"],
+                env=env,
+                timeout=240,
+                check=True,
+            )
+        else:
+            smoke(root, root.parent / "user workspace")
 
 
 def smoke(root, work):
@@ -356,5 +368,6 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("archive", type=Path)
     p.add_argument("--notices", type=Path)
+    p.add_argument("--checker-only", action="store_true")
     args = p.parse_args()
-    check(args.archive, args.notices)
+    check(args.archive, args.notices, checker_only=args.checker_only)

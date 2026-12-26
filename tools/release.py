@@ -19,6 +19,7 @@ sys.path.insert(0, str(ROOT / "src"))
 from wirewitness import __version__ as VERSION
 
 PACKAGE = f"wirewitness-{VERSION}-linux-x86_64"
+CHECKER = "wirewitness-kernel-linux-x86_64"
 # Sorted relative paths and their SHA-256 map in the pinned community kit
 # (tools/deps.py). Review both when updating the upstream toolchain.
 NOTICE_PATHS = "ae0a61122cc1b58c659320c9e5a2579b944f794feafba212fa82e207ac5f6eda"
@@ -141,7 +142,33 @@ def files(root=ROOT, notices=None):
     return result
 
 
-def pack(output, contents):
+def checker_files(contents):
+    """Derive the wheel companion from the checked full distribution.
+
+    Its identity depends only on the checker, proof sources and notices.
+    Repacking the Python host leaves all of these bytes untouched.
+    """
+    build = json.loads(contents["RELEASE.json"][0])["checker_build"]
+    program, mode = contents["build/wirewitness-kernel"]
+    checked_build(contents, program, build)
+    result = {
+        key: pair
+        for key, pair in contents.items()
+        if key in ("LICENSE", "NOTICE") or key.startswith(("licenses/", "kernel/"))
+    }
+    if not {"LICENSE", "NOTICE", "licenses/rattle/LICENSE"} <= result.keys() or mode != 0o755:
+        raise SystemExit("Checker distribution has incomplete notices")
+    result["wirewitness-kernel"] = program, mode
+    info = {
+        "format": "wirewitness.checker/1",
+        "checker_build": build,
+        "sha256": {k: digest(data) for k, (data, _) in result.items()},
+    }
+    result["CHECKER.json"] = (json.dumps(info, sort_keys=True, indent=2) + "\n").encode(), 0o644
+    return result
+
+
+def pack(output, contents, package=PACKAGE):
     output.parent.mkdir(parents=True, exist_ok=True)
     with (
         output.open("xb") as stream,
@@ -149,7 +176,7 @@ def pack(output, contents):
         tarfile.open(fileobj=gz, mode="w|", format=tarfile.PAX_FORMAT) as bundle,
     ):
         for name, (data, mode) in sorted(contents.items()):
-            info = tarfile.TarInfo(f"{PACKAGE}/{name}")
+            info = tarfile.TarInfo(f"{package}/{name}")
             info.mode = mode
             info.size = len(data)
             info.mtime = 0
@@ -158,11 +185,21 @@ def pack(output, contents):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--out", type=Path, default=ROOT / "dist" / (PACKAGE + ".tar.gz"))
+    p.add_argument("--out", type=Path)
+    p.add_argument(
+        "--checker-only",
+        action="store_true",
+        help="package the native checker, its sources and notices for use with the wheel",
+    )
     p.add_argument("--notices", type=Path)
     args = p.parse_args()
     contents = files(notices=args.notices)
-    pack(args.out, contents)
+    package = CHECKER if args.checker_only else PACKAGE
+    if args.checker_only:
+        contents = checker_files(contents)
+    if args.out is None:
+        args.out = ROOT / "dist" / (package + ".tar.gz")
+    pack(args.out, contents, package)
     line = digest(args.out.read_bytes()) + "  " + args.out.name
     with args.out.with_name(args.out.name + ".sha256").open("x") as sums:
         sums.write(line + "\n")

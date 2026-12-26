@@ -15,6 +15,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 TARGET = "kernel/src/main.rt"
 CASES = {
+    "binary": ("proof_bit", "if tag == 1 { return Some(true);", "if tag == 1 { return Some(false);"),
+    "bit-order": ("input_bits", "bs.push(b);", "bs.push(!b);"),
+    "matrix-root": ("matrix_rows", "if bit(&values, root)", "if bit(&values, 0)"),
+    "matrix-skip": ("matrix_rows", "while left > 0", "while left > 1"),
+    "matrix-limit": ("matrix", "if root >= width", "if root > width"),
     "count": ("start_batch", "Some((count, words))", "Some((1, words))"),
     "rail": ("proof_rail", "2 { return Some((true, true));", "2 { return Some((true, false));"),
     "commute": ("read_gates", "gates.push((a, b));", "gates.push((b, a));"),

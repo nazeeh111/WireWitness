@@ -2,10 +2,12 @@ from RattleGenerated.Prelude use ThisTarget
 mod invariants ⦃this_target : ThisTarget⦄ where
 
 from Rattle.witness.crate.given use
-    append_ports-given, duplicate-given, evaluate-given, replay-given, same-given, read_gates-given, read_rails-given
+    append_ports-given, duplicate-given, evaluate-given, replay-given, same-given, read_gates-given, read_rails-given,
+    input_bits-given, matrix_rows-given
 from Rattle.witness.specs use
     Cover, Gate, Groups, Ledger, Row, Rail, Trials, group-count, height, reads,
-    replay as transfer-all, run, size, taps, trial-count, width, Wired, gate-words, Live, rail-words, holes
+    replay as transfer-all, run, size, taps, trial-count, width, Wired, gate-words, Live, rail-words, holes,
+    bit-words, MatrixRows
 from RattleOwnership.References use RefValue, MutValue
 from RattleGenerated.Prelude use Bool, ℕ, List, length, ◌≡◌, ◌++◌, ◌+◌
 from std.List use reverse
@@ -103,5 +105,24 @@ read_rails = record {
       (length now.slots + now.left ≡ now.args.count) × Live now.slots ×
       (holes now.slots ≡ now.holes) ×
       (reverse now.args.words.old ≡ rail-words now.slots (reverse now.words.old));
+  loop-left-measure = λ now. now.left;
+}
+
+abbrev pub input_bits {𝓁} : input_bits-given {𝓁, _}
+input_bits = record {
+  loop-left = λ now.
+      (now.words.new ≡ now.args.words.new) ×
+      (length now.bs + now.left ≡ now.args.n) ×
+      (reverse now.args.words.old ≡ bit-words now.bs (reverse now.words.old));
+  loop-left-measure = λ now. now.left;
+}
+
+abbrev pub matrix_rows {𝓁} : matrix_rows-given {𝓁, _}
+matrix_rows = record {
+  loop-left = λ now.
+      (now.words.new ≡ now.args.words.new) ×
+      (MatrixRows now.words.old now.words.new now.args.n now.args.gates.now now.args.root now.left →
+       MatrixRows now.args.words.old now.args.words.new now.args.n now.args.gates.now now.args.root
+         now.args.count);
   loop-left-measure = λ now. now.left;
 }

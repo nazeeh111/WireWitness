@@ -951,3 +951,198 @@ singleton-answer forward old tail n reply t rs gs root tree start ok reply-is in
     let result = recognized-sound old tail [] reply t rs gs root tree ok reply-is question.1 in
     let concrete = concrete-answer old tail [] reply t rs gs root tree ok reply-is question.1 in
     (question.0, result.0, result.1, result.2, result.3, concrete.0, concrete.1)
+
+-- A binary vector is a different input language from a rail vector.
+-- The code for a free rail has no binary representation.
+abbrev pub matrix-digit : Bool → ℕ
+matrix-digit false = 0
+matrix-digit true = 1
+
+abbrev pub bit-words : List Bool → List ℕ → List ℕ
+bit-words [] rest = rest
+bit-words (b ∷ bs) rest = matrix-digit b ∷ bit-words bs rest
+
+abbrev pub BitsRead : List ℕ → List ℕ → ℕ → List Bool → Type 0
+BitsRead old tail n bs = (length bs ≡ n) × (reverse old ≡ bit-words bs (reverse tail))
+
+pub append-bit : (bs : List Bool) (b : Bool) (rest : List ℕ) →
+    bit-words (bs ++ [ b ]) rest ≡ bit-words bs (matrix-digit b ∷ rest)
+append-bit [] b rest = refl
+append-bit (x ∷ xs) b rest = λ i. matrix-digit x ∷ append-bit xs b rest i
+
+-- One row consumes exactly n binary words. Its pins and every NAND
+-- gate are evaluated on that same row. Keep the stack after each row.
+abbrev pub MatrixRows : List ℕ → List ℕ → ℕ → List Gate → ℕ → ℕ → Type 0
+MatrixRows old tail n gs root zero = old ≡ tail
+MatrixRows old tail n gs root (suc k) =
+    (mid : List ℕ) × (bs : List Bool) × BitsRead old mid n bs ×
+    Inputs n bs × (value gs bs root ≡ false) × MatrixRows mid tail n gs root k
+
+pub matrix-empty : (xs : List ℕ) (n : ℕ) (gs : List Gate) (root : ℕ) →
+    MatrixRows xs xs n gs root 0
+matrix-empty xs n gs root = refl
+
+pub matrix-cons : (old mid tail : List ℕ) (n : ℕ) (gs : List Gate) (root left : ℕ)
+    (bs : List Bool) → 0 < left → BitsRead old mid n bs → Inputs n bs →
+    value gs bs root ≡ false → MatrixRows mid tail n gs root (left - 1) →
+    MatrixRows old tail n gs root left
+matrix-cons old mid tail n gs root zero bs live read pins pass rest = absurd omega
+matrix-cons old mid tail n gs root (suc k) bs live read pins pass rest =
+    let pred : suc k - 1 ≡ k = omega in
+    (mid, bs, read, pins, pass, rw (← pred) rest)
+
+-- Shape of the accepted suffix after the tag. The graph and row
+-- dimensions are read once, in order, before any row is interpreted.
+abbrev pub MatrixRead : List ℕ → List ℕ → Type 0
+MatrixRead old tail =
+    (n : ℕ) × (gs : List Gate) × (root : ℕ) × (k : ℕ) × (start : List ℕ) ×
+    (2 ≤ n) × (n ≤ 65536) × Wired n gs × (root < n + length gs) × (0 < k) ×
+    (reverse old ≡ n ∷ length gs ∷ gate-words gs (root ∷ k ∷ reverse start)) ×
+    MatrixRows start tail n gs root k
+
+pub bind-matrix : (old a b c d start tail : List ℕ) (n ng : ℕ) (gs : List Gate) (root k : ℕ) →
+    reverse old ≡ n ∷ reverse a → 2 ≤ n → n ≤ 65536 →
+    reverse a ≡ ng ∷ reverse b → GatesRead b c n ng gs →
+    reverse c ≡ root ∷ reverse d → root < n + ng →
+    reverse d ≡ k ∷ reverse start → 0 < k →
+    MatrixRows start tail n gs root k → MatrixRead old tail
+bind-matrix old a b c d start tail n ng gs root k first low high size gates output bound count live rows =
+    (n, gs, root, k, start, low, high, gates.1, omega gates.0, live, cc, rows)
+
+-- Compare an independently supplied binary matrix against the checked
+-- packet. Neither the inner words nor the suffix may be reinterpreted.
+matrix-digit-injective : (a b : Bool) → matrix-digit a ≡ matrix-digit b → a ≡ b
+matrix-digit-injective false false eq = refl
+matrix-digit-injective false true eq = absurd omega
+matrix-digit-injective true false eq = absurd omega
+matrix-digit-injective true true eq = refl
+
+pub bits-unique : (bs cs : List Bool) (xs ys : List ℕ) →
+    length bs ≡ length cs → bit-words bs xs ≡ bit-words cs ys →
+    (bs ≡ cs) × (xs ≡ ys)
+bits-unique [] [] xs ys len eq = (refl, eq)
+bits-unique [] (c ∷ cs) xs ys len eq = absurd omega
+bits-unique (b ∷ bs) [] xs ys len eq = absurd omega
+bits-unique (b ∷ bs) (c ∷ cs) xs ys len eq =
+    let step = cons-eq-cons.0 eq in
+    let head = matrix-digit-injective b c step.0 in
+    let tail = bits-unique bs cs xs ys (omega len) step.1 in
+    ((λ i. head i ∷ tail.0 i), tail.1)
+
+abbrev pub Uniform : ℕ → List (List Bool) → Type 0
+Uniform n [] = true ≡ true
+Uniform n (bs ∷ rs) = (length bs ≡ n) × Uniform n rs
+
+abbrev pub row-words : List (List Bool) → List ℕ → List ℕ
+row-words [] rest = rest
+row-words (bs ∷ rs) rest = bit-words bs (row-words rs rest)
+
+abbrev pub matrix-words : ℕ → List Gate → ℕ → List (List Bool) → List ℕ → List ℕ
+matrix-words n gs root rs rest =
+    n ∷ length gs ∷ gate-words gs (root ∷ length rs ∷ row-words rs rest)
+
+abbrev pub RowsFalse : ℕ → List Gate → ℕ → List (List Bool) → Type 0
+RowsFalse n gs root [] = true ≡ true
+RowsFalse n gs root (bs ∷ rs) =
+    Inputs n bs × ReadsFalse gs bs root × RowsFalse n gs root rs
+
+pub row-defined : (n : ℕ) (gs : List Gate) (root : ℕ) (rs : List (List Bool))
+    (i : ℕ) (bs : List Bool) →
+    RowsFalse n gs root rs → get_elem? rs i ≡ some bs →
+    Inputs n bs × ReadsFalse gs bs root
+row-defined n gs root [] i bs all row = absurd (some-ne-none bs (sym row))
+row-defined n gs root (cs ∷ rs) zero bs all row =
+    let eq = some-injective cs bs row in
+    (rw (← eq) all.0, rw (← eq) all.1)
+row-defined n gs root (cs ∷ rs) (suc i) bs all row =
+    row-defined n gs root rs i bs all.2 row
+
+pub rows-defined : (old tail : List ℕ) (n : ℕ) (gs : List Gate) (root k : ℕ)
+    (rs : List (List Bool)) (rest : List ℕ) →
+    MatrixRows old tail n gs root k → length rs ≡ k → Uniform n rs →
+    Wired n gs → root < n + length gs → reverse old ≡ row-words rs rest →
+    (reverse tail ≡ rest) × RowsFalse n gs root rs
+rows-defined old tail n gs root zero [] rest ok len widths graph bound tape =
+    (sym (ap reverse ok) ∙ tape, refl)
+rows-defined old tail n gs root zero (bs ∷ rs) rest ok len widths graph bound tape = absurd omega
+rows-defined old tail n gs root (suc k) [] rest ok len widths graph bound tape = absurd omega
+rows-defined old tail n gs root (suc k) (bs ∷ rs) rest ok len widths graph bound tape =
+    let same = bits-unique ok.1 bs (reverse ok.0) (row-words rs rest)
+        (ok.2.0 ∙ sym widths.0) (sym ok.2.1 ∙ tape) in
+    let after = rows-defined ok.0 tail n gs root k rs rest ok.5 (omega len)
+        widths.1 graph bound same.1 in
+    let pins : Inputs n bs = rw (← same.0) ok.3 in
+    let pass : value gs bs root ≡ false = rw (← same.0) ok.4 in
+    (after.0, (pins, read-defined gs bs root n widths.0 graph bound pass, after.1))
+
+abbrev pub MatrixFalse : ℕ → List Gate → ℕ → List (List Bool) → Type 0
+MatrixFalse n gs root rs =
+    (2 ≤ n) × (n ≤ 65536) × Wired n gs × (root < n + length gs) ×
+    (0 < length rs) × RowsFalse n gs root rs
+
+pub matrix-sound : (old tail : List ℕ) (n : ℕ) (gs : List Gate) (root : ℕ)
+    (rs : List (List Bool)) (rest : List ℕ) →
+    MatrixRead old tail → Uniform n rs →
+    reverse old ≡ matrix-words n gs root rs rest →
+    (reverse tail ≡ rest) × MatrixFalse n gs root rs
+matrix-sound old tail n gs root rs rest ok widths tape =
+    let first = cons-eq-cons.0 (sym ok.10 ∙ tape) in
+    let second = cons-eq-cons.0 first.1 in
+    let same = gates-unique ok.1 gs (ok.2 ∷ ok.3 ∷ reverse ok.4)
+        (root ∷ length rs ∷ row-words rs rest) second.0 second.1 in
+    let result = cons-eq-cons.0 same.1 in
+    let count = cons-eq-cons.0 result.1 in
+    let shape : ◌≡◌ {A = ℕ × List Gate × ℕ} (ok.0, ok.1, ok.2) (n, gs, root) =
+        λ i. (first.0 i, same.0 i, result.0 i) in
+    let valid = subst (λ (p : ℕ × List Gate × ℕ). Wired p.0 p.1) shape ok.7 in
+    let bound = subst (λ (p : ℕ × List Gate × ℕ). p.2 < p.0 + length p.1) shape ok.8 in
+    let accepted = subst (λ (p : ℕ × List Gate × ℕ).
+        MatrixRows ok.4 tail p.0 p.1 p.2 ok.3) shape ok.11 in
+    let answer = rows-defined ok.4 tail n gs root ok.3 rs rest accepted (sym count.0)
+        widths valid bound count.1 in
+    (answer.0, (rw (← first.0) ok.5, rw (← first.0) ok.6, valid, bound,
+        rw (← count.0) ok.9, answer.1))
+
+-- Existence is separate from uniqueness. Success always furnishes
+-- actual binary rows to which the preceding independent parse applies.
+pub rows-quote : (old tail : List ℕ) (n : ℕ) (gs : List Gate) (root k : ℕ) →
+    MatrixRows old tail n gs root k →
+    (rs : List (List Bool)) × (length rs ≡ k) × Uniform n rs ×
+    (reverse old ≡ row-words rs (reverse tail))
+rows-quote old tail n gs root zero ok = ([], refl, refl, ap reverse ok)
+rows-quote old tail n gs root (suc k) ok =
+    let more = rows-quote ok.0 tail n gs root k ok.5 in
+    (ok.1 ∷ more.0, ap suc more.1, (ok.2.0, more.2),
+        ok.2.1 ∙ ap (bit-words ok.1) more.3)
+
+pub matrix-quote : (old tail : List ℕ) → MatrixRead old tail →
+    (n : ℕ) × (gs : List Gate) × (root : ℕ) × (rs : List (List Bool)) ×
+    Uniform n rs × (reverse old ≡ matrix-words n gs root rs (reverse tail)) ×
+    MatrixFalse n gs root rs
+matrix-quote old tail ok =
+    let rows = rows-quote ok.4 tail ok.0 ok.1 ok.2 ok.3 ok.11 in
+    let seen : reverse old ≡ matrix-words ok.0 ok.1 ok.2 rows.0 (reverse tail) =
+        ok.10 ∙ (λ i. ok.0 ∷ length ok.1 ∷ gate-words ok.1
+             (ok.2 ∷ sym rows.1 i ∷ rows.3 i)) in
+    (ok.0, ok.1, ok.2, rows.0, rows.2, seen,
+        (matrix-sound old tail ok.0 ok.1 ok.2 rows.0 (reverse tail) ok rows.2 seen).1)
+
+-- A single matrix question. As with ordinary frames, join the successful
+-- postconditions at their shared stacks. Selection of 0 515 after the
+-- first zero is in the unconfined dispatcher and is an explicit premise.
+pub singleton-matrix : (forward old prefix body tail : List ℕ)
+    (count : ℕ) (reply : Option Request) (n : ℕ) (gs : List Gate)
+    (root : ℕ) (rs : List (List Bool)) →
+    (0 < count) × (forward ≡ 771 ∷ count ∷ reverse old) →
+    Recognized old prefix reply → reply ≡ some payment →
+    reverse prefix ≡ 0 ∷ 515 ∷ reverse body →
+    MatrixRead body tail → Uniform n rs →
+    forward ≡ 771 ∷ 1 ∷ 0 ∷ 0 ∷ 515 ∷ matrix-words n gs root rs [] →
+    (count ≡ 1) × (tail ≡ []) × MatrixFalse n gs root rs
+singleton-matrix forward old prefix body tail count reply n gs root rs start read dispatched tag ok widths input =
+    let first = cons-eq-cons.0 (sym start.1 ∙ input) in
+    let head = cons-eq-cons.0 first.1 in
+    let middle = (cons-eq-cons.0 (sym (read.1 dispatched) ∙ head.1)).1 in
+    let named = (cons-eq-cons.0 (cons-eq-cons.0 (sym tag ∙ middle)).1).1 in
+    let valid = matrix-sound body tail n gs root rs [] ok widths named in
+    (head.0, sym (reverse-reverse tail) ∙ ap reverse valid.0, valid.1)
