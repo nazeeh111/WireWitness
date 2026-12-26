@@ -279,13 +279,18 @@ def stage(folder, upstream, text, pulse=None, ram=None):
     return stage_libraries(folder, upstream, text, libraries)
 
 
-def stage_libraries(folder, upstream, text, libraries):
+def stage_libraries(folder, upstream, text, libraries, *, extensions=()):
     project = folder / "certificate"
     contents = {folder / name: (ROOT / path).read_bytes() for name, path in libraries.items()}
     mounts = {"std": str(upstream / "antt/lib")}
+    if extensions:
+        mounts["native"] = str(upstream / "antt/lib/native")
     roots = dict.fromkeys(path.split("/", 1)[0] for path in libraries)
     for name in (*roots, "certificate"):
-        contents[folder / name / "antt-project.json"] = canonical({"name": name, "mounts": mounts})
+        settings = {"name": name, "mounts": mounts}
+        if extensions:
+            settings["native-extensions"] = list(extensions)
+        contents[folder / name / "antt-project.json"] = canonical(settings)
         mounts[name] = str(folder / name)
     contents[project / "src/Lib.antt"] = text.encode()
     for path, body in contents.items():

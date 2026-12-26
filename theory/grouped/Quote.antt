@@ -1,0 +1,83 @@
+-- Pre-edge quotation of the replayed pipeline. Pin order is false,
+-- true, old registers, then the drives in the exported graph's order.
+-- A repeated wire is a separate occurrence for each paying action.
+from std.Bool use Bool, true, false
+from std.List use [], ◌∷◌
+from std.Logic use inl, inr
+from std.Option use some, none
+from std.Nat use ℕ, zero, suc, ◌≤◌, ◌<◌, zero-le, add-le-add, le_refl
+from std.Nat use le-add_right, not-le_of_lt, lt_of_not-le, not-suc-le-zero, le_of_suc-le-suc
+from std.Path use refl, ◌≡◌
+from residual.Counts use Slots, capacity
+from allocation use Plan, price, total
+from wires use Circuit, Wire, Bits, Forces, Links, source
+use grouped as G
+
+abbrev n : ℕ
+n = @registers@
+abbrev m : ℕ
+m = @inputs@
+abbrev p : ℕ
+p = @occurrences@
+abbrev a : ℕ
+a = @actions@
+abbrev d : ℕ
+d = @delay@
+abbrev h : ℕ
+h = @history@
+
+abbrev pub circuit : Circuit n
+circuit = record {
+    reset = @reset@;
+    gates = @gates@;
+    roots = @next@;
+    legal = @legal@;
+    target = @target@
+}
+
+abbrev steer : Bool → Bits m
+steer false = @low@
+steer true = @high@
+pub forced : Forces n m circuit steer
+forced false = (refl, refl)
+forced true = (refl, refl)
+
+-- Only the first n entries of this total function are accessed.
+abbrev stage : ℕ → Slots n
+@stages@
+
+pub linked : Links n m circuit stage n
+@links@
+
+@tables@
+
+abbrev pub menu : G.Menu p a
+menu = record { pin = pin; owner = owner; cost = fee }
+
+abbrev pub checked : G.Checked n m p a circuit menu
+checked = record {
+    steer = steer; forces = forced; depth = n;
+    stage = stage; links = linked; age = age; fits = fits; order = ordered
+}
+
+abbrev pub works : Plan a → ℕ → Type 1
+works = G.Installed n m p a circuit menu d h
+
+-- The first capacity lower bound applies even when buying everything.
+-- Prove the bound on all bills by induction, independent of plan count.
+abbrev prepend : (k : ℕ) → Bool → Plan k → Plan (suc k)
+prepend k b rest (inl x) = b
+prepend k b rest (inr i) = rest i
+
+bill : (k : ℕ) (cost : Slots k → ℕ) (buy : Plan k) → price k cost buy ≤ total k cost
+bill zero cost buy = zero-le
+bill (suc k) cost buy = step (buy (inl tt))
+    (bill k (λ i. cost (inr i)) (λ i. buy (inr i)))
+  where
+    step : (b : Bool) → price k (λ i. cost (inr i)) (λ i. buy (inr i)) ≤
+        total k (λ i. cost (inr i)) →
+        price (suc k) cost (prepend k b (λ i. buy (inr i))) ≤ total (suc k) cost
+    step false rest = add-le-add {a = zero} {b = cost (inl tt)} zero-le rest
+    step true rest = add-le-add (le_refl (cost (inl tt))) rest
+
+@claims@

@@ -3,11 +3,14 @@
 
 import argparse
 import re
+import sys
 import tempfile
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+from check_access_quote import stage_libraries
 from check_ring_rejections import elaborate
-from check_scheduled_quote import LIBRARIES, source, stage_libraries
+from check_scheduled_quote import LIBRARIES, source
 from deps import ROOT, check_source
 from scan_terms import expect
 
