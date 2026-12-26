@@ -1,0 +1,16 @@
+read_verilog -sv -defer -noautowire -DSUBJECT prim_filter.sv monitor.sv instrumented.sv invariant.sv
+hierarchy -check -top subject
+proc
+flatten
+expose subject/w:*stored_vector_q subject/w:*stored_value_q subject/w:*history subject/w:*phase
+read_verilog -sv -noautowire -DBLOCK=1 invariant.sv
+hierarchy -check -top invariant
+proc
+flatten
+async2sync
+opt_clean
+check -assert
+opt -fine
+simplemap
+opt -fine
+sat -verify -tempinduct -seq 1 -maxsteps 1 -prove ok 1
