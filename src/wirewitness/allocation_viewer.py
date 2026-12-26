@@ -13,9 +13,14 @@ MAX_DOWNLOAD = 4 * 1024 * 1024
 
 
 def earlier_view(saved, rebuilt):
-    # Version 0.5.0. Only the exact earlier shell with identical regenerated data.
+    # Only the exact earlier shell with identical regenerated data.
     return matches_view(
-        saved, rebuilt, {"499faaef160dec1222977aecfc5cf3e369d82e52c20e290b0439b862033d8ba8"}
+        saved,
+        rebuilt,
+        {
+            "499faaef160dec1222977aecfc5cf3e369d82e52c20e290b0439b862033d8ba8",  # 0.5.0
+            "3917f99e0700cb0f0ee6b71b7787c9b1a09de966ddc171999c8221a5ca28a8ab",  # 773cf16
+        },
     )
 
 

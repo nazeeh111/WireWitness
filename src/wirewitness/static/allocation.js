@@ -107,9 +107,12 @@ function eligibility(q){
 function units(named) {
   by("use-bits").setAttribute("aria-pressed",String(!named));
   by("use-states").setAttribute("aria-pressed",String(named));
+  // Number input steppers can round large non-power-of-two budgets.
+  by("bits").type=named?"text":"number";
+  by("inputs").classList.toggle("states",named);
   by("bits").min=named?"1":"0";
   by("bits").max=named?(1n<<512n).toString():"512";
-  set("capacity-label",named?"Data states":"Data bits");
+  set("capacity-label",named?"Data states · 1 to 2^512":"Data bits");
 }
 function defaults() {
   units(r.initial?.states!=null);
@@ -217,9 +220,7 @@ function inspect(q){
   eligibility(q);
   for(const other of points) by("choice-"+other.name).setAttribute("aria-pressed",String(q===other));
   const m=q.monitor;
-  const cost=q.cost, high=q.price_through;
-  const range=high==null ? number(q.states)+" or more" : high===q.states?number(high):number(q.states)+"–"+number(high);
-  set("selected",q.name+" · price "+number(cost));
+  set("selected",q.name+" · price "+number(q.cost));
   if(lab) captureInfo(q);
   else if(losses){
     set("view-heading",q.pins.length+" copies of one event");
@@ -232,6 +233,8 @@ function inspect(q){
       ". "+(q.bits?"Store it for "+unit(q.bits,"more clock")+".":"It arrives exactly on time."));
     pathDiagram(q);
   } else {
+    const high=q.price_through;
+    const range=high==null ? number(q.states)+" or more" : high===q.states?number(high):number(q.states)+"–"+number(high);
     set("view-heading",names(q.selected)||"No added probes");
     set("view-description","This purchase is cheapest at "+range+" data "+(high===1?"state":"states")+". "+
       (m.kind==="scheduled"?"The clock starts repeating at sample "+m.transient+" with period "+m.period+".":"The phase counter stops when the reporter is ready."));
@@ -313,7 +316,11 @@ function pathDiagram(q){
   label.append(node("span",unit(age,"existing stage"),"tapped"),node("span",unit(q.bits,"added data bit"),"delayed"));
   const taps=losses?[...q.monitor.ages].sort((a,b)=>a-b).map(a=>"+"+a).join(", "):q.pins[0].net;
   const header=node("p","Event → "+taps+" → report at +"+r.delay,"mono");
-  root.replaceChildren(header,graph,label);
+  // Use exact powers of two for both endpoints. price_through may round up.
+  const next=points[points.indexOf(q)+1];
+  const band=node("p","Minimum probe price for "+states(q.states)+" ≤ data states"+
+    (next?" < "+states(next.states):"")+".","sub");
+  root.replaceChildren(header,graph,label,band);
 }
 
 function showBit(c) {
@@ -328,6 +335,11 @@ function showBit(c) {
   set("premise",finite?"Vary "+unit(n,"input event")+" before sample "+cut+" · same prior sticky":
     "Two runs agree through the first report");
   by("pair-move").hidden=n===1;
+  const range=by("source");
+  range.hidden=n<=8;
+  range.min=String(r.history);
+  range.max=String(r.history+n-1);
+  range.value=String(source);
   by("earlier").disabled=pair===0;
   by("later").disabled=pair===n-1;
   set("pair-index",(pair+1)+" / "+n);
@@ -424,6 +436,11 @@ function commands(){
 }
 
 function start(){
+  if(pipeline){
+    by("guide").href="https://github.com/nazeeh111/WireWitness/blob/main/docs/pipeline.md";
+    by("source").oninput=()=>{pair=Number(by("source").value)-r.history;showPair();};
+    by("presence").hidden=!losses;
+  }
   set("subject",lab?"OpenTitan / prim_filter":r.top+" / Probe planner");
   set("title",lab?"One sample short":"Which probes can you leave out?");
   set("lead",lab?"Five high samples set the filter’s stored value. The recorder missed one input. Can a delayed copy tell us if the pulse lasted four clocks?":

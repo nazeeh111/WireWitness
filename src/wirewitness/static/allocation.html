@@ -18,7 +18,7 @@
     </svg>WireWitness</div>
     <nav aria-label="Report"><a href="#reasons">Why this price?</a>
       <a href="#replay">Replay</a>
-      <a href="https://github.com/nazeeh111/WireWitness/blob/main/docs/allocation.md" rel="noreferrer">Guide ↗</a></nav>
+      <a id="guide" href="https://github.com/nazeeh111/WireWitness/blob/main/docs/allocation.md" rel="noreferrer">Guide ↗</a></nav>
   </div>
 </header>
 <main class="wrap">
@@ -42,7 +42,7 @@
           <button type="button" id="use-bits" aria-pressed="true">Binary bits</button>
           <button type="button" id="use-states" aria-pressed="false">Data states</button>
         </div>
-        <div class="inputs">
+        <div class="inputs" id="inputs">
           <label><span id="capacity-label">Data bits</span><input id="bits" type="number" min="0" max="512" step="1" inputmode="numeric" placeholder="Any"></label>
           <label>Probe budget<input id="budget" type="number" min="0" max="1000000000000000" step="1" inputmode="numeric" placeholder="Any"></label>
           <label>Cost per bit<input id="rate" type="number" min="0" max="1000000000" step="1" inputmode="numeric" value="0"></label>
@@ -74,6 +74,7 @@
         <p id="mapping" class="sub"></p>
         <details id="pinout"><summary id="pin-heading">See probe order</summary>
           <pre id="pins"></pre>
+          <p id="presence" class="sub" hidden>Drive <code>ww_present[i]</code> on the wrapper or <code>present[i]</code> on the monitor. Set it high only when <code>probe[i]</code> carries a reliable reading on this edge.</p>
         </details>
         <div class="actions"><button class="download" id="rtl">Save monitor</button><span id="top"></span></div>
       </div>
@@ -89,6 +90,7 @@
         <div id="pair-move"><button id="earlier" aria-label="Previous pair">←</button>
         <output id="pair-index"></output><button id="later" aria-label="Next pair">→</button></div>
       </div>
+      <input id="source" type="range" step="1" aria-label="First differing input sample" hidden>
       <div class="scroll" tabindex="0" role="region" aria-label="Aligned observations and event values"><div id="twins"></div></div>
       <p id="meaning"></p>
       <p id="separator" class="sub"></p>

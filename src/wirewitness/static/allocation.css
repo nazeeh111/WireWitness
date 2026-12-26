@@ -77,8 +77,11 @@ details[open] summary{margin-bottom:12px}
 #units button{border-radius:4px;padding:8px 12px;color:var(--quiet);font-size:13px}
 #units button[aria-pressed="true"]{background:var(--soft);color:var(--mint)}
 .inputs{display:grid;grid-template-columns:.9fr 1.2fr 1fr;gap:12px;margin:14px 0}
-input[type=number],select{display:block;border-radius:6px;border:1px solid #536165;background:var(--field);color:var(--ink);font-size:16px;padding:8px;min-width:0;max-width:100%;min-height:42px}
-input[type=number]{font-family:var(--mono);width:100%;margin-top:5px;cursor:text}
+.inputs.states{grid-template-columns:repeat(2,minmax(0,1fr))}
+.inputs.states label:first-child{grid-column:1/-1}
+.inputs label{min-width:0}
+.inputs input,select{display:block;border-radius:6px;border:1px solid #536165;background:var(--field);color:var(--ink);font-size:16px;padding:8px;min-width:0;max-width:100%;min-height:42px}
+.inputs input{font-family:var(--mono);width:100%;margin-top:5px;cursor:text}
 input::placeholder{color:var(--quiet)}
 #answer{font-weight:540;color:var(--mint);margin:12px 0 6px}
 .scope{margin:15px 0 8px}
@@ -113,12 +116,14 @@ output{font:13px var(--mono)}
 #metrics dt{font-size:13px;color:var(--quiet)}
 #metrics dd{font:24px var(--mono);color:var(--ink)}
 #pinout{margin:14px 0}
+#presence{margin-top:8px}
 .download{display:inline-flex;justify-content:center;align-items:center;min-height:43px;background:var(--mint);color:var(--field);padding:8px 15px;border-radius:6px;font-weight:650}
 .download:hover{background:#a2ffde;color:var(--field)}
 #reasons,#replay{margin-top:32px;border-top:1px solid var(--rule);padding-top:24px}
 #why,#scope-proof{margin:14px 0;color:var(--text);max-width:95ch}
 #pair{background:var(--panel);border:1px solid var(--rule);border-radius:10px;padding:18px}
 .pair-head{margin-bottom:14px}
+#source{width:100%;margin:0 0 10px;accent-color:var(--mint)}
 #pair-index{min-width:90px;text-align:center}
 #premise{max-width:72ch}
 #meaning,#package,#digest{margin-top:13px}

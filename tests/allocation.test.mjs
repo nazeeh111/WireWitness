@@ -162,3 +162,113 @@ test("unresolved, hidden and user-defined reports",{skip},async()=>{
   assert.equal(hidden.get("details").hidden,true);
   assert.match(hidden.get("why").textContent,/whole menu/);
 });
+
+// Render an allocation without the OpenTitan lab's custom captures.
+const pulse=JSON.parse(text("docs/loss.html").split('id="experiment">')[1].split("</script>")[0]);
+const signals=Object.keys(pulse.curve.control.ages);
+const indices=nets=>nets.map(net=>signals.indexOf(net));
+const local={
+  report:pulse.curve,signals,free:indices(pulse.curve.observed),
+  groups:pulse.curve.actions.map(a=>indices(a.signals)),
+  downloads:Object.fromEntries(pulse.curve.points.map(q=>[q.rtl,pulse.downloads["curve/"+q.rtl]])),
+  transcript:JSON.parse(text("integration/erasures/results.json")).files["curve/closed.ww"]
+};
+const arrivals=get=>Array.from(get("twins").querySelector(".arrival-table").children,
+  row=>Array.from(row.children,cell=>cell.textContent));
+
+test("the erasure purchase, wrapper flags and proof rows use the same physical signals",{skip},async()=>{
+  const {get,click,input,cut,downloads}=await run(local);
+  assert.match(get("guide").href,/docs\/pipeline\.md$/);
+  assert.match(get("scope-proof").textContent,/5 price rows/);
+  assert.ok(get("digest").textContent.endsWith(local.transcript));
+  assert.match(get("choice-b3").textContent,/Early status \+ Late status/);
+  assert.equal(get("presence").hidden,false);
+  assert.match(get("presence").textContent,/ww_present\[i\]/);
+  for(const q of pulse.curve.points) {
+    input("bits",q.bits);
+    assert.equal(get("answer").dataset.plan,q.name);
+    click("rtl");
+    const body=Buffer.from(await downloads.at(-1).arrayBuffer());
+    assert.equal(hash(body),local.downloads[q.rtl].sha256);
+    for(const {index,net} of q.pins) {
+      const age=pulse.curve.control.ages[net];
+      assert.ok(body.toString().includes("probe["+index+"] = "+net+", age "+age+"."));
+      assert.ok(get("pins").textContent.includes("probe["+index+"]  "+net+"  ·  age "+age+"  ·  present["+index+"]"));
+    }
+  }
+  input("rate",11);
+  assert.equal(get("answer").dataset.plan,"b4"); // Tie on total, lower probe price.
+  input("rate",12);
+  assert.equal(get("answer").dataset.plan,"b3");
+  assert.match(get("path").textContent,/8 ≤ data states < 16/);
+  cut(1);
+  assert.match(get("separator").textContent,/Early status/);
+  for(let t=2;t<=5;t++){
+    assert.deepEqual(arrivals(get).slice(1),[
+      ["Event",String(t),"A 0 · B 1"],["lost",String(t),"Before cut"],
+      ["stages[0]",String(t+1),"Before cut"],["stages[1]",String(t+2),"Erased"],
+      ["Alarm due",String(t+5),"A 0 · B 1"]
+    ]);
+    if(t<5) click("later");
+  }
+  assert.equal(get("later").disabled,true);
+  input("budget",17);
+  assert.equal(get("answer").dataset.plan,"b4");
+});
+
+test("the zero-delay erasure witness distinguishes erased and late copies",{skip},async()=>{
+  // Same offered ages as the quoted 'absent' case. Only the free age is timely.
+  const report={...pulse.curve,delay:0,history:0,status:"hidden",points:[],
+    control:{...pulse.curve.control,coverage_rows:0},
+    cuts:[{example:[0,1],from_age:0,erased:[0],states:null,cost:null}]};
+  const {get}=await run({...local,report,downloads:{}});
+  assert.equal(get("details").hidden,true);
+  assert.equal(get("source").hidden,true);
+  assert.deepEqual(arrivals(get).slice(2,-1),[
+    ["lost","0","Erased"],["stages[0]","1","After report"],
+    ["stages[1]","2","After report"],["stages[2]","3","After report"]
+  ]);
+  assert.doesNotMatch(get("commands").textContent,/--data-states/);
+});
+
+test("a 155-digit limit and all three exact boundaries produce full decimal replay commands",{skip},async()=>{
+  // Projection of the ordinary denied case in test_pipeline.py at D=H=512.
+  // JSON rounds a user limit of 2^512-1. The renderer also embeds the original decimal.
+  const limit=(1n<<512n)-1n;
+  const points=[[509,11,[1],"stages[2]"],[510,7,[0],"stages[1]"],[512,0,[],"lost"]]
+    .map(([bits,cost,selected,net],i)=>({
+      bits,states:2**bits,name:"b"+bits,cost,selected,pins:[{index:0,net}],active:cost?[i+1]:[],
+      monitor:{age:512-bits,phase_bits:11,sticky_bits:1,state_bits:bits+12}
+    }));
+  const report={...pulse.curve,points,delay:512,history:512,minimum_states_lower:2**509,
+    control:{...pulse.curve.control,erasures:0},initial:{states:Number(limit)},
+    cuts:points.map(({states},i)=>({states,separators:[[],[1],[0,1]][i]}))};
+  const {get,click,input,cut}=await run({...local,report,downloads:{},state_limit:String(limit)});
+  assert.equal(get("bits").type,"text");
+  assert.equal(get("bits").value,String(limit));
+  assert.equal(get("answer").dataset.plan,"b510");
+  assert.match(get("path").textContent,/2\^510 ≤ data states < 2\^512/);
+  for(const [bits,below] of [[509,""],[510,"b509"],[512,"b510"]]){
+    const states=1n<<BigInt(bits);
+    input("bits",states-1n);
+    assert.equal(get("answer").dataset.plan,below);
+    input("bits",states);
+    assert.equal(get("answer").dataset.plan,"b"+bits);
+    assert.ok(get("commands").textContent.includes("--data-states "+states+" --budget"));
+  }
+  input("bits",limit+2n);
+  assert.match(get("answer").textContent,/whole numbers/);
+  click("reset");
+  cut(0);
+  assert.equal(get("source").hidden,false);
+  input("source",1020);
+  assert.deepEqual(arrivals(get).slice(-2),[
+    ["stages[2]","1023","Before cut"],["Alarm due","1532","A 0 · B 1"]
+  ]);
+  assert.equal(get("later").disabled,true);
+  click("earlier");
+  assert.equal(get("source").value,"1019");
+  click("use-bits");
+  assert.equal(get("bits").type,"number");
+  assert.equal(get("bits").value,"510");
+});
