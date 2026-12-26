@@ -16,6 +16,7 @@ from tempfile import TemporaryDirectory
 from .common import execute, tool
 from .spec import integer, require
 from .validation import simulate
+from .word_delay import choose
 
 
 def layout(ages, delay, block):
@@ -67,10 +68,21 @@ class QualifiedRTL:
     delay: int
     prior: int
     block: int
+    ram: bool = False
 
     def __post_init__(self):
         integer(self.prior, "history", 0, 512)
         layout(self.ages, self.delay, self.block)
+        require(
+            type(self.ram) is bool and (not self.ram or self.block == 1),
+            "Use either register packing or a shared word RAM",
+        )
+        if self.ram:
+            choose(self.ages, self.delay)
+
+    @property
+    def bank(self):
+        return choose(self.ages, self.delay) if self.ram else None
 
     @property
     def fill(self):
@@ -78,12 +90,14 @@ class QualifiedRTL:
 
     @property
     def _blocks(self):
-        return layout(self.ages, self.delay, self.block)
+        return self.bank.blocks if self.ram else layout(self.ages, self.delay, self.block)
 
     def stats(self):
+        phase = self.fill.bit_length()
+        if self.ram:
+            return {"phase_bits": phase, "sticky_bits": 1, **self.bank.stats(phase + 1)}
         blocks = self._blocks
         bits = sum(_width(n) for _, n in blocks)
-        phase = self.fill.bit_length()
         return {
             "data_bits": bits,
             "phase_bits": phase,
@@ -94,7 +108,9 @@ class QualifiedRTL:
 
     def rtl(self):
         blocks = self._blocks
-        bits, phase = self.stats()["data_bits"], self.fill.bit_length()
+        bank = self.bank
+        bits = bank.history_bits if bank else self.stats()["data_bits"]
+        phase = self.fill.bit_length()
         lines = [
             "// WireWitness. Sample just before each rising edge, including idle clocks.",
             "// Hold clear through a rising edge before use and with every design reset.",
@@ -130,6 +146,8 @@ class QualifiedRTL:
                 "        if (clear) history <= 0;",
                 "        else history <= shifted;",
             ]
+        if bank:
+            lines += bank.instance(phase)
         lane = {age: i for i, age in enumerate(self.ages)}
         carried = "2'd0"
         offset = 0
@@ -141,7 +159,10 @@ class QualifiedRTL:
                     f"{{probe[{i}], !probe[{i}]}} : {carried};"
                 )
                 carried = f"at_{age}"
-            if length:
+            if bank and length == bank.depth:
+                lines += bank.connect(age, carried)
+                carried = f"from_{age}"
+            elif length:
                 width = _width(length)
                 span = f"[{offset + width - 1}:{offset}]"
                 lines += [
@@ -160,17 +181,28 @@ class QualifiedRTL:
             "        else if (alarm) sticky <= 1;",
             "endmodule",
             "",
-            *(cell(n) for n in sorted({length for _, length in blocks})),
+            *(cell(n) for n in sorted({length for _, length in blocks}) if not bank or n == 1),
+            *([bank.module()] if bank else []),
         ]
         return "\n".join(lines)
 
     def _registers(self):
         stats = self.stats()
-        regs = {"sticky": 1, "phase": stats["phase_bits"], "history": stats["data_bits"]}
+        regs = {
+            "sticky": 1,
+            "phase": stats["phase_bits"],
+            "history": stats.get("history_bits", stats["data_bits"]),
+        }
+        if self.ram:
+            regs["store.cursor"] = stats["cursor_bits"]
         return {name: width for name, width in regs.items() if width}
 
     def check_script(self):
         """Cut the actual positive-edge registers only after checking their interface."""
+        if self.ram:
+            from .word_step import check_script
+
+            return check_script(self.bank)
         regs = self._registers()
         widths = "\n".join(
             f"select -assert-count 1 ww_monitor/i:{name}_q ww_monitor/s:{bits} %i"
@@ -223,6 +255,10 @@ sat -verify -enable_undef -set-def-inputs -prove state_ok 1
 
     def miter(self):
         """Every valid code has an unpacked preimage. On clear allow *all* Q bits."""
+        if self.ram:
+            from .word_step import miter
+
+            return miter(self, self.bank)
         regs = self._registers()
         first = min(self.ages)
         r = self.delay - first
@@ -299,7 +335,7 @@ sat -verify -enable_undef -set-def-inputs -prove state_ok 1
         reset_check = " || ".join(f"dut.{k} !== 0" for k in registers)
         return f"""module ww_replay;
     localparam integer D = {self.delay}, H = {self.prior}, LANES = {len(self.ages)};
-    localparam integer FILL = D+H, RUN = FILL+2*LANES+36;
+    localparam integer FILL = D+H, RUN = FILL+2*LANES+{36 + 2 * self.bank.depth if self.ram else 36};
     reg clk = 0, clear, held, ready, answered, hit;
     reg [LANES-1:0] probe, present;
     wire valid, known, alarm, sticky;
@@ -398,7 +434,10 @@ endmodule
                 "Expected qualified output and next-state checks to succeed",
             )
         return {
-            "simulated_samples": 3 * self.fill + 2 * len(self.ages) + 37,
+            "simulated_samples": 3 * self.fill
+            + 2 * len(self.ages)
+            + 37
+            + (2 * self.bank.depth if self.ram else 0),
             "simulated_reset_edges": 3,
             "yosys_step_checks": 2,
         }

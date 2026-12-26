@@ -20,12 +20,13 @@ from .spec import load_project, require
 from .validation import check_preservation, ice40
 
 FORMAT = "wirewitness.qualified/1"
+WORD_FORMAT = "wirewitness.qualified/word/1"
 
 
 class Qualification:
     """A self-contained refinement. The original price claim keeps its original loss model."""
 
-    def __init__(self, source, name, *, block=1, timeout=300):
+    def __init__(self, source, name, *, block=1, delay_ram=False, timeout=300):
         require(isinstance(source, Pipeline), "Qualification needs a pipeline allocation")
         source._check()
         point = next((p for p in source.points if p.name == name), None)
@@ -36,13 +37,13 @@ class Qualification:
         tail._installation(project)
         by_name = {source.plant.w.all_taps[i].label: source.plant.ages[i] for i in tail.chosen}
         ages = tuple(by_name[p["net"]] for p in tail.pins)
-        self.rtl = QualifiedRTL(ages, source.time.delay, source.time.prior, block)
+        self.rtl = QualifiedRTL(ages, source.time.delay, source.time.prior, block, delay_ram)
         self.pins = [{**p, "age": age} for p, age in zip(tail.pins, ages, strict=True)]
         self.record = {
-            "format": FORMAT,
+            "format": WORD_FORMAT if delay_ram else FORMAT,
             "allocation": deepcopy(source.record),
             "plan": name,
-            "block": block,
+            **({"blocks": list(self.rtl.bank.blocks)} if delay_ram else {"block": block}),
         }
         self.price = point.cost
         self._hardware = self.rtl.files()
@@ -124,7 +125,7 @@ class Qualification:
         codes = 3**pending
         return deepcopy(
             {
-                "format": FORMAT,
+                "format": self.record["format"],
                 "binding": self.project.binding,
                 "top": spec.top,
                 "event": spec.event,
@@ -142,7 +143,7 @@ class Qualification:
                 "loss_model": "arbitrary_marked_omissions",
                 "monitor": {
                     "trits": pending,
-                    "block": r.block,
+                    **({"storage": "shared_word_ram"} if r.ram else {"block": r.block}),
                     "data_codes": codes,
                     "data_bit_floor": (codes - 1).bit_length(),
                     **r.stats(),
@@ -171,14 +172,16 @@ class Qualification:
     def replay(cls, project, path, *, timeout=300, eda=True):
         data = read_files(path, project.binding)
         rec = read_record(data, "qualification.json")
+        delay_ram = rec.get("format") == WORD_FORMAT
         require(
-            rec.get("format") == FORMAT
+            rec.get("format") in (FORMAT, WORD_FORMAT)
             and isinstance(rec.get("allocation"), dict)
-            and set(rec) == {"format", "allocation", "plan", "block"},
+            and set(rec) == {"format", "allocation", "plan", "blocks" if delay_ram else "block"},
             "Expected a pipeline qualification with its allocation record",
         )
         source = Pipeline(project, rec["allocation"], timeout=timeout)
-        obj = cls(source, rec["plan"], block=rec["block"], timeout=timeout)
+        obj = cls(source, rec["plan"], block=rec.get("block", 1), delay_ram=delay_ram, timeout=timeout)
+        require(canonical(obj.record) == canonical(rec), "Changed qualification schedule")
         verify_artifacts(obj, data, timeout, measurements=True)
         if eda:
             obj.validate(timeout)
@@ -190,7 +193,7 @@ def run(args):
     path = args.replay or args.out
     if args.replay:
         require(
-            args.from_allocation is args.plan is args.block is None,
+            args.from_allocation is args.plan is args.block is None and not args.delay_ram,
             "Replay uses the embedded allocation, plan and packing",
         )
     else:
@@ -203,7 +206,11 @@ def run(args):
     else:
         source = Allocation.replay(project, args.from_allocation, timeout=args.timeout, eda=False)
         obj = Qualification(
-            source, args.plan, block=1 if args.block is None else args.block, timeout=args.timeout
+            source,
+            args.plan,
+            block=1 if args.block is None else args.block,
+            delay_ram=args.delay_ram,
+            timeout=args.timeout,
         )
         obj.certify(timeout=args.timeout)
         obj.validate(args.timeout)
@@ -220,14 +227,18 @@ def run(args):
     for pin in report["pins"]:
         print(f"  probe[{pin['index']}]  {pin['net']}  ·  age {pin['age']}")
     print("  Mark each reliable reading in present. When valid, known=0 means every copy was lost.")
-    print(
-        f"  {m['trits']} pending trits  ·  {m['data_bits']} data bits (floor {m['data_bit_floor']})"
-        f"  ·  {m['state_bits']} total bits"
-    )
+    print(f"  {m['trits']} pending trits  ·  {m['data_bits']} data bits (floor {m['data_bit_floor']})")
+    if obj.rtl.ram:
+        print(
+            f"  {m['depth']} clocks × {m['word_bits']} RAM lanes  ·  {m['ram_bits']} declared RAM bits"
+            f"  ·  {m['register_bits']} register bits including the read port"
+        )
+    else:
+        print(f"  {m['state_bits']} total register bits")
     print(f"  Rattle accepted {report['questions']} obligations  ·  {path}")
     if report["mapping"]:
         mapping = report["mapping"]
-        print(f"  iCE40  ·  {mapping['ff']} FF  ·  {mapping['lut4']} LUT4")
+        print(f"  iCE40  ·  {mapping['ff']} FF  ·  {mapping['lut4']} LUT4  ·  {mapping['ram']} RAM")
 
 
 def add_parser(sub):
@@ -238,8 +249,14 @@ def add_parser(sub):
     mode.add_argument("--replay", type=Path, help="recheck a self-contained qualification")
     p.add_argument("--from-allocation", type=Path, help="pipeline allocation to replay before export")
     p.add_argument("--plan", help="fixed lane set from ww allocate, for example b4")
-    p.add_argument(
+    storage = p.add_mutually_exclusive_group()
+    storage.add_argument(
         "--block", type=int, choices=range(1, 6), help="maximum trits per register block (default 1)"
+    )
+    storage.add_argument(
+        "--delay-ram",
+        action="store_true",
+        help="share a synchronous word RAM across gaps between taps",
     )
     p.add_argument(
         "--no-eda", action="store_true", help="skip extra SAT and simulation on replay only"

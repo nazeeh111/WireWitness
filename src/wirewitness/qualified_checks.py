@@ -20,7 +20,6 @@ from tempfile import TemporaryDirectory
 from .common import execute, tool
 from .matrix import Matrix
 from .obligations import Network
-from .qualified_rtl import layout
 from .spec import require
 
 LOWER = """read_verilog -sv -noautowire monitor.sv
@@ -65,13 +64,18 @@ class _Module:
         )
         self.nets = module["netnames"]
         self.gates, self.d, self.slots = {}, {}, {}
+        self.store = self.ram = None
         for name, cell in module["cells"].items():
             kind, c = cell["type"], cell["connections"]
             if kind in ("$_AND_", "$_NOT_"):
                 self.gates[c["Y"][0]] = [c[k][0] for k in ("AB" if kind == "$_AND_" else "A")]
             elif kind == "$_DFF_P_" and "clk" in inputs and c["C"] == self.p["clk"]:
                 self.d[c["Q"][0]] = c["D"][0]
-            elif kind.startswith("ww_trit_") and "clk" in inputs:
+            elif kind == "ww_delay_store" and "probe" in inputs and self.store is None:
+                self.store = c
+            elif kind == "$mem_v2" and "word" in outputs and self.ram is None:
+                self.ram = cell
+            elif kind.startswith("ww_trit_") and "probe" in inputs:
                 self.slots[name] = (kind, c)
             else:
                 require(False, f"Unsupported qualified reporter cell {kind}")
@@ -108,11 +112,14 @@ class _Module:
         rows = tuple(bytes([0, 1, *_pack(rule, widths)]) for rule in rules)
         return Matrix(label, tuple(net.inputs), tuple(net.gates), root, rows)
 
-    def state(self, name, width):
-        if not width:
-            return []
+    def vector(self, name, width):
         bits = self.nets.get(name, {}).get("bits", [])
-        require(len(bits) == width and all(w in self.d for w in bits), f"Expected {name} registers")
+        require(len(bits) == width, f"Missing {name} or wrong width")
+        return bits
+
+    def state(self, name, width):
+        bits = self.vector(name, width) if width else []
+        require(all(w in self.d for w in bits), f"Expected {name} registers")
         return bits
 
 
@@ -131,6 +138,97 @@ def _cell(module, length):
     )
 
 
+def _storage(module, bank):
+    """Recognize one unconditional synchronous RAM with a registered read.
+
+    The Yosys memory primitive semantics are trusted. Use the actual read
+    address and actual cursor D cones as NAND roots. The memory is addressed
+    at its physical (padded) width even on clear with an arbitrary old pointer.
+    """
+    w, a = bank.width, bank.address
+    m = _Module(module, {"clk": 1, "clear": 1, "incoming": w}, {"word": w})
+    cursor = m.state("cursor", a)
+    word = m.p["word"]
+    require(
+        m.ram is not None and len(m.d) == w + a and m.d.keys() == set(cursor + word),
+        "Expected one RAM, cursor and registered read port",
+    )
+    params = m.ram["parameters"]
+    expected = {
+        "ABITS": a,
+        "SIZE": 1 << a,
+        "WIDTH": w,
+        "OFFSET": 0,
+        "RD_PORTS": 1,
+        "WR_PORTS": 1,
+        "RD_CLK_ENABLE": 0,
+        "WR_CLK_ENABLE": 1,
+        "WR_CLK_POLARITY": 1,
+        "RD_WIDE_CONTINUATION": 0,
+        "WR_WIDE_CONTINUATION": 0,
+        "RD_TRANSPARENCY_MASK": 0,
+        "RD_COLLISION_X_MASK": 0,
+    }
+    require(
+        all(
+            params.get(k) in (format(value, "032b"), format(value, "b"))
+            for k, value in expected.items()
+        )
+        and params.get("INIT") == "x" * (w << a),
+        "Wrong shared memory shape or clocking",
+    )
+    c = m.ram["connections"]
+    require(
+        c["WR_DATA"] == m.p["incoming"]
+        and c["WR_EN"] == ["1"] * w
+        and c["WR_ADDR"] == cursor
+        and c["WR_CLK"] == m.p["clk"]
+        and c["RD_DATA"] == [m.d[q] for q in word]
+        and c["RD_EN"] == ["1"]
+        and c["RD_ARST"] == c["RD_SRST"] == ["0"]
+        and len(c["RD_ADDR"]) == a,
+        "Changed shared memory port wiring",
+    )
+
+    def rules():
+        for clear in range(2):
+            for q in range(1 << a if clear else bank.depth):
+                address = 0 if q == bank.depth - 1 else (q + 1) % (1 << a)
+                yield clear, q, address, 0 if clear else address
+
+    return m.table(
+        "Register the next word and advance modulo the logical depth",
+        {"clear": m.p["clear"], "cursor": cursor},
+        {"read": c["RD_ADDR"], "next_cursor": [m.d[q] for q in cursor]},
+        rules(),
+    )
+
+
+def _word_cuts(m, bank, phase, delayed):
+    s = m.store
+    require(
+        s is not None
+        and s["clk"] == m.p["clk"]
+        and s["clear"] == m.p["clear"]
+        and len(s["word"]) == len(s["incoming"]) == bank.width,
+        "Shared word port changed",
+    )
+    live = m.vector("live", 1)
+    yield m.table(
+        "Mask stale memory until a full delay has elapsed",
+        {"clear": m.p["clear"], "phase": phase},
+        {"live": live},
+        ((c, t, not c and t >= bank.depth) for c, t in product(range(2), range(1 << len(phase)))),
+    )
+    for raw, masked in zip(s["word"], delayed, strict=True):
+        yield m.table(
+            "Read the same column or blank",
+            {"live": live, "raw": [raw]},
+            {"masked": [masked]},
+            ((on, x, on and x) for on, x in product(range(2), repeat=2)),
+        )
+
+
 def _assembly(module, rtl, blocks):
     n = len(rtl.ages)
     m = _Module(
@@ -141,10 +239,16 @@ def _assembly(module, rtl, blocks):
     p, d = m.p, m.d
     stats = rtl.stats()
     phase = m.state("phase", stats["phase_bits"])
-    history = m.state("history", stats["data_bits"])
+    bank = rtl.bank
+    history = m.state("history", stats.get("history_bits", stats["data_bits"]))
     regs = [*phase, *history, *p["sticky"]]
     require(len(regs) == len(d) and set(regs) == d.keys(), "Wrong qualified register set")
-    require(len(m.slots) == len(blocks), "Wrong trit cell count")
+    if bank:
+        delayed = m.vector("delayed", bank.width)
+        yield from _word_cuts(m, bank, phase, delayed)
+    else:
+        require(m.store is None, "Unexpected word memory")
+    require(len(m.slots) == len(blocks) - (len(bank.columns) if bank else 0), "Wrong trit cell count")
     yield m.table(
         "Sampled clear, warmup and first due clock",
         {"clear": p["clear"], "phase": phase},
@@ -164,9 +268,13 @@ def _assembly(module, rtl, blocks):
         and [t for a, k in blocks for t in range(a, a + k)] == list(range(min(lanes), rtl.delay)),
         "Uncovered observation or pending event",
     )
-    previous, offset = [], 0
+    previous, offset, word_bit = [], 0, 0
     for age, length in [*blocks, (rtl.delay, 0)]:
-        if length:
+        if bank and length == bank.depth:
+            inserted = m.store["incoming"][word_bit : word_bit + 2]
+            outgoing = delayed[word_bit : word_bit + 2]
+            word_bit += 2
+        elif length:
             name = f"slot_{age}"
             require(name in m.slots, "Missing trit cell")
             kind, conn = m.slots[name]
@@ -187,8 +295,10 @@ def _assembly(module, rtl, blocks):
                     ((c, x, 0 if c else x) for c, x in product(range(2), repeat=2)),
                 )
             inserted = conn["inserted"]
+            outgoing = conn["oldest"]
         else:
-            inserted = m.nets[f"at_{age}"]["bits"] if age in lanes else previous
+            inserted = m.vector(f"at_{age}", 2) if age in lanes else previous
+            outgoing = inserted
 
         if age in lanes:
             j = lanes[age]
@@ -203,7 +313,8 @@ def _assembly(module, rtl, blocks):
             )
         else:
             require(previous == inserted, "Broken ternary delay chain")
-        previous = conn["oldest"] if length else inserted
+        previous = outgoing
+    require(not bank or word_bit == bank.width, "Missing shared word columns")
     require(offset == len(history), "Unexpected spare history bits")
     yield m.table(
         "Interpret the due digit and latch only reported alarms",
@@ -229,20 +340,23 @@ def _assembly(module, rtl, blocks):
 
 def questions(rtl, text, timeout):
     """Only call with regenerated RTL. Never consume a bundle's script or source."""
-    blocks = layout(rtl.ages, rtl.delay, rtl.block)
-    lengths = sorted({n for _, n in blocks})
+    blocks, bank = rtl._blocks, rtl.bank
+    lengths = sorted({n for _, n in blocks if not bank or n != bank.depth})
+    script = LOWER.replace("techmap", "memory_collect\ntechmap") if bank else LOWER
     with TemporaryDirectory(prefix="ww-cuts-") as tmp:
         job = Path(tmp)
         (job / "monitor.sv").write_text(text)
-        execute([tool("yosys"), "-Q", "-p", LOWER], cwd=job, timeout=timeout)
+        execute([tool("yosys"), "-Q", "-p", script], cwd=job, timeout=timeout)
         modules = json.loads((job / "reporter.json").read_bytes())["modules"]
     require(
-        set(modules) == {"ww_monitor", *(f"ww_trit_{n}" for n in lengths)},
+        set(modules)
+        == {"ww_monitor", *(f"ww_trit_{n}" for n in lengths), *(["ww_delay_store"] if bank else [])},
         "Unexpected qualified reporter hierarchy",
     )
     # Identical NAND questions need only one native replay. Each instance
     # is still imported, including all Q, D and physical cut connections.
     return [
+        *([_storage(modules["ww_delay_store"], bank)] if bank else []),
         *(_cell(modules[f"ww_trit_{n}"], n) for n in lengths),
         *dict.fromkeys(_assembly(modules["ww_monitor"], rtl, blocks)),
     ]
