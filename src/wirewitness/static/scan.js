@@ -377,7 +377,17 @@ function evidence() {
   warning.textContent=r.settings.reset?"":"Reset assumed inactive"+level+" throughout the retained capture. Use --reset-net PATH to check it.";
   add("Reset",r.settings.reset ? r.settings.reset+" · checked at retained edges" : "Assumed inactive"+level);
   add("Skipped edges",r.settings.skip);
-  add("Mapped X or Z bits",r.unknown);
+  add(r.delivery?"Masked or unknown bits":"Mapped X or Z bits",r.unknown);
+  const delivery=$("#delivery");
+  delivery.hidden=!r.delivery;
+  if(r.delivery){
+    const a=r.delivery;
+    delivery.textContent=(a.lost?"All copies of event "+a.first_lost+" were marked missing. The hardware alarm can be wrong even when valid is high. ":"")+
+      "Across "+a.lanes+" lanes, "+a.received+" events had a marked copy, "+a.lost+" had none, "+a.uncertain+" had unknown coverage and "+a.pending+" were still in flight.";
+    add("Missing all copies",a.lost);
+    add("Presence flags","High means the reading can be used. Unknown flags suppress the data.");
+    for(const [name,path] of Object.entries(r.settings.present)) add("Present · "+name,path);
+  }
   add("Unmapped tap samples",(item.signals.length-r.mapped_channels)*item.rows.length);
   add("Event",r.event);
   add("RTL assumptions",r.assume.join(" · ") || "None");

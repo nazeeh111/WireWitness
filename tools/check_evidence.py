@@ -21,6 +21,7 @@ from check_cells import source as cell_source
 from check_channel import source as channel_source
 from check_filter_quote import CLAIMS as FILTER_CLAIMS
 from check_filter_quote import LIBRARIES as FILTER_IMPORTS
+from check_pipeline_quote import LIBRARIES as PIPELINE_LIBRARIES
 from check_scan_quote import CASES as SCAN_CASES
 from check_scan_quote import source as scan_source
 from check_scheduled_quote import CLAIMS as SCHEDULED_CLAIMS
@@ -119,6 +120,42 @@ def scheduled_receipts(kernel):
             f"Changed scheduled theorem or subject for {name}",
         )
     return {f"schedules/{name}/receipt": result for name, result in schedules.items()}
+
+
+def pipeline_receipts(kernel):
+    data = read(EVIDENCE / "pipeline-quotes.json")
+    rows = {"denied": ("b2", "b3", "b5"), "late": (), "filter": ("b0", "b1"), "zero": ("b0",)}
+    ensure(
+        data["tools"]["checker_sha256"] == kernel and set(data["quotes"]) == set(rows),
+        "Incomplete pipeline proof run",
+    )
+    for name, receipt in data["quotes"].items():
+        names = {"forced", "ordered", "linked", "fits"}
+        names.update({"minimum"} if rows[name] else {"all-too-late"})
+        if name == "denied":
+            names.add("no-tap")
+        if name in ("filter", "late"):
+            names.add("stale")
+        names.update(
+            f"{tag}-{q}" for q in rows[name] for tag in ("chosen", "price", "row", "sampled", "step")
+        )
+        source = ROOT / (
+            "integration/filters/prim_filter.sv"
+            if name == "filter"
+            else "src/wirewitness/examples/denied.sv"
+        )
+        inputs = receipt["inputs"]
+        ensure(
+            receipt["upstream"] == REVISION
+            and receipt["extensions"] == ["nat"]
+            and receipt["imports"] == {k: sha(ROOT / k) for k in PIPELINE_LIBRARIES.values()}
+            and set(receipt["statements"]) == names
+            and inputs["rattle"] == kernel
+            and inputs["binding"]["sources"] == {source.name: sha(source)}
+            and set(inputs["monitors"]) == set(rows[name]),
+            f"Changed pipeline subjects or terms for {name}",
+        )
+    return {f"pipeline-quotes/{k}/receipt": v for k, v in data["quotes"].items()}
 
 
 def check(compared=None):
@@ -442,6 +479,7 @@ def check(compared=None):
     )
     receipts["serv/quoted"] = serv
     receipts.update(scheduled_receipts(recorded["steps"][-1]["sha256"]))
+    receipts.update(pipeline_receipts(recorded["steps"][-1]["sha256"]))
     for receipt in receipts.values():
         ensure(
             receipt["axioms"] == [] and receipt["kernels"] == ["new", "proved"],
@@ -460,12 +498,12 @@ def check(compared=None):
             for key in strip:
                 actual.pop(key, None)
                 reference.pop(key, None)
-            if name.startswith("schedules/"):
+            if name.startswith(("schedules/", "pipeline-quotes/")):
                 # Verify the actual local producer separately. The original
                 # producer is bound to the published comparison above.
                 ensure(
                     actual["inputs"].pop("rattle") == sha(compared / "wirewitness-kernel"),
-                    f"Wrong scheduled checker in {name}",
+                    f"Wrong allocation checker in {name}",
                 )
                 reference["inputs"].pop("rattle")
             if name in ("pulse/bank", "ram/axi-ram"):

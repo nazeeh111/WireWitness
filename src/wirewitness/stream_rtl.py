@@ -15,6 +15,8 @@ from .spec import require
 
 
 class Monitor:
+    erasures = 0
+
     def __init__(self, w, chosen, machine, *, async_clear=False, recurrence=None):
         # Pure table quotations have no installation target. Emitting a
         # real attachment still requires the matching project identity.
@@ -201,11 +203,11 @@ class Monitor:
 
     def files(self, project):
         project.check_origin(self._origin)
-        wrapper = source_attachment(project.circuit, self.pins)
+        wrapper = source_attachment(project.circuit, self.pins, masked=bool(self.erasures))
         return {
             "monitor.sv": self.rtl(),
             **({"attached.sv": wrapper} if wrapper is not None else {}),
-            "instrumented.sv": instrumented(project.window, self),
+            "instrumented.sv": instrumented(project.window, self, masked=bool(self.erasures)),
             "step.sv": self.miter(),
             "step.ys": ASYNC_CHECK if self.async_clear else CHECK,
             "replay_tb.sv": self.testbench(),
@@ -225,7 +227,7 @@ class Monitor:
             result["simulated_rules"] = len(self.rules)
             taps = exposed(c, self.pins)["modules"]["ww_exposed"]["ports"]["ww_taps"]
             result["dut_preservation"] = validation.check_preservation(
-                job, c, "monitor.sv", timeout, taps
+                job, c, "monitor.sv", timeout, taps, masked=bool(self.erasures)
             )
             if "attached.sv" in files:
                 result["attachment"] = check_attachment(
@@ -234,6 +236,7 @@ class Monitor:
                     project.sources,
                     files["monitor.sv"],
                     files["attached.sv"],
+                    masked=bool(self.erasures),
                     timeout=timeout,
                 )
             log = execute([tool("yosys"), "-Q", "-s", "step.ys"], cwd=job, timeout=timeout)

@@ -107,6 +107,51 @@ def _verify(sweep, budget):
     ]
 
 
+class Delivery:
+    """Audit reliability separately from what can be concluded from the data.
+
+    For each complete diagonal, at least one of the E+1 distinct copies
+    must be marked present. No assumption about delivery enters a verdict.
+    """
+
+    labels = ("lost", "received", "uncertain", "pending")
+
+    def __init__(self, line, flags, budget):
+        ages = {t.label: a for t, a in zip(line.w.all_taps, line.ages, strict=True)}
+        columns = [(ages[k], mask) for k, mask in flags.items()]
+        require(
+            len(columns) >= 2 and len({a for a, _ in columns}) == len(columns),
+            "A redundant capture must have distinct ages",
+        )
+        self.lanes = len(columns)
+        n = len(columns[0][1])
+        stop = max(0, n - max(a for a, _ in columns))
+        self.states = bytearray([3]) * n
+        for i in range(stop):
+            if i % 4096 == 0:
+                budget.remaining()
+            state = 0
+            for a, mask in columns:
+                flag = mask[i + a]
+                if flag == 1:
+                    state = 1
+                    break
+                if flag == 2:
+                    state = 2
+            self.states[i] = state
+
+    def status(self, i):
+        return self.labels[self.states[i]]
+
+    def summary(self):
+        first = self.states.find(b"\x00")
+        return {
+            "lanes": self.lanes,
+            "first_lost": first if first >= 0 else None,
+            **{name: self.states.count(q) for q, name in enumerate(self.labels)},
+        }
+
+
 class AlignedSweep(Sweep):
     compressed = False
 

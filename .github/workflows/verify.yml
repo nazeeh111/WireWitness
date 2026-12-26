@@ -120,6 +120,10 @@ jobs:
         run: make allocation-compare
       - name: Prove five scheduled observers from their graphs and ROMs and reject nine mutations
         run: make allocation-proof
+      - name: Reconstruct four pipeline proofs from emitted hardware and reject ten changes
+        run: make pipeline-proof
+      - name: Compare pre-edge delivery and alarms on two masked Icarus captures
+        run: python3 -B integration/erasures/run.py --out build/loss --compare
       - name: Compare both observation directions against an independent subset construction
         run: |
           python3 -B benchmarks/horizon/test_windows.py

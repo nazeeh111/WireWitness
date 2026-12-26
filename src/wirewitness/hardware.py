@@ -227,7 +227,7 @@ def clear_signal(spec):
     return "ww_clear" if spec.reset is None else spec.reset if spec.active else "!" + spec.reset
 
 
-def instrumented(w, d, *, guard=False):
+def instrumented(w, d, *, guard=False, masked=False):
     pins = probe_map(w, d)
     circuit = w.circuit
     with TemporaryDirectory(prefix="ww-wrap-") as directory:
@@ -250,10 +250,15 @@ def instrumented(w, d, *, guard=False):
     ports = port_decls(circuit)
     if w.spec.reset is None:
         ports.append("input wire ww_clear")
+    if masked:
+        require(pins and not guard, "Masked monitors need live probes")
+        ports.append(f"input wire [{len(pins) - 1}:0] ww_present")
     outputs = ("valid", *(GUARD_OUTPUTS if guard else ("alarm", "sticky")))
     ports += [f"output wire ww_{k}" for k in outputs]
     observer = "ww_guard" if guard else "ww_monitor"
     connections = ", ".join(f".{k}(ww_{k})" for k in outputs)
+    if masked:
+        connections = ".present(ww_present), " + connections
     filename = "guard.sv" if guard else "monitor.sv"
     instance_name = local_name(circuit, "observer")
     wrapper = [

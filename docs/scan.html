@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; font-src data:; style-src 'unsafe-inline'; script-src 'sha256-uY69EDmnu51tZ73byGvvoFKkUWdayLeonjDJAJv7KAw='; img-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; font-src data:; style-src 'unsafe-inline'; script-src 'sha256-0DrKBVR5YTdWPJw98DqSEbUQh4QWxI5YpUN7Ws13HnM='; img-src data:; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="description" content="Scrub a partial FPGA capture. See when a missing bit stops mattering and compare two legal histories of the same samples.">
 <title>WireWitness · When did we know?</title>
@@ -38,7 +38,7 @@ button:enabled:hover,select:hover{background:#2c2c31}
 button:disabled,input:disabled{cursor:default;opacity:.45}
 button[aria-pressed=true]{color:var(--gold);border-color:var(--gold)}
 :focus-visible{outline:2px solid var(--gold);outline-offset:3px}
-#resetAssumption{margin:0 0 18px;max-width:none;color:var(--gold)}
+#resetAssumption,#delivery{margin:0 0 18px;max-width:none;color:var(--gold)}
 .skip{position:absolute;top:-100px;padding:12px;background:var(--field);z-index:3}
 .skip:focus{top:4px}
 .page{width:min(1320px,94vw);margin:auto}
@@ -256,6 +256,7 @@ footer{padding:12px 0 24px;border-top:1px solid var(--line)}
     <dl id="facts"></dl>
   </div>
   <p id="resetAssumption" role="note" hidden></p>
+  <p id="delivery" role="note" hidden></p>
   <section class="bench" aria-label="Capture explorer">
     <div class="plot">
       <div class="tools">
@@ -885,7 +886,17 @@ function evidence() {
   warning.textContent=r.settings.reset?"":"Reset assumed inactive"+level+" throughout the retained capture. Use --reset-net PATH to check it.";
   add("Reset",r.settings.reset ? r.settings.reset+" · checked at retained edges" : "Assumed inactive"+level);
   add("Skipped edges",r.settings.skip);
-  add("Mapped X or Z bits",r.unknown);
+  add(r.delivery?"Masked or unknown bits":"Mapped X or Z bits",r.unknown);
+  const delivery=$("#delivery");
+  delivery.hidden=!r.delivery;
+  if(r.delivery){
+    const a=r.delivery;
+    delivery.textContent=(a.lost?"All copies of event "+a.first_lost+" were marked missing. The hardware alarm can be wrong even when valid is high. ":"")+
+      "Across "+a.lanes+" lanes, "+a.received+" events had a marked copy, "+a.lost+" had none, "+a.uncertain+" had unknown coverage and "+a.pending+" were still in flight.";
+    add("Missing all copies",a.lost);
+    add("Presence flags","High means the reading can be used. Unknown flags suppress the data.");
+    for(const [name,path] of Object.entries(r.settings.present)) add("Present · "+name,path);
+  }
   add("Unmapped tap samples",(item.signals.length-r.mapped_channels)*item.rows.length);
   add("Event",r.event);
   add("RTL assumptions",r.assume.join(" · ") || "None");

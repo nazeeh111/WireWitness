@@ -25,6 +25,7 @@ from .validation import ice40
 FORMAT = "wirewitness.allocation/1"
 MATRIX_FORMAT = "wirewitness.allocation/2"
 PIPELINE_FORMAT = "wirewitness.allocation/pipeline/1"
+ERASURE_FORMAT = "wirewitness.allocation/erasures/1"
 MAX_TRIALS = 128
 MAX_POINTS = 64
 MAX_FILES = 5 + 3 * MAX_POINTS
@@ -212,7 +213,7 @@ class AllocationBundle:
     def replay(cls, project, path, *, timeout=300, eda=True):
         data = read_files(path, project.binding, max_files=MAX_FILES)
         record = read_record(data, "allocation.json")
-        if record.get("format") == PIPELINE_FORMAT:
+        if record.get("format") in (PIPELINE_FORMAT, ERASURE_FORMAT):
             from .pipeline import Pipeline
 
             obj = Pipeline(project, record, timeout=timeout)

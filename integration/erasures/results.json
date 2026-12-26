@@ -1,0 +1,411 @@
+{
+  "cases": {
+    "fixed": {
+      "counts": {
+        "ambiguous": 2,
+        "clear": 12,
+        "failure": 2,
+        "inconsistent": 0
+      },
+      "delivery": {
+        "first_lost": null,
+        "lanes": 2,
+        "lost": 0,
+        "pending": 2,
+        "received": 14,
+        "uncertain": 0
+      },
+      "focus": {
+        "decided_at": 6,
+        "delay": 2,
+        "nearest": [
+          {
+            "failure_if": 1,
+            "sample": 4,
+            "signal": "lost"
+          },
+          {
+            "failure_if": 1,
+            "sample": 5,
+            "signal": "stages[0]"
+          }
+        ],
+        "online": "ambiguous",
+        "opposed_through": 5,
+        "sample": 4,
+        "single_reads": 2,
+        "time": 55,
+        "verdict": "failure"
+      },
+      "observed_misses": 0,
+      "questions": 12,
+      "timeline": "7d90146493959331d2e305246458855d86b8bf687b121c0274ceaeda76949277",
+      "vcd": "4bb1d11f21983169acaf10525e7af4f909ecea4266bfd69ab72f6588da4d2fec"
+    },
+    "switched": {
+      "counts": {
+        "ambiguous": 3,
+        "clear": 12,
+        "failure": 1,
+        "inconsistent": 0
+      },
+      "delivery": {
+        "first_lost": 4,
+        "lanes": 2,
+        "lost": 1,
+        "pending": 2,
+        "received": 13,
+        "uncertain": 0
+      },
+      "focus": {
+        "decided_at": null,
+        "delay": null,
+        "nearest": [
+          {
+            "failure_if": 1,
+            "sample": 4,
+            "signal": "lost"
+          },
+          {
+            "failure_if": 1,
+            "sample": 5,
+            "signal": "stages[0]"
+          },
+          {
+            "failure_if": 1,
+            "sample": 6,
+            "signal": "stages[1]"
+          },
+          {
+            "failure_if": 1,
+            "sample": 7,
+            "signal": "stages[2]"
+          }
+        ],
+        "online": "ambiguous",
+        "opposed_through": 15,
+        "sample": 4,
+        "single_reads": 4,
+        "time": 55,
+        "verdict": "ambiguous"
+      },
+      "observed_misses": 1,
+      "questions": 12,
+      "timeline": "1543d2f93d8a9398a3fa93b1368353479e83955c99bc10f0ad6c69e8da4f1c8a",
+      "vcd": "6f0985f92430fd983843f5c96a1a133e5e52d9127e2c8709710102c9984537ea"
+    }
+  },
+  "curve": {
+    "actions": [
+      {
+        "cost": 7,
+        "depth": 0,
+        "name": "Early status",
+        "signals": [
+          "stages[0]",
+          "stages[1]"
+        ]
+      },
+      {
+        "cost": 11,
+        "depth": 0,
+        "name": "Late status",
+        "signals": [
+          "stages[0]",
+          "stages[2]"
+        ]
+      }
+    ],
+    "assume": [],
+    "binding": {
+      "netlist": "0bca93f0179fa164e6bf5d8c7aa404de18559308e5a67c1d8a907094246db669",
+      "project": "e1ea68940b19793b9ea2a3d9e96c362bd6cbd7c619aee5b77cf47d2b1b605752",
+      "sources": {
+        "denied.sv": "e3dfd0dcf029d78bcbe13600325205097f46450061e53749f6c467766158956b"
+      }
+    },
+    "budget": null,
+    "clock": "clk",
+    "complete": true,
+    "control": {
+      "ages": {
+        "lost": 0,
+        "stages[0]": 1,
+        "stages[1]": 2,
+        "stages[2]": 3
+      },
+      "coverage_rows": 5,
+      "depth": 3,
+      "equations": 12,
+      "erasures": 1,
+      "identities": 9,
+      "kind": "pipeline",
+      "loss_model": "per_event_distinct_ages",
+      "reset": [
+        1,
+        0,
+        1
+      ]
+    },
+    "cuts": [
+      {
+        "cost": null,
+        "erased": [
+          3
+        ],
+        "example": [
+          0,
+          1
+        ],
+        "from_age": 3,
+        "kind": "coverage",
+        "separators": [
+          1
+        ],
+        "states": 8
+      },
+      {
+        "cost": 18,
+        "erased": [
+          2
+        ],
+        "example": [
+          0
+        ],
+        "from_age": 2,
+        "kind": "coverage",
+        "separators": [
+          0,
+          1
+        ],
+        "states": 16
+      },
+      {
+        "cost": 7,
+        "erased": [
+          0
+        ],
+        "example": [],
+        "from_age": 0,
+        "kind": "coverage",
+        "separators": [
+          0,
+          1
+        ],
+        "states": null
+      }
+    ],
+    "decision": {
+      "bit_cost": 0,
+      "budget": null,
+      "data_bits": null,
+      "data_states": null,
+      "name": "b4",
+      "required_price": 7,
+      "status": "optimal",
+      "total": 7
+    },
+    "delay": 5,
+    "eda": {
+      "b3": {
+        "attachment": {
+          "dut_ports": 6,
+          "pin_bits": 2
+        },
+        "dut_preservation": {
+          "dut_output_bits": 4,
+          "state_bits": 3,
+          "tap_bus_bits": 2
+        },
+        "pipeline_relation": "all_binary_transitions",
+        "simulated_reset_edges": 3,
+        "simulated_samples": 37,
+        "yosys_step_checks": 2
+      },
+      "b4": {
+        "attachment": {
+          "dut_ports": 6,
+          "pin_bits": 2
+        },
+        "dut_preservation": {
+          "dut_output_bits": 4,
+          "state_bits": 3,
+          "tap_bus_bits": 2
+        },
+        "pipeline_relation": "all_binary_transitions",
+        "simulated_reset_edges": 3,
+        "simulated_samples": 38,
+        "yosys_step_checks": 2
+      }
+    },
+    "entry": "reachable",
+    "event": "request && !accept",
+    "format": "wirewitness.allocation/erasures/1",
+    "history": 2,
+    "mapping": {
+      "b3": {
+        "carry": 1,
+        "cells": {
+          "SB_CARRY": 1,
+          "SB_DFFESR": 4,
+          "SB_DFFSR": 3,
+          "SB_LUT4": 10
+        },
+        "ff": 7,
+        "lut4": 10,
+        "ram": 0,
+        "route": {
+          "clock_mhz": {
+            "clk$SB_IO_IN_$glb_clk": 198.807
+          },
+          "logic_cells": 16,
+          "part": "iCE40-HX8K-CT256",
+          "pin_constraints": false,
+          "seed": 1,
+          "target_mhz": 48,
+          "unconstrained_io": true
+        }
+      },
+      "b4": {
+        "carry": 1,
+        "cells": {
+          "SB_CARRY": 1,
+          "SB_DFFESR": 4,
+          "SB_DFFSR": 4,
+          "SB_LUT4": 10
+        },
+        "ff": 8,
+        "lut4": 10,
+        "ram": 0,
+        "route": {
+          "clock_mhz": {
+            "clk$SB_IO_IN_$glb_clk": 198.807
+          },
+          "logic_cells": 17,
+          "part": "iCE40-HX8K-CT256",
+          "pin_constraints": false,
+          "seed": 1,
+          "target_mhz": 48,
+          "unconstrained_io": true
+        }
+      }
+    },
+    "minimum_states_lower": 8,
+    "observed": [
+      "lost"
+    ],
+    "points": [
+      {
+        "active": [
+          1,
+          2
+        ],
+        "bits": 3,
+        "charges": null,
+        "cost": 18,
+        "minimal_at_price": true,
+        "monitor": {
+          "age": 2,
+          "ages": [
+            2,
+            3
+          ],
+          "data_bits": 3,
+          "delay": 5,
+          "erasures": 1,
+          "kind": "pipeline",
+          "phase_bits": 3,
+          "previous_samples": 2,
+          "state_bits": 7,
+          "sticky_bits": 1
+        },
+        "name": "b3",
+        "pins": [
+          {
+            "index": 0,
+            "net": "stages[1]",
+            "oldest": 0
+          },
+          {
+            "index": 1,
+            "net": "stages[2]",
+            "oldest": 0
+          }
+        ],
+        "price_through": 15,
+        "rtl": "b3-monitor.sv",
+        "selected": [
+          0,
+          1
+        ],
+        "states": 8
+      },
+      {
+        "active": [
+          2
+        ],
+        "bits": 4,
+        "charges": null,
+        "cost": 7,
+        "minimal_at_price": true,
+        "monitor": {
+          "age": 1,
+          "ages": [
+            1,
+            2
+          ],
+          "data_bits": 4,
+          "delay": 5,
+          "erasures": 1,
+          "kind": "pipeline",
+          "phase_bits": 3,
+          "previous_samples": 2,
+          "state_bits": 8,
+          "sticky_bits": 1
+        },
+        "name": "b4",
+        "pins": [
+          {
+            "index": 0,
+            "net": "stages[0]",
+            "oldest": 0
+          },
+          {
+            "index": 1,
+            "net": "stages[1]",
+            "oldest": 0
+          }
+        ],
+        "price_through": null,
+        "rtl": "b4-monitor.sv",
+        "selected": [
+          0
+        ],
+        "states": 16
+      }
+    ],
+    "proof": "rattle",
+    "questions": 13,
+    "reset": {
+      "active": 1,
+      "signal": "reset"
+    },
+    "sampling_phase": "before_rising_edge",
+    "status": "exact",
+    "top": "denied"
+  },
+  "files": {
+    "curve/allocation.json": "2f26eb983f499434087bed1e44feb624c26424ad533352e83046e9f8fe1c8487",
+    "curve/b3-attached.sv": "0c8e7be437c881f883b2bee00e8fff9aed5125063aa9a188bde361a01d7a760e",
+    "curve/b3-instrumented.sv": "1319d4a657965d34ea2fc7b95a53c504119eba485f2476c372b8ba5e3e1521c1",
+    "curve/b3-monitor.sv": "53ec76caadae3847c340e1ec685503f6e3edee79219a79a380e4bc8b7b54a3f4",
+    "curve/b4-attached.sv": "7c66c7096ca3381a60c877d1ccb72105bd4ff900ba7c7bcb9ffe35d3b17dac8b",
+    "curve/b4-instrumented.sv": "2425424e8c80281e8031248c63b8197dcb78cb152ae0669e6dfcd5a6872d6aed",
+    "curve/b4-monitor.sv": "3365e391c9f1267db4a569bda6f1a98205c4c367531ecb5fab741c8fe482e07c",
+    "curve/closed.ww": "d2186e24b3817fb1d25715970dff568d71ba0a326eb183efce6065d495462832",
+    "fixed/closed.ww": "54da6487244b4ad38fd3d116a351fc0ceee8989f6ea803632c73097b031f2fdf",
+    "fixed/scan.json": "5a8a632faee79c578166c17e7eca31b7d57a5852705a957b3ed0f1ca15de671f",
+    "switched/closed.ww": "c93b98bebe0fbb856450ab31c1216f03492b40482976bc01ea13fb0c0ec651ff",
+    "switched/scan.json": "46f32a54eda0654f086dcb75a884bab856995ee03eadcc67e3741d8a359b48c6"
+  }
+}

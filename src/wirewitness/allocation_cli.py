@@ -63,6 +63,13 @@ def describe(report, answer, path):
             f"  Delay line of depth {model['depth']}  ·  {model['equations']} endpoint checks"
             f" share {model['identities']} wire identities"
         )
+        if losses := model.get("erasures"):
+            print(
+                f"  Up to {losses} missing copies per event across clocks · {model['coverage_rows']} price rows"
+            )
+            print(
+                "  Supply present[i] with probe[i]. Valid indicates time only, even if all copies are missing."
+            )
     if report["points"]:
         print("  Only data bits incur the bit tariff. Total RTL bits include phase and sticky.")
         print("  States   Data  Phase  Sticky   Total   Probe cost   Purchases")
@@ -75,7 +82,13 @@ def describe(report, answer, path):
                 f"  {capacity:>6}   {q['bits']:>4}  {phase:>5}  {m['sticky_bits']:>6}"
                 f"   {m['state_bits']:>5}   {q['cost']:>10}   {choices}"
             )
-            if pipeline:
+            if m.get("erasures"):
+                print(
+                    "         Probe ages "
+                    + ", ".join(map(str, m["ages"]))
+                    + " in bit order · ww_present required"
+                )
+            elif pipeline:
                 print(f"         Tap age {m['age']}  +  {q['bits']} clocks of data delay")
             if m["kind"] == "scheduled":
                 print(f"         Starts repeating at sample {m['transient']}  ·  period {m['period']}")
@@ -97,7 +110,10 @@ def describe(report, answer, path):
             )
     status = answer["status"]
     if status == "hidden":
-        print("  Opposite targets agree on the entire menu. No exact observer at this deadline.")
+        if report["control"].get("erasures"):
+            print("  Allowed losses can hide every timely copy. No exact observer at this deadline.")
+        else:
+            print("  Opposite targets agree on the entire menu. No exact observer at this deadline.")
     elif status == "infeasible":
         print("  No purchase fits this storage limit, even with the entire probe menu.")
     elif status == "unknown":
@@ -132,7 +148,7 @@ def run(args):
     path = args.replay or args.out
     if args.replay:
         require(
-            args.delay is args.history is args.limit is None and not args.pipeline,
+            args.delay is args.history is args.limit is args.erasures is None and not args.pipeline,
             "Replay uses the saved delay, history and search result",
         )
         plan = Allocation.replay(project, path, timeout=args.timeout, eda=not args.no_eda)
@@ -145,9 +161,9 @@ def run(args):
             "initial": request,
             "timeout": args.timeout,
         }
-        if args.pipeline or args.delay > 64 or (args.history or 0) > 64:
+        if args.pipeline or args.erasures is not None or args.delay > 64 or (args.history or 0) > 64:
             require(args.limit is None, "--limit applies only to general allocation search")
-            plan = Pipeline(project, **options)
+            plan = Pipeline(project, erasures=args.erasures, **options)
         else:
             plan = Allocation(project, limit=args.limit, **options)
         plan.certify(timeout=args.timeout)
@@ -176,6 +192,12 @@ def add_parser(sub):
         "--pipeline",
         action="store_true",
         help="check direct copies of a free binary event without enumerating controller states",
+    )
+    p.add_argument(
+        "--erasures",
+        type=int,
+        metavar="E",
+        help="pipeline with up to E missing ages per source event, flagged on present[]",
     )
     p.add_argument("--history", type=int, help="samples required before each target (default 0)")
     p.add_argument(

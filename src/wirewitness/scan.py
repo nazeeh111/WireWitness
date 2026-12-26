@@ -14,7 +14,7 @@ from .engine import read_files, read_record, verify_artifacts, write_files
 from .hindsight import NAMES, Sweep
 from .pipeline_graph import Line
 from .pipeline_scan import FORMAT as PIPELINE
-from .pipeline_scan import AlignedSweep
+from .pipeline_scan import AlignedSweep, Delivery
 from .plant import Plant, reuse
 from .scan_transfer import Transfers
 from .spec import integer, require
@@ -33,13 +33,13 @@ def binding(project, data, settings, anchor, target):
     }
 
 
-def sample_words(w, data, settings, anchor, *, budget=None):
+def sample_words(w, data, settings, anchor, *, budget=None, presence=None):
     require(anchor in ("reset", "reachable"), "Use the reset or reachable starting domain")
     order = {t.label: j for j, t in enumerate(w.all_taps)}
     columns = None
     times = []
     words = []
-    for time, values in edges(w, data, settings, after_reset=anchor == "reset"):
+    for time, values in edges(w, data, settings, after_reset=anchor == "reset", presence=presence):
         if budget is not None and len(times) % 4096 == 0:
             budget.remaining()
         if len(times) >= MAX_SAMPLES:
@@ -139,7 +139,10 @@ class Scan:
             "Scan needs start=reachable, a reset and zero history and delay, as for track",
         )
         budget = Budget(timeout)
-        self.times, patterns, self.channels = sample_words(w, data, settings, anchor, budget=budget)
+        flags = {}
+        self.times, patterns, self.channels = sample_words(
+            w, data, settings, anchor, budget=budget, presence=flags
+        )
         if target is not None:
             integer(target, "sample to explain", 0, len(patterns) - 1)
         self._prefix = None
@@ -165,7 +168,11 @@ class Scan:
         budget.remaining()
         self.plant = plant
         self.signals = [t.label for t in w.all_taps]
+        require(not flags or isinstance(plant, Line), "Presence bits require a pipeline")
+        self.delivery = None
         if isinstance(plant, Line):
+            if flags:
+                self.delivery = Delivery(plant, flags, budget)
             self.tables = self.sweep = AlignedSweep(plant, patterns, anchor, budget)
             self.focus = self.sweep.focus() if target is None else target
             self.record = {
@@ -276,6 +283,7 @@ class Scan:
             "known": known,
             "unknown": n * self.channels - known,
             "signals": self.signals,
+            **({"delivery": self.delivery.summary()} if self.delivery else {}),
             "counts": {name: scan.final.count(code) for code, name in enumerate(NAMES)},
             "delayed": sum(
                 a == 3 and b in (1, 2) for a, b in zip(scan.online, scan.final, strict=True)
@@ -339,6 +347,7 @@ class Scan:
                 "failure_end",
                 "known_mask",
                 "observed_word",
+                *(["delivery"] if self.delivery else []),
             ]
         )
         s = self.sweep
@@ -356,6 +365,7 @@ class Scan:
                     *(s.ends[i] or (None, None)),
                     hex(known),
                     hex(value),
+                    *([self.delivery.status(i)] if self.delivery else []),
                 ]
             )
         return out.getvalue().encode()
@@ -411,6 +421,7 @@ def run(args):
         not ((args.independent or args.pipeline) and args.replay),
         "Replay uses the saved input projection",
     )
+    require(not args.present_bus or args.tap_bus, "Use --present-bus with --tap-bus")
     project, data, settings = capture_inputs(args)
     if args.tap_bus is not None:
         from .capture import tap_bus
@@ -436,6 +447,12 @@ def run(args):
             monitor = owner.replay(project, source, timeout=args.timeout, eda=False).monitor
         require(monitor is not None, "The selected bundle does not contain a monitor")
         settings["map"] = tap_bus(data, args.tap_bus, monitor.pins)
+        require(
+            bool(args.present_bus) == bool(getattr(monitor, "erasures", 0)),
+            "Include --present-bus exactly for erasure-tolerant plans. Use --probe for a recording already masked with X.",
+        )
+        if args.present_bus:
+            settings["present"] = tap_bus(data, args.present_bus, monitor.pins)
     options = {"anchor": args.anchor, "target": args.at, "timeout": args.timeout}
     if args.replay:
         result = Scan.replay(project, data, settings, args.replay, **options)
@@ -478,6 +495,14 @@ def run(args):
         )
     if report["assume"]:
         print("  RTL assumptions  ·  " + "  ·  ".join(report["assume"]))
+    if delivery := report.get("delivery"):
+        print(
+            f"  Event copies · {delivery['received']} received · {delivery['lost']} lost · {delivery['uncertain']} uncertain · {delivery['pending']} incomplete"
+        )
+        if delivery["lost"]:
+            print(
+                f"  Loss bound exceeded for event {delivery['first_lost']}. Time-valid alarms may be wrong."
+            )
     if report["first_conflict"] is not None:
         print(
             f"  Inconsistent at sample {report['first_conflict']}. No complete execution matches the trace."

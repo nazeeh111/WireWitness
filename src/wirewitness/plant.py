@@ -113,13 +113,13 @@ def reuse(project, path, kind, *, budget=None):
     from .engine import read_files, read_record
 
     if kind == "allocation":
-        from .allocation import FORMAT, MATRIX_FORMAT, MAX_FILES, PIPELINE_FORMAT
+        from .allocation import ERASURE_FORMAT, FORMAT, MATRIX_FORMAT, MAX_FILES, PIPELINE_FORMAT
 
         source = read_files(path, project.binding, max_files=MAX_FILES)
     else:
         source = read_files(path, project.binding)
     record = read_record(source, f"{kind}.json")
-    if kind == "allocation" and record.get("format") == PIPELINE_FORMAT:
+    if kind == "allocation" and record.get("format") in (PIPELINE_FORMAT, ERASURE_FORMAT):
         from .pipeline_graph import Line
 
         require(isinstance(record.get("line"), dict) and budget is not None, "Missing pipeline graph")

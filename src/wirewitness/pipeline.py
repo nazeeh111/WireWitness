@@ -10,7 +10,14 @@ from __future__ import annotations
 
 from copy import deepcopy
 
-from .allocation import MAX_POINTS, PIPELINE_FORMAT, AllocationBundle, Point, check_query
+from .allocation import (
+    ERASURE_FORMAT,
+    MAX_POINTS,
+    PIPELINE_FORMAT,
+    AllocationBundle,
+    Point,
+    check_query,
+)
 from .allocation_cuts import Clock, Cut, price_problem
 from .common import Budget, Limit, canonical, digest
 from .pipeline_graph import MAX_DEPTH, Line
@@ -60,25 +67,74 @@ def threshold(delay, ages, free, groups, bits):
 class Pipeline(AllocationBundle):
     """Every interval has a matching reporter and a sufficient lower bound."""
 
-    def __init__(self, project, record=None, *, delay=None, history=None, initial=None, timeout=300):
+    def __init__(
+        self,
+        project,
+        record=None,
+        *,
+        delay=None,
+        history=None,
+        initial=None,
+        erasures=None,
+        timeout=300,
+    ):
         budget = Budget(timeout)
         self.project = project = project.fresh()
         self._origin = project.origin
         if record is not None:
             require(
-                delay is history is initial is None
+                delay is history is initial is erasures is None
                 and isinstance(record, dict)
-                and record.get("format") == PIPELINE_FORMAT
+                and record.get("format") in (PIPELINE_FORMAT, ERASURE_FORMAT)
                 and isinstance(record.get("line"), dict),
                 "Expected a pipeline evidence record without a new timing contract",
             )
             delay, history, initial = (record.get(k) for k in ("delay", "history", "initial"))
+            if record["format"] == ERASURE_FORMAT:
+                erasures = integer(record.get("erasures"), "erasures", 1, MAX_DEPTH)
+        loss = integer(0 if erasures is None else erasures, "erasures", 0, MAX_DEPTH)
         if initial is not None:
             check_query(initial)
         delay = integer(delay, "delay", 0, MAX_DEPTH)
         prior = integer(0 if history is None else history, "history", 0, MAX_DEPTH)
         self.time = Clock(delay, prior)
         self.plant = line = Line(project, budget, None if record is None else record["line"])
+        if loss:
+            from .erasures import Market
+
+            market = Market(line, self.time, loss, *menu(line.w))
+            self.points, rules, rows, checks = market.reconstruct(record, budget)
+            self.cuts = [c for c, _ in rules]
+            self.problems = [*line.problems, *checks]
+            self.complete = True
+            self.floor = self.points[0].states if self.points else None
+        else:
+            rows = self._single()
+        bounds = [{"states": c.need, "separators": list(c.different)} for c in self.cuts]
+        if loss:
+            for entry, (_, detail) in zip(bounds, rules, strict=True):
+                entry.update(detail)
+        self.record = {
+            "format": ERASURE_FORMAT if loss else PIPELINE_FORMAT,
+            **({"erasures": loss} if loss else {}),
+            "delay": delay,
+            "history": prior,
+            **({"initial": deepcopy(initial)} if initial is not None else {}),
+            "line": line.model,
+            "plans": rows,
+            "cuts": bounds,
+        }
+        if record is not None:
+            require(
+                canonical(record) == canonical(self.record), "Changed pipeline allocation evidence"
+            )
+        self.trees = self.mapping = self._hardware = None
+        self.eda = {}
+        self._bound = self._identity()
+        budget.remaining()
+
+    def _single(self):
+        line, delay, prior = self.plant, self.time.delay, self.time.prior
         w = line.w
         free, groups = menu(w)
         curve = frontier(delay, line.ages, free, groups, [a.cost for a in w.actions])
@@ -125,23 +181,13 @@ class Pipeline(AllocationBundle):
                 price_problem(w, self.cuts, point.offers, point.cost, self.high(i), rows[i]["charges"])
             )
 
-        self.record = {
-            "format": PIPELINE_FORMAT,
-            "delay": delay,
-            "history": prior,
-            **({"initial": deepcopy(initial)} if initial is not None else {}),
-            "line": line.model,
-            "plans": rows,
-            "cuts": [{"states": c.need, "separators": list(c.different)} for c in self.cuts],
-        }
-        if record is not None:
-            require(
-                canonical(record) == canonical(self.record), "Changed pipeline allocation evidence"
-            )
-        self.trees = self.mapping = self._hardware = None
-        self.eda = {}
-        self._bound = self._identity()
-        budget.remaining()
+        return rows
+
+    def report(self):
+        result = super().report()
+        if "erasures" in self.record:
+            result["cuts"] = [dict(row, kind="coverage") for row in deepcopy(self.record["cuts"])]
+        return result
 
     def _identity(self):
         w = self.plant.w
@@ -172,6 +218,17 @@ class Pipeline(AllocationBundle):
         line = self.plant
         return {
             "kind": "pipeline",
+            **(
+                {
+                    "erasures": self.record["erasures"],
+                    "loss_model": "per_event_distinct_ages",
+                    "coverage_rows": sum(
+                        len(rows) for p in self.record["plans"] for rows in p["labels"]
+                    ),
+                }
+                if "erasures" in self.record
+                else {}
+            ),
             "depth": line.depth,
             "ages": {t.label: a for t, a in zip(line.w.all_taps, line.ages, strict=True)},
             "reset": list(line.reset),

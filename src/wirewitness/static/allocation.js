@@ -10,6 +10,7 @@ const node = (tag, text="", style="") => {
 const data = JSON.parse(by("experiment").textContent);
 const r = data.report, points = r.points, lab = data.captures;
 const pipeline = r.control?.kind==="pipeline";
+const losses = r.control?.erasures||0;
 const number = n => n.toLocaleString("en-US");
 const states = n => pipeline && n>9999 ? "2^"+Math.round(Math.log2(n)) : number(n);
 const exact = n => pipeline ? BigInt(n).toString() : String(n);
@@ -220,7 +221,11 @@ function inspect(q){
   const range=high==null ? number(q.states)+" or more" : high===q.states?number(high):number(q.states)+"–"+number(high);
   set("selected",q.name+" · price "+number(cost));
   if(lab) captureInfo(q);
-  else if(pipeline){
+  else if(losses){
+    set("view-heading",q.pins.length+" copies of one event");
+    set("view-description","Take the first available copy, then overwrite it if a later copy arrives. At least one must arrive for every event. The valid flag only measures elapsed time.");
+    pathDiagram(q);
+  } else if(pipeline){
     const age=m.age;
     set("view-heading",q.pins[0].net);
     set("view-description","The tap supplies the event "+(age?unit(age,"clock")+" later":"as it happens")+
@@ -240,8 +245,9 @@ function inspect(q){
   const map=r.mapping?.[q.name];
   set("mapping",map ? "Recorded standalone iCE40 estimate · "+map.ff+" FF · "+map.lut4+" LUT4"+
     (map.route?" · "+map.route.logic_cells+" placed logic cells":"")+".": "The total counts declared state bits before synthesis. Probe price measures the purchase only.");
-  set("pin-heading",unit(q.pins.length,"connected pin")+" · bit order");
-  set("pins",q.pins.map(p=>"probe["+p.index+"]  "+p.net).join("\n")||"The placeholder port supplies no data.");
+  set("pin-heading",losses?q.pins.length+" probes + "+q.pins.length+" presence bits":unit(q.pins.length,"connected pin")+" · bit order");
+  set("pins",q.pins.map(p=>"probe["+p.index+"]  "+p.net+
+    (losses?"  ·  age "+m.ages[p.index]+"  ·  present["+p.index+"]":"")).join("\n")||"The placeholder port supplies no data.");
   const available=!!data.downloads[q.rtl];
   by("rtl").hidden=!available;
   set("rtl","Save "+q.rtl);
@@ -254,7 +260,10 @@ function inspect(q){
 function reasons(){
   const q=current;
   let summary;
-  if(pipeline && q) summary=q.cost
+  if(losses) summary="To survive "+unit(losses,"missing reading")+" per event, collect "+(losses+1)+
+    " distinct ages in the allowed range. Shared ages count once."+
+    (q?.cost?" The checker tests buying and skipping each group against the price bound.":"");
+  else if(pipeline && q) summary=q.cost
     ?"A cheaper purchase has no copy in the required age range. Select a rule to see why earlier and later copies cannot replace it."
     :"This plan uses no paid probes. The rules below apply at smaller capacities.";
   else if(!q) summary="The whole menu hides a difference. More data states cannot help at this deadline.";
@@ -275,7 +284,7 @@ function reasons(){
     return;
   }
   const inputs=r.cuts.map((c,i)=>{
-    const text="Rule "+(i+1)+" · "+(c.kind==="collision"?"every capacity":"below "+states(c.states)+" states");
+    const text="Rule "+(i+1)+" · "+(c.states==null?"every capacity":"below "+states(c.states)+" states");
     const option=node("option",text+(q?.active.includes(i)?" · active":""));
     option.value=String(i);
     return option;
@@ -302,7 +311,8 @@ function pathDiagram(q){
   graph.hidden=!r.delay;
   const label=node("div","","row");
   label.append(node("span",unit(age,"existing stage"),"tapped"),node("span",unit(q.bits,"added data bit"),"delayed"));
-  const header=node("p","Event → "+q.pins[0].net+" → report at +"+r.delay,"mono");
+  const taps=losses?[...q.monitor.ages].sort((a,b)=>a-b).map(a=>"+"+a).join(", "):q.pins[0].net;
+  const header=node("p","Event → "+taps+" → report at +"+r.delay,"mono");
   root.replaceChildren(header,graph,label);
 }
 
@@ -310,7 +320,9 @@ function showBit(c) {
   const finite=c.states!=null, n=finite?Math.round(Math.log2(c.states)):1;
   const cut=r.history+r.delay, source=r.history+pair, due=source+r.delay;
   const allowed=new Set(data.free);
-  data.groups.forEach((g,i)=>{if(!c.separators.includes(i)) g.forEach(x=>allowed.add(x));});
+  data.groups.forEach((g,i)=>{
+    if(losses?c.example.includes(i):!c.separators.includes(i)) g.forEach(x=>allowed.add(x));
+  });
   const arrivals=[...allowed].map(i=>[data.signals[i],source+r.control.ages[data.signals[i]]]);
   arrivals.sort((a,b)=>a[1]-b[1]);
   set("premise",finite?"Vary "+unit(n,"input event")+" before sample "+cut+" · same prior sticky":
@@ -327,13 +339,24 @@ function showBit(c) {
   };
   add("First difference","Sample","Reading","strong");
   add("Event",source,"A 0 · B 1","wanted");
-  for (const [name,at] of arrivals) add(name,at,at<cut?"Before cut":"After report");
+  for (const [name,at] of arrivals) {
+    const missing=c.erased?.includes(at-source);
+    add(name,at,missing?"Erased":at<cut?"Before cut":"After report",missing?"warn":"");
+  }
   add("Alarm due",due,"A 0 · B 1","wanted");
   by("twins").replaceChildren(table);
   const summary="Choose two event streams differing only at sample "+source+". ";
   set("meaning",summary+(finite
     ?"Every pair of "+states(c.states)+" queued words has a first difference like this. From "+cut+" through "+due+" the available pins agree. Equal codes would force equal alarms."
     :"No available copy arrives by sample "+due+". Even unlimited memory cannot distinguish these runs at the deadline."));
+  if(losses){
+    const who=c.cost==null?"The entire menu":names(c.example)||"The free taps";
+    const bound=c.cost==null?"No purchase suffices.":"Any purchase that covers those ages costs at least "+number(c.cost)+".";
+    set("separator","Need "+(losses+1)+" distinct ages from "+c.from_age+" through "+r.delay+". "+bound+
+      " Example under permanent loss of "+(c.erased.length?"age "+c.erased.join(", "):"no lanes")+". "+who+
+      " cannot meet this rule.");
+    return;
+  }
   const options=c.separators.map(i=>r.actions[i].name).join(" · ");
   set("separator",options?"Any solution in this range must buy at least one of the following groups. "+options+".":"This holds even with the whole menu.");
 }
@@ -405,6 +428,11 @@ function start(){
   set("title",lab?"One sample short":"Which probes can you leave out?");
   set("lead",lab?"Five high samples set the filter’s stored value. The recorder missed one input. Can a delayed copy tell us if the pulse lasted four clocks?":
     "Compare purchases at the same reporting deadline. Inspect the signals, memory and evidence for each design.");
+  if(losses) {
+    set("title","What survives a missing reading?");
+    set("lead","Allow up to "+unit(losses,"lost reading")+
+      " of each event across different clocks. A limit per clock would give a different guarantee.");
+  }
   const lag=r.delay?unit(r.delay,"clock")+" later":"Same edge";
   set("timing",lag+" · first valid sample "+(r.history+r.delay));
   set("entry",pipeline
@@ -443,7 +471,7 @@ function start(){
     defaults();
     if(!current) inspect(points.at(-1));
   } else {
-    set("instructions","Even buying every offered probe hides a required decision.");
+    set("instructions",losses?"Allowed losses can erase all timely copies.":"Even buying every offered probe hides a required decision.");
     set("view-heading","No exact monitor");
     set("view-description","Compare the executions below. Try a later reporting deadline or a new signal.");
     by("frontier").hidden=by("limits").hidden=by("details").hidden=by("selected").hidden=true;
@@ -455,6 +483,8 @@ function start(){
   by("later").onclick=()=>{pair++;showPair();};
   set("scope-proof","Rattle accepted "+number(r.questions)+" obligations. Replay reconstructs the questions, prices and generated files. The RTL import and question construction remain trusted. Mapping numbers are recorded estimates. No board was tested.");
   if(pipeline) set("scope-proof","Rattle accepted "+unit(r.questions,"obligation")+" for the pipeline equations, legal drives and any price charges. Replay also reconstructs the delay line and its bounds. RTL import, wire matching and translation remain trusted.");
+  if(losses) set("scope-proof","Rattle checked "+unit(r.questions,"obligation")+" including pipeline equations, legal drives and both decisions at each of "+
+    unit(r.control.coverage_rows,"price row")+". The RTL import, construction of proof questions and presence flags are trusted. Physical costs are estimates.");
   set("digest","Closed transcript · SHA-256 "+data.transcript);
   by("evidence").hidden=!file;
   if(file){

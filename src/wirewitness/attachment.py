@@ -54,7 +54,7 @@ def _outputs(guard):
     return ("valid", *(GUARD_OUTPUTS if guard else ("alarm", "sticky")))
 
 
-def source_attachment(circuit, pins, *, guard=False):
+def source_attachment(circuit, pins, *, guard=False, masked=False):
     """Return a synthesizable wrapper, or None when probes require internal nets."""
     if unavailable_pins(circuit, pins):
         return None
@@ -71,10 +71,15 @@ def source_attachment(circuit, pins, *, guard=False):
     ports = port_decls(circuit)
     if s.reset is None:
         ports.append("input wire ww_clear")
+    if masked:
+        require(pins and not guard, "Masked monitors need live probes")
+        ports.append(f"input wire [{len(pins) - 1}:0] ww_present")
     ports.extend(f"output wire ww_{k}" for k in _outputs(guard))
     observer = "ww_guard" if guard else "ww_monitor"
     filename = "guard.sv" if guard else "monitor.sv"
     connections = [f".clk({s.clock})", f".clear({clear_signal(s)})", f".probe({probe})"]
+    if masked:
+        connections.append(".present(ww_present)")
     connections.extend(f".{k}(ww_{k})" for k in _outputs(guard))
     return "\n".join(
         [
@@ -132,7 +137,9 @@ def _connection(ports, token):
     return port["bits"][-1 - i if port.get("upto") else i]
 
 
-def check_attachment(circuit, pins, sources, observer_text, wrapper_text, *, guard=False, timeout=120):
+def check_attachment(
+    circuit, pins, sources, observer_text, wrapper_text, *, guard=False, masked=False, timeout=120
+):
     """Re-elaborate. Check wiring and parameters, separately from observer correctness."""
     s = circuit.spec
     require(not unavailable_pins(circuit, pins), "Internal net in source attachment")
@@ -144,6 +151,8 @@ def check_attachment(circuit, pins, sources, observer_text, wrapper_text, *, gua
     expected = {name: _shape(port) for name, port in circuit.ports.items()}
     if s.reset is None:
         expected["ww_clear"] = ("input", 1, 0, 0, 0)
+    if masked:
+        expected["ww_present"] = ("input", len(pins), 0, 0, 0)
     for name in _outputs(guard):
         expected["ww_" + name] = ("output", 1, 0, 0, 0)
     require({name: _shape(p) for name, p in ports.items()} == expected, "Changed source interface")
@@ -178,6 +187,7 @@ def check_attachment(circuit, pins, sources, observer_text, wrapper_text, *, gua
         "clk": ports[s.clock]["bits"],
         "clear": clear,
         "probe": [_connection(ports, k) for k in nets] or ["0"],
+        **({"present": ports["ww_present"]["bits"]} if masked else {}),
         **{k: ports["ww_" + k]["bits"] for k in _outputs(guard)},
     }
     require(

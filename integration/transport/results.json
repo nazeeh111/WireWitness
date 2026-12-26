@@ -1,0 +1,1918 @@
+{
+  "jpeg_reference": {
+    "0": {
+      "curve": [],
+      "rows": [
+        {
+          "collision": {
+            "left": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "right": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1
+            ],
+            "t": 9
+          },
+          "cost": 0,
+          "mask": 0
+        },
+        {
+          "collision": {
+            "left": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "right": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1
+            ],
+            "t": 9
+          },
+          "cost": 1,
+          "mask": 1
+        },
+        {
+          "collision": {
+            "left": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "right": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1
+            ],
+            "t": 9
+          },
+          "cost": 2,
+          "mask": 2
+        },
+        {
+          "collision": {
+            "left": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "right": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1
+            ],
+            "t": 9
+          },
+          "cost": 3,
+          "mask": 3
+        },
+        {
+          "collision": {
+            "left": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "right": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1
+            ],
+            "t": 9
+          },
+          "cost": 4,
+          "mask": 4
+        },
+        {
+          "collision": {
+            "left": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "right": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1
+            ],
+            "t": 9
+          },
+          "cost": 5,
+          "mask": 5
+        },
+        {
+          "collision": {
+            "left": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "right": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1
+            ],
+            "t": 9
+          },
+          "cost": 6,
+          "mask": 6
+        },
+        {
+          "collision": {
+            "left": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "right": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1
+            ],
+            "t": 9
+          },
+          "cost": 7,
+          "mask": 7
+        },
+        {
+          "collision": {
+            "left": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "right": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1
+            ],
+            "t": 9
+          },
+          "cost": 7,
+          "mask": 8
+        },
+        {
+          "collision": {
+            "left": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "right": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1
+            ],
+            "t": 9
+          },
+          "cost": 8,
+          "mask": 9
+        },
+        {
+          "collision": {
+            "left": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "right": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1
+            ],
+            "t": 9
+          },
+          "cost": 9,
+          "mask": 10
+        },
+        {
+          "collision": {
+            "left": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "right": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1
+            ],
+            "t": 9
+          },
+          "cost": 10,
+          "mask": 11
+        },
+        {
+          "collision": {
+            "left": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "right": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1
+            ],
+            "t": 9
+          },
+          "cost": 11,
+          "mask": 12
+        },
+        {
+          "collision": {
+            "left": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "right": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1
+            ],
+            "t": 9
+          },
+          "cost": 12,
+          "mask": 13
+        },
+        {
+          "collision": {
+            "left": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "right": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1
+            ],
+            "t": 9
+          },
+          "cost": 13,
+          "mask": 14
+        },
+        {
+          "collision": {
+            "left": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "right": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1
+            ],
+            "t": 9
+          },
+          "cost": 14,
+          "mask": 15
+        }
+      ]
+    },
+    "2": {
+      "curve": [
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          1
+        ]
+      ],
+      "rows": [
+        {
+          "collision": {
+            "left": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "right": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0
+            ],
+            "t": 9
+          },
+          "cost": 0,
+          "mask": 0
+        },
+        {
+          "bit": 0,
+          "clique": [
+            0,
+            2
+          ],
+          "cost": 1,
+          "mask": 1,
+          "states": 2
+        },
+        {
+          "bit": 1,
+          "clique": [
+            0
+          ],
+          "cost": 2,
+          "mask": 2,
+          "states": 1
+        },
+        {
+          "bit": 1,
+          "clique": [
+            0
+          ],
+          "cost": 3,
+          "mask": 3,
+          "states": 1
+        },
+        {
+          "collision": {
+            "left": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "right": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0
+            ],
+            "t": 9
+          },
+          "cost": 4,
+          "mask": 4
+        },
+        {
+          "bit": 0,
+          "clique": [
+            0,
+            2
+          ],
+          "cost": 5,
+          "mask": 5,
+          "states": 2
+        },
+        {
+          "bit": 1,
+          "clique": [
+            0
+          ],
+          "cost": 6,
+          "mask": 6,
+          "states": 1
+        },
+        {
+          "bit": 1,
+          "clique": [
+            0
+          ],
+          "cost": 7,
+          "mask": 7,
+          "states": 1
+        },
+        {
+          "collision": {
+            "left": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "right": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0
+            ],
+            "t": 9
+          },
+          "cost": 7,
+          "mask": 8
+        },
+        {
+          "bit": 0,
+          "clique": [
+            0,
+            2
+          ],
+          "cost": 8,
+          "mask": 9,
+          "states": 2
+        },
+        {
+          "bit": 1,
+          "clique": [
+            0
+          ],
+          "cost": 9,
+          "mask": 10,
+          "states": 1
+        },
+        {
+          "bit": 1,
+          "clique": [
+            0
+          ],
+          "cost": 10,
+          "mask": 11,
+          "states": 1
+        },
+        {
+          "collision": {
+            "left": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "right": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0
+            ],
+            "t": 9
+          },
+          "cost": 11,
+          "mask": 12
+        },
+        {
+          "bit": 0,
+          "clique": [
+            0,
+            2
+          ],
+          "cost": 12,
+          "mask": 13,
+          "states": 2
+        },
+        {
+          "bit": 1,
+          "clique": [
+            0
+          ],
+          "cost": 13,
+          "mask": 14,
+          "states": 1
+        },
+        {
+          "bit": 1,
+          "clique": [
+            0
+          ],
+          "cost": 14,
+          "mask": 15,
+          "states": 1
+        }
+      ]
+    },
+    "4": {
+      "curve": [
+        [
+          1,
+          7
+        ],
+        [
+          2,
+          4
+        ],
+        [
+          4,
+          2
+        ],
+        [
+          8,
+          1
+        ]
+      ],
+      "rows": [
+        {
+          "collision": {
+            "left": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "right": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0,
+              0
+            ],
+            "t": 9
+          },
+          "cost": 0,
+          "mask": 0
+        },
+        {
+          "bit": 0,
+          "clique": [
+            0,
+            2,
+            4,
+            6,
+            8,
+            10,
+            12,
+            14
+          ],
+          "cost": 1,
+          "mask": 1,
+          "states": 8
+        },
+        {
+          "bit": 1,
+          "clique": [
+            0,
+            4,
+            8,
+            12
+          ],
+          "cost": 2,
+          "mask": 2,
+          "states": 4
+        },
+        {
+          "bit": 1,
+          "clique": [
+            0,
+            4,
+            8,
+            12
+          ],
+          "cost": 3,
+          "mask": 3,
+          "states": 4
+        },
+        {
+          "bit": 2,
+          "clique": [
+            0,
+            8
+          ],
+          "cost": 4,
+          "mask": 4,
+          "states": 2
+        },
+        {
+          "bit": 2,
+          "clique": [
+            0,
+            8
+          ],
+          "cost": 5,
+          "mask": 5,
+          "states": 2
+        },
+        {
+          "bit": 2,
+          "clique": [
+            0,
+            8
+          ],
+          "cost": 6,
+          "mask": 6,
+          "states": 2
+        },
+        {
+          "bit": 2,
+          "clique": [
+            0,
+            8
+          ],
+          "cost": 7,
+          "mask": 7,
+          "states": 2
+        },
+        {
+          "bit": 3,
+          "clique": [
+            0
+          ],
+          "cost": 7,
+          "mask": 8,
+          "states": 1
+        },
+        {
+          "bit": 3,
+          "clique": [
+            0
+          ],
+          "cost": 8,
+          "mask": 9,
+          "states": 1
+        },
+        {
+          "bit": 3,
+          "clique": [
+            0
+          ],
+          "cost": 9,
+          "mask": 10,
+          "states": 1
+        },
+        {
+          "bit": 3,
+          "clique": [
+            0
+          ],
+          "cost": 10,
+          "mask": 11,
+          "states": 1
+        },
+        {
+          "bit": 3,
+          "clique": [
+            0
+          ],
+          "cost": 11,
+          "mask": 12,
+          "states": 1
+        },
+        {
+          "bit": 3,
+          "clique": [
+            0
+          ],
+          "cost": 12,
+          "mask": 13,
+          "states": 1
+        },
+        {
+          "bit": 3,
+          "clique": [
+            0
+          ],
+          "cost": 13,
+          "mask": 14,
+          "states": 1
+        },
+        {
+          "bit": 3,
+          "clique": [
+            0
+          ],
+          "cost": 14,
+          "mask": 15,
+          "states": 1
+        }
+      ]
+    }
+  },
+  "measurements": {
+    "architecture": "x86_64",
+    "child_max_rss_bytes": 606511104,
+    "platform": "Linux",
+    "runs": {
+      "cordic": {
+        "binding": {
+          "netlist": "a439c8acb693fede49f4600ca326d470e9ca142da0a382df992ed9ac459e9157",
+          "project": "17efcd3f3b71b48a82c75523e1b8ef774fa1f3e3a64624aed856e56ae5d67f0a",
+          "sources": {
+            "cordic.v": "b6f31f02ccb26f9e1e1456897ed1c352cd4f238a6cd6abaed3dd12e741549d0d",
+            "cordic_stream.v": "80a15e5a6b17205cb41a2ed7df6a8814b490a92aaa700e6070656506ac55ba96"
+          }
+        },
+        "control": {
+          "ages": {
+            "dut.ax[0]": 1,
+            "dut.ax[16]": 17,
+            "dut.ax[4]": 5,
+            "dut.ax[8]": 9,
+            "o_aux": 18
+          },
+          "depth": 18,
+          "equations": 43,
+          "identities": 4,
+          "kind": "pipeline",
+          "reset": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "curve": [
+          [
+            "b109",
+            109,
+            9
+          ],
+          [
+            "b110",
+            110,
+            7
+          ],
+          [
+            "b118",
+            118,
+            4
+          ],
+          [
+            "b122",
+            122,
+            2
+          ],
+          [
+            "b126",
+            126,
+            1
+          ]
+        ],
+        "eda": {
+          "b109": {
+            "attachment": {
+              "dut_ports": 9,
+              "pin_bits": 1
+            },
+            "dut_preservation": {
+              "dut_output_bits": 27,
+              "state_bits": 889,
+              "tap_bus_bits": 1
+            },
+            "pipeline_relation": "all_binary_transitions",
+            "simulated_reset_edges": 3,
+            "simulated_samples": 499,
+            "yosys_step_checks": 2
+          },
+          "b110": {
+            "dut_preservation": {
+              "dut_output_bits": 27,
+              "state_bits": 889,
+              "tap_bus_bits": 1
+            },
+            "pipeline_relation": "all_binary_transitions",
+            "simulated_reset_edges": 3,
+            "simulated_samples": 500,
+            "yosys_step_checks": 2
+          },
+          "b118": {
+            "dut_preservation": {
+              "dut_output_bits": 27,
+              "state_bits": 889,
+              "tap_bus_bits": 1
+            },
+            "pipeline_relation": "all_binary_transitions",
+            "simulated_reset_edges": 3,
+            "simulated_samples": 508,
+            "yosys_step_checks": 2
+          },
+          "b122": {
+            "dut_preservation": {
+              "dut_output_bits": 27,
+              "state_bits": 889,
+              "tap_bus_bits": 1
+            },
+            "pipeline_relation": "all_binary_transitions",
+            "simulated_reset_edges": 3,
+            "simulated_samples": 512,
+            "yosys_step_checks": 2
+          },
+          "b126": {
+            "dut_preservation": {
+              "dut_output_bits": 27,
+              "state_bits": 889,
+              "tap_bus_bits": 1
+            },
+            "pipeline_relation": "all_binary_transitions",
+            "simulated_reset_edges": 3,
+            "simulated_samples": 516,
+            "yosys_step_checks": 2
+          }
+        },
+        "finite": {},
+        "hand": {
+          "compile_s": 0.02,
+          "monitor": "33fdf9a7221d3b3158f242c67dd77d79c6d03d48ed66b78e5807f5c02215b41d",
+          "samples": {
+            "active": 38326,
+            "alarm": 1027,
+            "miter": 38179,
+            "paired": 147,
+            "resets": 261,
+            "valid": 5180
+          },
+          "vvp_s": 1.913
+        },
+        "hand_mapping": {
+          "0": {
+            "carry": 11,
+            "cells": {
+              "SB_CARRY": 11,
+              "SB_DFFESR": 8,
+              "SB_DFFSR": 127,
+              "SB_LUT4": 11
+            },
+            "ff": 135,
+            "lut4": 11,
+            "ram": 0,
+            "route": {
+              "clock_mhz": {
+                "clk$SB_IO_IN_$glb_clk": 160.231
+              },
+              "logic_cells": 150,
+              "part": "iCE40-HX8K-CT256",
+              "pin_constraints": false,
+              "seed": 1,
+              "target_mhz": 48,
+              "unconstrained_io": true
+            }
+          },
+          "9": {
+            "carry": 11,
+            "cells": {
+              "SB_CARRY": 11,
+              "SB_DFFESR": 8,
+              "SB_DFFSR": 118,
+              "SB_LUT4": 11
+            },
+            "ff": 126,
+            "lut4": 11,
+            "ram": 0,
+            "route": {
+              "clock_mhz": {
+                "clk$SB_IO_IN_$glb_clk": 180.018
+              },
+              "logic_cells": 141,
+              "part": "iCE40-HX8K-CT256",
+              "pin_constraints": false,
+              "seed": 1,
+              "target_mhz": 48,
+              "unconstrained_io": true
+            }
+          }
+        },
+        "mapping": {
+          "b109": {
+            "carry": 5,
+            "cells": {
+              "SB_CARRY": 5,
+              "SB_DFFESR": 8,
+              "SB_DFFSR": 109,
+              "SB_LUT4": 13
+            },
+            "ff": 117,
+            "lut4": 13,
+            "ram": 0,
+            "route": {
+              "clock_mhz": {
+                "clk$SB_IO_IN_$glb_clk": 208.986
+              },
+              "logic_cells": 126,
+              "part": "iCE40-HX8K-CT256",
+              "pin_constraints": false,
+              "seed": 1,
+              "target_mhz": 48,
+              "unconstrained_io": true
+            }
+          },
+          "b110": {
+            "carry": 5,
+            "cells": {
+              "SB_CARRY": 5,
+              "SB_DFFESR": 8,
+              "SB_DFFSR": 110,
+              "SB_LUT4": 13
+            },
+            "ff": 118,
+            "lut4": 13,
+            "ram": 0,
+            "route": {
+              "clock_mhz": {
+                "clk$SB_IO_IN_$glb_clk": 196.078
+              },
+              "logic_cells": 127,
+              "part": "iCE40-HX8K-CT256",
+              "pin_constraints": false,
+              "seed": 1,
+              "target_mhz": 48,
+              "unconstrained_io": true
+            }
+          },
+          "b118": {
+            "carry": 5,
+            "cells": {
+              "SB_CARRY": 5,
+              "SB_DFFESR": 8,
+              "SB_DFFSR": 118,
+              "SB_LUT4": 13
+            },
+            "ff": 126,
+            "lut4": 13,
+            "ram": 0,
+            "route": {
+              "clock_mhz": {
+                "clk$SB_IO_IN_$glb_clk": 196.078
+              },
+              "logic_cells": 135,
+              "part": "iCE40-HX8K-CT256",
+              "pin_constraints": false,
+              "seed": 1,
+              "target_mhz": 48,
+              "unconstrained_io": true
+            }
+          },
+          "b122": {
+            "carry": 5,
+            "cells": {
+              "SB_CARRY": 5,
+              "SB_DFFESR": 8,
+              "SB_DFFSR": 122,
+              "SB_LUT4": 13
+            },
+            "ff": 130,
+            "lut4": 13,
+            "ram": 0,
+            "route": {
+              "clock_mhz": {
+                "clk$SB_IO_IN_$glb_clk": 196.078
+              },
+              "logic_cells": 139,
+              "part": "iCE40-HX8K-CT256",
+              "pin_constraints": false,
+              "seed": 1,
+              "target_mhz": 48,
+              "unconstrained_io": true
+            }
+          },
+          "b126": {
+            "carry": 5,
+            "cells": {
+              "SB_CARRY": 5,
+              "SB_DFFESR": 8,
+              "SB_DFFSR": 126,
+              "SB_LUT4": 13
+            },
+            "ff": 134,
+            "lut4": 13,
+            "ram": 0,
+            "route": {
+              "clock_mhz": {
+                "clk$SB_IO_IN_$glb_clk": 208.986
+              },
+              "logic_cells": 143,
+              "part": "iCE40-HX8K-CT256",
+              "pin_constraints": false,
+              "seed": 1,
+              "target_mhz": 48,
+              "unconstrained_io": true
+            }
+          }
+        },
+        "materials": {
+          "age": 9,
+          "revision": "8ede08a1865d87a357a3a2c188206e843dd9bde6",
+          "sha256": {
+            "cordic.json": "0a97f5014be56d80e557cad17ff42e67b0c6361d3c6d6da189df11e7a49bf171",
+            "cordic.v": "b6f31f02ccb26f9e1e1456897ed1c352cd4f238a6cd6abaed3dd12e741549d0d",
+            "cordic_stream.v": "80a15e5a6b17205cb41a2ed7df6a8814b490a92aaa700e6070656506ac55ba96",
+            "single.json": "674b38fd798224e0c63d31ba59631171995fb4d5777cb0b1d0fdc56a9d2d2bd0"
+          }
+        },
+        "monitor": "b118",
+        "native_bytes": 553,
+        "native_sha256": "95d7813138818c4a6b86b2a8913667e08ebf86c04de501b834006d846cca617f",
+        "questions": 11,
+        "recording": {
+          "counts": {
+            "ambiguous": 11,
+            "clear": 6,
+            "failure": 4,
+            "inconsistent": 0
+          },
+          "delayed": 10,
+          "focus": {
+            "decided_at": null,
+            "delay": null,
+            "nearest": [
+              {
+                "failure_if": 1,
+                "sample": 1,
+                "signal": "dut.ax[0]"
+              },
+              {
+                "failure_if": 1,
+                "sample": 5,
+                "signal": "dut.ax[4]"
+              },
+              {
+                "failure_if": 1,
+                "sample": 9,
+                "signal": "dut.ax[8]"
+              },
+              {
+                "failure_if": 1,
+                "sample": 17,
+                "signal": "dut.ax[16]"
+              },
+              {
+                "failure_if": 1,
+                "sample": 18,
+                "signal": "o_aux"
+              }
+            ],
+            "online": "ambiguous",
+            "opposed_through": 20,
+            "sample": 0,
+            "single_reads": 5,
+            "time": 15,
+            "verdict": "ambiguous"
+          },
+          "pipeline": {
+            "ages": [
+              1,
+              17,
+              5,
+              9,
+              18
+            ],
+            "depth": 18,
+            "distinct_rows": 5
+          },
+          "questions": 7,
+          "replay_seconds": 3.6753,
+          "seconds": 3.6465,
+          "timeline": "952fe3012010f891ee6596c2a7a2123d9b76703614cf41315acf3e6c40c3232e"
+        },
+        "replay_seconds": 3.6004,
+        "seconds": 18.4402,
+        "simulation": {
+          "adapter": "supplied",
+          "age": 9,
+          "capture": {
+            "active_samples": 21,
+            "lost_tap_samples": [
+              9,
+              12
+            ],
+            "sha256": "5789eecb94541235994005a8a0899eddc3e3699b5b80ec21269d19219c52fe10"
+          },
+          "compile_s": 0.02,
+          "controls": {
+            "enabled": 18,
+            "stall": 0
+          },
+          "delay": 127,
+          "monitor": "77e4f31f552daed7b85686dc85565596520d7e8476dfec1c550a69aaf9156ce6",
+          "pulse": [
+            [
+              1,
+              1
+            ],
+            [
+              2,
+              2
+            ],
+            [
+              3,
+              3
+            ],
+            [
+              4,
+              4
+            ],
+            [
+              5,
+              5
+            ],
+            [
+              6,
+              6
+            ],
+            [
+              7,
+              7
+            ],
+            [
+              8,
+              8
+            ],
+            [
+              9,
+              9
+            ],
+            [
+              10,
+              10
+            ],
+            [
+              11,
+              11
+            ],
+            [
+              12,
+              12
+            ],
+            [
+              13,
+              13
+            ],
+            [
+              14,
+              14
+            ],
+            [
+              15,
+              15
+            ],
+            [
+              16,
+              16
+            ],
+            [
+              17,
+              17
+            ],
+            [
+              18,
+              18
+            ]
+          ],
+          "revision": "8ede08a1865d87a357a3a2c188206e843dd9bde6",
+          "samples": {
+            "active": 38326,
+            "alarm": 1027,
+            "miter": 38179,
+            "paired": 147,
+            "resets": 261,
+            "valid": 5180
+          },
+          "source": "b6f31f02ccb26f9e1e1456897ed1c352cd4f238a6cd6abaed3dd12e741549d0d",
+          "vvp_s": 1.891
+        }
+      },
+      "jpeg": {
+        "binding": {
+          "netlist": "618ed6c3b8bd2348a9da571f600307c0463f13c46183795e01115fd24e5abf3d",
+          "project": "f18c5e2f80b3a3c28925111f945697afd44b928a7cba92d4a4a6c28e7dc13ceb",
+          "sources": {
+            "src_v/jpeg_idct_x.v": "61644de7c6b5718b05b381b1f268889a59e2a075041af86ff2f629f6912058af"
+          }
+        },
+        "control": {
+          "ages": {
+            "out_stg0_valid_q": 1,
+            "out_stg1_valid_q": 2,
+            "out_stg2_valid_q": 3,
+            "out_stg3_valid_q": 4
+          },
+          "depth": 4,
+          "equations": 14,
+          "identities": 4,
+          "kind": "pipeline",
+          "reset": [
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "curve": [
+          [
+            "b123",
+            123,
+            7
+          ],
+          [
+            "b124",
+            124,
+            4
+          ],
+          [
+            "b125",
+            125,
+            2
+          ],
+          [
+            "b126",
+            126,
+            1
+          ]
+        ],
+        "eda": {
+          "b123": {
+            "dut_preservation": {
+              "dut_output_bits": 39,
+              "state_bits": 1405,
+              "tap_bus_bits": 1
+            },
+            "pipeline_relation": "all_binary_transitions",
+            "simulated_reset_edges": 3,
+            "simulated_samples": 513,
+            "yosys_step_checks": 2
+          },
+          "b124": {
+            "dut_preservation": {
+              "dut_output_bits": 39,
+              "state_bits": 1405,
+              "tap_bus_bits": 1
+            },
+            "pipeline_relation": "all_binary_transitions",
+            "simulated_reset_edges": 3,
+            "simulated_samples": 514,
+            "yosys_step_checks": 2
+          },
+          "b125": {
+            "dut_preservation": {
+              "dut_output_bits": 39,
+              "state_bits": 1405,
+              "tap_bus_bits": 1
+            },
+            "pipeline_relation": "all_binary_transitions",
+            "simulated_reset_edges": 3,
+            "simulated_samples": 515,
+            "yosys_step_checks": 2
+          },
+          "b126": {
+            "dut_preservation": {
+              "dut_output_bits": 39,
+              "state_bits": 1405,
+              "tap_bus_bits": 1
+            },
+            "pipeline_relation": "all_binary_transitions",
+            "simulated_reset_edges": 3,
+            "simulated_samples": 516,
+            "yosys_step_checks": 2
+          }
+        },
+        "finite": {
+          "0": {
+            "cases": 16,
+            "hidden": 16,
+            "points": [],
+            "questions": 6,
+            "transcript": "811d174a1192d2e96ca092494cc92e4da2168fdd2d28e7821d362b6113194624"
+          },
+          "2": {
+            "cases": 16,
+            "hidden": 4,
+            "points": [
+              [
+                1,
+                2
+              ],
+              [
+                2,
+                1
+              ]
+            ],
+            "questions": 8,
+            "transcript": "18cfffe588eae958c24df23b40e2edf1c5444e3e2e26e9623232ee5b3662f08a"
+          },
+          "4": {
+            "cases": 16,
+            "hidden": 1,
+            "points": [
+              [
+                1,
+                7
+              ],
+              [
+                2,
+                4
+              ],
+              [
+                4,
+                2
+              ],
+              [
+                8,
+                1
+              ]
+            ],
+            "questions": 10,
+            "transcript": "6ee13c75222ed7c5451fe69a421f15dada53b9757a0f5670a2dec99442d140bd"
+          }
+        },
+        "hand": {
+          "compile_s": 0.015,
+          "monitor": "33fdf9a7221d3b3158f242c67dd77d79c6d03d48ed66b78e5807f5c02215b41d",
+          "samples": {
+            "active": 75958,
+            "alarm": 2051,
+            "miter": 75811,
+            "paired": 147,
+            "resets": 517,
+            "valid": 10300
+          },
+          "vvp_s": 1.497
+        },
+        "hand_mapping": {
+          "0": {
+            "carry": 11,
+            "cells": {
+              "SB_CARRY": 11,
+              "SB_DFFESR": 8,
+              "SB_DFFSR": 127,
+              "SB_LUT4": 11
+            },
+            "ff": 135,
+            "lut4": 11,
+            "ram": 0,
+            "route": {
+              "clock_mhz": {
+                "clk$SB_IO_IN_$glb_clk": 160.231
+              },
+              "logic_cells": 150,
+              "part": "iCE40-HX8K-CT256",
+              "pin_constraints": false,
+              "seed": 1,
+              "target_mhz": 48,
+              "unconstrained_io": true
+            }
+          },
+          "1": {
+            "carry": 11,
+            "cells": {
+              "SB_CARRY": 11,
+              "SB_DFFESR": 8,
+              "SB_DFFSR": 126,
+              "SB_LUT4": 11
+            },
+            "ff": 134,
+            "lut4": 11,
+            "ram": 0,
+            "route": {
+              "clock_mhz": {
+                "clk$SB_IO_IN_$glb_clk": 160.231
+              },
+              "logic_cells": 149,
+              "part": "iCE40-HX8K-CT256",
+              "pin_constraints": false,
+              "seed": 1,
+              "target_mhz": 48,
+              "unconstrained_io": true
+            }
+          }
+        },
+        "mapping": {
+          "b123": {
+            "carry": 5,
+            "cells": {
+              "SB_CARRY": 5,
+              "SB_DFFESR": 8,
+              "SB_DFFSR": 123,
+              "SB_LUT4": 13
+            },
+            "ff": 131,
+            "lut4": 13,
+            "ram": 0,
+            "route": {
+              "clock_mhz": {
+                "clk$SB_IO_IN_$glb_clk": 195.81
+              },
+              "logic_cells": 140,
+              "part": "iCE40-HX8K-CT256",
+              "pin_constraints": false,
+              "seed": 1,
+              "target_mhz": 48,
+              "unconstrained_io": true
+            }
+          },
+          "b124": {
+            "carry": 5,
+            "cells": {
+              "SB_CARRY": 5,
+              "SB_DFFESR": 8,
+              "SB_DFFSR": 124,
+              "SB_LUT4": 13
+            },
+            "ff": 132,
+            "lut4": 13,
+            "ram": 0,
+            "route": {
+              "clock_mhz": {
+                "clk$SB_IO_IN_$glb_clk": 188.076
+              },
+              "logic_cells": 141,
+              "part": "iCE40-HX8K-CT256",
+              "pin_constraints": false,
+              "seed": 1,
+              "target_mhz": 48,
+              "unconstrained_io": true
+            }
+          },
+          "b125": {
+            "carry": 5,
+            "cells": {
+              "SB_CARRY": 5,
+              "SB_DFFESR": 8,
+              "SB_DFFSR": 125,
+              "SB_LUT4": 13
+            },
+            "ff": 133,
+            "lut4": 13,
+            "ram": 0,
+            "route": {
+              "clock_mhz": {
+                "clk$SB_IO_IN_$glb_clk": 196.078
+              },
+              "logic_cells": 142,
+              "part": "iCE40-HX8K-CT256",
+              "pin_constraints": false,
+              "seed": 1,
+              "target_mhz": 48,
+              "unconstrained_io": true
+            }
+          },
+          "b126": {
+            "carry": 5,
+            "cells": {
+              "SB_CARRY": 5,
+              "SB_DFFESR": 8,
+              "SB_DFFSR": 126,
+              "SB_LUT4": 13
+            },
+            "ff": 134,
+            "lut4": 13,
+            "ram": 0,
+            "route": {
+              "clock_mhz": {
+                "clk$SB_IO_IN_$glb_clk": 208.986
+              },
+              "logic_cells": 143,
+              "part": "iCE40-HX8K-CT256",
+              "pin_constraints": false,
+              "seed": 1,
+              "target_mhz": 48,
+              "unconstrained_io": true
+            }
+          }
+        },
+        "materials": {
+          "age": 1,
+          "revision": "bb03cce45d0b7459d395486e9e1db3de1b416bd2",
+          "sha256": {
+            "jpeg.json": "fc8a5f6f1a0208c29212daef2c3535e6e5d58d74f29c639bd08302a23f0a191a",
+            "single.json": "ce738a88aa95ade467236bbefc336d33ddb2802cb5a70d33844ab2a86269ba69",
+            "src_v/jpeg_idct_x.v": "61644de7c6b5718b05b381b1f268889a59e2a075041af86ff2f629f6912058af"
+          }
+        },
+        "monitor": "b126",
+        "native_bytes": 403,
+        "native_sha256": "6ee13c75222ed7c5451fe69a421f15dada53b9757a0f5670a2dec99442d140bd",
+        "questions": 10,
+        "recording": {
+          "counts": {
+            "ambiguous": 3,
+            "clear": 6,
+            "failure": 4,
+            "inconsistent": 0
+          },
+          "delayed": 10,
+          "focus": {
+            "decided_at": null,
+            "delay": null,
+            "nearest": [
+              {
+                "failure_if": 1,
+                "sample": 1,
+                "signal": "out_stg0_valid_q"
+              },
+              {
+                "failure_if": 1,
+                "sample": 2,
+                "signal": "out_stg1_valid_q"
+              },
+              {
+                "failure_if": 1,
+                "sample": 3,
+                "signal": "out_stg2_valid_q"
+              },
+              {
+                "failure_if": 1,
+                "sample": 4,
+                "signal": "out_stg3_valid_q"
+              }
+            ],
+            "online": "ambiguous",
+            "opposed_through": 12,
+            "sample": 0,
+            "single_reads": 4,
+            "time": 15,
+            "verdict": "ambiguous"
+          },
+          "pipeline": {
+            "ages": [
+              1,
+              2,
+              3,
+              4
+            ],
+            "depth": 4,
+            "distinct_rows": 5
+          },
+          "questions": 7,
+          "replay_seconds": 10.958,
+          "seconds": 11.3213,
+          "timeline": "4be0f189f255334c6495f6021c33acda39a302a3222845f3d025fb0c0c5f500c"
+        },
+        "replay_seconds": 11.0297,
+        "seconds": 55.3315,
+        "simulation": {
+          "adapter": "supplied",
+          "age": 1,
+          "capture": {
+            "active_samples": 13,
+            "lost_tap_samples": [
+              1,
+              4
+            ],
+            "sha256": "fbbae8296c9e9cb40a601bdf9bf826ec136ebc6b96bfdabeac584532d407cd18"
+          },
+          "compile_s": 0.015,
+          "controls": {
+            "flush": 4,
+            "noflush": 11
+          },
+          "delay": 127,
+          "monitor": "ac9dc6b41ef97d5d01d11a7b1f796a2dc543925b99723752c59eb69eaa66f0cb",
+          "pulse": [
+            [
+              1,
+              1
+            ],
+            [
+              2,
+              2
+            ],
+            [
+              3,
+              3
+            ],
+            [
+              4,
+              4
+            ]
+          ],
+          "revision": "bb03cce45d0b7459d395486e9e1db3de1b416bd2",
+          "samples": {
+            "active": 75958,
+            "alarm": 2051,
+            "miter": 75811,
+            "paired": 147,
+            "resets": 517,
+            "valid": 10300
+          },
+          "source": "61644de7c6b5718b05b381b1f268889a59e2a075041af86ff2f629f6912058af",
+          "transition": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15,
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15
+          ],
+          "vvp_s": 1.48
+        }
+      }
+    },
+    "seconds": 133.651
+  },
+  "revision": "839c4268139f6806e5bfc888df2cecc7ba0a2e55",
+  "tools": {
+    "checker_sha256": "9664eb2701e2a98ca8a0a2e52a4aebd40e28584494325bb3b78f4b612f3ad90b",
+    "iverilog": "Icarus Verilog version 14.0 (devel) (s20260301-670-g2b8d42dc0-dirty)",
+    "python": "3.13.18",
+    "yosys": "Yosys 0.70+219 (git sha1 5053d0e26, Release, Clang /usr/bin/clang++ 21.1.8)",
+    "z3": "Z3 version 4.15.5 - 64 bit"
+  }
+}

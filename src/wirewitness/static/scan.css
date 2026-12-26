@@ -30,7 +30,7 @@ button:enabled:hover,select:hover{background:#2c2c31}
 button:disabled,input:disabled{cursor:default;opacity:.45}
 button[aria-pressed=true]{color:var(--gold);border-color:var(--gold)}
 :focus-visible{outline:2px solid var(--gold);outline-offset:3px}
-#resetAssumption{margin:0 0 18px;max-width:none;color:var(--gold)}
+#resetAssumption,#delivery{margin:0 0 18px;max-width:none;color:var(--gold)}
 .skip{position:absolute;top:-100px;padding:12px;background:var(--field);z-index:3}
 .skip:focus{top:4px}
 .page{width:min(1320px,94vw);margin:auto}

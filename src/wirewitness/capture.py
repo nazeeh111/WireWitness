@@ -65,8 +65,8 @@ def options(spec, scope="", clock=None, skip=0, mapping=None, reset=None):
 
 
 def validate(settings):
-    fields(settings, ("clock", "skip", "map", "reset"), "capture settings")
-    require(set(settings) == {"clock", "skip", "map", "reset"}, "Incomplete capture settings")
+    fields(settings, ("clock", "skip", "map", "reset", "present"), "capture settings")
+    require({"clock", "skip", "map", "reset"} <= set(settings), "Incomplete capture settings")
     integer(settings["skip"], "skip", 0, 10**8)
     mapping = settings["map"]
     require(
@@ -74,9 +74,15 @@ def validate(settings):
         "Choose 1 to 1,024 VCD channels with --probe NET=PATH",
     )
     nets(list(mapping), "VCD mapping")
+    flags = settings.get("present", {})
+    require(
+        "present" not in settings or (isinstance(flags, dict) and flags.keys() == mapping.keys()),
+        "Supply one presence bit per data pin",
+    )
     for name in [
         settings["clock"],
         *mapping.values(),
+        *flags.values(),
         *([settings["reset"]] if settings["reset"] is not None else []),
     ]:
         require(
@@ -237,7 +243,7 @@ def changes(tokens, widths, needed):
     yield time, pending
 
 
-def edges(w, data: bytes, settings, *, after_reset=False, window=False):
+def edges(w, data: bytes, settings, *, after_reset=False, window=False, presence=None):
     """Yield raw pre-edge data without unrolling a graph for every clock.
 
     A bounded caller stops at the last requested sample. A stream caller
@@ -263,12 +269,27 @@ def edges(w, data: bytes, settings, *, after_reset=False, window=False):
         "Reset mapping requires a distinct declared reset",
     )
     selected = []
+    masks = {}
+    if "present" in settings:
+        require(
+            not window and presence is not None and not presence, "Presence bits require a fresh scan"
+        )
     seen = set()
     source_wires = {}
     for signal, path in sorted(settings["map"].items()):
         src = resolve(names, path)
         dest = w.circuit.expand([signal])
         require(len(src) == len(dest), f"Width mismatch between {signal} and {path}")
+        if "present" in settings:
+            flag = resolve(names, settings["present"][signal])
+            require(
+                len(flag) == len(src) == 1
+                and flag[0][0] not in (clk, rst)
+                and flag[0] not in masks.values(),
+                "Presence bits must be distinct single channels",
+            )
+            masks[dest[0][0]] = flag[0]
+            presence[dest[0][0]] = bytearray()
         for (key, pos), (label, wire) in zip(src, dest):
             require(
                 label not in seen
@@ -291,7 +312,8 @@ def edges(w, data: bytes, settings, *, after_reset=False, window=False):
     else:
         require(len(selected) <= 128, "A continuous capture supports at most 128 channels")
         require(not after_reset or rst, "Reset anchoring requires a measured reset signal")
-    needed = {clk, *[t[2] for t in selected]}
+    require(set(masks.values()).isdisjoint(source_wires), "A presence bit aliases probe data")
+    needed = {clk, *[t[2] for t in selected], *[v[0] for v in masks.values()]}
     if rst:
         needed.add(rst)
     # Named events are occurrences. In particular, a repeated 1 in an
@@ -350,13 +372,17 @@ def edges(w, data: bytes, settings, *, after_reset=False, window=False):
                             "before entry. Select a new interval after a measured reset edge."
                         )
                     started = True
-                    yield (
-                        at,
-                        [
-                            (label, wire, previous[key][pos] if key in previous else "x")
-                            for label, wire, key, pos in selected
-                        ],
-                    )
+                    readings = []
+                    for label, wire, key, pos in selected:
+                        value = previous[key][pos] if key in previous else "x"
+                        if masks:
+                            code, j = masks[label]
+                            flag = previous[code][j] if code in previous else "x"
+                            presence[label].append(int(flag) if flag in "01" else 2)
+                            if flag != "1":
+                                value = "x"
+                        readings.append((label, wire, value))
+                    yield at, readings
                 last_reset = reset_value
         if guard_entry and not started and rst in updates:
             # Apply *all* same-tick changes after the sampled edge, even

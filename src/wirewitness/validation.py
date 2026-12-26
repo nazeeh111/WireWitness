@@ -37,7 +37,7 @@ def _interface(p):
     return (p["direction"], len(p["bits"]), p.get("offset", 0), p.get("upto", 0), p.get("signed", 0))
 
 
-def _wiring(top, circuit, guard, width):
+def _wiring(top, circuit, guard, width, *, masked=False):
     """Check actual instance connections independently of the Verilog emitter."""
     ports, cells, s = top["ports"], top["cells"], circuit.spec
     flags = ("valid", *(GUARD_OUTPUTS if guard else ("alarm", "sticky")))
@@ -45,6 +45,8 @@ def _wiring(top, circuit, guard, width):
     expected.update({"ww_" + k: ("output", 1, 0, 0, 0) for k in flags})
     if not s.reset:
         expected["ww_clear"] = ("input", 1, 0, 0, 0)
+    if masked:
+        expected["ww_present"] = ("input", width, 0, 0, 0)
     require({k: _interface(v) for k, v in ports.items()} == expected, "Wrapper port shape changed")
     observer_type = "ww_guard" if guard else "ww_monitor"
 
@@ -76,6 +78,7 @@ def _wiring(top, circuit, guard, width):
             "clk": ports[s.clock]["bits"],
             "clear": clear,
             "probe": taps,
+            **({"present": ports["ww_present"]["bits"]} if masked else {}),
             **{k: ports["ww_" + k]["bits"] for k in flags},
         },
         "Wrapper observer wiring changed",
@@ -208,7 +211,7 @@ def _compare(job, circuit, gate, taps, timeout):
     }
 
 
-def check_preservation(job, circuit, rtl, timeout, taps):
+def check_preservation(job, circuit, rtl, timeout, taps, *, masked=False):
     """Re-import the actual generated wrapper and check its DUT and taps."""
     require(rtl in ("monitor.sv", "guard.sv"), "Unexpected observer file")
     script = (
@@ -218,7 +221,7 @@ def check_preservation(job, circuit, rtl, timeout, taps):
     )
     execute([tool("yosys"), "-Q", "-p", script], cwd=job, timeout=timeout)
     revised = json.loads((job / "reimport.json").read_text())["modules"]
-    _wiring(revised["ww_instrumented"], circuit, rtl == "guard.sv", len(taps["bits"]))
+    _wiring(revised["ww_instrumented"], circuit, rtl == "guard.sv", len(taps["bits"]), masked=masked)
     return _compare(job, circuit, revised["ww_exposed"], taps, timeout)
 
 

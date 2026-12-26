@@ -600,6 +600,11 @@ def parser():
                 metavar="PATH",
                 help="read one packed VCD bus in the verified monitor pin order",
             )
+            c.add_argument(
+                "--present-bus",
+                metavar="PATH",
+                help="parallel validity bits for an erasure-tolerant --tap-bus",
+            )
             source = c.add_mutually_exclusive_group()
             source.add_argument(
                 "--pipeline",
