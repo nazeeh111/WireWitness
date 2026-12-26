@@ -12,7 +12,12 @@ MAX_ARCHIVE = 4 * 1024 * 1024
 
 def earlier_view(saved, rebuilt):
     return matches_view(
-        saved, rebuilt, {"f6268b83d0436cc26cd50e812562d3a27ec6476027f444a968b1bd9ad06f7bd1"}
+        saved,
+        rebuilt,
+        {
+            "f6268b83d0436cc26cd50e812562d3a27ec6476027f444a968b1bd9ad06f7bd1",
+            "b2fa34a8dcd51a86411f987fcd0896dc2d3108118aaed4d3672687b03fd1c0d4",
+        },
     )
 
 

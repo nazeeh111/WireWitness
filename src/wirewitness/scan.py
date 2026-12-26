@@ -5,6 +5,7 @@ from __future__ import annotations
 import csv
 import io
 import json
+from copy import deepcopy
 from types import SimpleNamespace
 
 from . import proof, scan_viewer
@@ -131,8 +132,8 @@ class Scan:
         )
         self.project = project.fresh()
         self.anchor = anchor
-        self.settings = settings
-        self.binding = binding(project, data, settings, anchor, target)
+        self.settings = settings = deepcopy(settings)
+        self.binding = binding(self.project, data, settings, anchor, target)
         w, s = self.project.window, self.project.spec
         require(
             s.start == "reachable" and s.last == 0,
@@ -240,6 +241,11 @@ class Scan:
         self.trees = proof.check(self.problems, trees, timeout=timeout)
 
     def report(self):
+        # Callers commonly annotate a report. The evidence must keep its original
+        # names, physical pin mapping, source binding and witness data.
+        return deepcopy(self._report())
+
+    def _report(self):
         t, scan = self.focus, self.sweep
         n = scan.count
         now = scan.decided(t)
@@ -423,6 +429,7 @@ def run(args):
     )
     require(not args.present_bus or args.tap_bus, "Use --present-bus with --tap-bus")
     project, data, settings = capture_inputs(args)
+    schedule = None
     if args.tap_bus is not None:
         from .capture import tap_bus
         from .horizon import Horizon
@@ -453,6 +460,8 @@ def run(args):
         )
         if args.present_bus:
             settings["present"] = tap_bus(data, args.present_bus, monitor.pins)
+            if args.anchor == "reset":
+                schedule = (monitor.prior, monitor.delay)
     options = {"anchor": args.anchor, "target": args.at, "timeout": args.timeout}
     if args.replay:
         result = Scan.replay(project, data, settings, args.replay, **options)
@@ -501,9 +510,7 @@ def run(args):
         )
         print("  Presence counts flags only. A marked X or Z value still leaves the data unknown.")
         if delivery["lost"]:
-            print(
-                f"  Loss bound exceeded for event {delivery['first_lost']}. Time-valid alarms may be wrong."
-            )
+            print("  " + result.delivery.loss_note(schedule))
     if report["first_conflict"] is not None:
         print(
             f"  Inconsistent at sample {report['first_conflict']}. No complete execution matches the trace."

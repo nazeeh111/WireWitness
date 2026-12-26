@@ -110,8 +110,8 @@ def _verify(sweep, budget):
 class Delivery:
     """Audit reliability separately from what can be concluded from the data.
 
-    For each complete diagonal, at least one of the E+1 distinct copies
-    must be marked present. No assumption about delivery enters a verdict.
+    Count all complete diagonals, including launches before any report
+    is owed. No assumption about delivery enters a verdict.
     """
 
     labels = ("lost", "received", "uncertain", "pending")
@@ -142,6 +142,31 @@ class Delivery:
 
     def status(self, i):
         return self.labels[self.states[i]]
+
+    def loss_note(self, schedule):
+        """Describe lost launches without assuming an unrecorded monitor reset."""
+        first = self.states.find(b"\x00")
+        if first < 0:
+            return ""
+        note = f"All copies of event {first} were marked missing. "
+        if schedule is None:
+            return (
+                note
+                + "Only owed events can affect valid alarms. Check the monitor reset and deadline."
+            )
+        prior, delay = schedule
+        # A deadline at the first edge after the recording is still outside.
+        end = max(0, len(self.states) - delay)
+        at = self.states.find(b"\x00", prior, end)
+        if at < 0:
+            return (
+                note
+                + "If the monitor shared this reset, no fully lost event has a report due in this capture."
+            )
+        return note + (
+            f"If the monitor shared this reset, the first affected deadline is sample {at + delay} "
+            f"for event {at}. That alarm can miss a failure even when valid is high."
+        )
 
     def summary(self):
         first = self.states.find(b"\x00")

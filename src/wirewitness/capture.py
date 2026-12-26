@@ -73,7 +73,7 @@ def validate(settings):
         isinstance(mapping, dict) and 1 <= len(mapping) <= 1024,
         "Choose 1 to 1,024 VCD channels with --probe NET=PATH",
     )
-    nets(list(mapping), "VCD mapping")
+    nets(list(mapping), "VCD mapping", capture=True)
     flags = settings.get("present", {})
     require(
         "present" not in settings or (isinstance(flags, dict) and flags.keys() == mapping.keys()),

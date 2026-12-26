@@ -57,6 +57,8 @@ For a wide recording, [`--independent`](horizon.md#already-recording-an-entire-d
 
 **Phase matters.** A sample sees values just before all changes at a rising edge's timestamp, even when the dump lists a data update before the clock. In [refill.vcd](../integration/axis_scan/refill.vcd) the clock and output valid change at tick 22000. The sampled value is still 1. X and Z on data pins are missing measurements. Clock gaps, ambiguous edge changes and selected named events are rejected. Correct probe wiring, a complete clock record and the [two-state RTL interpretation](projects.md#unknowns-during-rtl-import) remain assumptions.
 
+A whole input or output bus in the project can expand into a signed RTL index. For example, an output declared `[-1:0]` has a bit called `pipe[-1]`. Packed replay uses that exact pin label. Manual `--probe 'pipe[-1]=tb.trace[0]'` mappings also accept a negative index on the final component. Name the whole vector in the project. Expression and generate-scope selectors still require nonnegative indices.
+
 ## Read the result
 
 [The CSV](evidence/axis_scan/refill/timeline.csv) has one row per retained rising edge. Indices start at zero. `time` uses the VCD's own ticks. In the two hexadecimal masks bit 0 names the first tap in `report.json`'s `signals` array. A zero in `known_mask` means the corresponding bit of `observed_word` imposes no constraint.

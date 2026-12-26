@@ -382,7 +382,7 @@ function evidence() {
   delivery.hidden=!r.delivery;
   if(r.delivery){
     const a=r.delivery;
-    delivery.textContent=(a.lost?"All copies of event "+a.first_lost+" were marked missing. The hardware alarm can be wrong even when valid is high. ":"")+
+    delivery.textContent=(a.lost?"All copies of event "+a.first_lost+" were marked missing. A lost event can affect a valid alarm only if a report was owed. This count includes startup and deadlines beyond the recording. ":"")+
       "Across "+a.lanes+" lanes, "+a.received+" events had a marked copy, "+a.lost+" had none, "+a.uncertain+" had unknown coverage and "+a.pending+" were still in flight.";
     add("Missing all copies",a.lost);
     add("Presence flags","High means the reading can be used. Unknown flags suppress the data.");

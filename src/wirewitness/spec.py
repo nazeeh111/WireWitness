@@ -14,6 +14,9 @@ ID = r"[A-Za-z_][A-Za-z0-9_$]*"
 # intact for exact lookup, including any bit select on the final component.
 _NET_PART = rf"{ID}(?:\[[0-9]+\])?"
 NET = rf"{_NET_PART}(?:\.{_NET_PART})*"
+# A whole RTL vector may expand to a label such as pipe[-1]. Only capture
+# mappings accept that final selector, followed by exact netlist lookup.
+CAPTURE_NET = rf"(?:{_NET_PART}\.)*{ID}(?:\[(?:[0-9]+|-[1-9][0-9]*)\])?"
 
 
 def require(condition, message):
@@ -32,9 +35,10 @@ def fields(d, valid, what):
     require(not extra, f"Unknown keys in {what} — {', '.join(sorted(extra))}")
 
 
-def nets(xs, label):
+def nets(xs, label, *, capture=False):
+    pattern = CAPTURE_NET if capture else NET
     require(
-        isinstance(xs, list) and all(isinstance(x, str) and re.fullmatch(NET, x) for x in xs),
+        isinstance(xs, list) and all(isinstance(x, str) and re.fullmatch(pattern, x) for x in xs),
         f"{label} must list net names, optionally with a bit index",
     )
     require(len(set(xs)) == len(xs), f"{label} contains duplicate nets")

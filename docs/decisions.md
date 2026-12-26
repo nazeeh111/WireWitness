@@ -2,6 +2,12 @@
 
 This is an index of decisions that affect interpretation of evidence. For commands, start at [installation](install.md) and [replay](verification.md). Each receipt describes one run. Build locally to check it again.
 
+## 2026-12-26 · Recover signed pin labels and separate audit counts from deadlines
+
+A bus declared `[-1:0]` passed import, synthesis and Icarus. Its own packed VCD failed when the scanner rejected `pipe[-1]`. Allow signed final selectors only in capture mappings, still resolved against the imported circuit. The [round trip](../tests/test_erasure_io.py) uses the generated wrapper with reversed age order, an unowed launch lost before warm-up and three correct alarms. Count all missing launches but warn about due alarms only under an identified schedule. Copy scan settings and public reports to keep caller annotations separate from replay inputs.
+
+The [deep study](../integration/erasures/deep/) compared its entire recorded checker identity with an independently compiled executable. Both builds had the same source but different Rattle optimization modes. Check each identity separately and keep the exact logical results, closed question frames and HDL digests in the comparison.
+
 ## 2026-12-26 · Separate rearming from reset and delivery from startup
 
 Review found that an early sampled theorem demanded a design reset word even on an independent monitor clear. It also charged losses on the H launches that precede the first owed event. [Allow an arbitrary binary entry word](../theory/stepped/Lib.antt) for the upper bound and [start charging at the first deadline](../theory/masked/Lib.antt). The lower bound can still use the original reset. Keep the [missed reset control](../integration/erasures/deep/) since a design reset wholly between observations invalidates the copy relation.
