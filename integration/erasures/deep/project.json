@@ -1,0 +1,47 @@
+{
+  "top": "prim_filter",
+  "sources": [
+    "prim_filter.sv"
+  ],
+  "parameters": {
+    "AsyncOn": 0,
+    "Cycles": 128
+  },
+  "clock": "clk_i",
+  "reset": {
+    "signal": "rst_ni",
+    "active": 0
+  },
+  "start": "reachable",
+  "event": "filter_i",
+  "observed": [
+    "filter_i",
+    "stored_vector_q[127]"
+  ],
+  "candidates": [
+    {
+      "name": "Early",
+      "signals": [
+        "stored_vector_q[30]"
+      ],
+      "cost": 1
+    },
+    {
+      "name": "Early with tail",
+      "signals": [
+        "stored_vector_q[30]",
+        "stored_vector_q[127]"
+      ],
+      "cost": 2
+    },
+    {
+      "name": "Late with launch and tail",
+      "signals": [
+        "filter_i",
+        "stored_vector_q[126]",
+        "stored_vector_q[127]"
+      ],
+      "cost": 4
+    }
+  ]
+}
