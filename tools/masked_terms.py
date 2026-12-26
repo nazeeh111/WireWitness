@@ -136,7 +136,8 @@ def wiring(key, by_age):
             f"pub offered-{key} : (j : ℕ) → used-{key} j ≡ true → selected buy-{key} j ≡ true\n"
             + "\n".join(subset),
             f"pub sound-{key} : (x : W.Move n m) (w : K.Bus) → wires-{key} x w →\n"
-            f"    E.Sound plant target held used-{key} x (read-{key} w)\n" + "\n".join(sound),
+            f"    E.Sound (R.rearmed plant) target held used-{key} x (read-{key} w)\n"
+            + "\n".join(sound),
         ]
     )
     return "\n\n".join(terms)
@@ -167,7 +168,8 @@ step-{key} q false w = refl
 
 pub sampled-{key} : Installed wires-{key} used-{key} read-{key} {p} {k} {r} device-{key}
 sampled-{key} initial bus cs s xs x w legal wiring budget =
-    K.every-clock plant target held n moves used-{key}
+    K.every-clock (R.rearmed plant) target held n
+        (R.rearm-chain plant target held n moves) used-{key}
         (λ j ok. bounded buy-{key} j (offered-{key} j ok))
         {k} {r} h loss refl (le_refl loss) {p} {room} read-{key} device-{key} step-{key}
         initial bus cs s xs x w legal

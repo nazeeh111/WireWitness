@@ -16,6 +16,25 @@ from lags use tap, Shift, compose, cell
 from scheduled use event, queue, due
 from sticky use fired
 
+-- An independent monitor clear need not reset the design. For the
+-- upper bound, even an arbitrary binary plant entry word suffices.
+abbrev pub rearmed : {S E : Type 0} → Plant S E → Plant S E
+rearmed p = record { start = λ s. true; source = p.source; next = p.next; allow = p.allow }
+
+mod _ {S E : Type 0} (p : Plant S E) where
+    pub entry : (s : S) → Legal (rearmed p) s []
+    entry s = refl
+
+    mod _ (hit : E → Bool) (held : ℕ → S → Bool) where
+        pub tap-agrees : (a : ℕ) (x : E) →
+            tap p hit held a x ≡ tap (rearmed p) hit held a x
+        tap-agrees zero x = refl
+        tap-agrees (suc a) x = refl
+
+        pub rearm-chain : (n : ℕ) → Shift p hit held n → Shift (rearmed p) hit held n
+        rearm-chain n old i cap x enabled =
+            old i cap x enabled ∙ tap-agrees i x
+
 abbrev pub Bits : ℕ → Type 0
 Bits = Tape Bool
 
