@@ -2,6 +2,12 @@
 
 This is an index of decisions that affect interpretation of evidence. For commands, start at [installation](install.md) and [replay](verification.md). Each receipt describes one run. Build locally to check it again.
 
+## 2026-12-26 · Diagnose the reporter separately from the event
+
+A recorded Known bit could be the very signal that is wrong. Using it to infer an event would let a broken monitor manufacture a clear result. Keep two computations. Infer event verdicts from the marked taps alone. Then check whether any completion of the captured readings and flag words fits the deadline and prior sticky equations. A low payload with an uncertain mark can exclude an alarm in a single-lane comparison while leaving the event itself ambiguous.
+
+The [replayable control](flag-audit.md) changes Known only at sample 141. Both scans retain the same two histories for launch 14. The first contradictory report is localized with fixed taps. If the full prefix still works from sticky one, name the reset premise. The host selects the suffix. AnTT checks the preimage equation and existence of the underlying completions.
+
 ## 2026-12-26 · Share delay storage without changing the observed lanes
 
 On the same two-pin plan, reducing the code width by 38 bits added 627 placed logic cells. Keep direct registers as the default. When the engineer opts into a [word RAM](../integration/erasures/qualified/word.md), delay equal-length chunks together with one pointer and keep any remainder in registers. Report logical history, address padding, output registers and mapped RAM separately. Preserve the original physical tap order across the new storage choice.

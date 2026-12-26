@@ -9,12 +9,13 @@ import vm from "node:vm";
 const root=fileURLToPath(new URL("../",import.meta.url));
 const html=readFileSync(resolve(root,process.env.WW_SCAN_HTML||"docs/scan.html"),"utf8");
 const js=html.split("<script>")[1].split("</script>")[0];
-const cases=JSON.parse(html.split('id="experiment">')[1].split("</script>")[0]).cases;
+const lab=JSON.parse(html.split('id="experiment">')[1].split("</script>")[0]);
+const cases=lab.cases.slice(0,4);
 const library=resolve(root,process.env.WW_DOM||"build/dev/linkedom.mjs");
 const skip=existsSync(library)?false:"make test-ui installs the approved DOM fixture";
 const digest=d=>createHash("sha256").update(d).digest("hex");
 
-async function view(examples=cases){
+async function view(examples=cases,opts={}){
   assert.equal(digest(readFileSync(library)),"0f4d0c736eac11c98c1d7b7a041a0c36c8d5aa706dfeae64d84747d8b333f3d3");
   const {parseHTML}=await import(pathToFileURL(library));
   const {document}=parseHTML(html);
@@ -22,11 +23,11 @@ async function view(examples=cases){
   const click=q=>el(q).click();
   const saved=[];
   const context=vm.createContext({
-    document,Blob,Uint8Array,atob,console,
+    document,Blob,Uint8Array,atob,console,location:{hash:opts.hash},innerWidth:opts.width,
     URL:{createObjectURL(blob){saved.push(blob);return "blob:test";},revokeObjectURL(){}},
     setTimeout(){return 1}
   });
-  el("#experiment").textContent=JSON.stringify({cases:examples});
+  el("#experiment").textContent=JSON.stringify({cases:examples,downloads:opts.downloads});
   new vm.Script(js,{filename:"scan.js"}).runInContext(context);
   function choose(i){
     const s=el("#cases");
@@ -38,12 +39,12 @@ async function view(examples=cases){
   return {el,click,choose,at,through,document,saved};
 }
 
-test("scan contains four exact VCDs and matching inline content",()=>{
+test("scan contains six checked VCDs and matching inline content",()=>{
   assert.ok(html.includes("script-src 'sha256-"+createHash("sha256").update(js).digest("base64")+"'"));
   assert.ok(!html.includes("connect-src"));
   assert.equal(html.match(/<script\b/g).length,2);
-  assert.equal(cases.length,4);
-  for(const c of cases) {
+  assert.equal(lab.cases.length,6);
+  for(const c of lab.cases) {
     assert.equal(c.report.proof,"rattle");
     for(const a of Object.values(c.downloads)) {
       const data=Buffer.from(a.data,"base64");
@@ -220,7 +221,7 @@ test("The report bus stays separate from event verdicts and reveals a sticky con
   assert.match(el("#flagAudit").textContent,/reports 5–6/);
   assert.match(el("#flagAudit").textContent,/1101.*1100/);
   assert.equal(el("#chart").querySelectorAll("tr.reported").length,4);
-  assert.equal(el("#chart").querySelectorAll("td.conflict").length,4);
+  assert.equal(el("#chart").querySelectorAll("td.conflict").length,1);
   click("#reportEdge");
   assert.equal(el("#target").value,"6");
   click("#launchEdge");
@@ -252,4 +253,57 @@ test("The audit distinguishes an exact report from a possible completion",{skip}
   choose(3);
   assert.match(el("#flagAudit").textContent,/measured reset/);
   assert.equal(el("#flagAudit").querySelector("#launchEdge"),null);
+});
+
+test("Follow a lost launch to its altered deadline in the real OpenTitan capture",{skip},async()=>{
+  const bundle=lab.downloads["flag-lab.zip"];
+  const data=Buffer.from(bundle.data,"base64");
+  assert.equal(data.length,bundle.bytes);
+  assert.equal(digest(data),bundle.sha256);
+  const [original,changed]=lab.cases.slice(4);
+  assert.equal(original.report.flag_audit.exact,900);
+  assert.deepEqual(original.lanes.map(l=>l.age),[0,127,31]);
+  assert.deepEqual(changed.pair,original.pair);
+  const delta=original.rows.flatMap((row,i)=>row.flags===changed.rows[i].flags?[]:[i]);
+  assert.deepEqual(delta,[141]);
+  assert.deepEqual(original.rows.map(x=>x.word),changed.rows.map(x=>x.word));
+  for(const width of [320,1280]) {
+    const {el,click,choose,at,saved}=await view(lab.cases,{hash:"#flags",width,downloads:lab.downloads});
+    assert.equal(el("#target").value,"14");
+    assert.match(el("#flagAudit").textContent,/1101.*1001/);
+    assert.equal(el("#answer").textContent,"Still ambiguous");
+    assert.equal(el("#arrivals").hidden,false);
+    assert.equal(el("#chart").querySelectorAll(".ticks button").length,width===320?5:8);
+    for(const [i,t] of [[0,14],[2,45],[1,141]]) {
+      assert.match(el("#lane"+i).textContent,/Missing/);
+      click("#lane"+i);
+      assert.ok(el("#t"+t));
+      assert.equal(el("#target").value,"14");
+      assert.match(el("#chart td.arrival").textContent,/\?/);
+    }
+    click("#deadline");
+    assert.equal(el("#chart").querySelectorAll(".reported .due").length,4);
+    assert.equal(el("#chart").querySelectorAll(".reported .conflict").length,1);
+    assert.equal(el("#chart td.conflict").parentElement.querySelector("th").textContent,"Known");
+    click("#switchAudit");
+    assert.match(el("#flagAudit").textContent,/900 flag words match/);
+    assert.equal(el("#deadline code").textContent,"1001");
+    assert.equal(el("#answer").textContent,"Still ambiguous");
+    click("#switchAudit");
+    assert.equal(el("#deadline code").textContent,"1101");
+    click("#histories");
+    assert.ok(el("#arrivals").hidden);
+    click("#recorded");
+    at(0);
+    assert.match(el("#arrivals").textContent,/Warmup/);
+    at(899);
+    assert.match(el("#arrivals").textContent,/outside trace/);
+    assert.ok(el("#lane1").disabled);
+    click("#download-flag-lab");
+    assert.equal(digest(Buffer.from(await saved.at(-1).arrayBuffer())),bundle.sha256);
+    choose(0);
+    assert.equal(el("#arrivals").hidden,true);
+    assert.equal(el("#flagAudit").hidden,true);
+    assert.equal(el("#answer").textContent,"Event detected");
+  }
 });

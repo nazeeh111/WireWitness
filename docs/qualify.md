@@ -46,6 +46,10 @@ Add `--delay-ram` in place of `--block` when several pending events can travel t
 
 The JSON distinguishes pending data bits, declared storage with address padding, read and control registers, and actual mapped resources. A mapped block occupies more bits than a small logical memory. The reported word depth is the period of a column. It need not equal the deadline.
 
+## Compare the monitor with a capture
+
+Record the physical probes, their marks and `{ww_valid, ww_known, ww_alarm, ww_sticky}`. [Audit the VCD](flag-audit.md) or [try the changed Known bit](https://nazeeh111.github.io/WireWitness/scan.html#flags). The scan reconstructs the lane order from the qualification. It reports the first impossible word and keeps the event verdict independent of the observed flags.
+
 ## Replay and trust
 
 Keep the qualification directory intact. It contains the source allocation record, regenerated monitors, checks and one closed Rattle batch. Replaying it requires the original project and matching toolchain. It does not need the old curve directory or a price search. `--no-eda` on replay skips the additional SAT and simulation checks. Yosys still reads the trusted project and the regenerated monitor.

@@ -87,6 +87,7 @@ These [place-and-route estimates](benchmarks/residual/hand.md) use the same even
 | Trade one more probe for fewer data states | [OpenTitan planner](https://nazeeh111.github.io/WireWitness/allocation.html) · [`ww allocate`](docs/allocation.md) |
 | See why a missing beat became certain four clocks later | [Replay a VCD](https://nazeeh111.github.io/WireWitness/scan.html) · [`ww scan`](docs/scan.md) |
 | Tolerate flagged losses and audit the recorded bus | [Pulse lab](https://nazeeh111.github.io/WireWitness/loss.html) · [`ww allocate --pipeline`](docs/pipeline.md) |
+| Check a recorded trigger against its inputs | [Find the flipped Known bit](https://nazeeh111.github.io/WireWitness/scan.html#flags) · [Audit a VCD](docs/flag-audit.md) |
 | Find the next reading to retrieve from this same run | [`ww diagnose` and `ww resolve`](docs/readings.md) |
 | Decide what can still be reported with too few probes | [Possible and certain outputs](docs/guards.md) |
 | Trade history and latency against probe cost | [Explore every deadline](https://nazeeh111.github.io/WireWitness/horizon.html) · [`ww horizon`](docs/horizon.md) |

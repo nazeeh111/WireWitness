@@ -19,6 +19,8 @@ cp integration/filters/prim_filter.sv integration/erasures/deep/project.json wor
 
 The original `--erasures 2` plan buys three chances to read each input. `qualify` retains the same paid taps and returns `known=0` if even the last chance is missed. Physical lanes 0, 1 and 2 have ages 0, 127 and 31. Never wire the bus by sorting the ages.
 
+[Check the four pre-edge outputs](../../../docs/flag-audit.md) against the [actual VCD](marked.vcd) or [inspect the altered trace](https://nazeeh111.github.io/WireWitness/scan.html#flags). The downloadable archive contains the original installation, both recordings and their replay evidence.
+
 ## Where the word goes
 
 The time between consecutive taps is 31 clocks, then 96. The compiler cuts the second gap into three more 31-clock sections and three single-clock registers. A trit encodes missing, known clear or known high.

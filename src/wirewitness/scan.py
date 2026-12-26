@@ -172,6 +172,9 @@ class Scan:
         self.times, patterns, self.channels = sample_words(
             w, data, settings, anchor, budget=budget, presence=flags, audit=self.audit
         )
+        # Only short interactive reports need the mark of each physical copy.
+        if self.audit and len(patterns) <= scan_viewer.MAX_DISPLAY:
+            self.marks = flags
         if target is not None:
             integer(target, "sample to explain", 0, len(patterns) - 1)
         self._prefix = None

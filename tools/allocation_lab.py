@@ -92,7 +92,7 @@ def build(folder, study):
     return allocation_viewer.render(obj, files, project=sources(), captures=captures(study))
 
 
-def unpack(page, experiment, entries, files):
+def unpack(page, experiment, entries, files, *, extra=()):
     """Inspect every member before reading it into a work directory."""
     payload = page.read_bytes().split(b'id="experiment">', 1)[1].split(b"</script>", 1)[0]
     data = parse_json(payload.decode())
@@ -102,7 +102,7 @@ def unpack(page, experiment, entries, files):
         len(raw) == offer["bytes"] and digest(raw) == offer["sha256"] and len(raw) <= 5 * 1024**2,
         "Unexpected experiment archive",
     )
-    keys = entries.keys() | {"evidence/" + name for name in files | {"manifest.json"}}
+    keys = entries.keys() | set(extra) | {"evidence/" + name for name in files | {"manifest.json"}}
     with ZipFile(io.BytesIO(raw)) as archive:
         records = archive.infolist()
         require(

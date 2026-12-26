@@ -34,6 +34,17 @@ def case(scan, files, *, label=None, capture=None):
             for j in range(len(names))
         )
 
+    physical = {}
+    if scan.audit:
+        # Preserve the monitor's physical lane order even when time order differs.
+        physical["lanes"] = [
+            {
+                "pin": names.index(name),
+                "age": age,
+                "marks": "".join("01?"[v] for v in scan.marks[name]),
+            }
+            for name, age in scan.audit.ages.items()
+        ]
     rows = []
     for i, (mask, value) in enumerate(sweep.patterns):
         decided = sweep.decided(i)
@@ -71,6 +82,7 @@ def case(scan, files, *, label=None, capture=None):
         "label": label or report["top"],
         "report": report,
         "signals": names,
+        **physical,
         "rows": rows,
         "pair": pair,
         "downloads": {
@@ -80,10 +92,10 @@ def case(scan, files, *, label=None, capture=None):
     }
 
 
-def render(items):
+def render(items, *, downloads=None):
     return document(
         "scan.html",
         (STATIC / "scan.css").read_text(),
         (STATIC / "scan.js").read_text(),
-        {"cases": items},
+        {"cases": items, **({"downloads": downloads} if downloads else {})},
     )

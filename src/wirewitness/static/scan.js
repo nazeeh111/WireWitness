@@ -1,7 +1,7 @@
 "use strict";
 (() => {
 const $ = query => document.querySelector(query);
-const cases = JSON.parse($("#experiment").textContent).cases;
+const {cases,downloads} = JSON.parse($("#experiment").textContent);
 const glyph = {failure:"1",clear:"0",ambiguous:"?",inconsistent:"×"};
 const status = {failure:"Event detected",clear:"Event ruled out",ambiguous:"Still ambiguous",inconsistent:"Capture conflict"};
 const noun = (n,word) => n+" "+word+(n===1?"":"s");
@@ -78,7 +78,8 @@ const end = () => item.rows.length-1;
 const sample = () => item.rows[target];
 const limit = () => paired ? item.pair.end-1 : through;
 const bad = () => report.status==="inconsistent";
-const width = () => Math.min(item.rows.length,8);
+const width = () => Math.min(item.rows.length,
+  end()>=100 && globalThis.innerWidth<=560 ? end()>=1000 ? 4 : 5 : 8);
 function show(i) {
   if(i<start || i>=start+width()) {
     start=Math.min(end()+1-width(),Math.max(0,i-2));
@@ -115,6 +116,7 @@ function useCase(i,restore) {
   item=cases[i]; report=item.report;
   probe=singleBit(item);
   document.title="WireWitness · "+report.top+" · Capture scan";
+  $("h1").textContent=report.flag_audit?"Does the report fit?":"When did we know?";
   $("#top").textContent=report.top;
   $("#event").textContent=report.event;
   picker.querySelectorAll("option")[i].selected=true;
@@ -209,7 +211,51 @@ function clock(i) {
   };
   return b;
 }
+// Follow one event through physical lanes. Paging to a copy keeps the
+// original event selected. The capture-wide audit stays independent.
+function arrivals() {
+  const path=$("#arrivals"), audit=report.flag_audit;
+  path.replaceChildren();
+  path.hidden=paired || !audit || !item.lanes;
+  if(path.hidden) return;
+  const due=target+audit.delay, launch=target;
+  const title=tag("div",null,"routeTitle");
+  title.append(tag("strong","Launch "+launch));
+  const waiting=due<audit.first_due;
+  title.append(tag("span",waiting?"Warmup · no report":due>end()?"Due "+due+" · outside trace":"Report due at "+due));
+  path.append(title);
+  const line=tag("div",null,"laneList");
+  const points=item.lanes.map((lane,i)=>({...lane,i})).sort((a,b)=>a.age-b.age);
+  for(const {pin,age,i,marks} of points) {
+    const at=launch+age, mark=marks[at], bit=item.rows[at]?.word[pin];
+    const id="lane"+i;
+    const value=mark==null?"Outside trace":mark==="0"?"Missing":mark==="?"?"Mark unknown":bit==="?"?"Data unknown":"Read "+bit;
+    const b=button(id,null,()=>{
+      show(at);
+      plot();
+      focus(id);
+    }, "Inspect lane "+i+" at sample "+at+" · "+item.signals[pin]+" · "+value);
+    b.disabled=at>end();
+    b.title=item.signals[pin]+" · age "+age;
+    b.append(tag("small","Lane "+i+" · "+at),tag("span",value,mark==="1"&&bit!=="?"?"clear":"ambiguous"));
+    if(at>=start && at<start+width()) b.classList.add("inView");
+    line.append(b);
+  }
+  if(!waiting && due<=end()) {
+    const b=button("deadline",null,()=>{
+      show(due);
+      plot();
+      focus("deadline");
+    },"Inspect flags at sample "+due+" · "+item.rows[due].flags);
+    b.className="deadline"+(due>=start && due<start+width()?" inView":"");
+    b.append(tag("small","Flags · "+due),tag("code",item.rows[due].flags,
+      due===audit.first_mismatch?.sample?"failure":""));
+    line.append(b);
+  }
+  path.append(line);
+}
 function plot() {
+  arrivals();
   const table=tag("table");
   table.setAttribute("aria-label", paired ? "Possible histories for the event at sample "+target : "Sampled signals and event verdicts");
   const cols=tag("colgroup");
@@ -270,6 +316,8 @@ function plot() {
           return;
         }
         td.title=name+" @ "+i+" = "+bit;
+        if(!paired && item.lanes?.some(l=>l.pin===k && i===target+l.age))
+          td.classList.add("arrival");
         if(bit==="?") td.classList.add("unknown");
         else {
           const trace=tag("span",null,"trace "+(bit==="1"?"high":"low")+(side?" "+side:""));
@@ -292,7 +340,9 @@ function plot() {
           td.textContent=bit;
           if(bit==="?") td.classList.add("unknown");
           if(issue && i>=issue.reports.start && i<=issue.sample) td.classList.add("chain");
-          if(issue && i===issue.sample) td.classList.add("conflict");
+          if(i===target+report.flag_audit.delay && i>=report.flag_audit.first_due) td.classList.add("due");
+          if(issue && i===issue.sample && bit!=="?" && issue.expected.every(word=>word[k]!==bit))
+            td.classList.add("conflict");
         });
       }
     }
@@ -379,6 +429,7 @@ function flagAudit(audit) {
   panel.replaceChildren();
   if(!audit) return;
   panel.className=audit.status;
+  const buttons=tag("div");
   const box=tag("div"), issue=audit.first_mismatch;
   panel.append(box);
   if(issue) {
@@ -389,11 +440,9 @@ function flagAudit(audit) {
     box.append(tag("h3","First flag mismatch at sample "+t),
       tag("p","Recorded "+issue.observed+" · expected "+issue.expected.join(" or ")+
         " in valid, known, alarm, sticky order. "+when));
-    const buttons=tag("div");
     buttons.append(button("reportEdge","Report "+t,()=>setTarget(t,true)));
     if(issue.source!=null && issue.source!==t)
       buttons.append(button("launchEdge","Launch "+issue.source,()=>setTarget(issue.source,true)));
-    panel.append(buttons);
   } else if(audit.status==="inconsistent_inputs") {
     box.append(tag("h3","Check the taps first"),
       tag("p","Input readings conflict at sample "+audit.input_conflict+". Reporter flags were not compared."));
@@ -402,6 +451,15 @@ function flagAudit(audit) {
       tag("p",audit.exact+" exact · "+audit.partial+" partial. Blue labels show the recorded flags. "+
         "Event verdicts use only the taps. The first report is due at sample "+audit.first_due+"."));
   }
+  if(downloads?.["flag-lab.zip"]) {
+    const peer=cases.findIndex(c=>c!==item && c.report.flag_audit);
+    if(peer>=0) {
+      const swap=button("switchAudit",issue?"Restore Known":"Flip Known at 141",()=>useCase(peer,"switchAudit"));
+      swap.className="switchAudit";
+      buttons.append(swap);
+    }
+  }
+  if(buttons.children.length) panel.append(buttons);
 }
 function evidence() {
   const r=report,d=$("#details");
@@ -431,8 +489,10 @@ function evidence() {
   delivery.hidden=!r.delivery;
   if(r.delivery){
     const a=r.delivery;
+    if(r.flag_audit) delivery.hidden=true;
     delivery.textContent=(a.lost?"All copies of event "+a.first_lost+" were marked missing. A lost event can affect a valid alarm only if a report was owed. This count includes startup and deadlines beyond the recording. ":"")+
       "Across "+a.lanes+" lanes, "+a.received+" events had a marked copy, "+a.lost+" had none, "+a.uncertain+" had unknown coverage and "+a.pending+" were still in flight.";
+    if(r.flag_audit) add("Delivery",delivery.textContent);
     add("Missing all copies",a.lost);
     add("Presence flags","Only high marks supply event evidence."+(r.flag_audit?" For an unknown mark, the flag audit tries both absence and delivery of the recorded value.":""));
     for(const [name,path] of Object.entries(r.settings.present)) add("Present · "+name,path);
@@ -444,12 +504,12 @@ function evidence() {
   else add("Control table",noun(r.states,"state")+" · "+noun(r.moves,"move"));
   add("Trace range",item.rows[0].time+"–"+item.rows[end()].time+" VCD ticks");
   for(const [name,path] of Object.entries(r.settings.map)) add(name,path);
-  for(const name of ["timeline.csv","capture.vcd","evidence.zip"]) {
-    const file=item.downloads[name];
+  for(const name of ["flag-lab.zip","timeline.csv","capture.vcd","evidence.zip"]) {
+    const file=item.downloads[name] ?? (r.flag_audit && downloads?.[name]);
     if(!file) continue;
     const b=button("download-"+name.split(".")[0],name,()=>save(name,file),"Download "+name);
     b.append(tag("small",file.bytes.toLocaleString("en-US")+" B"));
-    files.append(b);add(name+" SHA-256",file.sha);
+    files.append(b);add(name+" SHA-256",file.sha ?? file.sha256);
   }
   if(!files.children.length) files.append(tag("p","Use the files beside this report."));
   for(const [name,sha] of Object.entries(r.binding)) {
@@ -481,5 +541,18 @@ $("#recorded").onclick=()=>{paired=false;chosen=null;show(target);render()};
 $("#histories").onclick=()=>setPair();
 $("#pageBack").onclick=()=>{start=Math.max(0,start-width());plot()};
 $("#pageNext").onclick=()=>{start=Math.min(end()+1-width(),start+width());plot()};
-useCase(0);
+globalThis.addEventListener?.("resize",()=>{
+  start=Math.min(start,item.rows.length-width());
+  show(target);
+  plot();
+});
+function openExample() {
+  const index=globalThis.location?.hash==="#flags"?
+    cases.findIndex(c=>c.report.flag_audit?.status==="mismatch"):0;
+  useCase(Math.max(0,index));
+}
+globalThis.addEventListener?.("hashchange",()=>{
+  if(globalThis.location.hash==="#flags") openExample();
+});
+openExample();
 })();

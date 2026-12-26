@@ -1,0 +1,251 @@
+-- One launch, arbitrary marked readings of the same source bit.
+-- A prefix has three support bits. An all-absent completion constrains
+-- neither source value. Otherwise every delivered payload must agree.
+from std.Bool use Bool, true, false, So, cond, not, false≢true, and-eq-true_iff, ◌||◌, ◌&&◌
+from std.List use List, [], ◌∷◌
+from std.Logic use inl, inr, ◌⊎◌, ◌↔◌
+from std.Path use refl, sym, subst, ap, ◌≡◌, ◌∙◌
+from ternary use blank, known
+from flagscan use Level, bit, star, matches, Reading, compare
+from flagscan use Event, wait, missed, clear, failure, classify
+from flagscan use Row, State, flags, back, preimage
+
+abbrev pub Lane : Type 0
+Lane = Level × Level
+
+abbrev pub Actual : Type 0
+Actual = Bool × Bool
+
+abbrev pub Fits : Bool → Lane → Actual → Type 0
+Fits x r y = Reading r.0 y.0 × Reading r.1 y.1 × (So y.0 → y.1 ≡ x)
+
+abbrev pub Completes : Bool → List Lane → List Actual → Type 0
+Completes x [] [] = Unit {0}
+Completes x [] (y ∷ ys) = ⊥
+Completes x (r ∷ rs) [] = ⊥
+Completes x (r ∷ rs) (y ∷ ys) = Fits x r y × Completes x rs ys
+
+abbrev pub seen : List Actual → Bool
+seen [] = false
+seen (y ∷ ys) = y.0 || seen ys
+
+-- Coordinates are all absent, delivered clear and delivered failure.
+abbrev pub Mask : Type 0
+Mask = Bool × (Bool → Bool)
+
+abbrev pub get : Mask → Bool → Bool → Bool
+get s x false = s.0
+get s x true = s.1 x
+
+abbrev keep : Level → Bool → Bool → Bool → Bool
+keep (bit false) m old ok = old
+keep (bit true) m old ok = cond m ok (old && ok)
+keep star m old ok = cond m (old || ok) old
+
+abbrev pub merge : Mask → Lane → Mask
+merge s r = (s.0 && matches r.0 false, λ x. keep r.0 s.0 (s.1 x) (matches r.1 x))
+
+abbrev pub fold : List Lane → Mask
+fold [] = (true, λ x. false)
+fold (r ∷ rs) = merge (fold rs) r
+
+-- The corresponding marked/optional gate equations, stated for every
+-- three-bit mask, including impossible prefixes and unused combinations.
+abbrev fixed : Level → Bool
+fixed (bit b) = true
+fixed star = false
+
+abbrev high : Level → Bool
+high (bit b) = b
+high star = false
+
+abbrev possible : Level → Bool → Bool
+possible l x = not (fixed l && not (cond x (high l) (not (high l))))
+
+pub data-bit : (l : Level) (x : Bool) → possible l x ≡ matches l x
+data-bit star x = refl
+data-bit (bit false) false = refl
+data-bit (bit false) true = refl
+data-bit (bit true) false = refl
+data-bit (bit true) true = refl
+
+pub missing-bit : (l : Level) → not (high l) ≡ matches l false
+missing-bit star = refl
+missing-bit (bit false) = refl
+missing-bit (bit true) = refl
+
+abbrev gates : Level → Bool → Bool → Bool → Bool
+gates f m old ok = (high f && (m || old) && ok) ||
+    (not (high f) && (old || (m && not (fixed f) && ok)))
+
+abbrev paths : Level → Bool → Bool → Bool → Bool
+paths f m old ok = (old && matches f false) || ((m || old) && (matches f true && ok))
+
+pub logic : (f : Level) (m old ok : Bool) →
+    (gates f m old ok ≡ keep f m old ok) × (keep f m old ok ≡ paths f m old ok)
+logic (bit false) m true ok = (refl, refl)
+logic (bit false) false false ok = (refl, refl)
+logic (bit false) true false ok = (refl, refl)
+logic (bit true) false false ok = (refl, refl)
+logic (bit true) false true false = (refl, refl)
+logic (bit true) false true true = (refl, refl)
+logic (bit true) true false false = (refl, refl)
+logic (bit true) true true false = (refl, refl)
+logic (bit true) true false true = (refl, refl)
+logic (bit true) true true true = (refl, refl)
+logic star false true ok = (refl, refl)
+logic star true true ok = (refl, refl)
+logic star false false ok = (refl, refl)
+logic star true false ok = (refl, refl)
+
+pub delivered-bit : (s : Mask) (r : Lane) (x : Bool) →
+    gates r.0 s.0 (s.1 x) (possible r.1 x) ≡ (merge s r).1 x
+delivered-bit s r x =
+    ap (gates r.0 s.0 (s.1 x)) (data-bit r.1 x)
+    ∙ (logic r.0 s.0 (s.1 x) (matches r.1 x)).0
+
+-- Reconstruct concrete presence and payload bits. The payload on an
+-- absent lane can be completed without consulting the source.
+fill : (l : Level) → (b : Bool) × Reading l b
+fill star = (false, tt)
+fill (bit b) = (b, refl)
+
+split : (x y : Bool) → So (x || y) ↔ (So x ⊎ So y)
+split true y = (λ _. inl refl, λ _. refl)
+split false y = (λ p. inr p, λ k. elim k [ inl p ↦ absurd (false≢true p) | inr q ↦ q ])
+
+mod _ (s : Mask) (r : Lane) (x : Bool) where
+    abbrev off : Bool
+    off = matches r.0 false
+    abbrev on : Bool
+    on = matches r.0 true
+    abbrev good : Bool
+    good = matches r.1 x
+    abbrev was : Bool
+    was = s.1 x
+
+    abbrev pub Previous : Bool → Type 0
+    Previous b = (a : Bool) × (y : Actual) × So (get s x a) × Fits x r y × ((y.0 || a) ≡ b)
+
+    absent : (a : Bool) → So (get s x a) → So off → Previous a
+    absent a p gone =
+        let u = fill r.1 in
+        (a, (false, u.0), p, ((compare r.0 false).0 gone, u.1,
+         λ hit. absurd (false≢true hit)), refl)
+
+    arrive : (a : Bool) → So (get s x a) → So (on && good) → Previous true
+    arrive a p ok =
+        let h = (and-eq-true_iff on good).0 ok in
+        (a, (true, x), p, ((compare r.0 true).0 h.0, (compare r.1 x).0 h.1, λ _. refl), refl)
+
+    decode : (b : Bool) → So (get (merge s r) x b) → Previous b
+    decode false p =
+        let h = (and-eq-true_iff s.0 off).0 p in absent false h.0 h.1
+    decode true p =
+        let ways = subst So (logic r.0 s.0 was good).1 p in
+        elim ((split (was && off) ((s.0 || was) && (on && good))).0 ways)
+        [ inl no-copy ↦
+            let h = (and-eq-true_iff was off).0 no-copy in absent true h.0 h.1
+        | inr copy ↦
+            let h = (and-eq-true_iff (s.0 || was) (on && good)).0 copy in
+            elim ((split s.0 was).0 h.0)
+            [ inl lost ↦ arrive false lost h.1 | inr some ↦ arrive true some h.1 ] ]
+
+    lift : (a : Bool) → So (get s x a) → So (s.0 || was)
+    lift false p = (split s.0 was).1 (inl p)
+    lift true p = (split s.0 was).1 (inr p)
+
+    pass : So (paths r.0 s.0 was good) → So (get (merge s r) x true)
+    pass = subst So (sym (logic r.0 s.0 was good).1)
+
+    encode : (a : Bool) (y : Actual) → So (get s x a) → Fits x r y →
+        So (get (merge s r) x (y.0 || a))
+    encode false (false, v) p h =
+        (and-eq-true_iff s.0 off).1 (p, (compare r.0 false).1 h.0)
+    encode true (false, v) p h = pass
+        ((split (was && off) ((s.0 || was) && (on && good))).1
+            (inl ((and-eq-true_iff was off).1 (p, (compare r.0 false).1 h.0))))
+    encode a (true, v) p h =
+        let marked = (compare r.0 true).1 h.0 in
+        let agrees = (compare r.1 x).1 (subst (Reading r.1) (h.2 refl) h.1) in
+        let received = (and-eq-true_iff on good).1 (marked, agrees) in
+        pass ((split (was && off) ((s.0 || was) && (on && good))).1
+            (inr ((and-eq-true_iff (s.0 || was) (on && good)).1 (lift a p, received))))
+
+    pub one-step : (b : Bool) → So (get (merge s r) x b) ↔ Previous b
+    one-step b = (decode b, λ p. subst (λ c. So (get (merge s r) x c)) p.4
+        (encode p.0 p.1 p.2 p.3))
+
+abbrev pub Witness : Bool → List Lane → Bool → Type 0
+Witness x rs b = (ys : List Actual) × Completes x rs ys × (seen ys ≡ b)
+
+pub construct : (x : Bool) (rs : List Lane) (b : Bool) →
+    So (get (fold rs) x b) → Witness x rs b
+construct x [] false _ = ([], tt, refl)
+construct x [] true p = absurd (false≢true p)
+construct x (r ∷ rs) b p =
+    let u = (one-step (fold rs) r x b).0 p in
+    let w = construct x rs u.0 u.2 in
+    (u.1 ∷ w.0, (u.3, w.1), ap (λ a. u.1.0 || a) w.2 ∙ u.4)
+
+pub included : (x : Bool) (rs : List Lane) (ys : List Actual) → Completes x rs ys →
+    So (get (fold rs) x (seen ys))
+included x [] [] _ = refl
+included x [] (y ∷ ys) p = absurd p
+included x (r ∷ rs) [] p = absurd p
+included x (r ∷ rs) (y ∷ ys) p =
+    encode (fold rs) r x (seen ys) y (included x rs ys p.1) p.0
+
+pub exact : (x : Bool) (rs : List Lane) (b : Bool) → So (get (fold rs) x b) ↔ Witness x rs b
+exact x rs b = (construct x rs b, λ w. subst (λ a. So (get (fold rs) x a)) w.2 (included x rs w.0 w.1))
+
+-- These are the four eligibility bits supplied to flagscan at a deadline.
+abbrev pub allowed : List Lane → Event → Bool
+allowed rs wait = false
+allowed rs missed = (fold rs).0
+allowed rs clear = (fold rs).1 false
+allowed rs failure = (fold rs).1 true
+
+abbrev pub outcome : Bool → Bool → Event
+outcome x b = classify true (cond b (known x) blank)
+
+abbrev pub Feasible : List Lane → Event → Type 0
+Feasible rs e = (x : Bool) × (ys : List Actual) × Completes x rs ys × (outcome x (seen ys) ≡ e)
+
+witness : (rs : List Lane) (x b : Bool) → So (get (fold rs) x b) → Feasible rs (outcome x b)
+witness rs x b p =
+    let w = construct x rs b p in
+    (x, w.0, w.1, ap (outcome x) w.2)
+
+emit : (rs : List Lane) (e : Event) → So (allowed rs e) → Feasible rs e
+emit rs wait p = absurd (false≢true p)
+emit rs missed p = witness rs false false p
+emit rs clear p = witness rs false true p
+emit rs failure p = witness rs true true p
+
+member : (rs : List Lane) (x b : Bool) → So (get (fold rs) x b) → So (allowed rs (outcome x b))
+member rs x false p = p
+member rs false true p = p
+member rs true true p = p
+
+pub event-exact : (rs : List Lane) (e : Event) → So (allowed rs e) ↔ Feasible rs e
+event-exact rs e = (emit rs e, λ w.
+    subst (λ y. So (allowed rs y)) w.3 (member rs w.0 (seen w.1) (included w.0 rs w.1 w.2)))
+
+-- At a deadline, reconstruct both a local completion and the actual
+-- predecessor match for all four observed report bits.
+abbrev pub due : List Lane → Row → Row
+due rs w = record { allowed = allowed rs; valid = w.valid; known = w.known;
+    alarm = w.alarm; sticky = w.sticky }
+
+pub due-exact : (rs : List Lane) (w : Row) (f : State) (b : Bool) →
+    So (back (due rs w) f b) ↔
+    ((e : Event) × Reading w.sticky b × Feasible rs e ×
+        Reading w.valid (flags e).0 × Reading w.known (flags e).1 ×
+        Reading w.alarm (flags e).2 × So (f ((flags e).2 || b)))
+due-exact rs w f b =
+    let link = preimage (due rs w) f b in
+    ((λ p.
+        let u = link.0 p in
+        (u.0, u.1, (event-exact rs u.0).0 u.2.0, u.2.1, u.2.2, u.2.3, u.3)),
+     λ v. link.1 (v.0, v.1, ((event-exact rs v.0).1 v.2, v.3, v.4, v.5), v.6))

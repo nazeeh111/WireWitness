@@ -10,6 +10,8 @@ The example calls the event a spill. Using the skid slot is normal behavior. The
 
 For a pipeline recording with missing samples, supply `--present-bus` as well as `--tap-bus`. The [pulse lab](pipeline.md#diagnose-a-recording) reconstructs the physical age of each bit from the allocation. It reports missing or uncertain delivery separately from what the waveform establishes about the event.
 
+For a monitor built with `ww qualify`, [check the four recorded flags](flag-audit.md) with `--from-qualification` and `--report-bus`. [Follow a single launch across three taps](https://nazeeh111.github.io/WireWitness/scan.html#flags) and find the recorded Known bit that cannot be right. Flag words never supply evidence for the event verdict.
+
 ## Try the actual evidence
 
 From the repository root with [Yosys and the native Rattle checker](install.md), replay this example. It needs no Z3 search.

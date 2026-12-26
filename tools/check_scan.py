@@ -4,10 +4,13 @@
 import argparse
 import base64
 import sys
+from pathlib import Path
 
 from deps import ROOT
 
 sys.path.insert(0, str(ROOT / "src"))
+from flag_cases import recordings
+
 from wirewitness.capture import options
 from wirewitness.engine import Project, read_files
 from wirewitness.scan import Scan
@@ -26,7 +29,7 @@ CASES = (
 )
 
 
-def check(update=False):
+def check(update=False, qualification=None):
     project = Project(*load_project(DIR / "project.json"), seconds=360)
     settings = options(project.spec, "axis_bench.probe", skip=1, reset="axis_bench.probe.rst")
     records = []
@@ -56,7 +59,9 @@ def check(update=False):
         )
         records.append(item)
         print(name, status, at, report["questions"], "native questions", flush=True)
-    page = render(records)
+    flags, downloads = recordings(PAGE, qualification)
+    print("OpenTitan", *(item["report"]["flag_audit"]["status"] for item in flags), flush=True)
+    page = render([*records, *flags], downloads=downloads)
     if update:
         PAGE.write_bytes(page)
     require(page == PAGE.read_bytes(), "Regenerate the capture report with --render")
@@ -65,6 +70,9 @@ def check(update=False):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "--render", action="store_true", help="regenerate after checking all four bundles"
+        "--render", action="store_true", help="regenerate after checking all six scans"
     )
-    check(parser.parse_args().render)
+    parser.add_argument("--qualification", type=Path, help="seed new filter scans when rendering")
+    args = parser.parse_args()
+    require(not args.qualification or args.render, "--qualification requires --render")
+    check(args.render, args.qualification)

@@ -1,0 +1,70 @@
+# Does the captured report fit the taps?
+
+[Open the 900-edge recording](https://nazeeh111.github.io/WireWitness/scan.html#flags) · [Build the monitor](qualify.md) · [Proof boundary](verification.md#checking-a-partially-recorded-reporter)
+
+The event is a high `filter_i` input on a 128-stage OpenTitan filter. The recorder saw no reliable copy of sample **14**. The monitor should say that the answer is missing at sample **141**. Instead, the displayed trace says the input was clear.
+
+## Find the bad flag
+
+1. Start with **Filter · Known flipped**. The top panel checks the whole capture. The gold sample in the waveform selects the event you are asking about.
+2. Follow the three lane buttons. The input could have been read directly at 14, in stage 30 at 45 or in stage 126 at 141. All three marks are low. The buttons move the view and keep the launch selected. The physical lanes are 0, 2, 1 in time order.
+3. Select **Flags · 141**. The word is `1101`. A high Known bit claims there was a reading. The low Alarm bit then claims the input was clear. Prior sticky is high because an earlier event was reported.
+4. Select **Restore Known**. The [original recording](../integration/erasures/qualified/marked.vcd) reads `1001`. All 900 sampled flag words now match. **Two histories** still shows opposite values of the input at 14. Neither flag word is a source of evidence for the launch.
+
+The first trace is a negative control. We changed just the Known bit for one sampled interval in a copy of an Icarus VCD. Both scans use the same [installed design](../integration/erasures/qualified/word.md). A mismatch in a new capture could also indicate a wiring, reset or sampling error.
+
+## Replay both captures
+
+Download **flag-lab.zip** under **Evidence**. It contains both VCDs, the original RTL and notices, the monitor, and the scan evidence. Use [WireWitness with the pinned EDA suite](install.md). In the unpacked directory run the following, using the path to your `ww` launcher.
+
+```sh
+ww qualify project.json --replay evidence
+for capture in marked changed
+do
+  ww scan project.json "$capture.vcd" --from-qualification evidence \
+    --tap-bus capture.probe --present-bus capture.present --report-bus capture.flags \
+    --clock capture.clk --reset-net capture.rst_n --skip 1 --anchor reset \
+    --at 14 --replay "$capture"
+done
+```
+
+Use `-o "view-$capture"` in place of `--replay "$capture"` for new HTML reports. From a checkout use `python3 -B tools/check_scan.py` to check the embedded files, replay both experiments and reproduce the entire page including its four AXI scans.
+
+| What is being counted? | Result on the original 900 samples |
+| --- | --- |
+| Event verdicts using the entire input recording | 394 clear, 364 high, 142 ambiguous |
+| Delivery by launch | 673 received, 100 lost, 127 still in flight |
+| Flag words by reporting edge | 134 warmup, 348 clear, 319 high, 99 missing |
+
+These counts answer different questions. A late launch can already be known from a direct reading. Delivery counts only launches whose final tap is inside the recording. One fully lost launch fell before the first owed event. The first deadline is 134 because the monitor skips seven launches and reports each subsequent event 127 clocks late.
+
+## Check your own installation
+
+Use a [qualified pipeline monitor](qualify.md). Record the probe and presence vectors in physical lane order and a separate four-bit bus. In a testbench with the installed wrapper, declare
+
+```systemverilog
+wire [3:0] flags = {ww_valid, ww_known, ww_alarm, ww_sticky};
+```
+
+Sample immediately **before** each rising edge. A high mark must guarantee a truthful binary value. Mark a dropped copy low. The plant and monitor must share the sampled reset. Select a single uninterrupted epoch with `--skip N --anchor reset`, where the last skipped rising edge had reset asserted. The next edge is sample 0. An asynchronous pulse missed by the capture can invalidate the model.
+
+Use the scan command above with your own paths and a fresh output directory. `--from-qualification` replays the saved pin mapping, schedule, monitor bytes and native evidence. The report bus is optional. Omitting `--report-bus` still diagnoses events and delivery. `--at` is a launch index. The flag check always covers the full recording even when the viewer limits the event evidence to a shorter prefix.
+
+## Interpret a machine-readable result
+
+Use `--json` and inspect `flag_audit.status`. The command can succeed when it has reproduced a mismatch. The outer `status` concerns the taps alone.
+
+| Flag status | Meaning |
+| --- | --- |
+| `match` | Every recorded flag word was complete and uniquely predicted from the inputs and preceding reports. This includes warmup. |
+| `compatible` | At least one history fits. A report was partial or some prediction admitted multiple words. |
+| `mismatch` | No history fits through `first_mismatch.sample`. Compare `observed` with `expected` and inspect `source` when the report was due. |
+| `inconsistent_inputs` | The tap readings themselves conflict. Resolve that conflict before checking reports. |
+
+X and Z in the recording are unavailable observations of two-state levels. The event verdict uses only definitely present binary readings. The report check tries both possibilities for an unknown presence mark. If delivery is chosen, a recorded payload still constrains the value. A high mark with a missing payload can therefore require Known without determining Alarm. Unknown flag bits are wildcards.
+
+`timeline.csv` shows `reported_flags` and the words possible **before** looking at the current flag word. An empty prediction field after the first conflict means that comparisons stopped. Sticky records earlier alarms, excluding the current edge. A partial word can leave both entering sticky values possible. Each new report can narrow that set.
+
+For a failure, read `first_mismatch.reports.start` through `first_mismatch.sample`. If `needs_reset` is false, this is the shortest contiguous suffix of reports at that failure that rules out both entering sticky values, holding all tap evidence fixed. It need not be a smallest set of individual bits. If `needs_reset` is true, an entering sticky of one could explain the prefix. The observed reset excludes that explanation.
+
+[Native Rattle checks](../src/wirewitness/flag_audit.py) cover the distinct reading and flag transitions submitted by the host. [AnTT](verification.md#checking-a-partially-recorded-reporter) establishes the abstract completion and prefix rules. Wire names, timestamps, grouping into launches, traversal and the connection to installed hardware still need independent scrutiny. A matching capture establishes agreement on these samples only.
