@@ -11,6 +11,8 @@
 
 [![A missing input at sample 1 allows either 1011 or 1111. A single wire reads that bit again at sample 3.](docs/media/allocation.svg)](https://nazeeh111.github.io/WireWitness/allocation.html)
 
+Built by [Nazeeh Abdul-Hadi](https://nazeeh111.github.io/).
+
 ## Recover a missing sample in two minutes
 
 An OpenTitan filter needs five consecutive highs. Your trace lost one input reading before a falling edge. Did the pulse get within one clock of passing?
