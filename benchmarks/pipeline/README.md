@@ -62,6 +62,8 @@ The present-wire implementation is separately checked using Icarus and a Yosys o
 
 ## Independent comparisons
 
+[What makes a price expensive to prove?](prices.md) compares two action orders, greedy buying and a direct weighted MaxSAT formulation on seven interval problems. For 24 overlapping pair offers, reordering cut the price table from 10,068 to 275 labels. A dense 24-group instance still hit the work limit.
+
 [Run the purchase oracle](oracle.py) with `python3 -B benchmarks/pipeline/oracle.py --native --compare`. The seed fixes 900 small menus on one Yosys-imported shift register with an alias. The reference enumerates purchases and fixed lost lanes, simulates distinguishable prefixes, finds maximum cliques and tests a shift-and-replace construction. It agreed on 416 impossible cases and 600 price points across the remaining cases. A separate bit-parallel evaluator read 4,576 rows across 532 price matrices. [Linux replay](https://github.com/nazeeh111/WireWitness/actions/runs/51940648228) accepted all 532 in Rattle and rejected the same tables with every claimed minimum raised by one. The [record](oracle.json) includes a digest of the ordered trials. These are small-instance comparisons. The theorem supplies the extension to moving omissions.
 
 ## Prior work and scope

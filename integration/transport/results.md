@@ -47,6 +47,8 @@ In each captured episode the recorder masks two tap samples while hardware sees 
 
 ## Replay and scope
 
+A [fresh replay](https://github.com/nazeeh111/WireWitness/actions/runs/51947755421) reproduced the logical checks, staged input hashes, native transcripts, chosen monitors, captures and timelines against a later compiler checkout. It permits different placement and timings.
+
 The [archived job](https://github.com/nazeeh111/WireWitness/actions/runs/51921815103) used Linux x86-64, Python 3.13.18 and OSS CAD Suite 2026-10-25. Its single study run took 133.651 s including input preparation, simulation, replay and mapping. Peak child RSS was 606,511,104 bytes, the maximum reported for a child process. This excludes the parent and does not sum concurrent memory. The allocation commands including routing took 55.33 s for JPEG and 18.44 s for CORDIC. Allocation replay without the external EDA checks took 11.03 and 3.60 s.
 
 Run this offline from the repository root with Python 3.10+.

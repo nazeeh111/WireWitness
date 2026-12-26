@@ -1,0 +1,625 @@
+{
+  "data": {
+    "cases": {
+      "dense": {
+        "ages": 276,
+        "greedy": {
+          "buy": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11
+          ],
+          "child_rss": 0,
+          "elapsed_ns": 478795,
+          "price": 12,
+          "python_rss": 23293952,
+          "status": "feasible"
+        },
+        "groups": 24,
+        "input": {
+          "child_rss": 0,
+          "elapsed_ns": 105079741,
+          "python_rss": 59764736,
+          "reason": "Too many overlapping purchase choices. Narrow the pipeline menu.",
+          "status": "search limit",
+          "width": 155
+        },
+        "maxsat": {
+          "child_rss": 44830720,
+          "elapsed_ns": 5010029987,
+          "python_rss": 23293952,
+          "status": "timeout"
+        },
+        "menu_sha256": "4afb39049078b27e59b6c0e7b4167a20f608a219c3b112b8d8ed75bd9f6b581e",
+        "need": 200,
+        "optimum": 12,
+        "ordered": {
+          "child_rss": 0,
+          "elapsed_ns": 106530146,
+          "python_rss": 59932672,
+          "reason": "Too many overlapping purchase choices. Narrow the pipeline menu.",
+          "status": "search limit",
+          "width": 155
+        }
+      },
+      "holes": {
+        "ages": 6,
+        "greedy": {
+          "buy": [
+            0,
+            1,
+            2
+          ],
+          "child_rss": 0,
+          "elapsed_ns": 49773,
+          "price": 3,
+          "python_rss": 23388160,
+          "status": "feasible"
+        },
+        "groups": 3,
+        "input": {
+          "buy": [
+            1,
+            2
+          ],
+          "child_rss": 23326720,
+          "elapsed_ns": 2236286,
+          "labels": 6,
+          "matrix_bytes": 2615,
+          "matrix_sha256": [
+            "cf4084b97b41de05a5c21a532a91f2bbcfdfb9e566ffd8b3a1e07577eb8e4f35"
+          ],
+          "native_ns": 1531219,
+          "price": 2,
+          "python_rss": 23326720,
+          "search_ns": 33373,
+          "status": "matched",
+          "width": 4
+        },
+        "maxsat": {
+          "buy": [
+            1,
+            2
+          ],
+          "child_rss": 36757504,
+          "elapsed_ns": 19533986,
+          "price": 2,
+          "python_rss": 23302144,
+          "status": "matched"
+        },
+        "menu_sha256": "bd9484da95e3f7ca70cb3b94616fffbc22a051d24ccb7ca58c8ad07966e5d0cf",
+        "need": 6,
+        "optimum": 2,
+        "ordered": {
+          "buy": [
+            1,
+            2
+          ],
+          "child_rss": 23400448,
+          "elapsed_ns": 2280168,
+          "labels": 6,
+          "matrix_bytes": 2615,
+          "matrix_sha256": [
+            "cf4084b97b41de05a5c21a532a91f2bbcfdfb9e566ffd8b3a1e07577eb8e4f35"
+          ],
+          "native_ns": 1559692,
+          "price": 2,
+          "python_rss": 23400448,
+          "search_ns": 33453,
+          "status": "matched",
+          "width": 4
+        }
+      },
+      "pairs-12": {
+        "ages": 36,
+        "greedy": {
+          "buy": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "child_rss": 0,
+          "elapsed_ns": 248294,
+          "price": 6,
+          "python_rss": 23293952,
+          "status": "feasible"
+        },
+        "groups": 24,
+        "input": {
+          "buy": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "child_rss": 34197504,
+          "elapsed_ns": 458745450,
+          "labels": 10068,
+          "matrix_bytes": 3110179,
+          "matrix_sha256": [
+            "6b841289fe91065aa936b301feba1f1a7343691f6890084c395d8b5500d6c76b",
+            "27618d9a3c41ca72166c7102efcfb0ea7b4aa77c7dfe1832ab938f749e8a85fa"
+          ],
+          "native_ns": 101093814,
+          "price": 6,
+          "python_rss": 37343232,
+          "search_ns": 18021257,
+          "status": "matched",
+          "width": 12
+        },
+        "maxsat": {
+          "buy": [
+            0,
+            1,
+            3,
+            9,
+            11,
+            22
+          ],
+          "child_rss": 43646976,
+          "elapsed_ns": 1279828102,
+          "price": 6,
+          "python_rss": 23293952,
+          "status": "matched"
+        },
+        "menu_sha256": "feada3cad7cbdcac23a853c4e02746a23d8dff762d01377f51171eaaea703251",
+        "need": 12,
+        "optimum": 6,
+        "ordered": {
+          "buy": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "child_rss": 23392256,
+          "elapsed_ns": 11036713,
+          "labels": 275,
+          "matrix_bytes": 38272,
+          "matrix_sha256": [
+            "ab4a399d0cd9a6afc9790ca42d920aecba350e6d85df6fb3ea982c5b7ca73826"
+          ],
+          "native_ns": 3328947,
+          "order": [
+            0,
+            12,
+            1,
+            13,
+            2,
+            14,
+            3,
+            15,
+            4,
+            16,
+            5,
+            17,
+            6,
+            18,
+            7,
+            19,
+            8,
+            20,
+            9,
+            21,
+            10,
+            22,
+            11,
+            23
+          ],
+          "price": 6,
+          "python_rss": 23392256,
+          "search_ns": 368729,
+          "status": "matched",
+          "width": 1
+        }
+      },
+      "pairs-16": {
+        "ages": 48,
+        "greedy": {
+          "buy": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7
+          ],
+          "child_rss": 0,
+          "elapsed_ns": 375001,
+          "price": 8,
+          "python_rss": 23293952,
+          "status": "feasible"
+        },
+        "groups": 32,
+        "input": {
+          "child_rss": 0,
+          "elapsed_ns": 70616414,
+          "python_rss": 46403584,
+          "reason": "Too many overlapping purchase choices. Narrow the pipeline menu.",
+          "status": "search limit",
+          "width": 16
+        },
+        "maxsat": {
+          "child_rss": 58126336,
+          "elapsed_ns": 5009540037,
+          "python_rss": 23298048,
+          "status": "timeout"
+        },
+        "menu_sha256": "1d46af9cacb820a222fc791dd85425453f74a43e4596672f81240559ac25d3c2",
+        "need": 16,
+        "optimum": 8,
+        "ordered": {
+          "buy": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7
+          ],
+          "child_rss": 23318528,
+          "elapsed_ns": 21821851,
+          "labels": 522,
+          "matrix_bytes": 77300,
+          "matrix_sha256": [
+            "4c7ed02ffbe761c84209647c8c7384ddcd279d5faf666959dbba500f58ac37ef"
+          ],
+          "native_ns": 5032019,
+          "order": [
+            0,
+            16,
+            1,
+            17,
+            2,
+            18,
+            3,
+            19,
+            4,
+            20,
+            5,
+            21,
+            6,
+            22,
+            7,
+            23,
+            8,
+            24,
+            9,
+            25,
+            10,
+            26,
+            11,
+            27,
+            12,
+            28,
+            13,
+            29,
+            14,
+            30,
+            15,
+            31
+          ],
+          "price": 8,
+          "python_rss": 23318528,
+          "search_ns": 3044112,
+          "status": "matched",
+          "width": 1
+        }
+      },
+      "pairs-24": {
+        "ages": 72,
+        "greedy": {
+          "buy": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11
+          ],
+          "child_rss": 0,
+          "elapsed_ns": 823319,
+          "price": 12,
+          "python_rss": 23318528,
+          "status": "feasible"
+        },
+        "groups": 48,
+        "input": {
+          "child_rss": 0,
+          "elapsed_ns": 98862667,
+          "python_rss": 55607296,
+          "reason": "Too many overlapping purchase choices. Narrow the pipeline menu.",
+          "status": "search limit",
+          "width": 24
+        },
+        "maxsat": {
+          "child_rss": 54771712,
+          "elapsed_ns": 5010378703,
+          "python_rss": 23326720,
+          "status": "timeout"
+        },
+        "menu_sha256": "4a326633cd27c5da6acf60f0885c58883c96782cd822c75a0c29b19097238e24",
+        "need": 24,
+        "optimum": 12,
+        "ordered": {
+          "buy": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11
+          ],
+          "child_rss": 23953408,
+          "elapsed_ns": 46171819,
+          "labels": 1250,
+          "matrix_bytes": 197354,
+          "matrix_sha256": [
+            "6cf66e426c8b24d580f8a72ece2c669bbdad0b598bff0a5273eee88b6b4af827"
+          ],
+          "native_ns": 9710366,
+          "order": [
+            0,
+            24,
+            1,
+            25,
+            2,
+            26,
+            3,
+            27,
+            4,
+            28,
+            5,
+            29,
+            6,
+            30,
+            7,
+            31,
+            8,
+            32,
+            9,
+            33,
+            10,
+            34,
+            11,
+            35,
+            12,
+            36,
+            13,
+            37,
+            14,
+            38,
+            15,
+            39,
+            16,
+            40,
+            17,
+            41,
+            18,
+            42,
+            19,
+            43,
+            20,
+            44,
+            21,
+            45,
+            22,
+            46,
+            23,
+            47
+          ],
+          "price": 12,
+          "python_rss": 24215552,
+          "search_ns": 4372465,
+          "status": "matched",
+          "width": 1
+        }
+      },
+      "pairs-8": {
+        "ages": 24,
+        "greedy": {
+          "buy": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "child_rss": 0,
+          "elapsed_ns": 121998,
+          "price": 4,
+          "python_rss": 23293952,
+          "status": "feasible"
+        },
+        "groups": 16,
+        "input": {
+          "buy": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "child_rss": 23412736,
+          "elapsed_ns": 26778663,
+          "labels": 580,
+          "matrix_bytes": 137953,
+          "matrix_sha256": [
+            "5f421b46922fa9b8a6d1fc04970733e575c947bc19353daed92079b2f1d4b0dc"
+          ],
+          "native_ns": 6562184,
+          "price": 4,
+          "python_rss": 23412736,
+          "search_ns": 2765143,
+          "status": "matched",
+          "width": 8
+        },
+        "maxsat": {
+          "buy": [
+            0,
+            11,
+            14,
+            15
+          ],
+          "child_rss": 37797888,
+          "elapsed_ns": 24468340,
+          "price": 4,
+          "python_rss": 23302144,
+          "status": "matched"
+        },
+        "menu_sha256": "022fd0273dd8d9ad8f49f4440132e3d44ea41d575cef2d6007820dd93bc3562e",
+        "need": 8,
+        "optimum": 4,
+        "ordered": {
+          "buy": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "child_rss": 23285760,
+          "elapsed_ns": 5568468,
+          "labels": 106,
+          "matrix_bytes": 14469,
+          "matrix_sha256": [
+            "cee2e2851010420e2035b69c450bb2b72bf6fd13bde7bff2cb77534b7d952f11"
+          ],
+          "native_ns": 2254921,
+          "order": [
+            0,
+            8,
+            1,
+            9,
+            2,
+            10,
+            3,
+            11,
+            4,
+            12,
+            5,
+            13,
+            6,
+            14,
+            7,
+            15
+          ],
+          "price": 4,
+          "python_rss": 23293952,
+          "search_ns": 151713,
+          "status": "matched",
+          "width": 1
+        }
+      },
+      "single": {
+        "ages": 96,
+        "greedy": {
+          "buy": [
+            95,
+            94,
+            93
+          ],
+          "child_rss": 0,
+          "elapsed_ns": 537043,
+          "price": 6,
+          "python_rss": 23293952,
+          "status": "feasible"
+        },
+        "groups": 96,
+        "input": {
+          "buy": [
+            93,
+            94,
+            95
+          ],
+          "child_rss": 22986752,
+          "elapsed_ns": 6245392,
+          "labels": 101,
+          "matrix_bytes": 20471,
+          "matrix_sha256": [
+            "85708b0c3de142a1fc110da1660aaccacf86258dae087e1ff1c7942aea97658e"
+          ],
+          "native_ns": 2462398,
+          "price": 6,
+          "python_rss": 23293952,
+          "search_ns": 347529,
+          "status": "matched",
+          "width": 0
+        },
+        "maxsat": {
+          "buy": [
+            93,
+            94,
+            95
+          ],
+          "child_rss": 38592512,
+          "elapsed_ns": 31944179,
+          "price": 6,
+          "python_rss": 23293952,
+          "status": "matched"
+        },
+        "menu_sha256": "6413122c1b36f31a22758e965f850ec314a03e43ab4a940bd4f78cfa32c171ae",
+        "need": 3,
+        "optimum": 6,
+        "ordered": {
+          "buy": [
+            93,
+            94,
+            95
+          ],
+          "child_rss": 23199744,
+          "elapsed_ns": 6238980,
+          "labels": 101,
+          "matrix_bytes": 20471,
+          "matrix_sha256": [
+            "85708b0c3de142a1fc110da1660aaccacf86258dae087e1ff1c7942aea97658e"
+          ],
+          "native_ns": 2381257,
+          "price": 6,
+          "python_rss": 23293952,
+          "search_ns": 342059,
+          "status": "matched",
+          "width": 0
+        }
+      }
+    },
+    "native": true
+  },
+  "revision": "defeca4ac6b1db4030a2e510f13bf9d36a84706d",
+  "tools": {
+    "checker_sha256": "9664eb2701e2a98ca8a0a2e52a4aebd40e28584494325bb3b78f4b612f3ad90b",
+    "iverilog": "Icarus Verilog version 14.0 (devel) (s20260301-670-g2b8d42dc0-dirty)",
+    "python": "3.13.18",
+    "yosys": "Yosys 0.70+219 (git sha1 5053d0e26, Release, Clang /usr/bin/clang++ 21.1.8)",
+    "z3": "Z3 version 4.15.5 - 64 bit"
+  }
+}
