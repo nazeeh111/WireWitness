@@ -1,0 +1,311 @@
+-- A prefix audit from the first active sample after measured clear.
+-- Each row supplies a set of possible local pulses. Across rows the
+-- choices are independent. The only shared variable is prior sticky.
+-- Lists hold the newest sample first.
+from std.Bool use Bool, true, false, beq, So, false≢true, and-eq-true_iff, ◌||◌, ◌&&◌
+from std.List use List, [], ◌∷◌
+from std.Logic use inl, inr, ◌⊎◌, ◌↔◌
+from std.Path use ap, subst, sym, refl, ◌≡◌, ◌∙◌
+
+from std.Nat use ℕ, zero, suc, ◌+◌, ◌-◌, dec_le
+from residual use gate
+from ternary use Trit, blank, known, failed, Bus, status
+from qualified use alarms, emit
+
+pub data Event : Type 0 where
+    wait missed clear failure : Event
+
+abbrev pub flags : Event → Bool × Bool × Bool
+flags wait = (false, false, false)
+flags missed = (true, false, false)
+flags clear = (true, true, false)
+flags failure = (true, true, true)
+
+pub data Level : Type 0 where
+    star : Level
+    bit : Bool → Level
+
+abbrev pub matches : Level → Bool → Bool
+matches star b = true
+matches (bit v) b = beq v b
+
+pub record Row : Type 0 where
+    pub allowed : Event → Bool
+    pub valid : Level
+    pub known : Level
+    pub alarm : Level
+    pub sticky : Level
+
+abbrev pub ok : Row → Event → Bool
+ok r e = r.allowed e && matches r.valid (flags e).0 &&
+    matches r.known (flags e).1 && matches r.alarm (flags e).2
+
+-- Describe a concrete trace with equality on observed bits, independently
+-- of the gate-level Boolean comparisons used by the auditor.
+abbrev pub Reading : Level → Bool → Type 0
+Reading star b = Unit {0}
+Reading (bit v) b = v ≡ b
+
+pub compare : (l : Level) (b : Bool) → So (matches l b) ↔ Reading l b
+compare star b = (λ _. tt, λ _. refl)
+compare (bit false) false = (λ _. refl, λ _. refl)
+compare (bit false) true = (λ e. e, λ e. e)
+compare (bit true) false = (λ e. absurd (false≢true e), λ e. sym e)
+compare (bit true) true = (λ _. refl, λ _. refl)
+
+abbrev pub Accepts : Row → Event → Type 0
+Accepts r e = So (r.allowed e) × Reading r.valid (flags e).0 ×
+    Reading r.known (flags e).1 × Reading r.alarm (flags e).2
+
+pub checked : (r : Row) (e : Event) → So (ok r e) ↔ Accepts r e
+checked r e =
+    let a = r.allowed e in
+    let v = matches r.valid (flags e).0 in
+    let k = matches r.known (flags e).1 in
+    let h = matches r.alarm (flags e).2 in
+    let cv = compare r.valid (flags e).0 in
+    let ck = compare r.known (flags e).1 in
+    let ch = compare r.alarm (flags e).2 in
+    let f = and-eq-true_iff a v in
+    let g = and-eq-true_iff (a && v) k in
+    let j = and-eq-true_iff (a && v && k) h in
+    ((λ proof. let u = j.0 proof in let b = g.0 u.0 in let c = f.0 b.0 in
+        (c.0, cv.0 c.1, ck.0 b.1, ch.0 u.1)),
+     λ w. j.1 (g.1 (f.1 (w.0, cv.1 w.1), ck.1 w.2), ch.1 w.3))
+
+abbrev pub State : Type 0
+State = Bool → Bool
+
+abbrev pub old : State → Row → Bool → Bool
+old s r b = s b && matches r.sticky b
+
+abbrev pub quiet : Row → Bool
+quiet r = ok r wait || ok r missed || ok r clear
+
+-- A quiet pulse preserves sticky. A failure always sets it. The
+-- captured sticky is compared with the entering value, even on a hit.
+abbrev pub step : State → Row → State
+step s r false = old s r false && quiet r
+step s r true = (old s r true && (quiet r || ok r failure)) ||
+    (old s r false && ok r failure)
+
+abbrev pub initial : State
+initial false = true
+initial true = false
+
+abbrev pub audit : List Row → State
+audit [] = initial
+audit (r ∷ rs) = step (audit rs) r
+
+-- A concrete history carries only events. The sticky bits are determined.
+abbrev pub held : List Event → Bool
+held [] = false
+held (e ∷ es) = (flags e).2 || held es
+
+abbrev pub Agrees : List Row → List Event → Type 0
+Agrees [] [] = Unit {0}
+Agrees [] (e ∷ es) = ⊥
+Agrees (r ∷ rs) [] = ⊥
+Agrees (r ∷ rs) (e ∷ es) =
+    Agrees rs es × Reading r.sticky (held es) × Accepts r e
+
+abbrev pub Witness : List Row → Bool → Type 0
+Witness rs b = (es : List Event) × Agrees rs es × (held es ≡ b)
+
+-- Preserve disjoint-sum witnesses. No choice from a truncated disjunction.
+split : (x y : Bool) → So (x || y) ↔ (So x ⊎ So y)
+split true y = (λ _. inl refl, λ _. refl)
+split false y = (λ p. inr p, λ k. elim k [ inl p ↦ absurd (false≢true p) | inr q ↦ q ])
+
+abbrev Local : State → Row → Bool → Type 0
+Local s r c = (b : Bool) × (e : Event) × So (old s r b) × So (ok r e) ×
+    (((flags e).2 || b) ≡ c)
+
+mod _ (s : State) (r : Row) where
+    abbrev pair : Bool
+    pair = ok r wait || ok r missed
+
+    from-quiet : (b : Bool) → So (old s r b) → So (quiet r) → Local s r b
+    from-quiet b prev clean = elim ((split pair (ok r clear)).0 clean)
+        [ inl either ↦ elim ((split (ok r wait) (ok r missed)).0 either)
+            [ inl yes-w ↦ (b, wait, prev, yes-w, refl)
+            | inr yes-m ↦ (b, missed, prev, yes-m, refl) ]
+        | inr yes-c ↦ (b, clear, prev, yes-c, refl) ]
+
+    decode : (b : Bool) → So (step s r b) → Local s r b
+    decode false next =
+        let u = (and-eq-true_iff (old s r false) (quiet r)).0 next in
+        from-quiet false u.0 u.1
+    decode true next =
+        let a = old s r true && (quiet r || ok r failure) in
+        let b = old s r false && ok r failure in
+        elim ((split a b).0 next)
+        [ inl t ↦
+            let u = (and-eq-true_iff (old s r true) (quiet r || ok r failure)).0 t in
+            elim ((split (quiet r) (ok r failure)).0 u.1)
+            [ inl clean ↦ from-quiet true u.0 clean
+            | inr hit ↦ (true, failure, u.0, hit, refl) ]
+        | inr f ↦
+            let u = (and-eq-true_iff (old s r false) (ok r failure)).0 f in
+            (false, failure, u.0, u.1, refl) ]
+
+    with-true : So (old s r true) → So (quiet r || ok r failure) → So (step s r true)
+    with-true p q =
+        let any = quiet r || ok r failure in
+        (split (old s r true && any) (old s r false && ok r failure)).1
+            (inl ((and-eq-true_iff (old s r true) any).1 (p, q)))
+
+    carry : (b : Bool) → So (old s r b) → So (quiet r) → So (step s r b)
+    carry false p q = (and-eq-true_iff (old s r false) (quiet r)).1 (p, q)
+    carry true p q = with-true p ((split (quiet r) (ok r failure)).1 (inl q))
+
+    encode : (b : Bool) (e : Event) → So (old s r b) → So (ok r e) →
+        So (step s r ((flags e).2 || b))
+    encode b wait p q = carry b p ((split pair (ok r clear)).1
+        (inl ((split (ok r wait) (ok r missed)).1 (inl q))))
+    encode b missed p q = carry b p ((split pair (ok r clear)).1
+        (inl ((split (ok r wait) (ok r missed)).1 (inr q))))
+    encode b clear p q = carry b p ((split pair (ok r clear)).1 (inr q))
+    encode true failure p q = with-true p ((split (quiet r) (ok r failure)).1 (inr q))
+    encode false failure p q =
+        let a = old s r true && (quiet r || ok r failure) in
+        (split a (old s r false && ok r failure)).1
+            (inr ((and-eq-true_iff (old s r false) (ok r failure)).1 (p, q)))
+
+    pub switch : (b : Bool) → So (step s r b) ↔ Local s r b
+    switch b = (decode b, λ u. subst (λ t. So (step s r t)) u.4
+        (encode u.0 u.1 u.2 u.3))
+
+pub witnesses : (rs : List Row) (b : Bool) → So (audit rs b) → Witness rs b
+witnesses [] false _ = ([], tt, refl)
+witnesses [] true p = absurd (false≢true p)
+witnesses (r ∷ rs) b p =
+    let u = (switch (audit rs) r b).0 p in
+    let x = (and-eq-true_iff (audit rs u.0) (matches r.sticky u.0)).0 u.2 in
+    let es = witnesses rs u.0 x.0 in
+    let seen = subst (λ t. So (matches r.sticky t)) (sym es.2) x.1 in
+    (u.1 ∷ es.0, (es.1, (compare r.sticky (held es.0)).0 seen, (checked r u.1).0 u.3),
+        ap (λ t. (flags u.1).2 || t) es.2 ∙ u.4)
+
+pub retained : (rs : List Row) (es : List Event) → Agrees rs es → So (audit rs (held es))
+retained [] [] _ = refl
+retained [] (e ∷ es) p = absurd p
+retained (r ∷ rs) [] p = absurd p
+retained (r ∷ rs) (e ∷ es) p =
+    let b = held es in
+    let x = (and-eq-true_iff (audit rs b) (matches r.sticky b)).1
+        (retained rs es p.0, (compare r.sticky b).1 p.1) in
+    encode (audit rs) r b e x ((checked r e).1 p.2)
+
+pub exact : (rs : List Row) (b : Bool) → So (audit rs b) ↔ Witness rs b
+exact rs b = (witnesses rs b, λ w. subst (λ t. So (audit rs t)) w.2 (retained rs w.0 w.1))
+
+abbrev pub Empty : State → Type 0
+Empty s = (b : Bool) → So (s b) → ⊥
+
+pub impossible : (rs : List Row) → Empty (audit rs) ↔
+    ((es : List Event) → Agrees rs es → ⊥)
+impossible rs = (λ gone es p. gone (held es) (retained rs es p),
+    λ none b p. let w = witnesses rs b p in none w.0 w.1)
+
+pub stalled : (s : State) (r : Row) → Empty s → Empty (step s r)
+stalled s r gone b p =
+    let x = (switch s r b).0 p in
+    gone x.0 ((and-eq-true_iff (s x.0) (matches r.sticky x.0)).0 x.2).0
+
+abbrev pub anything : Row
+anything = record { allowed = λ _. true; valid = star; known = star; alarm = star; sticky = star }
+
+pub wildcards : (So (audit (anything ∷ []) false)) × So (audit (anything ∷ []) true)
+wildcards = (refl, refl)
+
+-- Emptiness is absorbing even if a later sample has no known bits.
+abbrev pub resume : State → List Row → State
+resume s [] = s
+resume s (r ∷ rs) = step (resume s rs) r
+
+pub no-recovery : (s : State) (rs : List Row) → Empty s → Empty (resume s rs)
+no-recovery s [] p = p
+no-recovery s (r ∷ rs) p = stalled (resume s rs) r (no-recovery s rs p)
+
+-- Sample t reports the pulse computed from the marked observations at
+-- ages through d. The first d+h samples carry the wait pulse.
+abbrev pub classify : Bool → Trit → Event
+classify false a = wait
+classify true blank = missed
+classify true (known false) = clear
+classify true (known true) = failure
+
+pub emission : (ready : Bool) (a : Trit) → flags (classify ready a) ≡ emit ready a
+emission false a = refl
+emission true blank = refl
+emission true (known false) = refl
+emission true (known true) = refl
+
+fired : {P : Type 0} (ready : Dec P) (a : Trit) →
+    (flags (classify (gate ready true).0 a)).2 ≡ (gate ready (failed a)).1
+fired (no early) a = refl
+fired (yes live) a = λ i. (emission true a i).2
+
+mod _ (d h : ℕ) (x : Bus) where
+    abbrev pub reports : ℕ → List Event
+    reports zero = []
+    reports (suc t) = classify (gate (dec_le (d + h) t) true).0 (status x (t - d) d) ∷ reports t
+
+    pub previous : (t : ℕ) → held (reports t) ≡ alarms d h x t
+    previous zero = refl
+    previous (suc t) = λ i.
+        fired (dec_le (d + h) t) (status x (t - d) d) i || previous t i
+
+    pub survives : (t : ℕ) (rs : List Row) → Agrees rs (reports t) →
+        So (audit rs (alarms d h x t))
+    survives t rs agree = subst (λ b. So (audit rs b)) (previous t)
+        (retained rs (reports t) agree)
+
+-- A backwards check reuses the forward circuit at singleton inputs.
+abbrev pub singleton : Bool → State
+singleton b x = beq b x
+
+abbrev overlap : State → State → Bool
+overlap s f = (s false && f false) || (s true && f true)
+
+join : (s f : State) (b : Bool) → So (s b) → So (f b) → So (overlap s f)
+join s f false x y = (split (s false && f false) (s true && f true)).1
+    (inl ((and-eq-true_iff (s false) (f false)).1 (x, y)))
+join s f true x y = (split (s false && f false) (s true && f true)).1
+    (inr ((and-eq-true_iff (s true) (f true)).1 (x, y)))
+
+intersect : (s f : State) → So (overlap s f) ↔ ((b : Bool) × So (s b) × So (f b))
+intersect s f =
+    let pick = split (s false && f false) (s true && f true) in
+    let lo = and-eq-true_iff (s false) (f false) in
+    let hi = and-eq-true_iff (s true) (f true) in
+    ((λ p. elim (pick.0 p)
+        [ inl a ↦ (false, (lo.0 a).0, (lo.0 a).1)
+        | inr b ↦ (true, (hi.0 b).0, (hi.0 b).1) ]),
+     λ u. join s f u.0 u.1 u.2)
+
+abbrev pub back : Row → State → State
+back r f b = overlap (step (singleton b) r) f
+
+abbrev pub Predecessor : Row → State → Bool → Type 0
+Predecessor r f b =
+    (e : Event) × Reading r.sticky b × Accepts r e × So (f ((flags e).2 || b))
+
+pub preimage : (r : Row) (f : State) (b : Bool) →
+    So (back r f b) ↔ Predecessor r f b
+preimage r f b =
+    let s = singleton b in
+    let pick = intersect (step s r) f in
+    ((λ p.
+        let y = pick.0 p in
+        let u = (switch s r y.0).0 y.1 in
+        let a = (and-eq-true_iff (s u.0) (matches r.sticky u.0)).0 u.2 in
+        let eq = (compare (bit b) u.0).0 a.0 in
+        subst (Predecessor r f) (sym eq)
+            (u.1, (compare r.sticky u.0).0 a.1, (checked r u.1).0 u.3,
+             subst (λ c. So (f c)) (sym u.4) y.2)),
+     λ w.
+        let a = (and-eq-true_iff (s b) (matches r.sticky b)).1
+            ((compare (bit b) b).1 refl, (compare r.sticky b).1 w.1) in
+        pick.1 ((flags w.0).2 || b, encode s r b w.0 a ((checked r w.0).1 w.2), w.3))
