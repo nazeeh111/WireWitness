@@ -2,8 +2,10 @@
 
 Quote the NAND line, pin occurrences, groups, prices, actual coverage labels
 and selected lanes to AnTT. Prove the minimum for each finite capacity or
-that no purchase works at this deadline. The monitor hashes bind the native
-replay to files. This quotation does not model the redundant HDL template.
+that no purchase works at this deadline. Decode the fixed redundant monitor
+template. Check the slot equations for every binary register and bus value,
+then the active trace theorem under truthful per-event delivery and sampled
+clear. The template reader, RTL translation and physical wiring remain trusted.
 
 At most two erasures, eight stages, delay and history up to eight, eight
 drive bits, 24 NANDs, four groups, total price 64, ten occurrences and
@@ -14,6 +16,7 @@ from allocation_quote import run
 from check_pipeline_quote import replay
 from check_scheduled_quote import LIBRARIES as SCHEDULED
 from erasure_terms import emit
+from masked_terms import hardware
 
 LIBRARIES = {
     **SCHEDULED,
@@ -22,6 +25,8 @@ LIBRARIES = {
         for name in (
             "lags",
             "erasures",
+            "stepped",
+            "masked",
             "coverage",
             "frontier",
             "bellman",
@@ -37,8 +42,8 @@ LIBRARIES = {
 
 
 def source(config, bundle):
-    result, _, inputs = replay(config, bundle)
-    text, names = emit(result)
+    result, data, inputs = replay(config, bundle)
+    text, names = hardware(result, data, *emit(result))
     return text, names, inputs
 
 

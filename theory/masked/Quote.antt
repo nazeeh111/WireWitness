@@ -1,0 +1,31 @@
+-- Pin0 is the least significant physical bit. A flag authorizes only
+-- its own pin. No condition is imposed on absent payloads.
+abbrev Wiring : Type 1
+Wiring = W.Move n m → K.Bus → Type 0
+
+abbrev connected : Wiring → List (W.Move n m) → List K.Bus → Type 0
+connected f [] [] = Unit {0}
+connected f [] (w ∷ ws) = ⊥
+connected f (x ∷ xs) [] = ⊥
+connected f (x ∷ xs) (w ∷ ws) = connected f xs ws × f x w
+
+mod _ (f : Wiring) (enabled : E.Ages) (read : K.Bus → E.View)
+      (wires : (x : W.Move n m) (w : K.Bus) → f x w →
+          E.Sound plant target held enabled x (read w)) where
+    pub trace : (xs : List (W.Move n m)) (ws : List K.Bus) → connected f xs ws →
+        E.Trace plant target held enabled xs (map read ws)
+    trace [] [] ok = tt
+    trace [] (w ∷ ws) ok = absurd ok
+    trace (x ∷ xs) [] ok = absurd ok
+    trace (x ∷ xs) (w ∷ ws) ok = (trace xs ws ok.0, wires x w ok.1)
+
+-- The response includes the new phase, residual bits and sticky
+-- as well as the pre-edge output pins. The trace may span several resets.
+abbrev Installed : Wiring → E.Ages → (K.Bus → E.View) → (u k r : ℕ) → K.Machine u r → Type 0
+Installed f sel read u k r dev =
+    (initial : R.Registers u r) (bus : K.Bus) (cs : List K.Clock)
+    (s : W.Bits n) (xs : List (W.Move n m)) (x : W.Move n m) (w : K.Bus) →
+    Legal plant s (x ∷ xs) → connected f (x ∷ xs) (w ∷ K.epoch cs) →
+    E.Within sel d loss (read w ∷ map read (K.epoch cs)) →
+    K.Response u k r (d + h) target read xs x (K.epoch cs) w dev
+        (K.execute u r dev initial bus cs)

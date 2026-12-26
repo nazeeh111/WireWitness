@@ -103,10 +103,23 @@ def check(out, prove, losses=False):
                 "charge",
                 "minimum" if expected else "impossible",
             }
+            if expected:
+                base.add("trace")
             for k, _ in expected:
-                base.update(f"{tag}-b{k}" for tag in ("price", "exact", "accept", "lower", "optimal"))
+                tags = (
+                    "price",
+                    "exact",
+                    "accept",
+                    "lower",
+                    "optimal",
+                    "offered",
+                    "sound",
+                    "step",
+                    "sampled",
+                )
+                base.update(f"{tag}-b{k}" for tag in tags)
                 base.update(f"lane-b{k}-{j}" for j in range(erasures + 1))
-            require(base <= claims, "Missing erasure price or coverage claims")
+            require(base <= claims, "Missing erasure price, coverage or hardware claims")
         elif expected:
             require(
                 "minimum" in claims

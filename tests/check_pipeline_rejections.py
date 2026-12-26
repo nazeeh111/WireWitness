@@ -62,6 +62,31 @@ def sparse_variants(text):
         ("endpoint", "pin (inl p) = 9", "pin (inl p) = 8", "ordered"),
         ("bill", "fee (inl p) = 7", "fee (inl p) = 6", "price-b3"),
         ("inclusive", "u < capacity 4 → can buy-b3", "u ≤ capacity 4 → can buy-b3", "optimal-b3"),
+        (
+            "miswired",
+            "read-b3 w (suc (suc zero)) = w 0",
+            "read-b3 w (suc (suc zero)) = w 1",
+            "sound-b3",
+        ),
+        (
+            "clear",
+            "device-b3 q true w = ((false, false), q.2, R.empty 3 3)",
+            "device-b3 q true w = ((false, false), q.2, q)",
+            "step-b3",
+        ),
+        (
+            "overwrite",
+            "device-b4 q false w =\n    let bit-0 = cond (w 0).0 (w 0).1 false",
+            "device-b4 q false w =\n    let bit-0 = cond (w 0).0 (w 1).1 false",
+            "step-b4",
+        ),
+        ("expired", "let alarm = valid && bit-3", "let alarm = valid && bit-2", "step-b3"),
+        (
+            "latched",
+            "(bit-3, tt)))), cond alarm true q.2",
+            "(bit-3, tt)))), cond alarm true false",
+            "step-b4",
+        ),
     ):
         expect(text.count(before) == 1, f"Missing erasure mutation site for {name}")
         yield name, text.replace(before, after), goal

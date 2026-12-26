@@ -2,7 +2,8 @@
 
 The existing one-step NAND quotation checks steering, register links and
 ordered ports. The new terms compute age sets from physical ownership and
-feed the original sparse labels to Bellman acceptance. No HDL is quoted.
+feed the original sparse labels to Bellman acceptance. masked_terms then
+adds the hardware equations read from the monitor files.
 
 Limits for quotation only: one or two erasures, one to eight stages, at
 most eight drive bits, 24 NANDs, four paid groups, ten physical occurrences,

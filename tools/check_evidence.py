@@ -141,7 +141,19 @@ def pipeline_receipts(kernel, *, losses=False):
         if losses:
             names.update({"exhaustive", "charge", "channels", "complete", "bounded", "physical"})
             names.add("minimum" if pins[name] else "impossible")
-            tags = ("price", "exact", "accept", "lower", "optimal")
+            if pins[name]:
+                names.add("trace")
+            tags = (
+                "price",
+                "exact",
+                "accept",
+                "lower",
+                "optimal",
+                "offered",
+                "sound",
+                "step",
+                "sampled",
+            )
             for q in pins[name]:
                 names.update(f"lane-{q}-{i}" for i in range(3 if name == "shared" else 2))
         else:
