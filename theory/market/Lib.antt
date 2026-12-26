@@ -1,0 +1,126 @@
+-- An endpoint table covers an interval of arbitrary data capacities.
+-- The last window needs no upper cutoff.
+from std.Bool use Bool, false, true, false≢true, ◌||◌, ◌&&◌, and-eq-true_iff
+from std.List use List, [], ◌∷◌
+from std.Logic use ◌⊎◌, inl, inr
+from std.Nat use ℕ, zero, suc, ◌+◌, ◌≤◌, ◌<◌, zero-le, suc-le-suc
+from std.Nat use le_refl, le_ind, le_of_suc-le, le_of_eq, le_trans, le-add_right, le-add_left
+from std.Nat use dec_le, lt_of_not-le, not-le_of_lt, not-suc-le_self, min-le_right
+from std.Path use ap, refl, sym, ◌≡◌
+from residual.Counts use capacity
+from access use Plant
+from lags use Shift, Driver
+from erasures use Ages, Bounded, Robust, add-one, total, classify, absent
+from coverage use Offer, enough
+from frontier use Group, Plan, menu, quote, clip, window, succeeds
+from columns use Subset
+from bellman use Table, accept, lower
+
+abbrev pub all : Plan
+all i = true
+
+include-bit : (x y g b : Bool) → (x ≡ true → y ≡ true) →
+    (x || b && g) ≡ true → (y || g) ≡ true
+include-bit true y g b inc on = ap (λ z. z || g) (inc on)
+include-bit false true g b inc on = refl
+include-bit false false g true inc on = on
+include-bit false false g false inc on = absurd (false≢true on)
+
+pub inclusion : (d : ℕ) (gs : List Group) (i : ℕ) (x y : Ages) (buy : Plan) →
+    Subset d x y → Subset d (menu gs i x buy) (menu gs i y all)
+inclusion d [] i x y buy inc = inc
+inclusion d (g ∷ gs) i x y buy inc =
+    inclusion d gs (suc i) (λ a. x a || buy i && g.0 a) (λ a. y a || g.0 a) buy
+        (λ a cap. include-bit (x a) (y a) (g.0 a) (buy i) (inc a cap))
+
+more : (x y : Bool) (m n : ℕ) → (x ≡ true → y ≡ true) → m ≤ n → add-one x m ≤ add-one y n
+more false false m n inc room = room
+more true true m n inc room = suc-le-suc room
+more false true m n inc room = le_of_suc-le (suc-le-suc room)
+more true false m n inc room = absurd (false≢true (inc refl))
+
+pub monotone : (d : ℕ) (x y : Ages) → Subset d x y → total x d ≤ total y d
+monotone zero x y inc = more (x zero) (y zero) zero zero (inc zero zero-le) zero-le
+monotone (suc d) x y inc = more (x (suc d)) (y (suc d)) (total x d) (total y d)
+    (inc (suc d) (le_refl (suc d)))
+    (monotone d x y (λ a cap. inc a (le_trans cap (le-add_right d 1))))
+
+pub clipped : (d w : ℕ) (x y : Ages) → Subset d x y →
+    total (clip d w x) d ≤ total (clip d w y) d
+clipped d w x y inc = monotone d (clip d w x) (clip d w y) (λ a cap on.
+    let chosen = (and-eq-true_iff (window d w a) (x a)).0 on in
+    (and-eq-true_iff (window d w a) (y a)).1 (chosen.0, inc a cap chosen.1))
+
+grow : (a b : ℕ) → a ≤ b → capacity a ≤ capacity b
+grow a = le_ind (λ b. capacity a ≤ capacity b) (le_refl (capacity a))
+    (λ k room ih. le_trans ih (le-add_right (capacity k) (capacity k)))
+
+abbrev pub Limit : ℕ → ℕ → ℕ → Type 0
+Limit d w c = (c < capacity (suc w)) ⊎ (d ≤ w)
+
+pub fit : (d w c k r : ℕ) → k + r ≡ d → capacity r ≤ c → Limit d w c → r ≤ w
+fit d w c k r due low limit = elim limit
+    [ inl small ↦ elim (dec_le r w)
+        [ yes ok ↦ ok
+        | no bad ↦ absurd (not-le_of_lt small (le_trans (grow (suc w) r (lt_of_not-le bad)) low)) ]
+    | inr last ↦ le_trans (le-add_left r k) (le_trans (le_of_eq due) last) ]
+
+abbrev pub Can : {S E : Type 0} → Plant S E → (E → Bool) → (ℕ → S → Bool) →
+    ℕ → ℕ → ℕ → List Group → Ages → Plan → ℕ → Type 1
+Can p hit held d h e gs free buy c =
+    (u : ℕ) × (u ≤ c) × Robust p hit held (menu gs zero free buy) d h e u
+
+mod _ {S E A : Type 0} (p : Plant S E) (hit : E → Bool) (held : ℕ → S → Bool)
+      (n : ℕ) (moves : Shift p hit held n) (d h e : ℕ) (g : Driver p hit A)
+      (gs : List Group) (free : Ages) (bounded : (buy : Plan) → Bounded (menu gs zero free buy) n) where
+
+    pub offered : (buy : Plan) (w c : ℕ) → Can p hit held d h e gs free buy c → Limit d w c →
+        Offer (menu gs zero free buy) d e w
+    offered buy w c ok limit =
+        elim (classify p hit g held n (menu gs zero free buy) (bounded buy) moves d h e)
+            [ inl short ↦ absurd (short.1 ok.0 ok.2)
+            | inr win ↦ (win.0.0, win.0.1, win.0.2, win.0.3, le_of_eq (sym win.0.4),
+                fit d w c win.0.0 win.0.1 win.0.2 (le_trans (win.2 ok.0 ok.2) ok.1) limit) ]
+
+    pub cheapest : (w price : ℕ) (ls : Table d) → accept d w (suc e) price gs free ls ≡ true →
+        (other : Plan) (c : ℕ) → Can p hit held d h e gs free other c → Limit d w c →
+        price ≤ quote gs zero other
+    cheapest w price ls valid other c ok limit =
+        lower d e w price gs free ls valid other (offered other w c ok limit)
+
+    -- Without e+1 timely copies in the full menu, no purchase works.
+    pub impossible : total (menu gs zero free all) d ≤ e →
+        (buy : Plan) (c : ℕ) → Can p hit held d h e gs free buy c → ⊥
+    impossible few buy c ok =
+        let visible = menu gs zero free buy in
+        let inc = inclusion d gs zero free free buy (λ a cap on. on) in
+        absent p hit g held n visible (bounded buy) moves d h e
+            (le_trans (monotone d visible (menu gs zero free all) inc) few) ok.0 ok.2
+
+    -- The full menu just below the first feasible width excludes every
+    -- encoding smaller than the first feasible data capacity.
+    pub floor : (w : ℕ) → total (clip d w (menu gs zero free all)) d ≤ e →
+        (buy : Plan) (c : ℕ) → Can p hit held d h e gs free buy c → capacity (suc w) ≤ c
+    floor w few buy c ok = elim (dec_le (capacity (suc w)) c)
+        [ yes room ↦ room
+        | no short ↦
+            let x = menu gs zero free buy in
+            let y = menu gs zero free all in
+            let inc = inclusion d gs zero free free buy (λ a cap on. on) in
+            let witness = offered buy w c ok (inl (lt_of_not-le short)) in
+            let done = succeeds x d e w witness in
+            let reached = le_trans (le_of_eq (sym done))
+                (min-le_right (suc e) (total (clip d w x) d)) in
+            absurd (not-suc-le_self e (le_trans reached (le_trans (clipped d w x y inc) few))) ]
+
+    pub plateau : (pick : Plan) (r w : ℕ) (ls : Table d) →
+        Offer (menu gs zero free pick) d e r →
+        (quote gs zero pick ≡ zero) ⊎ (accept d w (suc e) (quote gs zero pick) gs free ls ≡ true) →
+        (c : ℕ) → capacity r ≤ c → Limit d w c →
+        Can p hit held d h e gs free pick c ×
+        ((other : Plan) → Can p hit held d h e gs free other c → quote gs zero pick ≤ quote gs zero other)
+    plateau pick r w ls chosen proof c lo hi =
+        let device = enough p hit held n moves d h e r (menu gs zero free pick) (bounded pick) chosen in
+        ((device.0, le_trans device.1 lo, device.2), λ other ok. elim proof
+            [ inl no-cost ↦ le_trans (le_of_eq no-cost) zero-le
+            | inr valid ↦ cheapest w (quote gs zero pick) ls valid other c ok hi ])
