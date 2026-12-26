@@ -1,0 +1,130 @@
+-- A single row characterizes all purchases fitting a w-bit budget.
+-- Each action exposes any one specified raw tap. Existing free taps
+-- can be priced at zero. Observations outside the plan are constant.
+from std.Bool use Bool, true, false, not, false≢true, true≢false
+from std.Logic use inl, inr, ite
+from std.Nat use ℕ, zero, suc, ◌+◌, ◌-◌, ◌≤◌, ◌<◌, le_trans, le_refl, le_of_eq
+from std.Nat use zero-le, le-add_right, le-add_left, add-le-add_iff_right, add_comm
+from std.Nat use dec_le, lt_of_not-le, not-suc-le_self, le_ind, sub-add_cancel, add-sub_of_le
+from std.Option use Option, get_or, some
+from std.Path use ap, sym, refl, subst, ◌≡◌
+from residual.Counts use Slots, capacity
+from access use Plant
+from allocation use Plan, Hit, observe, Cut, Works, Lower, must-hit, states, hidden
+from scheduled use event
+from lags use Shift, tap, Driver, Scoped, edge, upper, Outside, evidence, too-late, reflect
+
+abbrev pub band : ℕ → ℕ → ℕ → Bool
+band d w a = ite (dec_le a d) (ite (dec_le d (a + w)) true false) false
+
+inside : (d w a : ℕ) → band d w a ≡ true → (a ≤ d) × (d ≤ a + w)
+inside d w a = step (dec_le a d) (dec_le d (a + w))
+  where
+    step : (lo : Dec (a ≤ d)) (hi : Dec (d ≤ a + w)) →
+        ite lo (ite hi true false) false ≡ true → (a ≤ d) × (d ≤ a + w)
+    step (no late) hi eq = absurd (false≢true eq)
+    step (yes cap) (no early) eq = absurd (false≢true eq)
+    step (yes cap) (yes live) eq = (cap, live)
+
+outside : (d w a : ℕ) → band d w a ≡ false → a ≤ d → a + w < d
+outside d w a = step (dec_le a d) (dec_le d (a + w))
+  where
+    step : (lo : Dec (a ≤ d)) (hi : Dec (d ≤ a + w)) →
+        ite lo (ite hi true false) false ≡ false → a ≤ d → a + w < d
+    step (no late) hi eq cap = absurd (late cap)
+    step (yes ok) (no early) eq cap = lt_of_not-le early
+    step (yes ok) (yes live) eq cap = absurd (true≢false eq)
+
+mono : (a b : ℕ) → a ≤ b → capacity a ≤ capacity b
+mono a = le_ind (λ b. capacity a ≤ capacity b) (le_refl (capacity a))
+    (λ k le ih. le_trans ih (le-add_right (capacity k) (capacity k)))
+
+mod _ {S E A : Type 0} (p : Plant S E) (hit : E → Bool) (g : Driver p hit A)
+      (held : ℕ → S → Bool) (limit : ℕ) (shift : Shift p hit held limit)
+      (n : ℕ) (age : Slots n → ℕ) (fits : (i : Slots n) → age i ≤ limit) (h : ℕ) where
+    abbrev group : Slots n → E → Bool
+    group i = tap p hit held (age i)
+    abbrev constant : E → Bool
+    constant e = false
+    abbrev row : ℕ → ℕ → Plan n
+    row d w i = band d w (age i)
+
+    mod _ (d w : ℕ) where
+        shown : (i : Slots n) (b : Bool) (x y : E) →
+            (b ≡ false → group i x ≡ group i y) →
+            (observe n constant group (λ j. not b) x).1 i ≡
+            (observe n constant group (λ j. not b) y).1 i
+        shown i true x y ok = refl
+        shown i false x y ok = ap some (ok refl)
+
+        restrict : (allowed : ℕ → Type 0) → ((a : ℕ) → band d w a ≡ false → allowed a) →
+            Scoped p hit g held limit allowed (observe n constant group (λ i. not (row d w i)))
+        restrict allowed law x y t agree = λ u. (false, λ i.
+            shown i (row d w i) (edge p hit g x t) (edge p hit g y t)
+                (λ absent. agree (age i) (fits i) (law (age i) absent)) u)
+
+        abbrev pub Necessary : Type 1
+        Necessary = (buy : Plan n) (u : ℕ) → u ≤ capacity w →
+            Works p (event hit) d (d + h) (le-add_right d h) n constant group buy u →
+            Hit n buy (row d w)
+
+        pub wide : d ≤ w → Necessary
+        wide enough buy u room ok = must-hit p (event hit) d (d + h) (le-add_right d h)
+            n constant group (row d w) hidden
+            (too-late p hit g held limit shift d h (observe n constant group (λ i. not (row d w i))) (restrict (λ a. d < a) late))
+            buy u ok (λ hidden. hidden)
+          where
+            late : (a : ℕ) → band d w a ≡ false → d < a
+            late a off = lt_of_not-le (λ young. not-suc-le_self (a + w)
+                (le_trans (outside d w a off young) (le_trans enough (le-add_left w a))))
+
+    pub narrow : (k w : ℕ) → Necessary (k + suc w) w
+    narrow k w buy u room ok =
+        let d = k + suc w in
+        must-hit p (event hit) d (d + h) (le-add_right d h) n constant group
+            (row d w) (states (capacity (suc w)))
+            (evidence p hit g held limit shift k (suc w) h (observe n constant group (λ i. not (row d w i)))
+                (restrict d w (Outside k d) masked)) buy u ok
+            (λ large. not-suc-le_self w (reflect (suc w) w (le_trans large room)))
+      where
+        masked : (a : ℕ) → band (k + suc w) w a ≡ false → Outside k (k + suc w) a
+        masked a off = elim (dec_le a (k + suc w))
+            [ no old ↦ inr (lt_of_not-le old)
+            | yes young ↦ inl ((add-le-add_iff_right (suc w) {n = a} {m = k}).0
+                (outside (k + suc w) w a off young)) ]
+
+    pub required : (d w : ℕ) → Necessary d w
+    required d w = elim (dec_le d w)
+        [ yes ok ↦ wide d w ok
+        | no short ↦ subst (λ t. Necessary t w) (sub-add_cancel (lt_of_not-le short))
+            (narrow (d - suc w) w) ]
+
+    recover : (i : Slots n) (b : Bool) → b ≡ true → (e : E) →
+        get_or ((observe n constant group (λ j. b) e).1 i) false ≡ group i e
+    recover i false paid e = absurd (false≢true paid)
+    recover i true paid e = refl
+
+    abbrev pub Fits : ℕ → ℕ → Plan n → Type 1
+    Fits d w buy = (u : ℕ) × (u ≤ capacity w) ×
+        Works p (event hit) d (d + h) (le-add_right d h) n constant group buy u
+
+    pub enough : (d w : ℕ) (buy : Plan n) → Hit n buy (row d w) → Fits d w buy
+    enough d w buy offer =
+        let i = offer.0 in
+        let a = age i in
+        let ok = inside d w a offer.1.1 in
+        let r = d - a in
+        let size = (add-le-add_iff_right a {n = r} {m = w}).0
+            (le_trans (le_of_eq (sub-add_cancel ok.0)) (le_trans ok.1 (le_of_eq (add_comm a w)))) in
+        subst (λ t. Fits t w buy) (add-sub_of_le ok.0)
+            (capacity r, mono r w size,
+                upper p hit held limit shift a r h (fits i) (observe n constant group buy)
+                    (λ z. get_or (z.1 i) false) (λ e legal. recover i (buy i) offer.1.0 e))
+
+    pub minimum : (d w : ℕ) (quote : Plan n → ℕ) (buy : Plan n) →
+        Hit n buy (row d w) →
+        ((other : Plan n) → Hit n other (row d w) → quote buy ≤ quote other) →
+        Fits d w buy × Lower p (event hit) d (d + h) (le-add_right d h) n constant group
+            quote (capacity w) (quote buy)
+    minimum d w quote buy offer least =
+        (enough d w buy offer, λ other u room ok. least other (required d w other u room ok))

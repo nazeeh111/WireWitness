@@ -1,0 +1,444 @@
+-- Delayed observation of a free binary event. The plant moves, their
+-- legality and every tap are sampled before the same active edge.
+-- The first report at k + r + h owes the event at h. Reading age k
+-- leaves r data bits to remember. This remains tight with arbitrary
+-- elapsed time, pre-edge sticky and even taps older than the deadline.
+from std.Bool use Bool, true, false, false≢true, Bool-discrete, ◌||◌
+from std.List use List, [], ◌∷◌, ◌++◌, drop, length, map
+from std.Logic use inl, inr, ◌⊎◌, ◌≢◌
+from std.Nat use ℕ, zero, suc, ◌+◌, ◌≤◌, ◌<◌, zero-le, suc-le-suc
+from std.Nat use le_of_suc-le-suc, le_of_suc-le, le_refl, le_trans, le_of_eq
+from std.Nat use dec_le, not-suc-le-zero, not-le_of_lt, lt_of_lt_of_le, not-suc-le_self
+from std.Nat use add_assoc, add_comm, le_ind, lt_of_not-le, zero-add, suc_inj, suc-ne-zero
+from std.Nat use le-add_right, le-add_left, add-le-add, add-le-add_iff_right
+from std.Nat use add-lt-add_iff_right, add-lt-add_of_le_of_lt
+from std.Path use ap, sym, refl, subst, ◌≡◌, ◌∙◌
+from residual.Counts use Slots, capacity
+from residual use Tape, pad, push, lag, number, bits, number-bits, gate
+from access use Plant, Legal, end-state, Prefix, Extension, Split, Packing
+from sticky use Reporter, run, fired, single
+from allocation use Evidence, states, hidden, Viable, binary, master
+from scheduled use queue, event, due
+
+-- A chain is specified by one-step equations for a bounded number of
+-- state bits. Neither reset nor entry must zero the delay registers.
+mod _ {S E : Type 0} (p : Plant S E) (hit : E → Bool) (held : ℕ → S → Bool) where
+    abbrev pub tap : ℕ → E → Bool
+    tap zero e = hit e
+    tap (suc a) e = held a (p.source e)
+
+    abbrev pub Shift : ℕ → Type 0
+    Shift limit = (a : ℕ) → a < limit → (e : E) → p.allow e ≡ true →
+        held a (p.next e) ≡ tap a e
+
+    mod _ (limit : ℕ) (shift : Shift limit) where
+        pub delivery : (a : ℕ) → a ≤ limit → (s : S) (xs : List E) (e : E) →
+            Legal p s (e ∷ xs) → a ≤ length xs → tap a e ≡ event hit (drop a (e ∷ xs))
+        delivery zero cap s xs e path live = refl
+        delivery (suc a) cap s [] e path live = absurd (not-suc-le-zero live)
+        delivery (suc a) cap s (x ∷ xs) e path live =
+            ap (held a) path.1 ∙ shift a cap x path.0.2 ∙
+            delivery a (le_of_suc-le cap) s xs x path.0 (le_of_suc-le-suc live)
+
+        mod _ (k : ℕ) (cap : k ≤ limit) (signal : E → Bool)
+              (wire : (e : E) → p.allow e ≡ true → signal e ≡ tap k e) where
+            pub compose : (r : ℕ) (s : S) (xs : List E) (e : E) → Legal p s (e ∷ xs) →
+                k + r ≤ length xs → event signal (drop r (e ∷ xs)) ≡
+                    event hit (drop (k + r) (e ∷ xs))
+            compose zero s xs e path live = wire e path.2 ∙ delivery k cap s xs e path live
+            compose (suc r) s [] e path live = absurd (not-suc-le-zero live)
+            compose (suc r) s (x ∷ xs) e path live =
+                compose r s xs x path.0 (le_of_suc-le-suc live)
+
+abbrev pub delay : (r : ℕ) → Reporter (Tape Bool r) Bool
+delay r = record {
+    initial = pad r false;
+    update = λ t q old x. push r q x;
+    answer = λ t q old x. lag r q x
+}
+
+pub stored : {E : Type 0} (signal : E → Bool) (r warm : ℕ) (xs : List E) →
+    (run warm (delay r) (map signal xs)).0 ≡ queue signal r xs
+stored signal r warm [] = refl
+stored signal r warm (x ∷ xs) =
+    ap (λ q. push r q (signal x)) (stored signal r warm xs)
+
+mod _ {S E : Type 0} (p : Plant S E) (hit : E → Bool) (held : ℕ → S → Bool)
+      (limit : ℕ) (shift : Shift p hit held limit)
+      (k r h : ℕ) (cap : k ≤ limit) where
+
+    -- Any pointwise decoder of the age-k wire suffices for the upper.
+    -- This theorem needs no freedom assumption on the event source.
+    pub upper : {U : Type 0} (see : E → U) (read : U → Bool) →
+        ((e : E) → p.allow e ≡ true → read (see e) ≡ tap p hit held k e) →
+        Viable p (event hit) (k + r) (k + r + h) (le-add_right (k + r) h) see (capacity r)
+    upper see read wire =
+        let d = k + r in
+        let early = le-add_right d h in
+        let y = λ (e : E). read (see e) in
+        binary p (event hit) d (d + h) early see read r (delay r)
+            (λ s xs e path valid.
+                ap (λ q. lag r q (y e)) (stored y r (d + h) xs) ∙
+                due y r xs e (le_trans (le-add_left r k) (le_trans early valid)) ∙
+                compose p hit held limit shift k cap y wire r s xs e path (le_trans early valid))
+
+-- A lower witness needs just one legal submachine capable of generating
+-- either current event at each step. Its auxiliary state may be a strict
+-- subset or refinement of the actual plant. This premise must be proved.
+pub record Driver {S E : Type 0} (p : Plant S E) (hit : E → Bool) (A : Type 0) : Type 0 where
+    pub initial : A
+    pub project : A → S
+    pub choose : A → Bool → E
+    pub update : A → Bool → A
+    pub start : p.start (project initial) ≡ true
+    pub source : (a : A) (b : Bool) → p.source (choose a b) ≡ project a
+    pub next : (a : A) (b : Bool) → p.next (choose a b) ≡ project (update a b)
+    pub legal : (a : A) (b : Bool) → p.allow (choose a b) ≡ true
+    pub selects : (a : A) (b : Bool) → hit (choose a b) ≡ b
+
+abbrev pub Stream : Type 0
+Stream = ℕ → Bool
+
+mod _ {S E A : Type 0} (p : Plant S E) (hit : E → Bool) (g : Driver p hit A) where
+    abbrev pub seed : S
+    seed = g.project g.initial
+
+    mod _ (x : Stream) where
+        abbrev state : ℕ → A
+        state zero = g.initial
+        state (suc t) = g.update (state t) (x t)
+
+        abbrev pub edge : ℕ → E
+        edge t = g.choose (state t) (x t)
+
+        abbrev pub past : ℕ → List E
+        past zero = []
+        past (suc t) = edge t ∷ past t
+
+        pub time : (t : ℕ) → length (past t) ≡ t
+        time zero = refl
+        time (suc t) = ap suc (time t)
+
+        arrives : (t : ℕ) → end-state p seed (past t) ≡ g.project (state t)
+        arrives zero = refl
+        arrives (suc t) = g.next (state t) (x t)
+
+        pub feasible : (t : ℕ) → Legal p seed (past t)
+        feasible zero = g.start
+        feasible (suc t) = (feasible t, g.source (state t) (x t) ∙ sym (arrives t),
+            g.legal (state t) (x t))
+
+        pub previous : (d t i : ℕ) → i + d ≡ t →
+            event hit (drop d (past (suc t))) ≡ x i
+        previous zero t i at = g.selects (state t) (x t) ∙ ap x (sym at)
+        previous (suc d) zero i at = absurd (suc-ne-zero (i + d) at)
+        previous (suc d) (suc t) i at = previous d t i (suc_inj at)
+
+        abbrev pub continuation : ℕ → ℕ → List E
+        continuation c zero = []
+        continuation c (suc j) = edge (c + j) ∷ continuation c j
+
+        pub attach : (c j : ℕ) → continuation c j ++ past c ≡ past (c + j)
+        attach c zero = refl
+        attach c (suc j) = λ i. edge (c + j) ∷ attach c j i
+
+        abbrev pub begin : (c : ℕ) → Prefix p c
+        begin c = (seed, past c, feasible c, time c)
+
+        abbrev pub extend : (c j : ℕ) → Extension p (begin c)
+        extend c j = (continuation c j, edge (c + j),
+            subst (Legal p seed) (sym (attach c (suc j))) (feasible (suc (c + j))))
+
+-- Unfold one finite tape into a stream. A distinguishing position has
+-- to be the *first* difference: an over-age wire may reveal every bit
+-- of the witness strictly before that position.
+abbrev pub cell : (r : ℕ) → Tape Bool r → Stream
+cell zero u i = false
+cell (suc r) u zero = u.0
+cell (suc r) u (suc i) = cell r u.1 i
+
+pub finished : (r : ℕ) (u : Tape Bool r) (i : ℕ) → r ≤ i → cell r u i ≡ false
+finished zero u i done = refl
+finished (suc r) u zero done = absurd (not-suc-le-zero done)
+finished (suc r) u (suc i) done = finished r u.1 i (le_of_suc-le-suc done)
+
+abbrev pub First : Stream → Stream → ℕ → Type 0
+First x y j = ((i : ℕ) → i < j → x i ≡ y i) × (x j ≢ y j)
+
+prepend : (x y : Stream) (j : ℕ) → x zero ≡ y zero →
+    First (λ i. x (suc i)) (λ i. y (suc i)) j → First x y (suc j)
+prepend x y j heads diff = (before, diff.1)
+  where
+    before : (i : ℕ) → i < suc j → x i ≡ y i
+    before zero small = heads
+    before (suc i) small = diff.0 i (le_of_suc-le-suc small)
+
+pub separate : (r : ℕ) (u v : Tape Bool r) → (u ≡ v) ⊎
+    ((j : ℕ) × (j < r) × First (cell r u) (cell r v) j)
+separate zero u v = inl refl
+separate (suc r) u v = elim (Bool-discrete u.0 v.0)
+    [ no diff ↦ inr (zero, suc-le-suc zero-le, (λ i small. absurd (not-suc-le-zero small), diff))
+    | yes same ↦ elim (separate r u.1 v.1)
+        [ inl rest ↦ inl (λ t. (same t, rest t))
+        | inr z ↦ inr (suc z.0, suc-le-suc z.1,
+            prepend (cell (suc r) u) (cell (suc r) v) z.0 same z.2) ] ]
+
+abbrev pub skip : ℕ → Stream → Stream
+skip zero x i = x i
+skip (suc h) x zero = false
+skip (suc h) x (suc i) = skip h x i
+
+pub lead : (h : ℕ) (x y : Stream) (j : ℕ) → First x y j → First (skip h x) (skip h y) (j + h)
+lead zero x y j diff = diff
+lead (suc h) x y j diff =
+    prepend (skip (suc h) x) (skip (suc h) y) (j + h) refl (lead h x y j diff)
+
+pub late : (h r : ℕ) (u : Tape Bool r) (i : ℕ) → r + h ≤ i →
+    skip h (cell r u) i ≡ false
+late zero r u i done = finished r u i done
+late (suc h) r u zero done = absurd (not-suc-le-zero done)
+late (suc h) r u (suc i) done = late h r u i (le_of_suc-le-suc done)
+
+rotate : (d h u : ℕ) → d + h + u ≡ u + h + d
+rotate d h u = add_comm (d + h) u ∙ ap (λ n. u + n) (add_comm d h) ∙ sym (add_assoc u h d)
+
+mod _ (k r h j u a i : ℕ) (before : u ≤ j) (when : i + a ≡ k + r + h + u) where
+    recent : a ≤ k → r + h ≤ i
+    recent young = (add-le-add_iff_right k {n = r + h} {m = i}).0
+        (le_trans (le_of_eq (add_comm (r + h) k ∙ sym (add_assoc k r h)))
+            (le_trans (le-add_right (k + r + h) u)
+                (le_trans (le_of_eq (sym when)) (add-le-add (le_refl i) young))))
+
+    ancient : k + r < a → i < j + h
+    ancient old = (add-lt-add_iff_right (k + r) {n = i} {m = j + h}).0
+        (lt_of_lt_of_le (add-lt-add_of_le_of_lt (le_refl i) old)
+            (le_trans (le_of_eq (when ∙ rotate (k + r) h u))
+                (add-le-add (add-le-add before (le_refl h)) (le_refl (k + r)))))
+
+mod _ {S E A : Type 0} (p : Plant S E) (hit : E → Bool) (g : Driver p hit A)
+      (held : ℕ → S → Bool) (limit : ℕ) (shift : Shift p hit held limit) where
+    -- Before a wire has filled it agrees on both runs, since the same
+    -- driver starts in the same state. No assumption about its value.
+    pub carried : (x y : Stream) (a t : ℕ) → a ≤ limit →
+        ((i : ℕ) → i + a ≡ t → x i ≡ y i) →
+        tap p hit held a (edge p hit g x t) ≡ tap p hit held a (edge p hit g y t)
+    carried x y zero t cap same =
+        g.selects (state p hit g x t) (x t) ∙ same t refl ∙ sym (g.selects (state p hit g y t) (y t))
+    carried x y (suc a) zero cap same =
+        ap (held a) (g.source g.initial (x zero) ∙ sym (g.source g.initial (y zero)))
+    carried x y (suc a) (suc t) cap same =
+        follow x ∙ carried x y a t (le_of_suc-le cap) (λ i at. same i (ap suc at)) ∙ sym (follow y)
+      where
+        follow : (z : Stream) → tap p hit held (suc a) (edge p hit g z (suc t)) ≡
+            tap p hit held a (edge p hit g z t)
+        follow z = ap (held a)
+            (g.source (state p hit g z (suc t)) (z (suc t)) ∙ sym (g.next (state p hit g z t) (z t)))
+            ∙ shift a cap (edge p hit g z t) (g.legal (state p hit g z t) (z t))
+
+-- Observations need only factor through these ages on the selected
+-- submachine, synchronously. Unrelated wires may vary with edge count.
+abbrev pub Scoped : {S E A U : Type 0} (p : Plant S E) (hit : E → Bool)
+    (g : Driver p hit A) (held : ℕ → S → Bool) (limit : ℕ) (ages : ℕ → Type 0)
+    (see : E → U) → Type 0
+Scoped p hit g held limit ages see = (x y : Stream) (t : ℕ) →
+    ((a : ℕ) → a ≤ limit → ages a →
+        tap p hit held a (edge p hit g x t) ≡ tap p hit held a (edge p hit g y t)) →
+    see (edge p hit g x t) ≡ see (edge p hit g y t)
+
+abbrev pub Outside : ℕ → ℕ → ℕ → Type 0
+Outside k d a = (a ≤ k) ⊎ (d < a)
+
+cold : {E : Type 0} (hit : E → Bool) (d warm : ℕ) (xs : List E) → length xs ≤ warm →
+    fired (event hit) d warm xs ≡ false
+cold hit d warm [] bound = refl
+cold hit d warm (x ∷ xs) bound = off (cold hit d warm xs (le_of_suc-le bound)) (dec_le warm (length xs))
+  where
+    off : fired (event hit) d warm xs ≡ false → (on : Dec (warm ≤ length xs)) → ((gate on (event hit (drop d (x ∷ xs)))).1 ||
+        fired (event hit) d warm xs) ≡ false
+    off prior (yes live) = absurd (not-suc-le_self (length xs) (le_trans bound live))
+    off prior (no early) = prior
+
+mod _ {S E A U : Type 0} (p : Plant S E) (hit : E → Bool) (g : Driver p hit A)
+      (held : ℕ → S → Bool) (limit : ℕ) (shift : Shift p hit held limit)
+      (k r h : ℕ) (see : E → U)
+      (scope : Scoped p hit g held limit (Outside k (k + r)) see) where
+    abbrev d : ℕ
+    d = k + r
+    abbrev cut : ℕ
+    cut = d + h
+    abbrev early : d ≤ cut
+    early = le-add_right d h
+    abbrev timed : d ≤ cut
+    timed = le_trans early (le_refl cut)
+
+    mod _ (x y : Stream) (j : ℕ) (diff : First x y (j + h))
+          (done : (i : ℕ) → r + h ≤ i → x i ≡ y i) where
+        pub aligned : (u : ℕ) → u ≤ j → see (edge p hit g x (cut + u)) ≡
+            see (edge p hit g y (cut + u))
+        aligned u before = scope x y (cut + u) (λ a cap ok.
+            carried p hit g held limit shift x y a (cut + u) cap (λ i at. elim ok
+                [ inl young ↦ done i (recent k r h j u a i before at young)
+                | inr old ↦ diff.0 i (ancient k r h j u a i before at old) ]))
+
+        same : (n : ℕ) → n ≤ j → map see (continuation p hit g x cut n) ≡
+            map see (continuation p hit g y cut n)
+        same zero before = refl
+        same (suc n) before = λ t. aligned n (le_of_suc-le before) t ∷ same n (le_of_suc-le before) t
+
+        pub apart : Split p (event hit) d cut timed see
+            (begin p hit g x cut) (begin p hit g y cut)
+        apart = (extend p hit g x cut j, extend p hit g y cut j, same j (le_refl j),
+            aligned j (le_refl j), λ eq. diff.1 (sym (owed x) ∙ eq ∙ owed y))
+          where
+            owed : (z : Stream) → event hit (drop d
+                (edge p hit g z (cut + j) ∷ (continuation p hit g z cut j ++ past p hit g z cut)))
+                ≡ z (j + h)
+            owed z = ap (λ xs. event hit (drop d xs)) (attach p hit g z cut (suc j)) ∙
+                previous p hit g z d (cut + j) (j + h) (sym (rotate d h j))
+
+    abbrev scenario : Slots (capacity r) → Stream
+    scenario i = skip h (cell r (bits r i))
+
+    pub packing : Packing p (event hit) d cut timed see (capacity r)
+    packing = (λ i. begin p hit g (scenario i) cut, λ i j. elim (separate r (bits r i) (bits r j))
+        [ inl eq ↦ inl (sym (number-bits r i) ∙ ap (number r) eq ∙ number-bits r j)
+        | inr z ↦ inr (apart (scenario i) (scenario j) z.0
+            (lead h (cell r (bits r i)) (cell r (bits r j)) z.0 z.2)
+            (λ n at. late h r (bits r i) n at ∙ sym (late h r (bits r j) n at))) ])
+
+    pub evidence : Evidence p (event hit) d cut early see (states (capacity r))
+    evidence = (cut, le_refl cut, false, single p (event hit) d cut cut early (le_refl cut)
+        false see (capacity r) packing (λ i. cold hit d cut (packing.0 i).1 (le_of_eq (packing.0 i).3)))
+
+    pub lower : (c : ℕ) → Viable p (event hit) d cut early see c → capacity r ≤ c
+    lower = master p (event hit) d cut early see (states (capacity r)) evidence
+
+-- Count the prescribed data states only. Convert their cardinality
+-- bound to a bit bound without constructing any concrete table.
+pub reflect : (r w : ℕ) → capacity r ≤ capacity w → r ≤ w
+reflect r w fits = elim (dec_le r w)
+    [ yes ok ↦ ok
+    | no smaller ↦ absurd (not-le_of_lt (larger r (lt_of_not-le smaller)) fits) ]
+  where
+    mono : (a b : ℕ) → a ≤ b → capacity a ≤ capacity b
+    mono a = le_ind (λ b. capacity a ≤ capacity b) (le_refl (capacity a))
+        (λ k le ih. le_trans ih (le-add_right (capacity k) (capacity k)))
+
+    larger : (n : ℕ) → w < n → capacity w < capacity n
+    larger zero small = absurd (not-suc-le-zero small)
+    larger (suc n) small = lt_of_lt_of_le
+        (add-lt-add_of_le_of_lt (le_refl (capacity w)) (mono zero w zero-le))
+        (mono (suc w) (suc n) small)
+
+mod _ {S E A U : Type 0} (p : Plant S E) (hit : E → Bool) (g : Driver p hit A)
+      (held : ℕ → S → Bool) (limit : ℕ) (shift : Shift p hit held limit)
+      (k r h : ℕ) (cap : k ≤ limit) (see : E → U)
+      (scope : Scoped p hit g held limit (Outside k (k + r)) see)
+      (read : U → Bool) (wire : (e : E) → p.allow e ≡ true → read (see e) ≡ tap p hit held k e) where
+    pub exact :
+        Viable p (event hit) (k + r) (k + r + h) (le-add_right (k + r) h) see (capacity r) ×
+        ((w : ℕ) → Viable p (event hit) (k + r) (k + r + h) (le-add_right (k + r) h) see
+            (capacity w) → r ≤ w)
+    exact = (upper p hit held limit shift k r h cap see read wire,
+        λ w ok. reflect r w (lower p hit g held limit shift k r h see scope (capacity w) ok))
+
+-- If *every* accessible tap is too old, the first live report already
+-- admits two executions with identical observation histories.
+mod _ {S E A U : Type 0} (p : Plant S E) (hit : E → Bool) (g : Driver p hit A)
+      (held : ℕ → S → Bool) (limit : ℕ) (shift : Shift p hit held limit)
+      (d h : ℕ) (see : E → U) (scope : Scoped p hit g held limit (λ a. d < a) see) where
+    mod _ (x y : Stream) (diff : First x y h) where
+        blind : (u : ℕ) → u ≤ d + h →
+            see (edge p hit g x u) ≡ see (edge p hit g y u)
+        blind u prior = scope x y u (λ a cap old.
+            carried p hit g held limit shift x y a u cap (λ i at.
+                diff.0 i ((add-lt-add_iff_right d {n = i} {m = h}).0
+                    (lt_of_lt_of_le (add-lt-add_of_le_of_lt (le_refl i) old)
+                        (le_trans (le_of_eq at) (le_trans prior (le_of_eq (add_comm d h))))))))
+
+        hidden-past : (n : ℕ) → n ≤ d + h → map see (past p hit g x n) ≡
+            map see (past p hit g y n)
+        hidden-past zero prior = refl
+        hidden-past (suc n) prior = λ t. blind n (le_of_suc-le prior) t ∷
+            hidden-past n (le_of_suc-le prior) t
+
+        pub opposed : Evidence p (event hit) d (d + h) (le-add_right d h) see hidden
+        opposed =
+            let t = d + h in
+            ( (seed p hit g, past p hit g x t, edge p hit g x t, feasible p hit g x (suc t),
+                    le_of_eq (sym (time p hit g x t))),
+              (seed p hit g, past p hit g y t, edge p hit g y t, feasible p hit g y (suc t),
+                    le_of_eq (sym (time p hit g y t))),
+              hidden-past t (le_refl t), blind t (le_refl t),
+              λ eq. diff.1 (sym (previous p hit g x d t h (add_comm h d)) ∙
+                  eq ∙ previous p hit g y d t h (add_comm h d)))
+
+    pub too-late : Evidence p (event hit) d (d + h) (le-add_right d h) see hidden
+    too-late = opposed (skip h (λ i. false)) (skip h (λ i. true))
+        (subst (First (skip h (λ i. false)) (skip h (λ i. true))) (zero-add h)
+            (lead h (λ i. false) (λ i. true) zero
+                (λ i small. absurd (not-suc-le-zero small), false≢true)))
+
+    pub impossible : (c : ℕ) → Viable p (event hit) d (d + h) (le-add_right d h) see c → ⊥
+    impossible = master p (event hit) d (d + h) (le-add_right d h) see hidden too-late
+
+-- Non-vacuity for all finite delay lines. Every initial bit pattern
+-- is legal. A single fixed backfill suffices for all lower witnesses.
+abbrev pub line : (n : ℕ) → Plant (Tape Bool n) (Tape Bool n × Bool)
+line n = record {
+    start = λ s. true;
+    source = λ e. e.0;
+    next = λ e. push n e.0 e.1;
+    allow = λ e. true
+}
+
+abbrev pub free : (n : ℕ) → Driver (line n) (λ e. e.1) (Tape Bool n)
+free n = record {
+    initial = pad n false;
+    project = λ s. s;
+    choose = λ s b. (s, b);
+    update = push n;
+    start = refl;
+    source = λ s b. refl;
+    next = λ s b. refl;
+    legal = λ s b. refl;
+    selects = λ s b. refl
+}
+
+abbrev pub row : (n : ℕ) → ℕ → Tape Bool n → Bool
+row n i s = cell n s i
+
+slide : (n : ℕ) (u : Tape Bool (suc n)) (b : Bool) (a : ℕ) → a < n →
+    cell (suc n) (push (suc n) u b) (suc a) ≡ cell (suc n) u a
+slide zero u b a bound = absurd (not-suc-le-zero bound)
+slide (suc n) u b zero bound = refl
+slide (suc n) u b (suc a) bound = slide n u.1 b a (le_of_suc-le-suc bound)
+
+pub shifts : (n : ℕ) → Shift (line n) (λ e. e.1) (row n) n
+shifts zero a bound e ok = absurd (not-suc-le-zero bound)
+shifts (suc n) zero bound e ok = refl
+shifts (suc n) (suc a) bound e ok = slide n e.0 e.1 a (le_of_suc-le-suc bound)
+
+mod _ {I : Type 0} (n : ℕ) (age : I → ℕ) (fits : (i : I) → age i ≤ n) where
+    abbrev pub bus : Tape Bool n × Bool → I → Bool
+    bus e i = tap (line n) (λ z. z.1) (row n) (age i) e
+
+    mod _ (k r h : ℕ) (cap : k ≤ n) (ok : (i : I) → Outside k (k + r) (age i)) where
+        abbrev pub probes : Tape Bool n × Bool → Bool × (I → Bool)
+        probes e = (tap (line n) (λ z. z.1) (row n) k e, bus e)
+
+        pub optimum :
+            Viable (line n) (event (λ e. e.1)) (k + r) (k + r + h)
+                (le-add_right (k + r) h) probes (capacity r) ×
+            ((w : ℕ) → Viable (line n) (event (λ e. e.1)) (k + r) (k + r + h)
+                (le-add_right (k + r) h) probes (capacity w) → r ≤ w)
+        optimum = exact (line n) (λ e. e.1) (free n) (row n) n (shifts n)
+            k r h cap probes
+            (λ x y t agree. λ u. (agree k cap (inl (le_refl k)) u,
+                λ i. agree (age i) (fits i) (ok i) u))
+            (λ z. z.0) (λ e legal. refl)
+
+    pub absent : (d h : ℕ) → ((i : I) → d < age i) → (c : ℕ) →
+        Viable (line n) (event (λ e. e.1)) d (d + h) (le-add_right d h) bus c → ⊥
+    absent d h old = impossible (line n) (λ e. e.1) (free n) (row n) n (shifts n)
+        d h bus (λ x y t agree. λ u. λ i. agree (age i) (fits i) (old i) u)

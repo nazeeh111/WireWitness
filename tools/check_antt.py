@@ -237,6 +237,64 @@ JOBS = [
         ),
     ),
     (
+        "lags",
+        "theory/lags/Lib.antt",
+        (),
+        (
+            "delivery",
+            "compose",
+            "stored",
+            "upper",
+            "feasible",
+            "previous",
+            "attach",
+            "separate",
+            "lead",
+            "late",
+            "carried",
+            "aligned",
+            "apart",
+            "packing",
+            "evidence",
+            "lower",
+            "reflect",
+            "exact",
+            "opposed",
+            "too-late",
+            "impossible",
+            "shifts",
+            "optimum",
+            "absent",
+        ),
+    ),
+    (
+        "budget",
+        "theory/budget/Lib.antt",
+        (),
+        (
+            "wide",
+            "narrow",
+            "required",
+            "enough",
+            "minimum",
+        ),
+    ),
+    (
+        "wires",
+        "theory/wires/Lib.antt",
+        ("nat",),
+        (
+            "old",
+            "sampled",
+            "constant",
+            "projected",
+            "chain",
+            "tap-law",
+            "scope",
+            "tight",
+        ),
+    ),
+    (
         "spacing",
         "theory/spacing/Lib.antt",
         (),
@@ -936,6 +994,9 @@ def check(args, folder):
             "allocation",
             "plans",
             "scheduled",
+            "lags",
+            "budget",
+            "wires",
             "spacing",
             "potential",
             "ring",
@@ -961,6 +1022,9 @@ def check(args, folder):
             "allocation": ("access", "sticky"),
             "plans": ("access", "sticky", "allocation"),
             "scheduled": ("access", "sticky", "allocation"),
+            "lags": ("access", "sticky", "allocation", "scheduled"),
+            "budget": ("access", "sticky", "allocation", "scheduled", "lags"),
+            "wires": ("access", "sticky", "allocation", "scheduled", "lags"),
             "spacing": ("access",),
             "potential": ("access", "spacing"),
             "ring": ("access", "spacing"),
@@ -977,7 +1041,7 @@ def check(args, folder):
             imported[dep / "src/Lib.antt"] = f"theory/{library}/Lib.antt"
         (project / "antt-project.json").write_text(json.dumps(settings))
         bindings = {"Lib.antt": source}
-        if name in ("phase", "pulse", "transfer"):
+        if name in ("phase", "pulse", "transfer", "wires"):
             bindings["Nand.antt"] = "kernel/specs/Lib.antt"
         if name == "residual":
             bindings["Counts.antt"] = "theory/channel/Lib.antt"

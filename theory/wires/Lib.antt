@@ -1,0 +1,199 @@
+pub mod Nand
+
+-- One NAND program supplies every next-state, probe, allow and event
+-- root. Pin order is false, true, register bits, then drive bits.
+-- Natural numbers in lags and slots are std.Nat. Wire IDs alone use
+-- the existing native-Nat NAND semantics.
+use Prim.Native.Nat as NW
+from std.Bool use Bool, true, false, beq, ◌&&◌, true≢false
+from std.List use List, [], ◌∷◌, ◌++◌, append_assoc, map
+from std.Logic use inl, inr
+from std.Nat use ℕ, zero, suc, ◌+◌, ◌<◌, ◌≤◌, le-add_right
+from std.Path use ap, sym, refl, ◌≡◌, ◌∙◌
+from residual use Tape, digits
+from residual.Counts use Slots, capacity
+from wires.Nand use Gate, value, run, step, Rail, probe, pin, any, R, admits, replay, replay-sound, read-sound
+from native.List use get_or
+from access use Plant
+from lags use Driver, Shift, Scoped, tap, edge, Outside, exact
+from allocation use Viable
+from scheduled use event
+
+abbrev pub Wire : Type 0
+Wire = NW.ℕ
+abbrev pub Bits : ℕ → Type 0
+Bits = Tape Bool
+abbrev pub Move : ℕ → ℕ → Type 0
+Move n m = Bits n × Bits m
+
+abbrev pub pick : {T : Type 0} (n : ℕ) → Tape T n → Slots n → T
+pick zero t i = absurd i
+pick (suc n) t (inl u) = t.0
+pick (suc n) t (inr i) = pick n t.1 i
+
+abbrev position : (n : ℕ) → Slots n → Wire
+position zero i = absurd i
+position (suc n) (inl u) = NW.zero
+position (suc n) (inr i) = NW.suc (position n i)
+abbrev pub register : (n : ℕ) → Slots n → Wire
+register n i = NW.suc (NW.suc (position n i))
+
+abbrev pub pins : (n : ℕ) → Bits n → List Bool → List Bool
+pins n q u = false ∷ true ∷ (digits n q ++ u)
+
+at : (n : ℕ) (q : Bits n) (u : List Bool) (i : Slots n) →
+    get_or (digits n q ++ u) (position n i) false ≡ pick n q i
+at zero q u i = absurd i
+at (suc n) q u (inl v) = refl
+at (suc n) q u (inr i) = at n q.1 u i
+
+-- Appending computed gates cannot change the value of an input pin.
+pub old : (gs : List Gate) (n : ℕ) (q : Bits n) (u : List Bool) (i : Slots n) →
+    value gs (pins n q u) (register n i) ≡ pick n q i
+old [] n q u i = at n q u i
+old (g ∷ gs) n q u i =
+    let extra = [ step (pins n q u) g ] in
+    ap (λ xs. value gs (false ∷ true ∷ xs) (register n i)) (append_assoc (digits n q) u extra)
+    ∙ old gs n q (u ++ extra) i
+
+abbrev pub sample : (n : ℕ) → (Wire → Bool) → Tape Wire n → Bits n
+sample zero f roots = tt
+sample (suc n) f roots = (f roots.0, sample n f roots.1)
+
+pub sampled : (n : ℕ) (f : Wire → Bool) (r : Tape Wire n) (i : Slots n) →
+    pick n (sample n f r) i ≡ f (pick n r i)
+sampled zero f r i = absurd i
+sampled (suc n) f r (inl u) = refl
+sampled (suc n) f r (inr i) = sampled n f r.1 i
+
+abbrev same : (n : ℕ) → Bits n → Bits n → Bool
+same zero x y = true
+same (suc n) x y = beq x.0 y.0 && same n x.1 y.1
+
+pub equal : (n : ℕ) (q : Bits n) → same n q q ≡ true
+equal zero q = refl
+equal (suc n) (false, t) = equal n t
+equal (suc n) (true, t) = equal n t
+
+-- For each desired event bit, choose one drive word. All register
+-- inputs remain unknown and uncorrelated when replaying the two cases.
+abbrev wild : ℕ → List Rail → List Rail
+wild zero us = us
+wild (suc n) us = any ∷ wild n us
+
+abbrev pub seed : (n m : ℕ) → Bits m → List Rail
+seed n m u = pin false ∷ pin true ∷ wild n (map pin (digits m u))
+
+fixed : (xs : List Bool) → R (map pin xs) xs
+fixed [] = refl
+fixed (false ∷ xs) = (refl, fixed xs)
+fixed (true ∷ xs) = (refl, fixed xs)
+
+arbitrary : (n : ℕ) (q : Bits n) (xs : List Bool) →
+    R (wild n (map pin xs)) (digits n q ++ xs)
+arbitrary zero q xs = fixed xs
+arbitrary (suc n) (false, t) xs = (refl, arbitrary n t xs)
+arbitrary (suc n) (true, t) xs = (refl, arbitrary n t xs)
+
+forced : (r : Rail) (a b : Bool) → r ≡ pin b → admits r a → a ≡ b
+forced r false false ok valid = refl
+forced r true true ok valid = refl
+forced r false true ok valid = absurd (true≢false (sym valid ∙ ap (λ x. x.0) ok))
+forced r true false ok valid = absurd (true≢false (sym valid ∙ ap (λ x. x.1) ok))
+
+pub constant : (gs : List Gate) (n m : ℕ) (u : Bits m) (i : Wire) (b : Bool) →
+    probe (replay gs (seed n m u)) i ≡ pin b → (q : Bits n) →
+    value gs (pins n q (digits m u)) i ≡ b
+constant gs n m u i b pass q =
+    let rs = seed n m u in
+    let bs = pins n q (digits m u) in
+    forced (probe (replay gs rs) i) (value gs bs i) b pass
+        (read-sound (replay gs rs) (run gs bs) i
+            (replay-sound gs rs bs (refl, (refl, arbitrary n q (digits m u)))))
+
+pub record Circuit (n : ℕ) : Type 0 where
+    pub reset : Bits n
+    pub gates : List Gate
+    pub roots : Tape Wire n
+    pub legal : Wire
+    pub target : Wire
+
+mod _ (n m : ℕ) (c : Circuit n) where
+    abbrev pub read : Move n m → Wire → Bool
+    read e = value c.gates (pins n e.0 (digits m e.1))
+
+    abbrev pub plant : Plant (Bits n) (Move n m)
+    plant = record {
+        start = same n c.reset;
+        source = λ e. e.0;
+        allow = λ e. read e c.legal;
+        next = λ e. sample n (read e) c.roots
+    }
+
+    abbrev pub hit : Move n m → Bool
+    hit e = read e c.target
+
+    abbrev pub bus : {I : Type 0} → (I → Wire) → Move n m → I → Bool
+    bus ports e i = read e (ports i)
+
+    abbrev pub Forces : (Bool → Bits m) → Type 0
+    Forces steer = (b : Bool) →
+        let rs = replay c.gates (seed n m (steer b)) in
+        (probe rs c.legal ≡ pin true) × (probe rs c.target ≡ pin b)
+
+    abbrev pub driver : (steer : Bool → Bits m) → Forces steer → Driver plant hit (Bits n)
+    driver steer proof = record {
+        initial = c.reset;
+        project = λ q. q;
+        choose = λ q b. (q, steer b);
+        update = λ q b. plant.next (q, steer b);
+        start = equal n c.reset;
+        source = λ q b. refl;
+        next = λ q b. refl;
+        legal = λ q b. constant c.gates n m (steer b) c.legal true (proof b).0 q;
+        selects = λ q b. constant c.gates n m (steer b) c.target b (proof b).1 q
+    }
+
+    -- Stage a holds the target at age a+1. Require structural equality
+    -- of the next pin and predecessor for each used stage, not all state.
+    mod _ (stage : ℕ → Slots n) where
+        abbrev pub held : ℕ → Bits n → Bool
+        held a q = pick n q (stage a)
+        abbrev pub source : ℕ → Wire
+        source zero = c.target
+        source (suc a) = register n (stage a)
+
+        pub projected : (a : ℕ) (e : Move n m) → read e (source a) ≡ tap plant hit held a e
+        projected zero e = refl
+        projected (suc a) e = old c.gates n e.0 (digits m e.1) (stage a)
+
+        abbrev pub Links : ℕ → Type 0
+        Links l = (a : ℕ) → a < l → pick n c.roots (stage a) ≡ source a
+
+        pub chain : (l : ℕ) → Links l → Shift plant hit held l
+        chain l links a cap e ok = sampled n (read e) c.roots (stage a)
+            ∙ ap (read e) (links a cap) ∙ projected a e
+
+        mod _ {I : Type 0} (ports : I → Wire) (age : I → ℕ)
+              (order : (i : I) → ports i ≡ source (age i)) where
+            pub tap-law : (i : I) (e : Move n m) → bus ports e i ≡ tap plant hit held (age i) e
+            tap-law i e = ap (read e) (order i) ∙ projected (age i) e
+
+            mod _ (steer : Bool → Bits m) (proof : Forces steer)
+                  (l : ℕ) (fits : (i : I) → age i ≤ l) where
+                pub scope : (allowed : ℕ → Type 0) → ((i : I) → allowed (age i)) →
+                    Scoped plant hit (driver steer proof) held l allowed (bus ports)
+                scope allowed law x y t agree = λ u. λ i.
+                    (tap-law i (edge plant hit (driver steer proof) x t) ∙
+                     agree (age i) (fits i) (law i) ∙
+                     sym (tap-law i (edge plant hit (driver steer proof) y t))) u
+
+                pub tight : Links l → (j : I) (r h : ℕ) →
+                    ((i : I) → Outside (age j) (age j + r) (age i)) →
+                    let d = age j + r in
+                    Viable plant (event hit) d (d + h) (le-add_right d h) (bus ports) (capacity r) ×
+                    ((w : ℕ) → Viable plant (event hit) d (d + h) (le-add_right d h) (bus ports)
+                        (capacity w) → r ≤ w)
+                tight links j r h outside = exact plant hit (driver steer proof) held l
+                    (chain l links) (age j) r h (fits j) (bus ports)
+                    (scope (Outside (age j) (age j + r)) outside) (λ word. word j) (λ e ok. tap-law j e)
