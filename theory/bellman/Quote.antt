@@ -1,0 +1,217 @@
+-- One observation validity lane per age, even across overlapping groups.
+-- The step graph and ordered occurrence table are shared with intact replay.
+from std.Bool use Bool, true, false, cond, false≢true, or-true, ◌||◌, ◌&&◌, and-eq-true_iff
+from std.List use List, [], ◌∷◌
+from std.Logic use inl, inr, ◌⊎◌
+from std.Option use none, some
+from std.Nat use ℕ, zero, suc, ◌+◌, ◌≤◌, ◌<◌, zero-le, le_refl, le-add_right
+from std.Nat use le_of_suc-le-suc, not-suc-le-zero
+from std.Path use ap, sym, refl, subst, ◌≡◌, ◌∙◌
+from residual.Counts use Slots, capacity
+from access use Plant
+from lags use tap, Driver, Shift
+from wires use Circuit, Wire, Bits, Forces, Links, source
+use wires as W
+use grouped as G
+use erasures as E
+use market as M
+use allocation as A
+use frontier as F
+use bellman as B
+
+@model@
+
+abbrev loss : ℕ
+loss = @loss@
+
+-- Encode none by zero and the action at position i by suc i.
+abbrev pos : (k : ℕ) → ℕ → Slots k → ℕ
+pos zero i v = absurd v
+pos (suc k) i (inl u) = i
+pos (suc k) i (inr v) = pos k (suc i) v
+
+abbrev ordinal : (k : ℕ) → Slots k → ℕ
+ordinal k = pos k zero
+
+abbrev tag : G.Owner a → ℕ
+tag none = zero
+tag (some i) = suc (ordinal a i)
+
+abbrev enabled : F.Plan → ℕ → Bool
+enabled buy zero = true
+enabled buy (suc i) = buy i
+
+active : (buy : F.Plan) (o : G.Owner a) →
+    G.active a (λ i. buy (ordinal a i)) o ≡ enabled buy (tag o)
+active buy none = refl
+active buy (some i) = refl
+
+abbrev same : ℕ → ℕ → Bool
+same zero zero = true
+same zero (suc m) = false
+same (suc k) zero = false
+same (suc k) (suc m) = same k m
+
+equal : (k m : ℕ) → same k m ≡ true → k ≡ m
+equal zero zero ok = refl
+equal zero (suc m) ok = absurd (false≢true ok)
+equal (suc k) zero ok = absurd (false≢true ok)
+equal (suc k) (suc m) ok = ap suc (equal k m ok)
+
+either : (x y : Bool) → (x || y) ≡ true → (x ≡ true) ⊎ (y ≡ true)
+either true y ok = inl refl
+either false y ok = inr ok
+
+abbrev any : (k : ℕ) → (Slots k → Bool) → Bool
+any zero f = false
+any (suc k) f = f (inl tt) || any k (λ i. f (inr i))
+
+witness : (k : ℕ) (f : Slots k → Bool) → any k f ≡ true →
+    (i : Slots k) × (f i ≡ true)
+witness zero f ok = absurd (false≢true ok)
+witness (suc k) f ok = elim (either (f (inl tt)) (any k (λ i. f (inr i))) ok)
+    [ inl head ↦ (inl tt, head)
+    | inr tail ↦ let row = witness k (λ i. f (inr i)) tail in (inr row.0, row.1) ]
+
+-- No independent age masks enter the Bellman instance.
+abbrev bag : ℕ → E.Ages
+bag id j = any p (λ i. same (tag (owner i)) id && same (age i) j)
+
+intro : (k : ℕ) (f : Slots k → Bool) (i : Slots k) → f i ≡ true → any k f ≡ true
+intro zero f i on = absurd i
+intro (suc k) f (inl u) on = ap (λ b. b || any k (λ i. f (inr i))) on
+intro (suc k) f (inr i) on = ap (λ b. f (inl tt) || b)
+    (intro k (λ j. f (inr j)) i on) ∙ or-true (f (inl tt))
+
+self : (j : ℕ) → same j j ≡ true
+self zero = refl
+self (suc j) = self j
+
+-- Both the age sets and the prices follow the owner indices.
+abbrev tariff : (k : ℕ) → (Slots k → ℕ) → ℕ → List F.Group
+tariff zero cost i = []
+tariff (suc k) cost i = (bag (suc i), cost (inl tt)) ∷ tariff k (λ v. cost (inr v)) (suc i)
+
+abbrev pub groups : List F.Group
+groups = tariff a fee zero
+abbrev pub selected : F.Plan → E.Ages
+selected buy = F.menu groups zero (bag zero) buy
+
+-- Every finite purchase is covered by the arbitrary-plan bounds.
+abbrev extend : (k : ℕ) → A.Plan k → F.Plan
+extend zero x i = false
+extend (suc k) x zero = x (inl tt)
+extend (suc k) x (suc i) = extend k (λ v. x (inr v)) i
+
+shift : (k i : ℕ) (v : Slots k) → pos k (suc i) v ≡ suc (pos k i v)
+shift zero i v = absurd v
+shift (suc k) i (inl u) = refl
+shift (suc k) i (inr v) = shift k (suc i) v
+
+pub exhaustive : (k : ℕ) (x : A.Plan k) (v : Slots k) → extend k x (ordinal k v) ≡ x v
+exhaustive zero x v = absurd v
+exhaustive (suc k) x (inl u) = refl
+exhaustive (suc k) x (inr v) = ap (extend (suc k) x) (shift k zero v) ∙
+    exhaustive k (λ w. x (inr w)) v
+
+one : (b : Bool) (c : ℕ) → cond b c zero ≡ A.price 1 (λ v. c) (λ v. b)
+one true c = refl
+one false c = refl
+
+invoice : (buy : F.Plan) (k : ℕ) (cost : Slots k → ℕ) (i : ℕ) →
+    F.quote (tariff k cost i) i buy ≡ A.price k cost (λ v. buy (pos k i v))
+invoice buy zero cost i = refl
+invoice buy (suc k) cost i = λ t. one (buy i) (cost (inl tt)) t +
+    invoice buy k (λ v. cost (inr v)) (suc i) t
+
+pub charge : (buy : F.Plan) → F.quote groups zero buy ≡ A.price a fee (λ v. buy (ordinal a v))
+charge buy = invoice buy a fee zero
+
+abbrev Source : F.Plan → E.Ages → Type 0
+Source buy sel = (j : ℕ) → sel j ≡ true → (i : Slots p) × (age i ≡ j) ×
+    (G.mask n m p a circuit menu (λ v. buy (ordinal a v)) i ≡ true)
+
+origin : (buy : F.Plan) (id : ℕ) → enabled buy id ≡ true → Source buy (bag id)
+origin buy id on j ok =
+    let v = witness p (λ i. same (tag (owner i)) id && same (age i) j) ok in
+    let bit = (and-eq-true_iff (same (tag (owner v.0)) id) (same (age v.0) j)).0 v.1 in
+    (v.0, equal (age v.0) j bit.1, active buy (owner v.0)
+        ∙ ap (enabled buy) (equal (tag (owner v.0)) id bit.0) ∙ on)
+
+sold : (buy : F.Plan) (k : ℕ) (cost : Slots k → ℕ) (i : ℕ) (sel : E.Ages) →
+    Source buy sel → Source buy (F.menu (tariff k cost i) i sel buy)
+sold buy zero cost i sel prior = prior
+sold buy (suc k) cost i sel prior =
+    let g : F.Group = (bag (suc i), cost (inl tt)) in
+    sold buy k (λ v. cost (inr v)) (suc i) (F.commit sel g (buy i))
+        (λ j ok. elim (either (sel j) (buy i && g.0 j) ok)
+          [ inl was ↦ prior j was
+          | inr now ↦ let b = (and-eq-true_iff (buy i) (g.0 j)).0 now in
+              origin buy (suc i) b.0 j b.1 ])
+
+pub channels : (buy : F.Plan) → Source buy (selected buy)
+channels buy = sold buy a fee zero (bag zero) (origin buy zero refl)
+
+-- Conversely, no enabled occurrence has been left out of the age set.
+retain : (gs : List F.Group) (i : ℕ) (sel : E.Ages) (buy : F.Plan) (j : ℕ) →
+    sel j ≡ true → F.menu gs i sel buy j ≡ true
+retain [] i sel buy j on = on
+retain (g ∷ gs) i sel buy j on = retain gs (suc i) (F.commit sel g (buy i)) buy j
+    (ap (λ b. b || (buy i && g.0 j)) on)
+
+bought : (buy : F.Plan) (k : ℕ) (cost : Slots k → ℕ) (i : ℕ) (sel : E.Ages)
+    (j : ℕ) (v : Slots k) → buy (pos k i v) ≡ true → bag (suc (pos k i v)) j ≡ true →
+    F.menu (tariff k cost i) i sel buy j ≡ true
+bought buy zero cost i sel j v on own = absurd v
+bought buy (suc k) cost i sel j (inl u) on own =
+    let g : F.Group = (bag (suc i), cost (inl tt)) in
+    retain (tariff k (λ v. cost (inr v)) (suc i)) (suc i) (F.commit sel g (buy i)) buy j
+        (ap (λ b. sel j || b) (λ t. on t && own t) ∙ or-true (sel j))
+bought buy (suc k) cost i sel j (inr v) on own =
+    let g : F.Group = (bag (suc i), cost (inl tt)) in
+    bought buy k (λ x. cost (inr x)) (suc i) (F.commit sel g (buy i)) j v on own
+
+present : (buy : F.Plan) (o : G.Owner a) (j : ℕ) → enabled buy (tag o) ≡ true →
+    bag (tag o) j ≡ true → selected buy j ≡ true
+present buy none j on = retain groups zero (bag zero) buy j
+present buy (some v) j on = bought buy a fee zero (bag zero) j v on
+
+pub complete : (buy : F.Plan) (i : Slots p) →
+    G.mask n m p a circuit menu (λ v. buy (ordinal a v)) i ≡ true → selected buy (age i) ≡ true
+complete buy i on =
+    let id = tag (owner i) in
+    present buy (owner i) (age i) (sym (active buy (owner i)) ∙ on)
+        (intro p (λ v. same (tag (owner v)) id && same (age v) (age i)) i
+            (λ t. self id t && self (age i) t))
+
+pub bounded : (buy : F.Plan) → E.Bounded (selected buy) n
+bounded buy j ok =
+    let v = channels buy j ok in subst (λ x. x ≤ n) v.1 (fits v.0)
+
+abbrev plant : Plant (W.Bits n) (W.Move n m)
+plant = W.plant n m circuit
+abbrev target : W.Move n m → Bool
+target = W.hit n m circuit
+abbrev held : ℕ → W.Bits n → Bool
+held = W.held n m circuit stage
+abbrev driver : Driver plant target (W.Bits n)
+driver = W.driver n m circuit steer forced
+abbrev moves : Shift plant target held n
+moves = W.chain n m circuit stage n linked
+
+pub physical : (buy : F.Plan) (j : ℕ) → selected buy j ≡ true →
+    (i : Slots p) × (G.mask n m p a circuit menu (λ v. buy (ordinal a v)) i ≡ true) ×
+    ((x : W.Move n m) → G.pins n m p a circuit menu i x ≡ tap plant target held j x)
+physical buy j ok =
+    let v = channels buy j ok in
+    (v.0, v.2, λ x. (λ t. G.binding n m p a circuit menu checked t v.0 x) ∙
+        ap (λ t. tap plant target held t x) v.1)
+
+-- Any implementation, including non-power-of-two data capacities.
+abbrev pub works : F.Plan → ℕ → Type 1
+works buy = E.Robust plant target held (selected buy) d h loss
+
+abbrev pub can : F.Plan → ℕ → Type 1
+can = M.Can plant target held d h loss groups (bag zero)
+
+@claims@

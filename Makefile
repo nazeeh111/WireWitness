@@ -8,7 +8,7 @@ KIT = build/community
 export PYTHONDONTWRITEBYTECODE := 1
 export PYTHONPATH := $(CURDIR)/src
 
-.PHONY: help pipeline-proof allocation-study allocation-proof allocation-placed allocation-compare ram-study ram-proof serv-study serv-proof pulse-study pulse-proof pulse-compare access-proof access-study memory-study memory-proof wide-axi window-proof window-study horizon-study horizon-proof tape-proof recurrence filters filter-proof restart-proof scan-study scan-proof scan-check source bootstrap kernel community community-deps check-logic quote adaptive-proof tracking-proof channel-proof axis-proof cell-proof channels peripherals channel-map lut-proof check-tour doctor test test-all test-ui test-live test-portable stress-observer demo studio tour bench integrated scaling scope arbiter fifo wheel release
+.PHONY: help pipeline-proof erasure-proof allocation-study allocation-proof allocation-placed allocation-compare ram-study ram-proof serv-study serv-proof pulse-study pulse-proof pulse-compare access-proof access-study memory-study memory-proof wide-axi window-proof window-study horizon-study horizon-proof tape-proof recurrence filters filter-proof restart-proof scan-study scan-proof scan-check source bootstrap kernel community community-deps check-logic quote adaptive-proof tracking-proof channel-proof axis-proof cell-proof channels peripherals channel-map lut-proof check-tour doctor test test-all test-ui test-live test-portable stress-observer demo studio tour bench integrated scaling scope arbiter fifo wheel release
 
 help:
 	@printf '%s\n' \
@@ -34,6 +34,7 @@ help:
 	  'make tour          Rebuild all six recorded experiments for the offline studio' \
 	  'make scan-proof    Recheck four whole AXI timelines and reading advice with both AnTT kernels' \
 	  'make allocation-study  Rebuild, route and check the OpenTitan probe and memory curve' \
+	  'make erasure-proof     Check sparse tables and prices with missing observations' \
 	  'make pipeline-proof    Prove priced pipeline menus and an impossible deadline' \
 	  'make allocation-proof  Prove five scheduled observers and reject nine altered claims' \
 	  'make allocation-placed  Compare 78 routes and 26 mapped designs after allocation-study' \
@@ -193,6 +194,9 @@ allocation-placed:
 
 allocation-compare:
 	$(PYTHON) benchmarks/allocation/paired.py --replay benchmarks/allocation/paired.json
+
+erasure-proof:
+	$(PYTHON) benchmarks/pipeline/quotes.py --out build/erasure-quotes --prove --losses
 
 pipeline-proof:
 	$(PYTHON) benchmarks/pipeline/quotes.py --out build/pipeline-quotes --prove

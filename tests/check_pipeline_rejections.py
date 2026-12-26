@@ -6,8 +6,9 @@ import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+import check_erasure_quote
+import check_pipeline_quote
 from check_access_quote import stage_libraries
-from check_pipeline_quote import LIBRARIES, source
 from check_ring_rejections import elaborate
 from deps import ROOT, check_source
 from scan_terms import expect
@@ -47,10 +48,30 @@ def variants(text):
         yield name, text.replace(before, after), goal
 
 
-def run(project, bundle, upstream, folder):
+def sparse_variants(text):
+    # Denied, D=5 H=2 E=1. Losing the price-seven child would exclude a
+    # legal path. The full interval starts with one free age, not zero.
+    for name, before, after, goal in (
+        (
+            "lost-child",
+            ", ((1, (false, (false, (false, (false, (false, (false, tt))))))), 7)",
+            "",
+            "accept-b3",
+        ),
+        ("root", "table-b4 = [ [((1,", "table-b4 = [ [((0,", "accept-b4"),
+        ("endpoint", "pin (inl p) = 9", "pin (inl p) = 8", "ordered"),
+        ("bill", "fee (inl p) = 7", "fee (inl p) = 6", "price-b3"),
+        ("inclusive", "u < capacity 4 → can buy-b3", "u ≤ capacity 4 → can buy-b3", "optimal-b3"),
+    ):
+        expect(text.count(before) == 1, f"Missing erasure mutation site for {name}")
+        yield name, text.replace(before, after), goal
+
+
+def run(project, bundle, upstream, folder, *, losses=False):
     check_source(upstream)
-    text, _, _ = source(project, bundle)
-    staged, contents = stage_libraries(folder, upstream, text, LIBRARIES, extensions=("nat",))
+    verifier = check_erasure_quote if losses else check_pipeline_quote
+    text, _, _ = verifier.source(project, bundle)
+    staged, contents = stage_libraries(folder, upstream, text, verifier.LIBRARIES, extensions=("nat",))
     (folder / "cache").mkdir()
     src = staged / "src/Lib.antt"
     rc, report, item = elaborate(staged)
@@ -66,7 +87,8 @@ def run(project, bundle, upstream, folder):
         "Unmodified pipeline quotation was rejected",
     )
     try:
-        for name, changed, goal in variants(text):
+        cases = sparse_variants if losses else variants
+        for name, changed, goal in cases(text):
             src.write_text(changed)
             rc, report, item = elaborate(staged)
             direct = {
@@ -91,6 +113,9 @@ if __name__ == "__main__":
     cli.add_argument("project", type=Path)
     cli.add_argument("bundle", type=Path)
     cli.add_argument("--upstream", type=Path, default=ROOT / "build/rattle")
+    cli.add_argument(
+        "--losses", action="store_true", help="mutate the redundant purchase and its table"
+    )
     args = cli.parse_args()
     with tempfile.TemporaryDirectory(prefix="ww-bad-pipeline-") as folder:
-        run(args.project, args.bundle, args.upstream.resolve(), Path(folder))
+        run(args.project, args.bundle, args.upstream.resolve(), Path(folder), losses=args.losses)

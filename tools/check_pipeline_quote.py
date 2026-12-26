@@ -37,16 +37,15 @@ LIBRARIES = {
 }
 
 
-def source(config, bundle):
+def replay(config, bundle):
     project = Project(*load_project(config), seconds=420)
     data = read_files(bundle, project.binding, max_files=MAX_FILES)
     expect(len(data["allocation.json"]) <= 1 << 20, "Oversized allocation subject")
     result = Pipeline(project, read_record(data, "allocation.json"), timeout=420)
     verify_artifacts(result, data, 420, measurements=True, viewer=True)
-    text, names = hardware(result, data, *emit(result))
     return (
-        text,
-        names,
+        result,
+        data,
         {
             "binding": project.binding,
             "rattle": result.trees.kernel_hash,
@@ -55,6 +54,12 @@ def source(config, bundle):
             "monitors": {p.name: digest(data[p.name + "-monitor.sv"]) for p in result.points},
         },
     )
+
+
+def source(config, bundle):
+    result, data, inputs = replay(config, bundle)
+    text, names = hardware(result, data, *emit(result))
+    return text, names, inputs
 
 
 if __name__ == "__main__":

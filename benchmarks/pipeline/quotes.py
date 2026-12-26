@@ -17,12 +17,19 @@ from wirewitness.pipeline import Pipeline
 from wirewitness.spec import load_project, require
 
 
-def inputs():
+def inputs(losses=False):
     cfg, sources = load_project(ROOT / "src/wirewitness/examples/denied.json")
-    yield "denied", cfg, sources, 5, 2, [(2, 11), (3, 7), (5, 0)]
+    if losses:
+        yield "denied", cfg, sources, 5, 2, 1, [(3, 18), (4, 7)]
+        yield "shared", cfg, sources, 5, 2, 2, [(4, 18), (5, 7)]
+        yield "absent", cfg, sources, 0, 0, 1, []
+        gap = {**cfg, "observed": ["lost", "stages[2]"], "candidates": cfg["candidates"][:1]}
+        yield "gap", gap, sources, 5, 0, 1, [(3, 7), (5, 0)]
+        return
+    yield "denied", cfg, sources, 5, 2, 0, [(2, 11), (3, 7), (5, 0)]
     late = {**cfg, "observed": ["stages[2]"], "candidates": []}
-    yield "late", late, sources, 2, 2, []
-    yield "zero", cfg, sources, 0, 0, [(0, 0)]
+    yield "late", late, sources, 2, 2, 0, []
+    yield "zero", cfg, sources, 0, 0, 0, [(0, 0)]
     # This question about the OpenTitan filter concerns its sampled
     # input, independent of the filtered decision.
     c, sources = load_project(ROOT / "integration/filters/vector.json")
@@ -34,13 +41,13 @@ def inputs():
             {"name": "Even", "signals": ["stored_vector_q[1]", "stored_vector_q[3]"], "cost": 8},
         ],
     )
-    yield "filter", c, sources, 2, 1, [(0, 8), (1, 3)]
+    yield "filter", c, sources, 2, 1, 0, [(0, 8), (1, 3)]
 
 
-def check(out, prove):
+def check(out, prove, losses=False):
     out.mkdir(parents=True)
     receipts = {}
-    for name, cfg, files, delay, prior, expected in inputs():
+    for name, cfg, files, delay, prior, erasures, expected in inputs(losses):
         wd = out / name
         wd.mkdir()
         config = wd / "inputs.json"
@@ -48,7 +55,7 @@ def check(out, prove):
         for file, body in files.items():
             (wd / file).write_text(body)
         project = Project(*load_project(config), seconds=420)
-        curve = Pipeline(project, delay=delay, history=prior, timeout=420)
+        curve = Pipeline(project, delay=delay, history=prior, erasures=erasures, timeout=420)
         require(
             curve.complete and [(p.bits, p.cost) for p in curve.points] == expected,
             f"Wrong price or data capacity for {name}",
@@ -69,7 +76,7 @@ def check(out, prove):
             [
                 sys.executable,
                 "-B",
-                ROOT / "tools/check_pipeline_quote.py",
+                ROOT / ("tools/check_erasure_quote.py" if losses else "tools/check_pipeline_quote.py"),
                 config,
                 bundle,
                 "--out",
@@ -86,7 +93,21 @@ def check(out, prove):
         )
         claims = set(r["statements"])
         require({"forced", "ordered", "linked", "fits"} <= claims, "Missing graph claims")
-        if expected:
+        if losses:
+            base = {
+                "physical",
+                "bounded",
+                "complete",
+                "channels",
+                "exhaustive",
+                "charge",
+                "minimum" if expected else "impossible",
+            }
+            for k, _ in expected:
+                base.update(f"{tag}-b{k}" for tag in ("price", "exact", "accept", "lower", "optimal"))
+                base.update(f"lane-b{k}-{j}" for j in range(erasures + 1))
+            require(base <= claims, "Missing erasure price or coverage claims")
+        elif expected:
             require(
                 "minimum" in claims
                 and all(
@@ -108,6 +129,7 @@ def check(out, prove):
                 ROOT / "tests/check_pipeline_rejections.py",
                 wd / "inputs.json",
                 wd / "curve",
+                *(["--losses"] if losses else []),
             ],
             check=True,
             timeout=1200,
@@ -118,6 +140,9 @@ def check(out, prove):
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--out", type=Path, required=True, help="fresh working directory")
-    p.add_argument("--prove", action="store_true", help="check AnTT terms and ten false variants")
+    p.add_argument("--prove", action="store_true", help="check AnTT terms and false variants")
+    p.add_argument(
+        "--losses", action="store_true", help="check redundant purchases with event-wise losses"
+    )
     args = p.parse_args()
-    check(args.out.resolve(), args.prove)
+    check(args.out.resolve(), args.prove, args.losses)
