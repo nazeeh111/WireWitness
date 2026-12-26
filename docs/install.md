@@ -13,7 +13,7 @@ The measured EDA environment was [OSS CAD Suite 2026-10-25](https://github.com/Y
 
 Run `./ww` directly from this checkout. The host uses the Python standard library. A wheel or `python3 -m pip install .` gives the `wirewitness` command. The wheel contains the host, offline studio, fonts and examples. Install the native checker separately.
 
-[WireWitness 0.6.0 is available on GitHub](https://github.com/nazeeh111/WireWitness/releases/tag/v0.6.0). The Linux archive includes the native checker. The wheel and a plain source checkout require the [separate checker](#wheel-and-standalone-checker) or a local build.
+The commands below target WireWitness 0.7.0. Check [published downloads](https://github.com/nazeeh111/WireWitness/releases) before starting. If the latest available version is [0.6.0](https://github.com/nazeeh111/WireWitness/releases/tag/v0.6.0), set `version=0.6.0` in the download commands or run this checkout with the same standalone checker for `qualify` and the flag audit. The Linux archive includes the native checker. The wheel and a plain source checkout require the [separate checker](#wheel-and-standalone-checker) or a local build.
 
 ## Linux download with native checker
 
@@ -23,7 +23,7 @@ Start in an empty directory. This example verifies the download against the publ
 
 ```sh
 set -eu
-version=0.6.0
+version=0.7.0
 base=https://github.com/nazeeh111/WireWitness/releases/download/v$version
 pkg=wirewitness-$version-linux-x86_64
 curl -fLO "$base/$pkg.tar.gz"
@@ -48,7 +48,7 @@ On the same Linux platform you can also install the Python host in an environmen
 
 ```sh
 set -eu
-version=0.6.0
+version=0.7.0
 base=https://github.com/nazeeh111/WireWitness/releases/download/v$version
 wheel=wirewitness-$version-py3-none-any.whl
 checker=wirewitness-kernel-linux-x86_64
@@ -65,6 +65,8 @@ python3 -m venv .venv
 ```
 
 ### Upgrades
+
+**From 0.6.0** · The 0.7.0 host adds [monitors that report missing results](qualify.md), [shared delay memory](../integration/erasures/qualified/word.md) and [VCD checks for recorded flags](flag-audit.md). The native checker is unchanged. Existing bounded-loss monitors still require delivery. To get the new Known output, keep the allocation, run `ww qualify` into a fresh directory and connect its presence pins and outputs. Replay older exports in place.
 
 **From 0.5.0** · The 0.6.0 host adds [delayed-copy planning, flagged erasures and aligned VCD replay](pipeline.md). It reuses the 0.5.0 native checker. Keep the entire original evidence directory together. Older proof and viewer data are accepted only through the compatible replay paths. Use `ww doctor` after changing the host or checker.
 

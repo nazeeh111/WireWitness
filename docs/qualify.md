@@ -8,7 +8,7 @@ Use `qualify` on a pipeline plan to preserve its probe wiring and expose a separ
 
 ## Try the pulse
 
-Use the development checkout with the native checker, Yosys, Z3 and Icarus. This command is newer than 0.6.0. Choose fresh output directories.
+Use WireWitness 0.7.0 or later with the native checker, Yosys, Z3 and Icarus. Choose fresh output directories.
 
 ```sh
 ./ww init trial --example denied

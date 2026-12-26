@@ -14,11 +14,15 @@ import release
 
 
 class ReleaseTests(unittest.TestCase):
-    def test_package_and_bazel_versions(self):
+    def test_package_bazel_and_citation_versions(self):
         root = Path(__file__).resolve().parents[1]
         for name in ("MODULE.bazel", "pyproject.toml"):
             text = (root / name).read_text()
             self.assertIn(f'version = "{release.VERSION}"', text)
+        versions = [
+            s for s in (root / "CITATION.cff").read_text().splitlines() if s.startswith("version:")
+        ]
+        self.assertEqual(versions, [f"version: {release.VERSION}"])
 
     def test_notice_inventory_and_contents(self):
         name = "LICENSE"
