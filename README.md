@@ -19,6 +19,8 @@ An OpenTitan filter needs five consecutive highs. Your trace lost one input read
 2. Select **Recover the missing bit with Age 2**. An existing history register exposes sample 1 again at sample 3. The bit was high. When the input falls at sample 4, the answer is certain.
 3. Give the monitor **one data bit**. See why it now needs two extra wires. Inspect the histories a cheaper monitor would confuse, then download the RTL, both recordings and the evidence.
 
+[LEARN.md](LEARN.md)
+
 The [probe planner](docs/allocation.md) finds four minimum-price choices. The monitor assumes intact inputs. The missing reading is in the recording. [Native Rattle](kernel/src/main.rt) checks the evidence for the reported price intervals. [AnTT proofs](docs/verification.md#pricing-probes-against-data-memory) establish the underlying arguments and check five small scheduled monitors down to their decoded case tables. Both tools come from [Anthropic's Rattle project](https://github.com/anthropics/rattle).
 
 ## How can one working probe every clock still miss the pulse?
