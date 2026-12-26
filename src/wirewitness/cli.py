@@ -619,7 +619,12 @@ def parser():
             c.add_argument(
                 "--plan", metavar="NAME", help="pin order of a named allocation, for example s3"
             )
-            for kind in ("track", "horizon", "allocation"):
+            c.add_argument(
+                "--report-bus",
+                metavar="PATH",
+                help="audit {valid,known,alarm,sticky} after a sampled reset with --from-qualification",
+            )
+            for kind in ("track", "horizon", "allocation", "qualification"):
                 source.add_argument(f"--from-{kind}", type=Path, help=f"recheck the plant from {kind}")
         if name in ("diagnose", "resolve", "scan"):
             c.add_argument("capture", type=Path)

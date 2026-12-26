@@ -33,7 +33,7 @@ def tiny(moves, samples, width, initial=1, at=None):
     obj = SimpleNamespace(states=range(size), ports=range(width), moves=moves)
     scan = Sweep(Transfers(obj), samples, initial)
     target = scan.focus() if at is None else at
-    data = SimpleNamespace(sweep=scan, times=range(len(samples)), delivery=None)
+    data = SimpleNamespace(sweep=scan, times=range(len(samples)), delivery=None, audit=None)
     csv = Scan.timeline(data)
     report = {
         "samples": len(samples),
