@@ -132,6 +132,8 @@ jobs:
         run: python3 -B benchmarks/pipeline/prices.py --native --compare
       - name: Compare pre-edge delivery and alarms on two masked Icarus captures
         run: python3 -B integration/erasures/run.py --out build/loss --compare
+      - name: Induct on three installed 128-stage filters and check a missed reset
+        run: python3 -B integration/erasures/deep/run.py --out build/deep --compare
       - name: Compare both observation directions against an independent subset construction
         run: |
           python3 -B benchmarks/horizon/test_windows.py

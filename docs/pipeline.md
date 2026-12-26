@@ -44,6 +44,12 @@ Drive `ww_present[i]` on either wrapper, or `present[i]` on the standalone monit
 
 For each event at time `u`, at least one of the selected copies must be present at its own arrival time `u + age[i]`. Missed data on the other lanes may be arbitrary. The monitor carries the earliest available value and overwrites it on a later valid copy. No mask history is stored. **Valid means the deadline has arrived.** This circuit does not detect a violation of the delivery assumption. A failed sensor that silently supplies a wrong bit, a missing clock or a delayed validity flag is outside the model.
 
+### When the input has a long history
+
+The [128-stage OpenTitan study](../integration/erasures/deep/README.md) varies the loss budget from zero to three. At a 127-clock deadline, the two designs tolerating one missing copy use 96 or 127 data registers. The cheaper probe menu requires 31 more registers. A separate induction checks the three redundant installations against the original filter.
+
+The study also shows why every reset must reach an edge. A pulse between samples 40 and 41 clears the filter's delay line. The reporter misses that reset and still expects the old data. At sample 134 a late zero overwrites a correctly received one, even though `valid` remains high. Hold reset across a rising edge to restart both histories.
+
 ## Diagnose a recording
 
 ```sh

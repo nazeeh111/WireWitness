@@ -45,4 +45,15 @@ The [Icarus bench](bench.sv) compares each installation against the original des
 
 ## Interpreting hardware costs
 
+[Raw Linux record](results.json) · [Pinned run](https://github.com/nazeeh111/WireWitness/actions/runs/51948468242) · [Measured source](https://github.com/nazeeh111/WireWitness/tree/7b5a9ed99602673557ee65c6a4acb8cf45a9b01a/integration/erasures/deep)
+
+| Installed design | FF | LUT4 | Placed logic cells | Cells above baseline | Estimated MHz |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Filter alone | 128 | 88 | 218 | 0 | 128.866 |
+| One missing, price 1 | 264 | 104 | 363 | 145 | 128.403 |
+| One missing, price 5 | 233 | 103 | 331 | 113 | 127.926 |
+| Two missing, price 5 | 264 | 104 | 363 | 145 | 121.418 |
+
+At one erasure, increasing the tap budget from one to five saved **31 flip-flops and 32 placed cells**. With two erasures, the third copy restored tolerance at the same cell count as the cheaper one-erasure design. Similar area does not guarantee similar timing. Across three installations, Icarus counted 6,990 valid reports and 2,950 alarms **per design**. All three induction runs closed at length one. The four price curves used 25 native questions in total. The recorded study took 18.891 seconds with a peak child RSS of 104,304,640 bytes.
+
 The study maps all six standalone monitors and independently routes the original filter and all three redundant installations. Yosys and nextpnr target an iCE40 HX8K CT256 at 48 MHz with seed 1 and unconstrained pins. Compare the installed top against the same parameterized original. The installed netlist includes the monitor and excludes external acquisition of the presence flags. Timing is a placement estimate from one seed. No physical FPGA measurement is implied. The resource record gives elapsed time and the largest child-process RSS reported by the operating system.

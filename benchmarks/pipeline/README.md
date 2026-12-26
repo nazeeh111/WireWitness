@@ -1,6 +1,6 @@
 # How much state does a delayed event cost?
 
-[Run the experiment](../../docs/pipeline.md) · [External RTL](../../integration/transport/README.md) · [Recordings](../../integration/erasures/) · [Concrete proof receipts](../../docs/evidence/pipeline-quotes.json)
+[Run the experiment](../../docs/pipeline.md) · [External RTL](../../integration/transport/results.md) · [Deep filter](../../integration/erasures/deep/) · [Recordings](../../integration/erasures/) · [Concrete proof receipts](../../docs/evidence/pipeline-quotes.json)
 
 ## Result
 

@@ -1,0 +1,921 @@
+{
+  "data": {
+    "curves": {
+      "e0": {
+        "binding": {
+          "netlist": "4348a97204af4573e7ac82588650846e31ef1d73f2ed9a91ffcf7398c41e389d",
+          "project": "8abcd78d72415acfa92e0db9c567af7b1bdccf04d9534c65cae91299a95a2a05",
+          "sources": {
+            "prim_filter.sv": "a93454041ca882103395f8b1ce418591368de67b6e60edd395a8a158494c554a"
+          }
+        },
+        "cuts": [
+          {
+            "kind": "packing",
+            "separators": [
+              2
+            ],
+            "states": 79228162514264337593543950336
+          },
+          {
+            "kind": "packing",
+            "separators": [
+              0,
+              1,
+              2
+            ],
+            "states": 170141183460469231731687303715884105728
+          }
+        ],
+        "kernel_sha256": "9664eb2701e2a98ca8a0a2e52a4aebd40e28584494325bb3b78f4b612f3ad90b",
+        "minimum_states": 1,
+        "points": [
+          {
+            "active": [
+              0,
+              1
+            ],
+            "bits": 0,
+            "charges": [
+              [
+                0,
+                4
+              ]
+            ],
+            "cost": 4,
+            "minimal_at_price": true,
+            "monitor": {
+              "age": 127,
+              "data_bits": 0,
+              "delay": 127,
+              "kind": "pipeline",
+              "phase_bits": 8,
+              "previous_samples": 7,
+              "state_bits": 9,
+              "sticky_bits": 1
+            },
+            "name": "b0",
+            "pins": [
+              {
+                "index": 0,
+                "net": "stored_vector_q[126]",
+                "oldest": 0
+              }
+            ],
+            "price_through": 79228162514264337593543950335,
+            "rtl": "b0-monitor.sv",
+            "selected": [
+              2
+            ],
+            "states": 1
+          },
+          {
+            "active": [
+              1
+            ],
+            "bits": 96,
+            "charges": [
+              [
+                0,
+                1
+              ]
+            ],
+            "cost": 1,
+            "minimal_at_price": true,
+            "monitor": {
+              "age": 31,
+              "data_bits": 96,
+              "delay": 127,
+              "kind": "pipeline",
+              "phase_bits": 8,
+              "previous_samples": 7,
+              "state_bits": 105,
+              "sticky_bits": 1
+            },
+            "name": "b96",
+            "pins": [
+              {
+                "index": 0,
+                "net": "stored_vector_q[30]",
+                "oldest": 0
+              }
+            ],
+            "price_through": 170141183460469231731687303715884105727,
+            "rtl": "b96-monitor.sv",
+            "selected": [
+              0
+            ],
+            "states": 79228162514264337593543950336
+          },
+          {
+            "active": [],
+            "bits": 127,
+            "charges": null,
+            "cost": 0,
+            "minimal_at_price": true,
+            "monitor": {
+              "age": 0,
+              "data_bits": 127,
+              "delay": 127,
+              "kind": "pipeline",
+              "phase_bits": 8,
+              "previous_samples": 7,
+              "state_bits": 136,
+              "sticky_bits": 1
+            },
+            "name": "b127",
+            "pins": [
+              {
+                "index": 0,
+                "net": "filter_i",
+                "oldest": 0
+              }
+            ],
+            "price_through": null,
+            "rtl": "b127-monitor.sv",
+            "selected": [],
+            "states": 170141183460469231731687303715884105728
+          }
+        ],
+        "proof": "rattle",
+        "questions": 7,
+        "replay": {
+          "bit_cost": 0,
+          "budget": null,
+          "data_bits": null,
+          "data_states": 170141183460469231731687303715884105727,
+          "name": "b96",
+          "required_price": 1,
+          "status": "optimal",
+          "total": 1
+        },
+        "sha256": {
+          "allocation.json": "fc220d0099f8120fbcd05c2c538cef415ffc44b9bdc51b2d1c64ca2b91a2bb47",
+          "b0-instrumented.sv": "9fd4c3d50ef40edb326fd617a3428eddc2fe2ad79d5934ed972020d947627ad1",
+          "b0-monitor.sv": "beebfd7ddc782631a5b73fa6b0b9974744fb6907ce3b322624aa499f6a96a1d2",
+          "b127-attached.sv": "448be3066b65e4e97eb3432ef4bae1c02a7da7735b0a2adf21260fd17055621e",
+          "b127-instrumented.sv": "936331a362a36b4b6cea975bdeb427eef8885b6821fc3328a532c5b875467dfe",
+          "b127-monitor.sv": "08581e111e9fe3dba262dabf3c04b7b49e84ac5401bb2bd325e814780ee4977a",
+          "b96-instrumented.sv": "1932587706623c1e0d61a9a96fd346fbca2b829891457dab02a49391f4b26c40",
+          "b96-monitor.sv": "80155c4b5ee7c01e4e26d67bf7fbcf969a591942262a75a50b1033361c1b16c1",
+          "closed.ww": "30d918cfc9e99a0229e3391f2975c184f53ada2eda32454e22b37fe036547357"
+        },
+        "status": "exact",
+        "validation": {
+          "b0": {
+            "dut_preservation": {
+              "dut_output_bits": 1,
+              "state_bits": 128,
+              "tap_bus_bits": 1
+            },
+            "pipeline_relation": "all_binary_transitions",
+            "simulated_reset_edges": 3,
+            "simulated_samples": 411,
+            "yosys_step_checks": 2
+          },
+          "b127": {
+            "attachment": {
+              "dut_ports": 5,
+              "pin_bits": 1
+            },
+            "dut_preservation": {
+              "dut_output_bits": 1,
+              "state_bits": 128,
+              "tap_bus_bits": 1
+            },
+            "pipeline_relation": "all_binary_transitions",
+            "simulated_reset_edges": 3,
+            "simulated_samples": 538,
+            "yosys_step_checks": 2
+          },
+          "b96": {
+            "dut_preservation": {
+              "dut_output_bits": 1,
+              "state_bits": 128,
+              "tap_bus_bits": 1
+            },
+            "pipeline_relation": "all_binary_transitions",
+            "simulated_reset_edges": 3,
+            "simulated_samples": 507,
+            "yosys_step_checks": 2
+          }
+        }
+      },
+      "e1": {
+        "binding": {
+          "netlist": "4348a97204af4573e7ac82588650846e31ef1d73f2ed9a91ffcf7398c41e389d",
+          "project": "8abcd78d72415acfa92e0db9c567af7b1bdccf04d9534c65cae91299a95a2a05",
+          "sources": {
+            "prim_filter.sv": "a93454041ca882103395f8b1ce418591368de67b6e60edd395a8a158494c554a"
+          }
+        },
+        "cuts": [
+          {
+            "cost": null,
+            "erased": [
+              127
+            ],
+            "example": [
+              0,
+              1,
+              2
+            ],
+            "from_age": 32,
+            "kind": "coverage",
+            "separators": [
+              2
+            ],
+            "states": 79228162514264337593543950336
+          },
+          {
+            "cost": 5,
+            "erased": [
+              31
+            ],
+            "example": [
+              0
+            ],
+            "from_age": 1,
+            "kind": "coverage",
+            "separators": [
+              0,
+              1,
+              2
+            ],
+            "states": 170141183460469231731687303715884105728
+          },
+          {
+            "cost": 1,
+            "erased": [
+              0
+            ],
+            "example": [],
+            "from_age": 0,
+            "kind": "coverage",
+            "separators": [
+              0,
+              1,
+              2
+            ],
+            "states": null
+          }
+        ],
+        "kernel_sha256": "9664eb2701e2a98ca8a0a2e52a4aebd40e28584494325bb3b78f4b612f3ad90b",
+        "minimum_states": 79228162514264337593543950336,
+        "points": [
+          {
+            "active": [
+              1,
+              2
+            ],
+            "bits": 96,
+            "charges": null,
+            "cost": 5,
+            "minimal_at_price": true,
+            "monitor": {
+              "age": 31,
+              "ages": [
+                127,
+                31
+              ],
+              "data_bits": 96,
+              "delay": 127,
+              "erasures": 1,
+              "kind": "pipeline",
+              "phase_bits": 8,
+              "previous_samples": 7,
+              "state_bits": 105,
+              "sticky_bits": 1
+            },
+            "name": "b96",
+            "pins": [
+              {
+                "index": 0,
+                "net": "stored_vector_q[126]",
+                "oldest": 0
+              },
+              {
+                "index": 1,
+                "net": "stored_vector_q[30]",
+                "oldest": 0
+              }
+            ],
+            "price_through": 170141183460469231731687303715884105727,
+            "rtl": "b96-monitor.sv",
+            "selected": [
+              0,
+              2
+            ],
+            "states": 79228162514264337593543950336
+          },
+          {
+            "active": [
+              2
+            ],
+            "bits": 127,
+            "charges": null,
+            "cost": 1,
+            "minimal_at_price": true,
+            "monitor": {
+              "age": 0,
+              "ages": [
+                0,
+                31
+              ],
+              "data_bits": 127,
+              "delay": 127,
+              "erasures": 1,
+              "kind": "pipeline",
+              "phase_bits": 8,
+              "previous_samples": 7,
+              "state_bits": 136,
+              "sticky_bits": 1
+            },
+            "name": "b127",
+            "pins": [
+              {
+                "index": 0,
+                "net": "filter_i",
+                "oldest": 0
+              },
+              {
+                "index": 1,
+                "net": "stored_vector_q[30]",
+                "oldest": 0
+              }
+            ],
+            "price_through": null,
+            "rtl": "b127-monitor.sv",
+            "selected": [
+              0
+            ],
+            "states": 170141183460469231731687303715884105728
+          }
+        ],
+        "proof": "rattle",
+        "questions": 7,
+        "replay": {
+          "bit_cost": 0,
+          "budget": null,
+          "data_bits": null,
+          "data_states": 170141183460469231731687303715884105727,
+          "name": "b96",
+          "required_price": 5,
+          "status": "optimal",
+          "total": 5
+        },
+        "sha256": {
+          "allocation.json": "b8cc688969701f6406a240e6055ada343342e2cf5031314ded0484572fc4e7f8",
+          "b127-instrumented.sv": "c67090a3d4a8e543ce771d814ca2583ed1430461a49db6e806cdfa329923246b",
+          "b127-monitor.sv": "b57a06e4d6055022c4a6ed966c91746fd1db640182df92f45e9d8b905c08793a",
+          "b96-instrumented.sv": "32d9646c38bdc15593a3a45e854f07cfb30d054304b02d6ff0c59e4e43694ea6",
+          "b96-monitor.sv": "1ac6aec01253e77911fb3f9eb3e69a4147348f0ea6f4c5420ec7ff5438b2589e",
+          "closed.ww": "286c5cb00400511c8bdcc0ff8b62062a12921fbb08b913cf4a259ebe1c30c385"
+        },
+        "status": "exact",
+        "validation": {
+          "b127": {
+            "dut_preservation": {
+              "dut_output_bits": 1,
+              "state_bits": 128,
+              "tap_bus_bits": 2
+            },
+            "pipeline_relation": "all_binary_transitions",
+            "simulated_reset_edges": 3,
+            "simulated_samples": 542,
+            "yosys_step_checks": 2
+          },
+          "b96": {
+            "dut_preservation": {
+              "dut_output_bits": 1,
+              "state_bits": 128,
+              "tap_bus_bits": 2
+            },
+            "pipeline_relation": "all_binary_transitions",
+            "simulated_reset_edges": 3,
+            "simulated_samples": 511,
+            "yosys_step_checks": 2
+          }
+        }
+      },
+      "e2": {
+        "binding": {
+          "netlist": "4348a97204af4573e7ac82588650846e31ef1d73f2ed9a91ffcf7398c41e389d",
+          "project": "8abcd78d72415acfa92e0db9c567af7b1bdccf04d9534c65cae91299a95a2a05",
+          "sources": {
+            "prim_filter.sv": "a93454041ca882103395f8b1ce418591368de67b6e60edd395a8a158494c554a"
+          }
+        },
+        "cuts": [
+          {
+            "cost": null,
+            "erased": [
+              31,
+              127
+            ],
+            "example": [
+              0,
+              1,
+              2
+            ],
+            "from_age": 1,
+            "kind": "coverage",
+            "separators": [
+              0,
+              1,
+              2
+            ],
+            "states": 170141183460469231731687303715884105728
+          },
+          {
+            "cost": 5,
+            "erased": [
+              0
+            ],
+            "example": [],
+            "from_age": 0,
+            "kind": "coverage",
+            "separators": [
+              0,
+              1,
+              2
+            ],
+            "states": null
+          }
+        ],
+        "kernel_sha256": "9664eb2701e2a98ca8a0a2e52a4aebd40e28584494325bb3b78f4b612f3ad90b",
+        "minimum_states": 170141183460469231731687303715884105728,
+        "points": [
+          {
+            "active": [
+              1
+            ],
+            "bits": 127,
+            "charges": null,
+            "cost": 5,
+            "minimal_at_price": true,
+            "monitor": {
+              "age": 0,
+              "ages": [
+                0,
+                127,
+                31
+              ],
+              "data_bits": 127,
+              "delay": 127,
+              "erasures": 2,
+              "kind": "pipeline",
+              "phase_bits": 8,
+              "previous_samples": 7,
+              "state_bits": 136,
+              "sticky_bits": 1
+            },
+            "name": "b127",
+            "pins": [
+              {
+                "index": 0,
+                "net": "filter_i",
+                "oldest": 0
+              },
+              {
+                "index": 1,
+                "net": "stored_vector_q[126]",
+                "oldest": 0
+              },
+              {
+                "index": 2,
+                "net": "stored_vector_q[30]",
+                "oldest": 0
+              }
+            ],
+            "price_through": null,
+            "rtl": "b127-monitor.sv",
+            "selected": [
+              0,
+              2
+            ],
+            "states": 170141183460469231731687303715884105728
+          }
+        ],
+        "proof": "rattle",
+        "questions": 6,
+        "replay": {
+          "bit_cost": 0,
+          "budget": null,
+          "data_bits": null,
+          "data_states": 170141183460469231731687303715884105727,
+          "name": null,
+          "status": "infeasible"
+        },
+        "sha256": {
+          "allocation.json": "060094a2f5bfc3e5adf6dd774d2a8f0f3bb7fe4f79f9a82354d4355e5f705fa9",
+          "b127-instrumented.sv": "fe707efc8023f7589315a95b87ed0e1178de9d619f68d8aa90ec71c73725e887",
+          "b127-monitor.sv": "41daf3bc883e91dd9507f663ace3e1489237e609246c6c2534e2fa4d7d216e7d",
+          "closed.ww": "c3ad3d8efd7fa54ea0911ca3c5558e68209ba0295480b847309f608cdaa27a23"
+        },
+        "status": "exact",
+        "validation": {
+          "b127": {
+            "dut_preservation": {
+              "dut_output_bits": 1,
+              "state_bits": 128,
+              "tap_bus_bits": 3
+            },
+            "pipeline_relation": "all_binary_transitions",
+            "simulated_reset_edges": 3,
+            "simulated_samples": 544,
+            "yosys_step_checks": 2
+          }
+        }
+      },
+      "e3": {
+        "binding": {
+          "netlist": "4348a97204af4573e7ac82588650846e31ef1d73f2ed9a91ffcf7398c41e389d",
+          "project": "8abcd78d72415acfa92e0db9c567af7b1bdccf04d9534c65cae91299a95a2a05",
+          "sources": {
+            "prim_filter.sv": "a93454041ca882103395f8b1ce418591368de67b6e60edd395a8a158494c554a"
+          }
+        },
+        "cuts": [
+          {
+            "cost": null,
+            "erased": [
+              0,
+              31,
+              127
+            ],
+            "example": [
+              0,
+              1,
+              2
+            ],
+            "from_age": 0,
+            "kind": "coverage",
+            "separators": [
+              0,
+              1,
+              2
+            ],
+            "states": null
+          }
+        ],
+        "kernel_sha256": "9664eb2701e2a98ca8a0a2e52a4aebd40e28584494325bb3b78f4b612f3ad90b",
+        "minimum_states": null,
+        "points": [],
+        "proof": "rattle",
+        "questions": 5,
+        "replay": {
+          "bit_cost": 0,
+          "budget": null,
+          "data_bits": null,
+          "data_states": 170141183460469231731687303715884105727,
+          "name": null,
+          "status": "hidden"
+        },
+        "sha256": {
+          "allocation.json": "a5dbb7e6713a7b25e80ca13d5a76a747320e1812c4888f537d3312b3a34da4d1",
+          "closed.ww": "93173994eca2aa9fecd7b584e00fb932c45e9eeb5844853b53ec811d9a0b8708"
+        },
+        "status": "hidden",
+        "validation": {}
+      }
+    },
+    "input_sha256": {
+      "LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+      "NOTICE": "62f0dcbe98a3959e7514b48f939750491de8e3848b47831e8e560af3b8c04d62",
+      "bench.sv": "c245b48dbba21e9400b283c585eaee8eefa7f13cfd4cd5d8b65e2bf6e9283f00",
+      "invariant.sv": "6e04e4cfee06ff8bf9e1694b3aac2b49535f83ea67f7b5021dcdeffb07ca3f76",
+      "prim_filter.sv": "a93454041ca882103395f8b1ce418591368de67b6e60edd395a8a158494c554a",
+      "project.json": "8c289e327b1cf264050ba3f5d69a4f7a0f75509ffe24baaf4698a6182d94141b"
+    },
+    "installations": {
+      "e1/b127": {
+        "ages": [
+          0,
+          31
+        ],
+        "simulation": {
+          "blank": 1465,
+          "full": 2815,
+          "hits": 2950,
+          "live": 6990,
+          "resets": 18,
+          "samples": 9300
+        },
+        "yosys": {
+          "result": "inductive",
+          "script_sha256": "c51448d6c00346f0934be44522cc23fb4add901b23376ad5fa923df381522a7c"
+        }
+      },
+      "e1/b96": {
+        "ages": [
+          127,
+          31
+        ],
+        "simulation": {
+          "blank": 470,
+          "full": 1873,
+          "hits": 2950,
+          "live": 6990,
+          "resets": 18,
+          "samples": 9300
+        },
+        "yosys": {
+          "result": "inductive",
+          "script_sha256": "f84b537714107c9b3dd97bc5c2b68698c6a707d8267e5e0d03e8ebf7e7fed0c4"
+        }
+      },
+      "e2/b127": {
+        "ages": [
+          0,
+          127,
+          31
+        ],
+        "simulation": {
+          "blank": 1413,
+          "full": 1527,
+          "hits": 2950,
+          "live": 6990,
+          "resets": 18,
+          "samples": 9300
+        },
+        "yosys": {
+          "result": "inductive",
+          "script_sha256": "57951ebf5160bd70ee570a34bb14b60f71dbd37b720c651272ad0dbe8b6b1e6e"
+        }
+      }
+    },
+    "inverted_presence": {
+      "result": "counterexample",
+      "script_sha256": "adcedeeb5520d2b97dda544e0d024047887d3b3d6c082418f797cc9d49561eca"
+    },
+    "mapping": {
+      "installed": {
+        "baseline": {
+          "carry": 0,
+          "cells": {
+            "$scopeinfo": 1,
+            "SB_DFFER": 1,
+            "SB_DFFR": 127,
+            "SB_LUT4": 88
+          },
+          "ff": 128,
+          "lut4": 88,
+          "ram": 0,
+          "route": {
+            "clock_mhz": {
+              "clk_i$SB_IO_IN_$glb_clk": 128.866
+            },
+            "logic_cells": 218,
+            "part": "iCE40-HX8K-CT256",
+            "pin_constraints": false,
+            "seed": 1,
+            "target_mhz": 48,
+            "unconstrained_io": true
+          }
+        },
+        "e1/b127": {
+          "carry": 6,
+          "cells": {
+            "$scopeinfo": 2,
+            "SB_CARRY": 6,
+            "SB_DFFER": 1,
+            "SB_DFFESR": 9,
+            "SB_DFFR": 127,
+            "SB_DFFSR": 127,
+            "SB_LUT4": 104
+          },
+          "ff": 264,
+          "lut4": 104,
+          "ram": 0,
+          "route": {
+            "clock_mhz": {
+              "clk_i$SB_IO_IN_$glb_clk": 128.403
+            },
+            "logic_cells": 363,
+            "part": "iCE40-HX8K-CT256",
+            "pin_constraints": false,
+            "seed": 1,
+            "target_mhz": 48,
+            "unconstrained_io": true
+          }
+        },
+        "e1/b96": {
+          "carry": 6,
+          "cells": {
+            "$scopeinfo": 2,
+            "SB_CARRY": 6,
+            "SB_DFFER": 1,
+            "SB_DFFESR": 9,
+            "SB_DFFR": 127,
+            "SB_DFFSR": 96,
+            "SB_LUT4": 103
+          },
+          "ff": 233,
+          "lut4": 103,
+          "ram": 0,
+          "route": {
+            "clock_mhz": {
+              "clk_i$SB_IO_IN_$glb_clk": 127.926
+            },
+            "logic_cells": 331,
+            "part": "iCE40-HX8K-CT256",
+            "pin_constraints": false,
+            "seed": 1,
+            "target_mhz": 48,
+            "unconstrained_io": true
+          }
+        },
+        "e2/b127": {
+          "carry": 6,
+          "cells": {
+            "$scopeinfo": 2,
+            "SB_CARRY": 6,
+            "SB_DFFER": 1,
+            "SB_DFFESR": 9,
+            "SB_DFFR": 127,
+            "SB_DFFSR": 127,
+            "SB_LUT4": 104
+          },
+          "ff": 264,
+          "lut4": 104,
+          "ram": 0,
+          "route": {
+            "clock_mhz": {
+              "clk_i$SB_IO_IN_$glb_clk": 121.418
+            },
+            "logic_cells": 363,
+            "part": "iCE40-HX8K-CT256",
+            "pin_constraints": false,
+            "seed": 1,
+            "target_mhz": 48,
+            "unconstrained_io": true
+          }
+        }
+      },
+      "standalone": {
+        "e0": {
+          "b0": {
+            "carry": 6,
+            "cells": {
+              "SB_CARRY": 6,
+              "SB_DFFESR": 9,
+              "SB_LUT4": 16
+            },
+            "ff": 9,
+            "lut4": 16,
+            "ram": 0,
+            "route": {
+              "clock_mhz": {
+                "clk$SB_IO_IN_$glb_clk": 188.324
+              },
+              "logic_cells": 20,
+              "part": "iCE40-HX8K-CT256",
+              "pin_constraints": false,
+              "seed": 1,
+              "target_mhz": 48,
+              "unconstrained_io": true
+            }
+          },
+          "b127": {
+            "carry": 6,
+            "cells": {
+              "SB_CARRY": 6,
+              "SB_DFFESR": 9,
+              "SB_DFFSR": 127,
+              "SB_LUT4": 16
+            },
+            "ff": 136,
+            "lut4": 16,
+            "ram": 0,
+            "route": {
+              "clock_mhz": {
+                "clk$SB_IO_IN_$glb_clk": 188.324
+              },
+              "logic_cells": 147,
+              "part": "iCE40-HX8K-CT256",
+              "pin_constraints": false,
+              "seed": 1,
+              "target_mhz": 48,
+              "unconstrained_io": true
+            }
+          },
+          "b96": {
+            "carry": 6,
+            "cells": {
+              "SB_CARRY": 6,
+              "SB_DFFESR": 9,
+              "SB_DFFSR": 96,
+              "SB_LUT4": 16
+            },
+            "ff": 105,
+            "lut4": 16,
+            "ram": 0,
+            "route": {
+              "clock_mhz": {
+                "clk$SB_IO_IN_$glb_clk": 188.324
+              },
+              "logic_cells": 116,
+              "part": "iCE40-HX8K-CT256",
+              "pin_constraints": false,
+              "seed": 1,
+              "target_mhz": 48,
+              "unconstrained_io": true
+            }
+          }
+        },
+        "e1": {
+          "b127": {
+            "carry": 6,
+            "cells": {
+              "SB_CARRY": 6,
+              "SB_DFFESR": 9,
+              "SB_DFFSR": 127,
+              "SB_LUT4": 18
+            },
+            "ff": 136,
+            "lut4": 18,
+            "ram": 0,
+            "route": {
+              "clock_mhz": {
+                "clk$SB_IO_IN_$glb_clk": 166.778
+              },
+              "logic_cells": 148,
+              "part": "iCE40-HX8K-CT256",
+              "pin_constraints": false,
+              "seed": 1,
+              "target_mhz": 48,
+              "unconstrained_io": true
+            }
+          },
+          "b96": {
+            "carry": 6,
+            "cells": {
+              "SB_CARRY": 6,
+              "SB_DFFESR": 9,
+              "SB_DFFSR": 96,
+              "SB_LUT4": 18
+            },
+            "ff": 105,
+            "lut4": 18,
+            "ram": 0,
+            "route": {
+              "clock_mhz": {
+                "clk$SB_IO_IN_$glb_clk": 165.235
+              },
+              "logic_cells": 118,
+              "part": "iCE40-HX8K-CT256",
+              "pin_constraints": false,
+              "seed": 1,
+              "target_mhz": 48,
+              "unconstrained_io": true
+            }
+          }
+        },
+        "e2": {
+          "b127": {
+            "carry": 6,
+            "cells": {
+              "SB_CARRY": 6,
+              "SB_DFFESR": 9,
+              "SB_DFFSR": 127,
+              "SB_LUT4": 19
+            },
+            "ff": 136,
+            "lut4": 19,
+            "ram": 0,
+            "route": {
+              "clock_mhz": {
+                "clk$SB_IO_IN_$glb_clk": 160.953
+              },
+              "logic_cells": 149,
+              "part": "iCE40-HX8K-CT256",
+              "pin_constraints": false,
+              "seed": 1,
+              "target_mhz": 48,
+              "unconstrained_io": true
+            }
+          }
+        },
+        "e3": null
+      }
+    },
+    "missed_reset": [
+      "PULSE 0 late=1 valid=1 both=1 early=1",
+      "PULSE 1 late=0 valid=1 both=0 early=1",
+      "PULSE 2 late=0 valid=0 both=0 early=0"
+    ],
+    "resources": {
+      "max_child_rss_bytes": 104304640,
+      "wall_seconds": 18.891
+    }
+  },
+  "revision": "7b5a9ed99602673557ee65c6a4acb8cf45a9b01a",
+  "tools": {
+    "checker_sha256": "9664eb2701e2a98ca8a0a2e52a4aebd40e28584494325bb3b78f4b612f3ad90b",
+    "iverilog": "Icarus Verilog version 14.0 (devel) (s20260301-670-g2b8d42dc0-dirty)",
+    "python": "3.13.18",
+    "yosys": "Yosys 0.70+219 (git sha1 5053d0e26, Release, Clang /usr/bin/clang++ 21.1.8)",
+    "z3": "Z3 version 4.15.5 - 64 bit"
+  }
+}
