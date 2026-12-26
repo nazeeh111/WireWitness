@@ -1,0 +1,289 @@
+-- Why a transition may drop columns outside the two adjacent frontiers.
+-- Work at mathematical age indices. An inactive column is zero in the
+-- live output and can contribute only through the private population.
+from std.Bool use Bool, true, false, false≢true, not, ◌||◌, ◌&&◌, and-eq-true_iff
+from std.List use List, [], ◌∷◌, ◌++◌, append_assoc
+from std.Nat use ℕ, zero, suc, ◌+◌, ◌-◌, ◌≤◌, min, add_assoc, sub-add_cancel, le_of_suc-le-suc
+from std.Nat use suc-le-suc, zero-le, le_trans, le-add_right, le_refl
+from std.Path use ap, sym, refl, ◌≡◌, ◌∙◌
+from lags use cell
+from erasures use Ages, add-one, cells, indexed, total
+from frontier use Group, Key, clip, commit, window, join, fresh, live, key, advance
+from frontier use count-agrees, tape-agrees, distinct
+
+abbrev pub Subset : ℕ → Ages → Ages → Type 0
+Subset d p u = (a : ℕ) → a ≤ d → p a ≡ true → u a ≡ true
+
+abbrev pub mask : Ages → Ages → Ages
+mask x m a = x a && m a
+
+abbrev paid : Bool → Ages → Ages
+paid b x a = b && x a
+
+-- u contains every age occurring in the prefix, including free ages.
+-- x is the current eligible group and f the union strictly after it.
+abbrev pub before : Ages → Ages → Ages → Ages
+before u x f = mask u (join x f)
+
+abbrev pub after : Ages → Ages → Ages → Ages
+after u x f = mask (join u x) f
+
+abbrev pub active : Ages → Ages → Ages → Ages
+active u x f = join (before u x f) (after u x f)
+
+-- The hypothesis is preserved as the all-actions prefix grows, even
+-- for a skip. Initially p is the free menu and u is its clipped form.
+pub grow : (d w : ℕ) (p u : Ages) (g : Group) (b : Bool) →
+    Subset d (clip d w p) u →
+    Subset d (clip d w (commit p g b)) (join u (clip d w g.0))
+grow d w p u g b old a cap on =
+    extend (window d w a) (p a) (u a) (g.0 a) b (old a cap) on
+  where
+    extend : (v z t x buy : Bool) → ((v && z) ≡ true → t ≡ true) →
+        (v && (z || buy && x)) ≡ true → (t || v && x) ≡ true
+    extend false z t x buy h ok = absurd (false≢true ok)
+    extend true true t x buy h ok = ap (λ y. y || x) (h refl)
+    extend true false true x buy h ok = refl
+    extend true false false x true h ok = ok
+    extend true false false x false h ok = absurd (false≢true ok)
+
+pub support : (d w q : ℕ) (p u : Ages) (g : Group) (gs : List Group) →
+    Subset d (clip d w p) u →
+    Subset d (cell (suc d) (key d w q (g ∷ gs) p).1) (before u (clip d w g.0) (live d w gs))
+support d w q p u g gs old a cap on =
+    let z = clip d w p in
+    let f = live d w (g ∷ gs) in
+    let found = sym (indexed (suc d) (mask z f) a (suc-le-suc cap)) ∙ on in
+    let pair = (and-eq-true_iff (z a) (f a)).0 found in
+    (and-eq-true_iff (u a) (f a)).1 (old a cap pair.0, pair.1)
+
+distribute : (z x m : Bool) → (z ≡ true → m ≡ true) →
+    (x && not z) ≡ (x && not m || x && m && not (z && m))
+distribute false false m ok = refl
+distribute false true false ok = refl
+distribute false true true ok = refl
+distribute true x false ok = absurd (false≢true (ok refl))
+distribute true true true ok = refl
+distribute true false true ok = refl
+
+separate : (z x m : Bool) →
+    (x && m && not (z && m) && not (x && not m)) ≡ (x && m && not (z && m))
+separate z false m = refl
+separate z true false = refl
+separate true true true = refl
+separate false true true = refl
+
+-- seen is the covered prefix retained in the incoming state. Count
+-- private purchased ages once, then add new ages on active columns.
+pub gain : (d : ℕ) (seen x m : Ages) → Subset d seen m →
+    total (fresh seen x) d ≡ total (fresh m x) d +
+        total (fresh (mask seen m) (mask x m)) d
+gain d seen x m ok =
+    let hidden = fresh m x in
+    let delta = fresh (mask seen m) (mask x m) in
+    count-agrees d (fresh seen x) (join hidden delta)
+        (λ a cap. distribute (seen a) (x a) (m a) (ok a cap)) ∙
+    distinct hidden delta d ∙
+    ap (λ n. total hidden d + n) (count-agrees d (fresh hidden delta) delta
+        (λ a cap. separate (seen a) (x a) (m a)))
+
+-- Equivalent implementation used when a child key is gathered by
+-- counting the union and subtracting the old active population.
+pub accounting : (d n : ℕ) (seen x : Ages) → total seen d ≤ n →
+    n - total seen d + total (join seen x) d ≡ n + total (fresh seen x) d
+accounting d n seen x ok =
+    let a = total seen d in
+    let b = total (fresh seen x) d in
+    ap (λ t. n - a + t) (distinct seen x d) ∙ sym (add_assoc (n - a) a b)
+        ∙ ap (λ t. t + b) (sub-add_cancel ok)
+
+-- Low age first. The compact vector carries one entry per active age.
+abbrev atom : Bool → Bool → List Bool
+atom true x = x ∷ []
+atom false x = []
+
+abbrev pub pack : Ages → Ages → ℕ → List Bool
+pack m x zero = atom (m zero) (x zero)
+pack m x (suc d) = pack m x d ++ atom (m (suc d)) (x (suc d))
+
+abbrev pub weight : List Bool → ℕ
+weight [] = zero
+weight (x ∷ xs) = add-one x (weight xs)
+
+swap : (x y : Bool) (n : ℕ) → add-one x (add-one y n) ≡ add-one y (add-one x n)
+swap true true n = refl
+swap true false n = refl
+swap false true n = refl
+swap false false n = refl
+
+append : (xs : List Bool) (m x : Bool) →
+    weight (xs ++ atom m x) ≡ add-one (x && m) (weight xs)
+append [] true true = refl
+append [] true false = refl
+append [] false true = refl
+append [] false false = refl
+append (y ∷ ys) m x = ap (add-one y) (append ys m x) ∙ swap y (x && m) (weight ys)
+
+pub population : (d : ℕ) (m x : Ages) → weight (pack m x d) ≡ total (mask x m) d
+population zero m x = append [] (m zero) (x zero)
+population (suc d) m x = append (pack m x d) (m (suc d)) (x (suc d))
+    ∙ ap (add-one (mask x m (suc d))) (population d m x)
+
+count-bit : (z x a : Bool) → (x && a && not (z && a)) ≡ (x && not z && a)
+count-bit z false a = refl
+count-bit false true true = refl
+count-bit false true false = refl
+count-bit true true true = refl
+count-bit true true false = refl
+
+pub compact : (d : ℕ) (seen x m : Ages) → Subset d seen m →
+    total (fresh m x) d + weight (pack m (fresh seen x) d) ≡ total (fresh seen x) d
+compact d seen x m ok =
+    ap (λ t. total (fresh m x) d + t) (population d m (fresh seen x)
+        ∙ sym (count-agrees d (fresh (mask seen m) (mask x m)) (mask (fresh seen x) m)
+            (λ a cap. count-bit (seen a) (x a) (m a)))) ∙
+    sym (gain d seen x m ok)
+
+keep-bit : (z u x f b : Bool) → (z ≡ true → (u && (x || f)) ≡ true) →
+    let m = u && (x || f) || (u || x) && f in
+    ((z && m || b && x && m) && ((u || x) && f)) ≡ ((z || b && x) && f)
+keep-bit true false x f b ok = absurd (false≢true (ok refl))
+keep-bit true true true f b ok = refl
+keep-bit true true false true b ok = refl
+keep-bit true true false false b ok = absurd (false≢true (ok refl))
+keep-bit false u x f false ok = refl
+keep-bit false u false f true ok = refl
+keep-bit false false true f true ok = both f
+  where
+    both : (v : Bool) → (v && v) ≡ v
+    both true = refl
+    both false = refl
+keep-bit false true true f true ok = refl
+
+-- A clipped, padded transition has the same count and tape as the full
+-- transition for every row whose incoming mask fits the prior frontier.
+abbrev pub narrow : (d w q : ℕ) → Ages → Group → List Group → Bool → Key d → Key d
+narrow d w q u g gs b s =
+    let x = clip d w g.0 in
+    let f = live d w gs in
+    let m = active u x f in
+    let seen = cell (suc d) s.1 in
+    let bought = paid b x in
+    let private-count = total (fresh m bought) d in
+    let extra = weight (pack m (fresh seen bought) d) in
+    let merged = join (mask seen m) (mask bought m) in
+    (min q (s.0 + private-count + extra), cells (suc d) (mask merged (after u x f)))
+
+pub equivalent : (d w q : ℕ) (u : Ages) (g : Group) (gs : List Group) (b : Bool) (s : Key d) →
+    Subset d (cell (suc d) s.1) (before u (clip d w g.0) (live d w gs)) →
+    narrow d w q u g gs b s ≡ advance d w q g gs b s
+equivalent d w q u g gs b s ok =
+    let x = clip d w g.0 in
+    let f = live d w gs in
+    let m = active u x f in
+    let seen = cell (suc d) s.1 in
+    let bought = paid b x in
+    let private-count = total (fresh m bought) d in
+    let extra = weight (pack m (fresh seen bought) d) in
+    let merged = join (mask seen m) (mask bought m) in
+    let fits = λ (a : ℕ) (cap : a ≤ d) (on : seen a ≡ true).
+        ap (λ z. z || after u x f a) (ok a cap on) in
+    let cost = add_assoc s.0 private-count extra ∙
+        ap (λ t. s.0 + t) (compact d seen bought m fits) in
+    let tape = tape-agrees (suc d) (mask merged (after u x f)) (mask (join seen bought) f)
+        (λ a cap. keep-bit (seen a) (u a) (x a) (f a) b (ok a (le_of_suc-le-suc cap))) in
+    λ i. (ap (min q) cost i, tape i)
+
+-- Projecting onto active columns commutes with each Boolean gate.
+-- Native rows reserve the maximum width across the entire problem,
+-- so each packed vector can include any common number of high zeros.
+abbrev pub lanes : (Bool → Bool → Bool) → List Bool → List Bool → List Bool
+lanes op [] ys = []
+lanes op (x ∷ xs) [] = []
+lanes op (x ∷ xs) (y ∷ ys) = op x y ∷ lanes op xs ys
+
+abbrev pub zeroes : ℕ → List Bool
+zeroes zero = []
+zeroes (suc n) = false ∷ zeroes n
+
+mod _ (op : Bool → Bool → Bool) where
+    atom-pair : (m x y : Bool) (xs ys : List Bool) →
+        lanes op (atom m x ++ xs) (atom m y ++ ys) ≡ atom m (op x y) ++ lanes op xs ys
+    atom-pair true x y xs ys = refl
+    atom-pair false x y xs ys = refl
+
+    pub lockstep : (d : ℕ) (m x y : Ages) (xs ys : List Bool) →
+        lanes op (pack m x d ++ xs) (pack m y d ++ ys) ≡
+        pack m (λ a. op (x a) (y a)) d ++ lanes op xs ys
+    lockstep zero m x y xs ys = atom-pair (m zero) (x zero) (y zero) xs ys
+    lockstep (suc d) m x y xs ys =
+        let h = m (suc d) in
+        let a = x (suc d) in
+        let b = y (suc d) in
+        let left = pack m (λ j. op (x j) (y j)) d in
+        (λ i. lanes op (append_assoc (pack m x d) (atom h a) xs i)
+            (append_assoc (pack m y d) (atom h b) ys i)) ∙
+        lockstep d m x y (atom h a ++ xs) (atom h b ++ ys) ∙
+        ap (λ v. left ++ v) (atom-pair h a b xs ys) ∙
+        sym (append_assoc left (atom h (op a b)) (lanes op xs ys))
+
+    pub padded : op false false ≡ false → (d n : ℕ) (m x y : Ages) →
+        lanes op (pack m x d ++ zeroes n) (pack m y d ++ zeroes n) ≡
+        pack m (λ a. op (x a) (y a)) d ++ zeroes n
+    padded ok d n m x y = lockstep d m x y (zeroes n) (zeroes n) ∙
+        ap (λ v. pack m (λ a. op (x a) (y a)) d ++ v) (zeros n)
+      where
+        zeros : (k : ℕ) → lanes op (zeroes k) (zeroes k) ≡ zeroes k
+        zeros zero = refl
+        zeros (suc k) = λ i. ok i ∷ zeros k i
+
+inert : (xs : List Bool) (n : ℕ) → weight (xs ++ zeroes n) ≡ weight xs
+inert [] n = initial n
+  where
+    initial : (k : ℕ) → weight (zeroes k) ≡ zero
+    initial zero = refl
+    initial (suc k) = initial k
+inert (x ∷ xs) n = ap (add-one x) (inert xs n)
+
+pub packed-gain : (d n : ℕ) (seen x m : Ages) → Subset d seen m →
+    total (fresh m x) d +
+        weight (lanes (λ z v. v && not z) (pack m seen d ++ zeroes n) (pack m x d ++ zeroes n))
+    ≡ total (fresh seen x) d
+packed-gain d n seen x m ok =
+    ap (λ vs. total (fresh m x) d + weight vs)
+        (padded (λ z v. v && not z) refl d n m seen x) ∙
+    ap (λ size. total (fresh m x) d + size) (inert (pack m (fresh seen x) d) n) ∙
+    compact d seen x m ok
+
+pack-agrees : (d : ℕ) (m x y : Ages) → ((a : ℕ) → a ≤ d → x a ≡ y a) →
+    pack m x d ≡ pack m y d
+pack-agrees zero m x y ok = ap (atom (m zero)) (ok zero zero-le)
+pack-agrees (suc d) m x y ok = λ i.
+    pack-agrees d m x y (λ a cap. ok a (le_trans cap (le-add_right d 1))) i ++
+        atom (m (suc d)) (ok (suc d) (le_refl (suc d)) i)
+
+stable : (z u x f b : Bool) → (z ≡ true → (u && (x || f)) ≡ true) →
+    ((z || b && x) && ((u || x) && f)) ≡ ((z || b && x) && f)
+stable z true x f b ok = refl
+stable z false true f b ok = refl
+stable true false false f b ok = absurd (false≢true (ok refl))
+stable false false false f false ok = refl
+stable false false false f true ok = refl
+
+pub packed-next : (d n : ℕ) (seen u x f : Ages) (b : Bool) →
+    Subset d seen (before u x f) →
+    let m = active u x f in
+    lanes (λ z v. z && v)
+        (lanes (λ z v. z || v) (pack m seen d ++ zeroes n) (pack m (paid b x) d ++ zeroes n))
+        (pack m (after u x f) d ++ zeroes n)
+    ≡ pack m (mask (join seen (paid b x)) f) d ++ zeroes n
+packed-next d n seen u x f b ok =
+    let m = active u x f in
+    let bought = paid b x in
+    let keep = after u x f in
+    let all = join seen bought in
+    ap (λ vs. lanes (λ z v. z && v) vs (pack m keep d ++ zeroes n))
+        (padded (λ z v. z || v) refl d n m seen bought) ∙
+    padded (λ z v. z && v) refl d n m all keep ∙
+    ap (λ vs. vs ++ zeroes n) (pack-agrees d m (mask all keep) (mask all f)
+        (λ a cap. stable (seen a) (u a) (x a) (f a) b (ok a cap)))
