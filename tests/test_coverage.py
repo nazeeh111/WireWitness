@@ -7,8 +7,8 @@ from dataclasses import replace
 from itertools import product
 
 from wirewitness import proof
-from wirewitness.common import Budget, Error
-from wirewitness.coverage import Window
+from wirewitness.common import Budget, Error, Limit
+from wirewitness.coverage import Window, arrange
 from wirewitness.coverage_matrix import verify
 
 
@@ -75,6 +75,42 @@ class Coverage(unittest.TestCase):
             self.assertEqual((cost, buy), (6, (93, 94, 95)))
             self.assertLess(sum(map(len, book)), 112)
             self.assertTrue(discharged(verify(win, book, cost, budget)))
+
+    def test_order_changes_the_proof_but_never_a_group_identity(self):
+        rng = random.Random(61245)
+        b = Budget(240)
+        for _ in range(30):
+            groups = [rng.randrange(1 << 10) for _ in range(9)]
+            costs = rng.sample(range(1, 101), 9)
+            free = rng.randrange(4)
+            order = arrange(9, free, groups)
+            for lo in (0, 2):
+                expected = brute(lo, 9, free, groups, costs, 5)
+                for perm in (order, rng.sample(range(9), 9)):
+                    w = Window(lo, 9, 5, free, groups, costs, order=perm)
+                    result = w.minimum(b, table=True)
+                    self.assertEqual(expected, result[0] if result else None)
+                    if result:
+                        cost, buy, book = result
+                        self.assertEqual(cost, sum(costs[j] for j in buy))
+                        self.assertEqual(buy, tuple(sorted(buy)))
+                        self.assertTrue(discharged(verify(w, book, cost, b)))
+        for bad in (list(range(8)), [2] * 9, [False, *range(1, 9)], list(range(1, 10)), {}, 0):
+            with self.assertRaisesRegex(Error, "exactly once"):
+                Window(0, 9, 5, free, groups, costs, order=bad)
+
+    def test_distinct_pairs_can_cross_the_original_work_limit(self):
+        n = 18
+        groups = [(1 << (i % n)) | (1 << (i + n)) for i in range(n * 2)]
+        args = (0, 3 * n - 1, n, 0, groups, [1] * (n * 2))
+        b = Budget(120)
+        with self.assertRaises(Limit):
+            Window(*args).minimum(b)
+        w = Window(*args, order=arrange(3 * n - 1, 0, groups))
+        cost, buy, labels = w.minimum(b, table=True)
+        self.assertEqual((len(buy), cost), (9, 9))
+        self.assertEqual(max((s.before | s.after).bit_count() for s in w.stages), 1)
+        self.assertTrue(discharged(verify(w, labels, cost, b)))
 
     def test_a_cheap_merged_path_cannot_be_omitted(self):
         # The late pin is expensive. A shared pin in both early groups

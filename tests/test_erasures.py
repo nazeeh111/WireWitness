@@ -93,6 +93,45 @@ class Erasures(unittest.TestCase):
             with self.assertRaises(Error, msg=change):
                 Pipeline(self.p, bad, timeout=420)
 
+    def test_reordered_evidence_uses_original_groups_without_a_new_search(self):
+        n = 5
+        src = """module demo(input clk,rst,x,output reg [14:0] q);
+            always @(posedge clk) if(rst) q <= 0; else q <= {q[13:0],x};
+        endmodule"""
+        cfg = {
+            "top": "demo",
+            "clock": "clk",
+            "reset": {"signal": "rst", "active": 1},
+            "start": "reachable",
+            "event": "x",
+            "sources": ["demo.sv"],
+            "observed": [],
+            "candidates": [
+                {"name": f"buy {i}", "cost": 1 + i % 3, "signals": [f"q[{i % n}]", f"q[{i + n}]"]}
+                for i in range(2 * n)
+            ],
+        }
+        project = Project(cfg, {"demo.sv": src})
+        result = Pipeline(project, delay=15, erasures=2, timeout=420)
+        order = result.record["order"]
+        self.assertEqual(sorted(order), list(range(2 * n)))
+        self.assertNotEqual(order, sorted(order))
+        with (
+            patch("wirewitness.erasures.arrange", side_effect=AssertionError),
+            patch("wirewitness.coverage.Window.minimum", side_effect=AssertionError),
+        ):
+            replay = Pipeline(project, deepcopy(result.record), timeout=420)
+        self.assertEqual(replay.report(), result.report())
+        for point in replay.points:
+            bought = set().union(*(set(cfg["candidates"][i]["signals"]) for i in point.offers))
+            self.assertTrue(all(p["net"] in bought for p in point.tail.pins))
+        bad = deepcopy(result.record)
+        bad["order"][0] = bad["order"][1]
+        with self.assertRaisesRegex(Error, "exactly once"):
+            Pipeline(project, bad)
+        if proof.executable():
+            replay.certify(timeout=420)
+
     def settings(self, raw):
         return {
             "clock": "top.clk",

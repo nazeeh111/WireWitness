@@ -117,6 +117,7 @@ class Pipeline(AllocationBundle):
         self.record = {
             "format": ERASURE_FORMAT if loss else PIPELINE_FORMAT,
             **({"erasures": loss} if loss else {}),
+            **({"order": list(market.order)} if loss and market.order is not None else {}),
             "delay": delay,
             "history": prior,
             **({"initial": deepcopy(initial)} if initial is not None else {}),

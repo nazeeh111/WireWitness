@@ -33,6 +33,7 @@ def _bounds(result):
         "Expected an event-wise erasure pipeline",
     )
     obj = result.record
+    expect("order" not in obj, "Use input-order price tables for small erasure quotations")
     e, d, h = obj["erasures"], result.time.delay, result.time.prior
     expect(
         type(e) is int and 1 <= e <= 2 and all(type(v) is int and 0 <= v <= 8 for v in (d, h)),

@@ -12,7 +12,7 @@ from __future__ import annotations
 from .allocation import MAX_POINTS, Point
 from .allocation_cuts import Cut
 from .common import Limit
-from .coverage import Window, age_mask
+from .coverage import Window, age_mask, arrange
 from .coverage_matrix import verify
 from .matrix import MAX_WORK
 from .obligations import indices
@@ -32,9 +32,12 @@ class Market:
         self.costs = [a.cost for a in line.w.actions]
         self.base = age_mask(line.ages, free)
         self.actions = [age_mask(line.ages, g) for g in groups]
+        self.order = None
 
     def window(self, lo):
-        return Window(lo, self.time.delay, self.need, self.base, self.actions, self.costs)
+        return Window(
+            lo, self.time.delay, self.need, self.base, self.actions, self.costs, order=self.order
+        )
 
     def available(self, buy):
         return sorted(set(self.free).union(*(self.groups[j] for j in buy)))
@@ -96,6 +99,14 @@ class Market:
         }
 
     def reconstruct(self, record, budget):
+        self.order = (
+            arrange(self.time.delay, self.base, self.actions)
+            if record is None
+            else record.get("order")
+        )
+        if self.order is not None:
+            # Check even when no positive-price row needs a matrix.
+            self.window(0)
         proposals = self.search(budget) if record is None else record.get("plans")
         require(
             isinstance(proposals, list)

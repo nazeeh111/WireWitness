@@ -32,20 +32,75 @@ class Stage:
     after: int
 
 
+def arrange(deadline, free, groups):
+    """Try to finish shared ages early, keeping the original order on a tie.
+
+    Score the actual columns needed by an edge in the full interval.
+    Ages private to one action never need to cross an edge. A smaller
+    maximum width can avoid exponentially many intermediate masks. This
+    heuristic does not claim a minimum-width layout or a runtime bound.
+    """
+    if len(groups) <= 8:
+        return None
+    limit = (1 << (deadline + 1)) - 1
+    masks = [m & limit for m in groups]
+    used = free & limit
+    shared = 0
+    for m in masks:
+        shared |= used & m
+        used |= m
+    if not shared:
+        return None
+
+    def score(order):
+        future = [0]
+        for i in reversed(order):
+            future.append(future[-1] | masks[i])
+        past = free
+        widths = []
+        for i in order:
+            before = past & future.pop()
+            past |= masks[i]
+            widths.append((before | (past & future[-1])).bit_count())
+        return max(widths), sum(widths)
+
+    original = list(range(len(groups)))
+
+    def ends(i):
+        m = masks[i] & shared
+        return (m & -m).bit_length(), m.bit_length()
+
+    first = sorted(original, key=ends)
+    last = sorted(original, key=lambda i: ends(i)[::-1])
+    best = min((original, first, last, first[::-1], last[::-1]), key=score)
+    return best if best != original else None
+
+
 class Window:
     """Columns are ages in the inclusive interval lo..deadline.
 
     A group containing only previously free readings can still be paid
-    for, but it cannot increase the coverage. Keep the original action
-    order and charge each group only once.
+    for, but it cannot increase the coverage. Keep the original
+    action numbers even if the proof processes them in a different order.
     """
 
-    def __init__(self, lo, deadline, need, free, groups, costs):
+    def __init__(self, lo, deadline, need, free, groups, costs, *, order=None):
         self.lo, self.deadline, self.need = lo, deadline, need
         mask = (1 << (deadline + 1)) - (1 << lo)
         self.free = free & mask
         self.costs = costs
-        clipped = [m & mask for m in groups]
+        indices = list(range(len(groups)))
+        require(len(groups) == len(costs), "Mismatched group fees")
+        if order is not None:
+            require(
+                isinstance(order, list)
+                and len(order) == len(indices)
+                and all(type(i) is int for i in order)
+                and sorted(order) == indices,
+                "Coverage order must include each paid action exactly once",
+            )
+            indices = order
+        clipped = [groups[i] & mask for i in indices]
         suffix = [0]
         for group in reversed(clipped):
             suffix.append(suffix[-1] | group)
@@ -53,7 +108,8 @@ class Window:
         self.start = (self.free.bit_count(), self.free & suffix[-1])
         prefix = self.free
         self.stages = []
-        for i, (group, fee) in enumerate(zip(clipped, costs, strict=True)):
+        for i, group in zip(indices, clipped, strict=True):
+            fee = costs[i]
             before = prefix & suffix.pop()
             prefix |= group
             self.stages.append(Stage(i, fee, group, before, prefix & suffix[-1]))
@@ -102,7 +158,7 @@ class Window:
             [[n, mask, fee] for (n, mask), (fee, _) in sorted(layer.items()) if fee < best]
             for layer in saved
         ]
-        return best, offers, labels
+        return best, tuple(sorted(offers)), labels
 
     def layers(self, labels, claim):
         """Read sparse, ordered, nonterminal layers. Absent keys have value claim."""
