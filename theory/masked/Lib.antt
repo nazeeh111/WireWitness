@@ -1,0 +1,167 @@
+-- Masked hardware. A bus is indexed by physical pin, whereas its view
+-- is indexed by age. Every pair is (present, data), including stale or
+-- arbitrary data when present is false. All histories are newest first.
+from std.Bool use Bool, true, false, cond, ◌||◌, ◌&&◌
+from std.List use List, [], ◌∷◌, length, map, drop
+from std.Logic use inl, inr
+from std.Nat use ℕ, zero, suc, ◌≤◌, ◌<◌, ◌+◌, dec_le, le_refl, le_trans, le_of_eq
+from std.Nat use le-add_right, not-suc-le_self
+from std.Path use ap, sym, refl, subst, ◌≡◌, ◌∙◌
+from residual.Counts use capacity
+from residual use gate
+from access use Plant, Legal
+from lags use Shift
+from scheduled use event
+from sticky use fired, run
+from stepped use Registers, empty, At, full, following, start, advance, ready
+from erasures use Ages, View, Bounded, Trace, Within, clocks, slot, cells, overwrite
+from erasures use later, recover
+
+abbrev pub Bus : Type 0
+Bus = ℕ → Bool × Bool
+
+abbrev pub Machine : ℕ → ℕ → Type 0
+Machine p r = Registers p r → Bool → Bus → (Bool × Bool) × Bool × Registers p r
+
+-- The high slot is combinational. No presence bits are saved.
+abbrev pub reference : (p k r last : ℕ) → Registers p r → Bool → View →
+    (Bool × Bool) × Bool × Registers p r
+reference p k r last q true v = ((false, false), q.2, empty p r)
+reference p k r last q false v =
+    let valid = full p last q.0 in
+    let slots = slot k r q.1 v in
+    let alarm = valid && slots r in
+    ((valid, alarm), q.2, (following p last q.0, cells r slots, cond alarm true q.2))
+
+abbrev pub Matches : (p k r last : ℕ) → (Bus → View) → Machine p r → Type 0
+Matches p k r last view m = (q : Registers p r) (clear : Bool) (w : Bus) →
+    m q clear w ≡ reference p k r last q clear (view w)
+
+-- Every clear clock carries an arbitrary bus. A first sampled clear
+-- is mandatory. Further clears start independent epochs.
+abbrev pub Clock : Type 0
+Clock = Bool × Bus
+
+abbrev pub epoch : List Clock → List Bus
+epoch [] = []
+epoch ((true, w) ∷ cs) = []
+epoch ((false, w) ∷ cs) = w ∷ epoch cs
+
+mod _ (p r : ℕ) (m : Machine p r) where
+    abbrev pub execute : Registers p r → Bus → List Clock → Registers p r
+    execute initial bus [] = (m initial true bus).2
+    execute initial bus ((b, w) ∷ cs) = (m (execute initial bus cs) b w).2
+
+    abbrev pub fresh : List Bus → Registers p r
+    fresh [] = empty p r
+    fresh (w ∷ ws) = (m (fresh ws) false w).2
+
+    mod _ (k last : ℕ) (view : Bus → View) (check : Matches p k r last view m) where
+        pub rearm : (q : Registers p r) (w : Bus) →
+            m q true w ≡ ((false, false), q.2, empty p r)
+        rearm q w = check q true w
+
+        pub suffix : (initial : Registers p r) (bus : Bus) (cs : List Clock) →
+            execute initial bus cs ≡ fresh (epoch cs)
+        suffix initial bus [] = λ i. (rearm initial bus i).2
+        suffix initial bus ((true, w) ∷ cs) = λ i. (rearm (execute initial bus cs) w i).2
+        suffix initial bus ((false, w) ∷ cs) =
+            ap (λ q. (m q false w).2) (suffix initial bus cs)
+
+mod _ {X : Type 0} (p k r warm : ℕ) (hit : X → Bool) (view : Bus → View) where
+    abbrev pub Tracks : List X → List Bus → Registers p r → Type 0
+    Tracks xs ws q = At p warm (length xs) q.0 ×
+        (q.1 ≡ (run warm (overwrite k r) (map view ws)).0) ×
+        (q.2 ≡ fired (event hit) (k + r) warm xs)
+
+    abbrev pub Decision : List X → X → Bool × Bool
+    Decision xs x = gate (dec_le warm (length xs)) (event hit (drop (k + r) (x ∷ xs)))
+
+    abbrev pub Response : List X → X → List Bus → Bus → Machine p r → Registers p r → Type 0
+    Response xs x ws w m q =
+        let reply = m q false w in
+        (reply.0 ≡ Decision xs x) × (reply.1 ≡ fired (event hit) (k + r) warm xs) ×
+        Tracks (x ∷ xs) (w ∷ ws) reply.2
+
+-- A valid bus flag is trustworthy. The number of erased readings is
+-- charged on the diagonal for one source time, never per bus word.
+abbrev pub Correct : {S X : Type 0} → (plant : Plant S X) → (hit : X → Bool) →
+    (held : ℕ → S → Bool) → Ages → (p k r h e : ℕ) → (Bus → View) → Machine p r → Type 0
+Correct {S} {X} plant hit held sel p k r h e view m =
+    (initial : Registers p r) (bus : Bus) (cs : List Clock) (s : S) (xs : List X) (x : X) (w : Bus) →
+    Legal plant s (x ∷ xs) →
+    Trace plant hit held sel (x ∷ xs) (view w ∷ map view (epoch cs)) →
+    Within sel (k + r) e (view w ∷ map view (epoch cs)) →
+    Response p k r (k + r + h) hit view xs x (epoch cs) w m (execute p r m initial bus cs)
+
+latch : (a b : Bool) → cond a true b ≡ (a || b)
+latch true b = refl
+latch false b = refl
+
+mod _ {S X : Type 0} (plant : Plant S X) (hit : X → Bool) (held : ℕ → S → Bool)
+      (limit : ℕ) (moves : Shift plant hit held limit)
+      (sel : Ages) (bound : Bounded sel limit)
+      (k r h e : ℕ) (bought : sel k ≡ true) (spare : e ≤ later sel k r)
+      (p : ℕ) (fits : k + r + h < capacity p) (view : Bus → View) where
+    abbrev d : ℕ
+    d = k + r
+    abbrev warm : ℕ
+    warm = d + h
+
+    pub alarm : (s : S) (xs : List X) (x : X) → Legal plant s (x ∷ xs) →
+        (ws : List Bus) (w : Bus) → Trace plant hit held sel (x ∷ xs) (view w ∷ map view ws) →
+        Within sel d e (view w ∷ map view ws) →
+        (q : Registers p r) → Tracks p k r warm hit view xs ws q →
+        (reference p k r warm q false (view w)).0 ≡ Decision p k r warm hit view xs x
+    alarm s xs x path ws w ok budget q before =
+        ready p warm (length xs) q.0 before.0 (slot k r q.1 (view w) r)
+        ∙ agree (dec_le warm (length xs))
+      where
+        agree : (on : Dec (warm ≤ length xs)) → gate on (slot k r q.1 (view w) r)
+            ≡ gate on (event hit (drop d (x ∷ xs)))
+        agree (no cold) = refl
+        agree (yes live) =
+            let due = le_trans (le-add_right d h) live in
+            let time = clocks plant hit held sel xs (map view ws) ok.0 in
+            let paid = budget.1 (le_trans due (le_of_eq time)) in
+            ap (λ b. (true, b)) (ap (λ a. slot k r a (view w) r) before.1 ∙
+            elim (recover plant hit held limit moves sel bound k r bought warm r (le_refl r)
+                    s xs x path due (map view ws) (view w) ok)
+                [ inl same ↦ same
+                | inr debt ↦ absurd (not-suc-le_self (later sel k r)
+                    (le_trans debt (le_trans paid spare))) ])
+
+    mod _ (m : Machine p r) (check : Matches p k r warm view m) where
+        pub one-step : (s : S) (xs : List X) (x : X) → Legal plant s (x ∷ xs) →
+            (ws : List Bus) (w : Bus) → Trace plant hit held sel (x ∷ xs) (view w ∷ map view ws) →
+            Within sel d e (view w ∷ map view ws) →
+            (q : Registers p r) → Tracks p k r warm hit view xs ws q →
+            Response p k r warm hit view xs x ws w m q
+        one-step s xs x path ws w ok budget q before =
+            let eq = check q false w in
+            let ans = alarm s xs x path ws w ok budget q before in
+            let ref = reference p k r warm q false (view w) in
+            let next : Tracks p k r warm hit view (x ∷ xs) (w ∷ ws) ref.2 =
+                (advance p warm fits (length xs) q.0 before.0,
+                 ap (λ a. cells r (slot k r a (view w))) before.1,
+                 latch ref.0.1 q.2 ∙ (λ i. (ans i).1 || before.2 i)) in
+            ((λ i. (eq i).0) ∙ ans, (λ i. (eq i).1) ∙ before.2,
+                subst (Tracks p k r warm hit view (x ∷ xs) (w ∷ ws)) (sym (λ i. (eq i).2)) next)
+
+        pub active : (s : S) (xs : List X) → Legal plant s xs → (ws : List Bus) →
+            Trace plant hit held sel xs (map view ws) → Within sel d e (map view ws) →
+            Tracks p k r warm hit view xs ws (fresh p r m ws)
+        active s [] path [] ok budget = (start p warm, refl, refl)
+        active s [] path (w ∷ ws) ok budget = absurd ok
+        active s (x ∷ xs) path [] ok budget = absurd ok
+        active s (x ∷ xs) path (w ∷ ws) ok budget =
+            (one-step s xs x path ws w ok budget (fresh p r m ws)
+                (active s xs path.0 ws ok.0 budget.0)).2
+
+        pub every-clock : Correct plant hit held sel p k r h e view m
+        every-clock initial bus cs s xs x w path ok budget =
+            let now = execute p r m initial bus cs in
+            let current = subst (Tracks p k r warm hit view xs (epoch cs))
+                (sym (suffix p r m k warm view check initial bus cs))
+                (active s xs path.0 (epoch cs) ok.0 budget.0) in
+            one-step s xs x path (epoch cs) w ok budget now current
