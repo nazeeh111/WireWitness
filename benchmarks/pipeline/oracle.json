@@ -1,0 +1,10 @@
+{
+  "cases": 900,
+  "impossible": 416,
+  "matrix": 532,
+  "offers": 600,
+  "rejections": 532,
+  "rows": 4576,
+  "seed": 5349,
+  "trial_sha256": "746718acaf8020bcb2e7030326950dfc12d21ba9c8de86867153c07ce5ee9d27"
+}
