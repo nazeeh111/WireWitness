@@ -243,7 +243,7 @@ def changes(tokens, widths, needed):
     yield time, pending
 
 
-def edges(w, data: bytes, settings, *, after_reset=False, window=False, presence=None):
+def edges(w, data: bytes, settings, *, after_reset=False, window=False, presence=None, audit=None):
     """Yield raw pre-edge data without unrolling a graph for every clock.
 
     A bounded caller stops at the last requested sample. A stream caller
@@ -316,6 +316,18 @@ def edges(w, data: bytes, settings, *, after_reset=False, window=False, presence
     needed = {clk, *[t[2] for t in selected], *[v[0] for v in masks.values()]}
     if rst:
         needed.add(rst)
+    if audit is not None:
+        require(
+            after_reset and set(audit.ages) == set(masks),
+            "Report audit needs all qualified pins after a measured reset",
+        )
+        ports = resolve(names, audit.bus)
+        require(
+            len(ports) == 4 and ports[0][0] not in needed,
+            "Use a separate four-bit report bus ordered valid, known, alarm, sticky",
+        )
+        output = ports[0][0]
+        needed.add(output)
     # Named events are occurrences. In particular, a repeated 1 in an
     # event dump gives no level to hold between timestamps. A second
     # declaration sharing its identifier cannot make it ordinary data.
@@ -373,11 +385,15 @@ def edges(w, data: bytes, settings, *, after_reset=False, window=False, presence
                         )
                     started = True
                     readings = []
+                    if audit is not None:
+                        audit.start(previous.get(output, "xxxx"))
                     for label, wire, key, pos in selected:
                         value = previous[key][pos] if key in previous else "x"
                         if masks:
                             code, j = masks[label]
                             flag = previous[code][j] if code in previous else "x"
+                            if audit is not None:
+                                audit.lane(label, flag, value)
                             presence[label].append(int(flag) if flag in "01" else 2)
                             if flag != "1":
                                 value = "x"

@@ -207,3 +207,49 @@ test("no invented comparison or markup, including a long capture with a single c
   const unmatched=await view(other);
   assert.equal(unmatched.document.querySelector(".switch"),null);
 });
+
+test("The report bus stays separate from event verdicts and reveals a sticky conflict",{skip},async()=>{
+  const testCase=structuredClone(cases[0]);
+  for(const [i,row] of testCase.rows.entries()) row.flags=i===6?"1101":i===5?"1000":"11?0";
+  testCase.report.flag_audit={
+    status:"mismatch",bus:"capture.flags",plan:"b4",delay:4,first_due:6,
+    first_mismatch:{sample:6,source:2,observed:"1101",expected:["1100"],reports:{start:5,needs_reset:false}}
+  };
+  const {el,choose,click}=await view([testCase,cases[0]]);
+  assert.match(el("#flagAudit").textContent,/mismatch at sample 6/);
+  assert.match(el("#flagAudit").textContent,/reports 5–6/);
+  assert.match(el("#flagAudit").textContent,/1101.*1100/);
+  assert.equal(el("#chart").querySelectorAll("tr.reported").length,4);
+  assert.equal(el("#chart").querySelectorAll("td.conflict").length,4);
+  click("#reportEdge");
+  assert.equal(el("#target").value,"6");
+  click("#launchEdge");
+  assert.equal(el("#target").value,"2");
+  click("#histories");
+  assert.equal(el("#chart").querySelectorAll("tr.reported").length,0);
+  choose(1);
+  assert.equal(el("#flagAudit").hidden,true);
+  assert.equal(el("#chart").querySelectorAll("tr.reported").length,0);
+});
+
+test("The audit distinguishes an exact report from a possible completion",{skip},async()=>{
+  const examples=["match","compatible","inconsistent_inputs","mismatch"].map((status,i)=>{
+    const item=structuredClone(cases[0]);
+    for(const row of item.rows)row.flags=i===0?"1100":"11??";
+    item.report.flag_audit={
+      status, bus:"top.flags",delay:2,first_due:2,exact:i===0?8:6,partial:i===0?0:2,
+      first_mismatch:i===3?{sample:0,source:null,observed:"0001",expected:["0000"],
+        reports:{start:0,needs_reset:true}}:null
+    };
+    return item;
+  });
+  const {el,choose}=await view(examples);
+  assert.match(el("#flagAudit").textContent,/All 8 flag words match/);
+  choose(1);
+  assert.match(el("#flagAudit").textContent,/6 exact · 2 partial/);
+  choose(2);
+  assert.match(el("#flagAudit").textContent,/Check the taps first/);
+  choose(3);
+  assert.match(el("#flagAudit").textContent,/measured reset/);
+  assert.equal(el("#flagAudit").querySelector("#launchEdge"),null);
+});

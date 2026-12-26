@@ -15,6 +15,7 @@ def earlier_view(saved, rebuilt):
         saved,
         rebuilt,
         {
+            "ca4ac6d9f2be229b4d97db8a7286e140cbc4239b19165a7a3bad7337e482e810",
             "f6268b83d0436cc26cd50e812562d3a27ec6476027f444a968b1bd9ad06f7bd1",
             "b2fa34a8dcd51a86411f987fcd0896dc2d3108118aaed4d3672687b03fd1c0d4",
         },
@@ -41,6 +42,7 @@ def case(scan, files, *, label=None, capture=None):
                 "sample": i,
                 "time": str(scan.times[i]),
                 "word": word(value, mask),
+                **({"flags": scan.audit.timeline(i)[0]} if scan.audit else {}),
                 "online": NAMES[sweep.online[i]],
                 "verdict": NAMES[sweep.final[i]],
                 "decided_at": decided,
@@ -63,6 +65,8 @@ def case(scan, files, *, label=None, capture=None):
         payloads["capture.vcd"] = capture
     report = scan.report()
     report["focus"]["time"] = str(report["focus"]["time"])
+    if issue := report.get("flag_audit", {}).get("first_mismatch"):
+        issue["time"] = str(issue["time"])
     return {
         "label": label or report["top"],
         "report": report,

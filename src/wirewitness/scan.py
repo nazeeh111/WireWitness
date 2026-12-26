@@ -12,6 +12,7 @@ from . import proof, scan_viewer
 from .capture import edges
 from .common import Budget, Limit, canonical, digest
 from .engine import read_files, read_record, verify_artifacts, write_files
+from .flag_audit import Audit
 from .hindsight import NAMES, Sweep
 from .pipeline_graph import Line
 from .pipeline_scan import FORMAT as PIPELINE
@@ -26,21 +27,29 @@ PROJECTED = "wirewitness.scan/2"
 MAX_SAMPLES = 250000
 
 
-def binding(project, data, settings, anchor, target):
+def binding(project, data, settings, anchor, target, qualification=None, report_bus=None):
+    extra = {}
+    if qualification is not None:
+        extra = {"qualification": digest(canonical(qualification.record))}
+        if report_bus is not None:
+            extra["report_bus"] = digest(canonical(report_bus))
     return {
+        **extra,
         **project.binding,
         "capture": digest(data),
         "scan": digest(canonical([settings, anchor, target])),
     }
 
 
-def sample_words(w, data, settings, anchor, *, budget=None, presence=None):
+def sample_words(w, data, settings, anchor, *, budget=None, presence=None, audit=None):
     require(anchor in ("reset", "reachable"), "Use the reset or reachable starting domain")
     order = {t.label: j for j, t in enumerate(w.all_taps)}
     columns = None
     times = []
     words = []
-    for time, values in edges(w, data, settings, after_reset=anchor == "reset", presence=presence):
+    for time, values in edges(
+        w, data, settings, after_reset=anchor == "reset", presence=presence, audit=audit
+    ):
         if budget is not None and len(times) % 4096 == 0:
             budget.remaining()
         if len(times) >= MAX_SAMPLES:
@@ -107,6 +116,8 @@ class Scan:
         track=None,
         horizon=None,
         allocation=None,
+        qualification=None,
+        report_bus=None,
         record=None,
         independent=False,
         pipeline=False,
@@ -133,7 +144,24 @@ class Scan:
         self.project = project.fresh()
         self.anchor = anchor
         self.settings = settings = deepcopy(settings)
-        self.binding = binding(self.project, data, settings, anchor, target)
+        require(
+            report_bus is None or (qualification is not None and anchor == "reset"),
+            "Use --report-bus with --from-qualification and --anchor reset",
+        )
+        if qualification is not None:
+            require(
+                not sources and not independent and not pipeline,
+                "Use the qualification as the only transition source",
+            )
+            qualification._check()
+            qualification.project.check_origin(self.project.origin)
+            proof.receipt(qualification.problems, qualification.trees)
+            require(
+                set(settings.get("present", {})) == {p["net"] for p in qualification.pins},
+                "Use the physical data and presence pins of the qualification",
+            )
+        self.audit = Audit(qualification, report_bus) if report_bus is not None else None
+        self.binding = binding(self.project, data, settings, anchor, target, qualification, report_bus)
         w, s = self.project.window, self.project.spec
         require(
             s.start == "reachable" and s.last == 0,
@@ -142,12 +170,15 @@ class Scan:
         budget = Budget(timeout)
         flags = {}
         self.times, patterns, self.channels = sample_words(
-            w, data, settings, anchor, budget=budget, presence=flags
+            w, data, settings, anchor, budget=budget, presence=flags, audit=self.audit
         )
         if target is not None:
             integer(target, "sample to explain", 0, len(patterns) - 1)
         self._prefix = None
-        if pipeline:
+        if qualification is not None:
+            plant = Line(self.project, budget, qualification.record["allocation"]["line"])
+            self._prefix = qualification.trees[: len(plant.problems)]
+        elif pipeline:
             plant = Line(self.project, budget)
         elif isinstance(record, dict) and record.get("format") == PIPELINE:
             require(isinstance(record.get("line"), dict), "Missing pipeline graph")
@@ -182,9 +213,12 @@ class Scan:
                 "signals": self.signals,
                 "detail": self.sweep.explain(self.focus),
             }
+            self.problems = [*plant.problems, *self.tables.problems]
+            if self.audit:
+                self.problems.extend(self.audit.check(self.sweep, self.times, budget))
+                self.record["flag_audit"] = deepcopy(self.audit.summary)
             if record is not None:
                 require(canonical(record) == canonical(self.record), "Changed pipeline scan evidence")
-            self.problems = [*plant.problems, *self.tables.problems]
             self.trees = None
             budget.remaining()
             return
@@ -237,7 +271,7 @@ class Scan:
 
     def certify(self, trees=None, timeout=240):
         if trees is None and self._prefix is not None:
-            trees = [*self._prefix, *([0] for _ in self.tables.problems)]
+            trees = [*self._prefix, *([0] for _ in self.problems[len(self._prefix) :])]
         self.trees = proof.check(self.problems, trees, timeout=timeout)
 
     def report(self):
@@ -290,6 +324,7 @@ class Scan:
             "unknown": n * self.channels - known,
             "signals": self.signals,
             **({"delivery": self.delivery.summary()} if self.delivery else {}),
+            **({"flag_audit": self.record["flag_audit"]} if self.audit else {}),
             "counts": {name: scan.final.count(code) for code, name in enumerate(NAMES)},
             "delayed": sum(
                 a == 3 and b in (1, 2) for a, b in zip(scan.online, scan.final, strict=True)
@@ -354,6 +389,7 @@ class Scan:
                 "known_mask",
                 "observed_word",
                 *(["delivery"] if self.delivery else []),
+                *(["reported_flags", "possible_flags"] if self.audit else []),
             ]
         )
         s = self.sweep
@@ -372,6 +408,7 @@ class Scan:
                     hex(known),
                     hex(value),
                     *([self.delivery.status(i)] if self.delivery else []),
+                    *(self.audit.timeline(i) if self.audit else []),
                 ]
             )
         return out.getvalue().encode()
@@ -395,8 +432,22 @@ class Scan:
         write_files(path, self.binding, files)
 
     @classmethod
-    def replay(cls, project, data, settings, path, *, anchor="reachable", target=None, timeout=240):
-        files = read_files(path, binding(project, data, settings, anchor, target))
+    def replay(
+        cls,
+        project,
+        data,
+        settings,
+        path,
+        *,
+        anchor="reachable",
+        target=None,
+        timeout=240,
+        qualification=None,
+        report_bus=None,
+    ):
+        files = read_files(
+            path, binding(project, data, settings, anchor, target, qualification, report_bus)
+        )
         result = cls(
             project,
             data,
@@ -404,6 +455,8 @@ class Scan:
             anchor=anchor,
             target=target,
             record=read_record(files, "scan.json"),
+            qualification=qualification,
+            report_bus=report_bus,
             timeout=timeout,
         )
         verify_artifacts(result, files, timeout, viewer=True)
@@ -414,7 +467,16 @@ def run(args):
     from .cli import capture_inputs
 
     require(proof.executable(), "Scan requires a native checker. Run ww doctor.")
-    source = args.from_track or args.from_horizon or args.from_allocation
+    source = args.from_track or args.from_horizon or args.from_allocation or args.from_qualification
+    require(
+        not args.from_qualification or (args.tap_bus and args.present_bus),
+        "Use --from-qualification with --tap-bus and --present-bus",
+    )
+    require(
+        args.report_bus is None or (args.from_qualification and args.anchor == "reset"),
+        "Use --report-bus with --from-qualification and --anchor reset",
+    )
+    qualified = None
     require(
         (args.plan is not None) == (args.from_allocation is not None and args.tap_bus is not None),
         "Choose --plan NAME together with --from-allocation and --tap-bus",
@@ -437,11 +499,18 @@ def run(args):
 
         require(not args.probe, "Use either --tap-bus or explicit --probe mappings")
         require(
-            source is not None, "--tap-bus needs --from-track, --from-horizon or --from-allocation"
+            source is not None,
+            "--tap-bus needs --from-track, --from-horizon, --from-allocation or --from-qualification",
         )
         # Never take a pin order straight from a saved report. Reconstruct
         # the monitor, check its evidence and compare the actual HDL bytes.
-        if args.from_allocation:
+        if args.from_qualification:
+            from .qualify import Qualification
+
+            qualified = monitor = Qualification.replay(
+                project, source, timeout=args.timeout, eda=False
+            )
+        elif args.from_allocation:
             from .allocation import Allocation
 
             curve = Allocation.replay(project, source, timeout=args.timeout, eda=False)
@@ -455,14 +524,21 @@ def run(args):
         require(monitor is not None, "The selected bundle does not contain a monitor")
         settings["map"] = tap_bus(data, args.tap_bus, monitor.pins)
         require(
-            bool(args.present_bus) == bool(getattr(monitor, "erasures", 0)),
-            "Include --present-bus exactly for erasure-tolerant plans. Use --probe for a recording already masked with X.",
+            bool(args.present_bus) == bool(qualified or getattr(monitor, "erasures", 0)),
+            "Include --present-bus for qualified or erasure-tolerant plans only. Use --probe for a recording already masked with X.",
         )
         if args.present_bus:
             settings["present"] = tap_bus(data, args.present_bus, monitor.pins)
             if args.anchor == "reset":
-                schedule = (monitor.prior, monitor.delay)
-    options = {"anchor": args.anchor, "target": args.at, "timeout": args.timeout}
+                timing = qualified.rtl if qualified else monitor
+                schedule = (timing.prior, timing.delay)
+    options = {
+        "anchor": args.anchor,
+        "target": args.at,
+        "timeout": args.timeout,
+        "qualification": qualified,
+        "report_bus": args.report_bus,
+    }
     if args.replay:
         result = Scan.replay(project, data, settings, args.replay, **options)
     else:
@@ -510,7 +586,22 @@ def run(args):
         )
         print("  Presence counts flags only. A marked X or Z value still leaves the data unknown.")
         if delivery["lost"]:
-            print("  " + result.delivery.loss_note(schedule))
+            print("  " + result.delivery.loss_note(schedule, qualified=bool(qualified)))
+    if audit := report.get("flag_audit"):
+        print(f"  Reporter flags · {audit['status']} · valid, known, alarm, prior sticky")
+        if mismatch := audit.get("first_mismatch"):
+            print(
+                f"  First mismatch at sample {mismatch['sample']}  ·  saw {mismatch['observed']}  ·  allowed {' or '.join(mismatch['expected'])}"
+            )
+            span = mismatch["reports"]
+            if span["needs_reset"]:
+                print("  The conflict depends on the measured reset and the report prefix.")
+            else:
+                print(
+                    f"  With the taps fixed, reports {span['start']} through {mismatch['sample']} conflict for either entering sticky value."
+                )
+        elif "exact" in audit:
+            print(f"  {audit['exact']} exact matches  ·  {audit['partial']} partial comparisons")
     if report["first_conflict"] is not None:
         print(
             f"  Inconsistent at sample {report['first_conflict']}. No complete execution matches the trace."

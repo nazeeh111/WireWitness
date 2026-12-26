@@ -31,6 +31,16 @@ button:disabled,input:disabled{cursor:default;opacity:.45}
 button[aria-pressed=true]{color:var(--gold);border-color:var(--gold)}
 :focus-visible{outline:2px solid var(--gold);outline-offset:3px}
 #resetAssumption,#delivery{margin:0 0 18px;max-width:none;color:var(--gold)}
+#flagAudit{display:flex;align-items:center;justify-content:space-between;gap:12px 24px;flex-wrap:wrap;background:var(--field);padding:14px 18px;margin-bottom:18px;border-left:3px solid var(--mint)}
+#flagAudit p{max-width:85ch;margin-top:5px}
+#flagAudit.mismatch{border-color:var(--coral)}
+#flagAudit.compatible,#flagAudit.inconsistent_inputs{border-color:var(--gold)}
+#flagAudit button+button{margin-left:6px}
+#chart .reported th{color:#adc6ff}
+#chart .reported td{font:13px var(--mono)}
+#chart .reported td.conflict{box-shadow:inset 0 0 0 1px var(--coral);color:var(--coral)}
+#chart .reported td.after{color:var(--dim)}
+#chart .reported td.chain{background:#372c2a}
 .skip{position:absolute;top:-100px;padding:12px;background:var(--field);z-index:3}
 .skip:focus{top:4px}
 .page{width:min(1320px,94vw);margin:auto}

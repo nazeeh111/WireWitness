@@ -283,6 +283,19 @@ function plot() {
     }
   }
   if(!paired) {
+    if(report.flag_audit) {
+      const issue=report.flag_audit.first_mismatch;
+      for(const [k,name] of ["Valid","Known","Alarm","Prior sticky"].entries()) {
+        row(name,"reported",(td,i)=>{
+          const bit=item.rows[i].flags[k];
+          td.title="Recorded "+name.toLowerCase()+" at sample "+i+" · "+bit;
+          td.textContent=bit;
+          if(bit==="?") td.classList.add("unknown");
+          if(issue && i>=issue.reports.start && i<=issue.sample) td.classList.add("chain");
+          if(issue && i===issue.sample) td.classList.add("conflict");
+        });
+      }
+    }
     function verdict(td,i,value) {
       const text=value?status[value]:"Beyond the selected interval";
       td.title="Sample "+i+" · "+text;
@@ -360,6 +373,36 @@ function save(name,file) {
   document.body.append(a);a.click();a.remove();
   setTimeout(()=>URL.revokeObjectURL(url),30000);
 }
+function flagAudit(audit) {
+  const panel=$("#flagAudit");
+  panel.hidden=!audit;
+  panel.replaceChildren();
+  if(!audit) return;
+  panel.className=audit.status;
+  const box=tag("div"), issue=audit.first_mismatch;
+  panel.append(box);
+  if(issue) {
+    const e=issue.reports, t=issue.sample;
+    const when=e.needs_reset?"The prefix conflicts with the measured reset.":
+      e.start===t?"This report alone conflicts with the tap readings.":
+      "With the taps fixed, reports "+e.start+"–"+t+" conflict for either incoming sticky value.";
+    box.append(tag("h3","First flag mismatch at sample "+t),
+      tag("p","Recorded "+issue.observed+" · expected "+issue.expected.join(" or ")+
+        " in valid, known, alarm, sticky order. "+when));
+    const buttons=tag("div");
+    buttons.append(button("reportEdge","Report "+t,()=>setTarget(t,true)));
+    if(issue.source!=null && issue.source!==t)
+      buttons.append(button("launchEdge","Launch "+issue.source,()=>setTarget(issue.source,true)));
+    panel.append(buttons);
+  } else if(audit.status==="inconsistent_inputs") {
+    box.append(tag("h3","Check the taps first"),
+      tag("p","Input readings conflict at sample "+audit.input_conflict+". Reporter flags were not compared."));
+  } else {
+    box.append(tag("h3",audit.status==="match"?"All "+audit.exact+" flag words match":"A compatible flag history exists"),
+      tag("p",audit.exact+" exact · "+audit.partial+" partial. Blue labels show the recorded flags. "+
+        "Event verdicts use only the taps. The first report is due at sample "+audit.first_due+"."));
+  }
+}
 function evidence() {
   const r=report,d=$("#details");
   $("#proof").textContent=r.proof==="rattle"?
@@ -378,6 +421,12 @@ function evidence() {
   add("Reset",r.settings.reset ? r.settings.reset+" · checked at retained edges" : "Assumed inactive"+level);
   add("Skipped edges",r.settings.skip);
   add(r.delivery?"Masked or unknown bits":"Mapped X or Z bits",r.unknown);
+  flagAudit(r.flag_audit);
+  if(r.flag_audit) {
+    add("Report bus",r.flag_audit.bus+" · valid, known, alarm, prior sticky");
+    add("Report delay",noun(r.flag_audit.delay,"clock"));
+    add("Monitor SHA-256",r.flag_audit.monitor_sha256);
+  }
   const delivery=$("#delivery");
   delivery.hidden=!r.delivery;
   if(r.delivery){
@@ -385,7 +434,7 @@ function evidence() {
     delivery.textContent=(a.lost?"All copies of event "+a.first_lost+" were marked missing. A lost event can affect a valid alarm only if a report was owed. This count includes startup and deadlines beyond the recording. ":"")+
       "Across "+a.lanes+" lanes, "+a.received+" events had a marked copy, "+a.lost+" had none, "+a.uncertain+" had unknown coverage and "+a.pending+" were still in flight.";
     add("Missing all copies",a.lost);
-    add("Presence flags","High means the reading can be used. Unknown flags suppress the data.");
+    add("Presence flags","Only high marks supply event evidence."+(r.flag_audit?" For an unknown mark, the flag audit tries both absence and delivery of the recorded value.":""));
     for(const [name,path] of Object.entries(r.settings.present)) add("Present · "+name,path);
   }
   add("Unmapped tap samples",(item.signals.length-r.mapped_channels)*item.rows.length);

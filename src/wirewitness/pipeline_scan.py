@@ -120,8 +120,8 @@ class Delivery:
         ages = {t.label: a for t, a in zip(line.w.all_taps, line.ages, strict=True)}
         columns = [(ages[k], mask) for k, mask in flags.items()]
         require(
-            len(columns) >= 2 and len({a for a, _ in columns}) == len(columns),
-            "A redundant capture must have distinct ages",
+            len(columns) >= 1 and len({a for a, _ in columns}) == len(columns),
+            "A marked capture must have distinct ages",
         )
         self.lanes = len(columns)
         n = len(columns[0][1])
@@ -143,7 +143,7 @@ class Delivery:
     def status(self, i):
         return self.labels[self.states[i]]
 
-    def loss_note(self, schedule):
+    def loss_note(self, schedule, *, qualified=False):
         """Describe lost launches without assuming an unrecorded monitor reset."""
         first = self.states.find(b"\x00")
         if first < 0:
@@ -163,9 +163,14 @@ class Delivery:
                 note
                 + "If the monitor shared this reset, no fully lost event has a report due in this capture."
             )
+        effect = (
+            "The monitor should report unknown."
+            if qualified
+            else "That alarm can miss a failure even when valid is high."
+        )
         return note + (
             f"If the monitor shared this reset, the first affected deadline is sample {at + delay} "
-            f"for event {at}. That alarm can miss a failure even when valid is high."
+            f"for event {at}. {effect}"
         )
 
     def summary(self):
