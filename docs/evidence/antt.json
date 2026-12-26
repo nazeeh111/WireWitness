@@ -3979,6 +3979,110 @@
       "sha256": "caabcfb09ded868271d9e483178e322436d7323e3f1bae72a15b5ee0907742d7",
       "source": "theory/market/Lib.antt"
     },
+    "masked": {
+      "claims": {
+        "active": {
+          "axioms": [],
+          "content": {
+            "lines": 101,
+            "sha256": "cc3577b08a75764845e3335a2e9e30b9ba8450ec4fb1fdd129a799b1fa0a0638"
+          },
+          "dependencies": 201,
+          "kernels": [
+            "new",
+            "proved"
+          ],
+          "native_items": 0,
+          "statement": "eae82e29b8a4f4800d39cd3c326f196db9ddab4b6765497c9843b903d83f7d4f"
+        },
+        "alarm": {
+          "axioms": [],
+          "content": {
+            "lines": 100,
+            "sha256": "f3d3fbfa46813d25228c176ba20b7b3570c511a534e7abeef09cf232df78b5f2"
+          },
+          "dependencies": 159,
+          "kernels": [
+            "new",
+            "proved"
+          ],
+          "native_items": 0,
+          "statement": "1801658548eaab5a85cafb48b3956365e53cdf35c83b4fad2bbdf2cd5fd29c62"
+        },
+        "every-clock": {
+          "axioms": [],
+          "content": {
+            "lines": 106,
+            "sha256": "c5b029aef620b57d4cbcfc4f41e968520a515d06b103ac32f6622011d7980b4e"
+          },
+          "dependencies": 214,
+          "kernels": [
+            "new",
+            "proved"
+          ],
+          "native_items": 0,
+          "statement": "d52f800e40673b60222f3b8366588e37c5e34b010091c1678832108eed51895e"
+        },
+        "one-step": {
+          "axioms": [],
+          "content": {
+            "lines": 102,
+            "sha256": "558412743d0e57d73e017009775bc9de6351068062b13f4fbc13d5af967cbbe7"
+          },
+          "dependencies": 191,
+          "kernels": [
+            "new",
+            "proved"
+          ],
+          "native_items": 0,
+          "statement": "76ddcab87b1ee414126a53eb5ef2c133ac903dd7624173b7d70f76f25ac88d22"
+        },
+        "rearm": {
+          "axioms": [],
+          "content": {
+            "lines": 53,
+            "sha256": "72e8f86c389a57b0e82ac3d4b3ed64dd4d23bc36ad0fc2bbc909e8033d7c1e4c"
+          },
+          "dependencies": 54,
+          "kernels": [
+            "new",
+            "proved"
+          ],
+          "native_items": 0,
+          "statement": "d79779cf94e090000a136921016aecf9bd6b5f436e8fe0cae18c108d444ac443"
+        },
+        "suffix": {
+          "axioms": [],
+          "content": {
+            "lines": 58,
+            "sha256": "5677cfdb9c9fe75904f9b6b4c32368e69c016b495bb5ba9e27b078258056c2da"
+          },
+          "dependencies": 62,
+          "kernels": [
+            "new",
+            "proved"
+          ],
+          "native_items": 0,
+          "statement": "41c295a242e6eab3c9ba08564d4a095c72790be9c9307f7c8cd736f23a68d8b5"
+        }
+      },
+      "declarations": 21,
+      "extensions": [],
+      "imports": {
+        "theory/access/Lib.antt": "ae9c997ca5ec578aca5077bb7d7668cb3a775bd78b5d8515a5a4a289723ccc05",
+        "theory/allocation/Lib.antt": "7c5db9495bbb022cac77b8910a589a549d49e2686f978b35f4ee8d051272f70a",
+        "theory/channel/Lib.antt": "42d5757397398fef068779efe3ddae53a485df6e708e92df25d68ae028893246",
+        "theory/erasures/Lib.antt": "8c5eef496a31f11d1b062e628c3158231fd77a1c2236184ba462a0b000ac8a4c",
+        "theory/lags/Lib.antt": "8c521fd5bd7961ddecdb9bcd9de226913242ccf18f9ba61b1600dcec37c3e7a1",
+        "theory/residual/Lib.antt": "e96714e5c939e97a8578f5d57e4613bd51b9367be368adcfadef8711a35e75cf",
+        "theory/scheduled/Lib.antt": "fbbe4390a5f63cea193e488f7961212ade2639de37354615f3105dfde72b784a",
+        "theory/src/Lib.antt": "f704a9997f980b4172c52142f7b52dd103c5adc01055f49d82b9e517ea200042",
+        "theory/stepped/Lib.antt": "578e0ae5c4ca6378861c4dc40e7b37d8221ff4c1aaf8762380ad180d1d62f797",
+        "theory/sticky/Lib.antt": "c7392f3d59c260dc532909f6baae289ffd7d27e6e23a4deaddc63e0690011e30"
+      },
+      "sha256": "8612768e89d54f716396fa2051c01c0157617101f787f854f66d83a892aff131",
+      "source": "theory/masked/Lib.antt"
+    },
     "observability": {
       "claims": {
         "ambiguity": {

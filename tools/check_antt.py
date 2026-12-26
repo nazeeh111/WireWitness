@@ -319,6 +319,12 @@ JOBS = [
         ),
     ),
     (
+        "masked",
+        "theory/masked/Lib.antt",
+        (),
+        ("rearm", "suffix", "alarm", "one-step", "active", "every-clock"),
+    ),
+    (
         "coverage",
         "theory/coverage/Lib.antt",
         (),
@@ -1161,6 +1167,7 @@ def check(args, folder):
             "lags",
             "stepped",
             "erasures",
+            "masked",
             "coverage",
             "frontier",
             "columns",
@@ -1198,6 +1205,7 @@ def check(args, folder):
             "lags": ("access", "sticky", "allocation", "scheduled"),
             "stepped": ("access", "sticky", "allocation", "scheduled", "lags"),
             "erasures": ("access", "sticky", "allocation", "scheduled", "lags"),
+            "masked": ("access", "sticky", "allocation", "scheduled", "lags", "erasures", "stepped"),
             "coverage": ("access", "sticky", "allocation", "scheduled", "lags", "erasures"),
             "frontier": (
                 "access",
