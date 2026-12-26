@@ -1,0 +1,546 @@
+-- Erasure-aware reporting. Each selected lane can be absent independently.
+-- Unknown means no present copy by the deadline. As in erasures, all
+-- samples and the sticky flag are pre-edge. Lists put the newest edge first.
+from std.Bool use Bool, true, false, false≢true, cond, ◌||◌
+from std.List use List, [], ◌∷◌, length, drop
+from std.Logic use inl, inr, ite, ◌⊎◌, ◌≢◌
+from std.Nat use ℕ, zero, one, suc, ◌+◌, ◌≤◌, ◌<◌, zero-le, suc-le-suc
+from std.Nat use dec_le, lt_of_not-le, le_of_suc-le, le_of_suc-le-suc, not-suc-le-zero
+from std.Nat use le_refl, le_trans, le_of_eq, not-suc-le_self, le-add_right, le-add_left
+from std.Nat use add_assoc, add_comm, le_antisymm, add-le-add_iff_right, ℕ_discrete
+from std.Nat use ◌*◌, ◌^◌, pow-succ'
+from std.Path use ap, sym, refl, subst, ◌≡◌, ◌∙◌
+from residual.Counts use Slots, Injective, count
+from residual use Tape, pad, gate
+from access use Plant, Legal
+from scheduled use event
+from lags use Driver, Shift, tap, edge, past, time, feasible, seed, delivery, previous, carried, Stream
+from erasures use Ages, View, Sound, Trace, Bounded, clocks
+
+pub data Trit : Type 0 where
+    blank : Trit
+    known : Bool → Trit
+
+abbrev pub failed : Trit → Bool
+failed blank = false
+failed (known b) = b
+
+-- Interleave three copies of each slot. The least significant trit
+-- chooses the slot within each triple. No fourth code is used.
+abbrev pub triple : ℕ → ℕ
+triple n = (suc (suc one)) * n
+
+abbrev pub codes : ℕ → ℕ
+codes zero = one
+codes (suc r) = triple (codes r)
+
+pub power : (r : ℕ) → codes r ≡ (suc (suc one)) ^ r
+power zero = refl
+power (suc r) = ap triple (power r) ∙ sym (pow-succ' (suc (suc one)) r)
+
+abbrev tag : (n : ℕ) → Trit × Slots n → Slots (triple n)
+tag zero p = absurd p.1
+tag (suc n) (blank, inl _) = inl tt
+tag (suc n) (known false, inl _) = inr (inl tt)
+tag (suc n) (known true, inl _) = inr (inr (inl tt))
+tag (suc n) (b, inr x) = inr (inr (inr (tag n (b, x))))
+
+abbrev lift : (n : ℕ) → Trit × Slots n → Trit × Slots (suc n)
+lift n p = (p.0, inr p.1)
+
+abbrev untag : (n : ℕ) → Slots (triple n) → Trit × Slots n
+untag zero i = absurd i
+untag (suc n) (inl _) = (blank, inl tt)
+untag (suc n) (inr (inl _)) = (known false, inl tt)
+untag (suc n) (inr (inr (inl _))) = (known true, inl tt)
+untag (suc n) (inr (inr (inr i))) = lift n (untag n i)
+
+untag-tag : (n : ℕ) (p : Trit × Slots n) → untag n (tag n p) ≡ p
+untag-tag zero p = absurd p.1
+untag-tag (suc n) (blank, inl _) = refl
+untag-tag (suc n) (known false, inl _) = refl
+untag-tag (suc n) (known true, inl _) = refl
+untag-tag (suc n) (b, inr x) = ap (lift n) (untag-tag n (b, x))
+
+tag-untag : (n : ℕ) (i : Slots (triple n)) → tag n (untag n i) ≡ i
+tag-untag zero i = absurd i
+tag-untag (suc n) (inl _) = refl
+tag-untag (suc n) (inr (inl _)) = refl
+tag-untag (suc n) (inr (inr (inl _))) = refl
+tag-untag (suc n) (inr (inr (inr i))) = λ t. inr (inr (inr (tag-untag n i t)))
+
+abbrev pub pack : (r : ℕ) → Tape Trit r → Slots (codes r)
+pack zero u = inl tt
+pack (suc r) u = tag (codes r) (u.0, pack r u.1)
+
+abbrev pub unpack : (r : ℕ) → Slots (codes r) → Tape Trit r
+unpack zero i = tt
+unpack (suc r) i = let p = untag (codes r) i in (p.0, unpack r p.1)
+
+pub unpack-pack : (r : ℕ) (u : Tape Trit r) → unpack r (pack r u) ≡ u
+unpack-pack zero u = refl
+unpack-pack (suc r) u =
+    ap (λ (p : Trit × Slots (codes r)). (p.0, unpack r p.1))
+        (untag-tag (codes r) (u.0, pack r u.1)) ∙ (λ t. (u.0, unpack-pack r u.1 t))
+
+pub pack-unpack : (r : ℕ) (i : Slots (codes r)) → pack r (unpack r i) ≡ i
+pack-unpack zero (inl _) = refl
+pack-unpack zero (inr i) = absurd i
+pack-unpack (suc r) i = let p = untag (codes r) i in
+    ap (tag (codes r)) (λ t. (p.0, pack-unpack r p.1 t)) ∙ tag-untag (codes r) i
+
+-- An absent lane's payload has no meaning. Even an unpurchased or
+-- absent payload can vary adversarially. The reporter sees all of View.
+abbrev pub Bus : Type 0
+Bus = ℕ → View
+
+abbrev pub history : Bus → ℕ → List View
+history w zero = []
+history w (suc t) = w t ∷ history w t
+
+abbrev pub insert : Bool × Bool → Trit → Trit
+insert bit old = cond bit.0 (known bit.1) old
+
+abbrev pub status : Bus → ℕ → ℕ → Trit
+status w t zero = insert (w t zero) blank
+status w t (suc d) = insert (w (t + suc d) (suc d)) (status w t d)
+
+pub record Monitor (M : Type 0) : Type 0 where
+    pub initial : M
+    pub update : ℕ → M → Bool → View → M
+    pub answer : ℕ → M → Bool → View → Trit
+
+mod _ {M : Type 0} (warm : ℕ) (m : Monitor M) where
+    abbrev tick : ℕ → M × Bool → View → M × Bool
+    tick t q v = (m.update t q.0 q.1 v,
+        (gate (dec_le warm t) (failed (m.answer t q.0 q.1 v))).1 || q.1)
+
+    abbrev pub run : Bus → ℕ → M × Bool
+    run w zero = (m.initial, false)
+    run w (suc t) = tick t (run w t) (w t)
+
+    abbrev pub readout : Bus → ℕ → Trit
+    readout w t = let q = run w t in m.answer t q.0 q.1 (w t)
+
+    cold : (w : Bus) (t : ℕ) → t ≤ warm → (run w t).1 ≡ false
+    cold w zero bound = refl
+    cold w (suc t) bound = dormant (dec_le warm t) ∙ cold w t (le_of_suc-le bound)
+      where
+        dormant : (on : Dec (warm ≤ t)) →
+            ((gate on (failed (readout w t))).1 || (run w t).1) ≡ (run w t).1
+        dormant (yes ok) = absurd (not-suc-le_self t (le_trans bound ok))
+        dormant (no _) = refl
+
+    mod _ (w v : Bus) (same : (i : ℕ) → w (warm + i) ≡ v (warm + i))
+          (equal : (run w warm).0 ≡ (run v warm).0) where
+        agree : (i : ℕ) → run w (warm + i) ≡ run v (warm + i)
+        agree zero = λ t. (equal t, (cold w warm (le_refl warm) ∙ sym (cold v warm (le_refl warm))) t)
+        agree (suc i) = λ t. tick (warm + i) (agree i t) (same i t)
+
+        continue : (i : ℕ) → readout w (warm + i) ≡ readout v (warm + i)
+        continue i = λ t. m.answer (warm + i) (agree i t).0 (agree i t).1 (same i t)
+
+mod _ {S E : Type 0} (p : Plant S E) (hit : E → Bool) (held : ℕ → S → Bool)
+      (sel : Ages) (d h : ℕ) where
+    -- The first due sample is h+d edges after sampling restarts.
+    abbrev pub Correct : {M : Type 0} → Monitor M → Type 0
+    Correct m = (w : Bus) (t : ℕ) → h ≤ t → (s : S) (xs : List E) →
+        Legal p s xs → Trace p hit held sel xs (history w (suc (t + d))) →
+        readout (d + h) m w (t + d) ≡ status w t d
+
+    abbrev pub Fits : ℕ → Type 1
+    Fits c = (M : Type 0) × (m : Monitor M) × (save : M → Slots c) ×
+        Injective save × Correct m
+
+
+-- The oldest pending trit reaches the output through today's lane.
+-- Younger trits become the next data register.
+abbrev cell : (r : ℕ) → Tape Trit r → ℕ → Trit
+cell zero q i = blank
+cell (suc r) q zero = q.0
+cell (suc r) q (suc i) = cell r q.1 i
+
+abbrev cells : (r : ℕ) → (ℕ → Trit) → Tape Trit r
+cells zero f = tt
+cells (suc r) f = (f zero, cells r (λ i. f (suc i)))
+
+indexed : (r : ℕ) (f : ℕ → Trit) (i : ℕ) → i < r → cell r (cells r f) i ≡ f i
+indexed zero f i ok = absurd (not-suc-le-zero ok)
+indexed (suc r) f zero ok = refl
+indexed (suc r) f (suc i) ok = indexed r (λ n. f (suc n)) i (le_of_suc-le-suc ok)
+
+equal-cells : (r : ℕ) (q s : Tape Trit r) → ((i : ℕ) → cell r q i ≡ cell r s i) → q ≡ s
+equal-cells zero q s same = refl
+equal-cells (suc r) q s same =
+    let rest = equal-cells r q.1 s.1 (λ i. same (suc i)) in λ t. (same zero t, rest t)
+
+mod _ (k r : ℕ) where
+    abbrev prior : Tape Trit r → ℕ → Trit
+    prior q zero = blank
+    prior q (suc i) = cell r q i
+
+    abbrev pub slot : Tape Trit r → View → ℕ → Trit
+    slot q w i = insert (w (k + i)) (prior q i)
+
+    abbrev pub overwrite : Monitor (Tape Trit r)
+    overwrite = record {
+        initial = pad r blank;
+        update = λ t q f w. cells r (slot q w);
+        answer = λ t q f w. slot q w r
+    }
+
+    mod _ (warm : ℕ) (w : Bus) (t : ℕ)
+          (start : insert (w (t + k) k) blank ≡ status w t k) where
+        collected : (i : ℕ) → i ≤ r →
+            slot (run warm overwrite w (t + (k + i))).0 (w (t + (k + i))) i ≡ status w t (k + i)
+        collected zero cap = start
+        collected (suc i) cap = let u = t + (k + i) in
+            ap (insert (w (suc u) (k + suc i)))
+                (indexed r (slot (run warm overwrite w u).0 (w u)) i cap
+                 ∙ collected i (le_of_suc-le cap))
+
+cases : (b : Bool) → (b ≡ true) ⊎ (b ≡ false)
+cases true = inl refl
+cases false = inr refl
+
+absent : (v : Bool × Bool) (q : Trit) → v.0 ≡ false → insert v q ≡ q
+absent v q gone = ap (λ b. cond b (known v.1) q) gone
+
+abbrev pub Before : Ages → ℕ → Type 0
+Before sel k = (a : ℕ) → a < k → sel a ≡ true → ⊥
+
+mod _ {S E : Type 0} (p : Plant S E) (hit : E → Bool) (held : ℕ → S → Bool)
+      (sel : Ages) (w : Bus) (t : ℕ) where
+
+    quiet : (d : ℕ) → Before sel (suc d) → (xs : List E) →
+        Trace p hit held sel xs (history w (suc (t + d))) → status w t d ≡ blank
+    quiet d none [] ok = absurd ok
+    quiet zero none (x ∷ xs) ok = elim (cases (w t zero).0)
+        [ inl live ↦ absurd (none zero (le_refl one) (ok.1 zero live).0)
+        | inr lost ↦ absent (w t zero) blank lost ]
+    quiet (suc d) none (x ∷ xs) ok =
+        let a = suc d in
+        elim (cases (w (t + a) a).0)
+        [ inl live ↦ absurd (none a (le_refl (suc a)) (ok.1 a live).0)
+        | inr lost ↦ absent (w (t + a) a) (status w t d) lost ∙
+            quiet d (λ j small. none j (le_trans small (le-add_right (suc d) one))) xs ok.0 ]
+
+    start-at : (k : ℕ) → Before sel k → (r : ℕ) (xs : List E) →
+        Trace p hit held sel xs (history w (suc (t + (k + r)))) →
+        insert (w (t + k) k) blank ≡ status w t k
+    start-at k first r [] ok = absurd ok
+    start-at k first (suc r) (x ∷ xs) ok = start-at k first r xs ok.0
+    start-at zero first zero (x ∷ xs) ok = refl
+    start-at (suc k) first zero (x ∷ xs) ok =
+        ap (insert (w (t + suc k) (suc k))) (sym (quiet k first xs ok.0))
+
+mod _ {S E : Type 0} (p : Plant S E) (hit : E → Bool) (held : ℕ → S → Bool)
+      (sel : Ages) where
+    pub upper : (k r h : ℕ) → Before sel k → Fits p hit held sel (k + r) h (codes r)
+    upper k r h first = (Tape Trit r, overwrite k r, pack r,
+        (λ u v eq. sym (unpack-pack r u) ∙ ap (unpack r) eq ∙ unpack-pack r v),
+        λ w t ready s xs path ok.
+            collected k r (k + r + h) w t (start-at p hit held sel w t k first r xs ok) r (le_refl r))
+
+    -- With no timely purchased lane the constant-unknown reporter suffices.
+    pub empty : (d h : ℕ) → Before sel (suc d) → Fits p hit held sel d h one
+    empty d h none = (Unit {0},
+        record { initial = tt; update = λ t q f w. tt; answer = λ t q f w. blank },
+        (λ q. inl tt), (λ u v eq. refl),
+        λ w t ready s xs path ok. sym (quiet p hit held sel w t d none xs ok))
+
+
+-- A deadline is unknown exactly when all copies of its own source
+-- were absent. Payload changes on those absent lanes are immaterial.
+abbrev pub Lost : Bus → ℕ → ℕ → Type 0
+Lost w t zero = (w t zero).0 ≡ false
+Lost w t (suc d) = Lost w t d × ((w (t + suc d) (suc d)).0 ≡ false)
+
+pub lost-blank : (w : Bus) (t d : ℕ) → Lost w t d → status w t d ≡ blank
+lost-blank w t zero gone = absent (w t zero) blank gone
+lost-blank w t (suc d) gone =
+    absent (w (t + suc d) (suc d)) (status w t d) gone.1 ∙ lost-blank w t d gone.0
+
+abbrev flag : Trit → Bool
+flag blank = false
+flag (known b) = true
+
+vacant : (v : Bool × Bool) (x : Trit) → insert v x ≡ blank → (v.0 ≡ false) × (x ≡ blank)
+vacant (true, b) x empty = absurd (false≢true (ap flag (sym empty)))
+vacant (false, b) x empty = (refl, empty)
+
+pub blank-lost : (w : Bus) (t d : ℕ) → status w t d ≡ blank → Lost w t d
+blank-lost w t zero empty = (vacant (w t zero) blank empty).0
+blank-lost w t (suc d) empty =
+    let step = vacant (w (t + suc d) (suc d)) (status w t d) empty in
+    (blank-lost w t d step.1, step.0)
+
+-- Sparse witnesses expose only one age. Delay pads the source with
+-- blanks and also places the purchased lane at its physical sample.
+abbrev delay : ℕ → (ℕ → Trit) → ℕ → Trit
+delay zero x t = x t
+delay (suc k) x zero = blank
+delay (suc k) x (suc t) = delay k x t
+
+arrives : (k : ℕ) (x : ℕ → Trit) (i : ℕ) → delay k x (i + k) ≡ x i
+arrives zero x i = refl
+arrives (suc k) x i = arrives k x i
+
+finished : (r : ℕ) (u : Tape Trit r) (i : ℕ) → r ≤ i → cell r u i ≡ blank
+finished zero u i done = refl
+finished (suc r) u zero done = absurd (not-suc-le-zero done)
+finished (suc r) u (suc i) done = finished r u.1 i (le_of_suc-le-suc done)
+
+late : (k : ℕ) (x : ℕ → Trit) (n : ℕ) → ((i : ℕ) → n ≤ i → x i ≡ blank) →
+    (i : ℕ) → n + k ≤ i → delay k x i ≡ blank
+late zero x n done i ok = done i ok
+late (suc k) x n done zero ok = refl
+late (suc k) x n done (suc i) ok = late k x n done i (le_of_suc-le-suc ok)
+
+origin : (k : ℕ) (x : ℕ → Trit) (t : ℕ) → flag (delay k x t) ≡ true →
+    (i : ℕ) × (i + k ≡ t) × (delay k x t ≡ x i)
+origin zero x t live = (t, refl, refl)
+origin (suc k) x zero live = absurd (false≢true live)
+origin (suc k) x (suc t) live = let prev = origin k x t live in (prev.0, ap suc prev.1, prev.2)
+
+abbrev mark : ℕ → Trit → View
+mark zero x zero = (flag x, failed x)
+mark zero x (suc a) = (false, false)
+mark (suc k) x zero = (false, false)
+mark (suc k) x (suc a) = mark k x a
+
+center : (k : ℕ) (x : Trit) → mark k x k ≡ (flag x, failed x)
+center zero x = refl
+center (suc k) x = center k x
+
+only : (k : ℕ) (x : Trit) (a : ℕ) → (mark k x a).0 ≡ true → a ≡ k
+only zero x zero live = refl
+only zero x (suc a) live = absurd (false≢true live)
+only (suc k) x zero live = absurd (false≢true live)
+only (suc k) x (suc a) live = ap suc (only k x a live)
+
+abbrev pub sparse : ℕ → (ℕ → Trit) → Bus
+sparse k x t = mark k (delay k x t)
+
+mod _ (k : ℕ) (x : ℕ → Trit) (t : ℕ) where
+    off : (a : ℕ) → a ≢ k → (sparse k x (t + a) a).0 ≡ false
+    off a neq = elim (cases (sparse k x (t + a) a).0)
+        [ inl ok ↦ absurd (neq (only k (delay k x (t + a)) a ok))
+        | inr gone ↦ gone ]
+
+    early : (a : ℕ) → a < k → Lost (sparse k x) t a
+    early zero small = off zero (λ eq. not-suc-le_self zero (le_trans small (le_of_eq (sym eq))))
+    early (suc a) small = (early a (le_of_suc-le small),
+        off (suc a) (λ eq. not-suc-le_self (suc a) (le_trans small (le_of_eq (sym eq)))))
+
+back : (x : Trit) → insert (flag x, failed x) blank ≡ x
+back blank = refl
+back (known b) = refl
+
+start : (k : ℕ) (x : ℕ → Trit) (t : ℕ) →
+    status (sparse k x) t k ≡ insert (sparse k x (t + k) k) blank
+start zero x t = refl
+start (suc k) x t = ap (insert (sparse (suc k) x (t + suc k) (suc k)))
+    (lost-blank (sparse (suc k) x) t k (early (suc k) x t k (le_refl (suc k))))
+
+pub returns : (k r : ℕ) (x : ℕ → Trit) (t : ℕ) → status (sparse k x) t (k + r) ≡ x t
+returns k zero x t =
+    let y = delay k x (t + k) in
+    start k x t ∙ ap (λ v. insert v blank) (center k y) ∙ back y ∙ arrives k x t
+returns k (suc r) x t =
+    let a = k + suc r in
+    let neq = λ (eq : a ≡ k). not-suc-le_self (k + r)
+        (le_trans (le_of_eq eq) (le-add_right k r)) in
+    absent (sparse k x (t + a) a) (status (sparse k x) t (k + r)) (off k x t a neq)
+        ∙ returns k r x t
+
+
+abbrev bits : (ℕ → Trit) → ℕ → Bool
+bits x t = failed (x t)
+
+-- The actual plant produces the witness payloads. The driver need not
+-- set old registers to zero. Missing readings do not constrain them.
+mod _ {S E A : Type 0} (p : Plant S E) (hit : E → Bool) (g : Driver p hit A)
+      (held : ℕ → S → Bool) (limit : ℕ) (moves : Shift p hit held limit)
+      (sel : Ages) (k : ℕ) (cap : k ≤ limit) (bought : sel k ≡ true)
+      (x : ℕ → Trit) where
+
+    source-bit : (t : ℕ) → flag (delay k x t) ≡ true →
+        failed (delay k x t) ≡ tap p hit held k (edge p hit g (bits x) t)
+    source-bit t live =
+        let z = origin k x t live in
+        let u = bits x in
+        let old = le_trans (le-add_left k z.0)
+            (le_of_eq (z.1 ∙ sym (time p hit g u t))) in
+        ap failed z.2 ∙ sym (previous p hit g u k t z.0 z.1) ∙
+            sym (delivery p hit held limit moves k cap (seed p hit g)
+                (past p hit g u t) (edge p hit g u t) (feasible p hit g u (suc t)) old)
+
+    reliable : (t : ℕ) → Sound p hit held sel (edge p hit g (bits x) t) (sparse k x t)
+    reliable t a live =
+        let y = delay k x t in
+        let eq = only k y a live in
+        let current = ap (mark k y) eq ∙ center k y in
+        let seen = sym (ap (λ v. v.0) current) ∙ live in
+        (ap sel eq ∙ bought, ap (λ v. v.1) current ∙ source-bit t seen ∙
+            sym (ap (λ j. tap p hit held j (edge p hit g (bits x) t)) eq))
+
+    pub realizable : (n : ℕ) → Trace p hit held sel (past p hit g (bits x) n) (history (sparse k x) n)
+    realizable zero = tt
+    realizable (suc n) = (realizable n, reliable n)
+
+rotate : (d h i : ℕ) → d + h + i ≡ i + h + d
+rotate d h i = add_comm (d + h) i ∙ ap (λ n. i + n) (add_comm d h) ∙ sym (add_assoc i h d)
+
+-- From the cut onward the entire bus, including every present flag
+-- and every absent payload, is a common suffix. All 3^r pending trit
+-- vectors therefore require different data states at the same time.
+mod _ (k r h : ℕ) where
+    abbrev trial : Tape Trit r → Bus
+    trial u = sparse k (delay h (cell r u))
+
+    spent : (u : Tape Trit r) (i : ℕ) → trial u (k + r + h + i) ≡ mark k blank
+    spent u i = ap (mark k)
+        (late k (delay h (cell r u)) (r + h) (late h (cell r u) r (finished r u))
+            (k + r + h + i) (le_trans (le_of_eq (add_comm (r + h) k ∙ sym (add_assoc k r h)))
+                (le-add_right (k + r + h) i)))
+
+mod _ {S E A : Type 0} (p : Plant S E) (hit : E → Bool) (g : Driver p hit A)
+      (held : ℕ → S → Bool) (limit : ℕ) (moves : Shift p hit held limit)
+      (sel : Ages) (k r h : ℕ) (cap : k ≤ limit) (bought : sel k ≡ true) where
+    mod _ {M : Type 0} (m : Monitor M) (ok : Correct p hit held sel (k + r) h m) where
+        abbrev cut : ℕ
+        cut = k + r + h
+
+        abbrev saved : Tape Trit r → M
+        saved u = (run cut m (trial k r h u) cut).0
+
+        reply : (u : Tape Trit r) (i : ℕ) →
+            readout cut m (trial k r h u) (cut + i) ≡ cell r u i
+        reply u i =
+            let x = delay h (cell r u) in
+            let w = sparse k x in
+            let n = suc (i + h + (k + r)) in
+            ap (readout cut m w) (rotate (k + r) h i) ∙
+                ok w (i + h) (le-add_left h i) (seed p hit g)
+                    (past p hit g (bits x) n) (feasible p hit g (bits x) n)
+                    (realizable p hit g held limit moves sel k cap bought x n) ∙
+                returns k r x (i + h) ∙ arrives h (cell r u) i
+
+        separate : Injective saved
+        separate u v eq =
+            let common = λ (i : ℕ). spent k r h u i ∙ sym (spent k r h v i) in
+            equal-cells r u v (λ i. sym (reply u i) ∙
+                continue cut m (trial k r h u) (trial k r h v) common eq i ∙ reply v i)
+
+    pub lower : (c : ℕ) → Fits p hit held sel (k + r) h c → codes r ≤ c
+    lower c cert =
+        let encode = λ (i : Slots (codes r)). cert.2 (saved cert.1 cert.4 (unpack r i)) in
+        count (codes r) c encode (λ i j e.
+            sym (pack-unpack r i) ∙
+            ap (pack r) (separate cert.1 cert.4 (unpack r i) (unpack r j)
+                (cert.3 (saved cert.1 cert.4 (unpack r i)) (saved cert.1 cert.4 (unpack r j)) e)) ∙
+            pack-unpack r j)
+
+    pub exact : Before sel k →
+        Fits p hit held sel (k + r) h (codes r) ×
+        ((c : ℕ) → Fits p hit held sel (k + r) h c → codes r ≤ c)
+    exact first = (upper p hit held sel k r h first, lower)
+
+
+-- For every legal input prefix, a known result agrees with the
+-- original source event. This requires shift equations on the plant.
+ticks : (w : Bus) (n : ℕ) → length (history w n) ≡ n
+ticks w zero = refl
+ticks w (suc n) = ap suc (ticks w n)
+
+mod _ {S E : Type 0} (p : Plant S E) (hit : E → Bool) (held : ℕ → S → Bool)
+      (limit : ℕ) (moves : Shift p hit held limit) (sel : Ages) (bound : Bounded sel limit)
+      (w : Bus) (t : ℕ) where
+    direct : (d : ℕ) (s : S) (xs : List E) (x : E) →
+        Legal p s (x ∷ xs) → Trace p hit held sel (x ∷ xs) (history w (suc (t + d))) →
+        (w (t + d) d).0 ≡ true → (old : Trit) →
+        insert (w (t + d) d) old ≡ known (event hit (drop d (x ∷ xs)))
+    direct d s xs x path ok live old =
+        let v = w (t + d) d in
+        let report = ok.1 d live in
+        let aligned = clocks p hit held sel xs (history w (t + d)) ok.0 ∙ ticks w (t + d) in
+        let ready = le_trans (le-add_left d t) (le_of_eq (sym aligned)) in
+        ap (λ b. cond b (known v.1) old) live ∙
+            ap known (report.1 ∙ delivery p hit held limit moves d (bound d report.0) s xs x path ready)
+
+    pub truth : (d : ℕ) (s : S) (xs : List E) → Legal p s xs →
+        Trace p hit held sel xs (history w (suc (t + d))) →
+        Lost w t d ⊎ (status w t d ≡ known (event hit (drop d xs)))
+    truth d s [] path ok = absurd ok
+    truth zero s (x ∷ xs) path ok = elim (cases (w t zero).0)
+        [ inl found ↦ inr (direct zero s xs x path ok found blank)
+        | inr gone ↦ inl gone ]
+    truth (suc d) s (x ∷ xs) path ok =
+        let v = w (t + suc d) (suc d) in
+        elim (cases v.0)
+        [ inl found ↦ inr (direct (suc d) s xs x path ok found (status w t d))
+        | inr gone ↦ elim (truth d s xs path.0 ok.0)
+            [ inl lost ↦ inl (lost, gone)
+            | inr same ↦ inr (absent v (status w t d) gone ∙ same) ] ]
+
+
+-- On the free submachine, unknown is a real ambiguity of the entire
+-- bus prefix. Keep every flag and every payload fixed, and choose
+-- either value for that source without changing any other source.
+missing : (w : Bus) (t d : ℕ) → Lost w t d → (a : ℕ) → a ≤ d → (w (t + a) a).0 ≡ false
+missing w t zero gone zero ok = gone
+missing w t zero gone (suc a) ok = absurd (not-suc-le-zero ok)
+missing w t (suc d) gone a ok = elim (dec_le (suc d) a)
+    [ yes back ↦ subst (λ j. (w (t + j) j).0 ≡ false) (le_antisymm back ok) gone.1
+    | no early ↦ missing w t d gone.0 a (le_of_suc-le-suc (lt_of_not-le early)) ]
+
+mod _ (x : Stream) (t : ℕ) (b : Bool) where
+    abbrev replace : Stream
+    replace i = ite (ℕ_discrete i t) b (x i)
+
+    changed : replace t ≡ b
+    changed = pick (ℕ_discrete t t)
+      where
+        pick : (q : Dec (t ≡ t)) → ite q b (x t) ≡ b
+        pick (yes eq) = refl
+        pick (no bad) = absurd (bad refl)
+
+    other : (i : ℕ) → i ≢ t → x i ≡ replace i
+    other i diff = pick (ℕ_discrete i t)
+      where
+        pick : (q : Dec (i ≡ t)) → x i ≡ ite q b (x i)
+        pick (yes eq) = absurd (diff eq)
+        pick (no bad) = refl
+
+mod _ {S E A : Type 0} (p : Plant S E) (hit : E → Bool) (g : Driver p hit A)
+      (held : ℕ → S → Bool) (limit : ℕ) (moves : Shift p hit held limit)
+      (sel : Ages) (bound : Bounded sel limit) (x : Stream) (w : Bus)
+      (t d : ℕ) (lost : Lost w t d) where
+    unseen : (n : ℕ) → n ≤ t + d → (a : ℕ) → (w n a).0 ≡ true →
+        (i : ℕ) → i + a ≡ n → i ≢ t
+    unseen n ready a found i at eq =
+        let here = ap (λ j. j + a) (sym eq) ∙ at in
+        let small = (add-le-add_iff_right t {n = a} {m = d}).0
+            (le_trans (le_of_eq (add_comm a t ∙ here)) (le_trans ready (le_of_eq (add_comm t d)))) in
+        false≢true (sym (missing w t d lost a small) ∙ ap (λ j. (w j a).0) here ∙ found)
+
+    alternate : (b : Bool) (n : ℕ) → n ≤ suc (t + d) →
+        Trace p hit held sel (past p hit g x n) (history w n) →
+        Trace p hit held sel (past p hit g (replace x t b) n) (history w n)
+    alternate b zero ready ok = tt
+    alternate b (suc n) ready ok =
+        (alternate b n (le_of_suc-le ready) ok.0,
+         λ a found. let report = ok.1 a found in
+            (report.0, report.1 ∙ carried p hit g held limit moves x (replace x t b) a n
+                (bound a report.0)
+                (λ i at. other x t b i (unseen n (le_of_suc-le-suc ready) a found i at))))
+
+    pub ambiguity : Trace p hit held sel (past p hit g x (suc (t + d))) (history w (suc (t + d))) →
+        (b : Bool) → (xs : List E) × Legal p (seed p hit g) xs ×
+        Trace p hit held sel xs (history w (suc (t + d))) × (event hit (drop d xs) ≡ b)
+    ambiguity ok b =
+        let n = suc (t + d) in
+        let y = replace x t b in
+        (past p hit g y n, feasible p hit g y n, alternate b n (le_refl n) ok,
+            previous p hit g y d (t + d) t refl ∙ changed x t b)
