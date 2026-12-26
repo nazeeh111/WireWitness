@@ -497,8 +497,9 @@ def run(args):
         print("  RTL assumptions  ·  " + "  ·  ".join(report["assume"]))
     if delivery := report.get("delivery"):
         print(
-            f"  Event copies · {delivery['received']} received · {delivery['lost']} lost · {delivery['uncertain']} uncertain · {delivery['pending']} incomplete"
+            f"  Event copies · {delivery['received']} marked present · {delivery['lost']} lost · {delivery['uncertain']} uncertain · {delivery['pending']} incomplete"
         )
+        print("  Presence counts flags only. A marked X or Z value still leaves the data unknown.")
         if delivery["lost"]:
             print(
                 f"  Loss bound exceeded for event {delivery['first_lost']}. Time-valid alarms may be wrong."

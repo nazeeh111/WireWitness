@@ -78,6 +78,12 @@ def _equation(raw, lhs, w, rhs, clear):
         names.remove(reset)
         names.insert(0, reset)
         values[0] = w.spec.active if clear else 1 - w.spec.active
+    if clear and raw.async_init:
+        # On the sampled reset edge only, every asynchronous Q is
+        # already held at its reset value. A synchronous stage can
+        # consume that Q even without its own reset mux.
+        held = {f"q:{q}": int(v == TRUE) for q, v in raw.async_init.items()}
+        values = [held.get(k, v) for k, v in zip(names, values, strict=True)]
     net = Network({f"x{i}": v for i, v in enumerate(values)})
     pos = {name: i + 2 for i, name in enumerate(names)}
 

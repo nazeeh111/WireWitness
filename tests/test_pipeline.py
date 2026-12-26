@@ -144,6 +144,39 @@ class PipelineProjects(unittest.TestCase):
                     Project({**cfg, "assume": [pred]}, files, design=self.project.design), delay=3
                 )
 
+    def test_synchronous_copy_of_an_asynchronously_cleared_stage(self):
+        # The synchronous stage samples the already asserted asynchronous
+        # Q, not the arbitrary old contents of another synchronous stage.
+        batches = []
+        for active, value in ((1, 0), (0, 1)):
+            cfg = {
+                "top": "mixed",
+                "sources": ["mixed.sv"],
+                "clock": "clk",
+                "reset": {"signal": "reset", "active": active},
+                "start": "reachable",
+                "event": "launch",
+                "observed": ["q", "copy"],
+            }
+            edge = "posedge" if active else "negedge"
+            rst = "reset" if active else "!reset"
+            text = f"""module mixed(input clk, reset, launch, output reg q, copy);
+                always @(posedge clk or {edge} reset)
+                    if ({rst}) q <= 1'b{value}; else q <= launch;
+                always @(posedge clk) copy <= q;
+            endmodule"""
+            p = Project(cfg, {"mixed.sv": text})
+            for e in (0, 1):
+                curve = Pipeline(p, delay=3, erasures=e)
+                self.assertEqual(curve.plant.reset, (value, value))
+                self.assertEqual(curve.points[0].bits, 1 + e)
+                batches.extend(curve.problems)
+            both_sync = text.replace(f" or {edge} reset", "")
+            with self.assertRaisesRegex(Limit, "no fixed sampled reset"):
+                Pipeline(Project(cfg, {"mixed.sv": both_sync}), delay=3)
+        if proof.executable():
+            proof.check(batches, timeout=420)
+
     def test_record_cannot_change_ages_prices_or_reset(self):
         for key in ("registers", "inputs", "reset", "gates", "next", "ports", "ages", "equations"):
             obj = deepcopy(self.a.record)
