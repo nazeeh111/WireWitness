@@ -1,0 +1,44 @@
+{
+  "top": "jpeg_idct_x",
+  "clock": "clk_i",
+  "reset": {
+    "signal": "rst_i",
+    "active": 1
+  },
+  "start": "reachable",
+  "sources": [
+    "src_v/jpeg_idct_x.v"
+  ],
+  "event": "inport_valid_i",
+  "observed": [],
+  "candidates": [
+    {
+      "name": "stage 0",
+      "signals": [
+        "out_stg0_valid_q"
+      ],
+      "cost": 1
+    },
+    {
+      "name": "stage 1",
+      "signals": [
+        "out_stg1_valid_q"
+      ],
+      "cost": 2
+    },
+    {
+      "name": "stage 2",
+      "signals": [
+        "out_stg2_valid_q"
+      ],
+      "cost": 4
+    },
+    {
+      "name": "stage 3",
+      "signals": [
+        "out_stg3_valid_q"
+      ],
+      "cost": 7
+    }
+  ]
+}

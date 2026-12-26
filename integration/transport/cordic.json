@@ -1,0 +1,52 @@
+{
+  "top": "cordic_stream",
+  "clock": "i_clk",
+  "reset": {
+    "signal": "i_reset",
+    "active": 1
+  },
+  "start": "reachable",
+  "sources": [
+    "cordic.v",
+    "cordic_stream.v"
+  ],
+  "event": "i_aux",
+  "observed": [],
+  "candidates": [
+    {
+      "name": "age 1",
+      "signals": [
+        "dut.ax[0]"
+      ],
+      "cost": 1
+    },
+    {
+      "name": "age 5",
+      "signals": [
+        "dut.ax[4]"
+      ],
+      "cost": 2
+    },
+    {
+      "name": "age 9",
+      "signals": [
+        "dut.ax[8]"
+      ],
+      "cost": 4
+    },
+    {
+      "name": "age 17",
+      "signals": [
+        "dut.ax[16]"
+      ],
+      "cost": 7
+    },
+    {
+      "name": "age 18",
+      "signals": [
+        "o_aux"
+      ],
+      "cost": 9
+    }
+  ]
+}
