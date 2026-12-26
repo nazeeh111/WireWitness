@@ -3985,7 +3985,7 @@
           "axioms": [],
           "content": {
             "lines": 101,
-            "sha256": "cc3577b08a75764845e3335a2e9e30b9ba8450ec4fb1fdd129a799b1fa0a0638"
+            "sha256": "6e6f372d3f06b736d195e4084d4f2b4aa8d307c66986cb56c3df1bbeeb840cad"
           },
           "dependencies": 201,
           "kernels": [
@@ -3993,13 +3993,13 @@
             "proved"
           ],
           "native_items": 0,
-          "statement": "eae82e29b8a4f4800d39cd3c326f196db9ddab4b6765497c9843b903d83f7d4f"
+          "statement": "7bba8bd0a02c3059c912edfcc0da07b7db7f3d913d9f48a34e09a988dfa49ef1"
         },
         "alarm": {
           "axioms": [],
           "content": {
             "lines": 100,
-            "sha256": "f3d3fbfa46813d25228c176ba20b7b3570c511a534e7abeef09cf232df78b5f2"
+            "sha256": "c2d9f26bf8dafbcda8eb6b8f1d442f259fcd48da4f4af2b918d5146b45c17086"
           },
           "dependencies": 159,
           "kernels": [
@@ -4007,13 +4007,13 @@
             "proved"
           ],
           "native_items": 0,
-          "statement": "1801658548eaab5a85cafb48b3956365e53cdf35c83b4fad2bbdf2cd5fd29c62"
+          "statement": "7661c9ac5377143bb6c61216d24011f0546f0f47553afcc243ff9c6e3a6cbba1"
         },
         "every-clock": {
           "axioms": [],
           "content": {
             "lines": 106,
-            "sha256": "c5b029aef620b57d4cbcfc4f41e968520a515d06b103ac32f6622011d7980b4e"
+            "sha256": "96a0d2cea1c438b6ff43b7f5bc231ba393f5e73524d1039019e83f91c980ba83"
           },
           "dependencies": 214,
           "kernels": [
@@ -4027,7 +4027,7 @@
           "axioms": [],
           "content": {
             "lines": 102,
-            "sha256": "558412743d0e57d73e017009775bc9de6351068062b13f4fbc13d5af967cbbe7"
+            "sha256": "895769f82966c0886de1c2221015a3586a9ba0005e047f66607b339ea96bbca2"
           },
           "dependencies": 191,
           "kernels": [
@@ -4035,7 +4035,7 @@
             "proved"
           ],
           "native_items": 0,
-          "statement": "76ddcab87b1ee414126a53eb5ef2c133ac903dd7624173b7d70f76f25ac88d22"
+          "statement": "c04f5a50106f53cc4b5f8a68b0c1be0bdd0d52217dbd5354fc147cdd66fc0637"
         },
         "rearm": {
           "axioms": [],
@@ -4066,7 +4066,7 @@
           "statement": "41c295a242e6eab3c9ba08564d4a095c72790be9c9307f7c8cd736f23a68d8b5"
         }
       },
-      "declarations": 21,
+      "declarations": 22,
       "extensions": [],
       "imports": {
         "theory/access/Lib.antt": "ae9c997ca5ec578aca5077bb7d7668cb3a775bd78b5d8515a5a4a289723ccc05",
@@ -4077,10 +4077,10 @@
         "theory/residual/Lib.antt": "e96714e5c939e97a8578f5d57e4613bd51b9367be368adcfadef8711a35e75cf",
         "theory/scheduled/Lib.antt": "fbbe4390a5f63cea193e488f7961212ade2639de37354615f3105dfde72b784a",
         "theory/src/Lib.antt": "f704a9997f980b4172c52142f7b52dd103c5adc01055f49d82b9e517ea200042",
-        "theory/stepped/Lib.antt": "578e0ae5c4ca6378861c4dc40e7b37d8221ff4c1aaf8762380ad180d1d62f797",
+        "theory/stepped/Lib.antt": "dea19d299956add5f3464ec5c2a1cb1b284783599ea4704a56fef4553c75f01f",
         "theory/sticky/Lib.antt": "c7392f3d59c260dc532909f6baae289ffd7d27e6e23a4deaddc63e0690011e30"
       },
-      "sha256": "8612768e89d54f716396fa2051c01c0157617101f787f854f66d83a892aff131",
+      "sha256": "5d6cec174d7ac964c7c8a14b244b0c44e3e9dff7225aa5e3e979de5a86cb4e20",
       "source": "theory/masked/Lib.antt"
     },
     "observability": {
@@ -8621,6 +8621,20 @@
           "native_items": 0,
           "statement": "7924888f25025844472ae24ff7424348f2d028c3427e2a207488322c3682c8bc"
         },
+        "entry": {
+          "axioms": [],
+          "content": {
+            "lines": 8,
+            "sha256": "90179c06eab24acdd88c0c53b243d110cfa52e99f129fba04a562bcb8f6f2442"
+          },
+          "dependencies": 10,
+          "kernels": [
+            "new",
+            "proved"
+          ],
+          "native_items": 0,
+          "statement": "c029aeb5672a8bb8a196211b3cb627d2701fee050b4bc538444094881a2ddabe"
+        },
         "every-clock": {
           "axioms": [],
           "content": {
@@ -8733,6 +8747,20 @@
           "native_items": 0,
           "statement": "e3096b17c9faf5b086292c94967661eb13ecc7198af2021046e1a1d777a25115"
         },
+        "rearm-chain": {
+          "axioms": [],
+          "content": {
+            "lines": 10,
+            "sha256": "6201fefd2331d45d514db6c8998eea5a2e31bf6aedf8461e957f4b1898e81fce"
+          },
+          "dependencies": 16,
+          "kernels": [
+            "new",
+            "proved"
+          ],
+          "native_items": 0,
+          "statement": "053bd20a36c40ff08e8ebaaae779db2a2301cfc172cfb5f120cdcd1fa0756e80"
+        },
         "restart": {
           "axioms": [],
           "content": {
@@ -8817,6 +8845,20 @@
           "native_items": 0,
           "statement": "ecb77155169b013cec3b79eab51ff015971638f1fd36f387439c9d280e26f2c7"
         },
+        "tap-agrees": {
+          "axioms": [],
+          "content": {
+            "lines": 7,
+            "sha256": "45730c7036ffa752dda4ac28becd0f2c7776895daa166b84c0cdd76d74599e95"
+          },
+          "dependencies": 9,
+          "kernels": [
+            "new",
+            "proved"
+          ],
+          "native_items": 0,
+          "statement": "dd2dbaf198a73d25f9b22efb9bce1dc3b0e55d92fa71a48f3f12b9279d6271fb"
+        },
         "width": {
           "axioms": [],
           "content": {
@@ -8832,7 +8874,7 @@
           "statement": "9cbe3c211b2e1e8ca1bc31aaef5e84b4ab8687ad1576b2757534987e5c9147c6"
         }
       },
-      "declarations": 50,
+      "declarations": 54,
       "extensions": [],
       "imports": {
         "theory/access/Lib.antt": "ae9c997ca5ec578aca5077bb7d7668cb3a775bd78b5d8515a5a4a289723ccc05",
@@ -8844,7 +8886,7 @@
         "theory/src/Lib.antt": "f704a9997f980b4172c52142f7b52dd103c5adc01055f49d82b9e517ea200042",
         "theory/sticky/Lib.antt": "c7392f3d59c260dc532909f6baae289ffd7d27e6e23a4deaddc63e0690011e30"
       },
-      "sha256": "578e0ae5c4ca6378861c4dc40e7b37d8221ff4c1aaf8762380ad180d1d62f797",
+      "sha256": "dea19d299956add5f3464ec5c2a1cb1b284783599ea4704a56fef4553c75f01f",
       "source": "theory/stepped/Lib.antt"
     },
     "sticky": {

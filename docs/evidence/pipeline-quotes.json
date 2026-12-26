@@ -5,8 +5,8 @@
       "antt-core": "7709d3742e266f46716e9cf932f2281bdfcc743c7c82d41d82c4ab55b2328a17",
       "axioms": [],
       "content": {
-        "lines": 1740,
-        "sha256": "b886f3aef452c84d3b78512b3553069c58b2a7d6b9cdec85cf14bea4a3e07ef1"
+        "lines": 1743,
+        "sha256": "7f476b2667c750933b0527c19de30bba043098731ed22959614a5dda4fcec0a7"
       },
       "declarations": 45,
       "extensions": [
@@ -23,7 +23,7 @@
         "theory/residual/Lib.antt": "e96714e5c939e97a8578f5d57e4613bd51b9367be368adcfadef8711a35e75cf",
         "theory/scheduled/Lib.antt": "fbbe4390a5f63cea193e488f7961212ade2639de37354615f3105dfde72b784a",
         "theory/src/Lib.antt": "f704a9997f980b4172c52142f7b52dd103c5adc01055f49d82b9e517ea200042",
-        "theory/stepped/Lib.antt": "578e0ae5c4ca6378861c4dc40e7b37d8221ff4c1aaf8762380ad180d1d62f797",
+        "theory/stepped/Lib.antt": "dea19d299956add5f3464ec5c2a1cb1b284783599ea4704a56fef4553c75f01f",
         "theory/sticky/Lib.antt": "c7392f3d59c260dc532909f6baae289ffd7d27e6e23a4deaddc63e0690011e30",
         "theory/wires/Lib.antt": "2e90c4cdeed5f4897825c33e3a6e445a94547d9444a3d2c30446b0824976e25a"
       },
@@ -49,7 +49,7 @@
         "new",
         "proved"
       ],
-      "source": "8a3138ecc4aef70e214ecd99a46f6c8cb58a2071b47092138bd32512cd161ff6",
+      "source": "5fcbd1d93fd2f48b472a6e819660e427057dbdd78d227de654110b0eb471243d",
       "statements": {
         "chosen-b2": "2dc3e6d75ebfa6c5f50c32923270e3802ce6310ae2ef15276aebaf670f99b6e0",
         "chosen-b3": "bbb86ac1d89bd3b56e026427261b3febeb35a0a709f17cc2d3480b3ba6a351b9",
@@ -66,9 +66,9 @@
         "row-b2": "688295bc74987dd65b34cf451ba714e83020c9c6a94916daaf7d7e301ab62fd7",
         "row-b3": "e27a8a555196578546a0738b57aab497a934f6c1c7521e5c50b49037097a5c62",
         "row-b5": "56e5144acd2708ca1d5447f309950ce670a64ed2f4a98f344f88073911c43bc1",
-        "sampled-b2": "c04bcb6fae9f36ad7d82bffb0025e111b0b040eb6ca8a2cf5fb18f0133ff8672",
-        "sampled-b3": "1389882846c214839a81c392ff10cbc6f99626ed4d6114e535f2707b04203dd5",
-        "sampled-b5": "325c9cf19b068d4b536e9996c11f7fdf4a832497780b9ef5910c0166edf26c8b",
+        "sampled-b2": "c3052c78882e0b2d82b4f2a85cf441a30af5b70ad1d008c381925fdf7c81da18",
+        "sampled-b3": "ebbe63cbc5c91b264699593eb088dcb527650cacc8656805a386387d67b01e94",
+        "sampled-b5": "b9892aff87ac31f3406ac17ad3a4f92e249f0056d183448a1090688feec830fa",
         "step-b2": "80f6a16351fbe079147c61eb0201bb2ccdcb347e0ace7102532890a208344769",
         "step-b3": "e71dff83c8453119decda20ffab47b1025ce1afb813a19cf6e85d687b7d7ac87",
         "step-b5": "3fc1dda423a63cf904398c461fd06b050090e908cd6fef3d1fc4c5ff34ccb8b9"
@@ -80,8 +80,8 @@
       "antt-core": "7709d3742e266f46716e9cf932f2281bdfcc743c7c82d41d82c4ab55b2328a17",
       "axioms": [],
       "content": {
-        "lines": 1194,
-        "sha256": "dd9fd74dcd2cad771b4be0dea047eeb9f2171dad6c21b9c1a2e39f6772b21158"
+        "lines": 1196,
+        "sha256": "16ce782ab59627dc614f8ad0568b99847f1fe9fafaf8f6588116c5cdbc6adbe2"
       },
       "declarations": 38,
       "extensions": [
@@ -98,7 +98,7 @@
         "theory/residual/Lib.antt": "e96714e5c939e97a8578f5d57e4613bd51b9367be368adcfadef8711a35e75cf",
         "theory/scheduled/Lib.antt": "fbbe4390a5f63cea193e488f7961212ade2639de37354615f3105dfde72b784a",
         "theory/src/Lib.antt": "f704a9997f980b4172c52142f7b52dd103c5adc01055f49d82b9e517ea200042",
-        "theory/stepped/Lib.antt": "578e0ae5c4ca6378861c4dc40e7b37d8221ff4c1aaf8762380ad180d1d62f797",
+        "theory/stepped/Lib.antt": "dea19d299956add5f3464ec5c2a1cb1b284783599ea4704a56fef4553c75f01f",
         "theory/sticky/Lib.antt": "c7392f3d59c260dc532909f6baae289ffd7d27e6e23a4deaddc63e0690011e30",
         "theory/wires/Lib.antt": "2e90c4cdeed5f4897825c33e3a6e445a94547d9444a3d2c30446b0824976e25a"
       },
@@ -123,7 +123,7 @@
         "new",
         "proved"
       ],
-      "source": "9f2daa0ae97937a53f362bd813f17fd5b61c2061a8a3b83c8f417c7b929539d1",
+      "source": "ea4f0ed7a49bbb21b54dbfea88a3e7d0a16b6812c503ad303a283af959b788ce",
       "statements": {
         "chosen-b0": "08cdd2f64fd587f9498b3a34ee196770a8400686846a7a4049d6e653da493584",
         "chosen-b1": "9b0fa262e0dce23e965dd2bc674190cd194921d536e9cb7668cf84dca603a574",
@@ -136,8 +136,8 @@
         "price-b1": "e39585a33190222042d001e56796cd3251d6f678fa6ca472e87851a9058b2111",
         "row-b0": "6c4c643bd92bc4343f6e9011b600eadaf7400782a9281f603d1ac1c5e6a21df3",
         "row-b1": "523bbde6d6487bddb1f45752135ca8e950563478518b54fc73d64a04430f236c",
-        "sampled-b0": "f558b7aa71dd3314a4cad63d9d383a97e94d0d053da7ea67c9b01d1eb7b9cd76",
-        "sampled-b1": "c46e9bd3e751463c5490328355bf1d823d9b7c7530140ebd3e4a1d696fccab37",
+        "sampled-b0": "f5469dc730551c2c645d52d7fc9cbc25d4f1a0efddc6eaa11c8dfb0f5164ff1f",
+        "sampled-b1": "26c0a138fd104336ba9f125f89c849bd96d0eef4b7a134cabdebb299f1245825",
         "stale": "a667dcb695dbe3442244508ce7a9a82e4e34d6e76b8e0f5241f2c801a4f72b0a",
         "step-b0": "3e8eaecea754167b0cbede00fdc407daa6accf2e95040dddb4c1d5ff42e8945a",
         "step-b1": "dd937629be7e112e441b97d28a0970593ce9a7cf248834e697711825c913ed66"
@@ -167,7 +167,7 @@
         "theory/residual/Lib.antt": "e96714e5c939e97a8578f5d57e4613bd51b9367be368adcfadef8711a35e75cf",
         "theory/scheduled/Lib.antt": "fbbe4390a5f63cea193e488f7961212ade2639de37354615f3105dfde72b784a",
         "theory/src/Lib.antt": "f704a9997f980b4172c52142f7b52dd103c5adc01055f49d82b9e517ea200042",
-        "theory/stepped/Lib.antt": "578e0ae5c4ca6378861c4dc40e7b37d8221ff4c1aaf8762380ad180d1d62f797",
+        "theory/stepped/Lib.antt": "dea19d299956add5f3464ec5c2a1cb1b284783599ea4704a56fef4553c75f01f",
         "theory/sticky/Lib.antt": "c7392f3d59c260dc532909f6baae289ffd7d27e6e23a4deaddc63e0690011e30",
         "theory/wires/Lib.antt": "2e90c4cdeed5f4897825c33e3a6e445a94547d9444a3d2c30446b0824976e25a"
       },
@@ -205,8 +205,8 @@
       "antt-core": "7709d3742e266f46716e9cf932f2281bdfcc743c7c82d41d82c4ab55b2328a17",
       "axioms": [],
       "content": {
-        "lines": 649,
-        "sha256": "80b3144e2c934dff75a8b9ba81003b06a4056bec22abe6d63ac5180f520fc9c1"
+        "lines": 650,
+        "sha256": "8a0138418020dd8d6539c06c3609b27d0796bb41a313678a864444e163526a1a"
       },
       "declarations": 30,
       "extensions": [
@@ -223,7 +223,7 @@
         "theory/residual/Lib.antt": "e96714e5c939e97a8578f5d57e4613bd51b9367be368adcfadef8711a35e75cf",
         "theory/scheduled/Lib.antt": "fbbe4390a5f63cea193e488f7961212ade2639de37354615f3105dfde72b784a",
         "theory/src/Lib.antt": "f704a9997f980b4172c52142f7b52dd103c5adc01055f49d82b9e517ea200042",
-        "theory/stepped/Lib.antt": "578e0ae5c4ca6378861c4dc40e7b37d8221ff4c1aaf8762380ad180d1d62f797",
+        "theory/stepped/Lib.antt": "dea19d299956add5f3464ec5c2a1cb1b284783599ea4704a56fef4553c75f01f",
         "theory/sticky/Lib.antt": "c7392f3d59c260dc532909f6baae289ffd7d27e6e23a4deaddc63e0690011e30",
         "theory/wires/Lib.antt": "2e90c4cdeed5f4897825c33e3a6e445a94547d9444a3d2c30446b0824976e25a"
       },
@@ -247,7 +247,7 @@
         "new",
         "proved"
       ],
-      "source": "13a935d73b12a6b15707576267424e2d7505ad5aaf9b0984a6bd7c5e015b4780",
+      "source": "1e99694697be368c424ebfe1dff1b98bf49966a66db1a8bd650e3376c0e30fa5",
       "statements": {
         "chosen-b0": "8bbfc52026911d9fad51047538f7450a2e612b5966f70eaa3c13aa7c7a310492",
         "fits": "6d2084fce65cc333180c5eb07a800eb41d702c79eb0bf531df45b4e9435385ff",
@@ -257,13 +257,13 @@
         "ordered": "60480262e77d7aa0d90e32483e8f13f8fce30daa107b8b01aa3014c9f7dcb222",
         "price-b0": "c4738cfdea395ebbdf8e34c2b3f14879d44a4d219c04e771cde9c516b21edfd0",
         "row-b0": "1ba72abfb9c326c1300b461efb2f5a83c129c1d635f4f4adec1f0a19f82ba56e",
-        "sampled-b0": "868366b5a6c6172deaaf2c5677c8cc0d3a2becfbffbeb34600acf1b8f35fe554",
+        "sampled-b0": "f113614077302fb669cc69aa0f081142b533038fd3d5db863e21d82ea3ed1d15",
         "step-b0": "400945a78b5f573191cf2a5666e689b157c7eeffc7ec87bb54fb1198fd5c029f"
       },
       "upstream": "3237c1496bb7566637d2bacf51c67d8c984d4e56"
     }
   },
-  "revision": "0caf43b18189ffb23cca7d69401b718478298db1",
+  "revision": "281aa041d880cdafb649ff449283ed8a815e5408",
   "tools": {
     "checker_sha256": "9664eb2701e2a98ca8a0a2e52a4aebd40e28584494325bb3b78f4b612f3ad90b",
     "iverilog": "Icarus Verilog version 14.0 (devel) (s20260301-670-g2b8d42dc0-dirty)",

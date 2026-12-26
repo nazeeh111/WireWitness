@@ -25,6 +25,27 @@ def inputs(losses=False):
         yield "absent", cfg, sources, 0, 0, 1, []
         gap = {**cfg, "observed": ["lost", "stages[2]"], "candidates": cfg["candidates"][:1]}
         yield "gap", gap, sources, 5, 0, 1, [(3, 7), (5, 0)]
+        # Same menu incidence as the 128-stage experiment, with its late
+        # tap arriving on the reporting edge. The unmodified RTL is shared.
+        small, sources = load_project(ROOT / "integration/filters/vector.json")
+        small.update(
+            event="filter_i",
+            observed=["filter_i", "stored_vector_q[3]"],
+            candidates=[
+                {"name": "Early", "signals": ["stored_vector_q[0]"], "cost": 1},
+                {
+                    "name": "Early with tail",
+                    "signals": ["stored_vector_q[0]", "stored_vector_q[3]"],
+                    "cost": 2,
+                },
+                {
+                    "name": "Late with launch and tail",
+                    "signals": ["filter_i", "stored_vector_q[2]", "stored_vector_q[3]"],
+                    "cost": 4,
+                },
+            ],
+        )
+        yield "filter", small, sources, 3, 2, 1, [(2, 5), (3, 1)]
         return
     yield "denied", cfg, sources, 5, 2, 0, [(2, 11), (3, 7), (5, 0)]
     late = {**cfg, "observed": ["stages[2]"], "candidates": []}

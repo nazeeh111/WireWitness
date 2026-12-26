@@ -11,9 +11,9 @@ connected f (x ∷ xs) (w ∷ ws) = connected f xs ws × f x w
 
 mod _ (f : Wiring) (enabled : E.Ages) (read : K.Bus → E.View)
       (wires : (x : W.Move n m) (w : K.Bus) → f x w →
-          E.Sound plant target held enabled x (read w)) where
+          E.Sound (R.rearmed plant) target held enabled x (read w)) where
     pub trace : (xs : List (W.Move n m)) (ws : List K.Bus) → connected f xs ws →
-        E.Trace plant target held enabled xs (map read ws)
+        E.Trace (R.rearmed plant) target held enabled xs (map read ws)
     trace [] [] ok = tt
     trace [] (w ∷ ws) ok = absurd ok
     trace (x ∷ xs) [] ok = absurd ok
@@ -25,7 +25,7 @@ abbrev Installed : Wiring → E.Ages → (K.Bus → E.View) → (u k r : ℕ) �
 Installed f sel read u k r dev =
     (initial : R.Registers u r) (bus : K.Bus) (cs : List K.Clock)
     (s : W.Bits n) (xs : List (W.Move n m)) (x : W.Move n m) (w : K.Bus) →
-    Legal plant s (x ∷ xs) → connected f (x ∷ xs) (w ∷ K.epoch cs) →
-    E.Within sel d loss (read w ∷ map read (K.epoch cs)) →
+    Legal (R.rearmed plant) s (x ∷ xs) → connected f (x ∷ xs) (w ∷ K.epoch cs) →
+    K.Owed sel d (d + h) loss (read w ∷ map read (K.epoch cs)) →
     K.Response u k r (d + h) target read xs x (K.epoch cs) w dev
         (K.execute u r dev initial bus cs)

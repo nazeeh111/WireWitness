@@ -97,9 +97,11 @@ step-{name} q false probe = R.compared {p} {r} (d + h) q false probe
 pub sampled-{name} :
     (G.mask n m p a circuit menu buy-{name} {index} ≡ true) ×
     R.Correct {p} {r} d (d + h) (W.hit n m circuit) {pick}
-        (W.plant n m circuit) device-{name}
-sampled-{name} = (refl, R.every-clock (W.plant n m circuit) (W.hit n m circuit)
-    (W.held n m circuit stage) n (W.chain n m circuit stage n linked)
+        (R.rearmed (W.plant n m circuit)) device-{name}
+sampled-{name} = (refl, R.every-clock (R.rearmed (W.plant n m circuit)) (W.hit n m circuit)
+    (W.held n m circuit stage) n
+    (R.rearm-chain (W.plant n m circuit) (W.hit n m circuit) (W.held n m circuit stage) n
+        (W.chain n m circuit stage n linked))
     (age {index}) {r} h (fits {index}) {pick}
     (λ e ok t. G.binding n m p a circuit menu checked t {index} e)
     {p} {room} device-{name} step-{name})

@@ -127,7 +127,13 @@ def pipeline_receipts(kernel, *, losses=False):
     key = "erasure-quotes" if losses else "pipeline-quotes"
     data = read(EVIDENCE / (key + ".json"))
     pins = (
-        {"denied": ("b3", "b4"), "shared": ("b4", "b5"), "absent": (), "gap": ("b3", "b5")}
+        {
+            "denied": ("b3", "b4"),
+            "shared": ("b4", "b5"),
+            "absent": (),
+            "gap": ("b3", "b5"),
+            "filter": ("b2", "b3"),
+        }
         if losses
         else {"denied": ("b2", "b3", "b5"), "late": (), "filter": ("b0", "b1"), "zero": ("b0",)}
     )

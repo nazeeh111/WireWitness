@@ -272,6 +272,9 @@ JOBS = [
         "theory/stepped/Lib.antt",
         (),
         (
+            "entry",
+            "tap-agrees",
+            "rearm-chain",
             "width",
             "increment",
             "rollover",
