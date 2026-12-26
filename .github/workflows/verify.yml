@@ -63,6 +63,7 @@ jobs:
           python3 tools/channel_lab.py --render
           python3 tools/state_lab.py --render
           python3 tools/allocation_lab.py --render
+          python3 tools/loss_lab.py --render
           python3 tools/identity.py
           git diff --stat --exit-code -- docs
 

@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="@policy@">
+<meta name="description" content="Can a pulse disappear with one working probe on every clock? Change two Icarus captures and replay the FPGA monitors.">
+<title>The missing pulse · WireWitness</title>
+<style>@css@</style>
+</head>
+<body>
+<a class="skip" href="#timeline">Skip to trace</a>
+<nav aria-label="Pulse lab" class="rail">
+  <a class="mark" href="#top" aria-label="WireWitness" title="Back to top">
+    <svg viewBox="0 0 56 36" width="35" height="25" fill="none" stroke-width="4" aria-hidden="true">
+      <path d="M2 3H10V32H22V3H34V32H46V3H54" stroke="currentColor"/>
+      <path d="M2 14H10V32H22V14H34V21H46V14H54" stroke="var(--mint)"/>
+    </svg>
+  </a>
+  <a href="#timeline" aria-label="Trace" title="Trace" aria-current="location">
+    <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M1 14H5V5H10V14H15V5H19"/></svg><span>Trace</span>
+  </a>
+  <a href="#histories" aria-label="Histories" title="Histories">
+    <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 10H7L12 5H18M7 10L12 15H18M15 2L18 5L15 8M15 12L18 15L15 18"/></svg><span>Histories</span>
+  </a>
+  <a href="#hardware" aria-label="Hardware" title="Hardware">
+    <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4H16V16H4ZM8 1V4M12 1V4M8 16V19M12 16V19M1 8H4M1 12H4M16 8H19M16 12H19M8 8H12V12H8Z"/></svg><span>Hardware</span>
+  </a>
+  <a href="#replay" aria-label="Replay" title="Replay">
+    <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 4H18V16H2ZM5 7L8 10L5 13M10 13H15"/></svg><span>Replay</span>
+  </a>
+</nav>
+<div class="frame">
+<header id="top">
+  <div class="identity"><span>WireWitness</span><span class="slash">/</span> Pulse lab</div>
+  <div class="links"><a href="https://github.com/nazeeh111/WireWitness/blob/main/docs/pipeline.md" rel="noreferrer">Guide ↗</a>
+    <a href="https://github.com/nazeeh111/WireWitness" rel="noreferrer">GitHub ↗</a></div>
+</header>
+<main>
+  <div class="intro">
+    <div><h1>Where did the pulse go?</h1>
+    <p>One probe works on every clock in both recordings. Only one recording catches both denied requests.</p></div>
+    <button class="primary" data-save="denied-lab.zip">Download lab ↓</button>
+  </div>
+  <noscript>The experiment needs JavaScript. The guide and command-line example are in the repository.</noscript>
+  <section id="timeline" aria-labelledby="traceTitle">
+    <div class="work">
+      <div class="scope">
+        <div class="row heading"><h2 id="traceTitle">Timing diagram</h2>
+          <span class="mono" id="mode"></span></div>
+        <div class="row presets">
+          <div role="group" aria-label="Probe readings">
+            <button id="switched" aria-pressed="true">Switch at 6</button>
+            <button id="fixed" aria-pressed="false">Fixed lane</button>
+            <button id="both" aria-pressed="false">Both lanes</button>
+          </div>
+          <button id="reset" title="Return to sample 4 in the switched recording">Reset</button>
+        </div>
+        <div id="board">
+          <div class="axis" aria-hidden="true">
+            <span>Sample</span><b>Denied<small>Reference</small></b>
+            <b>Tap A<small>+1 clock</small></b><b>Tap B<small>+2 clocks</small></b>
+            <b>Alarm<small>+5 clocks</small></b>
+          </div>
+          <div id="plot" tabindex="-1" role="group" aria-label="Select an event or change a tap reading"></div>
+        </div>
+        <div class="legend">
+          <span><i class="dash"></i>Due pulse</span>
+          <span><i class="cross">×</i>Missing</span>
+          <span><i class="guide"></i>Selected event</span>
+        </div>
+        <p class="hint">Select a sample above the traces. Toggle a cell in tap A or B to change which readings arrive.</p>
+        <div class="scrub">
+          <button id="prev" aria-label="Previous event sample">−</button>
+          <input id="event" type="range" min="0" max="15" step="1" value="4" aria-label="Event sample">
+          <button id="next" aria-label="Next event sample">+</button>
+          <output id="clock" for="event"></output>
+        </div>
+      </div>
+      <aside aria-labelledby="finding">
+        <div id="observation" aria-live="polite" aria-atomic="true">
+          <p id="selected" class="mono"></p>
+          <h2 id="finding"></h2>
+          <p id="explanation"></p>
+        </div>
+        <ol id="steps" aria-label="Readings for the selected event"></ol>
+        <button id="compare" type="button"></button>
+        <div id="delivery"></div>
+      </aside>
+    </div>
+  </section>
+  <div class="lower">
+    <section id="histories" aria-labelledby="possibilities">
+      <div class="row"><h2 id="possibilities">Compatible histories</h2><span id="window" class="mono"></span></div>
+      <p id="meaning"></p>
+      <div id="pair"></div>
+      <p id="reading"></p>
+      <div id="options" aria-label="Single readings that would decide the event"></div>
+    </section>
+    <section id="hardware" aria-labelledby="plans">
+      <div class="row"><h2 id="plans">Hardware trade-off</h2><span class="mono">5-clock delay</span></div>
+      <p>One missing copy per event is allowed. Each plan also needs a 3-bit startup counter, a sticky bit and two presence inputs.</p>
+      <table>
+        <thead><tr><th>Data bits</th><th>Tap ages</th><th>Price</th><th>Logic cells</th><th>RTL</th></tr></thead>
+        <tbody id="prices"></tbody>
+      </table>
+      <p class="caption">The diagram uses the 4-bit plan. Prices are project costs. Logic cells are standalone iCE40 estimates from one route.</p>
+    </section>
+  </div>
+  <details id="model"><summary>Timing, losses and proof scope</summary>
+    <div class="notes">
+      <p>The design samples <code>request &amp;&amp; !accept</code> before each rising edge. The monitor starts reporting at sample 7, after two history samples and five clocks of delay. A sampled reset clears its state. The reference shows the original design’s event for comparison. Diagnosis sees only the two taps marked present.</p>
+      <p>Tap A carries event <em>t</em> at <em>t</em> + 1 and tap B carries it at <em>t</em> + 2. Either reading suffices. A later valid copy replaces an earlier one. If both are absent, this reporter outputs zero at the deadline. Its valid flag measures time and cannot certify delivery.</p>
+      <p>Icarus simulated the fixed and switched recordings. Rattle checked the pipeline equations, sparse price inequalities and aligned data questions. AnTT checked the general memory and price theorems. RTL import, problem construction and translation remain trusted. Edits run in the page as local calculations. No hardware was tested on a board.</p>
+    </div>
+  </details>
+  <section id="replay" aria-labelledby="rerun">
+    <div class="row"><h2 id="rerun">Replay the recordings</h2><button data-save="denied-lab.zip">Download lab ↓</button></div>
+    <p>Extract the lab. Run these commands inside it with the <a href="https://github.com/nazeeh111/WireWitness/blob/main/docs/install.md" rel="noreferrer">WireWitness toolchain</a>. The archive includes the original design, monitors, testbench, traces and certificates.</p>
+    <pre id="commands" tabindex="0"></pre>
+    <div class="row exports"><div><button data-save="fixed.vcd">Fixed VCD ↓</button><button data-save="switched.vcd">Switched VCD ↓</button></div><span id="digest" class="mono"></span></div>
+  </section>
+</main>
+</div>
+<script type="application/json" id="experiment">@payload@</script>
+<script>@app@</script>
+<!-- @licenses@ -->
+</body>
+</html>

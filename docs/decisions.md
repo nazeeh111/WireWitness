@@ -2,6 +2,14 @@
 
 This is an index of decisions that affect interpretation of evidence. For commands, start at [installation](install.md) and [replay](verification.md). Each receipt describes one run. Build locally to check it again.
 
+## 2026-12-26 · Check delivery across copies of the same event
+
+A flagged loss at each of two different clocks can erase both copies of one event. The [pulse lab](loss.html) exhibits a missed alarm at sample 9 on two installed designs. Use a separate presence bus. Audit per-event coverage and value inference independently. A high presence flag cannot supply the value of a VCD X.
+
+For positive erasure budgets retain only the count and ages still shared with future groups. The [price checker](../benchmarks/pipeline/README.md) gives missing rows the claimed price. The native matrix can be identical across different physical clocks, so always reconstruct from the original project, menu and deadline.
+
+A synchronous register can consume the reset value of a preceding asynchronous Q at the sampled reset edge. Constrain those Qs on clear only. The [regression](../tests/test_pipeline.py) covers active-high and active-low reset, with an all-synchronous negative control.
+
 ## 2026-12-26 · Price a data capacity, then measure the installed design
 
 [Allocation](allocation.md) separates elapsed time, prescribed sticky and data capacity. Reuse a purchased-bus packing below its state threshold. Check the price at the largest capacity in a band and the machine at the smallest. A search limit can leave the first few capacities open. Never promote a stopped search to an impossibility claim.

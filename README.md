@@ -21,6 +21,14 @@ An OpenTitan filter needs five consecutive highs. Your trace lost one input read
 
 The [probe planner](docs/allocation.md) finds four minimum-price choices. The monitor assumes intact inputs. The missing reading is in the recording. [Native Rattle](kernel/src/main.rt) checks the evidence for the reported price intervals. [AnTT proofs](docs/verification.md#pricing-probes-against-data-memory) establish the underlying arguments and check five small scheduled monitors down to their decoded case tables. Both tools come from [Anthropic's Rattle project](https://github.com/anthropics/rattle).
 
+## When one working probe per clock is not enough
+
+[**Try the pulse lab**](https://nazeeh111.github.io/WireWitness/loss.html). A denied request at sample 4 leaves two copies, one at 5 and another at 6. Change which tap is missing at sample 6. The same recorder width can now hide the request completely. The lab shows the two compatible histories, the missed alarm and four individual readings that would settle the question.
+
+The [pipeline compiler](docs/pipeline.md) finds existing copies in the RTL and prices groups of taps, including overlapping groups. With one flagged loss per event, the example needs a probe budget of **18 at 15 data states** or **7 at 16 states**. Try the [127-clock JPEG and CORDIC study](integration/transport/README.md) for larger designs.
+
+This feature is available in the development checkout. [Release 0.5.0](https://github.com/nazeeh111/WireWitness/releases/tag/v0.5.0) includes the OpenTitan planner above.
+
 ## Compile your first monitor
 
 For a browser-only tour, [open the studio](https://nazeeh111.github.io/WireWitness/) or run `python3 ww studio --offline studio.html`. The file contains six recorded projects, their RTL, waveforms and downloadable evidence. New compilations run locally.
