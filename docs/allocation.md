@@ -10,6 +10,8 @@ Five consecutive highs set the filter’s stored value. The input trace shows `1
 
 Two simulated recordings share the same input sequence. The recorder lost one reading. The detector itself saw every input. The compiler optimizes a monitor for intact pins. Redundancy in this recording is a separate benefit, with no general promise about erased samples.
 
+For a long shift chain or a requirement to survive missing readings, see [the pipeline compiler](pipeline.md) and [the 128-stage experiment](https://nazeeh111.github.io/WireWitness/deep.html). That mode recognizes copies of one source in the RTL, prices overlapping groups by the distinct ages they expose, and reports the timing assumptions behind each purchase.
+
 ## Compile and change the budget
 
 Run these commands from the root of an [installed archive or checkout](install.md). Use fresh output paths for the [filter project](../integration/filters/marginal.json).

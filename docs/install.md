@@ -2,7 +2,7 @@
 
 | Goal | What you need |
 | --- | --- |
-| Explore the examples, edit RTL or inspect an export | A current browser. Open [demo.html](demo.html) from a downloaded checkout. |
+| Explore the examples or inspect an export | A current browser. Open [demo.html](demo.html), [the pulse lab](loss.html) or [the long-delay planner](deep.html). New compilations run locally. |
 | Inspect a netlist | Python 3.10+ and Yosys |
 | Explore a plan | Add Z3. Default validation also needs Icarus Verilog and `vvp`. |
 | Issue or replay a checked result | Add the native Rattle checker. Replay uses Yosys to reimport the trusted project. |
@@ -21,7 +21,7 @@ Start in an empty directory. This example verifies the download against the publ
 
 ```sh
 set -eu
-version=0.5.0
+version=0.6.0
 base=https://github.com/nazeeh111/WireWitness/releases/download/v$version
 pkg=wirewitness-$version-linux-x86_64
 curl -fLO "$base/$pkg.tar.gz"
@@ -46,7 +46,7 @@ On the same Linux platform you can also install the Python host in an environmen
 
 ```sh
 set -eu
-version=0.5.0
+version=0.6.0
 base=https://github.com/nazeeh111/WireWitness/releases/download/v$version
 wheel=wirewitness-$version-py3-none-any.whl
 checker=wirewitness-kernel-linux-x86_64
@@ -64,7 +64,9 @@ python3 -m venv .venv
 
 ### Upgrades
 
-**From 0.4.0** · Use the 0.5.0 host and checker together. `ww doctor` now tests the [shared circuit format](frame.md#many-rows-on-a-single-circuit) used by scheduled monitors. Earlier executables cannot replay it. Previous evidence keeps its producer identity. Keep old exports and replay them in place. Use a fresh directory for new results. The standalone checker archive uses the same filename across releases, so verify it against the manifest for your host version.
+**From 0.5.0** · The 0.6.0 host adds [delayed-copy planning, flagged erasures and aligned VCD replay](pipeline.md). It reuses the 0.5.0 native checker. Keep the entire original evidence directory together. Older proof and viewer data are accepted only through the compatible replay paths. Use `ww doctor` after changing the host or checker.
+
+**From 0.4.0** · Upgrade the host and checker together. `ww doctor` tests the [shared circuit format](frame.md#many-rows-on-a-single-circuit) used by scheduled monitors. Earlier executables cannot replay it. Previous evidence keeps its producer identity. Keep old exports and replay them in place. Use a fresh directory for new results. The standalone checker archive uses the same filename across releases, so verify it against the manifest for your host version.
 
 **From 0.3.0** · The [0.4.0 frame](frame.md) checks a circuit prefix before splitting a joint detector and price proof. `ww doctor` exercises this path. Older checkers cannot consume the new frame. Keep old bundles intact and run the matching replay command with the new checker. For a 64-clock example, run the [SERV commands](ram.md#when-the-first-reading-needs-more-than-a-bit).
 
@@ -101,6 +103,7 @@ Use fresh output directories in the release archive or source checkout. The firs
 | Offline studio | `make check-tour` checks the project, diagnosis and policy downloads | [Replay the router policy](readings.md) |
 | Reporting deadlines | `python3 tools/check_horizon.py` checks eleven bundles | `make horizon-proof` includes the AXI monitor |
 | Probe budgets | `make allocation-study` then `make allocation-placed` | `make allocation-proof` checks five scheduled monitors |
+| Lost copies | `python3 tools/loss_lab.py --replay` and `python3 tools/deep_lab.py --replay` | `make pipeline-proof` and `make erasure-proof` check the quoted circuits, prices and monitor equations |
 | External machines | `python3 benchmarks/allocation/paired.py --audit benchmarks/allocation/paired.json` | `make allocation-compare` replays 86 proposals in Rattle |
 | Six write histories | `python3 tools/state_lab.py --replay` | `make access-study` then `make access-proof` |
 | Long delays | Run `make pulse-study` and `make ram-study` after the access study | `make ram-proof` checks the register bank and circular memory |

@@ -7,7 +7,7 @@
 
 **WireWitness compiles FPGA debug monitors from RTL, a Boolean event and a budget.** Find the cheapest signals that settle the question, trade probes for memory or delay, and export synthesizable SystemVerilog. When the observations cannot decide, compare two legal executions that look identical but require opposite answers.
 
-[**Try the probe planner**](https://nazeeh111.github.io/WireWitness/allocation.html) · [**Get the Linux archive**](docs/install.md#linux-download-with-native-checker) · [Bring your RTL](docs/projects.md) · [Proof guide](docs/verification.md) · [Benchmarks](benchmarks/README.md)
+[**Try the probe planner**](https://nazeeh111.github.io/WireWitness/allocation.html) · [**Follow a missed pulse**](https://nazeeh111.github.io/WireWitness/loss.html) · [**Get the Linux archive**](docs/install.md#linux-download-with-native-checker) · [Bring your RTL](docs/projects.md) · [Proof guide](docs/verification.md) · [Benchmarks](benchmarks/README.md)
 
 [![A missing input at sample 1 allows either 1011 or 1111. A single wire reads that bit again at sample 3.](docs/media/allocation.svg)](https://nazeeh111.github.io/WireWitness/allocation.html)
 
@@ -21,13 +21,13 @@ An OpenTitan filter needs five consecutive highs. Your trace lost one input read
 
 The [probe planner](docs/allocation.md) finds four minimum-price choices. The monitor assumes intact inputs. The missing reading is in the recording. [Native Rattle](kernel/src/main.rt) checks the evidence for the reported price intervals. [AnTT proofs](docs/verification.md#pricing-probes-against-data-memory) establish the underlying arguments and check five small scheduled monitors down to their decoded case tables. Both tools come from [Anthropic's Rattle project](https://github.com/anthropics/rattle).
 
-## When one working probe per clock is not enough
+## How can one working probe every clock still miss the pulse?
 
 [**Try the pulse lab**](https://nazeeh111.github.io/WireWitness/loss.html). A denied request at sample 4 leaves two copies, one at 5 and another at 6. Change which tap is missing at sample 6. The same recorder width can now hide the request completely. The lab shows the two compatible histories, the missed alarm and four individual readings that would settle the question.
 
 The [pipeline compiler](docs/pipeline.md) finds existing copies in the RTL and prices groups of taps, including overlapping groups. With one flagged loss per event, the example needs a probe budget of **18 at 15 data states** or **7 at 16 states**. Try the [127-clock JPEG and CORDIC study](integration/transport/README.md) for larger designs.
 
-This feature is available in the development checkout. [Release 0.5.0](https://github.com/nazeeh111/WireWitness/releases/tag/v0.5.0) includes the OpenTitan planner above.
+[**Move the limit by one state**](https://nazeeh111.github.io/WireWitness/deep.html) on a 128-stage OpenTitan filter. With a 127-clock deadline and one missing copy per event, a later tap saves **31 flip-flops**. The [installed comparison](integration/erasures/deep/README.md) includes a reset that silently breaks delivery, three Yosys induction checks and unconstrained iCE40 estimates. Download the two installations and replay them locally with WireWitness 0.6.0.
 
 ## Compile your first monitor
 
@@ -84,6 +84,7 @@ These [place-and-route estimates](benchmarks/residual/hand.md) use the same even
 | --- | --- |
 | Trade one more probe for fewer data states | [OpenTitan planner](https://nazeeh111.github.io/WireWitness/allocation.html) · [`ww allocate`](docs/allocation.md) |
 | See why a missing beat became certain four clocks later | [Replay a VCD](https://nazeeh111.github.io/WireWitness/scan.html) · [`ww scan`](docs/scan.md) |
+| Tolerate flagged losses and audit the recorded bus | [Pulse lab](https://nazeeh111.github.io/WireWitness/loss.html) · [`ww allocate --pipeline`](docs/pipeline.md) |
 | Find the next reading to retrieve from this same run | [`ww diagnose` and `ww resolve`](docs/readings.md) |
 | Decide what can still be reported with too few probes | [Possible and certain outputs](docs/guards.md) |
 | Trade history and latency against probe cost | [Explore every deadline](https://nazeeh111.github.io/WireWitness/horizon.html) · [`ww horizon`](docs/horizon.md) |
@@ -103,6 +104,6 @@ A collision forces every exact observer to distinguish that pair of legal execut
 
 ## Reproduce and contribute
 
-Use `make test-all` for the native, EDA and interface tests, `make check-tour` for gallery downloads and `make check-logic` for both AnTT kernels. Use `make allocation-compare` to [recheck all 86 external MeMin proposals](benchmarks/allocation/README.md) against their RTL, and `make allocation-proof` for the five scheduled monitors. [Reproduce the benchmarks](benchmarks/README.md) or [run the concrete AXI proofs](docs/pulse.md). Small reproductions of slow proofs, unsupported cells or unexpected mappings are especially useful.
+Use `make test-all` for the native, EDA and interface tests, `make check-tour` for gallery downloads and `make check-logic` for both AnTT kernels. Use `make allocation-compare` to [recheck all 86 external MeMin proposals](benchmarks/allocation/README.md) against their RTL, and `make allocation-proof` for the five scheduled monitors. For delayed copies, `make pipeline-proof` and `make erasure-proof` check the [price and exported monitor equations](benchmarks/pipeline/README.md) in nine small examples. [Reproduce the benchmarks](benchmarks/README.md) or [run the concrete AXI proofs](docs/pulse.md). Small reproductions of slow proofs, unsupported cells or unexpected mappings are especially useful.
 
 [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Apache-2.0](LICENSE) · [Third-party notices](NOTICE)

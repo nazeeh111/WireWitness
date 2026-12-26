@@ -8,6 +8,8 @@ For a recording made with `ww allocate`, use `--from-allocation BUNDLE --plan s3
 
 The example calls the event a spill. Using the skid slot is normal behavior. The CLI uses `failure` for a true event even if the engineer is counting a perfectly legal operation.
 
+For a pipeline recording with missing samples, supply `--present-bus` as well as `--tap-bus`. The [pulse lab](pipeline.md#diagnose-a-recording) reconstructs the physical age of each bit from the allocation. It reports missing or uncertain delivery separately from what the waveform establishes about the event.
+
 ## Try the actual evidence
 
 From the repository root with [Yosys and the native Rattle checker](install.md), replay this example. It needs no Z3 search.

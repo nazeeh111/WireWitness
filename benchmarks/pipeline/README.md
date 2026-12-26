@@ -6,7 +6,7 @@
 
 Consider one freely variable Boolean event at a module boundary. A tap of age `a` samples the event from `a` clocks earlier, with the circuit's own shift-register contents supplying the initial prefix. A group purchase exposes a fixed set of these taps. Groups may overlap. Count each age once. Its aliases share one loss domain.
 
-An answer about event `u` is due at `u + D` for every `u ≥ H`. At most `E` selected timely copies of any one event can be missing, with absence flagged at the time of reading. A diagonal of readings for the same source time can therefore span several clocks. The class of allowed losses includes permanently missing lanes.
+An answer about event `u` is due at `u + D` for every `u ≥ H`. At most `E` selected timely copies of any one owed event can be missing, with absence flagged at the time of reading. A diagonal of readings for the same source time can therefore span several clocks. The class of allowed losses includes permanently missing lanes.
 
 Let `k` be the **(E+1)th latest distinct selected age at most D**.
 
@@ -49,16 +49,30 @@ The [native matrix translation](../../src/wirewitness/coverage_matrix.py) places
 | --- | --- | --- |
 | [Wires](../../theory/wires/Lib.antt), [groups](../../theory/grouped/Lib.antt) and [lags](../../theory/lags/Lib.antt) | From ordered NAND roots, steering inputs and a shift relation to a reporter and code lower bound | RTL elaboration, selection of cones and construction of graph terms |
 | [Stepped monitor](../../theory/stepped/Lib.antt) | Matching phase, data, sticky and alarm equations imply correct reports after a sampled clear, including arbitrary old state at clear | [Reader](../../tools/stepped_terms.py) for the fixed single-pin HDL template and physical pin binding |
+| [Masked monitor](../../theory/masked/Lib.antt) | Physical bus to age mapping, state, alarm and sticky across sampled clears, with delivery needed only for owed events | [HDL reader](../../tools/masked_terms.py), external flag truth and sampled reset |
 | [Erasures](../../theory/erasures/Lib.antt) and [coverage](../../theory/coverage/Lib.antt) | Constructive overwrite policy, static-loss restriction and equivalence to coverage of the allowed age interval | The validity flags must tell the truth and the per-event premise must hold |
 | [Frontier](../../theory/frontier/Lib.antt), [columns](../../theory/columns/Lib.antt), [Bellman](../../theory/bellman/Lib.antt) and [market](../../theory/market/Lib.antt) | Counting selected ages, retiring columns, projecting the gain, soundness of Boolean sparse-table acceptance, transfer to price intervals and impossibility | Turning a physical menu and serialized table into those mathematical values |
 | [Arithmetic](../../theory/ripple/Lib.antt) | Unsigned interpretation of population reductions, retained carry and borrow comparison | The concrete NAND builder and table-to-row wiring |
 | [Rattle contracts](../../kernel/specs/Lib.antt) | A successful matrix question has a false root on every supplied row | Choice and completeness of the questions, host, byte transport and toolchain |
 
-Run `make check-logic` for general theorems. Run `make pipeline-proof` for [four concrete intact-tap instances](quotes.py). The exact checked terms [at this revision](https://github.com/nazeeh111/WireWitness/actions/runs/51925780156) cover 21 selected claims for denied requests, 16 for the OpenTitan input, six for a menu that arrives too late and ten for a zero-storage, zero-delay case. Both AnTT kernels checked all 53 with the `nat` extension and no reported axioms. Ten deliberate changes to the terms were rejected. These receipts include graph and purchase evidence as well as step and repeated sampled-reset claims where a monitor exists.
+### What has run through both kernels?
 
-Run `make erasure-proof` to replay the [four erasure quotations](../../docs/evidence/erasure-quotes.json). Both kernels [checked 88 selected statements](https://github.com/nazeeh111/WireWitness/actions/runs/51935642957), with `nat` and no reported axioms. Five altered subjects failed. The [generator](../../tools/erasure_terms.py) quotes the circuit, group and age assignments, the selected physical occurrences and **the actual stored price labels**. AnTT computes acceptance directly. The examples include a repeated age that remains live between groups, a gap in storage widths and a deadline for which every purchase fails. In the pulse lab the checker also matches the input binding and SHA-256 digests of the purchase, native transcript and monitors. Those monitor hashes establish file identity.
+`make check-logic` replays the [general libraries](../../docs/evidence/antt.json). A separate [clean Linux run](https://github.com/nazeeh111/WireWitness/actions/runs/51949875520) checked all of them, both sets of concrete terms below and the altered cases. The quoted examples use the `nat` extension. Both kernels reported no axioms for the selected statements.
 
-The present-wire implementation is separately checked using Icarus and a Yosys one-step miter with arbitrary binary register values. These tools, VCD decoding and place-and-route are outside the proof kernels. No physical FPGA was used.
+| Commands and subjects | Selected statements | Direct type errors on changed inputs |
+| --- | ---: | ---: |
+| [`make pipeline-proof`](../../docs/evidence/pipeline-quotes.json) | 53 across denied requests, the OpenTitan input, a late-only menu and a zero-delay bypass | 10 |
+| [`make erasure-proof`](../../docs/evidence/erasure-quotes.json) | 149 across denied requests, a shared age, no feasible purchase, a gap between widths and an OpenTitan input | 10 |
+
+For the redundant case, [the price quotation](../../tools/erasure_terms.py) starts with the circuit, group and age assignments, physical occurrences and **the actual stored price labels**. AnTT computes acceptance directly. For example, one case checks a repeated age still live between purchases. Another checks an interval whose cheapest purchase does not change at the intermediate width.
+
+The [masked HDL reader](../../tools/masked_terms.py) independently decodes the exported slot assignments and compares each overwriting multiplexer with the purchased physical pin at that age. [The generated terms](../../theory/masked/Quote.antt) require each present bit to equal its named NAND output. An absent lane may carry either value. Each step claim compares **every** binary register tuple and bus with the expected slot, phase, sticky and output equations. The sampled claim extends this comparison to arbitrary legal active traces after the last sampled clear. It includes independent monitor rearming at any binary plant word. The lower bound still uses two streams from the same fixed reset.
+
+The abstract `erasures.Within` theorem charges every complete diagonal. The stronger implementation guarantee in [`masked.Owed`](../../theory/masked/Lib.antt) charges only launches at or after H. Its proof calls the recovery lemma only after warm-up. A sampled clear suppresses valid and alarm, shows the previous sticky on that edge and resets all monitor registers for the next edge. Missed plant resets are outside the guarantee.
+
+**Why replay reconstructs the physical problem.** The four-stage filter at D=3 and the [128-stage installation](../../integration/erasures/deep/) at D=127 have different age assignments, deadlines and capacity thresholds. Their two price matrices are byte-identical, respectively 1,515 and 1,595 bytes before framing. `make erasure-proof` [compares those bytes](../../tools/deep_lab.py) and checks that the complete transcripts and input bindings differ. The small monitor quotation applies only to the four-stage model. For the larger one the [inductive installation check](../../integration/erasures/deep/invariant.sv) is a separate Yosys SAT result.
+
+The host reader and translation remain trusted. Icarus, Yosys, waveform decoding and place-and-route are outside the proof kernels. No physical FPGA was used.
 
 ## Independent comparisons
 

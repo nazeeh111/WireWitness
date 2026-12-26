@@ -2,6 +2,14 @@
 
 This is an index of decisions that affect interpretation of evidence. For commands, start at [installation](install.md) and [replay](verification.md). Each receipt describes one run. Build locally to check it again.
 
+## 2026-12-26 · Separate rearming from reset and delivery from startup
+
+Review found that an early sampled theorem demanded a design reset word even on an independent monitor clear. It also charged losses on the H launches that precede the first owed event. [Allow an arbitrary binary entry word](../theory/stepped/Lib.antt) for the upper bound and [start charging at the first deadline](../theory/masked/Lib.antt). The lower bound can still use the original reset. Keep the [missed reset control](../integration/erasures/deep/) since a design reset wholly between observations invalidates the copy relation.
+
+Record a search permutation when it helps retire shared ages earlier. Replay checks a permutation of the complete original purchase menu. Preserve group indices on the exported plan. The [dense negative case](../benchmarks/pipeline/prices.md) still exceeds the state cap. A useful next comparison is a price certificate that also handles dense menus with symmetric groups.
+
+A different register count can leave the projected price matrices unchanged. [The four- and 128-stage filters](../benchmarks/pipeline/README.md) exercise that case. Always compare the complete transcript and the input binding. Reserve the concrete HDL theorem for the exact small examples. The longer installed check uses a separate SAT induction.
+
 ## 2026-12-26 · Check delivery across copies of the same event
 
 A flagged loss at each of two different clocks can erase both copies of one event. The [pulse lab](loss.html) exhibits a missed alarm at sample 9 on two installed designs. Use a separate presence bus. Audit per-event coverage and value inference independently. A high presence flag cannot supply the value of a VCD X.
@@ -18,7 +26,7 @@ On a 65-sample window, seven unrelated public bits exhausted a 512 pin-sample de
 
 A [shared-circuit frame](frame.md#many-rows-on-a-single-circuit) avoids repeating a NAND network at each move. Both encodings rechecked [the same 86 external tables](../benchmarks/allocation/README.md). Retain the original result bytes, including the [0.4.0 checker receipt](evidence/rattle-0.4.0.json) for the earlier controller study. Check the current program separately.
 
-[Installed filters](../integration/filters/installed.md) expose a difference between observing a signal and physically isolating it. With matched resets, keeping signal names still let the mapper share history with the design. Report actual placed costs separately from controller bits and logical probe price. The next scalability question is when one can infer a long shift path directly from the transition equations without enumerating the underlying register states.
+[Installed filters](../integration/filters/installed.md) expose a difference between observing a signal and physically isolating it. With matched resets, keeping signal names still let the mapper share history with the design. Report actual placed costs separately from controller bits and logical probe price. The [pipeline path](pipeline.md) now recognizes a single unconditional shift chain without enumerating the underlying register states.
 
 ## 2026-12-24 · Compare the same observations, even across hidden paths
 

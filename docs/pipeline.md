@@ -32,7 +32,7 @@ Open `monitors/report.html`. The [RTL](../src/wirewitness/examples/denied.sv) sh
 | 8–15 states | 18 | 2 and 3 | 7 flip-flops |
 | 16 states and up | 7 | 1 and 2 | 8 flip-flops |
 
-The two monitors each use two data wires and two presence wires. Buying a group grants access to all its signals. The circuit connects only the pins it uses. Prices come from the project. These results optimize the specified charge, not routed area.
+The two monitors each use two data wires and two presence wires. Buying a group grants access to all its signals. The circuit connects only the pins it uses. Prices come from the project. Optimize this charge separately from routed area.
 
 The reset edge is followed by active sample 0. Sample just **before** each rising edge. History 2 means the first owed event is at sample 2. Delay 5 means the first valid answer is at sample 7. The sticky output before an edge reports earlier valid alarms. Clear must span a rising edge at startup and whenever the design resets. An asynchronous reset pulse between edges could invalidate the observed copies.
 
@@ -42,9 +42,11 @@ Choose one matching pair of files, for example `b4-monitor.sv` with `b4-attached
 
 Drive `ww_present[i]` on either wrapper, or `present[i]` on the standalone monitor, high when `probe[i]` carries its true binary value. The comment on each probe in the monitor names the physical signal and its age. Packed bits follow signal-label order, which can differ from age order. Clear, presence and data use the same sample. The wrappers leave acquisition of the presence flags to the integrator.
 
-For each event at time `u`, at least one of the selected copies must be present at its own arrival time `u + age[i]`. Missed data on the other lanes may be arbitrary. The monitor carries the earliest available value and overwrites it on a later valid copy. No mask history is stored. **Valid means the deadline has arrived.** This circuit does not detect a violation of the delivery assumption. A failed sensor that silently supplies a wrong bit, a missing clock or a delayed validity flag is outside the model.
+For each owed event at time `u ≥ H`, at least one of the selected copies must be present at its own arrival time `u + age[i]`. Missed data on the other lanes may be arbitrary. The monitor carries the earliest available value and overwrites it on a later valid copy. No mask history is stored. **Valid means the deadline has arrived.** This circuit does not detect a violation of the delivery assumption. A failed sensor that silently supplies a wrong bit, a missing clock or a delayed validity flag is outside the model.
 
 ### When the input has a long history
+
+[Open the long-delay planner](https://nazeeh111.github.io/WireWitness/deep.html) or use [the offline copy](deep.html). Choose **2¹²⁷ − 1**, then **2¹²⁷**. The price drops from five to one. The first choice retains the age-127 tap and needs only 96 data bits. Allowing exactly one more code makes it possible to keep the earlier sample in a 127-bit reporter instead. Download the project and [replay either choice](../integration/erasures/deep/replay.md).
 
 The [128-stage OpenTitan study](../integration/erasures/deep/README.md) varies the loss budget from zero to three. At a 127-clock deadline, the two designs tolerating one missing copy use 96 or 127 data registers. The cheaper probe menu requires 31 more registers. A separate induction checks the three redundant installations against the original filter.
 
@@ -76,13 +78,16 @@ Choose `--pipeline` for this specific model. Omit `--erasures` when the pins alw
 
 Try the [JPEG and CORDIC experiment](../integration/transport/README.md) for a real 127-cycle deadline. Its controls show how a flush or a stall can break the copy assumption.
 
+The monitor can rearm independently from an arbitrary binary shift-register word. The price proof still uses two runs starting from the quoted reset vector. The scanner uses the anchor from the capture. The delivery column includes all complete diagonals, including launches before H, so an audited loss need not correspond to an owed alarm.
+
 ## Reproduce the evidence
 
 ```sh
 python3 -B integration/erasures/run.py --out build/missing --compare
 python3 -B tools/loss_lab.py --replay
+python3 -B tools/deep_lab.py --replay
 make pipeline-proof
 make erasure-proof
 ```
 
-The first command additionally needs nextpnr for the standalone routes. It compares the original, source attachment, flattened installation and a separate observer with corrupt payloads on absent lanes. The second command rechecks the downloadable bundles. The last two need [both pinned AnTT checkers](install.md). They check four intact-tap examples and four with erasures, including the exact sparse labels, purchase table and native transcript in this lab. Read the [method and proof boundary](../benchmarks/pipeline/README.md) before using any result as a design guarantee.
+The first command additionally needs nextpnr for the standalone routes. It compares the original, source attachment, flattened installation and a separate observer with corrupt payloads on absent lanes. The two lab commands recheck the downloadable bundles. The last two need [both pinned AnTT checkers](install.md). They check four intact-tap examples and five with erasures. These include the pulse lab’s decoded purchase, exact sparse labels and monitor equations. File digests link that example to the native transcript. Read the [method and proof boundary](../benchmarks/pipeline/README.md) before using any result as a design guarantee.

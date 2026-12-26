@@ -1,4 +1,6 @@
-# Can a second copy save 31 registers?
+# Can a later tap save 31 registers?
+
+[Try the two capacity thresholds](https://nazeeh111.github.io/WireWitness/deep.html) · [Open the offline report](../../../docs/deep.html) · [Replay its download](replay.md)
 
 Report the raw input of an [OpenTitan filter](../../filters/prim_filter.sv) exactly 127 clocks after launch. Keep reporting even if a recorder loses one copy of each input. A free launch sample and one paid tap cost **one unit and 127 data bits**. Paying four more units brings in a later tap and reduces storage to **96 data bits**. The design needs no memory for presence flags.
 

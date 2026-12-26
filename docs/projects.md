@@ -91,6 +91,10 @@ For `reachable`, constraints also apply to every ordinary edge before the retain
 
 For one or more simultaneous event bits, [`ww encode`](channels.md) gives `observed` to the receiver. `--send` specifies pins that only the sender can use when forming the code. Use zero history and delay. This mode minimizes crossing width independently of the purchase menu.
 
+## Repeated samples in a pipeline
+
+For a Boolean event that the design already shifts through registers, try [`allocate --pipeline`](pipeline.md). Name each observed or candidate bit at its RTL source. The compiler determines its age. A group can expose several taps and a tap can belong to several groups. If a reading can disappear, `--erasures E` prices redundant copies of each event. This model needs trustworthy flags and a single clock. Stalls and unsampled clears can invalidate the age relationship. [JPEG and CORDIC recordings](../integration/transport/results.md) show the effect of flush and stall controls.
+
 ## Prices and storage
 
 `observed` lists free existing channels. Each is available at every sample in the window. An offered action is a named group of signals, offered together for a positive cost. You choose the accounting unit. Examples include available debug wires, reserved bus bits, or an engineering estimate of routing pressure. Cost is additive across chosen options. A budget is a reporting threshold for `build` and a hard upper bound on explicit choices for `guard`.

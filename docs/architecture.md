@@ -9,6 +9,12 @@ flowchart TD
     B --> R["Optional reset closure and prefix witnesses"]
     R --> C
     B --> S["Projected control transitions"]
+    B --> T["Proved shift ages and legal binary drives"]
+    T --> U["Timely copies across flagged losses"]
+    U --> P1["Sparse price labels and reporter slots"]
+    P1 --> J
+    P1 --> L
+    P1 -->|ordered age and presence buses| I
     S --> M1["Causal monitor and suffix witnesses"]
     S --> P["Equal-time prefixes and continuations"]
     P --> A1["Probe prices at each memory capacity"]
@@ -74,6 +80,12 @@ The heuristic spends at most 32,767 nodes and a width-scaled budget of eight mil
 [Reachable windows](reachability.md) separate the possibly long execution before a capture from the finite history needed for the event. An inductive state table and concrete paths let the compiler rule out impossible starting states in both positive and negative answers. [Minimum-price alternatives](variants.md) can have very different area after synthesis. The compiler can report several without changing the price model.
 
 For a particular capture, the missing data may exist elsewhere in the same run. [Adaptive readback](readings.md) first asks for the cheapest fixed set and then finds a policy whose next bit can depend on earlier answers. The adversary uses real compatible executions to rule out cheaper policies.
+
+## Recognize existing copies
+
+For a free binary signal on an unconditional shift chain, the [line extractor](../src/wirewitness/pipeline.py) works directly on the graph of register updates. Each observation carries an age relative to the source. [Plan purchases](../src/wirewitness/erasures.py) over the ages that can arrive in time. A compact dynamic program retires a shared age as soon as no later purchase can use it. The [proof matrix](../src/wirewitness/coverage_matrix.py) checks lower bounds on the two moves out of each retained row.
+
+[Export a reporter](../src/wirewitness/pipeline_rtl.py) with a data shift and a multiplexer per chosen age. Read the same pin order back from a [recorded bus](pipeline.md#diagnose-a-recording). This path can price a long delay independently of the size of its history alphabet. Conditional movement, arbitrary encodings and state-dependent events call for the general methods.
 
 ## Track every clock from reset
 
