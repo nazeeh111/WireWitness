@@ -12,6 +12,9 @@ from .capture import edges
 from .common import Budget, Limit, canonical, digest
 from .engine import read_files, read_record, verify_artifacts, write_files
 from .hindsight import NAMES, Sweep
+from .pipeline_graph import Line
+from .pipeline_scan import FORMAT as PIPELINE
+from .pipeline_scan import AlignedSweep
 from .plant import Plant, reuse
 from .scan_transfer import Transfers
 from .spec import integer, require
@@ -105,6 +108,7 @@ class Scan:
         allocation=None,
         record=None,
         independent=False,
+        pipeline=False,
         timeout=240,
     ):
         sources = [
@@ -120,6 +124,11 @@ class Scan:
             type(independent) is bool and (not independent or (not sources and record is None)),
             "Choose symbolic inputs only for a new control model",
         )
+        require(
+            type(pipeline) is bool
+            and (not pipeline or (not independent and not sources and record is None)),
+            "Select a pipeline only for a fresh capture",
+        )
         self.project = project.fresh()
         self.anchor = anchor
         self.settings = settings
@@ -134,10 +143,15 @@ class Scan:
         if target is not None:
             integer(target, "sample to explain", 0, len(patterns) - 1)
         self._prefix = None
-        if sources:
+        if pipeline:
+            plant = Line(self.project, budget)
+        elif isinstance(record, dict) and record.get("format") == PIPELINE:
+            require(isinstance(record.get("line"), dict), "Missing pipeline graph")
+            plant = Line(self.project, budget, record["line"])
+        elif sources:
             # A fresh scan needs only the checked transition prefix.
             kind, path = sources[0]
-            plant, _, trees = reuse(self.project, path, kind)
+            plant, _, trees = reuse(self.project, path, kind, budget=budget)
             self._prefix = trees[: len(plant.problems)]
         elif record is not None:
             require(
@@ -151,6 +165,21 @@ class Scan:
         budget.remaining()
         self.plant = plant
         self.signals = [t.label for t in w.all_taps]
+        if isinstance(plant, Line):
+            self.tables = self.sweep = AlignedSweep(plant, patterns, anchor, budget)
+            self.focus = self.sweep.focus() if target is None else target
+            self.record = {
+                "format": PIPELINE,
+                "line": plant.model,
+                "signals": self.signals,
+                "detail": self.sweep.explain(self.focus),
+            }
+            if record is not None:
+                require(canonical(record) == canonical(self.record), "Changed pipeline scan evidence")
+            self.problems = [*plant.problems, *self.tables.problems]
+            self.trees = None
+            budget.remaining()
+            return
         # Older compressed bundles use literal row products. Match their
         # exact NAND frame on replay without weakening any obligation.
         factor = record is None or record.get("products") == "shared/1"
@@ -189,6 +218,8 @@ class Scan:
     def witness_move(self, side, sample):
         """Reconstruct a full (source, taps, event, successor, input) step."""
         detail = self.record["detail"]
+        if isinstance(self.plant, Line):
+            return self.sweep.move(detail, side, sample)
         row = self.plant.moves[detail[side][sample]]
         if "fills" not in detail:
             return row
@@ -276,9 +307,21 @@ class Scan:
             "questions": len(self.problems),
             "transfers": len(self.tables.problems),
             **extra,
-            "states": len(self.plant.states),
-            "moves": len(self.plant.moves),
-            "max_reverse_masks": scan.width,
+            **(
+                {
+                    "pipeline": {
+                        "depth": self.plant.depth,
+                        "ages": list(self.plant.ages),
+                        "distinct_rows": sum(len(p.rows) for p in self.tables.problems),
+                    }
+                }
+                if isinstance(self.plant, Line)
+                else {
+                    "states": len(self.plant.states),
+                    "moves": len(self.plant.moves),
+                    "max_reverse_masks": scan.width,
+                }
+            ),
         }
 
     def timeline(self):
@@ -364,7 +407,10 @@ def run(args):
         args.tap_bus is not None or not (args.replay and source),
         "Replay uses the scan bundle alone unless --tap-bus needs the exported pin order",
     )
-    require(not (args.independent and args.replay), "Replay uses the saved input projection")
+    require(
+        not ((args.independent or args.pipeline) and args.replay),
+        "Replay uses the saved input projection",
+    )
     project, data, settings = capture_inputs(args)
     if args.tap_bus is not None:
         from .capture import tap_bus
@@ -402,6 +448,7 @@ def run(args):
             horizon=args.from_horizon,
             allocation=args.from_allocation,
             independent=args.independent,
+            pipeline=args.pipeline,
             **options,
         )
         result.certify(timeout=args.timeout)
@@ -451,8 +498,9 @@ def run(args):
             )
             for r in f["nearest"][:5]:
                 print(f"    {r['signal']} at {r['sample']}  ·  failure if {r['failure_if']}")
+    kind = "first-reading matrices" if "pipeline" in report else "capture transfers"
     print(
-        f"  Rattle accepted {report['questions']} obligations including {report['transfers']} capture transfers"
+        f"  Rattle accepted {report['questions']} obligations including {report['transfers']} {kind}"
     )
     if compressed := report.get("compression"):
         print(

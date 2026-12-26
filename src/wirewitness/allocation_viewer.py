@@ -7,8 +7,16 @@ from .common import canonical, digest, parse_json
 from .engine import manifest
 from .spec import require
 from .viewer import STATIC, archive, document, encoded, zip_files
+from .viewer import earlier_view as matches_view
 
 MAX_DOWNLOAD = 4 * 1024 * 1024
+
+
+def earlier_view(saved, rebuilt):
+    # Version 0.5.0. Only the exact earlier shell with identical regenerated data.
+    return matches_view(
+        saved, rebuilt, {"499faaef160dec1222977aecfc5cf3e369d82e52c20e290b0439b862033d8ba8"}
+    )
 
 
 def _collision(row, time, side):
@@ -53,10 +61,17 @@ def render(obj, files, *, project=None, captures=None):
     def columns(mask):
         return [i for i in range(len(signals)) if mask >> i & 1]
 
+    pipeline = r["control"].get("kind") == "pipeline"
+    if pipeline:
+        from .pipeline import menu
+
+        free, groups = menu(p.w)
+    else:
+        free, groups = columns(p.free), [columns(mask) for mask in p.groups]
     # Each reading is a string to preserve every bit on wide buses.
     moves = [
         str(event) + "".join(str(word >> i & 1) for i in range(len(signals)))
-        for _, word, event, _, _ in p.moves
+        for _, word, event, _, _ in (() if pipeline else p.moves)
     ]
     data = {k: v for k, v in files.items() if k not in ("manifest.json", "report.html")}
     downloads = {}
@@ -76,9 +91,9 @@ def render(obj, files, *, project=None, captures=None):
         "state_limit": str(n) if (n := r.get("initial", {}).get("states")) is not None else None,
         "signals": signals,
         "moves": moves,
-        "free": columns(p.free),
-        "groups": [columns(mask) for mask in p.groups],
-        "witnesses": [_witness(obj, c) for c in obj.record["cuts"]],
+        "free": free,
+        "groups": groups,
+        "witnesses": [] if pipeline else [_witness(obj, c) for c in obj.record["cuts"]],
         "transcript": digest(files["closed.ww"]),
         "downloads": downloads,
         "captures": captures,

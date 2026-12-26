@@ -9,7 +9,10 @@ const node = (tag, text="", style="") => {
 };
 const data = JSON.parse(by("experiment").textContent);
 const r = data.report, points = r.points, lab = data.captures;
+const pipeline = r.control?.kind==="pipeline";
 const number = n => n.toLocaleString("en-US");
+const states = n => pipeline && n>9999 ? "2^"+Math.round(Math.log2(n)) : number(n);
+const exact = n => pipeline ? BigInt(n).toString() : String(n);
 const unit = (n, label) => number(n)+" "+label+(n===1?"":"s");
 const names = indices => indices.map(i=>r.actions[i].name).join(" + ");
 const file = Object.keys(data.downloads).find(name => name.endsWith(".zip"));
@@ -31,6 +34,12 @@ function read(id, max, empty) {
   if (field.validity?.badInput) return NaN;
   if (field.value==="") return empty;
   if (!/^\d+$/.test(field.value)) return NaN;
+  // Pipeline counts are exact powers of two, but user limits need not be.
+  if (id==="bits" && max>512) {
+    if(field.value.length>155) return NaN;
+    const count=BigInt(field.value);
+    return count<=(1n<<512n) ? count : NaN;
+  }
   const value=Number(field.value);
   return value<=max ? value : NaN;
 }
@@ -42,7 +51,7 @@ function decide(bits, budget, rate, named=false) {
   const fits=points.filter(q=>(named?q.states:q.bits)<=bits);
   if (!fits.length) {
     return {message:bits < (named?r.minimum_states_lower:Math.ceil(Math.log2(r.minimum_states_lower)))
-      ?"Even the full menu needs at least "+unit(r.minimum_states_lower,"data state")+"."
+      ?"Even the full menu needs at least "+states(r.minimum_states_lower)+" data states."
       :"Unknown at this storage limit. The search stopped before resolving it."};
   }
   const available=fits.filter(q=>q.cost<=budget);
@@ -63,9 +72,9 @@ function priceRows() {
   for (const q of points) {
     const btn=node("button","","slot");
     btn.id="choice-"+q.name;
-    btn.append(node("span",number(q.states)),node("span",number(q.bits)),
+    btn.append(node("span",states(q.states)),node("span",number(q.bits)),
                node("span",names(q.selected)||"No added probes"),node("strong",number(q.cost)));
-    btn.setAttribute("aria-label", unit(q.states,"data state")+", "+unit(q.bits,"bit")+", "+
+    btn.setAttribute("aria-label", (pipeline?states(q.states)+" data states":unit(q.states,"data state"))+", "+unit(q.bits,"bit")+", "+
       (names(q.selected)||"no added probes")+", price "+q.cost);
     btn.onclick=()=>inspect(q);
     root.append(btn);
@@ -75,7 +84,7 @@ function priceRows() {
 function recommend(){
   const named=by("use-states").getAttribute("aria-pressed")==="true";
   const cap=read("bits",named?2**512:512,Infinity);
-  const result=decide(named && cap===0 ? NaN : cap,read("budget",1e15,Infinity),read("rate",1e9,0),named);
+  const result=decide(named && (cap===0 || cap===0n) ? NaN : cap,read("budget",1e15,Infinity),read("rate",1e9,0),named);
   set("answer",result.message);
   by("answer").classList.toggle("warn",!result.q);
   by("answer").dataset.plan=result.q?.name||"";
@@ -211,7 +220,13 @@ function inspect(q){
   const range=high==null ? number(q.states)+" or more" : high===q.states?number(high):number(q.states)+"–"+number(high);
   set("selected",q.name+" · price "+number(cost));
   if(lab) captureInfo(q);
-  else {
+  else if(pipeline){
+    const age=m.age;
+    set("view-heading",q.pins[0].net);
+    set("view-description","The tap supplies the event "+(age?unit(age,"clock")+" later":"as it happens")+
+      ". "+(q.bits?"Store it for "+unit(q.bits,"more clock")+".":"It arrives exactly on time."));
+    pathDiagram(q);
+  } else {
     set("view-heading",names(q.selected)||"No added probes");
     set("view-description","This purchase is cheapest at "+range+" data "+(high===1?"state":"states")+". "+
       (m.kind==="scheduled"?"The clock starts repeating at sample "+m.transient+" with period "+m.period+".":"The phase counter stops when the reporter is ready."));
@@ -239,7 +254,10 @@ function inspect(q){
 function reasons(){
   const q=current;
   let summary;
-  if(!q) summary="The whole menu hides a difference. More data states cannot help at this deadline.";
+  if(pipeline && q) summary=q.cost
+    ?"A cheaper purchase has no copy in the required age range. Select a rule to see why earlier and later copies cannot replace it."
+    :"This plan uses no paid probes. The rules below apply at smaller capacities.";
+  else if(!q) summary="The whole menu hides a difference. More data states cannot help at this deadline.";
   else if(!q.cost) {
     if(points.length>1) summary="The public pins suffice. Every smaller data allowance needs paid probes or is infeasible.";
     else if(r.complete) summary="Even buying the whole menu cannot reduce the "+unit(q.states,"data state")+" required here.";
@@ -257,7 +275,7 @@ function reasons(){
     return;
   }
   const inputs=r.cuts.map((c,i)=>{
-    const text="Rule "+(i+1)+" · "+(c.kind==="collision"?"every capacity":"below "+number(c.states)+" states");
+    const text="Rule "+(i+1)+" · "+(c.kind==="collision"?"every capacity":"below "+states(c.states)+" states");
     const option=node("option",text+(q?.active.includes(i)?" · active":""));
     option.value=String(i);
     return option;
@@ -270,7 +288,58 @@ function reasons(){
   showPair();
 }
 
+// Bar lengths distinguish existing stages and added monitor delay.
+function pathDiagram(q){
+  const root=by("path"), age=q.monitor.age;
+  root.hidden=false;
+  const graph=node("div","","transport-band");
+  for (const [k,kind] of [[age,"tapped"],[q.bits,"delayed"]]) {
+    if(!k) continue;
+    const span=node("span","",kind);
+    span.style.flex=String(k);
+    graph.append(span);
+  }
+  graph.hidden=!r.delay;
+  const label=node("div","","row");
+  label.append(node("span",unit(age,"existing stage"),"tapped"),node("span",unit(q.bits,"added data bit"),"delayed"));
+  const header=node("p","Event → "+q.pins[0].net+" → report at +"+r.delay,"mono");
+  root.replaceChildren(header,graph,label);
+}
+
+function showBit(c) {
+  const finite=c.states!=null, n=finite?Math.round(Math.log2(c.states)):1;
+  const cut=r.history+r.delay, source=r.history+pair, due=source+r.delay;
+  const allowed=new Set(data.free);
+  data.groups.forEach((g,i)=>{if(!c.separators.includes(i)) g.forEach(x=>allowed.add(x));});
+  const arrivals=[...allowed].map(i=>[data.signals[i],source+r.control.ages[data.signals[i]]]);
+  arrivals.sort((a,b)=>a[1]-b[1]);
+  set("premise",finite?"Vary "+unit(n,"input event")+" before sample "+cut+" · same prior sticky":
+    "Two runs agree through the first report");
+  by("pair-move").hidden=n===1;
+  by("earlier").disabled=pair===0;
+  by("later").disabled=pair===n-1;
+  set("pair-index",(pair+1)+" / "+n);
+  const table=node("div","","arrival-table");
+  const add=(a,b,d,cls="")=>{
+    const row=node("div","",cls);
+    row.append(node("span",a),node("span",b),node("span",d));
+    table.append(row);
+  };
+  add("First difference","Sample","Reading","strong");
+  add("Event",source,"A 0 · B 1","wanted");
+  for (const [name,at] of arrivals) add(name,at,at<cut?"Before cut":"After report");
+  add("Alarm due",due,"A 0 · B 1","wanted");
+  by("twins").replaceChildren(table);
+  const summary="Choose two event streams differing only at sample "+source+". ";
+  set("meaning",summary+(finite
+    ?"Every pair of "+states(c.states)+" queued words has a first difference like this. From "+cut+" through "+due+" the available pins agree. Equal codes would force equal alarms."
+    :"No available copy arrives by sample "+due+". Even unlimited memory cannot distinguish these runs at the deadline."));
+  const options=c.separators.map(i=>r.actions[i].name).join(" · ");
+  set("separator",options?"Any solution in this range must buy at least one of the following groups. "+options+".":"This holds even with the whole menu.");
+}
+
 function showPair(){
+  if(pipeline) return showBit(r.cuts[witness]);
   const c = r.cuts[witness], proof = data.witnesses[witness];
   const packing=c.kind==="packing";
   let paths=proof.paths, split=0;
@@ -320,7 +389,7 @@ function commands(){
   const base=file==="near-miss.zip"?"project.json":"PROJECT.json";
   const curve=file==="near-miss.zip"?"evidence":"BUNDLE";
   const command="wirewitness allocate "+base+" --replay "+curve;
-  let lines=[command+(current?" --data-states "+current.states+" --budget "+current.cost:"")];
+  let lines=[command+(current?" --data-states "+exact(current.states)+" --budget "+current.cost:"")];
   if(lab&&current&&["s3","s5"].includes(current.name)){
     lines.push("wirewitness scan project.json near-miss-"+current.name+".vcd --from-allocation evidence --plan "+current.name+
       " --tap-bus near_miss.captured --scope near_miss --skip 1 --anchor reset --reset-net near_miss.rst_ni --at 4 -o scan-"+current.name);
@@ -338,7 +407,9 @@ function start(){
     "Compare purchases at the same reporting deadline. Inspect the signals, memory and evidence for each design.");
   const lag=r.delay?unit(r.delay,"clock")+" later":"Same edge";
   set("timing",lag+" · first valid sample "+(r.history+r.delay));
-  set("entry",unit(r.control.states,"control state")+" · "+unit(r.control.moves,"transition"));
+  set("entry",pipeline
+    ?unit(r.control.depth,"pipeline stage")+" · "+unit(data.signals.length,"offered signal")
+    :unit(r.control.states,"control state")+" · "+unit(r.control.moves,"transition"));
   set("predicate",r.event);
   set("assumptions","Read before each rising edge of "+r.clock+". Reset "+r.reset.signal+
     " is active "+(r.reset.active?"high":"low")+". The monitor may clear at any reachable state. A missed reset pulse is outside this sampled contract. "+
@@ -353,7 +424,7 @@ function start(){
     for(const u of ["bits","states"]) by("use-"+u).onclick=()=>{
       if(by("use-"+u).getAttribute("aria-pressed")==="true") return;
       units(u==="states");
-      by("bits").value=current?String(current[u]):"";
+      by("bits").value=current?exact(current[u]):"";
       recommend();
     };
     if(!r.complete) set("instructions","Prices are exact from "+unit(points[0].states,"data state")+" up. At least "+unit(r.minimum_states_lower,"state")+" required. Smaller capacities may be unresolved.");
@@ -383,6 +454,7 @@ function start(){
   by("earlier").onclick=()=>{pair--;showPair();};
   by("later").onclick=()=>{pair++;showPair();};
   set("scope-proof","Rattle accepted "+number(r.questions)+" obligations. Replay reconstructs the questions, prices and generated files. The RTL import and question construction remain trusted. Mapping numbers are recorded estimates. No board was tested.");
+  if(pipeline) set("scope-proof","Rattle accepted "+unit(r.questions,"obligation")+" for the pipeline equations, legal drives and any price charges. Replay also reconstructs the delay line and its bounds. RTL import, wire matching and translation remain trusted.");
   set("digest","Closed transcript · SHA-256 "+data.transcript);
   by("evidence").hidden=!file;
   if(file){

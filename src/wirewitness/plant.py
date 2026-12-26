@@ -108,26 +108,35 @@ def unpack(names, code):
     return {k: bool(code & (1 << i)) for i, k in enumerate(names)}
 
 
-def reuse(project, path, kind):
+def reuse(project, path, kind, *, budget=None):
     """Recreate the common transition questions. Always recheck the returned proof prefix."""
     from .engine import read_files, read_record
 
     if kind == "allocation":
-        from .allocation import FORMAT, MATRIX_FORMAT, MAX_FILES
+        from .allocation import FORMAT, MATRIX_FORMAT, MAX_FILES, PIPELINE_FORMAT
 
         source = read_files(path, project.binding, max_files=MAX_FILES)
     else:
         source = read_files(path, project.binding)
     record = read_record(source, f"{kind}.json")
-    require(isinstance(record.get("plant"), dict), "Missing transition certificate")
-    if kind == "allocation":
-        # Both matrix and original allocation proofs may use projected rows.
-        require(record.get("format") in (FORMAT, MATRIX_FORMAT), "Expected an allocation bundle")
+    if kind == "allocation" and record.get("format") == PIPELINE_FORMAT:
+        from .pipeline_graph import Line
+
+        require(isinstance(record.get("line"), dict) and budget is not None, "Missing pipeline graph")
+        plant = Line(project, budget, record["line"])
     else:
-        version = 2 if "independent" in record["plant"] else 1
-        require(version == 1 or kind == "horizon", "Unexpected symbolic rows in tracker certificate")
-        require(record.get("format") == f"wirewitness.{kind}/{version}", f"Expected a {kind} bundle")
-    plant = Plant(project, record=record["plant"])
+        require(isinstance(record.get("plant"), dict), "Missing transition certificate")
+        if kind == "allocation":
+            require(record.get("format") in (FORMAT, MATRIX_FORMAT), "Expected an allocation bundle")
+        else:
+            version = 2 if "independent" in record["plant"] else 1
+            require(
+                version == 1 or kind == "horizon", "Unexpected symbolic rows in tracker certificate"
+            )
+            require(
+                record.get("format") == f"wirewitness.{kind}/{version}", f"Expected a {kind} bundle"
+            )
+        plant = Plant(project, record=record["plant"])
     trees = read_record(source, "proof.json").get("trees")
     require(
         isinstance(trees, list) and len(trees) >= len(plant.problems),

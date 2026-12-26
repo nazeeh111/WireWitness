@@ -4,9 +4,16 @@ from .common import digest
 from .hindsight import NAMES
 from .spec import require
 from .viewer import STATIC, archive, document, encoded
+from .viewer import earlier_view as matches_view
 
 MAX_DISPLAY = 4096
 MAX_ARCHIVE = 4 * 1024 * 1024
+
+
+def earlier_view(saved, rebuilt):
+    return matches_view(
+        saved, rebuilt, {"f6268b83d0436cc26cd50e812562d3a27ec6476027f444a968b1bd9ad06f7bd1"}
+    )
 
 
 def case(scan, files, *, label=None, capture=None):
@@ -39,7 +46,7 @@ def case(scan, files, *, label=None, capture=None):
     if detail := scan.record["detail"]:
         pair = {"target": detail["target"], "end": detail["end"]}
         for key in ("clear", "failure"):
-            if "fills" in detail:
+            if "fills" in detail or "events" in detail:
                 pair[key] = [word(scan.witness_move(key, i)[1]) for i in range(detail["end"])]
             else:
                 pair[key] = [word(scan.plant.moves[k][1]) for k in detail[key]]

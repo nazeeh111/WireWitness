@@ -363,7 +363,7 @@ function save(name,file) {
 function evidence() {
   const r=report,d=$("#details");
   $("#proof").textContent=r.proof==="rattle"?
-    "Rattle checked "+noun(r.questions,"obligation")+", including "+noun(r.transfers,"capture transfer")+".":
+    "Rattle checked "+noun(r.questions,"obligation")+", including "+noun(r.transfers,r.pipeline?"first-reading check":"capture transfer")+".":
     "Unchecked report";
   const files=$("#downloads");
   files.replaceChildren();
@@ -381,7 +381,8 @@ function evidence() {
   add("Unmapped tap samples",(item.signals.length-r.mapped_channels)*item.rows.length);
   add("Event",r.event);
   add("RTL assumptions",r.assume.join(" · ") || "None");
-  add("Control table",noun(r.states,"state")+" · "+noun(r.moves,"move"));
+  if(r.pipeline) add("Pipeline",noun(r.pipeline.depth,"stage")+" · "+noun(r.pipeline.distinct_rows,"distinct observation pattern"));
+  else add("Control table",noun(r.states,"state")+" · "+noun(r.moves,"move"));
   add("Trace range",item.rows[0].time+"–"+item.rows[end()].time+" VCD ticks");
   for(const [name,path] of Object.entries(r.settings.map)) add(name,path);
   for(const name of ["timeline.csv","capture.vcd","evidence.zip"]) {

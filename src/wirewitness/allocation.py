@@ -16,6 +16,7 @@ from .common import Budget, Limit, canonical, digest
 from .engine import read_files, read_record, verify_artifacts, write_files
 from .horizon_tail import Tail
 from .obligations import indices
+from .pipeline_rtl import PipelineRTL
 from .plant import Plant, last_sample
 from .scheduled import Scheduled
 from .spec import MAX_BUDGET, integer, require
@@ -23,6 +24,7 @@ from .validation import ice40
 
 FORMAT = "wirewitness.allocation/1"
 MATRIX_FORMAT = "wirewitness.allocation/2"
+PIPELINE_FORMAT = "wirewitness.allocation/pipeline/1"
 MAX_TRIALS = 128
 MAX_POINTS = 64
 MAX_FILES = 5 + 3 * MAX_POINTS
@@ -30,14 +32,14 @@ MAX_FILES = 5 + 3 * MAX_POINTS
 
 @dataclass
 class Point:
-    tail: Tail | Scheduled
+    tail: Tail | Scheduled | PipelineRTL
     states: int
     cost: int
     offers: tuple[int, ...]
 
     @property
     def name(self):
-        return f"s{self.states}"
+        return f"b{self.bits}" if isinstance(self.tail, PipelineRTL) else f"s{self.states}"
 
     @property
     def bits(self):
@@ -87,7 +89,142 @@ def check_query(query):
         integer(query["budget"], "probe budget", 0, MAX_BUDGET)
 
 
-class Allocation:
+class AllocationBundle:
+    """Common evidence, pricing queries and hardware exports for both methods."""
+
+    def high(self, i):
+        return self.points[i + 1].states - 1 if i + 1 < len(self.points) else None
+
+    def _check(self):
+        self.project.check_origin(self._origin)
+        require(self._bound == self._identity(), "Changed allocation proof subject")
+
+    def certify(self, trees=None, timeout=300):
+        self._check()
+        self.trees = proof.check(self.problems, trees, timeout)
+
+    def hardware(self):
+        self._check()
+        if self._hardware is None:
+            self._hardware = {}
+            for point in self.points:
+                files = point.tail.files(self.project)
+                # Keep the internal Yosys script filenames. The wrapper
+                # instructions refer to the matching exported monitor.
+                for wrapper in ("attached.sv", "instrumented.sv"):
+                    if wrapper in files:
+                        files[wrapper] = files[wrapper].replace(
+                            " and monitor.sv. Use ww_", f" and {point.name}-monitor.sv. Use ww_"
+                        )
+                self._hardware[point.name] = files
+        return {name: dict(files) for name, files in self._hardware.items()}
+
+    def validate(self, timeout=300):
+        files = self.hardware()
+        self.eda = {q.name: q.tail.validate(self.project, files[q.name], timeout) for q in self.points}
+
+    def synth(self, route=False, timeout=300):
+        files = self.hardware()
+        self.mapping = {
+            q.name: ice40(files[q.name]["monitor.sv"], route=route, timeout=timeout)
+            for q in self.points
+        }
+
+    def report(self):
+        self._check()
+        p = self.plant
+        result = {
+            "format": self.record["format"],
+            "binding": self.project.binding,
+            "top": p.w.spec.top,
+            "event": p.w.spec.event,
+            "clock": p.w.spec.clock,
+            "reset": {"signal": p.w.spec.reset, "active": p.w.spec.active},
+            "sampling_phase": "before_rising_edge",
+            "entry": "reachable",
+            "assume": list(p.w.spec.assume),
+            "delay": self.time.delay,
+            "history": self.time.prior,
+            "observed": list(p.w.spec.observed),
+            "actions": p.w.public_actions(),
+            "budget": p.w.spec.budget,
+            **({"initial": self.record["initial"]} if "initial" in self.record else {}),
+            "control": self.control(),
+            "status": "hidden" if not self.points else "exact" if self.complete else "partial",
+            "complete": self.complete,
+            "minimum_states_lower": self.floor if self.points else None,
+            "cuts": [
+                {
+                    "kind": "packing" if c.need is not None else "collision",
+                    "states": c.need,
+                    "separators": list(c.different),
+                }
+                for c in self.cuts
+            ],
+            "points": [
+                {
+                    "name": q.name,
+                    "states": q.states,
+                    "bits": q.bits,
+                    "cost": q.cost,
+                    "price_through": self.high(i),
+                    "minimal_at_price": self.complete or i > 0,
+                    "selected": list(q.offers),
+                    "pins": q.tail.pins,
+                    "monitor": q.tail.stats(),
+                    "active": [j for j, c in enumerate(self.cuts) if c.active(self.high(i))],
+                    "charges": self.record["plans"][i]["charges"],
+                    "rtl": q.name + "-monitor.sv",
+                }
+                for i, q in enumerate(self.points)
+            ],
+            "questions": len(self.problems),
+            "proof": "rattle" if self.trees else "unchecked",
+            "eda": self.eda,
+            "mapping": self.mapping,
+        }
+        return deepcopy(result)
+
+    def files(self):
+        files = {
+            "allocation.json": canonical(self.record),
+            "report.json": canonical(self.report()),
+            **proof.artifacts(self.problems, self.trees),
+        }
+        for name, hardware in self.hardware().items():
+            for key in ("monitor.sv", "attached.sv", "instrumented.sv"):
+                if key in hardware:
+                    files[name + "-" + key] = hardware[key].encode()
+        return files
+
+    def render(self, files):
+        from .allocation_viewer import render
+
+        return render(self, files)
+
+    def save(self, path):
+        require(self.trees, "Allocation needs native checks")
+        files = self.files()
+        files["report.html"] = self.render(files)
+        write_files(path, self.project.binding, files, max_files=MAX_FILES)
+
+    @classmethod
+    def replay(cls, project, path, *, timeout=300, eda=True):
+        data = read_files(path, project.binding, max_files=MAX_FILES)
+        record = read_record(data, "allocation.json")
+        if record.get("format") == PIPELINE_FORMAT:
+            from .pipeline import Pipeline
+
+            obj = Pipeline(project, record, timeout=timeout)
+        else:
+            obj = cls(project, record, timeout=timeout)
+        verify_artifacts(obj, data, timeout, measurements=True, viewer=True)
+        if eda:
+            obj.validate(timeout)
+        return obj
+
+
+class Allocation(AllocationBundle):
     def __init__(
         self, project, record=None, *, delay=None, history=None, limit=None, initial=None, timeout=300
     ):
@@ -199,9 +336,6 @@ class Allocation:
         self._bound = self._identity()
         budget.remaining()
 
-    def high(self, i):
-        return self.points[i + 1].states - 1 if i + 1 < len(self.points) else None
-
     def _identity(self):
         return digest(
             canonical(
@@ -232,128 +366,10 @@ class Allocation:
             )
         )
 
-    def _check(self):
-        self.project.check_origin(self._origin)
-        require(self._bound == self._identity(), "Changed allocation proof subject")
-
-    def certify(self, trees=None, timeout=300):
-        self._check()
-        self.trees = proof.check(self.problems, trees, timeout)
-
-    def hardware(self):
-        self._check()
-        if self._hardware is None:
-            self._hardware = {}
-            for point in self.points:
-                files = point.tail.files(self.project)
-                # Keep the internal Yosys script filenames. The wrapper
-                # instructions refer to the matching exported monitor.
-                for wrapper in ("attached.sv", "instrumented.sv"):
-                    if wrapper in files:
-                        files[wrapper] = files[wrapper].replace(
-                            " and monitor.sv. Use ww_", f" and {point.name}-monitor.sv. Use ww_"
-                        )
-                self._hardware[point.name] = files
-        return {name: dict(files) for name, files in self._hardware.items()}
-
-    def validate(self, timeout=300):
-        files = self.hardware()
-        self.eda = {q.name: q.tail.validate(self.project, files[q.name], timeout) for q in self.points}
-
-    def synth(self, route=False, timeout=300):
-        files = self.hardware()
-        self.mapping = {
-            q.name: ice40(files[q.name]["monitor.sv"], route=route, timeout=timeout)
-            for q in self.points
-        }
-
-    def report(self):
-        self._check()
+    def control(self):
         p = self.plant
-        result = {
-            "format": self.record["format"],
-            "binding": self.project.binding,
-            "top": p.w.spec.top,
-            "event": p.w.spec.event,
-            "clock": p.w.spec.clock,
-            "reset": {"signal": p.w.spec.reset, "active": p.w.spec.active},
-            "sampling_phase": "before_rising_edge",
-            "entry": "reachable",
-            "assume": list(p.w.spec.assume),
-            "delay": self.time.delay,
-            "history": self.time.prior,
-            "observed": list(p.w.spec.observed),
-            "actions": p.w.public_actions(),
-            "budget": p.w.spec.budget,
-            **({"initial": self.record["initial"]} if "initial" in self.record else {}),
-            "control": {
-                "states": len(p.states),
-                "moves": len(p.moves),
-                **(p.payload_info() if p.independent else {}),
-            },
-            "status": "hidden" if not self.points else "exact" if self.complete else "partial",
-            "complete": self.complete,
-            "minimum_states_lower": self.floor if self.points else None,
-            "cuts": [
-                {
-                    "kind": "packing" if c.need is not None else "collision",
-                    "states": c.need,
-                    "separators": list(c.different),
-                }
-                for c in self.cuts
-            ],
-            "points": [
-                {
-                    "name": q.name,
-                    "states": q.states,
-                    "bits": q.bits,
-                    "cost": q.cost,
-                    "price_through": self.high(i),
-                    "minimal_at_price": self.complete or i > 0,
-                    "selected": list(q.offers),
-                    "pins": q.tail.pins,
-                    "monitor": q.tail.stats(),
-                    "active": [j for j, c in enumerate(self.cuts) if c.active(self.high(i))],
-                    "charges": self.record["plans"][i]["charges"],
-                    "rtl": q.name + "-monitor.sv",
-                }
-                for i, q in enumerate(self.points)
-            ],
-            "questions": len(self.problems),
-            "proof": "rattle" if self.trees else "unchecked",
-            "eda": self.eda,
-            "mapping": self.mapping,
+        return {
+            "states": len(p.states),
+            "moves": len(p.moves),
+            **(p.payload_info() if p.independent else {}),
         }
-        return deepcopy(result)
-
-    def files(self):
-        files = {
-            "allocation.json": canonical(self.record),
-            "report.json": canonical(self.report()),
-            **proof.artifacts(self.problems, self.trees),
-        }
-        for name, hardware in self.hardware().items():
-            for key in ("monitor.sv", "attached.sv", "instrumented.sv"):
-                if key in hardware:
-                    files[name + "-" + key] = hardware[key].encode()
-        return files
-
-    def render(self, files):
-        from .allocation_viewer import render
-
-        return render(self, files)
-
-    def save(self, path):
-        require(self.trees, "Allocation needs native checks")
-        files = self.files()
-        files["report.html"] = self.render(files)
-        write_files(path, self.project.binding, files, max_files=MAX_FILES)
-
-    @classmethod
-    def replay(cls, project, path, *, timeout=300, eda=True):
-        data = read_files(path, project.binding, max_files=MAX_FILES)
-        obj = cls(project, read_record(data, "allocation.json"), timeout=timeout)
-        verify_artifacts(obj, data, timeout, measurements=True, viewer=True)
-        if eda:
-            obj.validate(timeout)
-        return obj

@@ -8,6 +8,7 @@ from pathlib import Path
 from . import proof
 from .allocation import MAX_TRIALS, Allocation, check_query
 from .engine import Project
+from .pipeline import Pipeline
 from .spec import load_project, require
 
 
@@ -55,17 +56,27 @@ def describe(report, answer, path):
     d = report["delay"]
     lag = "same edge" if not d else "one clock later" if d == 1 else f"{d} clocks later"
     print(f"  Report {lag}  ·  first valid sample {clock}  ·  independent clear from reachable states")
+    pipeline = report["control"].get("kind") == "pipeline"
+    if pipeline:
+        model = report["control"]
+        print(
+            f"  Delay line of depth {model['depth']}  ·  {model['equations']} endpoint checks"
+            f" share {model['identities']} wire identities"
+        )
     if report["points"]:
         print("  Only data bits incur the bit tariff. Total RTL bits include phase and sticky.")
         print("  States   Data  Phase  Sticky   Total   Probe cost   Purchases")
         for q in report["points"]:
             choices = " + ".join(report["actions"][j]["name"] for j in q["selected"]) or "none"
             m = q["monitor"]
-            phase = m["phase_bits"] if m["kind"] == "scheduled" else m["startup_bits"]
+            phase = m["phase_bits"] if "phase_bits" in m else m["startup_bits"]
+            capacity = f"2^{q['bits']}" if q["bits"] >= 20 and pipeline else str(q["states"])
             print(
-                f"  {q['states']:>6}   {q['bits']:>4}  {phase:>5}  {m['sticky_bits']:>6}"
+                f"  {capacity:>6}   {q['bits']:>4}  {phase:>5}  {m['sticky_bits']:>6}"
                 f"   {m['state_bits']:>5}   {q['cost']:>10}   {choices}"
             )
+            if pipeline:
+                print(f"         Tap age {m['age']}  +  {q['bits']} clocks of data delay")
             if m["kind"] == "scheduled":
                 print(f"         Starts repeating at sample {m['transient']}  ·  period {m['period']}")
             print(
@@ -121,21 +132,24 @@ def run(args):
     path = args.replay or args.out
     if args.replay:
         require(
-            args.delay is args.history is args.limit is None,
+            args.delay is args.history is args.limit is None and not args.pipeline,
             "Replay uses the saved delay, history and search result",
         )
         plan = Allocation.replay(project, path, timeout=args.timeout, eda=not args.no_eda)
     else:
         require(args.delay is not None, "Choose a reporting delay with --delay")
         require(not path.exists() and not path.is_symlink(), "Choose a fresh output directory")
-        plan = Allocation(
-            project,
-            delay=args.delay,
-            history=args.history,
-            limit=args.limit,
-            initial=request,
-            timeout=args.timeout,
-        )
+        options = {
+            "delay": args.delay,
+            "history": args.history,
+            "initial": request,
+            "timeout": args.timeout,
+        }
+        if args.pipeline or args.delay > 64 or (args.history or 0) > 64:
+            require(args.limit is None, "--limit applies only to general allocation search")
+            plan = Pipeline(project, **options)
+        else:
+            plan = Allocation(project, limit=args.limit, **options)
         plan.certify(timeout=args.timeout)
         if not args.no_eda:
             plan.validate(args.timeout)
@@ -157,7 +171,12 @@ def add_parser(sub):
     mode = p.add_mutually_exclusive_group(required=True)
     mode.add_argument("-o", "--out", type=Path, help="fresh evidence and hardware directory")
     mode.add_argument("--replay", type=Path, help="check a recorded curve without searching")
-    p.add_argument("--delay", type=int, help="exact reporting delay in clocks (0–64)")
+    p.add_argument("--delay", type=int, help="reporting delay in clocks (0–64, pipelines up to 512)")
+    p.add_argument(
+        "--pipeline",
+        action="store_true",
+        help="check direct copies of a free binary event without enumerating controller states",
+    )
     p.add_argument("--history", type=int, help="samples required before each target (default 0)")
     p.add_argument(
         "--limit", type=int, help=f"try at most N candidate purchases (default {MAX_TRIALS})"

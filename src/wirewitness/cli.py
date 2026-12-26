@@ -602,6 +602,11 @@ def parser():
             )
             source = c.add_mutually_exclusive_group()
             source.add_argument(
+                "--pipeline",
+                action="store_true",
+                help="align earlier copies of a free binary event on a certified delay line",
+            )
+            source.add_argument(
                 "--independent",
                 action="store_true",
                 help="group arbitrary input bus values in a new, checked control model",

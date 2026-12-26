@@ -411,6 +411,7 @@ def verify_artifacts(result, data, timeout, *, measurements=False, viewer=False)
             "0.4.0.dev0",
             "0.4.0",
             "0.5.0.dev0",
+            "0.5.0",
         ):
             regenerated["version"] = saved["version"]
         expected["report.json"] = canonical(
@@ -419,11 +420,15 @@ def verify_artifacts(result, data, timeout, *, measurements=False, viewer=False)
     if viewer and "report.html" in data:
         page = result.render(expected)
         if page != data["report.html"]:
-            from . import horizon_viewer
+            from . import allocation_viewer, horizon_viewer, scan_viewer
             from . import viewer as studio_viewer
 
             compatible = (
-                horizon_viewer.earlier_view
+                scan_viewer.earlier_view
+                if "scan.json" in expected
+                else allocation_viewer.earlier_view
+                if "allocation.json" in expected
+                else horizon_viewer.earlier_view
                 if "horizon.json" in expected
                 else studio_viewer.earlier_view
                 if "experiment.json" in expected

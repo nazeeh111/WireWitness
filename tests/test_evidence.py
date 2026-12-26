@@ -124,6 +124,7 @@ class ReplayTests(unittest.TestCase):
             ("0.4.0.dev0", 2, True),
             ("0.4.0", 2, True),
             ("0.5.0.dev0", 2, True),
+            ("0.5.0", 2, True),
             ("0.1.0", 0, False),
             ("0.1.1", 0, False),
             ("0.2.0", 0, False),
@@ -131,6 +132,7 @@ class ReplayTests(unittest.TestCase):
             ("0.4.0.dev0", 0, False),
             ("0.4.0", 0, False),
             ("0.5.0.dev0", 0, False),
+            ("0.5.0", 0, False),
             ("other", 2, False),
         ):
             with self.subTest(version=version, cost=cost), tempfile.TemporaryDirectory() as tmp:

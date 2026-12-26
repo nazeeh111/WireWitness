@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; font-src data:; style-src 'unsafe-inline'; script-src 'sha256-VQmdeiOXTD37hTC6D2yYtH1cwcq7350nL1j0rqtspvs='; img-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; font-src data:; style-src 'unsafe-inline'; script-src 'sha256-uY69EDmnu51tZ73byGvvoFKkUWdayLeonjDJAJv7KAw='; img-src data:; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="description" content="Scrub a partial FPGA capture. See when a missing bit stops mattering and compare two legal histories of the same samples.">
 <title>WireWitness · When did we know?</title>
@@ -871,7 +871,7 @@ function save(name,file) {
 function evidence() {
   const r=report,d=$("#details");
   $("#proof").textContent=r.proof==="rattle"?
-    "Rattle checked "+noun(r.questions,"obligation")+", including "+noun(r.transfers,"capture transfer")+".":
+    "Rattle checked "+noun(r.questions,"obligation")+", including "+noun(r.transfers,r.pipeline?"first-reading check":"capture transfer")+".":
     "Unchecked report";
   const files=$("#downloads");
   files.replaceChildren();
@@ -889,7 +889,8 @@ function evidence() {
   add("Unmapped tap samples",(item.signals.length-r.mapped_channels)*item.rows.length);
   add("Event",r.event);
   add("RTL assumptions",r.assume.join(" · ") || "None");
-  add("Control table",noun(r.states,"state")+" · "+noun(r.moves,"move"));
+  if(r.pipeline) add("Pipeline",noun(r.pipeline.depth,"stage")+" · "+noun(r.pipeline.distinct_rows,"distinct observation pattern"));
+  else add("Control table",noun(r.states,"state")+" · "+noun(r.moves,"move"));
   add("Trace range",item.rows[0].time+"–"+item.rows[end()].time+" VCD ticks");
   for(const [name,path] of Object.entries(r.settings.map)) add(name,path);
   for(const name of ["timeline.csv","capture.vcd","evidence.zip"]) {

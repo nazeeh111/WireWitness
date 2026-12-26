@@ -1,0 +1,13 @@
+{
+  "top": "denied",
+  "sources": ["denied.sv"],
+  "clock": "clk",
+  "reset": {"signal": "reset", "active": 1},
+  "start": "reachable",
+  "event": "request && !accept",
+  "observed": ["lost"],
+  "candidates": [
+    {"name": "Early status", "signals": ["stages[0]", "stages[1]"], "cost": 7},
+    {"name": "Late status", "signals": ["stages[0]", "stages[2]"], "cost": 11}
+  ]
+}

@@ -125,6 +125,15 @@ output{font:13px var(--mono)}
 #separator{margin-top:6px}
 #digest{font-size:12px;word-break:break-all}
 footer{margin-top:36px!important;border-top:1px solid var(--rule);padding-block:22px}
+#path{margin-block:22px 8px;font:13px/1.6 var(--mono);overflow-wrap:anywhere}
+#path .tapped{color:var(--mint)}
+#path .delayed{color:var(--gold)}
+.transport-band{display:flex;gap:2px;margin:12px 0 7px;border-radius:3px;overflow:hidden}
+.transport-band span{background:currentColor;height:10px}
+.arrival-table{min-width:280px;max-height:320px;overflow:auto;font:13px/1.45 var(--mono)}
+.arrival-table>div{display:grid;grid-template-columns:1fr 72px 110px;gap:6px;padding:11px 15px;border-bottom:1px solid var(--soft);overflow-wrap:anywhere}
+.arrival-table .strong{color:var(--quiet)}
+.arrival-table .wanted{color:var(--mint);background:#182923}
 @media(max-width:960px){
   #desk{grid-template-columns:1fr}
   .intro{align-items:start;gap:12px}
