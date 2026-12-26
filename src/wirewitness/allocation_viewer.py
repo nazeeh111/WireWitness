@@ -20,6 +20,7 @@ def earlier_view(saved, rebuilt):
         {
             "499faaef160dec1222977aecfc5cf3e369d82e52c20e290b0439b862033d8ba8",  # 0.5.0
             "3917f99e0700cb0f0ee6b71b7787c9b1a09de966ddc171999c8221a5ca28a8ab",  # 773cf16
+            "4cbe01741b40eea9fa1fdac2b22bdd46478cd4427ded4d4cf569851be9a3c2a9",  # eceea95
         },
     )
 
@@ -86,7 +87,8 @@ def render(obj, files, *, project=None, captures=None):
         else:
             bundle = {**data, "manifest.json": canonical(manifest(r["binding"], data))}
             items = {**project, **{"evidence/" + k: v for k, v in bundle.items()}}
-            downloads["near-miss.zip"] = _download(zip_files(items))
+            name = "delayed-input.zip" if pipeline else "near-miss.zip"
+            downloads[name] = _download(zip_files(items))
     for point in obj.points:
         name = point.name + "-monitor.sv"
         if len(files[name]) <= 256 * 1024:

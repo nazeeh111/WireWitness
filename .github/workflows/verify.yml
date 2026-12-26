@@ -65,6 +65,7 @@ jobs:
           python3 tools/state_lab.py --render
           python3 tools/allocation_lab.py --render
           python3 tools/loss_lab.py --render
+          python3 tools/deep_lab.py --render
           python3 tools/identity.py
           git diff --stat --exit-code -- docs
 
@@ -124,7 +125,7 @@ jobs:
         run: make allocation-proof
       - name: Reconstruct four pipeline proofs from emitted hardware and reject ten changes
         run: make pipeline-proof
-      - name: Prove four sparse erasure pricing examples and reject five false variants
+      - name: Derive five erasure proofs from hardware and prices and reject ten changes
         run: make erasure-proof
       - name: Reconstruct 900 price comparisons and reject unit-inflated prices in Rattle
         run: python3 -B benchmarks/pipeline/oracle.py --native --compare

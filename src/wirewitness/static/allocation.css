@@ -76,6 +76,9 @@ details[open] summary{margin-bottom:12px}
 #units{display:inline-flex;border-radius:7px;border:1px solid var(--rule);margin-top:14px;padding:3px}
 #units button{border-radius:4px;padding:8px 12px;color:var(--quiet);font-size:13px}
 #units button[aria-pressed="true"]{background:var(--soft);color:var(--mint)}
+#boundary{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:14px}
+#boundary button{font-size:16px;color:var(--mint);padding:6px 12px;border:1px solid var(--rule);border-radius:6px}
+#boundary button:hover,#boundary button[aria-pressed=true]{background:var(--soft);border-color:var(--mint)}
 .inputs{display:grid;grid-template-columns:.9fr 1.2fr 1fr;gap:12px;margin:14px 0}
 .inputs.states{grid-template-columns:repeat(2,minmax(0,1fr))}
 .inputs.states label:first-child{grid-column:1/-1}

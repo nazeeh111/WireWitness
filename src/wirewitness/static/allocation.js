@@ -17,6 +17,7 @@ const exact = n => pipeline ? BigInt(n).toString() : String(n);
 const unit = (n, label) => number(n)+" "+label+(n===1?"":"s");
 const names = indices => indices.map(i=>r.actions[i].name).join(" + ");
 const file = Object.keys(data.downloads).find(name => name.endsWith(".zip"));
+const deep=file==="delayed-input.zip";
 let current, witness = 0, pair = 0;
 
 function download(name) {
@@ -86,6 +87,10 @@ function recommend(){
   const named=by("use-states").getAttribute("aria-pressed")==="true";
   const cap=read("bits",named?2**512:512,Infinity);
   const result=decide(named && (cap===0 || cap===0n) ? NaN : cap,read("budget",1e15,Infinity),read("rate",1e9,0),named);
+  if(deep){
+    by("short").setAttribute("aria-pressed",String(cap===(1n<<127n)-1n));
+    by("enough").setAttribute("aria-pressed",String(cap===(1n<<127n)));
+  }
   set("answer",result.message);
   by("answer").classList.toggle("warn",!result.q);
   by("answer").dataset.plan=result.q?.name||"";
@@ -116,7 +121,7 @@ function units(named) {
 }
 function defaults() {
   units(r.initial?.states!=null);
-  by("bits").value=String(data.state_limit??r.initial?.bits??(lab?"3":""));
+  by("bits").value=String(data.state_limit??r.initial?.bits??(lab?"3":deep?"96":""));
   by("budget").value=String(r.initial?.budget??r.budget??"");
   by("rate").value=String(r.initial?.rate??0);
   recommend();
@@ -421,8 +426,8 @@ function showPair(){
 }
 
 function commands(){
-  const base=file==="near-miss.zip"?"project.json":"PROJECT.json";
-  const curve=file==="near-miss.zip"?"evidence":"BUNDLE";
+  const base=lab||deep?"project.json":"PROJECT.json";
+  const curve=lab||deep?"evidence":"BUNDLE";
   const command="wirewitness allocate "+base+" --replay "+curve;
   let lines=[command+(current?" --data-states "+exact(current.states)+" --budget "+current.cost:"")];
   if(lab&&current&&["s3","s5"].includes(current.name)){
@@ -430,7 +435,8 @@ function commands(){
       " --tap-bus near_miss.captured --scope near_miss --skip 1 --anchor reset --reset-net near_miss.rst_ni --at 4 -o scan-"+current.name);
   }
   set("commands",lines.join("\n\n"));
-  set("package",lab?
+  set("package",deep?
+    "Extract delayed-input.zip and run the command in that directory. It includes the OpenTitan source, the project and both monitor installations. Each monitor pairs with its own instrumented design. Supply the presence flags on ww_present.":lab?
     "Extract the zip and run these commands in that directory. It includes the RTL, project, evidence, and the s3 and s5 captures. In a source checkout use the absolute path to ww in place of wirewitness.":
     "Use your original project for PROJECT.json and the evidence directory for BUNDLE. Compile a single monitor with the matching prefixed wrapper.");
 }
@@ -449,6 +455,20 @@ function start(){
     set("title","What survives a missing reading?");
     set("lead","Allow up to "+unit(losses,"lost reading")+
       " of each event across different clocks. A limit per clock would give a different guarantee.");
+  }
+  if(deep){
+    set("subject","OpenTitan / 128-stage input filter");
+    set("title","Can a later tap save 31 registers?");
+    set("lead","Report each input 127 clocks later, even if one copy goes missing. Try the two state limits. One extra state changes the cheapest purchase.");
+    by("guide").href="https://github.com/nazeeh111/WireWitness/tree/main/integration/erasures/deep";
+    by("boundary").hidden=false;
+    for(const [id,count] of [["short",(1n<<127n)-1n],["enough",1n<<127n]]){
+      by(id).onclick=()=>{
+        units(true);
+        by("bits").value=count.toString();
+        recommend();
+      };
+    }
   }
   const lag=r.delay?unit(r.delay,"clock")+" later":"Same edge";
   set("timing",lag+" · first valid sample "+(r.history+r.delay));
@@ -505,7 +525,7 @@ function start(){
   set("digest","Closed transcript · SHA-256 "+data.transcript);
   by("evidence").hidden=!file;
   if(file){
-    set("evidence",lab?"Download experiment":"Download evidence");
+    set("evidence",lab||deep?"Download experiment":"Download evidence");
     by("evidence").onclick=()=>download(file);
   }
 }

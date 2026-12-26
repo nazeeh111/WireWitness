@@ -42,6 +42,11 @@
           <button type="button" id="use-bits" aria-pressed="true">Binary bits</button>
           <button type="button" id="use-states" aria-pressed="false">Data states</button>
         </div>
+        <div id="boundary" hidden>
+          <span class="sub">Try a state limit</span>
+          <button type="button" id="short">2¹²⁷ − 1</button>
+          <button type="button" id="enough">2¹²⁷</button>
+        </div>
         <div class="inputs" id="inputs">
           <label><span id="capacity-label">Data bits</span><input id="bits" type="number" min="0" max="512" step="1" inputmode="numeric" placeholder="Any"></label>
           <label>Probe budget<input id="budget" type="number" min="0" max="1000000000000000" step="1" inputmode="numeric" placeholder="Any"></label>

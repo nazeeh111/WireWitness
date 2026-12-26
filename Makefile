@@ -170,6 +170,7 @@ tour:
 	$(PYTHON) tools/check_scan.py --render
 	$(PYTHON) tools/allocation_lab.py --render
 	$(PYTHON) tools/loss_lab.py --render
+	$(PYTHON) tools/deep_lab.py --render
 	$(PYTHON) tools/state_lab.py --render
 	$(PYTHON) tools/identity.py
 
@@ -179,6 +180,7 @@ check-tour:
 	$(PYTHON) tools/check_memory.py
 	$(PYTHON) tools/allocation_lab.py --replay
 	$(PYTHON) tools/loss_lab.py --replay
+	$(PYTHON) tools/deep_lab.py --replay
 	$(PYTHON) tools/check_scan.py
 	$(PYTHON) tools/channel_lab.py --replay
 	$(WW) track src/wirewitness/examples/pipeline.json --replay docs/evidence/pipeline/bundle --timeout 420
@@ -197,6 +199,7 @@ allocation-compare:
 
 erasure-proof:
 	$(PYTHON) benchmarks/pipeline/quotes.py --out build/erasure-quotes --prove --losses
+	$(PYTHON) tools/deep_lab.py --compare-short build/erasure-quotes/filter/curve
 
 pipeline-proof:
 	$(PYTHON) benchmarks/pipeline/quotes.py --out build/pipeline-quotes --prove

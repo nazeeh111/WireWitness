@@ -192,6 +192,73 @@ def smoke(root, work):
             raise SystemExit(f"Unexpected allocation recording on {name}")
     print("Four filter allocations and two recordings replayed", flush=True)
 
+    run("init", "trial", "--example", "denied")
+    args = ["allocate", "trial/project.json", "--json", "--timeout", "420"]
+    installed = json.loads(
+        run(
+            *args,
+            "--pipeline",
+            "--delay",
+            "5",
+            "--history",
+            "2",
+            "--erasures",
+            "1",
+            "--data-bits",
+            "4",
+            "-o",
+            "monitors",
+        )
+    )
+    proof("monitors")
+    changed = json.loads(run(*args, "--replay", "monitors", "--data-states", "15"))
+    if (
+        installed.pop("decision")["name"] != "b4"
+        or changed.pop("decision")["name"] != "b3"
+        or installed != changed
+        or not installed["complete"]
+        or [(q["bits"], q["cost"]) for q in installed["points"]] != [(3, 18), (4, 7)]
+    ):
+        raise SystemExit("Unexpected masked pipeline allocation")
+    for name, lost in (("fixed", 0), ("switched", 1)):
+        args = [
+            "scan",
+            "trial/project.json",
+            root / f"integration/erasures/{name}.vcd",
+            "--from-allocation",
+            "monitors",
+            "--plan",
+            "b4",
+            "--tap-bus",
+            "top.tap",
+            "--present-bus",
+            "top.present",
+            "--clock",
+            "top.clk",
+            "--reset-net",
+            "top.reset",
+            "--skip",
+            "1",
+            "--anchor",
+            "reset",
+            "--at",
+            "4",
+            "--timeout",
+            "420",
+            "--json",
+        ]
+        report = json.loads(run(*args, "-o", name))
+        proof(name)
+        if (
+            report["focus"]["verdict"] != ("ambiguous" if lost else "failure")
+            or report["focus"]["decided_at"] != (None if lost else 6)
+            or report["delivery"]["lost"] != lost
+            or report["delivery"]["received"] != 14 - lost
+            or report != json.loads(run(*args, "--replay", name))
+        ):
+            raise SystemExit(f"Unexpected masked capture on {name}")
+    print("Replayed one-erasure prices and both packed delivery masks", flush=True)
+
     run("init", "timing", "--example", "alignment")
     args = ["horizon", "timing/project.json", "--json", "--timeout", "300"]
     plan = json.loads(

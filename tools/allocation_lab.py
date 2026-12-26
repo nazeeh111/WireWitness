@@ -92,18 +92,17 @@ def build(folder, study):
     return allocation_viewer.render(obj, files, project=sources(), captures=captures(study))
 
 
-def extract(study):
+def unpack(page, experiment, entries, files):
     """Inspect every member before reading it into a work directory."""
-    payload = PAGE.read_bytes().split(b'id="experiment">', 1)[1].split(b"</script>", 1)[0]
+    payload = page.read_bytes().split(b'id="experiment">', 1)[1].split(b"</script>", 1)[0]
     data = parse_json(payload.decode())
-    offer = data["downloads"][EXPERIMENT]
+    offer = data["downloads"][experiment]
     raw = b64decode(offer["data"], validate=True)
     require(
         len(raw) == offer["bytes"] and digest(raw) == offer["sha256"] and len(raw) <= 5 * 1024**2,
         "Unexpected experiment archive",
     )
-    entries = sources()
-    keys = entries.keys() | {"evidence/" + name for name in FILES | {"manifest.json"}}
+    keys = entries.keys() | {"evidence/" + name for name in files | {"manifest.json"}}
     with ZipFile(io.BytesIO(raw)) as archive:
         records = archive.infolist()
         require(
@@ -114,6 +113,11 @@ def extract(study):
         )
         items = {k: archive.read(k) for k in keys}
     require(all(items[k] == body for k, body in entries.items()), "Different public sources")
+    return data, items
+
+
+def extract(study):
+    data, items = unpack(PAGE, EXPERIMENT, sources(), FILES)
     files = {k: items["evidence/" + k] for k in FILES}
     verify(files, study)
     require(
@@ -135,14 +139,18 @@ def extract(study):
     return data, items
 
 
+def materialize(base, items):
+    for name, value in items.items():
+        path = base / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("xb") as stream:
+            stream.write(value)
+
+
 def replay(study, items):
     with tempfile.TemporaryDirectory(prefix="ww-filter-lab ") as tmp:
         base = Path(tmp)
-        for name, value in items.items():
-            path = base / name
-            path.parent.mkdir(parents=True, exist_ok=True)
-            with path.open("xb") as stream:
-                stream.write(value)
+        materialize(base, items)
         path = base / "evidence"
         require(build(path, study) == PAGE.read_bytes(), "Generated page differs from the download")
         project = Project(*load_project(base / "project.json"), seconds=420)

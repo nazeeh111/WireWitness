@@ -216,6 +216,45 @@ test("the erasure purchase, wrapper flags and proof rows use the same physical s
   assert.equal(get("answer").dataset.plan,"b4");
 });
 
+test("one additional code switches the installed 128-stage filter",{skip},async()=>{
+  const page=text("docs/deep.html");
+  const deep=JSON.parse(page.split('id="experiment">')[1].split("</script>")[0]);
+  const results=JSON.parse(text("integration/erasures/deep/results.json")).data;
+  assert.equal(page.split("<script>")[1].split("</script>")[0],code);
+  assert.equal(deep.transcript,results.curves.e1.sha256["closed.ww"]);
+  assert.deepEqual(deep.report.points,results.curves.e1.points);
+  const {get,input,click,cut,downloads}=await run(deep);
+  assert.match(get("title").textContent,/31 registers/);
+  assert.equal(get("boundary").hidden,false);
+  assert.equal(get("bits").value,"96");
+  assert.match(get("pins").textContent,/probe\[0\].*age 127/);
+  assert.match(get("pins").textContent,/probe\[1\].*age 31/);
+  for(const [id,cap,key,cost] of [["enough",1n<<127n,"b127",1],["short",(1n<<127n)-1n,"b96",5]]) {
+    click(id);
+    assert.equal(get("bits").value,cap.toString());
+    assert.equal(get("answer").dataset.plan,key);
+    assert.equal(get(id).getAttribute("aria-pressed"),"true");
+    assert.ok(get("answer").textContent.includes("price "+cost+" with "+key));
+    assert.ok(get("commands").textContent.startsWith("wirewitness allocate project.json --replay evidence"));
+    click("rtl");
+    assert.equal(hash(Buffer.from(await downloads.at(-1).arrayBuffer())),results.curves.e1.sha256[key+"-monitor.sv"]);
+  }
+  cut(0);
+  input("source",102);
+  assert.deepEqual(arrivals(get).slice(1),[
+    ["Event","102","A 0 · B 1"],["filter_i","102","Before cut"],
+    ["stored_vector_q[30]","133","Before cut"],["stored_vector_q[126]","229","Erased"],
+    ["stored_vector_q[127]","230","After report"],["Alarm due","229","A 0 · B 1"]
+  ]);
+  assert.equal(get("later").disabled,true);
+  click("evidence");
+  const blob=Buffer.from(await downloads.at(-1).arrayBuffer());
+  assert.equal(hash(blob),deep.downloads["delayed-input.zip"].sha256);
+  click("reset");
+  assert.equal(get("bits").value,"96");
+  assert.equal(get("answer").dataset.plan,"b96");
+});
+
 test("the zero-delay erasure witness distinguishes erased and late copies",{skip},async()=>{
   // Same offered ages as the quoted 'absent' case. Only the free age is timely.
   const report={...pulse.curve,delay:0,history:0,status:"hidden",points:[],

@@ -102,6 +102,7 @@ def files(root=ROOT, notices=None):
         "docs/state.html",
         "docs/allocation.html",
         "docs/loss.html",
+        "docs/deep.html",
         "kernel/src/main.rt",
         "LICENSE",
         "NOTICE",
