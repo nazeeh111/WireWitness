@@ -47,7 +47,8 @@ class Netlist:
     def check_origin(self, origin):
         """Never install a monitor against different RTL with matching port names."""
         require(
-            self.origin == origin == canonical(self.binding) == canonical(self._identity()),
+            self.origin == origin == canonical(self.binding) == canonical(self._identity())
+            and self.spec == Spec.parse(self.cfg),
             "Project or RTL changed since the observation proof was prepared",
         )
 

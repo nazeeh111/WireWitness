@@ -219,8 +219,10 @@ def _assembly(module, rtl, blocks):
                 ready and x == 2,
                 not c and (held or (ready and x == 2)),
             )
-            for c, ready, x, held in product(range(2), range(2), range(3), range(2))
-            if not (c and ready)
+            # On a sampled clear even an uninitialized or spare two-bit
+            # code must suppress known and alarm and reset sticky.
+            for c, ready, x, held in product(range(2), range(2), range(4), range(2))
+            if not (c and ready) and (c or x != 3)
         ),
     )
 

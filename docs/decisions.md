@@ -2,6 +2,10 @@
 
 This is an index of decisions that affect interpretation of evidence. For commands, start at [installation](install.md) and [replay](verification.md). Each receipt describes one run. Build locally to check it again.
 
+## 2026-12-26 · Check spare codes on the reset edge
+
+A register may hold any value before the first clear. The initial native cut for the output flags checked the three legal digits only. Yosys caught two synthetic bugs that survived those rows. Include digit three for both previous sticky values when clear is asserted. [Both variants](../tests/test_qualify.py) now reach the native checker and fail there. Verify the parsed project configuration too, so replacing the Python specification cannot silently change the event printed in a report.
+
 ## 2026-12-26 · Separate elapsed time from knowledge
 
 The [moving outage](../integration/erasures/switched.vcd) leaves alarm low for a real pulse. Preserve the compact Boolean monitor for designs with a delivery guarantee. On [request](qualify.md), retain exactly its physical pins and carry a third value for a missing event. The original probe price remains a fact about the original contract. The [new bound](../theory/ternary/Lib.antt) concerns data states on these fixed pins when any number of copies may disappear.

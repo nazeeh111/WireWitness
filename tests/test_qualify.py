@@ -4,6 +4,7 @@ import json
 import shutil
 import tempfile
 import unittest
+from dataclasses import replace
 from pathlib import Path
 from unittest.mock import patch
 
@@ -54,6 +55,23 @@ class FiniteCuts(unittest.TestCase):
                 self.assertNotEqual(bad, body)
                 with self.assertRaises(Error):
                     questions(rtl, bad, 90)
+
+    @unittest.skipUnless(proof.executable(), "needs the native checker")
+    def test_arbitrary_spare_code_on_clear(self):
+        rtl = QualifiedRTL((1, 2), 5, 2, 1)
+        body = rtl.rtl()
+        good = questions(rtl, body, 90)
+        self.assertEqual(len(good[-1].rows), 20)
+        proof.check(good)
+        for before, after in (
+            ("if (clear) sticky <= 0;", "if (clear) sticky <= &from_4;"),
+            ("valid && |from_4;", "(valid && |from_4) || (clear && &from_4);"),
+        ):
+            with self.subTest(change=after):
+                self.assertEqual(body.count(before), 1)
+                wrong = questions(rtl, body.replace(before, after), 90)
+                with self.assertRaisesRegex(Error, "Rattle did not close"):
+                    proof.check(wrong)
 
     @unittest.skipUnless(proof.executable(), "needs the native checker")
     def test_native_rejects_broken_equations(self):
@@ -111,6 +129,11 @@ class FixedPins(unittest.TestCase):
             with self.assertRaisesRegex(Error, "Changed qualification"):
                 obj.files()
             del field["extra"]
+        spec = obj.project.spec
+        obj.project.spec = replace(spec, event="accept", clock="accept")
+        with self.assertRaisesRegex(Error, "Project or RTL changed"):
+            obj.files()
+        obj.project.spec = spec
         obj.project.sources["denied.sv"] += "\n"
         with self.assertRaisesRegex(Error, "Project or RTL changed"):
             obj.validate()
