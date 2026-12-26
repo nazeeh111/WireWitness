@@ -66,6 +66,39 @@ class Frontier(unittest.TestCase):
         cls.project = stage(3)
         cls.curve = Allocation(cls.project, delay=3, timeout=TIME)
 
+    @unittest.skipUnless(NATIVE, "requires Rattle")
+    def test_irrelevant_pins_would_exceed_direct_window(self):
+        # The explicit table fits (256 moves) but 65 × 8 > 512 pin samples.
+        source = """module stream(input clk, rst, valid, input [6:0] payload, output hit);
+            assign hit = valid;
+            endmodule"""
+        cfg = {
+            "top": "stream",
+            "sources": ["stream.sv"],
+            "clock": "clk",
+            "reset": {"signal": "rst", "active": 1},
+            "start": "reachable",
+            "event": "valid",
+            "observed": ["valid", "payload"],
+            "candidates": [],
+        }
+        project = Project(cfg, {"stream.sv": source}, seconds=TIME)
+        a = Allocation(project, delay=0, history=64, timeout=TIME)
+        a.certify(timeout=TIME)
+        self.assertEqual(price_list(a), [(1, 0)])
+        r = a.report()
+        self.assertEqual(r["control"]["moves"], 2)
+        self.assertEqual(r["control"]["concrete_moves"], "256")
+        self.assertEqual([p["net"] for p in r["points"][0]["pins"]], ["valid"])
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "plan"
+            a.save(path)
+            self.assertEqual(Allocation.replay(project, path, eda=False).report(), r)
+        changed = deepcopy(a.record)
+        changed["plant"]["independent"] ^= 1
+        with self.assertRaises(Error):
+            Allocation(project, changed)
+
     def test_four_price_steps(self):
         # A last paid tap of age i delivers the answer after 3-i more
         # samples. The intervening input string is completely free.

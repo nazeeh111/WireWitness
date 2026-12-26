@@ -149,6 +149,12 @@ test("unresolved, hidden and user-defined reports",{skip},async()=>{
   assert.match(get("why").textContent,/unresolved/);
   input("bits",3);input("rate",1);
   assert.match(get("answer").textContent,/Feasible/);
+  const bound=await run({...partial,witnesses:sample.witnesses.slice(0,1),report:{...partial.report,
+    complete:true,status:"exact",minimum_states_lower:5,actions:[],
+    cuts:[{...sample.report.cuts[0],separators:[]}]}});
+  assert.match(bound.get("why").textContent,/whole menu cannot reduce the 5 data states/);
+  input("bits",2);
+  assert.match(get("answer").textContent,/Unknown/);
   const hidden=await run({...partial,witnesses:[{paths:[[0],[1]]}],report:{...partial.report,
     event:"<b>stored_value_q</b>",points:[],complete:true,status:"hidden",
     cuts:[{kind:"collision",states:null,separators:[]}]}});

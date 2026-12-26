@@ -105,7 +105,10 @@ class Allocation:
                 if limit is None
                 else integer(limit, "allocation trial count", 1, MAX_TRIALS)
             )
-            p = Plant(project, budget=budget, auto_project=True)
+            # A single irrelevant bus can exhaust the direct decoder's
+            # pin × sample limit even when the move table would fit.
+            # Project only proven independent inputs. Replay follows the record.
+            p = Plant(project, budget=budget, independent=True)
         else:
             require(
                 delay is history is limit is initial is None,

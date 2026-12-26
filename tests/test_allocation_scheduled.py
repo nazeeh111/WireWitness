@@ -11,7 +11,7 @@ from test_allocation_oracle import fixtures
 
 from wirewitness import proof
 from wirewitness.allocation import Allocation
-from wirewitness.common import Error
+from wirewitness.common import Error, digest
 from wirewitness.engine import Project
 
 NATIVE = bool(proof.executable())
@@ -75,6 +75,25 @@ class ScheduledReporter(unittest.TestCase):
             wrong = Allocation(self.project, record)
             with self.assertRaisesRegex(Error, "did not close"):
                 proof.check(wrong.points[0].tail.problems, timeout=90)
+
+    @unittest.skipUnless(NATIVE, "needs Rattle")
+    def test_wrong_alarm_with_matching_rom_and_receipts(self):
+        # Once sticky is set, a changed valid alarm can leave every
+        # successor intact. Rebuild the entire export around that lie.
+        a = Allocation(self.project, self.curve.record)
+        a.certify()
+        record = deepcopy(a.record)
+        rules = record["plans"][0]["scheduled"]["rules"]
+        next(row for row in rules if row[1] and row[0] >= a.time.fill)[4] ^= 1
+        wrong = Allocation(self.project, record)
+        transcript = proof.frame(wrong.problems, a.trees)
+        wrong.trees = proof.Checked(a.trees, a.trees.kernel_hash, digest(transcript))
+        self.assertNotEqual(a.files()["s2-monitor.sv"], wrong.files()["s2-monitor.sv"])
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "altered"
+            wrong.save(path)
+            with self.assertRaisesRegex(Error, "did not close"):
+                Allocation.replay(self.project, path, eda=False)
 
     @unittest.skipUnless(
         NATIVE and shutil.which("iverilog") and shutil.which("vvp"), "needs Rattle and Icarus"

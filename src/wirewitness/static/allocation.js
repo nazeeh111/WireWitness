@@ -240,7 +240,11 @@ function reasons(){
   const q=current;
   let summary;
   if(!q) summary="The whole menu hides a difference. More data states cannot help at this deadline.";
-  else if(!q.cost) summary="No purchase can beat a price of zero. The comparisons below show when a smaller data allowance forces a purchase.";
+  else if(!q.cost) {
+    if(points.length>1) summary="The public pins suffice. Every smaller data allowance needs paid probes or is infeasible.";
+    else if(r.complete) summary="Even buying the whole menu cannot reduce the "+unit(q.states,"data state")+" required here.";
+    else summary="This plan needs no paid probes. The minimum memory is unresolved.";
+  }
   else if(q.charges) {
     const claims=q.charges.map(([j,c])=>"rule "+(q.active[j]+1)+" pays "+number(c)).join(", ");
     summary="Price "+number(q.cost)+" is necessary. In the checked accounting, "+claims+". Total charges to any one action fit its price.";
@@ -319,7 +323,7 @@ function commands(){
   let lines=[command+(current?" --data-states "+current.states+" --budget "+current.cost:"")];
   if(lab&&current&&["s3","s5"].includes(current.name)){
     lines.push("wirewitness scan project.json near-miss-"+current.name+".vcd --from-allocation evidence --plan "+current.name+
-      " --tap-bus near_miss.captured --scope near_miss --skip 1 --anchor reset --reset-net near_miss.rst_ni --at 4");
+      " --tap-bus near_miss.captured --scope near_miss --skip 1 --anchor reset --reset-net near_miss.rst_ni --at 4 -o scan-"+current.name);
   }
   set("commands",lines.join("\n\n"));
   set("package",lab?

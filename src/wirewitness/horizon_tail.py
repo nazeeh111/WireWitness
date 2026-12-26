@@ -27,7 +27,8 @@ class Tail:
         self.fill = prior + delay
         if prior > 64 or delay > 64 or (self.fill + 1) * len(chosen) > 512:
             raise Limit(
-                "Direct decoding exceeds the window or action limit. Save the curve without --implement."
+                "Direct decoding requires history and delay at most 64 each "
+                "and at most 512 pin samples. Shorten the window or narrow the bus."
             )
         pins = [plant.w.all_taps[i] for i in chosen]
         # Every additional storage bit costs more than the entire bus.
