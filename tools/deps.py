@@ -12,6 +12,7 @@ import hashlib
 import shutil
 import subprocess
 import tarfile
+import tempfile
 from pathlib import Path, PurePosixPath
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -75,11 +76,14 @@ def checkout(path):
     print(f"Source {path} at {REVISION}", flush=True)
 
 
-def fetch(file, url, expected):
+def fetch(file, url, expected, *, headers=()):
+    """Publish only complete, verified bytes. Preserve existing cache entries."""
     file.parent.mkdir(exist_ok=True, parents=True)
-    if not file.exists():
+    if not file.exists() and not file.is_symlink():
         print("Downloading", url, flush=True)
-        with file.open("xb") as stream:
+        # The exclusive link also handles two processes fetching the same
+        # pin. A failed download cannot turn into a persistent cache error.
+        with tempfile.NamedTemporaryFile(dir=file.parent) as stream:
             subprocess.run(
                 [
                     "curl",
@@ -92,12 +96,20 @@ def fetch(file, url, expected):
                     "900",
                     "--retry",
                     "2",
+                    *(arg for line in headers for arg in ("--header", line)),
                     url,
                 ],
                 stdout=stream,
                 check=True,
             )
-    if not file.is_file() or sha(file) != expected:
+            staged = Path(stream.name)
+            if sha(staged) != expected:
+                raise SystemExit(f"Digest mismatch for download from {url}")
+            try:
+                file.hardlink_to(staged)
+            except FileExistsError:
+                pass
+    if file.is_symlink() or not file.is_file() or sha(file) != expected:
         raise SystemExit(f"Digest mismatch for {file}. Inspect and move it before retrying.")
     return file
 
