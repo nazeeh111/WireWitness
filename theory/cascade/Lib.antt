@@ -1,0 +1,275 @@
+-- An arbitrary sequence of one-clock registers and equal-length
+-- columns in one shared word RAM. Each new head extends the route on
+-- the right. Its tail names the boundary tapped by this new stage.
+from std.Bool use Bool, true, false, cond
+from std.List use List, [], ◌∷◌, length, map
+from std.Nat use ℕ, zero, suc, ◌+◌, ◌≤◌, ◌<◌, le_refl, le_trans, le_of_suc-le, le-add_right
+from std.Path use ap, sym, refl, subst, ◌≡◌, ◌∙◌
+from residual use Tape, pad
+from residual.Counts use capacity
+from stepped use full, following
+from access use Plant, Legal
+from lags use Shift
+from erasures use View, Ages, Bounded, Trace
+from masked use Clock, epoch
+from ternary use Before
+from ternary use Trit, blank, known, insert, cell, slot, indexed
+use qualified as Q
+use qdelay as R
+
+abbrev pub Route : Type 0
+Route = List Bool
+
+abbrev pub Nets : Type 0
+Nets = Route → Trit
+
+abbrev zeros : Nets
+zeros js = blank
+
+-- A physical register word or RAM word. Only the projections that
+-- actually occur in the route must recover their respective data.
+pub record Ports (D : Type 0) : Type 0 where
+    pub encode : Nets → D
+    pub lane : Route → D → Trit
+
+abbrev pub Wired : {D : Type 0} → Ports D → Route → Type 0
+Wired a js = (x : Nets) → a.lane js (a.encode x) ≡ x js
+
+abbrev pub skips : ℕ → Bool → ℕ
+skips m false = zero
+skips m true = suc m
+
+abbrev pub span : ℕ → Route → ℕ
+span m [] = zero
+span m (b ∷ js) = suc (span m js + skips m b)
+
+-- An observation at either boundary is legal. No intermediate slot
+-- within this physical delay can receive an overwrite.
+abbrev pub Interior : ℕ → (View → View) → ℕ → ℕ → Type 0
+Interior k view j zero = Unit {0}
+Interior k view j (suc n) = Interior k view j n ×
+    ((w : View) → (view w (k + suc (j + n))).0 ≡ false)
+
+mod _ (p k r last : ℕ) (view : View → View) where
+    abbrev pub linear : Q.Machine p (Tape Trit r)
+    linear s true w = (Q.wait, s.2, Q.empty p r (λ q. q))
+    linear s false w = Q.active p r (λ q. q) k last s.0 s.1 s.2 (view w)
+
+    pub linear-step : Q.Matches p r (λ q. q) k last view linear
+    linear-step = (λ s w. refl, λ phase bound q old w. refl)
+
+    abbrev pub tape : List Clock → Q.State p (Tape Trit r)
+    tape = Q.execute p linear (Q.empty p r (λ q. q)) (λ n. (false, false))
+
+cold : (r j : ℕ) → cell r (pad r blank) j ≡ blank
+cold zero j = refl
+cold (suc r) zero = refl
+cold (suc r) (suc j) = cold r j
+
+mod _ {F W : Type 0} (m p k last : ℕ) (view : View → View)
+    (ff : Ports F) (ram : Ports W) where
+
+    abbrev Carrier : Bool → Type 0
+    Carrier false = F
+    Carrier true = W
+
+    abbrev ports : (b : Bool) → Ports (Carrier b)
+    ports false = ff
+    ports true = ram
+
+    abbrev pub Layout : Route → Type 0
+    Layout [] = Unit {0}
+    Layout (b ∷ js) = Layout js × Wired (ports b) js × Interior k view (span m js) (skips m b)
+
+    abbrev pub Board : Type 0
+    Board = F × R.State m p W × Bool
+
+    abbrev word : (b : Bool) → Board → Bool → Carrier b
+    word false s clear = s.0
+    word true s clear = R.output m p (ram.encode zeros) s.1 clear
+
+    abbrev prior : Board → Bool → Route → Trit
+    prior s clear [] = blank
+    prior s clear (b ∷ js) = (ports b).lane js (word b s clear)
+
+    abbrev pub signals : Board → Bool → View → Nets
+    signals s clear w js = insert (view w (k + span m js)) (prior s clear js)
+
+    mod _ (route : Route)
+          (clear-port : R.State m p W → W → (R.Address m → W) × W)
+          (boot : (R.Address m → W) × W) where
+        abbrev pub drive : Board → Bool → View → Q.Pulse × Bool × Board
+        drive s true w =
+            let memory = R.tick m p last clear-port s.1 (true, ram.encode (signals s true w)) in
+            (Q.wait, s.2, (ff.encode zeros, memory, false))
+        drive s false w =
+            let x = signals s false w in
+            let pulse = Q.emit (full p last s.1.phase) (x route) in
+            let memory = R.tick m p last clear-port s.1 (false, ram.encode x) in
+            (pulse, s.2, (ff.encode x, memory, cond pulse.2 true s.2))
+
+        abbrev pub circuit : List Clock → Board
+        circuit [] = (ff.encode zeros, R.reset m p boot, false)
+        circuit ((c, w) ∷ cs) = (drive (circuit cs) c w).2
+
+        -- The input transcript is derived from the actual circuit.
+        -- It may use the current registered output of any other lane.
+        abbrev pub writes : {D : Type 0} → Ports D → List Clock → List (R.Clock D)
+        writes a [] = []
+        writes a ((c, w) ∷ cs) = (c, a.encode (signals (circuit cs) c w)) ∷ writes a cs
+
+        pub memory : (cs : List Clock) →
+            (circuit cs).1 ≡ R.execute m p last clear-port boot (writes ram cs)
+        memory [] = refl
+        memory ((true, w) ∷ cs) = ap (λ s. R.tick m p last clear-port s
+            (true, ram.encode (signals (circuit cs) true w))) (memory cs)
+        memory ((false, w) ∷ cs) = ap (λ s. R.tick m p last clear-port s
+            (false, ram.encode (signals (circuit cs) false w))) (memory cs)
+
+        abbrev pub delayed : {D : Type 0} → Ports D → Route → ℕ → List Clock → Trit
+        delayed a js n cs = R.sample blank n (map (a.lane js) (R.epoch (writes a cs)))
+
+        mod _ (fits : last < capacity p) (enough : R.depth m ≤ last) where
+            pub boundary : (b : Bool) (js : Route) → Wired (ports b) js → (cs : List Clock) →
+                prior (circuit cs) false (b ∷ js) ≡ delayed (ports b) js (skips m b) cs
+            boundary false js wire [] = wire zeros
+            boundary false js wire ((true, w) ∷ cs) = wire zeros
+            boundary false js wire ((false, w) ∷ cs) = refl
+            boundary true js wire cs =
+                ap (λ s. ram.lane js (R.output m p (ram.encode zeros) s false)) (memory cs)
+                ∙ R.trit-lane m p last clear-port boot fits enough (ram.lane js) (ram.encode zeros)
+                    (wire zeros) (writes ram cs) false
+
+            mod _ (r : ℕ) where
+                abbrev linear-state : List Clock → Q.State p (Tape Trit r)
+                linear-state = tape p k r last view
+
+                abbrev pub Equal : Route → Type 0
+                Equal js = (cs : List Clock) (w : View) →
+                    signals (circuit cs) false w js ≡ slot k r (linear-state cs).1 (view w) (span m js)
+
+                -- Every successive interior stage is an unmarked shift.
+                -- At the first stage use exactly one current boundary input.
+                pub column : {D : Type 0} (a : Ports D) (js : Route) → Wired a js → Equal js →
+                    (n : ℕ) → span m js + n < r → Interior k view (span m js) n →
+                    (cs : List Clock) →
+                    delayed a js n cs ≡ cell r (linear-state cs).1 (span m js + n)
+                column a js wire eq n valid gap [] = sym (cold r (span m js + n))
+                column a js wire eq n valid gap ((true, w) ∷ cs) = sym (cold r (span m js + n))
+                column a js wire eq zero valid gap ((false, w) ∷ cs) =
+                    wire (signals (circuit cs) false w) ∙ eq cs w ∙
+                        sym (indexed r (slot k r (linear-state cs).1 (view w)) (span m js) valid)
+                column a js wire eq (suc n) valid gap ((false, w) ∷ cs) =
+                    let i = span m js + n in
+                    let age = k + suc i in
+                    let saved = cell r (linear-state cs).1 i in
+                    let same = ap (λ b. cond b (known (view w age).1) saved) (gap.1 w) in
+                    column a js wire eq n (le_of_suc-le valid) gap.0 cs ∙ sym same ∙
+                        sym (indexed r (slot k r (linear-state cs).1 (view w)) (suc i) valid)
+
+                pub chain : (js : Route) → Layout js → span m js ≤ r → Equal js
+                chain [] links room cs w = refl
+                chain (b ∷ js) links room cs w =
+                    let small = le_trans (le-add_right (span m js) (skips m b))
+                        (le_of_suc-le room) in
+                    let input = chain js links.0 small in
+                    ap (insert (view w (k + span m (b ∷ js))))
+                        (boundary b js links.1 cs ∙ column (ports b) js links.1 input
+                         (skips m b) room links.2 cs)
+
+            mod _ (links : Layout route) where
+                abbrev count : ℕ
+                count = span m route
+
+                abbrev model : List Clock → Q.State p (Tape Trit count)
+                model = tape p k count last view
+
+                pub phase : (cs : List Clock) → (circuit cs).1.phase ≡ (model cs).0
+                phase [] = refl
+                phase ((true, w) ∷ cs) = refl
+                phase ((false, w) ∷ cs) = ap (following p last) (phase cs)
+
+                pub pulse : (cs : List Clock) (clear : Bool) (w : View) →
+                    (drive (circuit cs) clear w).0 ≡
+                    (linear p k count last view (model cs) clear w).0
+                pulse cs true w = refl
+                pulse cs false w =
+                    let same = chain count route links (le_refl count) cs w in
+                    λ i. Q.emit (full p last (phase cs i)) (same i)
+
+                pub sticky : (cs : List Clock) → (circuit cs).2 ≡ (model cs).2
+                sticky [] = refl
+                sticky ((true, w) ∷ cs) = refl
+                sticky ((false, w) ∷ cs) =
+                    λ i. cond (pulse cs false w i).2 true (sticky cs i)
+
+                pub equivalent : (cs : List Clock) (clear : Bool) (w : View) →
+                    let actual = drive (circuit cs) clear w in
+                    let ref = linear p k count last view (model cs) clear w in
+                    (actual.0 ≡ ref.0) × (actual.1 ≡ ref.1) ×
+                    (actual.2.1.phase ≡ ref.2.0) × (actual.2.2 ≡ ref.2.2)
+                equivalent cs true w = (refl, sticky cs, refl, refl)
+                equivalent cs false w = (pulse cs false w, sticky cs,
+                    phase ((false, w) ∷ cs), sticky ((false, w) ∷ cs))
+
+-- The physical circuit need only expose its four pre-edge output bits.
+-- The abstract reference carries a tape that the circuit never stores.
+pub report : {S E F W : Type 0} (plant : Plant S E) (hit : E → Bool) (held : ℕ → S → Bool)
+    (limit : ℕ) → Shift plant hit held limit → (sel : Ages) → Bounded sel limit →
+    (m p k h : ℕ) (first : Before sel k) (view : View → View)
+    (ff : Ports F) (ram : Ports W) (route : Route) →
+    let r = span m route in
+    let last = k + r + h in
+    (clear-port : R.State m p W → W → (R.Address m → W) × W) →
+    (boot : (R.Address m → W) × W) → last < capacity p → R.depth m ≤ last →
+    Layout m p k last view ff ram route → (cs : List Clock) (b : View)
+    (s : S) (xs : List E) (a : E) → Legal plant s (a ∷ xs) →
+    Trace plant hit held sel (a ∷ xs) (view b ∷ map view (epoch cs)) →
+    let t = length (epoch cs) in
+    let x = Q.observe view (Q.covers (epoch cs) b).0 in
+    let now = circuit m p k last view ff ram route clear-port boot cs in
+    let reply = drive m p k last view ff ram route clear-port boot now false b in
+    Q.Meaning plant hit held sel k r h first x t (a ∷ xs) reply.0 ×
+    (reply.1 ≡ Q.alarms (k + r) h x t)
+report plant hit held limit moves sel bound m p k h first view ff ram route
+       clear-port boot fits enough links cs b s xs a path ok =
+    let r = span m route in
+    let last = k + r + h in
+    let t = length (epoch cs) in
+    let x = Q.observe view (Q.covers (epoch cs) b).0 in
+    let same = equivalent m p k last view ff ram route clear-port boot fits enough links cs false b in
+    let spec = Q.installed plant hit held limit moves sel bound k r h first p fits (λ q. q) view
+        (linear p k r last view) (linear-step p k r last view) (Q.empty p r (λ q. q))
+        (λ n. (false, false)) cs b s xs a path ok in
+    (subst (Q.Meaning plant hit held sel k r h first x t (a ∷ xs))
+        (sym same.0) spec.0, same.1 ∙ spec.1)
+
+-- One shared three-row RAM with two trit columns, separated by a
+-- one-clock register. Each port has an explicit finite representation.
+abbrev pub example : Route
+example = true ∷ false ∷ true ∷ []
+
+abbrev mixed : View → View
+mixed w zero = w zero
+mixed w (suc zero) = (false, false)
+mixed w (suc (suc zero)) = (false, false)
+mixed w (suc (suc (suc zero))) = w (suc (suc (suc zero)))
+mixed w (suc (suc (suc (suc zero)))) = w (suc (suc (suc (suc zero))))
+mixed w (suc (suc (suc (suc (suc zero))))) = (false, false)
+mixed w (suc (suc (suc (suc (suc (suc zero)))))) = (false, false)
+mixed w (suc (suc (suc (suc (suc (suc (suc i))))))) = w (suc (suc (suc (suc (suc (suc (suc i)))))))
+
+abbrev reg : Ports Trit
+reg = record { encode = λ x. x (true ∷ []); lane = λ js b. b }
+
+abbrev pick : Route → Trit × Trit → Trit
+pick [] w = w.0
+pick (b ∷ js) w = w.1
+
+abbrev pair : Ports (Trit × Trit)
+pair = record { encode = λ x. (x [], x (false ∷ true ∷ [])); lane = pick }
+
+pub example-wiring : (p last : ℕ) → Layout (suc zero) p zero last mixed reg pair example
+example-wiring p last =
+    let gap : Interior zero mixed zero (suc (suc zero)) = ((tt, λ w. refl), λ w. refl) in
+    (((tt, λ x. refl, gap), λ x. refl, tt), λ x. refl, ((tt, λ w. refl), λ w. refl))
