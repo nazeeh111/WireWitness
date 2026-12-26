@@ -1,0 +1,200 @@
+-- Sparse Bellman evidence for a fixed group order. Each row stores a
+-- compressed key and a lower bound on what visiting that key has cost.
+-- A missing child is allowed if the price claim is already met.
+from std.Bool use Bool, true, false, false≢true, beq, ◌||◌, ◌&&◌, and-eq-true_iff
+from std.List use List, [], ◌∷◌
+from std.Logic use ◌⊎◌, inl, inr, ite
+from std.Nat use ℕ, zero, suc, ◌+◌, ◌≤◌, dec_le, le_antisymm, le_of_eq
+from std.Nat use le_trans, le_refl, le-add_right, add-le-add, add_assoc, zero-add
+from std.Path use ap, sym, refl, ◌≡◌, ◌∙◌
+from residual use Tape
+from access use Plant
+from lags use Shift, Driver
+from erasures use Ages, Bounded
+from coverage use Offer, Fits, minimum
+from frontier use Plan, Group, menu, fee, quote, Key, key, advance, follow, success
+
+both : (x y : Bool) → (x && y) ≡ true → (x ≡ true) × (y ≡ true)
+both x y = (and-eq-true_iff x y).0
+
+either : (x y : Bool) → (x || y) ≡ true → (x ≡ true) ⊎ (y ≡ true)
+either true y on = inl refl
+either false y on = inr on
+
+bit : (x y : Bool) → beq x y ≡ true → x ≡ y
+bit true true on = refl
+bit false false on = refl
+bit false true on = absurd (false≢true on)
+bit true false on = absurd (false≢true on)
+
+abbrev leq : ℕ → ℕ → Bool
+leq x y = ite (dec_le x y) true false
+
+below : (x y : ℕ) → leq x y ≡ true → x ≤ y
+below x y = convert (dec_le x y)
+  where
+    convert : (ok : Dec (x ≤ y)) → ite ok true false ≡ true → x ≤ y
+    convert (yes fine) on = fine
+    convert (no bad) on = absurd (false≢true on)
+
+abbrev same : (n : ℕ) → Tape Bool n → Tape Bool n → Bool
+same zero x y = true
+same (suc n) x y = beq x.0 y.0 && same n x.1 y.1
+
+matched : (n : ℕ) (x y : Tape Bool n) → same n x y ≡ true → x ≡ y
+matched zero x y on = refl
+matched (suc n) x y on =
+    let pair = both (beq x.0 y.0) (same n x.1 y.1) on in
+    λ i. (bit x.0 y.0 pair.0 i, matched n x.1 y.1 pair.1 i)
+
+mod _ (d : ℕ) where
+
+    abbrev pub Row : Type 0
+    Row = Key d × ℕ
+
+    abbrev pub Table : Type 0
+    Table = List (List Row)
+
+    abbrev layer : Table → List Row
+    layer [] = []
+    layer (rs ∷ ls) = rs
+
+    abbrev rest : Table → Table
+    rest [] = []
+    rest (rs ∷ ls) = ls
+
+    abbrev every : (Row → Bool) → List Row → Bool
+    every test [] = true
+    every test (r ∷ rs) = test r && every test rs
+
+    abbrev matches : Key d → Key d → Bool
+    matches x y = leq x.0 y.0 && leq y.0 x.0 && same (suc d) x.1 y.1
+
+    pub decode : (x y : Key d) → matches x y ≡ true → x ≡ y
+    decode x y on =
+        let ok = both (leq x.0 y.0 && leq y.0 x.0) (same (suc d) x.1 y.1) on in
+        let eq = both (leq x.0 y.0) (leq y.0 x.0) ok.0 in
+        λ i. (le_antisymm (below x.0 y.0 eq.0) (below y.0 x.0 eq.1) i,
+            matched (suc d) x.1 y.1 ok.1 i)
+
+    abbrev present : Key d → ℕ → List Row → Bool
+    present x n [] = false
+    present x n (r ∷ rs) = matches r.0 x && leq r.1 n || present x n rs
+
+    pub witness : (test : Row → Bool) (rs : List Row) (s : Key d) (n : ℕ) →
+        present s n rs ≡ true → every test rs ≡ true →
+        (v : ℕ) × (v ≤ n) × (test (s, v) ≡ true)
+    witness test [] s n found ok = absurd (false≢true found)
+    witness test (r ∷ rs) s n found ok =
+        let valid = both (test r) (every test rs) ok in
+        elim (either (matches r.0 s && leq r.1 n) (present s n rs) found)
+            [ inl here ↦ let chosen = both (matches r.0 s) (leq r.1 n) here in
+                (r.1, below r.1 n chosen.1,
+                    sym (ap (λ x. test (x, r.1)) (decode r.0 s chosen.0)) ∙ valid.0)
+            | inr later ↦ witness test rs s n later valid.1 ]
+
+    mod _ (w q c : ℕ) where
+
+        -- There is no terminal layer. A successful child costs c, a
+        -- terminal failure costs zero, and any absent live child costs c.
+        abbrev finish : Key d → ℕ → Bool
+        finish s n = ite (dec_le q s.0) (leq c n) true
+
+        abbrev pending : Key d → ℕ → List Row → Bool
+        pending s n rs = ite (dec_le q s.0) false (present s n rs)
+
+        abbrev pub covers : List Group → Key d → ℕ → List Row → Bool
+        covers [] s n rs = finish s n
+        covers (g ∷ gs) s n rs = leq c n || pending s n rs
+
+        listed : (s : Key d) (n : ℕ) (rs : List Row) →
+            pending s n rs ≡ true → present s n rs ≡ true
+        listed s n rs = convert (dec_le q s.0)
+          where
+            convert : (test : Dec (q ≤ s.0)) → ite test false (present s n rs) ≡ true →
+                present s n rs ≡ true
+            convert (yes done) on = absurd (false≢true on)
+            convert (no more) on = on
+
+        abbrev exhausted : Table → Bool
+        exhausted [] = true
+        exhausted (rs ∷ ls) = false
+
+        abbrev edge : Group → List Group → List Row → Row → Bool → Bool
+        edge g gs children r b =
+            covers gs (advance d w q g gs b r.0) (r.1 + fee g b) children
+
+        abbrev pub links : Group → List Group → List Row → Row → Bool
+        links g gs children r = edge g gs children r false && edge g gs children r true
+
+        abbrev pub checked : List Group → Table → Bool
+        checked [] ls = exhausted ls
+        checked (g ∷ gs) ls = every (links g gs (layer (rest ls))) (layer ls) &&
+            checked gs (rest ls)
+
+        abbrev pub accept : List Group → Ages → Table → Bool
+        accept gs p ls = covers gs (key d w q gs p) zero (layer ls) && checked gs ls
+
+        pub sink : (s : Key d) (n : ℕ) → s.0 ≡ q → finish s n ≡ true → c ≤ n
+        sink s n reached = convert (dec_le q s.0)
+          where
+            convert : (on : Dec (q ≤ s.0)) → ite on (leq c n) true ≡ true → c ≤ n
+            convert (yes enough) ok = below c n ok
+            convert (no bad) ok = absurd (bad (le_of_eq (sym reached)))
+
+        pub branch : (g : Group) (gs : List Group) (children : List Row) (r : Row) →
+            links g gs children r ≡ true → (b : Bool) → edge g gs children r b ≡ true
+        branch g gs children r valid false =
+            (both (edge g gs children r false) (edge g gs children r true) valid).0
+        branch g gs children r valid true =
+            (both (edge g gs children r false) (edge g gs children r true) valid).1
+
+        -- Follow any particular purchase plan. Until its accumulated
+        -- cost reaches c there must be a listed state whose local label
+        -- is no greater. Cheap paths therefore cannot reach a winning sink.
+        pub bound : (gs : List Group) (i : ℕ) (ls : Table) (s : Key d) (n : ℕ) (buy : Plan) →
+            checked gs ls ≡ true → covers gs s n (layer ls) ≡ true →
+            (follow d w q gs i s buy).0 ≡ q → c ≤ n + quote gs i buy
+        bound [] i ls s n buy valid linked done = sink s n done linked
+        bound (g ∷ gs) i ls s n buy valid linked done =
+            let children = layer (rest ls) in
+            let test = links g gs children in
+            let checked-now = both (every test (layer ls)) (checked gs (rest ls)) valid in
+            elim (either (leq c n) (pending s n (layer ls)) linked)
+                [ inl high ↦ le_trans (below c n high) (le-add_right n (quote (g ∷ gs) i buy))
+                | inr found ↦ let row = witness test (layer ls) s n
+                            (listed s n (layer ls) found) checked-now.0 in
+                    let b = buy i in
+                    let child = advance d w q g gs b s in
+                    let tail = quote gs (suc i) buy in
+                    let price = fee g b in
+                    le_trans (bound gs (suc i) (rest ls) child (row.0 + price) buy checked-now.1
+                            (branch g gs children (s, row.0) row.2 b) done)
+                        (le_trans (add-le-add (add-le-add row.1 (le_refl price)) (le_refl tail))
+                            (le_of_eq (add_assoc n price tail))) ]
+
+-- Rejection says nothing about the true optimum. Acceptance excludes
+-- every cheaper offer, including those using overlapping actions.
+pub lower : (d e w c : ℕ) (gs : List Group) (p : Ages) (ls : Table d) →
+    accept d w (suc e) c gs p ls ≡ true →
+    (buy : Plan) → Offer (menu gs zero p buy) d e w → c ≤ quote gs zero buy
+lower d e w c gs p ls ok buy offered =
+    let s = key d w (suc e) gs p in
+    let valid = both (covers d w (suc e) c gs s zero (layer d ls))
+        (checked d w (suc e) c gs ls) ok in
+    le_trans (bound d w (suc e) c gs zero ls s zero buy valid.1 valid.0
+        (success d e w gs p buy offered)) (le_of_eq (zero-add (quote gs zero buy)))
+
+-- Combined theorem over devices, with the witness price computed from
+-- the same menu and plan used by the sparse verifier.
+pub certified : {S E A : Type 0} (p : Plant S E) (hit : E → Bool) (held : ℕ → S → Bool)
+    (n : ℕ) (moves : Shift p hit held n) (d h e w : ℕ) (g : Driver p hit A)
+    (gs : List Group) (free : Ages) (bounded : (buy : Plan) → Bounded (menu gs zero free buy) n)
+    (pick : Plan) (ls : Table d) → Offer (menu gs zero free pick) d e w →
+    accept d w (suc e) (quote gs zero pick) gs free ls ≡ true →
+    Fits p hit held n moves d h e w (menu gs zero free pick) ×
+    ((other : Plan) → Fits p hit held n moves d h e w (menu gs zero free other) →
+        quote gs zero pick ≤ quote gs zero other)
+certified p hit held n moves d h e w g gs free bounded pick ls offered ok =
+    minimum p hit held n moves d h e w g (menu gs zero free) bounded (quote gs zero)
+        pick offered (lower d e w (quote gs zero pick) gs free ls ok)

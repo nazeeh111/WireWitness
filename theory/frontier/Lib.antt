@@ -1,0 +1,233 @@
+-- Distinct eligible ages with overlapping purchases. The count includes
+-- all ages already covered. The tape remembers only covered ages which
+-- can occur again in the unprocessed suffix. A bit outside this frontier
+-- is zero. Costs are nonnegative naturals, including zero for free groups.
+from std.Bool use Bool, true, false, cond, not, ◌||◌, ◌&&◌, and-true
+from std.List use List, [], ◌∷◌
+from std.Logic use ite
+from std.Nat use ℕ, zero, suc, ◌+◌, ◌≤◌, ◌<◌, min, min-eq_left
+from std.Nat use le_refl, le_of_eq, le_of_suc-le, le_of_suc-le-suc, zero-le
+from std.Nat use le_trans, le-add_right, add-le-add, suc-add, suc-le-suc, dec_le
+from std.Path use ap, sym, refl, ◌≡◌, ◌∙◌
+from residual use Tape
+from lags use cell
+from erasures use Ages, total, later, add-one, cells, indexed
+from coverage use Offer
+
+abbrev pub Group : Type 0
+Group = Ages × ℕ
+
+abbrev pub Plan : Type 0
+Plan = ℕ → Bool
+
+abbrev pub empty : Ages
+empty a = false
+
+abbrev pub join : Ages → Ages → Ages
+join x y a = x a || y a
+
+abbrev intersection : Ages → Ages → Ages
+intersection x y a = x a && y a
+
+abbrev choose : Bool → Ages → Ages
+choose b x a = b && x a
+
+abbrev pub commit : Ages → Group → Bool → Ages
+commit p g b = join p (choose b g.0)
+
+abbrev pub fee : Group → Bool → ℕ
+fee g b = cond b g.1 zero
+
+abbrev pub menu : List Group → ℕ → Ages → Plan → Ages
+menu [] i p buy = p
+menu (g ∷ gs) i p buy = menu gs (suc i) (commit p g (buy i)) buy
+
+abbrev pub quote : List Group → ℕ → Plan → ℕ
+quote [] i buy = zero
+quote (g ∷ gs) i buy = fee g (buy i) + quote gs (suc i) buy
+
+-- Window clipping leaves the physical menu used by coverage untouched.
+abbrev pub window : ℕ → ℕ → Ages
+window d w a = ite (dec_le a d) (ite (dec_le d (a + w)) true false) false
+
+abbrev pub clip : ℕ → ℕ → Ages → Ages
+clip d w p = intersection (window d w) p
+
+inside : (d w a : ℕ) → a ≤ d → d ≤ a + w → window d w a ≡ true
+inside d w a early close = decide (dec_le a d) (dec_le d (a + w))
+  where
+    decide : (x : Dec (a ≤ d)) (y : Dec (d ≤ a + w)) →
+        ite x (ite y true false) false ≡ true
+    decide (no bad) y = absurd (bad early)
+    decide (yes ok) (no bad) = absurd (bad close)
+    decide (yes ok) (yes fine) = refl
+
+grow : (b : Bool) (m n : ℕ) → suc m ≤ n → suc (add-one b m) ≤ add-one b n
+grow true m n h = suc-le-suc h
+grow false m n h = h
+
+mod _ (d w : ℕ) (p : Ages) (k r : ℕ) (due : k + r ≡ d)
+      (selected : p k ≡ true) (fits : r ≤ w) where
+
+    visible : (j : ℕ) → j ≤ r → clip d w p (k + j) ≡ p (k + j)
+    visible j ok = ap (λ b. b && p (k + j)) (inside d w (k + j)
+        (le_trans (add-le-add (le_refl k) ok) (le_of_eq due))
+        (le_trans (le_of_eq (sym due)) (add-le-add (le-add_right k j) fits)))
+
+    pub covered : (j : ℕ) → j ≤ r → suc (later p k j) ≤ total (clip d w p) (k + j)
+    covered zero ok = head k (visible zero ok ∙ selected)
+      where
+        head : (a : ℕ) → clip d w p a ≡ true → suc zero ≤ total (clip d w p) a
+        head zero on = le_of_eq (sym (ap (λ b. add-one b zero) on))
+        head (suc a) on = le_trans (suc-le-suc zero-le)
+            (le_of_eq (sym (ap (λ b. add-one b (total (clip d w p) a)) on)))
+    covered (suc j) ok =
+        let n = total (clip d w p) (k + j) in
+        le_trans (grow (p (k + suc j)) (later p k j) n (covered j (le_of_suc-le ok)))
+            (le_of_eq (sym (ap (λ b. add-one b n) (visible (suc j) ok))))
+
+pub succeeds : (p : Ages) (d e w : ℕ) → Offer p d e w →
+    min (suc e) (total (clip d w p) d) ≡ suc e
+succeeds p d e w ok = min-eq_left (le_trans (suc-le-suc ok.4)
+    (le_trans (covered d w p ok.0 ok.1 ok.2 ok.3 ok.5 ok.1 (le_refl ok.1))
+        (le_of_eq (ap (total (clip d w p)) ok.2))))
+
+abbrev pub fresh : Ages → Ages → Ages
+fresh seen extra a = extra a && not (seen a)
+
+increment : (u x : Bool) (m n : ℕ) →
+    add-one (u || x) (m + n) ≡ add-one u m + add-one (x && not u) n
+increment false x m n = right x
+  where
+    right : (b : Bool) → add-one b (m + n) ≡ m + add-one (b && true) n
+    right true = refl
+    right false = refl
+increment true true m n = sym (suc-add m n)
+increment true false m n = sym (suc-add m n)
+
+pub distinct : (u x : Ages) (d : ℕ) →
+    total (join u x) d ≡ total u d + total (fresh u x) d
+distinct u x zero = increment (u zero) (x zero) zero zero
+distinct u x (suc d) = ap (add-one (join u x (suc d))) (distinct u x d) ∙
+    increment (u (suc d)) (x (suc d)) (total u d) (total (fresh u x) d)
+
+pub saturated : (q m n : ℕ) → min q (min q m + n) ≡ min q (m + n)
+saturated zero m n = refl
+saturated (suc q) zero n = refl
+saturated (suc q) (suc m) n =
+    ap (min (suc q)) (suc-add (min q m) n) ∙ ap suc (saturated q m n)
+        ∙ ap (min (suc q)) (sym (suc-add m n))
+
+-- A future group sees the exact previous membership of its own ages.
+-- Everything it cannot see may be retired without changing any new count.
+new-bit : (u x f b : Bool) →
+    (b && x && not (u && (x || f))) ≡ (b && x && not u)
+new-bit u x f false = refl
+new-bit u false f true = refl
+new-bit u true f true = ap not (and-true u)
+
+retired : (u x f b : Bool) →
+    ((u && (x || f) || b && x) && f) ≡ ((u || b && x) && f)
+retired false x f b = refl
+retired true true f b = refl
+retired true false true b = refl
+retired true false false true = refl
+retired true false false false = refl
+
+pub count-agrees : (n : ℕ) (x y : Ages) → ((a : ℕ) → a ≤ n → x a ≡ y a) →
+    total x n ≡ total y n
+count-agrees zero x y eq = ap (λ b. add-one b zero) (eq zero zero-le)
+count-agrees (suc n) x y eq =
+    ap (add-one (x (suc n))) (count-agrees n x y
+        (λ a before. eq a (le_trans before (le-add_right n 1)))) ∙
+    ap (λ b. add-one b (total y n)) (eq (suc n) (le_refl (suc n)))
+
+pub tape-agrees : (n : ℕ) (x y : Ages) → ((a : ℕ) → a < n → x a ≡ y a) →
+    cells n x ≡ cells n y
+tape-agrees zero x y eq = refl
+tape-agrees (suc n) x y eq = λ i. (eq zero (suc-le-suc zero-le) i,
+    tape-agrees n (λ a. x (suc a)) (λ a. y (suc a)) (λ a before. eq (suc a) (suc-le-suc before)) i)
+
+abbrev pub Key : ℕ → Type 0
+Key d = ℕ × Tape Bool (suc d)
+
+mod _ (d w : ℕ) where
+    abbrev pub live : List Group → Ages
+    live [] = empty
+    live (g ∷ gs) = join (clip d w g.0) (live gs)
+
+    mod _ (q : ℕ) where
+        abbrev code : Ages → Ages → Key d
+        code u f = (min q (total u d), cells (suc d) (intersection u f))
+
+        abbrev pub key : List Group → Ages → Key d
+        key gs p = code (clip d w p) (live gs)
+
+        abbrev step : Ages → Ages → Bool → Key d → Key d
+        step x f b s =
+            let prior = cell (suc d) s.1 in
+            let extra = choose b x in
+            (min q (s.0 + total (fresh prior extra) d),
+                cells (suc d) (intersection (join prior extra) f))
+
+        abbrev pub advance : Group → List Group → Bool → Key d → Key d
+        advance g gs b s = step (clip d w g.0) (live gs) b s
+
+        pub compressed : (u x f : Ages) (b : Bool) →
+            step x f b (code u (join x f)) ≡ code (join u (choose b x)) f
+        compressed u x f b = λ i. (amount i, flags i)
+          where
+            marked : Ages
+            marked = intersection u (join x f)
+
+            prior : Ages
+            prior = cell (suc d) (cells (suc d) marked)
+
+            extra : Ages
+            extra = choose b x
+
+            gain : total (fresh prior extra) d ≡ total (fresh u extra) d
+            gain = count-agrees d (fresh prior extra) (fresh u extra) (λ a visible.
+                ap (λ z. extra a && not z) (indexed (suc d) marked a (suc-le-suc visible))
+                    ∙ new-bit (u a) (x a) (f a) b)
+
+            amount : min q (min q (total u d) + total (fresh prior extra) d) ≡
+                min q (total (join u extra) d)
+            amount = ap (λ z. min q (min q (total u d) + z)) gain ∙
+                saturated q (total u d) (total (fresh u extra) d) ∙
+                ap (min q) (sym (distinct u extra d))
+
+            flags : cells (suc d) (intersection (join prior extra) f) ≡
+                cells (suc d) (intersection (join u extra) f)
+            flags = tape-agrees (suc d) (intersection (join prior extra) f)
+                (intersection (join u extra) f) (λ a visible.
+                    ap (λ z. (z || extra a) && f a) (indexed (suc d) marked a visible)
+                        ∙ retired (u a) (x a) (f a) b)
+
+        pub move : (g : Group) (gs : List Group) (p : Ages) (b : Bool) →
+            advance g gs b (key (g ∷ gs) p) ≡ key gs (commit p g b)
+        move g gs p b = compressed (clip d w p) (clip d w g.0) (live gs) b ∙
+            ap (λ u. code u (live gs)) (λ i a. clipped (window d w a) (p a) (g.0 a) b i)
+          where
+            clipped : (v u x b : Bool) → (v && u || b && (v && x)) ≡ (v && (u || b && x))
+            clipped true u x b = refl
+            clipped false u x true = refl
+            clipped false u x false = refl
+
+        abbrev pub follow : List Group → ℕ → Key d → Plan → Key d
+        follow [] i s buy = s
+        follow (g ∷ gs) i s buy = follow gs (suc i) (advance g gs (buy i) s) buy
+
+        pub aligned : (gs : List Group) (i : ℕ) (p : Ages) (buy : Plan) →
+            follow gs i (key gs p) buy ≡ key [] (menu gs i p buy)
+        aligned [] i p buy = refl
+        aligned (g ∷ gs) i p buy =
+            ap (λ s. follow gs (suc i) s buy) (move g gs p (buy i)) ∙
+                aligned gs (suc i) (commit p g (buy i)) buy
+
+pub success : (d e w : ℕ) (gs : List Group) (p : Ages) (buy : Plan) →
+    Offer (menu gs zero p buy) d e w →
+    (follow d w (suc e) gs zero (key d w (suc e) gs p) buy).0 ≡ suc e
+success d e w gs p buy offered =
+    ap (λ s. s.0) (aligned d w (suc e) gs zero p buy) ∙
+    succeeds (menu gs zero p buy) d e w offered

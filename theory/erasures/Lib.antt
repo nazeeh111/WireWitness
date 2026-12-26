@@ -27,7 +27,7 @@ View = ℕ → Bool × Bool
 abbrev pub Bounded : Ages → ℕ → Type 0
 Bounded sel n = (a : ℕ) → sel a ≡ true → a ≤ n
 
-abbrev add-one : Bool → ℕ → ℕ
+abbrev pub add-one : Bool → ℕ → ℕ
 add-one true n = suc n
 add-one false n = n
 
@@ -90,7 +90,7 @@ mod _ {S E : Type 0} (p : Plant S E) (hit : E → Bool) (held : ℕ → S → Bo
 
 -- Slot j is overwritten from age k+j if valid. Otherwise take slot
 -- j-1 of the previous data register. The final slot is combinational.
-abbrev cells : (r : ℕ) → (ℕ → Bool) → Tape Bool r
+abbrev pub cells : (r : ℕ) → (ℕ → Bool) → Tape Bool r
 cells zero f = tt
 cells (suc r) f = (f zero, cells r (λ j. f (suc j)))
 
