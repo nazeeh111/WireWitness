@@ -76,6 +76,7 @@ Try the [JPEG and CORDIC experiment](../integration/transport/README.md) for a r
 python3 -B integration/erasures/run.py --out build/missing --compare
 python3 -B tools/loss_lab.py --replay
 make pipeline-proof
+make erasure-proof
 ```
 
-The first command additionally needs nextpnr for the standalone routes. It compares the original, source attachment, flattened installation and a separate observer with corrupt payloads on absent lanes. The second command rechecks the downloadable bundles. The third needs [both pinned AnTT checkers](install.md) and proves four small intact-tap examples. Read the [method and proof boundary](../benchmarks/pipeline/README.md) before using any result as a design guarantee.
+The first command additionally needs nextpnr for the standalone routes. It compares the original, source attachment, flattened installation and a separate observer with corrupt payloads on absent lanes. The second command rechecks the downloadable bundles. The last two need [both pinned AnTT checkers](install.md). They check four intact-tap examples and four with erasures, including the exact sparse labels, purchase table and native transcript in this lab. Read the [method and proof boundary](../benchmarks/pipeline/README.md) before using any result as a design guarantee.

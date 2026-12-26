@@ -56,7 +56,9 @@ The [native matrix translation](../../src/wirewitness/coverage_matrix.py) places
 
 Run `make check-logic` for general theorems. Run `make pipeline-proof` for [four concrete intact-tap instances](quotes.py). The exact checked terms [at this revision](https://github.com/nazeeh111/WireWitness/actions/runs/51925780156) cover 21 selected claims for denied requests, 16 for the OpenTitan input, six for a menu that arrives too late and ten for a zero-storage, zero-delay case. Both AnTT kernels checked all 53 with the `nat` extension and no reported axioms. Ten deliberate changes to the terms were rejected. These receipts include graph and purchase evidence as well as step and repeated sampled-reset claims where a monitor exists.
 
-The general erasure proofs are independent of the intact-tap quotations. The present-wire implementation is separately checked using Icarus and a Yosys one-step miter with arbitrary binary register values. These tools, VCD decoding and place-and-route are outside the proof kernels. No physical FPGA was used.
+Run `make erasure-proof` to replay the [four erasure quotations](../../docs/evidence/erasure-quotes.json). Both kernels [checked 88 selected statements](https://github.com/nazeeh111/WireWitness/actions/runs/51935642957), with `nat` and no reported axioms. Five altered subjects failed. The [generator](../../tools/erasure_terms.py) quotes the circuit, group and age assignments, the selected physical occurrences and **the actual stored price labels**. AnTT computes acceptance directly. The examples include a repeated age that remains live between groups, a gap in storage widths and a deadline for which every purchase fails. In the pulse lab the checker also matches the input binding and SHA-256 digests of the purchase, native transcript and monitors. Those monitor hashes establish file identity.
+
+The present-wire implementation is separately checked using Icarus and a Yosys one-step miter with arbitrary binary register values. These tools, VCD decoding and place-and-route are outside the proof kernels. No physical FPGA was used.
 
 ## Prior work and scope
 

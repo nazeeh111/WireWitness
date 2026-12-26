@@ -123,6 +123,8 @@ jobs:
         run: make allocation-proof
       - name: Reconstruct four pipeline proofs from emitted hardware and reject ten changes
         run: make pipeline-proof
+      - name: Prove four sparse erasure pricing examples and reject five false variants
+        run: make erasure-proof
       - name: Compare pre-edge delivery and alarms on two masked Icarus captures
         run: python3 -B integration/erasures/run.py --out build/loss --compare
       - name: Compare both observation directions against an independent subset construction

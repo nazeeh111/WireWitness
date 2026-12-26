@@ -19,6 +19,7 @@ from check_antt import JOBS, sha
 from check_axis import CLAIMS as AXIS_CLAIMS
 from check_cells import source as cell_source
 from check_channel import source as channel_source
+from check_erasure_quote import LIBRARIES as ERASURE_LIBRARIES
 from check_filter_quote import CLAIMS as FILTER_CLAIMS
 from check_filter_quote import LIBRARIES as FILTER_IMPORTS
 from check_pipeline_quote import LIBRARIES as PIPELINE_LIBRARIES
@@ -122,23 +123,35 @@ def scheduled_receipts(kernel):
     return {f"schedules/{name}/receipt": result for name, result in schedules.items()}
 
 
-def pipeline_receipts(kernel):
-    data = read(EVIDENCE / "pipeline-quotes.json")
-    rows = {"denied": ("b2", "b3", "b5"), "late": (), "filter": ("b0", "b1"), "zero": ("b0",)}
+def pipeline_receipts(kernel, *, losses=False):
+    key = "erasure-quotes" if losses else "pipeline-quotes"
+    data = read(EVIDENCE / (key + ".json"))
+    pins = (
+        {"denied": ("b3", "b4"), "shared": ("b4", "b5"), "absent": (), "gap": ("b3", "b5")}
+        if losses
+        else {"denied": ("b2", "b3", "b5"), "late": (), "filter": ("b0", "b1"), "zero": ("b0",)}
+    )
+    libraries = ERASURE_LIBRARIES if losses else PIPELINE_LIBRARIES
     ensure(
-        data["tools"]["checker_sha256"] == kernel and set(data["quotes"]) == set(rows),
-        "Incomplete pipeline proof run",
+        data["tools"]["checker_sha256"] == kernel and set(data["quotes"]) == set(pins),
+        f"Incomplete {key} proof run",
     )
     for name, receipt in data["quotes"].items():
         names = {"forced", "ordered", "linked", "fits"}
-        names.update({"minimum"} if rows[name] else {"all-too-late"})
-        if name == "denied":
-            names.add("no-tap")
-        if name in ("filter", "late"):
-            names.add("stale")
-        names.update(
-            f"{tag}-{q}" for q in rows[name] for tag in ("chosen", "price", "row", "sampled", "step")
-        )
+        if losses:
+            names.update({"exhaustive", "charge", "channels", "complete", "bounded", "physical"})
+            names.add("minimum" if pins[name] else "impossible")
+            tags = ("price", "exact", "accept", "lower", "optimal")
+            for q in pins[name]:
+                names.update(f"lane-{q}-{i}" for i in range(3 if name == "shared" else 2))
+        else:
+            names.add("minimum" if pins[name] else "all-too-late")
+            if name == "denied":
+                names.add("no-tap")
+            if name in ("filter", "late"):
+                names.add("stale")
+            tags = ("chosen", "price", "row", "sampled", "step")
+        names.update(f"{tag}-{q}" for q in pins[name] for tag in tags)
         source = ROOT / (
             "integration/filters/prim_filter.sv"
             if name == "filter"
@@ -148,14 +161,26 @@ def pipeline_receipts(kernel):
         ensure(
             receipt["upstream"] == REVISION
             and receipt["extensions"] == ["nat"]
-            and receipt["imports"] == {k: sha(ROOT / k) for k in PIPELINE_LIBRARIES.values()}
+            and receipt["imports"] == {k: sha(ROOT / k) for k in libraries.values()}
             and set(receipt["statements"]) == names
             and inputs["rattle"] == kernel
             and inputs["binding"]["sources"] == {source.name: sha(source)}
-            and set(inputs["monitors"]) == set(rows[name]),
-            f"Changed pipeline subjects or terms for {name}",
+            and set(inputs["monitors"]) == set(pins[name]),
+            f"Changed {key} subjects or terms for {name}",
         )
-    return {f"pipeline-quotes/{k}/receipt": v for k, v in data["quotes"].items()}
+        if losses and name == "denied":
+            lab = read(ROOT / "integration/erasures/results.json")
+            ensure(
+                inputs["binding"] == lab["curve"]["binding"]
+                and all(
+                    inputs[k] == lab["files"]["curve/" + k] for k in ("allocation.json", "closed.ww")
+                )
+                and all(
+                    v == lab["files"][f"curve/{p}-monitor.sv"] for p, v in inputs["monitors"].items()
+                ),
+                "The proof and the pulse lab use different inputs",
+            )
+    return {f"{key}/{k}/receipt": v for k, v in data["quotes"].items()}
 
 
 def check(compared=None):
@@ -480,6 +505,7 @@ def check(compared=None):
     receipts["serv/quoted"] = serv
     receipts.update(scheduled_receipts(recorded["steps"][-1]["sha256"]))
     receipts.update(pipeline_receipts(recorded["steps"][-1]["sha256"]))
+    receipts.update(pipeline_receipts(recorded["steps"][-1]["sha256"], losses=True))
     for receipt in receipts.values():
         ensure(
             receipt["axioms"] == [] and receipt["kernels"] == ["new", "proved"],
@@ -498,7 +524,7 @@ def check(compared=None):
             for key in strip:
                 actual.pop(key, None)
                 reference.pop(key, None)
-            if name.startswith(("schedules/", "pipeline-quotes/")):
+            if name.startswith(("schedules/", "pipeline-quotes/", "erasure-quotes/")):
                 # Verify the actual local producer separately. The original
                 # producer is bound to the published comparison above.
                 ensure(
