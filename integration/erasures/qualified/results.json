@@ -1,0 +1,1089 @@
+{
+  "checker_sha256": "9664eb2701e2a98ca8a0a2e52a4aebd40e28584494325bb3b78f4b612f3ad90b",
+  "input_sha256": {
+    "LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "NOTICE": "62f0dcbe98a3959e7514b48f939750491de8e3848b47831e8e560af3b8c04d62",
+    "bench.sv": "3e3c2ed148edc818f366e6ed1baf571ca0a60261abf1dcc245d22550ad61ff2d",
+    "invariant.sv": "485f04334b1d93f13881d07f25d34d64fcf3b32a20516d4edba30dbd17640632",
+    "prim_filter.sv": "a93454041ca882103395f8b1ce418591368de67b6e60edd395a8a158494c554a",
+    "project.json": "8c289e327b1cf264050ba3f5d69a4f7a0f75509ffe24baaf4698a6182d94141b",
+    "reference.sv": "0d2b3848101d4fc2dffaa93f9f5bdc3eb625d606e6078274da78533fc7830aa7"
+  },
+  "installations": {
+    "bounded": {
+      "carry": 6,
+      "cells": {
+        "$scopeinfo": 2,
+        "SB_CARRY": 6,
+        "SB_DFFER": 1,
+        "SB_DFFESR": 9,
+        "SB_DFFR": 127,
+        "SB_DFFSR": 96,
+        "SB_LUT4": 103
+      },
+      "ff": 233,
+      "lut4": 103,
+      "ram": 0,
+      "routes": [
+        {
+          "clock_mhz": {
+            "clk_i$SB_IO_IN_$glb_clk": 127.926
+          },
+          "logic_cells": 331,
+          "part": "iCE40-HX8K-CT256",
+          "pin_constraints": false,
+          "seed": 1,
+          "target_mhz": 48,
+          "unconstrained_io": true
+        },
+        {
+          "clock_mhz": {
+            "clk_i$SB_IO_IN_$glb_clk": 124.162
+          },
+          "logic_cells": 331,
+          "part": "iCE40-HX8K-CT256",
+          "pin_constraints": false,
+          "seed": 7,
+          "target_mhz": 48,
+          "unconstrained_io": true
+        },
+        {
+          "clock_mhz": {
+            "clk_i$SB_IO_IN_$glb_clk": 127.372
+          },
+          "logic_cells": 331,
+          "part": "iCE40-HX8K-CT256",
+          "pin_constraints": false,
+          "seed": 23,
+          "target_mhz": 48,
+          "unconstrained_io": true
+        }
+      ]
+    },
+    "hand": {
+      "carry": 12,
+      "cells": {
+        "$scopeinfo": 2,
+        "SB_CARRY": 12,
+        "SB_DFFER": 1,
+        "SB_DFFESR": 9,
+        "SB_DFFR": 127,
+        "SB_DFFSR": 192,
+        "SB_LUT4": 104
+      },
+      "ff": 329,
+      "lut4": 104,
+      "ram": 0,
+      "routes": [
+        {
+          "clock_mhz": {
+            "clk_i$SB_IO_IN_$glb_clk": 140.944
+          },
+          "logic_cells": 434,
+          "part": "iCE40-HX8K-CT256",
+          "pin_constraints": false,
+          "seed": 1,
+          "target_mhz": 48,
+          "unconstrained_io": true
+        },
+        {
+          "clock_mhz": {
+            "clk_i$SB_IO_IN_$glb_clk": 132.82
+          },
+          "logic_cells": 434,
+          "part": "iCE40-HX8K-CT256",
+          "pin_constraints": false,
+          "seed": 7,
+          "target_mhz": 48,
+          "unconstrained_io": true
+        },
+        {
+          "clock_mhz": {
+            "clk_i$SB_IO_IN_$glb_clk": 134.825
+          },
+          "logic_cells": 434,
+          "part": "iCE40-HX8K-CT256",
+          "pin_constraints": false,
+          "seed": 23,
+          "target_mhz": 48,
+          "unconstrained_io": true
+        }
+      ]
+    },
+    "original": {
+      "carry": 0,
+      "cells": {
+        "$scopeinfo": 1,
+        "SB_DFFER": 1,
+        "SB_DFFR": 127,
+        "SB_LUT4": 88
+      },
+      "ff": 128,
+      "lut4": 88,
+      "ram": 0,
+      "routes": [
+        {
+          "clock_mhz": {
+            "clk_i$SB_IO_IN_$glb_clk": 128.866
+          },
+          "logic_cells": 218,
+          "part": "iCE40-HX8K-CT256",
+          "pin_constraints": false,
+          "seed": 1,
+          "target_mhz": 48,
+          "unconstrained_io": true
+        },
+        {
+          "clock_mhz": {
+            "clk_i$SB_IO_IN_$glb_clk": 133.815
+          },
+          "logic_cells": 218,
+          "part": "iCE40-HX8K-CT256",
+          "pin_constraints": false,
+          "seed": 7,
+          "target_mhz": 48,
+          "unconstrained_io": true
+        },
+        {
+          "clock_mhz": {
+            "clk_i$SB_IO_IN_$glb_clk": 154.345
+          },
+          "logic_cells": 218,
+          "part": "iCE40-HX8K-CT256",
+          "pin_constraints": false,
+          "seed": 23,
+          "target_mhz": 48,
+          "unconstrained_io": true
+        }
+      ]
+    },
+    "q1": {
+      "carry": 6,
+      "cells": {
+        "$scopeinfo": 98,
+        "SB_CARRY": 6,
+        "SB_DFFER": 1,
+        "SB_DFFESR": 9,
+        "SB_DFFR": 127,
+        "SB_DFFSR": 192,
+        "SB_LUT4": 105
+      },
+      "ff": 329,
+      "lut4": 105,
+      "ram": 0,
+      "routes": [
+        {
+          "clock_mhz": {
+            "clk_i$SB_IO_IN_$glb_clk": 122.145
+          },
+          "logic_cells": 428,
+          "part": "iCE40-HX8K-CT256",
+          "pin_constraints": false,
+          "seed": 1,
+          "target_mhz": 48,
+          "unconstrained_io": true
+        },
+        {
+          "clock_mhz": {
+            "clk_i$SB_IO_IN_$glb_clk": 122.971
+          },
+          "logic_cells": 428,
+          "part": "iCE40-HX8K-CT256",
+          "pin_constraints": false,
+          "seed": 7,
+          "target_mhz": 48,
+          "unconstrained_io": true
+        },
+        {
+          "clock_mhz": {
+            "clk_i$SB_IO_IN_$glb_clk": 140.39
+          },
+          "logic_cells": 428,
+          "part": "iCE40-HX8K-CT256",
+          "pin_constraints": false,
+          "seed": 23,
+          "target_mhz": 48,
+          "unconstrained_io": true
+        }
+      ]
+    },
+    "q2": {
+      "carry": 150,
+      "cells": {
+        "$scopeinfo": 50,
+        "SB_CARRY": 150,
+        "SB_DFFER": 1,
+        "SB_DFFESR": 9,
+        "SB_DFFR": 127,
+        "SB_DFFSR": 192,
+        "SB_LUT4": 830
+      },
+      "ff": 329,
+      "lut4": 830,
+      "ram": 0,
+      "routes": [
+        {
+          "clock_mhz": {
+            "clk_i$SB_IO_IN_$glb_clk": 138.083
+          },
+          "logic_cells": 1010,
+          "part": "iCE40-HX8K-CT256",
+          "pin_constraints": false,
+          "seed": 1,
+          "target_mhz": 48,
+          "unconstrained_io": true
+        },
+        {
+          "clock_mhz": {
+            "clk_i$SB_IO_IN_$glb_clk": 130.753
+          },
+          "logic_cells": 1010,
+          "part": "iCE40-HX8K-CT256",
+          "pin_constraints": false,
+          "seed": 7,
+          "target_mhz": 48,
+          "unconstrained_io": true
+        },
+        {
+          "clock_mhz": {
+            "clk_i$SB_IO_IN_$glb_clk": 139.567
+          },
+          "logic_cells": 1010,
+          "part": "iCE40-HX8K-CT256",
+          "pin_constraints": false,
+          "seed": 23,
+          "target_mhz": 48,
+          "unconstrained_io": true
+        }
+      ]
+    },
+    "q3": {
+      "carry": 326,
+      "cells": {
+        "$scopeinfo": 34,
+        "SB_CARRY": 326,
+        "SB_DFFER": 1,
+        "SB_DFFESR": 9,
+        "SB_DFFR": 127,
+        "SB_DFFSR": 160,
+        "SB_LUT4": 744
+      },
+      "ff": 297,
+      "lut4": 744,
+      "ram": 0,
+      "routes": [
+        {
+          "clock_mhz": {
+            "clk_i$SB_IO_IN_$glb_clk": 129.517
+          },
+          "logic_cells": 1131,
+          "part": "iCE40-HX8K-CT256",
+          "pin_constraints": false,
+          "seed": 1,
+          "target_mhz": 48,
+          "unconstrained_io": true
+        },
+        {
+          "clock_mhz": {
+            "clk_i$SB_IO_IN_$glb_clk": 125.581
+          },
+          "logic_cells": 1131,
+          "part": "iCE40-HX8K-CT256",
+          "pin_constraints": false,
+          "seed": 7,
+          "target_mhz": 48,
+          "unconstrained_io": true
+        },
+        {
+          "clock_mhz": {
+            "clk_i$SB_IO_IN_$glb_clk": 132.275
+          },
+          "logic_cells": 1131,
+          "part": "iCE40-HX8K-CT256",
+          "pin_constraints": false,
+          "seed": 23,
+          "target_mhz": 48,
+          "unconstrained_io": true
+        }
+      ]
+    },
+    "q4": {
+      "carry": 390,
+      "cells": {
+        "$scopeinfo": 26,
+        "SB_CARRY": 390,
+        "SB_DFFER": 1,
+        "SB_DFFESR": 9,
+        "SB_DFFR": 127,
+        "SB_DFFSR": 168,
+        "SB_LUT4": 848
+      },
+      "ff": 305,
+      "lut4": 848,
+      "ram": 0,
+      "routes": [
+        {
+          "clock_mhz": {
+            "clk_i$SB_IO_IN_$glb_clk": 122.459
+          },
+          "logic_cells": 1147,
+          "part": "iCE40-HX8K-CT256",
+          "pin_constraints": false,
+          "seed": 1,
+          "target_mhz": 48,
+          "unconstrained_io": true
+        },
+        {
+          "clock_mhz": {
+            "clk_i$SB_IO_IN_$glb_clk": 121.168
+          },
+          "logic_cells": 1147,
+          "part": "iCE40-HX8K-CT256",
+          "pin_constraints": false,
+          "seed": 7,
+          "target_mhz": 48,
+          "unconstrained_io": true
+        },
+        {
+          "clock_mhz": {
+            "clk_i$SB_IO_IN_$glb_clk": 115.955
+          },
+          "logic_cells": 1147,
+          "part": "iCE40-HX8K-CT256",
+          "pin_constraints": false,
+          "seed": 23,
+          "target_mhz": 48,
+          "unconstrained_io": true
+        }
+      ]
+    },
+    "q5": {
+      "carry": 367,
+      "cells": {
+        "$scopeinfo": 22,
+        "SB_CARRY": 367,
+        "SB_DFFER": 1,
+        "SB_DFFESR": 9,
+        "SB_DFFR": 127,
+        "SB_DFFSR": 154,
+        "SB_LUT4": 789
+      },
+      "ff": 291,
+      "lut4": 789,
+      "ram": 0,
+      "routes": [
+        {
+          "clock_mhz": {
+            "clk_i$SB_IO_IN_$glb_clk": 107.654
+          },
+          "logic_cells": 1055,
+          "part": "iCE40-HX8K-CT256",
+          "pin_constraints": false,
+          "seed": 1,
+          "target_mhz": 48,
+          "unconstrained_io": true
+        },
+        {
+          "clock_mhz": {
+            "clk_i$SB_IO_IN_$glb_clk": 121.996
+          },
+          "logic_cells": 1055,
+          "part": "iCE40-HX8K-CT256",
+          "pin_constraints": false,
+          "seed": 7,
+          "target_mhz": 48,
+          "unconstrained_io": true
+        },
+        {
+          "clock_mhz": {
+            "clk_i$SB_IO_IN_$glb_clk": 116.713
+          },
+          "logic_cells": 1055,
+          "part": "iCE40-HX8K-CT256",
+          "pin_constraints": false,
+          "seed": 23,
+          "target_mhz": 48,
+          "unconstrained_io": true
+        }
+      ]
+    }
+  },
+  "resources": {
+    "max_child_rss_kib": 351320,
+    "q1": {
+      "build_seconds": 0.9875,
+      "induction_seconds": 0.6344,
+      "replay_seconds": 0.4197
+    },
+    "q2": {
+      "build_seconds": 1.4117,
+      "induction_seconds": 1.9684,
+      "replay_seconds": 0.438
+    },
+    "q3": {
+      "build_seconds": 1.3965,
+      "induction_seconds": 2.2918,
+      "replay_seconds": 0.4259
+    },
+    "q4": {
+      "build_seconds": 1.6279,
+      "induction_seconds": 2.9,
+      "replay_seconds": 0.4325
+    },
+    "q5": {
+      "build_seconds": 1.8289,
+      "induction_seconds": 3.3214,
+      "replay_seconds": 0.4347
+    },
+    "seconds": 83.7578
+  },
+  "results": {
+    "q1": {
+      "allocation": "b8cc688969701f6406a240e6055ada343342e2cf5031314ded0484572fc4e7f8",
+      "checks": {
+        "dut_preservation": {
+          "dut_output_bits": 1,
+          "state_bits": 128,
+          "tap_bus_bits": 2
+        },
+        "simulated_reset_edges": 3,
+        "simulated_samples": 443,
+        "yosys_step_checks": 2
+      },
+      "installed": {
+        "result": "inductive",
+        "script": "63a183991f8f4ee4049ca64716e5ab82123064ab065dda6282889eb3e62ab846"
+      },
+      "monitor": {
+        "block": 1,
+        "blocks": 96,
+        "data_bit_floor": 153,
+        "data_bits": 192,
+        "data_codes": 6362685441135942358474828762538534230890216321,
+        "phase_bits": 8,
+        "state_bits": 201,
+        "sticky_bits": 1,
+        "trits": 96
+      },
+      "pins": [
+        {
+          "age": 127,
+          "index": 0,
+          "net": "stored_vector_q[126]",
+          "oldest": 0
+        },
+        {
+          "age": 31,
+          "index": 1,
+          "net": "stored_vector_q[30]",
+          "oldest": 0
+        }
+      ],
+      "questions": 13,
+      "reporter_cuts": [
+        {
+          "gates": 26,
+          "label": "Drop oldest and push one digit in a 1-trit cell",
+          "rows": 9
+        },
+        {
+          "gates": 218,
+          "label": "Sampled clear, warmup and first due clock",
+          "rows": 391
+        },
+        {
+          "gates": 12,
+          "label": "Clear or store a code bit",
+          "rows": 4
+        },
+        {
+          "gates": 24,
+          "label": "Mark the first reading",
+          "rows": 4
+        },
+        {
+          "gates": 26,
+          "label": "Overwrite with a marked reading",
+          "rows": 12
+        },
+        {
+          "gates": 40,
+          "label": "Interpret the due digit and latch only reported alarms",
+          "rows": 20
+        }
+      ],
+      "sha256": {
+        "closed.ww": "354e73fcb326946a4f2f415dfdf36940648cea37028106de3843ea3178dd19ed",
+        "instrumented.sv": "ef492eb785efbdd523bfd95101310a0b17292ea97d9f976787b47a9c65a1bbcf",
+        "monitor.sv": "6f801018877756c80d82b411f50aa883817b01b7c83eea2e9a66c543f331912f",
+        "qualification.json": "1524084b80a2135b3f712b72089e7821ef914789a2b4e4e885d0bc6955463c1c",
+        "replay_tb.sv": "9e08c84f9037db0c57cf3f41aebd4bebe872eaded27e65b4e83204d0a35c39cc",
+        "step.sv": "8ef36cfa0d9d7cfbdc50f64fea7a099da4297a6c31ed00052784e874ef03db7e",
+        "step.ys": "34cf0463829b886a2e94479dfab370506f7f7071dc42b7df4922e7e58081b955"
+      },
+      "simulation": {
+        "hidden_hits": 514,
+        "hits": 1286,
+        "known": 2508,
+        "live": 3542,
+        "moving_unknown": 256,
+        "resets": 8,
+        "samples": 4614,
+        "unknown": 1034
+      }
+    },
+    "q2": {
+      "allocation": "b8cc688969701f6406a240e6055ada343342e2cf5031314ded0484572fc4e7f8",
+      "checks": {
+        "dut_preservation": {
+          "dut_output_bits": 1,
+          "state_bits": 128,
+          "tap_bus_bits": 2
+        },
+        "simulated_reset_edges": 3,
+        "simulated_samples": 443,
+        "yosys_step_checks": 2
+      },
+      "installed": {
+        "result": "inductive",
+        "script": "093d7050471289e447eeaae6196e2e0f25628f1c9ea1f821867ec4849022c51b"
+      },
+      "monitor": {
+        "block": 2,
+        "blocks": 48,
+        "data_bit_floor": 153,
+        "data_bits": 192,
+        "data_codes": 6362685441135942358474828762538534230890216321,
+        "phase_bits": 8,
+        "state_bits": 201,
+        "sticky_bits": 1,
+        "trits": 96
+      },
+      "pins": [
+        {
+          "age": 127,
+          "index": 0,
+          "net": "stored_vector_q[126]",
+          "oldest": 0
+        },
+        {
+          "age": 31,
+          "index": 1,
+          "net": "stored_vector_q[30]",
+          "oldest": 0
+        }
+      ],
+      "questions": 13,
+      "reporter_cuts": [
+        {
+          "gates": 222,
+          "label": "Drop oldest and push one digit in a 2-trit cell",
+          "rows": 27
+        },
+        {
+          "gates": 218,
+          "label": "Sampled clear, warmup and first due clock",
+          "rows": 391
+        },
+        {
+          "gates": 12,
+          "label": "Clear or store a code bit",
+          "rows": 4
+        },
+        {
+          "gates": 24,
+          "label": "Mark the first reading",
+          "rows": 4
+        },
+        {
+          "gates": 26,
+          "label": "Overwrite with a marked reading",
+          "rows": 12
+        },
+        {
+          "gates": 40,
+          "label": "Interpret the due digit and latch only reported alarms",
+          "rows": 20
+        }
+      ],
+      "sha256": {
+        "closed.ww": "fd6dfd0ded42b218fec2bfde76f3be04326787fdc367dd9ac4beec03c315ba95",
+        "instrumented.sv": "ef492eb785efbdd523bfd95101310a0b17292ea97d9f976787b47a9c65a1bbcf",
+        "monitor.sv": "ff891cd2d91d7be4bf6fab6a0a18fa1e26b865a3401e4de8dba3bdbd0300b174",
+        "qualification.json": "d87816e50f948bcba7324dfaa636b780ed297247b28e10e7f46ccc3b3b2ec32e",
+        "replay_tb.sv": "9e08c84f9037db0c57cf3f41aebd4bebe872eaded27e65b4e83204d0a35c39cc",
+        "step.sv": "2a3bfa7bac13d874d9c394952461b016a0cdb5cc1d7e605330321ab7288af0d7",
+        "step.ys": "34cf0463829b886a2e94479dfab370506f7f7071dc42b7df4922e7e58081b955"
+      },
+      "simulation": {
+        "hidden_hits": 514,
+        "hits": 1286,
+        "known": 2508,
+        "live": 3542,
+        "moving_unknown": 256,
+        "resets": 8,
+        "samples": 4614,
+        "unknown": 1034
+      }
+    },
+    "q3": {
+      "allocation": "b8cc688969701f6406a240e6055ada343342e2cf5031314ded0484572fc4e7f8",
+      "checks": {
+        "dut_preservation": {
+          "dut_output_bits": 1,
+          "state_bits": 128,
+          "tap_bus_bits": 2
+        },
+        "simulated_reset_edges": 3,
+        "simulated_samples": 443,
+        "yosys_step_checks": 2
+      },
+      "installed": {
+        "result": "inductive",
+        "script": "c02aabf24cb893576e9163daba3f6009cd55c8eba3ea0161d1f2dd8e71b2c258"
+      },
+      "monitor": {
+        "block": 3,
+        "blocks": 32,
+        "data_bit_floor": 153,
+        "data_bits": 160,
+        "data_codes": 6362685441135942358474828762538534230890216321,
+        "phase_bits": 8,
+        "state_bits": 169,
+        "sticky_bits": 1,
+        "trits": 96
+      },
+      "pins": [
+        {
+          "age": 127,
+          "index": 0,
+          "net": "stored_vector_q[126]",
+          "oldest": 0
+        },
+        {
+          "age": 31,
+          "index": 1,
+          "net": "stored_vector_q[30]",
+          "oldest": 0
+        }
+      ],
+      "questions": 13,
+      "reporter_cuts": [
+        {
+          "gates": 300,
+          "label": "Drop oldest and push one digit in a 3-trit cell",
+          "rows": 81
+        },
+        {
+          "gates": 218,
+          "label": "Sampled clear, warmup and first due clock",
+          "rows": 391
+        },
+        {
+          "gates": 12,
+          "label": "Clear or store a code bit",
+          "rows": 4
+        },
+        {
+          "gates": 24,
+          "label": "Mark the first reading",
+          "rows": 4
+        },
+        {
+          "gates": 26,
+          "label": "Overwrite with a marked reading",
+          "rows": 12
+        },
+        {
+          "gates": 40,
+          "label": "Interpret the due digit and latch only reported alarms",
+          "rows": 20
+        }
+      ],
+      "sha256": {
+        "closed.ww": "4ea4d4c5065ead6ce94eba5c4e8d42830c6250a43294f40a55362d7aacbe58ee",
+        "instrumented.sv": "ef492eb785efbdd523bfd95101310a0b17292ea97d9f976787b47a9c65a1bbcf",
+        "monitor.sv": "ce75efb328d2bfc4eeff76a67aa455c14e2fd67dff495c40d5ac025f94e1f485",
+        "qualification.json": "2698fb60a2578962e01493d78421521ad36a37841da5030f45b85931d6ddf04f",
+        "replay_tb.sv": "9e08c84f9037db0c57cf3f41aebd4bebe872eaded27e65b4e83204d0a35c39cc",
+        "step.sv": "7a1edfe4adf490ac6b459b54d0b0522e6777e765b43f1e5c535dd9c6fe7d8978",
+        "step.ys": "f6692c822148ece1ebb129a93cfd4151d4cfd53e4681e1e207cc6c211b055ac2"
+      },
+      "simulation": {
+        "hidden_hits": 514,
+        "hits": 1286,
+        "known": 2508,
+        "live": 3542,
+        "moving_unknown": 256,
+        "resets": 8,
+        "samples": 4614,
+        "unknown": 1034
+      }
+    },
+    "q4": {
+      "allocation": "b8cc688969701f6406a240e6055ada343342e2cf5031314ded0484572fc4e7f8",
+      "checks": {
+        "dut_preservation": {
+          "dut_output_bits": 1,
+          "state_bits": 128,
+          "tap_bus_bits": 2
+        },
+        "simulated_reset_edges": 3,
+        "simulated_samples": 443,
+        "yosys_step_checks": 2
+      },
+      "installed": {
+        "result": "inductive",
+        "script": "a97f1b5b9de165df98906497df88665e54cec84e0c5d7b1347253369809908b2"
+      },
+      "monitor": {
+        "block": 4,
+        "blocks": 24,
+        "data_bit_floor": 153,
+        "data_bits": 168,
+        "data_codes": 6362685441135942358474828762538534230890216321,
+        "phase_bits": 8,
+        "state_bits": 177,
+        "sticky_bits": 1,
+        "trits": 96
+      },
+      "pins": [
+        {
+          "age": 127,
+          "index": 0,
+          "net": "stored_vector_q[126]",
+          "oldest": 0
+        },
+        {
+          "age": 31,
+          "index": 1,
+          "net": "stored_vector_q[30]",
+          "oldest": 0
+        }
+      ],
+      "questions": 13,
+      "reporter_cuts": [
+        {
+          "gates": 424,
+          "label": "Drop oldest and push one digit in a 4-trit cell",
+          "rows": 243
+        },
+        {
+          "gates": 218,
+          "label": "Sampled clear, warmup and first due clock",
+          "rows": 391
+        },
+        {
+          "gates": 12,
+          "label": "Clear or store a code bit",
+          "rows": 4
+        },
+        {
+          "gates": 24,
+          "label": "Mark the first reading",
+          "rows": 4
+        },
+        {
+          "gates": 26,
+          "label": "Overwrite with a marked reading",
+          "rows": 12
+        },
+        {
+          "gates": 40,
+          "label": "Interpret the due digit and latch only reported alarms",
+          "rows": 20
+        }
+      ],
+      "sha256": {
+        "closed.ww": "7327f00de7dc6890282c5adedd82d8215494050c9c817cb0c801c4c7efe5bc4b",
+        "instrumented.sv": "ef492eb785efbdd523bfd95101310a0b17292ea97d9f976787b47a9c65a1bbcf",
+        "monitor.sv": "fbe3cb2f9d168514f414af22bdd5a661df1b3a491d5cba6965076d8ae6b41fcd",
+        "qualification.json": "1854bef7adf111b79fb9e79f73b2c7c72d2c9ecf98b6b4388722bf2eccbb2b43",
+        "replay_tb.sv": "9e08c84f9037db0c57cf3f41aebd4bebe872eaded27e65b4e83204d0a35c39cc",
+        "step.sv": "67b98493b06a0a6f7b98362d2d562c7871f616d932eb1277b913ad0379a1581d",
+        "step.ys": "81573097dc603aab0f8a33f98a87a8bb50410ba02308788c85720756a22722cd"
+      },
+      "simulation": {
+        "hidden_hits": 514,
+        "hits": 1286,
+        "known": 2508,
+        "live": 3542,
+        "moving_unknown": 256,
+        "resets": 8,
+        "samples": 4614,
+        "unknown": 1034
+      }
+    },
+    "q5": {
+      "allocation": "b8cc688969701f6406a240e6055ada343342e2cf5031314ded0484572fc4e7f8",
+      "checks": {
+        "dut_preservation": {
+          "dut_output_bits": 1,
+          "state_bits": 128,
+          "tap_bus_bits": 2
+        },
+        "simulated_reset_edges": 3,
+        "simulated_samples": 443,
+        "yosys_step_checks": 2
+      },
+      "installed": {
+        "result": "inductive",
+        "script": "e6b08c29c95cee6c2a686e18b9e543d1ad4af942935288f8508c193442cee034"
+      },
+      "monitor": {
+        "block": 5,
+        "blocks": 20,
+        "data_bit_floor": 153,
+        "data_bits": 154,
+        "data_codes": 6362685441135942358474828762538534230890216321,
+        "phase_bits": 8,
+        "state_bits": 163,
+        "sticky_bits": 1,
+        "trits": 96
+      },
+      "pins": [
+        {
+          "age": 127,
+          "index": 0,
+          "net": "stored_vector_q[126]",
+          "oldest": 0
+        },
+        {
+          "age": 31,
+          "index": 1,
+          "net": "stored_vector_q[30]",
+          "oldest": 0
+        }
+      ],
+      "questions": 14,
+      "reporter_cuts": [
+        {
+          "gates": 26,
+          "label": "Drop oldest and push one digit in a 1-trit cell",
+          "rows": 9
+        },
+        {
+          "gates": 506,
+          "label": "Drop oldest and push one digit in a 5-trit cell",
+          "rows": 729
+        },
+        {
+          "gates": 218,
+          "label": "Sampled clear, warmup and first due clock",
+          "rows": 391
+        },
+        {
+          "gates": 12,
+          "label": "Clear or store a code bit",
+          "rows": 4
+        },
+        {
+          "gates": 24,
+          "label": "Mark the first reading",
+          "rows": 4
+        },
+        {
+          "gates": 26,
+          "label": "Overwrite with a marked reading",
+          "rows": 12
+        },
+        {
+          "gates": 40,
+          "label": "Interpret the due digit and latch only reported alarms",
+          "rows": 20
+        }
+      ],
+      "sha256": {
+        "closed.ww": "4f11c55f054268eb67f9949c62299e40dea75e5dbbf2435f6be7b851692efbc4",
+        "instrumented.sv": "ef492eb785efbdd523bfd95101310a0b17292ea97d9f976787b47a9c65a1bbcf",
+        "monitor.sv": "55937172d31ea6e0a1b5516ec5752777753ef714ae3c1960bea660577a5b1ea3",
+        "qualification.json": "ec3ee24085ffcfa599e53e61a6d60ff80f027f7e351827754e4c469dccb33d24",
+        "replay_tb.sv": "9e08c84f9037db0c57cf3f41aebd4bebe872eaded27e65b4e83204d0a35c39cc",
+        "step.sv": "2d7fb94c3f41a38328fce8d8962688e2506202cfcb4f59657b33e6f35fdd1fb7",
+        "step.ys": "e53271cae05720bf7524ea967253c9df7b1055db8f28a8d9804263c909f592a9"
+      },
+      "simulation": {
+        "hidden_hits": 514,
+        "hits": 1286,
+        "known": 2508,
+        "live": 3542,
+        "moving_unknown": 256,
+        "resets": 8,
+        "samples": 4614,
+        "unknown": 1034
+      }
+    }
+  },
+  "reversed_flags": {
+    "result": "counterexample",
+    "script": "61e5ccab779dc53d468b650cf003f8672de370c491e570238dec5f4e22bf804d"
+  },
+  "standalone": {
+    "bounded": {
+      "carry": 6,
+      "cells": {
+        "SB_CARRY": 6,
+        "SB_DFFESR": 9,
+        "SB_DFFSR": 96,
+        "SB_LUT4": 18
+      },
+      "ff": 105,
+      "lut4": 18,
+      "ram": 0,
+      "route": {
+        "clock_mhz": {
+          "clk$SB_IO_IN_$glb_clk": 165.235
+        },
+        "logic_cells": 118,
+        "part": "iCE40-HX8K-CT256",
+        "pin_constraints": false,
+        "seed": 1,
+        "target_mhz": 48,
+        "unconstrained_io": true
+      }
+    },
+    "hand": {
+      "carry": 12,
+      "cells": {
+        "SB_CARRY": 12,
+        "SB_DFFESR": 9,
+        "SB_DFFSR": 192,
+        "SB_LUT4": 18
+      },
+      "ff": 201,
+      "lut4": 18,
+      "ram": 0,
+      "route": {
+        "clock_mhz": {
+          "clk$SB_IO_IN_$glb_clk": 211.775
+        },
+        "logic_cells": 220,
+        "part": "iCE40-HX8K-CT256",
+        "pin_constraints": false,
+        "seed": 1,
+        "target_mhz": 48,
+        "unconstrained_io": true
+      }
+    },
+    "q1": {
+      "carry": 6,
+      "cells": {
+        "$scopeinfo": 96,
+        "SB_CARRY": 6,
+        "SB_DFFESR": 9,
+        "SB_DFFSR": 192,
+        "SB_LUT4": 18
+      },
+      "ff": 201,
+      "lut4": 18,
+      "ram": 0,
+      "route": {
+        "clock_mhz": {
+          "clk$SB_IO_IN_$glb_clk": 162.048
+        },
+        "logic_cells": 213,
+        "part": "iCE40-HX8K-CT256",
+        "pin_constraints": false,
+        "seed": 1,
+        "target_mhz": 48,
+        "unconstrained_io": true
+      }
+    },
+    "q2": {
+      "carry": 150,
+      "cells": {
+        "$scopeinfo": 48,
+        "SB_CARRY": 150,
+        "SB_DFFESR": 9,
+        "SB_DFFSR": 192,
+        "SB_LUT4": 833
+      },
+      "ff": 201,
+      "lut4": 833,
+      "ram": 0,
+      "route": {
+        "clock_mhz": {
+          "clk$SB_IO_IN_$glb_clk": 142.491
+        },
+        "logic_cells": 885,
+        "part": "iCE40-HX8K-CT256",
+        "pin_constraints": false,
+        "seed": 1,
+        "target_mhz": 48,
+        "unconstrained_io": true
+      }
+    },
+    "q3": {
+      "carry": 326,
+      "cells": {
+        "$scopeinfo": 32,
+        "SB_CARRY": 326,
+        "SB_DFFESR": 9,
+        "SB_DFFSR": 160,
+        "SB_LUT4": 624
+      },
+      "ff": 169,
+      "lut4": 624,
+      "ram": 0,
+      "route": {
+        "clock_mhz": {
+          "clk$SB_IO_IN_$glb_clk": 136.24
+        },
+        "logic_cells": 883,
+        "part": "iCE40-HX8K-CT256",
+        "pin_constraints": false,
+        "seed": 1,
+        "target_mhz": 48,
+        "unconstrained_io": true
+      }
+    },
+    "q4": {
+      "carry": 390,
+      "cells": {
+        "$scopeinfo": 24,
+        "SB_CARRY": 390,
+        "SB_DFFESR": 9,
+        "SB_DFFSR": 168,
+        "SB_LUT4": 784
+      },
+      "ff": 177,
+      "lut4": 784,
+      "ram": 0,
+      "route": {
+        "clock_mhz": {
+          "clk$SB_IO_IN_$glb_clk": 121.065
+        },
+        "logic_cells": 955,
+        "part": "iCE40-HX8K-CT256",
+        "pin_constraints": false,
+        "seed": 1,
+        "target_mhz": 48,
+        "unconstrained_io": true
+      }
+    },
+    "q5": {
+      "carry": 367,
+      "cells": {
+        "$scopeinfo": 20,
+        "SB_CARRY": 367,
+        "SB_DFFESR": 9,
+        "SB_DFFSR": 154,
+        "SB_LUT4": 720
+      },
+      "ff": 163,
+      "lut4": 720,
+      "ram": 0,
+      "route": {
+        "clock_mhz": {
+          "clk$SB_IO_IN_$glb_clk": 120.149
+        },
+        "logic_cells": 858,
+        "part": "iCE40-HX8K-CT256",
+        "pin_constraints": false,
+        "seed": 1,
+        "target_mhz": 48,
+        "unconstrained_io": true
+      }
+    }
+  }
+}

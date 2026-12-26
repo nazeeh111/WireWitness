@@ -23,7 +23,7 @@ The [probe planner](docs/allocation.md) finds four minimum-price choices. The mo
 
 ## How can one working probe every clock still miss the pulse?
 
-[**Try the pulse lab**](https://nazeeh111.github.io/WireWitness/loss.html). A denied request at sample 4 leaves two copies, one at 5 and another at 6. Change which tap is missing at sample 6. The same recorder width can now hide the request completely. The lab shows the two compatible histories, the missed alarm and four individual readings that would settle the question.
+[**Try the pulse lab**](https://nazeeh111.github.io/WireWitness/loss.html). A denied request at sample 4 leaves two copies, one at 5 and another at 6. Change which tap is missing at sample 6. The same recorder width can now hide the request completely. The lab shows two compatible histories, the missed alarm and four individual readings that would settle the question. Look at **Known** at sample 9. [Generate the monitor](docs/qualify.md) to distinguish a missing result from a clear one, even when both copies disappear.
 
 The [pipeline compiler](docs/pipeline.md) finds existing copies in the RTL and prices groups of taps, including overlapping groups. With one flagged loss per event, the example needs a probe budget of **18 at 15 data states** or **7 at 16 states**. Try the [127-clock JPEG and CORDIC study](integration/transport/README.md) for larger designs.
 

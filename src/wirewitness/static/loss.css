@@ -53,8 +53,8 @@ p{color:var(--body);text-wrap:pretty}
 .presets [aria-pressed=true]{color:var(--txt)}
 .presets [aria-pressed=true]::after{content:"";position:absolute;inset:auto 0 -1px;height:1px;background:var(--mint)}
 .presets button:hover{text-decoration:none;color:white}
-#board{display:grid;grid-template-columns:87px minmax(0,1fr);--pitch:56px;--head:38px}
-.axis,#plot{display:grid;grid-template-rows:var(--head) repeat(4,var(--pitch));position:relative}
+#board{display:grid;grid-template-columns:87px minmax(0,1fr);--pitch:49px;--head:38px}
+.axis,#plot{display:grid;grid-template-rows:var(--head) repeat(5,var(--pitch));position:relative}
 .axis>*{display:flex;justify-content:center;flex-direction:column}
 .axis small,.axis span{font-weight:400;color:var(--dim);font:12px/1.4 var(--mono)}
 .axis b{font-size:14px;font-weight:540;border-top:1px solid var(--grid)}
@@ -68,10 +68,15 @@ p{color:var(--body);text-wrap:pretty}
 #plot .bit.selected{color:var(--txt);background:#212d2e}
 #plot .bit.selected[aria-pressed=false],#plot .bit.missed{background:#312821;color:var(--gold)}
 #plot button.bit:hover{background:#2c343d;color:white;text-decoration:none}
-#plot svg{position:absolute;top:var(--head);left:0;width:100%;height:calc(4 * var(--pitch));pointer-events:none;overflow:hidden;z-index:1}
+#plot svg{position:absolute;top:var(--head);left:0;width:100%;height:calc(5 * var(--pitch));pointer-events:none;overflow:hidden;z-index:1}
 #plot path{fill:none;vector-effect:non-scaling-stroke;stroke-width:1.6;stroke-linejoin:round}
 #plot .wave{stroke:var(--mint)}
 #plot .ref{stroke:var(--body)}
+#plot .receipt{stroke:#9fbcff}
+.axis .receipt{color:#aec6ff}
+#hardware a{color:var(--mint)}
+#prices .qualified{color:#aec6ff}
+#prices .qualified th{color:inherit;font-family:var(--mono)}
 #plot .expected{stroke:var(--gold);stroke-dasharray:4 3;stroke-width:1.4}
 #plot .thread{stroke:var(--mint);stroke-width:1;stroke-dasharray:2 2}
 #plot .hatch{stroke:#343a45;stroke-width:.8}
@@ -152,7 +157,7 @@ summary{font-size:16px}
   .intro{margin-bottom:16px}
   .work,.lower{grid-template-columns:1fr}
   .scope,aside,.lower section,#replay,details{padding:16px}
-  #board{--pitch:46px;--head:34px}
+  #board{--pitch:42px;--head:34px}
   .row{gap:8px}
   .legend{gap:12px;justify-content:flex-start;flex-wrap:wrap}
   .legend,.hint,.mono{font-size:12px}

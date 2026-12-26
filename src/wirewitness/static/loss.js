@@ -16,7 +16,7 @@ const presets={switched:real("switched"),fixed:real("fixed"),both:Array(size).fi
 const delay=data.curve.delay, startup=delay+data.curve.history;
 const truth=traces.switched.rows.map(r=>r.event_in);
 const narrow=window.matchMedia("(max-width: 700px)");
-const lane=["Denied request","Tap A","Tap B","Alarm"];
+const lane=["Denied request","Tap A","Tap B","Alarm","Known"];
 let at=4, mask=[...presets.switched];
 
 function identify(flags) {
@@ -43,7 +43,9 @@ function analyze(flags) {
     if(actual) return actual[t].alarm;
     return bits[1][t-delay+2]??bits[0][t-delay+1]??0;
   });
-  return {key,actual,bits,answers,expected,alarm};
+  const known=flags.map((_,t)=>t<startup?null:actual?actual[t].known:
+    Number(answers[t-delay].value!=null));
+  return {key,actual,bits,answers,expected,alarm,known};
 }
 
 function verifyPresets() {
@@ -54,7 +56,8 @@ function verifyPresets() {
       const q=model.answers[t];
       const verdict=q.value==null?"ambiguous":q.value?"failure":"clear";
       const due=t>=startup?model.answers[t-delay].value??0:0;
-      if(verdict!==r.verdict || (r.decided??size)!==q.end || r.delivery!==q.delivery ||
+      const known=Number(t>=startup&&model.answers[t-delay].value!=null);
+      if(r.known!==known||verdict!==r.verdict || (r.decided??size)!==q.end || r.delivery!==q.delivery ||
         r.valid!==Number(t>=startup)||r.alarm!==due||r.sticky!==held||r.event_in!==truth[t])
         throw Error("Recording does not match the timing contract");
       held|=r.alarm;
@@ -104,11 +107,11 @@ function draw(model){
     plot.append(btn);
   }
   const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
-  svg.setAttribute("viewBox","0 0 "+(span*100)+" 400");
+  svg.setAttribute("viewBox","0 0 "+(span*100)+" 500");
   svg.setAttribute("preserveAspectRatio","none");
   svg.setAttribute("aria-hidden","true");
-  const targets=[at,at+1,at+2,at+delay];
-  const rows=[truth,...model.bits,model.alarm];
+  const targets=[at,at+1,at+2,at+delay,at+delay];
+  const rows=[truth,...model.bits,model.alarm,model.known];
 
   for(const [j,values] of rows.entries()){
     let wave="",hatch="",miss="";
@@ -117,8 +120,9 @@ function draw(model){
       const selected=t===targets[j], value=values[t], known=value!=null;
       const x=(t-begin)*100, y=j*100;
       const missed=j===3&&known&&model.expected[t]!==value;
+      const uncertain=j===4&&value===0;
       const desc=lane[j]+" at "+t+", "+(known?value:tap?"missing":"waiting for startup");
-      const cls="bit"+(selected?" selected":"")+(missed?" missed":"");
+      const cls="bit"+(selected?" selected":"")+(missed||uncertain?" missed":"");
       let cell;
       if(tap){
         cell=control("lane"+j+"-"+t,known?value:"×",known,
@@ -142,7 +146,7 @@ function draw(model){
       if(missed) miss+="M"+(x+3)+" "+(y+82)+"v-64h94v64";
     }
     path(svg,hatch,"hatch");
-    path(svg,wave,j===0?"ref":"wave");
+    path(svg,wave,j===0?"ref":j===4?"receipt":"wave");
     path(svg,miss,"expected");
   }
   // Connect adjacent cells at their boundaries, leaving the digits clear.
@@ -170,8 +174,8 @@ function inspect(model) {
     "Tap "+(q.end===at+1?"A":"B")+" settles the event at sample "+q.end+".";
   const effect=!fired?(at<data.curve.history?"This event falls in the two-sample warmup.":
     "The deadline falls outside this recording."):missed?
-    "At "+due+" the alarm stays low, even though the reference shows a denied request.":
-    lost?"The alarm reads 0 by default. Its value alone proves nothing.":
+    "At "+due+" the alarm stays low. Known also falls to 0, warning that the denial could have been missed.":
+    lost?"Known is 0. The low alarm cannot rule out a denied request.":
     "At "+due+" the alarm reads "+alarm+", matching the reference.";
   set("explanation",reason+" "+effect);
   const steps=by("steps");
@@ -188,6 +192,8 @@ function inspect(model) {
       t>=size?"":v==null?"bad":"found");
   }
   step(due,"Alarm",due>=size?"Outside":alarm??"Startup",missed?"bad":"");
+  step(due,"Known · 7-bit RTL",!fired?(due>=size?"Outside":"Startup"):
+    model.known[due]?"1 · Known":"0 · Unknown",!fired?"":model.known[due]?"found":"bad");
   const b=by("compare");
   if(at!==4){
     b.textContent="Follow the pulse at 4";
@@ -287,6 +293,16 @@ function init(){
     td.append(button);tr.append(td);
     by("prices").append(tr);
   }
+  const q=data.qualified, row=node("tr","","qualified");
+  const bits=node("th",q.monitor.data_bits+" · Known");
+  bits.setAttribute("scope","row");
+  row.append(bits);
+  for(const v of [q.pins.map(p=>p.age).join(", "),q.fixed_probe_cost,q.mapping.route.logic_cells])
+    row.append(node("td",v));
+  const save=node("button","q7 ↓"), td=node("td");
+  save.setAttribute("aria-label","Download 7-bit monitor with Known");
+  save.dataset.save="qualified/monitor.sv";
+  td.append(save);row.append(td);by("prices").append(row);
   for(const b of document.querySelectorAll("[data-save]")) b.onclick=()=>download(b.dataset.save);
   set("commands",data.commands);
   set("digest","ZIP · SHA-256 "+data.downloads["denied-lab.zip"].sha256);

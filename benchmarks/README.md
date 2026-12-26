@@ -12,6 +12,8 @@ Each RTL observation result has a specified sampling window and entry condition.
 
 [The pipeline study](pipeline/) derives the data bound for repeated copies, including a [900-case purchase oracle](pipeline/oracle.py), [ordering and MaxSAT comparison](pipeline/prices.md) and paired Icarus captures. [JPEG and CORDIC](../integration/transport/results.md) use 127-clock deadlines. [Three OpenTitan installations](../integration/erasures/deep/) add event-wise erasures, a missed-reset counterexample and independent Yosys induction. Each study lists the checked model and its exclusions.
 
+[If both copies disappear](../integration/erasures/qualified/), a separate known bit makes the loss visible. On a 128-stage OpenTitan filter, five-digit packing saved 38 flip-flops but cost 627 more placed logic cells than one digit per slot. The study compares all five packings with a handwritten reporter under identical masks.
+
 ## Can another wire save memory?
 
 [Probe allocation](allocation/README.md) measures 97 trials against an external Mealy minimizer, including every purchase on an OpenTitan filter and a SERV fetch-aligner question. All 86 returned tables are available for replay. The [installed comparison](../integration/filters/installed.md) maps 26 variants and routes 78 designs on the same iCE40 endpoint layout. In one control, retaining signal names still allowed synthesis to share all four history registers with the filter.

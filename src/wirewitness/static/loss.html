@@ -61,6 +61,7 @@
             <span>Sample</span><b>Denied<small>Reference</small></b>
             <b>Tap A<small>+1 clock</small></b><b>Tap B<small>+2 clocks</small></b>
             <b>Alarm<small>+5 clocks</small></b>
+            <b class="receipt">Known<small>7-bit RTL</small></b>
           </div>
           <div id="plot" tabindex="-1" role="group" aria-label="Select an event or change a tap reading"></div>
         </div>
@@ -99,19 +100,20 @@
     </section>
     <section id="hardware" aria-labelledby="plans">
       <div class="row"><h2 id="plans">Hardware trade-off</h2><span class="mono">5-clock delay</span></div>
-      <p>One missing copy per event is allowed. Each plan also needs a 3-bit startup counter, a sticky bit and two presence inputs.</p>
+      <p>Each design uses two presence inputs, a 3-bit startup counter and one sticky bit. The first two require one live copy of each event.</p>
       <table>
         <thead><tr><th>Data bits</th><th>Tap ages</th><th>Price</th><th>Logic cells</th><th>RTL</th></tr></thead>
         <tbody id="prices"></tbody>
       </table>
-      <p class="caption">The diagram uses the 4-bit plan. Prices are project costs. Logic cells are standalone iCE40 estimates from one route.</p>
+      <p class="caption">The 4-bit and 7-bit designs use the same taps. The extra three bits let the 7-bit design report a missing event. <a href="https://github.com/nazeeh111/WireWitness/blob/main/docs/qualify.md" rel="noreferrer">Why seven?</a></p>
+      <p class="caption">Prices are project costs. Logic cells are standalone iCE40 estimates from one route per design.</p>
     </section>
   </div>
   <details id="model"><summary>Timing, losses and proof scope</summary>
     <div class="notes">
       <p>The design samples <code>request &amp;&amp; !accept</code> before each rising edge. The monitor starts reporting at sample 7, after two history samples and five clocks of delay. A sampled reset clears its state. The reference shows the original design’s event for comparison. Diagnosis sees only the two taps marked present.</p>
-      <p>Tap A carries event <em>t</em> at <em>t</em> + 1 and tap B carries it at <em>t</em> + 2. Either reading suffices. A later valid copy replaces an earlier one. If both are absent, this reporter outputs zero at the deadline. Its valid flag measures time and cannot certify delivery.</p>
-      <p>Icarus simulated the fixed and switched recordings. Rattle checked the pipeline equations, sparse price inequalities and aligned data questions. AnTT checked the general memory and price theorems. RTL import, problem construction and translation remain trusted. Edits run in the page as local calculations. No hardware was tested on a board.</p>
+      <p>Tap A carries event <em>t</em> at <em>t</em> + 1 and tap B carries it at <em>t</em> + 2. Either reading suffices. A later valid copy replaces an earlier one. If both are absent, the 4-bit monitor reports zero at the deadline. Valid measures time. The 7-bit monitor also drives Known low in that case. Only read the alarm as a verdict when Known is high. A dash means no result is due yet.</p>
+      <p>Icarus simulated the 4-bit monitor and replayed both recorded buses through the 7-bit monitor with X on missing lanes. Rattle checked pipeline equations, price inequalities, aligned data and the new reporter’s local logic. AnTT checked the memory and clock theorems. RTL import, problem construction and translation remain trusted. Edits run in the page as local calculations. No hardware was tested on a board.</p>
     </div>
   </details>
   <section id="replay" aria-labelledby="rerun">

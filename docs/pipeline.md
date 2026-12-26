@@ -11,7 +11,7 @@ Both recordings below retain **one bit every clock**. In the second recording bo
 | [Fixed lane](../integration/erasures/fixed.vcd) | B carries event 3 | B carries event 4 | Denied, first known at 6 | 1 |
 | [Switch once](../integration/erasures/switched.vcd) | B carries event 3 | A carries event 5 | Either value still fits the entire trace | 0, missed |
 
-In the lab, choose **Keep tap B at 6**. The answer changes even though the recorder has the same width. Click individual tap cells to try other masks. Those edits calculate a new example in the browser. The two recording presets use simulator values and archived diagnoses.
+In the lab, choose **Keep tap B at 6**. The answer changes even though the recorder has the same width. Click individual tap cells to try other masks. The **Known** trace comes from a second monitor with the same tap wiring, replaying the recorded data in Icarus. For the switched recording, the alarm and Known are both zero at 9. The low alarm is inconclusive. The original fixed lane produces two ones. Edits calculate a new example in the browser. The two recording presets use simulator values and archived diagnoses.
 
 ## Build the monitor
 

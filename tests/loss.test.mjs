@@ -38,7 +38,13 @@ test("Both capture files, the monitor and all downloads match the page",()=>{
     assert.equal(sha(bytes),x.sha256);
     assert.equal(bytes.length,x.bytes);
     if(key.endsWith(".vcd")) assert.deepEqual(bytes,read("integration/erasures/"+key));
-    if(key.endsWith(".sv")) assert.equal(sha(bytes),JSON.parse(read("integration/erasures/results.json")).files[key]);
+    if(key.startsWith("curve/")) assert.equal(sha(bytes),JSON.parse(read("integration/erasures/results.json")).files[key]);
+    if(key==="qualified/monitor.sv"){
+      assert.match(bytes.toString(),/assign known = valid/u);
+      assert.equal(payload.qualified.monitor.data_bits,7);
+      assert.equal(payload.qualified.monitor.data_bit_floor,7);
+      assert.equal(payload.qualified.monitor.data_codes,81);
+    }
   }
 });
 
@@ -47,6 +53,9 @@ test("The two recorded masks differ at one clock and hide the same event from di
   assert.match(get("finding").textContent,/Missed alarm/);
   assert.match(get("mode").textContent,/Icarus/);
   assert.match(get("delivery").textContent,/13 of 14/);
+  assert.match(get("steps").textContent,/0 · Unknown/);
+  assert.equal(get("prices").children.length,3);
+  assert.equal(get("plot").querySelector('[aria-label="Known at 9, 0"]').textContent,"0");
   assert.equal(get("lane1-5").textContent,"×");
   assert.equal(get("lane2-6").textContent,"×");
   assert.equal(get("options").children.length,4);
@@ -64,6 +73,8 @@ test("The two recorded masks differ at one clock and hide the same event from di
   }
   assert.equal(get("lane2-6").textContent,"1");
   assert.match(get("finding").textContent,/Request detected/);
+  assert.match(get("steps").textContent,/1 · Known/);
+  assert.equal(get("plot").querySelector('[aria-label="Known at 9, 1"]').textContent,"1");
   assert.equal(get("options").children.length,2);
   click("compare");
   assert.equal(get("switched").getAttribute("aria-pressed"),"true");
@@ -76,7 +87,7 @@ test("The two recorded masks differ at one clock and hide the same event from di
     b.click();
     assert.equal(sha(Buffer.from(await saved.at(-1).arrayBuffer())),payload.downloads[b.dataset.save].sha256);
   }
-  assert.equal(saved.length,6);
+  assert.equal(saved.length,7);
 });
 
 test("All positions remain inspectable in a seven-clock viewport",{skip},async()=>{
@@ -110,7 +121,11 @@ test("All positions remain inspectable in a seven-clock viewport",{skip},async()
       const late=t+2<16&&(flags[t+2]&2);
       assert.equal(model.answers[t].end,early?t+1:late?t+2:16);
       assert.equal(model.answers[t].value,early||late?sample.event_in:null);
-      if(t>=2&&t<=10) assert.equal(model.alarm[t+5],early||late?sample.event_in:0);
+      if(t>=2&&t<=10){
+        assert.equal(model.alarm[t+5],early||late?sample.event_in:0);
+        assert.equal(model.known[t+5],early||late?1:0);
+      }
+      if(t<7) assert.equal(model.known[t],null);
     }
   }
 });
