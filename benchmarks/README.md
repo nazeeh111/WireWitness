@@ -8,6 +8,10 @@ For a waveform you can inspect directly, [boot PicoRV32 in Icarus](pico.md). Thr
 
 Each RTL observation result has a specified sampling window and entry condition. No failure in an upstream design is alleged. Prices, probe menus and events are experimental choices. All costs are additional to the observations already supplied. A plan can include a bundle of several signals bought together.
 
+## Can another wire save memory?
+
+[Probe allocation](allocation/README.md) measures 97 trials against an external Mealy minimizer, including every purchase on an OpenTitan filter and a SERV fetch-aligner question. All 86 returned tables are available for replay. The [installed comparison](../integration/filters/installed.md) maps 26 variants and routes 78 designs on the same iCE40 endpoint layout. In one control, retaining signal names still allowed synthesis to share all four history registers with the filter.
+
 ## Can I keep the probes and use fewer registers?
 
 [Eight pairs of monitors](residual/) compare shifting the raw probes with retaining only the data needed to answer future queries. They include two third-party designs, a 64-sample qualifier, a parity counterexample, 18,284 simulated edges and 48 seeded iCE40 placements. The cases measure data-state minima separately from mapped area and estimated frequency.

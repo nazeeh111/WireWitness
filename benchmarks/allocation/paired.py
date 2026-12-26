@@ -10,11 +10,12 @@ import argparse
 import json
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 from statistics import median
 
-from memin import check, sha, specification, trials
+from memin import REVISION, check, replay, sha, specification, trials
 
 HERE = Path(__file__).resolve().parent
 ARMS = ("expanded", "matrix")
@@ -24,13 +25,20 @@ def read(path):
     return json.loads(path.read_bytes())
 
 
-def audit(data):
+def audit(data, tables, restore=None):
+    """Independently re-evaluate each archived machine on the legal product."""
     base = data["models"]
+    check(base["reference_revision"] == REVISION, "Different MeMin revision")
+    names = set()
+    prices = {}
+    if restore:
+        (restore / "results.json").write_text(json.dumps(base, sort_keys=True, indent=2) + "\n")
     check(
         data["input_sha256"] == sha((json.dumps(base, sort_keys=True, indent=2) + "\n").encode()),
         "Input receipt changed",
     )
-    for (name, buy, cost, clock, edges, _), row in zip(trials(), base["trials"], strict=True):
+    for i, (case, row) in enumerate(zip(trials(), base["trials"], strict=True)):
+        name, buy, cost, clock, edges, minimum = case
         check(
             row["design"] == name
             and row["price"] == cost
@@ -40,7 +48,7 @@ def audit(data):
         )
         machine = specification(edges, clock)
         if machine is None:
-            check(row["status"] == "conflict", "Missed collision")
+            check(row["status"] == "conflict" and minimum in (None, "unscored"), "Missed collision")
         else:
             text, count, steps = machine
             check(
@@ -50,6 +58,31 @@ def audit(data):
                 and row["context_transitions"] == steps,
                 "The legal machine or trial outcome changed",
             )
+            key = f"{i:03}-{name}"
+            names.add(key)
+            binary = tables[key].encode("ascii")
+            check(sha(binary) == row["output_sha256"], f"Different external machine {key}")
+            actual = replay(edges, clock, binary)
+            check(all(row[k] == v for k, v in actual.items()), f"Different product {key}")
+            if minimum != "unscored":
+                check(minimum is not None and actual["states"] >= minimum, f"Wrong bound {key}")
+            if name in ("marginal", "stray"):
+                prices.setdefault(name, set()).add((actual["states"], cost))
+            if restore:
+                folder = restore / key
+                folder.mkdir()
+                (folder / "context.kiss").write_bytes(text)
+                (folder / "result.kiss").write_bytes(binary)
+    check(names == set(tables), "Unexpected archived machines")
+    # Compute nondominance directly, independently of the benchmark's sorted sweep.
+    for name, rows in prices.items():
+        frontier = [
+            [s, c]
+            for s, c in sorted(rows)
+            if not any((k < s and p <= c) or (k <= s and p < c) for k, p in rows)
+        ]
+        check(frontier == base["best_checked"][name], f"Different cost curve for {name}")
+    check(set(prices) == set(base["best_checked"]), "Unknown design in cost curves")
     expected = [i for i, q in enumerate(base["trials"]) if q["status"] == "checked"]
     check(
         expected and all(q["status"] in ("checked", "conflict") for q in base["trials"]),
@@ -129,7 +162,9 @@ def run(folder, out, rounds):
             check(result == proofs.setdefault(arm, result), "Nonrepeatable proof in same environment")
     check(sha(src.read_bytes()) == input_hash, "Changed experiment input")
     doc = {"models": models, "input_sha256": input_hash, "proofs": proofs, "measurements": samples}
-    audit(doc)
+    tables = {p.parent.name: p.read_text("ascii") for p in folder.glob("*/result.kiss")}
+    audit(doc, tables)
+    (out / "machines.json").write_text(json.dumps(tables, indent=2, sort_keys=True) + "\n")
     (out / "paired.json").write_text(json.dumps(doc, indent=2, sort_keys=True) + "\n")
 
 
@@ -139,12 +174,27 @@ if __name__ == "__main__":
     item.add_argument(
         "--audit", type=Path, help="check one recorded paired.json without running either tool"
     )
+    item.add_argument(
+        "--replay", type=Path, help="also replay archived tables on the RTL using Rattle"
+    )
     item.add_argument("--input", type=Path, help="directory from memin.py")
     p.add_argument("--out", type=Path, help="fresh output directory")
     p.add_argument("--rounds", type=int, default=4)
     opts = p.parse_args()
-    if opts.audit:
-        audit(read(opts.audit))
+    if opts.replay:
+        from check_machines import bind
+
+        doc = read(opts.replay)
+        with tempfile.TemporaryDirectory() as tmp:
+            audit(doc, read(opts.replay.with_name("machines.json")), Path(tmp))
+            actual = bind(Path(tmp))
+            expected = doc["proofs"]["matrix"]
+            # A fresh compiler may produce another executable. All native
+            # obligations, transcripts and counts must still agree.
+            check(actual == {**expected, "kernel": actual["kernel"]}, "Changed matrix replay")
+            print("Replayed with checker", actual["kernel"])
+    elif opts.audit:
+        audit(read(opts.audit), read(opts.audit.with_name("machines.json")))
     elif opts.rounds < 2 or opts.rounds % 2 or not opts.out:
         p.error("Choose --out and an even number of rounds, at least two")
     else:

@@ -84,6 +84,14 @@ A different problem arises when the original RTL forbids some probe sequences. O
 
 State count, register count and placed size can also disagree. The [eight paired comparisons](../benchmarks/residual/) include a smaller AXI-Lite implementation with a slower path and a parity case with no data savings. They also compare with delaying the previous alarm instead of shifting every raw probe.
 
+### Sensor choice and state capacity
+
+[Chatterjee, Chmelik and Topcu](https://arxiv.org/abs/1710.00675) already vary added observations against policy memory for probabilistic reachability. Here an observer has no control over the plant. It must answer every eligible sample on every legal trace. The cost applies to whole groups of permanently available wires. [Larrauri and Bloem](https://arxiv.org/abs/2105.10292) analyze minimizing a component after a fixed machine. Their use of overlapping compatible classes and closed successors is a close precedent for a fixed bus and public schedule.
+
+Elapsed time can also be understood as a fixed sequence of advice symbols encoding per-clock tables. [Kruckman et al.](https://arxiv.org/abs/1210.2462) study automata with advice. Equal-length prefixes are essential when the observer gets time for free. WireWitness must additionally respect partial input languages, online output deadlines and a prescribed sticky update. It can group hidden realizations of the same observed prefix and choose different representatives for different distinguishing continuations.
+
+The [planner](allocation.md) reuses one obstruction across a family of purchases **and** a range of capacities. Upper and lower witnesses at opposite ends of each price interval let a new budget be checked without rerunning search. The [external comparison](../benchmarks/allocation/README.md) puts MeMin proposals through the same native checker. It also measures the cost of that independence. Checking the proposed tables took longer than minimizing these small machines.
+
 ### Reusing structure in two different ways
 
 The [paired window check](window-memory.md#projecting-the-encoder-check) uses the ordered diagram operations studied by [Bryant](https://www.cs.cmu.edu/~emc/15414-s14/lecture/ieeetc86.pdf). The useful choice here is the quantified predicate. Two time-shifted reads of one encoder share input positions. Eliminating a position separately from each read can admit inconsistent pairs. Traversing the reads together preserves that dependence. [The measurements](../benchmarks/residual/projection.json) concern the size of the resulting **native proof problem**.

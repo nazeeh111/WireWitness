@@ -112,6 +112,21 @@ new signal in the purchase. [`prefix-optimal-sound`](../kernel/specs/Lib.antt)
 proves the same full-graph optimum as marker 513. Dropping correlations
 between prefix wires can prevent the checker from closing a true claim.
 
+## Many rows on a single circuit
+
+Tag 515 checks concrete inputs against one shared NAND graph. The output must be false on **every supplied row**. Missing rows say nothing about the circuit.
+
+    0 0 515 n ng (a b)*ng root k (bit*n)*k
+
+Each operand addresses a preceding wire. There are 2–65,536 starting wires and at most 16,777,214 gates. The root must lie in the graph. There are 1–16,384 rows, each starting with `0 1` and containing exactly n binary words. The product k × (n + ng) must be at most 16,777,216. Success prints a single zero.
+
+In this example the two gates implement AND of inputs 2 and 3. The rows supply 00, 01 and 10. Replacing the final zero with one makes the last row fail.
+
+    771 1
+    0 0 515 4 2 2 3 4 4 5 3 0 1 0 0 0 1 0 1 0 1 1 0
+
+The Rattle contracts for `input_bits`, `matrix_rows` and `matrix` specify the consumed natural-number words and the result of graph evaluation. [`singleton-matrix`](../kernel/specs/Lib.antt) links the successful batch and question contracts for one uniformly sized matrix, including an empty remaining stack. Selection of the tag in the unconfined dispatcher is an explicit premise. The theorem does not verify byte parsing, process output or coverage of the rows selected by the caller. [Scheduled monitors](verification.md#scheduled-observers-and-their-actual-roms) give one application. Use the scheduled quotation tool for those examples. The ordinary Boolean quotation tool does not decode tag 515.
+
 ## Boolean questions
 
     n seed*n ng (a b)*ng root mode payload

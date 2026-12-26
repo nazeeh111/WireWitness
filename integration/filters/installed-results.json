@@ -1,0 +1,1372 @@
+{
+  "placed": {
+    "inputs": {
+      "cells_sim.v": "b5b2bcd86c0d6eea269015aaebff1d5fb66e7ec3f7eded0bde07406e5ac99527",
+      "installed.pcf": "c8d64789831ce551c723651fd8af439588b6cac51b6b611f4cf8c7ff266c2844",
+      "installed.py": "5619bab70cf63237feb3b97ed19d88f73e9813055caf27e6e4eebda5678a969f",
+      "installed.sv": "daaf8a0c652bc476d2bd20dd1ee17318e54bac9e810523170d3d1ce0ba615e18",
+      "installed_hand.sv": "03728e08f21658ea246a7c3e438a14ea1dc2f108fe959e1dd66f50b2bcc6736c",
+      "installed_miter.sv": "f759f42ccde3722f8cfe4ce0a9a05c16a9104f8454a25784ced0b6645924725d",
+      "installed_sites.py": "4fd10107c4d4ad5aa772b5b56fd2966744065f9769e71dc4d0aa1c9b53a15af2",
+      "marginal.json": "6718cc92003eee243377e0a2ca570cbe811fcffbe8c25315cd211df1d6362ff8",
+      "prim_filter.sv": "a93454041ca882103395f8b1ce418591368de67b6e60edd395a8a158494c554a",
+      "s1-instrumented.sv": "5d7d59c719825411cfccbcae4d401c9962447300fb0463009359588843b95a78",
+      "s1-monitor.sv": "cf50b8cbb393d6e3de3b6e51cc2e7c499bfe792c35fb4ff4b6aff262d8ca87f8",
+      "s2-instrumented.sv": "ad9695482bd822d5733ca2e7655791a0623f90ae55fc0a88ec7b525582ee186f",
+      "s2-monitor.sv": "5768d5af2b446b81b26ee245f0bfa6ffdd97529a71bd70bb3c5b269f23e67642",
+      "s3-instrumented.sv": "947c4ef6263b5f46c7f94fd2e0bc6e2a820e2bc7a32e2e657d7c978741af1c72",
+      "s3-monitor.sv": "4e47e6d02cef9df678c8550ac3500b6ba895d04a87615d2354f4c2c885fb89e1",
+      "s5-instrumented.sv": "2b94268377da0c5e4658f21680b9775122f25badef099bc571862d638ea4807f",
+      "s5-monitor.sv": "47f5739864130345dfe6024f4a118e09df7946b58f99d38b08e0d3e95350ed74"
+    },
+    "rows": {
+      "flat-async": {
+        "carry": 1,
+        "fault_frame": 7,
+        "ff": 16,
+        "lc": 26,
+        "lut4": 13,
+        "median_mhz": 191.498,
+        "pdr": "proved",
+        "routes": [
+          {
+            "critical_from": [
+              6,
+              16
+            ],
+            "critical_to": [
+              26,
+              15
+            ],
+            "lc": 26,
+            "mhz": 184.911,
+            "seed": 1
+          },
+          {
+            "critical_from": [
+              6,
+              16
+            ],
+            "critical_to": [
+              26,
+              16
+            ],
+            "lc": 26,
+            "mhz": 191.498,
+            "seed": 7
+          },
+          {
+            "critical_from": [
+              6,
+              16
+            ],
+            "critical_to": [
+              26,
+              16
+            ],
+            "lc": 26,
+            "mhz": 191.498,
+            "seed": 29
+          }
+        ],
+        "tap_name": false
+      },
+      "flat-echo": {
+        "carry": 0,
+        "fault_frame": 2,
+        "ff": 12,
+        "lc": 19,
+        "lut4": 6,
+        "median_mhz": 162.417,
+        "pdr": "proved",
+        "routes": [
+          {
+            "critical_from": [
+              6,
+              16
+            ],
+            "critical_to": [
+              24,
+              16
+            ],
+            "lc": 19,
+            "mhz": 157.233,
+            "seed": 1
+          },
+          {
+            "critical_from": [
+              6,
+              16
+            ],
+            "critical_to": [
+              23,
+              16
+            ],
+            "lc": 19,
+            "mhz": 196.078,
+            "seed": 7
+          },
+          {
+            "critical_from": [
+              6,
+              16
+            ],
+            "critical_to": [
+              24,
+              16
+            ],
+            "lc": 19,
+            "mhz": 162.417,
+            "seed": 29
+          }
+        ],
+        "tap_name": false
+      },
+      "flat-hand1": {
+        "carry": 1,
+        "fault_frame": 7,
+        "ff": 16,
+        "lc": 26,
+        "lut4": 13,
+        "median_mhz": 191.498,
+        "pdr": "proved",
+        "routes": [
+          {
+            "critical_from": [
+              6,
+              16
+            ],
+            "critical_to": [
+              26,
+              15
+            ],
+            "lc": 26,
+            "mhz": 184.911,
+            "seed": 1
+          },
+          {
+            "critical_from": [
+              6,
+              16
+            ],
+            "critical_to": [
+              26,
+              16
+            ],
+            "lc": 26,
+            "mhz": 191.498,
+            "seed": 7
+          },
+          {
+            "critical_from": [
+              6,
+              16
+            ],
+            "critical_to": [
+              26,
+              16
+            ],
+            "lc": 26,
+            "mhz": 191.498,
+            "seed": 29
+          }
+        ],
+        "tap_name": false
+      },
+      "flat-hand2": {
+        "carry": 1,
+        "fault_frame": 7,
+        "ff": 17,
+        "lc": 29,
+        "lut4": 14,
+        "median_mhz": 161.421,
+        "pdr": "proved",
+        "routes": [
+          {
+            "critical_from": [
+              6,
+              16
+            ],
+            "critical_to": [
+              26,
+              16
+            ],
+            "lc": 29,
+            "mhz": 161.421,
+            "seed": 1
+          },
+          {
+            "critical_from": [
+              6,
+              16
+            ],
+            "critical_to": [
+              26,
+              16
+            ],
+            "lc": 29,
+            "mhz": 161.421,
+            "seed": 7
+          },
+          {
+            "critical_from": [
+              6,
+              16
+            ],
+            "critical_to": [
+              26,
+              16
+            ],
+            "lc": 29,
+            "mhz": 153.398,
+            "seed": 29
+          }
+        ],
+        "tap_name": false
+      },
+      "flat-hand3": {
+        "carry": 1,
+        "fault_frame": 7,
+        "ff": 18,
+        "lc": 31,
+        "lut4": 18,
+        "median_mhz": 162.417,
+        "pdr": "proved",
+        "routes": [
+          {
+            "critical_from": [
+              6,
+              16
+            ],
+            "critical_to": [
+              24,
+              15
+            ],
+            "lc": 31,
+            "mhz": 166.362,
+            "seed": 1
+          },
+          {
+            "critical_from": [
+              6,
+              16
+            ],
+            "critical_to": [
+              24,
+              15
+            ],
+            "lc": 31,
+            "mhz": 162.417,
+            "seed": 7
+          },
+          {
+            "critical_from": [
+              6,
+              16
+            ],
+            "critical_to": [
+              23,
+              15
+            ],
+            "lc": 31,
+            "mhz": 156.887,
+            "seed": 29
+          }
+        ],
+        "tap_name": false
+      },
+      "flat-hand5": {
+        "carry": 2,
+        "fault_frame": 7,
+        "ff": 19,
+        "lc": 35,
+        "lut4": 18,
+        "median_mhz": 184.57,
+        "pdr": "proved",
+        "routes": [
+          {
+            "critical_from": [
+              6,
+              16
+            ],
+            "critical_to": [
+              26,
+              16
+            ],
+            "lc": 35,
+            "mhz": 184.57,
+            "seed": 1
+          },
+          {
+            "critical_from": [
+              6,
+              16
+            ],
+            "critical_to": [
+              26,
+              16
+            ],
+            "lc": 35,
+            "mhz": 174.429,
+            "seed": 7
+          },
+          {
+            "critical_from": [
+              6,
+              16
+            ],
+            "critical_to": [
+              26,
+              16
+            ],
+            "lc": 35,
+            "mhz": 184.57,
+            "seed": 29
+          }
+        ],
+        "tap_name": false
+      },
+      "flat-original": {
+        "carry": 0,
+        "fault_frame": 2,
+        "ff": 12,
+        "lc": 19,
+        "lut4": 6,
+        "median_mhz": 162.417,
+        "pdr": "proved",
+        "routes": [
+          {
+            "critical_from": [
+              6,
+              16
+            ],
+            "critical_to": [
+              24,
+              16
+            ],
+            "lc": 19,
+            "mhz": 157.233,
+            "seed": 1
+          },
+          {
+            "critical_from": [
+              6,
+              16
+            ],
+            "critical_to": [
+              23,
+              16
+            ],
+            "lc": 19,
+            "mhz": 196.078,
+            "seed": 7
+          },
+          {
+            "critical_from": [
+              6,
+              16
+            ],
+            "critical_to": [
+              24,
+              16
+            ],
+            "lc": 19,
+            "mhz": 162.417,
+            "seed": 29
+          }
+        ],
+        "tap_name": false
+      },
+      "flat-s1": {
+        "carry": 1,
+        "fault_frame": 7,
+        "ff": 16,
+        "lc": 27,
+        "lut4": 13,
+        "median_mhz": 145.964,
+        "pdr": "proved",
+        "routes": [
+          {
+            "critical_from": [
+              6,
+              16
+            ],
+            "critical_to": [
+              26,
+              15
+            ],
+            "lc": 27,
+            "mhz": 139.704,
+            "seed": 1
+          },
+          {
+            "critical_from": [
+              6,
+              16
+            ],
+            "critical_to": [
+              26,
+              15
+            ],
+            "lc": 27,
+            "mhz": 145.964,
+            "seed": 7
+          },
+          {
+            "critical_from": [
+              6,
+              16
+            ],
+            "critical_to": [
+              26,
+              15
+            ],
+            "lc": 27,
+            "mhz": 150.921,
+            "seed": 29
+          }
+        ],
+        "tap_name": false
+      },
+      "flat-s2": {
+        "carry": 1,
+        "fault_frame": 7,
+        "ff": 17,
+        "lc": 32,
+        "lut4": 15,
+        "median_mhz": 155.69,
+        "pdr": "proved",
+        "routes": [
+          {
+            "critical_from": [
+              6,
+              16
+            ],
+            "critical_to": [
+              24,
+              14
+            ],
+            "lc": 32,
+            "mhz": 155.69,
+            "seed": 1
+          },
+          {
+            "critical_from": [
+              6,
+              16
+            ],
+            "critical_to": [
+              26,
+              15
+            ],
+            "lc": 32,
+            "mhz": 144.488,
+            "seed": 7
+          },
+          {
+            "critical_from": [
+              6,
+              16
+            ],
+            "critical_to": [
+              24,
+              16
+            ],
+            "lc": 32,
+            "mhz": 155.69,
+            "seed": 29
+          }
+        ],
+        "tap_name": false
+      },
+      "flat-s3": {
+        "carry": 1,
+        "fault_frame": 7,
+        "ff": 18,
+        "lc": 32,
+        "lut4": 19,
+        "median_mhz": 150.128,
+        "pdr": "proved",
+        "routes": [
+          {
+            "critical_from": [
+              6,
+              16
+            ],
+            "critical_to": [
+              26,
+              15
+            ],
+            "lc": 32,
+            "mhz": 151.4,
+            "seed": 1
+          },
+          {
+            "critical_from": [
+              6,
+              16
+            ],
+            "critical_to": [
+              26,
+              15
+            ],
+            "lc": 32,
+            "mhz": 139.024,
+            "seed": 7
+          },
+          {
+            "critical_from": [
+              6,
+              16
+            ],
+            "critical_to": [
+              26,
+              15
+            ],
+            "lc": 32,
+            "mhz": 150.128,
+            "seed": 29
+          }
+        ],
+        "tap_name": false
+      },
+      "flat-s5": {
+        "carry": 1,
+        "fault_frame": 7,
+        "ff": 19,
+        "lc": 32,
+        "lut4": 19,
+        "median_mhz": 162.787,
+        "pdr": "proved",
+        "routes": [
+          {
+            "critical_from": [
+              6,
+              16
+            ],
+            "critical_to": [
+              26,
+              15
+            ],
+            "lc": 32,
+            "mhz": 159.872,
+            "seed": 1
+          },
+          {
+            "critical_from": [
+              6,
+              16
+            ],
+            "critical_to": [
+              26,
+              15
+            ],
+            "lc": 32,
+            "mhz": 165.618,
+            "seed": 7
+          },
+          {
+            "critical_from": [
+              6,
+              16
+            ],
+            "critical_to": [
+              24,
+              16
+            ],
+            "lc": 32,
+            "mhz": 162.787,
+            "seed": 29
+          }
+        ],
+        "tap_name": false
+      },
+      "flat-sync": {
+        "carry": 1,
+        "fault_frame": 7,
+        "ff": 20,
+        "lc": 33,
+        "lut4": 15,
+        "median_mhz": 162.417,
+        "pdr": "proved",
+        "routes": [
+          {
+            "critical_from": [
+              6,
+              16
+            ],
+            "critical_to": [
+              23,
+              15
+            ],
+            "lc": 33,
+            "mhz": 157.233,
+            "seed": 1
+          },
+          {
+            "critical_from": [
+              6,
+              16
+            ],
+            "critical_to": [
+              22,
+              16
+            ],
+            "lc": 33,
+            "mhz": 172.831,
+            "seed": 7
+          },
+          {
+            "critical_from": [
+              6,
+              16
+            ],
+            "critical_to": [
+              23,
+              15
+            ],
+            "lc": 33,
+            "mhz": 162.417,
+            "seed": 29
+          }
+        ],
+        "tap_name": false
+      },
+      "keep-async": {
+        "carry": 1,
+        "fault_frame": 7,
+        "ff": 16,
+        "lc": 26,
+        "lut4": 13,
+        "median_mhz": 186.532,
+        "pdr": "proved",
+        "routes": [
+          {
+            "critical_from": [
+              6,
+              16
+            ],
+            "critical_to": [
+              26,
+              16
+            ],
+            "lc": 26,
+            "mhz": 167.673,
+            "seed": 1
+          },
+          {
+            "critical_from": [
+              6,
+              16
+            ],
+            "critical_to": [
+              22,
+              16
+            ],
+            "lc": 26,
+            "mhz": 186.532,
+            "seed": 7
+          },
+          {
+            "critical_from": [
+              6,
+              16
+            ],
+            "critical_to": [
+              26,
+              16
+            ],
+            "lc": 26,
+            "mhz": 189.466,
+            "seed": 29
+          }
+        ],
+        "same_q": 4,
+        "tap_name": true
+      },
+      "keep-s1": {
+        "carry": 1,
+        "fault_frame": 7,
+        "ff": 16,
+        "lc": 27,
+        "lut4": 13,
+        "median_mhz": 150.921,
+        "pdr": "proved",
+        "routes": [
+          {
+            "critical_from": [
+              6,
+              16
+            ],
+            "critical_to": [
+              23,
+              16
+            ],
+            "lc": 27,
+            "mhz": 150.921,
+            "seed": 1
+          },
+          {
+            "critical_from": [
+              6,
+              16
+            ],
+            "critical_to": [
+              26,
+              15
+            ],
+            "lc": 27,
+            "mhz": 159.872,
+            "seed": 7
+          },
+          {
+            "critical_from": [
+              6,
+              16
+            ],
+            "critical_to": [
+              26,
+              14
+            ],
+            "lc": 27,
+            "mhz": 142.918,
+            "seed": 29
+          }
+        ],
+        "tap_name": true
+      },
+      "keep-s2": {
+        "carry": 1,
+        "fault_frame": 7,
+        "ff": 17,
+        "lc": 32,
+        "lut4": 15,
+        "median_mhz": 147.189,
+        "pdr": "proved",
+        "routes": [
+          {
+            "critical_from": [
+              6,
+              16
+            ],
+            "critical_to": [
+              24,
+              16
+            ],
+            "lc": 32,
+            "mhz": 147.189,
+            "seed": 1
+          },
+          {
+            "critical_from": [
+              6,
+              16
+            ],
+            "critical_to": [
+              24,
+              16
+            ],
+            "lc": 32,
+            "mhz": 147.189,
+            "seed": 7
+          },
+          {
+            "critical_from": [
+              6,
+              16
+            ],
+            "critical_to": [
+              24,
+              15
+            ],
+            "lc": 32,
+            "mhz": 155.352,
+            "seed": 29
+          }
+        ],
+        "tap_name": true
+      },
+      "keep-s3": {
+        "carry": 1,
+        "fault_frame": 7,
+        "ff": 18,
+        "lc": 31,
+        "lut4": 18,
+        "median_mhz": 156.887,
+        "pdr": "proved",
+        "routes": [
+          {
+            "critical_from": [
+              6,
+              16
+            ],
+            "critical_to": [
+              23,
+              15
+            ],
+            "lc": 31,
+            "mhz": 156.887,
+            "seed": 1
+          },
+          {
+            "critical_from": [
+              6,
+              16
+            ],
+            "critical_to": [
+              24,
+              15
+            ],
+            "lc": 31,
+            "mhz": 156.887,
+            "seed": 7
+          },
+          {
+            "critical_from": [
+              6,
+              16
+            ],
+            "critical_to": [
+              24,
+              16
+            ],
+            "lc": 31,
+            "mhz": 160.953,
+            "seed": 29
+          }
+        ],
+        "tap_name": true
+      },
+      "keep-s5": {
+        "carry": 1,
+        "fault_frame": 7,
+        "ff": 19,
+        "lc": 32,
+        "lut4": 19,
+        "median_mhz": 165.618,
+        "pdr": "proved",
+        "routes": [
+          {
+            "critical_from": [
+              6,
+              16
+            ],
+            "critical_to": [
+              26,
+              15
+            ],
+            "lc": 32,
+            "mhz": 165.618,
+            "seed": 1
+          },
+          {
+            "critical_from": [
+              6,
+              16
+            ],
+            "critical_to": [
+              26,
+              15
+            ],
+            "lc": 32,
+            "mhz": 165.618,
+            "seed": 7
+          },
+          {
+            "critical_from": [
+              6,
+              16
+            ],
+            "critical_to": [
+              26,
+              15
+            ],
+            "lc": 32,
+            "mhz": 174.734,
+            "seed": 29
+          }
+        ],
+        "tap_name": true
+      },
+      "keep-sync": {
+        "carry": 1,
+        "fault_frame": 7,
+        "ff": 20,
+        "lc": 33,
+        "lut4": 14,
+        "median_mhz": 184.57,
+        "pdr": "proved",
+        "routes": [
+          {
+            "critical_from": [
+              6,
+              16
+            ],
+            "critical_to": [
+              26,
+              16
+            ],
+            "lc": 33,
+            "mhz": 184.57,
+            "seed": 1
+          },
+          {
+            "critical_from": [
+              6,
+              16
+            ],
+            "critical_to": [
+              26,
+              16
+            ],
+            "lc": 33,
+            "mhz": 162.338,
+            "seed": 7
+          },
+          {
+            "critical_from": [
+              6,
+              16
+            ],
+            "critical_to": [
+              26,
+              16
+            ],
+            "lc": 33,
+            "mhz": 184.57,
+            "seed": 29
+          }
+        ],
+        "same_q": 0,
+        "tap_name": true
+      },
+      "split-async": {
+        "carry": 1,
+        "fault_frame": 7,
+        "ff": 20,
+        "lc": 36,
+        "lut4": 16,
+        "median_mhz": 137.627,
+        "pdr": "proved",
+        "routes": [
+          {
+            "critical_from": [
+              6,
+              16
+            ],
+            "critical_to": [
+              26,
+              16
+            ],
+            "lc": 36,
+            "mhz": 143.864,
+            "seed": 1
+          },
+          {
+            "critical_from": [
+              6,
+              16
+            ],
+            "critical_to": [
+              26,
+              16
+            ],
+            "lc": 36,
+            "mhz": 131.909,
+            "seed": 7
+          },
+          {
+            "critical_from": [
+              6,
+              16
+            ],
+            "critical_to": [
+              26,
+              16
+            ],
+            "lc": 36,
+            "mhz": 137.627,
+            "seed": 29
+          }
+        ],
+        "same_q": 0,
+        "tap_name": true
+      },
+      "split-echo": {
+        "carry": 0,
+        "fault_frame": 2,
+        "ff": 12,
+        "lc": 20,
+        "lut4": 8,
+        "median_mhz": 172.831,
+        "pdr": "proved",
+        "routes": [
+          {
+            "critical_from": [
+              6,
+              16
+            ],
+            "critical_to": [
+              23,
+              16
+            ],
+            "lc": 20,
+            "mhz": 177.305,
+            "seed": 1
+          },
+          {
+            "critical_from": [
+              6,
+              16
+            ],
+            "critical_to": [
+              24,
+              16
+            ],
+            "lc": 20,
+            "mhz": 162.417,
+            "seed": 7
+          },
+          {
+            "critical_from": [
+              6,
+              16
+            ],
+            "critical_to": [
+              23,
+              16
+            ],
+            "lc": 20,
+            "mhz": 172.831,
+            "seed": 29
+          }
+        ],
+        "tap_name": true
+      },
+      "split-original": {
+        "carry": 0,
+        "fault_frame": 2,
+        "ff": 12,
+        "lc": 19,
+        "lut4": 6,
+        "median_mhz": 183.251,
+        "pdr": "proved",
+        "routes": [
+          {
+            "critical_from": [
+              6,
+              16
+            ],
+            "critical_to": [
+              23,
+              16
+            ],
+            "lc": 19,
+            "mhz": 196.078,
+            "seed": 1
+          },
+          {
+            "critical_from": [
+              6,
+              16
+            ],
+            "critical_to": [
+              24,
+              17
+            ],
+            "lc": 19,
+            "mhz": 177.305,
+            "seed": 7
+          },
+          {
+            "critical_from": [
+              6,
+              16
+            ],
+            "critical_to": [
+              23,
+              16
+            ],
+            "lc": 19,
+            "mhz": 183.251,
+            "seed": 29
+          }
+        ],
+        "tap_name": false
+      },
+      "split-s1": {
+        "carry": 1,
+        "fault_frame": 7,
+        "ff": 16,
+        "lc": 32,
+        "lut4": 16,
+        "median_mhz": 141.363,
+        "pdr": "proved",
+        "routes": [
+          {
+            "critical_from": [
+              6,
+              16
+            ],
+            "critical_to": [
+              26,
+              14
+            ],
+            "lc": 32,
+            "mhz": 141.363,
+            "seed": 1
+          },
+          {
+            "critical_from": [
+              6,
+              16
+            ],
+            "critical_to": [
+              26,
+              15
+            ],
+            "lc": 32,
+            "mhz": 135.208,
+            "seed": 7
+          },
+          {
+            "critical_from": [
+              6,
+              16
+            ],
+            "critical_to": [
+              24,
+              15
+            ],
+            "lc": 32,
+            "mhz": 157.754,
+            "seed": 29
+          }
+        ],
+        "tap_name": true
+      },
+      "split-s2": {
+        "carry": 1,
+        "fault_frame": 7,
+        "ff": 17,
+        "lc": 32,
+        "lut4": 16,
+        "median_mhz": 141.203,
+        "pdr": "proved",
+        "routes": [
+          {
+            "critical_from": [
+              6,
+              16
+            ],
+            "critical_to": [
+              24,
+              14
+            ],
+            "lc": 32,
+            "mhz": 145.645,
+            "seed": 1
+          },
+          {
+            "critical_from": [
+              6,
+              16
+            ],
+            "critical_to": [
+              26,
+              14
+            ],
+            "lc": 32,
+            "mhz": 141.203,
+            "seed": 7
+          },
+          {
+            "critical_from": [
+              6,
+              16
+            ],
+            "critical_to": [
+              26,
+              14
+            ],
+            "lc": 32,
+            "mhz": 141.183,
+            "seed": 29
+          }
+        ],
+        "tap_name": true
+      },
+      "split-s3": {
+        "carry": 1,
+        "fault_frame": 7,
+        "ff": 18,
+        "lc": 34,
+        "lut4": 19,
+        "median_mhz": 149.009,
+        "pdr": "proved",
+        "routes": [
+          {
+            "critical_from": [
+              6,
+              16
+            ],
+            "critical_to": [
+              27,
+              16
+            ],
+            "lc": 34,
+            "mhz": 149.009,
+            "seed": 1
+          },
+          {
+            "critical_from": [
+              6,
+              16
+            ],
+            "critical_to": [
+              26,
+              14
+            ],
+            "lc": 34,
+            "mhz": 137.931,
+            "seed": 7
+          },
+          {
+            "critical_from": [
+              6,
+              16
+            ],
+            "critical_to": [
+              24,
+              14
+            ],
+            "lc": 34,
+            "mhz": 152.858,
+            "seed": 29
+          }
+        ],
+        "tap_name": true
+      },
+      "split-s5": {
+        "carry": 1,
+        "fault_frame": 7,
+        "ff": 19,
+        "lc": 34,
+        "lut4": 19,
+        "median_mhz": 152.858,
+        "pdr": "proved",
+        "routes": [
+          {
+            "critical_from": [
+              6,
+              16
+            ],
+            "critical_to": [
+              26,
+              15
+            ],
+            "lc": 34,
+            "mhz": 138.351,
+            "seed": 1
+          },
+          {
+            "critical_from": [
+              6,
+              16
+            ],
+            "critical_to": [
+              24,
+              14
+            ],
+            "lc": 34,
+            "mhz": 156.348,
+            "seed": 7
+          },
+          {
+            "critical_from": [
+              6,
+              16
+            ],
+            "critical_to": [
+              26,
+              14
+            ],
+            "lc": 34,
+            "mhz": 152.858,
+            "seed": 29
+          }
+        ],
+        "tap_name": true
+      },
+      "split-sync": {
+        "carry": 1,
+        "fault_frame": 7,
+        "ff": 20,
+        "lc": 36,
+        "lut4": 17,
+        "median_mhz": 138.351,
+        "pdr": "proved",
+        "routes": [
+          {
+            "critical_from": [
+              6,
+              16
+            ],
+            "critical_to": [
+              26,
+              14
+            ],
+            "lc": 36,
+            "mhz": 145.645,
+            "seed": 1
+          },
+          {
+            "critical_from": [
+              6,
+              16
+            ],
+            "critical_to": [
+              26,
+              15
+            ],
+            "lc": 36,
+            "mhz": 138.351,
+            "seed": 7
+          },
+          {
+            "critical_from": [
+              6,
+              16
+            ],
+            "critical_to": [
+              24,
+              16
+            ],
+            "lc": 36,
+            "mhz": 128.866,
+            "seed": 29
+          }
+        ],
+        "same_q": 0,
+        "tap_name": true
+      }
+    },
+    "seeds": [
+      1,
+      7,
+      29
+    ],
+    "versions": {
+      "nextpnr-ice40": "\"nextpnr-ice40\" -- Next Generation Place and Route (Version nextpnr-0.11.1-79-g22c5adf4)",
+      "yosys": "Yosys 0.70+219 (git sha1 5053d0e26, Release, Clang /usr/bin/clang++ 21.1.8)"
+    }
+  },
+  "revision": "d9d29a2dfbf8c1386c965e6e649f208122d23602",
+  "tools": {
+    "checker_sha256": "9664eb2701e2a98ca8a0a2e52a4aebd40e28584494325bb3b78f4b612f3ad90b",
+    "iverilog": "Icarus Verilog version 14.0 (devel) (s20260301-670-g2b8d42dc0-dirty)",
+    "python": "3.13.18",
+    "yosys": "Yosys 0.70+219 (git sha1 5053d0e26, Release, Clang /usr/bin/clang++ 21.1.8)",
+    "z3": "Z3 version 4.15.5 - 64 bit"
+  }
+}

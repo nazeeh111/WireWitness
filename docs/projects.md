@@ -40,6 +40,8 @@ Change the top, clock and source list first. `ww inspect` only needs syntactical
 
 To read live pins continuously from reset, follow [the tracking guide](tracking.md). The `level` and `pulse` examples are also suitable for `ww track`. For a recorded run, [the reading guide](readings.md) explains the difference between an absolute capture cycle and a detector tap age.
 
+For a continuous monitor with a memory budget, start with the [probe planner](allocation.md). Set `start` to `reachable`, declare a reset and use a current-sample event and live taps. Leave project history and delay at zero. Pass `--history` and `--delay` to `ww allocate`. A group price buys all of its signals for the full run. Remove per-age storage prices and age limits, which belong to the bounded planner.
+
 ## Time and domain
 
 The clock has one rising edge per sample. Inputs and combinational signals are read immediately **before** that edge. A register still holds the result from the previous edge.

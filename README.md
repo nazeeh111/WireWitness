@@ -5,19 +5,21 @@
 [![Verify](https://github.com/nazeeh111/WireWitness/actions/workflows/verify.yml/badge.svg)](https://github.com/nazeeh111/WireWitness/actions/workflows/verify.yml)
 [![Studio](https://img.shields.io/badge/studio-offline%20demo-78e4ca.svg)](https://nazeeh111.github.io/WireWitness/)
 
-**Did the controller accept another write while its last response was stalled?** Give WireWitness your RTL, a Boolean event and a menu of probes with costs. It can find a minimum-price observation plan, emit a synthesizable SystemVerilog monitor, or show two executions that look identical and require opposite answers. After capture, it can tell you when a VCD became conclusive and which missing reading would settle an ambiguity.
+**WireWitness compiles FPGA debug monitors from RTL, a Boolean event and a budget.** Find the cheapest signals that settle the question, trade probes for memory or delay, and export synthesizable SystemVerilog. When the observations cannot decide, compare two legal executions that look identical but require opposite answers.
 
-[**Try the six traces**](https://nazeeh111.github.io/WireWitness/state.html) · [**Get the Linux compiler**](docs/install.md#linux-download-with-native-checker) · [Bring your RTL](docs/projects.md) · [Proof guide](docs/verification.md) · [Benchmarks](benchmarks/README.md)
+[**Try the probe planner**](https://nazeeh111.github.io/WireWitness/allocation.html) · [**Get the Linux archive**](docs/install.md#linux-download-with-native-checker) · [Bring your RTL](docs/projects.md) · [Proof guide](docs/verification.md) · [Benchmarks](benchmarks/README.md)
 
-[![Two AXI-Lite simulations. Both alarms rise at sample 6. Only run F queued another write at 5 and must alarm at 9.](docs/media/state.svg)](https://nazeeh111.github.io/WireWitness/state.html)
+[![A missing input at sample 1 allows either 1011 or 1111. A single wire reads that bit again at sample 3.](docs/media/allocation.svg)](https://nazeeh111.github.io/WireWitness/allocation.html)
 
-## A two-minute experiment
+## Recover a missing sample in two minutes
 
-1. [Open the AXI-Lite traces](https://nazeeh111.github.io/WireWitness/state.html). At sample 6 the controller offers the same 78 bits in all six runs. They stay identical through sample 9. Inspect **B** and **F**. Dropping the top memory bit leaves both with `01`.
-2. Select **Inspect write**. Only F queued another write at sample 5. The three probe bits settled that question at sample 6. The alarm must deliver the answer at 9.
-3. Switch to **3 bits**. Every run now has a distinct code. All six future alarm strings differ, so *any* two-bit encoding would fail. Download the project to replay the evidence or open the VCD in a waveform viewer.
+An OpenTitan filter needs five consecutive highs. Your trace lost one input reading before a falling edge. Did the pulse get within one clock of passing?
 
-The compiler found a six-state implementation. Three data bits are necessary and sufficient under [this reporting contract](integration/axil_write/delay-family.md). The monitor also needs a startup counter and a sticky flag. The [native Rattle checker](kernel/src/main.rt) replays the Boolean evidence. [AnTT proofs](docs/verification.md#the-decoded-four-clock-axi-lite-controller) connect the decoded controller and monitor equations to the result. Both tools come from [Anthropic’s Rattle project](https://github.com/anthropics/rattle).
+1. [Open the two recordings](https://nazeeh111.github.io/WireWitness/allocation.html). With public pins alone, both a two-clock pulse and a four-clock pulse still fit at the end of the capture.
+2. Select **Recover the missing bit with Age 2**. An existing history register exposes sample 1 again at sample 3. The bit was high. When the input falls at sample 4, the answer is certain.
+3. Give the monitor **one data bit**. See why it now needs two extra wires. Inspect the histories a cheaper monitor would confuse, then download the RTL, both recordings and the evidence.
+
+The [probe planner](docs/allocation.md) finds four minimum-price choices. The monitor assumes intact inputs. The missing reading is in the recording. [Native Rattle](kernel/src/main.rt) checks the evidence for the reported price intervals. [AnTT proofs](docs/verification.md#pricing-probes-against-data-memory) establish the underlying arguments and check five small scheduled monitors down to their decoded case tables. Both tools come from [Anthropic's Rattle project](https://github.com/anthropics/rattle).
 
 ## Compile your first monitor
 
@@ -35,7 +37,18 @@ For checked results, [install](docs/install.md) Python 3.10+, Yosys, Z3, Icarus 
 
 The mailbox costs two extra probes at delay zero and none after one clock. Open `result/report.html` to inspect the histories, probe prices, HDL and proof. To edit the design locally, run `./ww studio lab/project.json`. [The project format](docs/projects.md) explains how to set a clock, reset, event, assumptions, observed signals and candidate prices. Treat RTL and EDA inputs as trusted local code.
 
+To reproduce the filter experiment and change the budget without searching again, run
+
+```sh
+./ww allocate integration/filters/marginal.json --history 4 --delay 0 --synth -o build/plans
+./ww allocate integration/filters/marginal.json --replay build/plans --data-bits 2
+```
+
+Open `build/plans/report.html`. The three-state monitor buys one wire. [Scan the packed bus](docs/allocation.md#use-the-hardware-and-the-captured-bus) to see which reading resolved the pulse. The [installed comparison](integration/filters/installed.md) shows why a cheaper probe plan can still occupy the same number of logic cells.
+
 ## How much hardware will the trigger cost?
+
+[Compare six simulated writes](https://nazeeh111.github.io/WireWitness/state.html). At sample 6 the controller offers the same 78 bits in every run. They stay identical through sample 9. Select **B** and **F**, then **Inspect write**. Only F queued another write at 5. The six future alarm strings are distinct, so any two-bit encoding fails. A [six-state implementation](integration/axil_write/delay-family.md) fits in three data bits plus startup and sticky.
 
 On the [AXI-Lite write controller](integration/axil_write/payload.json), immediate detection costs five additional probes. Waiting one clock brings the price down to two. A scope that needs the alarm **exactly 128 clocks late** must remember outstanding writes. WireWitness infers that at least two quiet samples separate reportable writes and [packs the delay into short blocks](docs/pulse.md).
 
@@ -61,6 +74,7 @@ These [place-and-route estimates](benchmarks/residual/hand.md) use the same even
 
 | I want to… | Start here |
 | --- | --- |
+| Trade one more probe for fewer data states | [OpenTitan planner](https://nazeeh111.github.io/WireWitness/allocation.html) · [`ww allocate`](docs/allocation.md) |
 | See why a missing beat became certain four clocks later | [Replay a VCD](https://nazeeh111.github.io/WireWitness/scan.html) · [`ww scan`](docs/scan.md) |
 | Find the next reading to retrieve from this same run | [`ww diagnose` and `ww resolve`](docs/readings.md) |
 | Decide what can still be reported with too few probes | [Possible and certain outputs](docs/guards.md) |
@@ -81,6 +95,6 @@ A collision forces every exact observer to distinguish that pair of legal execut
 
 ## Reproduce and contribute
 
-Use `make test-all` for the native, EDA and interface tests, `make check-tour` for gallery downloads and `make check-logic` for both AnTT kernels. [Reproduce the benchmarks](benchmarks/README.md) or [run the concrete AXI proofs](docs/pulse.md). Small reproductions of slow proofs, unsupported cells or unexpected mappings are especially useful.
+Use `make test-all` for the native, EDA and interface tests, `make check-tour` for gallery downloads and `make check-logic` for both AnTT kernels. Use `make allocation-compare` to [recheck all 86 external MeMin proposals](benchmarks/allocation/README.md) against their RTL, and `make allocation-proof` for the five scheduled monitors. [Reproduce the benchmarks](benchmarks/README.md) or [run the concrete AXI proofs](docs/pulse.md). Small reproductions of slow proofs, unsupported cells or unexpected mappings are especially useful.
 
 [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Apache-2.0](LICENSE) · [Third-party notices](NOTICE)

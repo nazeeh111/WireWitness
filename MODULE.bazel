@@ -1,6 +1,6 @@
 module(
     name = "wirewitness",
-    version = "0.5.0.dev0",
+    version = "0.5.0",
 )
 
 bazel_dep(name = "rattle")

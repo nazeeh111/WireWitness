@@ -10,6 +10,11 @@ flowchart TD
     R --> C
     B --> S["Projected control transitions"]
     S --> M1["Causal monitor and suffix witnesses"]
+    S --> P["Equal-time prefixes and continuations"]
+    P --> A1["Probe prices at each memory capacity"]
+    A1 --> J
+    A1 --> L
+    A1 -->|selected pin order| I
     M1 --> J
     M1 --> L
     C --> D["Two runs with equal probes"]

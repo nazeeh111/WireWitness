@@ -4,6 +4,8 @@ At sample 2 an AXI stream is stalled. The trace loses input valid. Did another b
 
 [Open the interactive recording](https://nazeeh111.github.io/WireWitness/scan.html) or open [scan.html](scan.html) offline. Choose **Stop at 5**. Both answers fit. Select **Two histories** to see the missing values in two legal executions. Return to **Capture** and choose **See sample 6**. Try **0**, **?** and **1** under **Change one reading**. Each selects a separately checked recording. Only the downstream valid bit at sample 6 changes among their sampled observations.
 
+For a recording made with `ww allocate`, use `--from-allocation BUNDLE --plan s3 --tap-bus PATH` with the plan name and packed wire path from your design. [Try two recordings of the same pulse](allocation.md#use-the-hardware-and-the-captured-bus) to see how one extra history wire can recover a lost input. The plan identifies the sampled bus. The target of `--at` stays in event time.
+
 The example calls the event a spill. Using the skid slot is normal behavior. The CLI uses `failure` for a true event even if the engineer is counting a perfectly legal operation.
 
 ## Try the actual evidence

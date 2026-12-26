@@ -4,6 +4,8 @@ An engineer loses one input sample on a noisy line. The stored value starts low.
 
 These are [two unmodified OpenTitan input filters](https://github.com/lowRISC/opentitan/tree/0d96011f6405bb98cdacc6a09ce9250c2307eda5/hw/ip/prim/rtl). The [vector](vector.json) uses four samples. The [counter](counter.json) uses two bits with `thresh_i = 3` on every active edge. Both run with `AsyncOn = 0`. Reset is asynchronous and active low. The enable controls what you see. **Storage continues updating during bypass.**
 
+**One clock short.** A separate [five-sample experiment](../../docs/allocation.md) asks whether a pulse fell just short of changing the stored value. Inspect the [paired recordings](https://nazeeh111.github.io/WireWitness/allocation.html), [replay instructions](near-miss.md) and [placed hardware](installed.md). The earlier experiments below use four-sample filters.
+
 ## Three recordings of the same question
 
 A question mark means the probe lost that bit. Inputs are binary at the DUT. Read each column immediately before its rising edge.

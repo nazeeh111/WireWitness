@@ -2,6 +2,16 @@
 
 This is an index of decisions that affect interpretation of evidence. For commands, start at [installation](install.md) and [replay](verification.md). Each receipt describes one run. Build locally to check it again.
 
+## 2026-12-26 · Price a data capacity, then measure the installed design
+
+[Allocation](allocation.md) separates elapsed time, prescribed sticky and data capacity. Reuse a purchased-bus packing below its state threshold. Check the price at the largest capacity in a band and the machine at the smallest. A search limit can leave the first few capacities open. Never promote a stopped search to an impossibility claim.
+
+On a 65-sample window, seven unrelated public bits exhausted a 512 pin-sample decoder despite fitting the control transition table. [Project independent inputs before allocation](../tests/test_allocation.py) even on small machines. Replay uses exactly the recorded representation. The original 256 transitions reduce to two checked representatives in this test.
+
+A [shared-circuit frame](frame.md#many-rows-on-a-single-circuit) avoids repeating a NAND network at each move. Both encodings rechecked [the same 86 external tables](../benchmarks/allocation/README.md). Retain the original result bytes, including the [0.4.0 checker receipt](evidence/rattle-0.4.0.json) for the earlier controller study. Check the current program separately.
+
+[Installed filters](../integration/filters/installed.md) expose a difference between observing a signal and physically isolating it. With matched resets, keeping signal names still let the mapper share history with the design. Report actual placed costs separately from controller bits and logical probe price. The next scalability question is when one can infer a long shift path directly from the transition equations without enumerating the underlying register states.
+
 ## 2026-12-24 · Compare the same observations, even across hidden paths
 
 On SERV, a fixed concrete prefix leaves the alignment phase fixed. A fixed *observed* prefix may admit either next phase. Retain both legal paths when they expose different future replies. Also allow every compared history to have sticky already set. Compare only histories at the same age and with equal sticky. These changes [close the two short-delay gaps](../integration/serv/results.md) without changing the installed circuits. An inconclusive packing search still gives no impossibility verdict.

@@ -50,6 +50,7 @@ jobs:
       - run: python3 -B integration/spi/check_routes.py
       - run: python3 benchmarks/scan/check.py
       - run: python3 integration/filters/audit.py
+      - run: python3 -B integration/filters/check_installed.py
       - run: python3 integration/recurrence/audit.py
       - run: python3 integration/channel/summarize.py --check
       - run: python3 benchmarks/model_proofs/report.py | diff -u benchmarks/model_proofs/report.md -
@@ -113,6 +114,10 @@ jobs:
       - run: make scan-proof
       - name: Check four instrumentation budgets against the original filter, rearm and two recordings
         run: make allocation-study
+      - name: Check the installed designs against the original filter and compare all 78 routes
+        run: make allocation-placed
+      - name: Revalidate 86 external MeMin proposals on their RTL-derived transition systems
+        run: make allocation-compare
       - name: Prove five scheduled observers from their graphs and ROMs and reject nine mutations
         run: make allocation-proof
       - name: Compare both observation directions against an independent subset construction

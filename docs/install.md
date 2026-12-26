@@ -21,7 +21,7 @@ Start in an empty directory. This example verifies the download against the publ
 
 ```sh
 set -eu
-version=0.4.0
+version=0.5.0
 base=https://github.com/nazeeh111/WireWitness/releases/download/v$version
 pkg=wirewitness-$version-linux-x86_64
 curl -fLO "$base/$pkg.tar.gz"
@@ -40,7 +40,33 @@ Open `trigger/report.html`. The immediate alarm costs two units. Add `--delay 1`
 
 The checksum detects transfer errors. It cannot independently authenticate the release or the community compiler. `RELEASE.json` records the source commit, build inputs and individual file hashes. The [verification guide](verification.md) explains the remaining trust assumptions. To reproduce the native build yourself, follow the [community bootstrap](#community-bootstrap) or [upstream build](#build-from-source) below.
 
-**Upgrading from 0.3.0** · Use the 0.4.0 checker with the 0.4.0 host. The [new frame](frame.md) checks a circuit prefix before splitting a joint detector and price proof. `ww doctor` exercises this path. Older checkers cannot consume the new frame. Keep old bundles intact and run the matching replay command with the new checker. For a 64-clock example, run the [SERV commands](ram.md#when-the-first-reading-needs-more-than-a-bit).
+### Wheel and standalone checker
+
+On the same Linux platform you can also install the Python host in an environment and extract just the checker, proof sources and licenses. This option uses the wheel from the release. The full archive above is the easier choice for the integration examples. Run these commands in a fresh directory with the EDA tools on `PATH`.
+
+```sh
+set -eu
+version=0.5.0
+base=https://github.com/nazeeh111/WireWitness/releases/download/v$version
+wheel=wirewitness-$version-py3-none-any.whl
+checker=wirewitness-kernel-linux-x86_64
+curl -fLO "$base/SHA256SUMS"
+for name in "$wheel" "$checker.tar.gz"; do
+  curl -fLO "$base/$name"
+  awk -v file="$name" '$2 == file' SHA256SUMS | sha256sum --check -
+done
+tar -xzf "$checker.tar.gz"
+export WIREWITNESS_KERNEL="$PWD/$checker/wirewitness-kernel"
+python3 -m venv .venv
+.venv/bin/python -m pip install --no-index --no-deps "$wheel"
+.venv/bin/wirewitness doctor
+```
+
+### Upgrades
+
+**From 0.4.0** · Use the 0.5.0 host and checker together. `ww doctor` now tests the [shared circuit format](frame.md#many-rows-on-a-single-circuit) used by scheduled monitors. Earlier executables cannot replay it. Previous evidence keeps its producer identity. Keep old exports and replay them in place. Use a fresh directory for new results. The standalone checker archive uses the same filename across releases, so verify it against the manifest for your host version.
+
+**From 0.3.0** · The [0.4.0 frame](frame.md) checks a circuit prefix before splitting a joint detector and price proof. `ww doctor` exercises this path. Older checkers cannot consume the new frame. Keep old bundles intact and run the matching replay command with the new checker. For a 64-clock example, run the [SERV commands](ram.md#when-the-first-reading-needs-more-than-a-bit).
 
 **Recheck probe prices from 0.1.0 through 0.2.0.** If a bus and one of its bits appear within the same list, `ww track` could expose an unpurchased wire when the bit is a constant. [Identify affected results and regenerate the monitor](projects.md#probe-pricing-correction-in-030).
 
@@ -74,6 +100,8 @@ Use fresh output directories in the release archive or source checkout. The firs
 | --- | --- | --- |
 | Offline studio | `make check-tour` checks the project, diagnosis and policy downloads | [Replay the router policy](readings.md) |
 | Reporting deadlines | `python3 tools/check_horizon.py` checks eleven bundles | `make horizon-proof` includes the AXI monitor |
+| Probe budgets | `make allocation-study` then `make allocation-placed` | `make allocation-proof` checks five scheduled monitors |
+| External machines | `python3 benchmarks/allocation/paired.py --audit benchmarks/allocation/paired.json` | `make allocation-compare` replays 86 proposals in Rattle |
 | Six write histories | `python3 tools/state_lab.py --replay` | `make access-study` then `make access-proof` |
 | Long delays | Run `make pulse-study` and `make ram-study` after the access study | `make ram-proof` checks the register bank and circular memory |
 | SERV fetch aligner | `make serv-study` and the [eight purchases](../integration/serv/menu.md) | `make serv-proof` reads the controller and generated monitor |

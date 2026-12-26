@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="title desc" width="1280" height="554" viewBox="0 0 1280 554">
+<title id="title">Did the pulse last four clocks?</title>
+<desc id="desc">A simulated OpenTitan trace. The input reads 1, unknown, 1, 1, 0. The input delayed by two clocks reads 0, 0, 1, 1, 1. The high at sample 3 recovers the missing input at 1. The signal fell one clock short of passing.</desc>
+<rect width="1280" height="554" rx="16" fill="#131518"/>
+<g fill="none" stroke-linejoin="round" stroke-width="4" transform="translate(55 33)">
+<path d="M0 4 H8 V32 H20 V4 H32 V32 H44 V4 H52" stroke="#f5f5f6"/>
+<path d="M0 14 H8 V32 H20 V14 H32 V21 H44 V14 H52" stroke="#78e4ca"/>
+</g>
+<text x="125" y="62" font-family="Public Sans, Helvetica, Arial, sans-serif" font-size="30" font-weight="650" fill="#f5f5f6" text-anchor="start">WireWitness</text>
+<text x="1220" y="59" font-family="IBM Plex Mono, Menlo, monospace" font-size="18" font-weight="500" fill="#b4b5bb" text-anchor="end">OPENTITAN   /   PROBE PLANNER</text>
+<text x="53" y="139" font-family="Public Sans, Helvetica, Arial, sans-serif" font-size="53" font-weight="650" fill="#f5f5f6" text-anchor="start">Did the pulse last four clocks?</text>
+<text x="56" y="207" font-family="Public Sans, Helvetica, Arial, sans-serif" font-size="22" font-weight="400" fill="#b4b5bb" text-anchor="start">Sample</text>
+<rect x="334" y="228" width="128" height="87" fill="#392e21"/>
+<rect x="590" y="362" width="128" height="87" fill="#17332e"/>
+<text x="55" y="280" font-family="Public Sans, Helvetica, Arial, sans-serif" font-size="27" font-weight="600" fill="#f5f5f6" text-anchor="start">Input</text>
+<text x="55" y="416" font-family="Public Sans, Helvetica, Arial, sans-serif" font-size="27" font-weight="600" fill="#f5f5f6" text-anchor="start">Age 2</text>
+<path d="M206 226v90 M206 361v89" stroke="#41444c"/>
+<text x="270" y="207" font-family="IBM Plex Mono, Menlo, monospace" font-size="22" font-weight="600" fill="#b4b5bb" text-anchor="middle">0</text>
+<path d="M334 226v90 M334 361v89" stroke="#41444c"/>
+<text x="398" y="207" font-family="IBM Plex Mono, Menlo, monospace" font-size="22" font-weight="600" fill="#ffc06f" text-anchor="middle">1</text>
+<path d="M462 226v90 M462 361v89" stroke="#41444c"/>
+<text x="526" y="207" font-family="IBM Plex Mono, Menlo, monospace" font-size="22" font-weight="600" fill="#b4b5bb" text-anchor="middle">2</text>
+<path d="M590 226v90 M590 361v89" stroke="#41444c"/>
+<text x="654" y="207" font-family="IBM Plex Mono, Menlo, monospace" font-size="22" font-weight="600" fill="#78e4ca" text-anchor="middle">3</text>
+<path d="M718 226v90 M718 361v89" stroke="#41444c"/>
+<text x="782" y="207" font-family="IBM Plex Mono, Menlo, monospace" font-size="22" font-weight="600" fill="#b4b5bb" text-anchor="middle">4</text>
+<path d="M846 226v90 M846 361v89" stroke="#41444c"/>
+<path d="M206 255h128" stroke="#f5f5f6" stroke-width="4"/>
+<path d="M334 255h128 M334 255v33h128v-33" fill="none" stroke="#ffc06f" stroke-width="2" stroke-dasharray="6 6"/>
+<text x="398" y="281" font-family="IBM Plex Mono, Menlo, monospace" font-size="26" font-weight="650" fill="#ffc06f" text-anchor="middle">?</text>
+<path d="M462 255h128" stroke="#f5f5f6" stroke-width="4"/>
+<path d="M590 255h128" stroke="#f5f5f6" stroke-width="4"/>
+<path d="M718 255v33M718 288h128" stroke="#f5f5f6" stroke-width="4"/>
+<path d="M206 422h128" stroke="#78e4ca" stroke-width="4"/>
+<path d="M334 422h128" stroke="#78e4ca" stroke-width="4"/>
+<path d="M462 389v33M462 389h128" stroke="#78e4ca" stroke-width="4"/>
+<path d="M590 389h128" stroke="#78e4ca" stroke-width="4"/>
+<path d="M718 389h128" stroke="#78e4ca" stroke-width="4"/>
+<path d="M398 300v38h45 M610 338h44v43" fill="none" stroke="#98acaa" stroke-width="2"/>
+<circle cx="654" cy="389" r="7" fill="#78e4ca"/>
+<text x="526" y="345" font-family="Public Sans, Helvetica, Arial, sans-serif" font-size="21" font-weight="500" fill="#f5f5f6" text-anchor="middle">2 clocks later</text>
+<text x="897" y="258" font-family="Public Sans, Helvetica, Arial, sans-serif" font-size="23" font-weight="400" fill="#b4b5bb" text-anchor="start">Public pins only</text>
+<text x="897" y="299" font-family="IBM Plex Mono, Menlo, monospace" font-size="32" font-weight="600" fill="#ffc06f" text-anchor="start">1011 or 1111</text>
+<text x="897" y="392" font-family="Public Sans, Helvetica, Arial, sans-serif" font-size="23" font-weight="400" fill="#b4b5bb" text-anchor="start">One extra probe</text>
+<text x="897" y="433" font-family="IBM Plex Mono, Menlo, monospace" font-size="32" font-weight="600" fill="#78e4ca" text-anchor="start">1111, then low</text>
+<path d="M55 472H1224" stroke="#41444c"/>
+<text x="55" y="522" font-family="Public Sans, Helvetica, Arial, sans-serif" font-size="25" font-weight="400" fill="#f5f5f6" text-anchor="start">Sample 3 recovers the missing bit. The pulse stopped one clock short of five.</text>
+</svg>

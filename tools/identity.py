@@ -312,6 +312,93 @@ def memory_chart():
     return "\n".join(out) + "\n"
 
 
+def pulse_chart():
+    """An erasure and its second observable copy in two actual VCD scans."""
+    study = json.loads((ROOT / "integration/filters/marginal-results.json").read_bytes())
+    public, extra = (study["checks"][name]["capture"] for name in ("s5", "s3"))
+    raw = "".join(word[-2] for word in public["bus"][:5])
+    age = "".join(word[0] for word in extra["bus"][:5])
+    if (
+        raw != "1x110"
+        or age != "00111"
+        or [word[1:] for word in extra["bus"]] != public["bus"]
+        or public["focus"]["opposed_through"] != 15
+        or extra["focus"]["decided_at"] != 4
+        or extra["focus"]["verdict"] != "failure"
+    ):
+        raise ValueError("The filter scan changed")
+    x0, step = 206, 128
+    gold = "#ffc06f"
+    pieces = [
+        (
+            '<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="title desc" '
+            'width="1280" height="554" viewBox="0 0 1280 554">'
+        ),
+        '<title id="title">Did the pulse last four clocks?</title>',
+        (
+            '<desc id="desc">A simulated OpenTitan trace. The input reads 1, unknown, 1, 1, 0. '
+            "The input delayed by two clocks reads 0, 0, 1, 1, 1. The high at sample 3 "
+            "recovers the missing input at 1. The signal fell one clock short of passing.</desc>"
+        ),
+        '<rect width="1280" height="554" rx="16" fill="#131518"/>',
+        mark(55, 33),
+        txt(125, 62, "WireWitness", 30, INK, 650),
+        txt(1220, 59, "OPENTITAN   /   PROBE PLANNER", 18, DIM, 500, "end", True),
+        txt(53, 139, "Did the pulse last four clocks?", 53, INK, 650),
+        txt(56, 207, "Sample", 22),
+        '<rect x="334" y="228" width="128" height="87" fill="#392e21"/>',
+        '<rect x="590" y="362" width="128" height="87" fill="#17332e"/>',
+        txt(55, 280, "Input", 27, INK, 600),
+        txt(55, 416, "Age 2", 27, INK, 600),
+    ]
+    for i in range(6):
+        x = x0 + step * i
+        pieces.append(f'<path d="M{x} 226v90 M{x} 361v89" stroke="#41444c"/>')
+        if i < 5:
+            color = {1: gold, 3: MINT}.get(i, DIM)
+            pieces.append(txt(x + step // 2, 207, i, 22, color, 600, "middle", True))
+    for word, y, color in ((raw, 255, INK), (age, 389, MINT)):
+        for i, bit in enumerate(word):
+            x = x0 + step * i
+            if bit == "x":
+                pieces.extend(
+                    [
+                        (
+                            f'<path d="M{x} {y}h128 M{x} {y}v33h128v-33" fill="none" '
+                            f'stroke="{gold}" stroke-width="2" stroke-dasharray="6 6"/>'
+                        ),
+                        txt(x + 64, y + 26, "?", 26, gold, 650, "middle", True),
+                    ]
+                )
+                continue
+            level = y if bit == "1" else y + 33
+            rising = i and word[i - 1] == "0" and bit == "1"
+            falling = i and word[i - 1] == "1" and bit == "0"
+            edge = f"M{x} {y}v33" if rising or falling else ""
+            pieces.append(f'<path d="{edge}M{x} {level}h{step}" stroke="{color}" stroke-width="4"/>')
+    pieces.extend(
+        [
+            '<path d="M398 300v38h45 M610 338h44v43" fill="none" stroke="#98acaa" stroke-width="2"/>',
+            f'<circle cx="654" cy="389" r="7" fill="{MINT}"/>',
+            txt(526, 345, "2 clocks later", 21, INK, 500, "middle"),
+            txt(897, 258, "Public pins only", 23),
+            txt(897, 299, "1011 or 1111", 32, gold, 600, mono=True),
+            txt(897, 392, "One extra probe", 23),
+            txt(897, 433, "1111, then low", 32, MINT, 600, mono=True),
+            '<path d="M55 472H1224" stroke="#41444c"/>',
+            txt(
+                55,
+                522,
+                "Sample 3 recovers the missing bit. The pulse stopped one clock short of five.",
+                25,
+                INK,
+            ),
+            "</svg>",
+        ]
+    )
+    return "\n".join(pieces) + "\n"
+
+
 def main():
     samples = scope_rows((ROOT / "integration/wbscope/readback.vcd").read_bytes())
     rows = [x for x in samples if 38 <= x["t"] <= 43]
@@ -325,6 +412,7 @@ def main():
     MEDIA.mkdir(parents=True, exist_ok=True)
     (MEDIA / "scan.svg").write_text(scan_chart())
     (MEDIA / "state.svg").write_text(memory_chart())
+    (MEDIA / "allocation.svg").write_text(pulse_chart())
     figure = chart(rows)
     (MEDIA / "trigger.svg").write_text(figure)
     (MEDIA / "social.svg").write_text(chart(rows, True))
