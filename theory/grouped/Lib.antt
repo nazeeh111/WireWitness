@@ -1,0 +1,291 @@
+-- Flatten a bus into pin occurrences. Each occurrence is free or has
+-- exactly one paying action. Shared signals appear once per owner, with
+-- the same wire ID. A purchase enables ALL its occurrences at one price.
+from std.Bool use Bool, not, true, false, false≢true, ◌&&◌, and-eq-true_iff
+from std.Logic use inl, inr, ite
+from std.Nat use ℕ, zero, suc, ◌+◌, ◌<◌, ◌≤◌, le-add_left, le-add_right
+from std.Nat use zero-le, zero-add, le_trans, le_of_eq, dec_le, lt_of_not-le, not-le_of_lt
+from std.Option use Option, none, some, get_or
+from std.Path use ◌≡◌, ◌∙◌, ap, sym, refl, subst
+from residual.Counts use Slots, capacity
+from allocation use Plan, price, Works, observe, Hit
+from access use Plant
+from scheduled use event
+from lags use Driver, Shift, Outside, tap, Scoped, edge, upper, lower, impossible
+from budget use band, required, enough
+use wires as W
+
+abbrev pub Owner : ℕ → Type 0
+Owner a = Option (Slots a)
+
+abbrev pub active : (a : ℕ) → Plan a → Owner a → Bool
+active a plan none = true
+active a plan (some i) = plan i
+
+abbrev pub charge : (a : ℕ) → (Slots a → ℕ) → Owner a → ℕ
+charge a cost none = zero
+charge a cost (some i) = cost i
+
+abbrev prepend : (a : ℕ) → Bool → Plan a → Plan (suc a)
+prepend a b rest (inl x) = b
+prepend a b rest (inr i) = rest i
+
+abbrev pub just : (a : ℕ) → Owner a → Plan a
+just a none = λ i. false
+just zero (some i) = absurd i
+just (suc a) (some (inl v)) = prepend a true (just a none)
+just (suc a) (some (inr i)) = prepend a false (just a (some i))
+
+pub selected : (a : ℕ) (o : Owner a) → active a (just a o) o ≡ true
+selected a none = refl
+selected zero (some i) = absurd i
+selected (suc a) (some (inl u)) = refl
+selected (suc a) (some (inr i)) = selected a (some i)
+
+blank : (a : ℕ) (cost : Slots a → ℕ) → price a cost (just a none) ≡ zero
+blank zero cost = refl
+blank (suc a) cost = ap (λ k. zero + k) (blank a (λ i. cost (inr i)))
+
+pub single : (a : ℕ) (cost : Slots a → ℕ) (o : Owner a) →
+    price a cost (just a o) ≡ charge a cost o
+single a cost none = blank a cost
+single zero cost (some i) = absurd i
+single (suc a) cost (some (inl u)) = ap (λ k. cost (inl u) + k) (blank a (λ i. cost (inr i)))
+single (suc a) cost (some (inr i)) =
+    ap (λ k. zero + k) (single a (λ j. cost (inr j)) (some i)) ∙ zero-add (cost (inr i))
+
+pub paid : (a : ℕ) (cost : Slots a → ℕ) (buy : Plan a) (o : Owner a) →
+    active a buy o ≡ true → charge a cost o ≤ price a cost buy
+paid a cost buy none on = zero-le
+paid zero cost buy (some i) on = absurd i
+paid (suc a) cost buy (some (inl u)) on =
+    let rest = λ (i : Slots a). buy (inr i) in
+    le_trans (le-add_right (cost (inl u)) (price a (λ i. cost (inr i)) rest))
+        (le_of_eq (ap (λ b. price (suc a) cost (prepend a b rest)) (sym on)))
+paid (suc a) cost buy (some (inr j)) on =
+    le_trans (paid a (λ i. cost (inr i)) (λ i. buy (inr i)) (some j) on) (more (buy (inl tt)))
+  where
+    more : (b : Bool) → price a (λ i. cost (inr i)) (λ i. buy (inr i)) ≤ price (suc a) cost (prepend a b (λ i. buy (inr i)))
+    more false = le-add_left (price a (λ i. cost (inr i)) (λ i. buy (inr i))) zero
+    more true = le-add_left (price a (λ i. cost (inr i)) (λ i. buy (inr i))) (cost (inl tt))
+
+-- A universal check over p physical occurrences, not over action subsets.
+abbrev pub each : (p : ℕ) → Plan p → Bool
+each zero f = true
+each (suc p) f = f (inl tt) && each p (λ i. f (inr i))
+
+member : (p : ℕ) (f : Plan p) → each p f ≡ true → (i : Slots p) → f i ≡ true
+member zero f ok i = absurd i
+member (suc p) f ok (inl u) =
+    ((and-eq-true_iff (f (inl tt)) (each p (λ i. f (inr i)))).0 ok).0
+member (suc p) f ok (inr i) = member p (λ i. f (inr i))
+    (((and-eq-true_iff (f (inl tt)) (each p (λ j. f (inr j)))).0 ok).1) i
+
+abbrev safe : ℕ → ℕ → Bool → Bool
+safe floor fee qualifies = ite (dec_le floor fee) true (not qualifies)
+
+funded : (floor fee : ℕ) (b : Bool) → safe floor fee b ≡ true → b ≡ true → floor ≤ fee
+funded floor fee b = step (dec_le floor fee)
+  where
+    step : (z : Dec (floor ≤ fee)) → ite z true (not b) ≡ true → b ≡ true → floor ≤ fee
+    step (yes ok) clean match = ok
+    step (no low) clean match = absurd (false≢true (sym (ap not match) ∙ clean))
+
+permit : (top fee : ℕ) (b : Bool) → safe (suc top) fee (not b) ≡ true →
+    fee ≤ top → b ≡ true
+permit top fee true ok low = refl
+permit top fee false ok low = absurd (not-le_of_lt (funded (suc top) fee true ok refl) low)
+
+abbrev side : ℕ → ℕ → ℕ → Bool
+side k d x = ite (dec_le x k) true (ite (dec_le x d) false true)
+
+outside : (k d x : ℕ) → side k d x ≡ true → Outside k d x
+outside k d x = step (dec_le x k) (dec_le x d)
+  where
+    step : (s : Dec (x ≤ k)) (t : Dec (x ≤ d)) →
+        ite s true (ite t false true) ≡ true → Outside k d x
+    step (yes ok) t clean = inl ok
+    step (no far) (yes young) clean = absurd (false≢true clean)
+    step (no far) (no past) clean = inr (lt_of_not-le past)
+
+-- p physical occurrences, a separately priced actions. This record
+-- specifies the problem without a claimed age or plan.
+pub record Menu (p a : ℕ) : Type 0 where
+    pub pin : Slots p → W.Wire
+    pub owner : Slots p → Owner a
+    pub cost : Slots a → ℕ
+
+pub record Checked (n m p a : ℕ) (c : W.Circuit n) (menu : Menu p a) : Type 0 where
+    pub steer : Bool → W.Bits m
+    pub forces : W.Forces n m c steer
+    pub depth : ℕ
+    pub stage : ℕ → Slots n
+    pub links : W.Links n m c stage depth
+    pub age : Slots p → ℕ
+    pub fits : (i : Slots p) → age i ≤ depth
+    pub order : (i : Slots p) → menu.pin i ≡ W.source n m c stage (age i)
+
+mod _ (n m p a : ℕ) (c : W.Circuit n) (menu : Menu p a) where
+    abbrev pub mask : Plan a → Plan p
+    mask buy i = active a buy (menu.owner i)
+
+    abbrev pub pins : Slots p → W.Move n m → Bool
+    pins i e = W.read n m c e (menu.pin i)
+
+    abbrev pub Installed : ℕ → ℕ → Plan a → ℕ → Type 1
+    Installed d h buy u = Works (W.plant n m c) (event (W.hit n m c)) d (d + h)
+        (le-add_right d h) p (λ e. false) pins (mask buy) u
+
+    abbrev pub Possible : ℕ → ℕ → ℕ → ℕ → Type 1
+    Possible d h w ceiling = (buy : Plan a) × (price a menu.cost buy ≤ ceiling) ×
+        (u : ℕ) × (u ≤ capacity w) × Installed d h buy u
+
+    abbrev pub ask : Slots p → ℕ
+    ask i = charge a menu.cost (menu.owner i)
+
+    -- A row contains one attaining implementation and separate exclusion
+    -- bounds. Its conclusion names the decoded gates and physical price
+    -- list, with no dependency on the proposed age labels or steering.
+    abbrev pub Row : ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → Type 1
+    Row d h r w floor ceiling = (r ≤ w) × (floor ≤ ceiling) ×
+        ((buy : Plan a) × (price a menu.cost buy ≡ floor) × Installed d h buy (capacity r)) ×
+        ((buy : Plan a) (u : ℕ) → Installed d h buy u →
+            (u ≤ capacity w → floor ≤ price a menu.cost buy) ×
+            (price a menu.cost buy ≤ ceiling → capacity r ≤ u))
+
+    abbrev view : Plan a → W.Move n m → Bool × (Slots p → Option Bool)
+    view buy = observe p (λ e. false) pins (mask buy)
+
+    decode : (i : Slots p) (b : Bool) → b ≡ true → (e : W.Move n m) →
+        get_or ((observe p (λ x. false) pins (λ j. b) e).1 i) false ≡ pins i e
+    decode i false on e = absurd (false≢true on)
+    decode i true on e = refl
+
+    show : (i : Slots p) (b : Bool) (x y : W.Move n m) →
+        (b ≡ true → pins i x ≡ pins i y) →
+        (observe p (λ e. false) pins (λ j. b) x).1 i ≡
+        (observe p (λ e. false) pins (λ j. b) y).1 i
+    show i false x y ok = refl
+    show i true x y ok = ap some (ok refl)
+
+    mod _ (z : Checked n m p a c menu) where
+        abbrev machine : Plant (W.Bits n) (W.Move n m)
+        machine = W.plant n m c
+        abbrev target : W.Move n m → Bool
+        target = W.hit n m c
+        abbrev held : ℕ → W.Bits n → Bool
+        held = W.held n m c z.stage
+        abbrev driver : Driver machine target (W.Bits n)
+        driver = W.driver n m c z.steer z.forces
+        abbrev shift : Shift machine target held z.depth
+        shift = W.chain n m c z.stage z.depth z.links
+
+        pub binding : pins ≡ (λ i. tap machine target held (z.age i))
+        binding = λ t i e. W.tap-law n m c z.stage menu.pin z.age z.order i e t
+
+        abbrev pub Offer : ℕ → ℕ → ℕ → Type 0
+        Offer d w ceiling = (i : Slots p) × (band d w (z.age i) ≡ true) ×
+            (charge a menu.cost (menu.owner i) ≤ ceiling)
+
+        pub necessary : (d h w : ℕ) (buy : Plan a) (u : ℕ) → u ≤ capacity w →
+            Installed d h buy u → Hit p (mask buy) (λ i. band d w (z.age i))
+        necessary d h w buy u room ok =
+            required machine target driver held z.depth shift p z.age z.fits h d w
+                (mask buy) u room (subst (λ f. Works machine (event target) d (d + h)
+                    (le-add_right d h) p (λ e. false) f (mask buy) u) binding ok)
+
+        pub extract : (d h w ceiling : ℕ) → Possible d h w ceiling → Offer d w ceiling
+        extract d h w ceiling ok =
+            let found = necessary d h w ok.0 ok.2 ok.3 ok.4 in
+            (found.0, found.1.1,
+                le_trans (paid a menu.cost ok.0 (menu.owner found.0) found.1.0) ok.1)
+
+        pub purchase : (d h w ceiling : ℕ) → Offer d w ceiling → Possible d h w ceiling
+        purchase d h w ceiling offer =
+            let o = menu.owner offer.0 in
+            let buy = just a o in
+            let ok = enough machine target driver held z.depth shift p z.age z.fits h d w
+                (mask buy) (offer.0, (selected a o, offer.1)) in
+            (buy, le_trans (le_of_eq (single a menu.cost o)) offer.2, ok.0, ok.1,
+                subst (λ f. Works machine (event target) d (d + h)
+                    (le-add_right d h) p (λ e. false) f (mask buy) ok.0) (sym binding) ok.2)
+
+        abbrev pub prices : ℕ → ℕ → ℕ → Bool
+        prices d w floor = each p (λ i. safe floor (ask i) (band d w (z.age i)))
+
+        pub price-bound : (d h w floor : ℕ) → prices d w floor ≡ true →
+            (buy : Plan a) (u : ℕ) → u ≤ capacity w → Installed d h buy u →
+            floor ≤ price a menu.cost buy
+        price-bound d h w floor checked buy u room ok =
+            let offer = necessary d h w buy u room ok in
+            let qual = λ (i : Slots p). band d w (z.age i) in
+            let seen = member p (λ i. safe floor (ask i) (qual i)) checked offer.0 in
+            le_trans (funded floor (ask offer.0) (qual offer.0) seen offer.1.1)
+                (paid a menu.cost buy (menu.owner offer.0) offer.1.0)
+
+        pub excluded : (d h w ceiling : ℕ) → prices d w (suc ceiling) ≡ true →
+            Possible d h w ceiling → ⊥
+        excluded d h w ceiling checked ok = not-le_of_lt
+            (price-bound d h w (suc ceiling) checked ok.0 ok.2 ok.3 ok.4) ok.1
+
+        pub no-tap : (d h w : ℕ) → each p (λ i. not (band d w (z.age i))) ≡ true →
+            (buy : Plan a) (u : ℕ) → u ≤ capacity w → Installed d h buy u → ⊥
+        no-tap d h w empty buy u room ok =
+            let found = necessary d h w buy u room ok in
+            false≢true (sym (ap not found.1.1) ∙
+                member p (λ i. not (band d w (z.age i))) empty found.0)
+
+        pub restricted : (ceiling : ℕ) (buy : Plan a) → price a menu.cost buy ≤ ceiling →
+            (allowed : ℕ → Type 0) → ((i : Slots p) → ask i ≤ ceiling → allowed (z.age i)) →
+            Scoped machine target driver held z.depth allowed (view buy)
+        restricted ceiling buy cheap allowed law x y t agree =
+            let e = edge machine target driver x t in
+            let f = edge machine target driver y t in
+            λ v. (false, λ i. show i (mask buy i) e f (λ on.
+                (λ j. binding j i e) ∙ agree (z.age i) (z.fits i)
+                    (law i (le_trans (paid a menu.cost buy (menu.owner i) on) cheap)) ∙
+                    sym (λ j. binding j i f)) v)
+
+        -- A late-only affordable bus rules out all capacities. This is
+        -- stronger than a failed offer at one particular bit budget.
+        pub late : (d h ceiling : ℕ) → ((i : Slots p) → ask i ≤ ceiling → d < z.age i) →
+            (buy : Plan a) → price a menu.cost buy ≤ ceiling → (u : ℕ) →
+            Installed d h buy u → ⊥
+        late d h ceiling old buy cheap = impossible machine target driver held z.depth shift
+            d h (view buy) (restricted ceiling buy cheap (λ t. d < t) old)
+
+        -- Only affordable pins in (k,D] could reduce the residual
+        -- memory of a tap at age k. Check the whole price interval once.
+        abbrev pub ages : ℕ → ℕ → ℕ → Bool
+        ages k d ceiling = each p (λ i. safe (suc ceiling) (ask i) (not (side k d (z.age i))))
+
+        pub data-bound : (k r h ceiling : ℕ) → ages k (k + r) ceiling ≡ true →
+            (buy : Plan a) → price a menu.cost buy ≤ ceiling → (u : ℕ) →
+            Installed (k + r) h buy u → capacity r ≤ u
+        data-bound k r h ceiling checked buy cheap =
+            lower machine target driver held z.depth shift k r h (view buy)
+                (restricted ceiling buy cheap (Outside k (k + r)) within)
+          where
+            within : (i : Slots p) → ask i ≤ ceiling → Outside k (k + r) (z.age i)
+            within i low =
+                let b = λ (j : Slots p). side k (k + r) (z.age j) in
+                let ok = member p (λ j. safe (suc ceiling) (ask j) (not (b j))) checked i in
+                outside k (k + r) (z.age i) (permit ceiling (ask i) (b i) ok low)
+
+        pub construct : (i : Slots p) (r h : ℕ) →
+            Installed (z.age i + r) h (just a (menu.owner i)) (capacity r)
+        construct i r h =
+            let buy = just a (menu.owner i) in
+            upper machine target held z.depth shift (z.age i) r h (z.fits i)
+                (view buy) (λ y. get_or (y.1 i) false)
+                (λ e ok. decode i (mask buy i) (selected a (menu.owner i)) e ∙ (λ t. binding t i e))
+
+        pub frontier : (i : Slots p) (r h w ceiling : ℕ) → r ≤ w → ask i ≤ ceiling →
+            prices (z.age i + r) w (ask i) ≡ true →
+            ages (z.age i) (z.age i + r) ceiling ≡ true →
+            Row (z.age i + r) h r w (ask i) ceiling
+        frontier i r h w ceiling span range fees bounds =
+            (span, range, (just a (menu.owner i), single a menu.cost (menu.owner i), construct i r h),
+             λ buy u ok.
+                (λ room. price-bound (z.age i + r) h w (ask i) fees buy u room ok,
+                 λ cheap. data-bound (z.age i) r h ceiling bounds buy cheap u ok))

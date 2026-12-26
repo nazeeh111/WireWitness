@@ -295,6 +295,28 @@ JOBS = [
         ),
     ),
     (
+        "grouped",
+        "theory/grouped/Lib.antt",
+        ("nat",),
+        (
+            "single",
+            "selected",
+            "paid",
+            "binding",
+            "necessary",
+            "extract",
+            "purchase",
+            "price-bound",
+            "excluded",
+            "no-tap",
+            "restricted",
+            "late",
+            "data-bound",
+            "construct",
+            "frontier",
+        ),
+    ),
+    (
         "spacing",
         "theory/spacing/Lib.antt",
         (),
@@ -997,6 +1019,7 @@ def check(args, folder):
             "lags",
             "budget",
             "wires",
+            "grouped",
             "spacing",
             "potential",
             "ring",
@@ -1025,6 +1048,7 @@ def check(args, folder):
             "lags": ("access", "sticky", "allocation", "scheduled"),
             "budget": ("access", "sticky", "allocation", "scheduled", "lags"),
             "wires": ("access", "sticky", "allocation", "scheduled", "lags"),
+            "grouped": ("access", "sticky", "allocation", "scheduled", "lags", "budget", "wires"),
             "spacing": ("access",),
             "potential": ("access", "spacing"),
             "ring": ("access", "spacing"),
@@ -1036,7 +1060,11 @@ def check(args, folder):
         for library in chain.get(name, ()):
             dep = project / library
             (dep / "src").mkdir(parents=True)
-            (dep / "antt-project.json").write_text(json.dumps({"name": library, "mounts": mounts}))
+            dependency = {"name": library, "mounts": mounts}
+            if library == "wires":
+                dependency["native-extensions"] = ["nat"]
+                imported[dep / "src/Nand.antt"] = "kernel/specs/Lib.antt"
+            (dep / "antt-project.json").write_text(json.dumps(dependency))
             mounts[library] = str(dep.resolve())
             imported[dep / "src/Lib.antt"] = f"theory/{library}/Lib.antt"
         (project / "antt-project.json").write_text(json.dumps(settings))
