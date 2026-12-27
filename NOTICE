@@ -46,6 +46,11 @@ is copyright (c) 2014-2018 Alex Forencich. The MIT permission notice and
 disclaimer are included at the top of that source file.
 https://github.com/alexforencich/verilog-axis/blob/48ff7a7e2ef782cf778d47910cf85835c64b1bce/rtl/axis_register.v
 
+The unmodified stream converter in integration/width_trial/axis_adapter.v
+is copyright (c) 2014-2023 Alex Forencich. The MIT permission notice
+and disclaimer are included at the top of that file.
+https://github.com/alexforencich/verilog-axis/blob/48ff7a7e2ef782cf778d47910cf85835c64b1bce/rtl/axis_adapter.v
+
 The unmodified AXI-Lite write interface in integration/axil_write/axil_reg_if_wr.v
 is copyright (c) 2021 Alex Forencich. The original MIT permission notice
 and disclaimer accompany the source file.

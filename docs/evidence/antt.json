@@ -11616,6 +11616,47 @@
       "sha256": "3bc7022355b54269101ff0f758fe787a9f1284a06accce406897bde94a6a4f6e",
       "source": "theory/support/Lib.antt"
     },
+    "tag": {
+      "claims": {
+        "tag-certificate": {
+          "axioms": [],
+          "content": {
+            "lines": 25,
+            "sha256": "6dad1a1e3004156b2304a4fe76a00c708b0ef65bd3daa4f29781650eb8a2a240"
+          },
+          "dependencies": 59,
+          "kernels": [
+            "new",
+            "proved"
+          ],
+          "native_items": 0,
+          "statement": "89a0f081fb8234e4b14c37fc716066d3fea990087014055579525e6d1bfab718"
+        },
+        "tag-check": {
+          "axioms": [],
+          "content": {
+            "lines": 16,
+            "sha256": "48be71df6472444fecb88161b252050d0abd5d4ab7de66f91becb4473c0ac5a9"
+          },
+          "dependencies": 45,
+          "kernels": [
+            "new",
+            "proved"
+          ],
+          "native_items": 0,
+          "statement": "f871e0041df3280c31c2c66fa2fae2dd512646b80cfd5766a731abcf33797f58"
+        }
+      },
+      "declarations": 17,
+      "extensions": [],
+      "imports": {
+        "theory/disjoint/Lib.antt": "7d0351e9007e8524a2a8a8ff70264f39dda231dd10ccbffba1f039739f9dd6b9",
+        "theory/firsthit/Lib.antt": "5f3cc2bcfbd653112da0b8677e50891f86bc4228bfbf1c00c25bc90d0ea70197",
+        "theory/packing/Lib.antt": "221dae7ebf085adbaba0aa6bf426366cd079e372a2813930fd613b449a306798"
+      },
+      "sha256": "005dc1e0c46da4288bdf332fce19010a8b4e28d47d48bfbbd8017d60416f795c",
+      "source": "theory/tag/Lib.antt"
+    },
     "terminal": {
       "claims": {
         "adjacency": {

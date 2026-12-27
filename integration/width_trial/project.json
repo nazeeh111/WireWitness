@@ -1,0 +1,30 @@
+{
+  "top": "adapter",
+  "sources": [
+    "axis_adapter.v",
+    "adapter.sv"
+  ],
+  "parameters": {
+    "IN_BITS": 8,
+    "OUT_BITS": 16
+  },
+  "clock": "clk",
+  "reset": {
+    "signal": "rst",
+    "active": 1
+  },
+  "start": "any",
+  "event": "s_valid && s_ready && m_valid && !m_ready",
+  "observed": [
+    "s_valid",
+    "s_ready",
+    "m_valid",
+    "m_ready"
+  ],
+  "assume": [
+    "!first || !s_valid",
+    "!held || (s_valid && (saved_last == s_last))"
+  ],
+  "history": 0,
+  "delay": 0
+}
