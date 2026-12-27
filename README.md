@@ -21,7 +21,7 @@ An OpenTitan filter needs five consecutive highs. Your trace lost one input read
 2. Select **Recover the missing bit with Age 2**. An existing history register exposes sample 1 again at sample 3. The bit was high. When the input falls at sample 4, the answer is certain.
 3. Give the monitor **one data bit**. See why it now needs two extra wires. Inspect the histories a cheaper monitor would confuse, then download the RTL, both recordings and the evidence.
 
-[Learn the workflow](LEARN.md) · [Latest release](https://github.com/nazeeh111/WireWitness/releases/latest) · [Check the proof bytes](replay/README.md) · [Install or build](docs/install.md)
+[Learn the workflow](LEARN.md) · [Download 0.9.0](https://github.com/nazeeh111/WireWitness/releases/tag/v0.9.0) · [Clean install and proof replay](https://github.com/nazeeh111/WireWitness/actions/runs/52097331412) · [Check the proof bytes](replay/README.md) · [Install or build](docs/install.md)
 
 The [probe planner](docs/allocation.md) finds four minimum-price choices. The monitor assumes intact inputs. The missing reading is in the recording. [Native Rattle](kernel/src/main.rt) checks the evidence for the reported price intervals. [AnTT proofs](docs/verification.md#pricing-probes-against-data-memory) establish the underlying arguments and check five small scheduled monitors down to their decoded case tables. Both tools come from [Anthropic's Rattle project](https://github.com/anthropics/rattle).
 
@@ -49,7 +49,7 @@ Select each of the three explanations. Either of two presence marks could be wro
 
 For a browser-only tour, [open the studio](https://nazeeh111.github.io/WireWitness/) or run `python3 ww studio --offline studio.html`. The file contains six recorded projects, their RTL, waveforms and downloadable evidence. New compilations run locally.
 
-For checked results, [install](docs/install.md) Python 3.10+, Yosys, Z3, Icarus Verilog and the native checker. Take the EDA tools from the OSS CAD Suite release named in that guide, because older distribution packages can fail with a confusing error. The [Linux x86-64 archive](https://github.com/nazeeh111/WireWitness/releases/latest) includes the checker. The Python host has no third-party runtime dependencies. Run these commands in the archive or checkout root with fresh output paths.
+For checked results, [install](docs/install.md) Python 3.10+, Yosys, Z3 and Icarus Verilog. Use the OSS CAD Suite release named in the install guide, because an older Yosys such as Ubuntu's 0.33 can fail the build. The [Linux x86-64-v3 archive](https://github.com/nazeeh111/WireWitness/releases/tag/v0.9.0) includes both native Rattle programs. The Python host has no third-party runtime dependencies. Run these commands in the archive or checkout root with fresh output paths.
 
 ```sh
 ./ww doctor
