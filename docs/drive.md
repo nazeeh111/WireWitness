@@ -1,0 +1,102 @@
+# Can a faulty trigger pass this test?
+
+[Try the seven-clock experiment](https://nazeeh111.github.io/WireWitness/drive.html) · [AXI source and rules](../integration/axis_scan/trial/README.md) · [Held-out width converters](../integration/width_trial/README.md) · [Measurements](../benchmarks/trial/README.md)
+
+A sticky bit remembers that an event happened. Once it is high, a second event cannot change it. **A trigger can be wrong on exactly the cycles when nobody can see the error.**
+
+[![At edge 6 both triggers fire. At edge 7 only the faulty one fires, yet sticky stays high for both.](media/drive.svg)](https://nazeeh111.github.io/WireWitness/drive.html)
+
+The four pins are input valid, input ready, output valid and output ready, left to right. At `1110` the AXI Stream register accepts an input during an output stall. At `1010` it cannot accept another. A trigger missing the input-ready test keeps firing. Every route to that second word already went through a real hit.
+
+## See the fault in a minute
+
+1. Open [the lab](https://nazeeh111.github.io/WireWitness/drive.html). The two sticky readings agree. The example fault still fits.
+2. Choose **Read alarm before edge 7**. Now only the reference fits. The diamond samples the combinational alarm just before the clock. The circles sample the settled sticky level just after it.
+3. Omit any one of the three readings. The coral trace shows a wrong trigger that passes every remaining check. Use **Full test** to put all readings back.
+4. Switch to **AXI · Boolean · 17 clocks**. Choose **Sticky only**. More behaviors survive when an implementation can have an arbitrary truth table.
+5. Try both **Controller** experiments. One more direct reading cuts the test from nine clocks to five. Both need three readings in total.
+
+For a local simulation, download **Lab ZIP** and **Save experiment.sv** from the same example. Put `experiment.sv` next to the extracted `project.json`. Use a fresh directory and run
+
+```sh
+iverilog -g2012 -s ww_trial -o experiment.vvp evidence/instrumented.sv experiment.sv
+vvp experiment.vvp +waves
+```
+
+The browser file includes the selected **fault** and the edited test. With the catching site omitted, expect `EXPERIMENT MATCH`. Restore it, save again and expect a mismatch with the edge, pin and two values. Open `trial.vcd` in a waveform viewer. The testbench records the sample number, pin word, enables, expected values and actual outputs. The `+waves` option writes a local file. A match means this faulty implementation passed these checks.
+
+The ZIP always preserves the original experiment. Keep its `evidence/` directory intact. With [the installed tools](install.md), run `wirewitness trial project.json --replay evidence` and `wirewitness replay evidence/closed.ww`. When using the Linux archive, substitute the absolute path to its `ww` executable. Project replay reimports RTL, rebuilds every proof question, checks the answers and reruns the hardware checks. Standalone replay needs only the completed transcript and the native reader. It checks the encoded questions without establishing what source they came from.
+
+## Compile the experiment
+
+Run from a source checkout with [both native programs](install.md#community-bootstrap), Yosys, Z3 and Icarus Verilog. Each output directory must be new.
+
+```sh
+python3 -B integration/axis_scan/trial/study.py --projects-only --out build/traffic
+./ww trial build/traffic/quiet.json --family cube -o build/pulse
+./ww trial build/traffic/quiet.json --replay build/pulse
+./ww replay build/pulse/closed.ww
+```
+
+Open `build/pulse/report.html`. A local report starts with all readings enabled. The public lab deliberately opens with one missing. Probe labels in the JSON are least significant bit first. Waveform words are displayed most significant bit first. Edges start at 1 and include resets. A reset has no required pre-edge probe word.
+
+| Output | Purpose |
+| --- | --- |
+| `monitor.sv` | Synthesizable reference trigger with valid, alarm and sticky outputs |
+| `instrumented.sv` | Flattened DUT with the chosen taps and an instance of the trigger |
+| `attached.sv` | When the taps are accessible, a wrapper to compile with the original RTL and monitor |
+| `trial.sv` | Clocked Icarus harness for the full test. Define `WW_REFERENCE` to inspect all ordinary samples as well as the chosen ones |
+| `alternative.sv` | A concrete faulty replacement. When sticky is insufficient, this one agrees on every sticky-only drive |
+| `report.json` | Drive commands, expected samples, lower bounds, physical pin order and the alternatives for each deletion |
+| `trial.json`, `proof.json` and `closed.ww` | Monitor and control graph, search evidence, native proof trees and the exact completed byte stream |
+| `manifest.json` | Source, netlist and file digests checked against the project on replay |
+
+The HTML is included for tests of at most 8,192 clocks with up to 8 MiB of input artifacts. On up to 16 legal words and 128 readings the viewer counts distinct truth tables on legal inputs. For larger cases the viewer can still show distinct passing faults from the deletion witnesses. The UI labels this as a lower bound. Browser counts, edits and generated fault simulations are outside the native certificate.
+
+## Bring a trigger
+
+Start with a [project](projects.md) describing single-clock RTL and a Boolean event. Set `history` and `delay` to zero, declare a reset and use `start: "any"` or `"reachable"`. The monitor proof uses that start condition. The test always starts with a sampled common reset. The driver can reset again. Every ordinary command must satisfy the project assumptions. The output is conditional on the test actually delivering those commands and pin words.
+
+- By default the compiler selects a reference monitor, then prices tests of that monitor's input bus. A smaller or larger monitor could have different test costs.
+- `--keep-pins` retains all fixed observations, even if the implementation ignores some. There must be no probe purchase menu. Distinct top-level connector positions can alias in bypass mode. In that case they do not vary independently.
+- `--from-build DIR` replays a checked zero-age build and keeps its detector. This option and `--keep-pins` are mutually exclusive.
+- `--family boolean` tests against every combinational function on the legal pin words. `--family cube` tests constants and ANDs of positive or negated pins. It requires a reference expressible in this smaller class on the legal words.
+- `--raw-budget N` permits up to N pre-edge alarm readings to shorten the test. If N is too small, `over_budget` reports the minimum needed and gives a test at that price.
+- `--drive-limit N` bounds stored search states. At the limit the planner can use independent prefixes from reset. Check the clock interval before calling this fallback shortest.
+- `--no-eda` omits the separate EDA validations for this invocation. Both native programs remain mandatory. The JSON printed by `--json` reports EDA status separately from the saved mathematical report.
+
+Try the same trigger with two access budgets.
+
+```sh
+./ww trial examples/trial/reserve/project.json --family cube -o build/one
+./ww trial examples/trial/reserve/project.json --family cube --raw-budget 2 -o build/two
+```
+
+| Case | Direct reads | Settled sticky reads | Clocks |
+| --- | ---: | ---: | ---: |
+| Minimum direct access | 1 | 2 | 9 |
+| One additional direct read available | 2 | 1 | 5 |
+
+## What an optimum means
+
+The compiler first minimizes the number of direct alarm readings. It then seeks the shortest drive at the chosen allowance. A second bound counts **all** readings, including the sticky bits. A read before and after one edge costs two readings. Each lower bound answers a different question.
+
+| Field | Scope |
+| --- | --- |
+| `minimum_raw` | Minimum number of direct alarm readings on any drive, even with unlimited sticky readings |
+| `clock_lower` to `clocks` | Lower bound and constructed length with at most `clock_bound_at_raw` direct readings |
+| `read_lower` to `len(readings)` | Bounds on the fewest total one-bit readings on any drive of any finite length |
+| `read_lower_on_drive` to `len(readings)` | Bounds when commands and resets are fixed, allowing different reading positions |
+| `clock_optimal`, `read_optimal` and `read_optimal_on_drive` | True only when the corresponding interval closes |
+
+Deletion witnesses show that every chosen reading is essential **in this test**. A different arrangement can still be cheaper. For example, on an all-zero two-word target, either of two raw readings is necessary if those are the only sites offered. One low sticky reading after both words rules out both single-word faults.
+
+There is also a genuine limitation of the global bound. Suppose a drive can visit any two out of three words after reset, then repeats the second word forever. The target is zero. Every pair of single-entry faults can be detected by one low sticky reading, but no single reading tests all three. The packing argument proves only one reading is necessary. Two suffice and are necessary. This case is an [executable regression](../tests/test_trial.py).
+
+## Assumptions and limits
+
+The candidate is a **memoryless combinational alarm** of the stated pins. The common reset, validity gating and sticky OR register are trusted. There is no monitor feedback into the DUT, and all levels are settled binary values at the specified phases. A stuck latch, hidden state, miswired pins, a missed reset, or inconsistent drive timing can invalidate this interpretation. A two-state check does not resolve X or Z in an actual acquisition. The test is not an assertion of AXI compliance.
+
+The control model supports up to 64 live state bits, 128 reachable control representatives, 4,096 distinct moves and 256 legal alarm words. It requires a unique reset image in that model. It may prove that stale data behind a cleared valid bit can be erased when reasoning about behavior. The physical design is unchanged. Other reset uncertainty can prevent compilation. Additional size, solver and native-check budgets apply. A limit, unsupported input or failed proof gives no impossibility verdict.
+
+[How the evidence works](trial-proof.md) · [Compare measured searches](../benchmarks/trial/README.md) · [Test a real width converter](../integration/width_trial/README.md) · [One-bit mailbox proof](trial.md)

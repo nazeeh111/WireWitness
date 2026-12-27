@@ -42,6 +42,11 @@ jobs:
           python3 -B tests/frames/stream.py --prepare-only
           python3 -B tests/frames/mailbox.py
           python3 -B -m unittest discover -s tests -p test_replay.py -v
+      - name: Check trial costs, held-out reports and paired routes
+        run: |
+          python3 -B benchmarks/trial/audit.py
+          python3 -B integration/width_trial/audit.py
+          python3 -B tools/drive_lab.py
       - run: python3 -B benchmarks/residual/audit.py
       - run: python3 -B benchmarks/residual/legal.py --audit
       - run: python3 -B benchmarks/residual/pulse.py --audit
@@ -73,6 +78,7 @@ jobs:
           python3 tools/channel_lab.py --render
           python3 tools/state_lab.py --render
           python3 tools/trigger_lab.py --render
+          python3 -B tools/drive_lab.py --render
           python3 tools/allocation_lab.py --render
           python3 tools/loss_lab.py --render
           python3 tools/deep_lab.py --render
@@ -123,6 +129,10 @@ jobs:
         run: |
           make check-logic
           diff -u docs/evidence/antt.json build/antt.json
+      - name: Reject four changes to site accounting, rise detection and the clock bound
+        run: python3 -B tests/check_site_rejections.py
+      - name: Rebuild trigger tests and compare native, simulated and routed results
+        run: make trial-study
       - run: make quote
       - run: python3 -B tests/check_prefix_quotation.py
       - run: make adaptive-proof

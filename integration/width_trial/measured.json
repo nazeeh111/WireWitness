@@ -1,7 +1,7 @@
 {
   "cases": {
     "16x8/boolean": {
-      "compile_ns": 1070978052,
+      "compile_ns": 845975641,
       "exit": 0,
       "kernel": "9664eb2701e2a98ca8a0a2e52a4aebd40e28584494325bb3b78f4b612f3ad90b",
       "monitor_sha256": "18bf989a5b0dd0cc815cd2639cf7c207a9bbf3bbaac2510530925fa2395362c7",
@@ -131,7 +131,7 @@
       "transcript_sha256": "66d895989258c96def4280eccb2c84d22beccf43ab267584c2dc0ff6e1ba36e0"
     },
     "16x8/cube": {
-      "compile_ns": 1163157771,
+      "compile_ns": 829514451,
       "exit": 0,
       "kernel": "9664eb2701e2a98ca8a0a2e52a4aebd40e28584494325bb3b78f4b612f3ad90b",
       "monitor_sha256": "18bf989a5b0dd0cc815cd2639cf7c207a9bbf3bbaac2510530925fa2395362c7",
@@ -261,7 +261,7 @@
       "transcript_sha256": "b132aa31f5dc9e2c3b969bb388972281c5ec8398c610c5b9a89cd0cd32beb19c"
     },
     "64x8/boolean": {
-      "compile_ns": 1556679192,
+      "compile_ns": 1273166763,
       "exit": 0,
       "kernel": "9664eb2701e2a98ca8a0a2e52a4aebd40e28584494325bb3b78f4b612f3ad90b",
       "monitor_sha256": "18bf989a5b0dd0cc815cd2639cf7c207a9bbf3bbaac2510530925fa2395362c7",
@@ -397,7 +397,7 @@
       "transcript_sha256": "dbf1617a217fdd24219cd3c39c28926cc4d31d13a745126d54c3c977fd5fb8da"
     },
     "64x8/cube": {
-      "compile_ns": 1508735356,
+      "compile_ns": 1245342792,
       "exit": 0,
       "kernel": "9664eb2701e2a98ca8a0a2e52a4aebd40e28584494325bb3b78f4b612f3ad90b",
       "monitor_sha256": "18bf989a5b0dd0cc815cd2639cf7c207a9bbf3bbaac2510530925fa2395362c7",
@@ -533,7 +533,7 @@
       "transcript_sha256": "9be6a3e4db1726e6e4837417d32e32e58ae9fed7d2b9ca6eb0499a96b7624cb4"
     },
     "8x16/boolean": {
-      "compile_ns": 1552716960,
+      "compile_ns": 1295788059,
       "exit": 0,
       "kernel": "9664eb2701e2a98ca8a0a2e52a4aebd40e28584494325bb3b78f4b612f3ad90b",
       "monitor_sha256": "18bf989a5b0dd0cc815cd2639cf7c207a9bbf3bbaac2510530925fa2395362c7",
@@ -684,7 +684,7 @@
       "transcript_sha256": "82b831faba495ca114d3393a5af793a21945c24adc960f0c5e3c1fcc6ca6cdee"
     },
     "8x16/cube": {
-      "compile_ns": 1564191117,
+      "compile_ns": 1270349588,
       "exit": 0,
       "kernel": "9664eb2701e2a98ca8a0a2e52a4aebd40e28584494325bb3b78f4b612f3ad90b",
       "monitor_sha256": "18bf989a5b0dd0cc815cd2639cf7c207a9bbf3bbaac2510530925fa2395362c7",
@@ -820,15 +820,15 @@
       "transcript_sha256": "5ac2b238d8903472cc55fe9be253a8a6edb6956db2a5cb5df772fd9c791b6e64"
     },
     "8x64/boolean": {
-      "compile_ns": 2625580216,
+      "compile_ns": 2174580523,
       "exit": 0,
       "kernel": "9664eb2701e2a98ca8a0a2e52a4aebd40e28584494325bb3b78f4b612f3ad90b",
       "monitor_sha256": "18bf989a5b0dd0cc815cd2639cf7c207a9bbf3bbaac2510530925fa2395362c7",
       "normalization": {
         "active": 1,
-        "enable": 498,
+        "enable": 500,
         "payload": [
-          496
+          498
         ]
       },
       "outcome": "checked",
@@ -971,15 +971,15 @@
       "transcript_sha256": "72205a330fca8abb10b9d6550bf25649086c40a89f93875161e3e57dae65d738"
     },
     "8x64/cube": {
-      "compile_ns": 2537671525,
+      "compile_ns": 2152025285,
       "exit": 0,
       "kernel": "9664eb2701e2a98ca8a0a2e52a4aebd40e28584494325bb3b78f4b612f3ad90b",
       "monitor_sha256": "18bf989a5b0dd0cc815cd2639cf7c207a9bbf3bbaac2510530925fa2395362c7",
       "normalization": {
         "active": 1,
-        "enable": 498,
+        "enable": 500,
         "payload": [
-          496
+          498
         ]
       },
       "outcome": "checked",
@@ -1107,7 +1107,7 @@
       "transcript_sha256": "1f2c09120595f18f2bde8bcf5295f29776985438e1d7a5a4e8d629e905ee01b0"
     },
     "8x8/boolean": {
-      "compile_ns": 700427700,
+      "compile_ns": 531616971,
       "exit": 0,
       "kernel": "9664eb2701e2a98ca8a0a2e52a4aebd40e28584494325bb3b78f4b612f3ad90b",
       "monitor_sha256": "c5f7c291e20cddd3eb43b9ea78f8e022edbc09c811dc34d0ffd5e7a259a7b3d1",
@@ -1208,7 +1208,7 @@
       "transcript_sha256": "719f8b70cdf7d72342ab51ff444ca38eacfff5959696ca5444c0a4345a41eb7b"
     },
     "8x8/cube": {
-      "compile_ns": 843122142,
+      "compile_ns": 627032001,
       "exit": 0,
       "kernel": "9664eb2701e2a98ca8a0a2e52a4aebd40e28584494325bb3b78f4b612f3ad90b",
       "monitor_sha256": "c5f7c291e20cddd3eb43b9ea78f8e022edbc09c811dc34d0ffd5e7a259a7b3d1",

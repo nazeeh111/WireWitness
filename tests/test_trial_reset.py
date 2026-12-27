@@ -70,8 +70,12 @@ endmodule
         # The disabled initial is a generate body. Deleting it would
         # disable the defparam and silently change the pin's polarity.
         src = (
-            header + guard + "child u(d,pin);\nif (W==1)\n" + guard
-            + "defparam u.INV=1;\nendmodule\n" + child
+            header
+            + guard
+            + "child u(d,pin);\nif (W==1)\n"
+            + guard
+            + "defparam u.INV=1;\nendmodule\n"
+            + child
         )
         w = project(src, observed=("d",)).window
         self.assertEqual(w.event, -w.observed[0].ref)
