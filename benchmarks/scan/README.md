@@ -1,5 +1,7 @@
 # How long can one write stay ambiguous?
 
+For a different question, [compare three ways to explain a mismatched trigger](flips.md) on a 900-edge OpenTitan recording.
+
 At sample 8 a write arrives at an eight-entry FIFO. Two read requests are missing from the recording. One full flag can settle the question 200,006 clocks later.
 
 Run from the repository root with [the native checker and EDA tools](../../docs/install.md). Choose a fresh output path each time.

@@ -9,7 +9,8 @@ The event is a high `filter_i` input on a 128-stage OpenTitan filter. The record
 1. Start with **Filter · Known flipped**. The top panel checks the whole capture. The gold sample in the waveform selects the event you are asking about.
 2. Follow the three lane buttons. The input could have been read directly at 14, in stage 30 at 45 or in stage 126 at 141. All three marks are low. The buttons move the view and keep the launch selected. The physical lanes are 0, 2, 1 in time order.
 3. Select **Flags · 141** or **Report 141**. Both keep 14 selected as the launch. The word is `1101`. A high Known bit claims there was a reading. The low Alarm bit then claims the input was clear. Prior sticky is high because an earlier event was reported.
-4. Select **Restore Known**. The [original recording](../integration/erasures/qualified/marked.vcd) reads `1001`. All 900 sampled flag words now match. **Two histories** still shows opposite values of the input at 14. Neither flag word is a source of evidence for the launch.
+4. Inspect the **three one-bit explanations**. Each button jumps to the relevant sample and leaves the VCD unchanged. Notice which of the three presence marks is missing from the list.
+5. Select **Restore Known**. The [original recording](../integration/erasures/qualified/marked.vcd) reads `1001`. All 900 sampled flag words now match. **Two histories** still shows opposite values of the input at 14. Neither flag word is a source of evidence for the launch.
 
 The first trace is a negative control. We changed just the Known bit for one sampled interval in a copy of an Icarus VCD. Both scans use the same [installed design](../integration/erasures/qualified/word.md). A mismatch in a new capture could also indicate a wiring, reset or sampling error.
 
@@ -25,7 +26,7 @@ The hypothesis here is that a single mark was misrecorded. Keep every recorded p
 
 The low mark at 14 normally makes that payload irrelevant. If you instead hypothesize that the mark was high, the stored 1 must be respected. Only the two later marks can explain the full altered flag word in this local test. Rechecking the flags alone cannot determine which mark, if any, was recorded incorrectly.
 
-[Read the two concrete AnTT checks](verification.md#checking-the-900-edge-opentitan-trace). One proves the local contradiction and the three counterfactuals without a native extension. The other checks reset, warmup, alignment and all four flags across both recordings using the native `nat` extension. Use a checkout containing `make flag-proof` for these additional checks. The 0.7.0 downloads contain the original VCDs and native scan evidence.
+[Read the two concrete AnTT checks](verification.md#checking-the-900-edge-opentitan-trace). The first proof rules out every other single coordinate without a native extension. The second constructs full histories for all three alternatives and checks reset, warmup, alignment and all four flags using the native `nat` extension. Use WireWitness 0.8.0 or a checkout containing `make flag-proof`. To replay a [0.7.0 gallery](https://github.com/nazeeh111/WireWitness/releases/tag/v0.7.0) archive with its original evidence, omit `--single-flips`.
 
 ## Replay both captures
 
@@ -36,7 +37,7 @@ ww qualify project.json --replay evidence
 for capture in marked changed
 do
   ww scan project.json "$capture.vcd" --from-qualification evidence \
-    --tap-bus capture.probe --present-bus capture.present --report-bus capture.flags \
+    --tap-bus capture.probe --present-bus capture.present --report-bus capture.flags --single-flips \
     --clock capture.clk --reset-net capture.rst_n --skip 1 --anchor reset \
     --at 14 --replay "$capture"
 done
@@ -44,7 +45,7 @@ done
 
 Use `-o "view-$capture"` in place of `--replay "$capture"` for new HTML reports. From a checkout use `python3 -B tools/check_scan.py` to check the embedded files, replay both experiments and reproduce the entire page including its four AXI scans.
 
-The [pair simulation](../integration/erasures/qualified/flag_pair.sv) drives the two displayed source histories through the original and instrumented filters. It compares each marked tap and all four flags against the original recording at 900 edges per history. The DUT outputs must agree before and after each edge within each run. Enable was unrecorded, so the test sets it low every fourth clock. It never drives the intentionally altered flag into the monitor.
+The [simulation](../integration/erasures/qualified/flag_pair.sv) drives four histories through both filters. Two reproduce the original recording with opposite values at launch 14. Two more reproduce the altered report by raising just one presence bit each, completing the corresponding X payload to zero. It compares every marked tap and all four flags at 900 edges per history. The DUT outputs must agree before and after each edge within each run. Enable was unrecorded, so the test sets it low every fourth clock. It never drives the intentionally altered flag into the monitor.
 
 | What is being counted? | Result on the original 900 samples |
 | --- | --- |
@@ -82,5 +83,15 @@ X and Z in the recording are unavailable observations of two-state levels. The e
 `timeline.csv` shows `reported_flags` and the words possible **before** looking at the current flag word. An empty prediction field after the first conflict means that comparisons stopped. Sticky records earlier alarms, excluding the current edge. A partial word can leave both entering sticky values possible. Each new report can narrow that set.
 
 For a failure, read `first_mismatch.reports.start` through `first_mismatch.sample`. If `needs_reset` is false, this is the shortest contiguous suffix of reports at that failure that rules out both entering sticky values, holding all tap evidence fixed. It need not be a smallest set of individual bits. If `needs_reset` is true, an entering sticky of one could explain the prefix. The observed reset excludes that explanation.
+
+## Find every single-bit explanation
+
+Add `--single-flips` to the report check. Each alternative reverses one recorded zero or one at one acquisition. Reversing a low mark to high makes its recorded data binding. The clock, reset, wiring, pin ages and schedule stay fixed. X and Z may be completed but never count as changes. Two samples of a held signal are two acquisitions. A persistent hardware fault may affect many of them.
+
+Inspect `flag_audit.single_flips`. A `checked` result gives the complete `count` for this model, totals by field and up to 12 examples in sample order. Zero means no single allowed reversal can explain the whole trace. `not_needed` leaves the count null when the original capture fits. No VCD or event verdict changes. Each alternative is a separate hypothetical acquisition.
+
+In `timeline.csv` the hexadecimal masks `flip_report`, `flip_present` and `flip_probe` locate **all** alternatives. Bit zero is the least significant bit. For example, sample 45 has `flip_present=0x4`, identifying physical lane 2. Sample 141 has `flip_report=0x4` for Known and `flip_present=0x2` for physical lane 1. Each set bit would work on its own. Empty fields mean no search ran.
+
+[Compare the three algorithms](../benchmarks/scan/flips.md) or [inspect the two-pass proof](verification.md#explaining-the-discrepancy-with-one-recorded-bit).
 
 [Native Rattle checks](../src/wirewitness/flag_audit.py) cover the distinct reading and flag transitions submitted by the host. [AnTT](verification.md#checking-a-partially-recorded-reporter) establishes the abstract completion and prefix rules. Wire names, timestamps, grouping into launches, traversal and the connection to installed hardware still need independent scrutiny. A matching capture establishes agreement on these samples only.

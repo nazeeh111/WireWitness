@@ -15,6 +15,7 @@ def earlier_view(saved, rebuilt):
         saved,
         rebuilt,
         {
+            "78ff9b9367dc63fef0df71047949516ab478c302e55c9427b0f30dfcd69dc018",  # 0b2fab5
             "52e1e0d464691eeeb211609c6859b0d0d6a81b4dc3c492bae36336df5440b411",  # 0.7.0
             "ca4ac6d9f2be229b4d97db8a7286e140cbc4239b19165a7a3bad7337e482e810",
             "f6268b83d0436cc26cd50e812562d3a27ec6476027f444a968b1bd9ad06f7bd1",
@@ -79,6 +80,8 @@ def case(scan, files, *, label=None, capture=None):
     report["focus"]["time"] = str(report["focus"]["time"])
     if issue := report.get("flag_audit", {}).get("first_mismatch"):
         issue["time"] = str(issue["time"])
+    for option in report.get("flag_audit", {}).get("single_flips", {}).get("examples", []):
+        option["time"] = str(option["time"])
     return {
         "label": label or report["top"],
         "report": report,

@@ -1,0 +1,1193 @@
+{
+  "cases": [
+    {
+      "case": "filter",
+      "edges": 900,
+      "eligible_bits": 8317,
+      "input": "1aac230eebc88090454107ad7138a52cedfb00687af3b45e04eb3bf654c24c40",
+      "options": 3,
+      "runs": {
+        "host": [
+          {
+            "cpu_ns": 7941024,
+            "peak_bytes": 32989184,
+            "prior_peak_bytes": 32989184,
+            "wall_ns": 7946385
+          },
+          {
+            "cpu_ns": 8144383,
+            "peak_bytes": 32882688,
+            "prior_peak_bytes": 32882688,
+            "wall_ns": 8149898
+          },
+          {
+            "cpu_ns": 8255403,
+            "peak_bytes": 32972800,
+            "prior_peak_bytes": 32972800,
+            "wall_ns": 8260515
+          },
+          {
+            "cpu_ns": 7979444,
+            "peak_bytes": 32927744,
+            "prior_peak_bytes": 32927744,
+            "wall_ns": 7984408
+          },
+          {
+            "cpu_ns": 8173458,
+            "peak_bytes": 32727040,
+            "prior_peak_bytes": 32727040,
+            "wall_ns": 8179008
+          }
+        ],
+        "parallel": [
+          {
+            "cpu_ns": 11841092,
+            "peak_bytes": 32997376,
+            "prior_peak_bytes": 32997376,
+            "wall_ns": 11846285
+          },
+          {
+            "cpu_ns": 12041907,
+            "peak_bytes": 32907264,
+            "prior_peak_bytes": 32907264,
+            "wall_ns": 12047859
+          },
+          {
+            "cpu_ns": 11945408,
+            "peak_bytes": 32985088,
+            "prior_peak_bytes": 32985088,
+            "wall_ns": 11952594
+          },
+          {
+            "cpu_ns": 11865782,
+            "peak_bytes": 32817152,
+            "prior_peak_bytes": 32817152,
+            "wall_ns": 11898970
+          },
+          {
+            "cpu_ns": 11813944,
+            "peak_bytes": 32907264,
+            "prior_peak_bytes": 32907264,
+            "wall_ns": 11821040
+          }
+        ],
+        "rescan": [
+          {
+            "cpu_ns": 1018402670,
+            "peak_bytes": 32997376,
+            "prior_peak_bytes": 32997376,
+            "wall_ns": 1018458475
+          },
+          {
+            "cpu_ns": 1017251441,
+            "peak_bytes": 32952320,
+            "prior_peak_bytes": 32952320,
+            "wall_ns": 1017412396
+          },
+          {
+            "cpu_ns": 1031764681,
+            "peak_bytes": 32997376,
+            "prior_peak_bytes": 32997376,
+            "wall_ns": 1031847196
+          },
+          {
+            "cpu_ns": 1039327333,
+            "peak_bytes": 33001472,
+            "prior_peak_bytes": 33001472,
+            "wall_ns": 1039380220
+          },
+          {
+            "cpu_ns": 1022781270,
+            "peak_bytes": 32956416,
+            "prior_peak_bytes": 32956416,
+            "wall_ns": 1022827221
+          }
+        ]
+      },
+      "set_sha256": "1728dff9f75193ed049957a8c95c15282cefd419ac02a989f94a4bff6d999617"
+    },
+    {
+      "case": "late",
+      "edges": 64,
+      "eligible_bits": 384,
+      "input": "d98b0c10b48c2d9eb31d33a0558342979b54dacf1bddfd0cb124aa4d7df753be",
+      "options": 1,
+      "runs": {
+        "host": [
+          {
+            "cpu_ns": 2949676,
+            "peak_bytes": 27660288,
+            "prior_peak_bytes": 27660288,
+            "wall_ns": 2954901
+          },
+          {
+            "cpu_ns": 2917845,
+            "peak_bytes": 27611136,
+            "prior_peak_bytes": 27611136,
+            "wall_ns": 2922972
+          },
+          {
+            "cpu_ns": 2915886,
+            "peak_bytes": 27684864,
+            "prior_peak_bytes": 27684864,
+            "wall_ns": 2920934
+          },
+          {
+            "cpu_ns": 2887715,
+            "peak_bytes": 27611136,
+            "prior_peak_bytes": 27611136,
+            "wall_ns": 2892664
+          },
+          {
+            "cpu_ns": 2976041,
+            "peak_bytes": 27598848,
+            "prior_peak_bytes": 27598848,
+            "wall_ns": 2981187
+          }
+        ],
+        "parallel": [
+          {
+            "cpu_ns": 389358,
+            "peak_bytes": 27738112,
+            "prior_peak_bytes": 27738112,
+            "wall_ns": 393653
+          },
+          {
+            "cpu_ns": 357539,
+            "peak_bytes": 27537408,
+            "prior_peak_bytes": 27537408,
+            "wall_ns": 361584
+          },
+          {
+            "cpu_ns": 361634,
+            "peak_bytes": 27541504,
+            "prior_peak_bytes": 27541504,
+            "wall_ns": 366412
+          },
+          {
+            "cpu_ns": 346518,
+            "peak_bytes": 27688960,
+            "prior_peak_bytes": 27688960,
+            "wall_ns": 350449
+          },
+          {
+            "cpu_ns": 362801,
+            "peak_bytes": 27725824,
+            "prior_peak_bytes": 27725824,
+            "wall_ns": 367294
+          }
+        ],
+        "rescan": [
+          {
+            "cpu_ns": 16776764,
+            "peak_bytes": 27521024,
+            "prior_peak_bytes": 27521024,
+            "wall_ns": 16792533
+          },
+          {
+            "cpu_ns": 16578502,
+            "peak_bytes": 27721728,
+            "prior_peak_bytes": 27721728,
+            "wall_ns": 16583385
+          },
+          {
+            "cpu_ns": 17600196,
+            "peak_bytes": 27721728,
+            "prior_peak_bytes": 27721728,
+            "wall_ns": 17605458
+          },
+          {
+            "cpu_ns": 16748671,
+            "peak_bytes": 27680768,
+            "prior_peak_bytes": 27680768,
+            "wall_ns": 16754018
+          },
+          {
+            "cpu_ns": 17016365,
+            "peak_bytes": 27721728,
+            "prior_peak_bytes": 27721728,
+            "wall_ns": 17021555
+          }
+        ]
+      },
+      "set_sha256": "7c6c14f938120e7cdcd25bf29c36df0c08502ab7ebeac87279880fba96855e72"
+    },
+    {
+      "case": "late",
+      "edges": 256,
+      "eligible_bits": 1536,
+      "input": "3c3ddcf80bdbd3e35ce3b452c71bdd9fa7ed2c304ba4a8339a59ea06447973ff",
+      "options": 1,
+      "runs": {
+        "host": [
+          {
+            "cpu_ns": 3525791,
+            "peak_bytes": 27639808,
+            "prior_peak_bytes": 27639808,
+            "wall_ns": 3531644
+          },
+          {
+            "cpu_ns": 3546025,
+            "peak_bytes": 27475968,
+            "prior_peak_bytes": 27475968,
+            "wall_ns": 3551556
+          },
+          {
+            "cpu_ns": 3902619,
+            "peak_bytes": 27656192,
+            "prior_peak_bytes": 27656192,
+            "wall_ns": 3907831
+          },
+          {
+            "cpu_ns": 3421232,
+            "peak_bytes": 27680768,
+            "prior_peak_bytes": 27680768,
+            "wall_ns": 3426560
+          },
+          {
+            "cpu_ns": 3479637,
+            "peak_bytes": 27684864,
+            "prior_peak_bytes": 27684864,
+            "wall_ns": 3484580
+          }
+        ],
+        "parallel": [
+          {
+            "cpu_ns": 1459239,
+            "peak_bytes": 27729920,
+            "prior_peak_bytes": 27729920,
+            "wall_ns": 1464321
+          },
+          {
+            "cpu_ns": 1444292,
+            "peak_bytes": 27725824,
+            "prior_peak_bytes": 27725824,
+            "wall_ns": 1449141
+          },
+          {
+            "cpu_ns": 1458650,
+            "peak_bytes": 27729920,
+            "prior_peak_bytes": 27729920,
+            "wall_ns": 1463540
+          },
+          {
+            "cpu_ns": 1498155,
+            "peak_bytes": 27693056,
+            "prior_peak_bytes": 27693056,
+            "wall_ns": 1502938
+          },
+          {
+            "cpu_ns": 1477347,
+            "peak_bytes": 27721728,
+            "prior_peak_bytes": 27721728,
+            "wall_ns": 1482198
+          }
+        ],
+        "rescan": [
+          {
+            "cpu_ns": 278653665,
+            "peak_bytes": 27721728,
+            "prior_peak_bytes": 27721728,
+            "wall_ns": 278665182
+          },
+          {
+            "cpu_ns": 261664132,
+            "peak_bytes": 27521024,
+            "prior_peak_bytes": 27521024,
+            "wall_ns": 261685210
+          },
+          {
+            "cpu_ns": 276776446,
+            "peak_bytes": 27725824,
+            "prior_peak_bytes": 27725824,
+            "wall_ns": 276786970
+          },
+          {
+            "cpu_ns": 264379388,
+            "peak_bytes": 27758592,
+            "prior_peak_bytes": 27758592,
+            "wall_ns": 264391943
+          },
+          {
+            "cpu_ns": 266260092,
+            "peak_bytes": 27525120,
+            "prior_peak_bytes": 27525120,
+            "wall_ns": 266277038
+          }
+        ]
+      },
+      "set_sha256": "102d067a647dd653754fc7b92aad2171e73f5f571b4f33c994adbb8290511df0"
+    },
+    {
+      "case": "late",
+      "edges": 1024,
+      "eligible_bits": 6144,
+      "input": "b82e3bf067d5c70e7bd61f20d2f5d7f0a5cb9e6f504d56499a2e8a956bd0705c",
+      "options": 1,
+      "runs": {
+        "host": [
+          {
+            "cpu_ns": 5931067,
+            "peak_bytes": 27627520,
+            "prior_peak_bytes": 27627520,
+            "wall_ns": 5936109
+          },
+          {
+            "cpu_ns": 6251619,
+            "peak_bytes": 27643904,
+            "prior_peak_bytes": 27643904,
+            "wall_ns": 6256442
+          },
+          {
+            "cpu_ns": 5904893,
+            "peak_bytes": 27615232,
+            "prior_peak_bytes": 27615232,
+            "wall_ns": 5910342
+          },
+          {
+            "cpu_ns": 5937506,
+            "peak_bytes": 27607040,
+            "prior_peak_bytes": 27607040,
+            "wall_ns": 5943218
+          },
+          {
+            "cpu_ns": 5911165,
+            "peak_bytes": 27656192,
+            "prior_peak_bytes": 27656192,
+            "wall_ns": 5916451
+          }
+        ],
+        "parallel": [
+          {
+            "cpu_ns": 8799137,
+            "peak_bytes": 28119040,
+            "prior_peak_bytes": 27725824,
+            "wall_ns": 8804535
+          },
+          {
+            "cpu_ns": 8977562,
+            "peak_bytes": 28073984,
+            "prior_peak_bytes": 27680768,
+            "wall_ns": 8982629
+          },
+          {
+            "cpu_ns": 8975850,
+            "peak_bytes": 28114944,
+            "prior_peak_bytes": 27721728,
+            "wall_ns": 8980488
+          },
+          {
+            "cpu_ns": 8930802,
+            "peak_bytes": 28119040,
+            "prior_peak_bytes": 27725824,
+            "wall_ns": 8936344
+          },
+          {
+            "cpu_ns": 8974245,
+            "peak_bytes": 28114944,
+            "prior_peak_bytes": 27721728,
+            "wall_ns": 8979798
+          }
+        ]
+      },
+      "set_sha256": "da62afd83a711ab44032c6051bb221e34d4ff35c21847333789a46bfecadc708"
+    },
+    {
+      "case": "late",
+      "edges": 4096,
+      "eligible_bits": 24576,
+      "input": "4769046399c0c5e13056df273488ebc848546bf9b27b5007ca495c6ae796ce6c",
+      "options": 1,
+      "runs": {
+        "host": [
+          {
+            "cpu_ns": 15463873,
+            "peak_bytes": 27643904,
+            "prior_peak_bytes": 27643904,
+            "wall_ns": 15468842
+          },
+          {
+            "cpu_ns": 15465716,
+            "peak_bytes": 27656192,
+            "prior_peak_bytes": 27656192,
+            "wall_ns": 15470792
+          },
+          {
+            "cpu_ns": 15594028,
+            "peak_bytes": 27623424,
+            "prior_peak_bytes": 27623424,
+            "wall_ns": 15599420
+          },
+          {
+            "cpu_ns": 15354144,
+            "peak_bytes": 27684864,
+            "prior_peak_bytes": 27684864,
+            "wall_ns": 15359278
+          },
+          {
+            "cpu_ns": 15356661,
+            "peak_bytes": 27623424,
+            "prior_peak_bytes": 27623424,
+            "wall_ns": 15362450
+          }
+        ],
+        "parallel": [
+          {
+            "cpu_ns": 92011837,
+            "peak_bytes": 50401280,
+            "prior_peak_bytes": 27725824,
+            "wall_ns": 92019369
+          },
+          {
+            "cpu_ns": 91282877,
+            "peak_bytes": 50401280,
+            "prior_peak_bytes": 27725824,
+            "wall_ns": 91308469
+          },
+          {
+            "cpu_ns": 91404851,
+            "peak_bytes": 50397184,
+            "prior_peak_bytes": 27721728,
+            "wall_ns": 91412440
+          },
+          {
+            "cpu_ns": 91111139,
+            "peak_bytes": 50397184,
+            "prior_peak_bytes": 27721728,
+            "wall_ns": 91118730
+          },
+          {
+            "cpu_ns": 91495405,
+            "peak_bytes": 50229248,
+            "prior_peak_bytes": 27553792,
+            "wall_ns": 91513592
+          }
+        ]
+      },
+      "set_sha256": "57424ff940d205b3d6fbdfd3e9c8e8cbe341d2d580eca1a0134fb0eb39fb9db9"
+    },
+    {
+      "case": "late",
+      "edges": 16384,
+      "eligible_bits": 98304,
+      "input": "81059981e255e0496d9af9fd0e6ad1a61382d509a6b594032776ecefcbf0ca6a",
+      "options": 1,
+      "runs": {
+        "host": [
+          {
+            "cpu_ns": 54023130,
+            "peak_bytes": 28385280,
+            "prior_peak_bytes": 27680768,
+            "wall_ns": 54029367
+          },
+          {
+            "cpu_ns": 54446872,
+            "peak_bytes": 28360704,
+            "prior_peak_bytes": 27635712,
+            "wall_ns": 54452666
+          },
+          {
+            "cpu_ns": 54556786,
+            "peak_bytes": 28385280,
+            "prior_peak_bytes": 27680768,
+            "wall_ns": 54574626
+          },
+          {
+            "cpu_ns": 53951709,
+            "peak_bytes": 28385280,
+            "prior_peak_bytes": 27684864,
+            "wall_ns": 53957677
+          },
+          {
+            "cpu_ns": 54156301,
+            "peak_bytes": 28200960,
+            "prior_peak_bytes": 27471872,
+            "wall_ns": 54162633
+          }
+        ]
+      },
+      "set_sha256": "ef3f2f21d2ed64c018d2eb5c964549261380cddaeff94ad04bd26dad2725c7fc"
+    },
+    {
+      "case": "hidden",
+      "edges": 64,
+      "eligible_bits": 258,
+      "input": "64670b766df69d22874ca4203f0fc030e51edc7b6bc81944ae9b0828ed24ed1c",
+      "options": 64,
+      "runs": {
+        "host": [
+          {
+            "cpu_ns": 3654080,
+            "peak_bytes": 27680768,
+            "prior_peak_bytes": 27680768,
+            "wall_ns": 3659347
+          },
+          {
+            "cpu_ns": 3742220,
+            "peak_bytes": 27668480,
+            "prior_peak_bytes": 27668480,
+            "wall_ns": 3747671
+          },
+          {
+            "cpu_ns": 3694352,
+            "peak_bytes": 27758592,
+            "prior_peak_bytes": 27758592,
+            "wall_ns": 3699645
+          },
+          {
+            "cpu_ns": 3763184,
+            "peak_bytes": 27557888,
+            "prior_peak_bytes": 27557888,
+            "wall_ns": 3768707
+          },
+          {
+            "cpu_ns": 3675429,
+            "peak_bytes": 27541504,
+            "prior_peak_bytes": 27541504,
+            "wall_ns": 3680365
+          }
+        ],
+        "rescan": [
+          {
+            "cpu_ns": 10444550,
+            "peak_bytes": 27475968,
+            "prior_peak_bytes": 27475968,
+            "wall_ns": 10450133
+          },
+          {
+            "cpu_ns": 9891609,
+            "peak_bytes": 27484160,
+            "prior_peak_bytes": 27484160,
+            "wall_ns": 9896605
+          },
+          {
+            "cpu_ns": 10405886,
+            "peak_bytes": 27619328,
+            "prior_peak_bytes": 27619328,
+            "wall_ns": 10423522
+          },
+          {
+            "cpu_ns": 10329045,
+            "peak_bytes": 27676672,
+            "prior_peak_bytes": 27676672,
+            "wall_ns": 10333831
+          },
+          {
+            "cpu_ns": 10340752,
+            "peak_bytes": 27676672,
+            "prior_peak_bytes": 27676672,
+            "wall_ns": 10344945
+          }
+        ]
+      },
+      "set_sha256": "1a85a3a7e1cd7905b9b87ac9270f8d95c64e2983fd37d01eb77f899fe7b454d7"
+    },
+    {
+      "case": "hidden",
+      "edges": 256,
+      "eligible_bits": 1026,
+      "input": "133e9c86ecef66a2866ad5eab8129e82cd95b344515210b419be4edae962167b",
+      "options": 256,
+      "runs": {
+        "host": [
+          {
+            "cpu_ns": 6465919,
+            "peak_bytes": 27557888,
+            "prior_peak_bytes": 27557888,
+            "wall_ns": 6470977
+          },
+          {
+            "cpu_ns": 6388425,
+            "peak_bytes": 27705344,
+            "prior_peak_bytes": 27705344,
+            "wall_ns": 6393989
+          },
+          {
+            "cpu_ns": 6596347,
+            "peak_bytes": 27684864,
+            "prior_peak_bytes": 27684864,
+            "wall_ns": 6601698
+          },
+          {
+            "cpu_ns": 6516047,
+            "peak_bytes": 27725824,
+            "prior_peak_bytes": 27725824,
+            "wall_ns": 6532244
+          },
+          {
+            "cpu_ns": 6451927,
+            "peak_bytes": 27684864,
+            "prior_peak_bytes": 27684864,
+            "wall_ns": 6457177
+          }
+        ],
+        "rescan": [
+          {
+            "cpu_ns": 157826737,
+            "peak_bytes": 27607040,
+            "prior_peak_bytes": 27607040,
+            "wall_ns": 157831939
+          },
+          {
+            "cpu_ns": 154631880,
+            "peak_bytes": 27594752,
+            "prior_peak_bytes": 27594752,
+            "wall_ns": 154642371
+          },
+          {
+            "cpu_ns": 159653944,
+            "peak_bytes": 27676672,
+            "prior_peak_bytes": 27676672,
+            "wall_ns": 159670594
+          },
+          {
+            "cpu_ns": 156067218,
+            "peak_bytes": 27656192,
+            "prior_peak_bytes": 27656192,
+            "wall_ns": 156089638
+          },
+          {
+            "cpu_ns": 157331112,
+            "peak_bytes": 27607040,
+            "prior_peak_bytes": 27607040,
+            "wall_ns": 157351345
+          }
+        ]
+      },
+      "set_sha256": "f9528193d89c7161cc4501a02c3b4c63556844c695cb24d066574be3089c289b"
+    },
+    {
+      "case": "hidden",
+      "edges": 1024,
+      "eligible_bits": 4098,
+      "input": "21c390dbc44053c7c891be6354dc5d4df6a3c62055939671daa7eb7797885b41",
+      "options": 1024,
+      "runs": {
+        "host": [
+          {
+            "cpu_ns": 18170251,
+            "peak_bytes": 27537408,
+            "prior_peak_bytes": 27537408,
+            "wall_ns": 18176113
+          },
+          {
+            "cpu_ns": 17988769,
+            "peak_bytes": 27525120,
+            "prior_peak_bytes": 27525120,
+            "wall_ns": 17995106
+          },
+          {
+            "cpu_ns": 18032774,
+            "peak_bytes": 27729920,
+            "prior_peak_bytes": 27729920,
+            "wall_ns": 18038265
+          },
+          {
+            "cpu_ns": 17874569,
+            "peak_bytes": 27721728,
+            "prior_peak_bytes": 27721728,
+            "wall_ns": 17880486
+          },
+          {
+            "cpu_ns": 17890196,
+            "peak_bytes": 27721728,
+            "prior_peak_bytes": 27721728,
+            "wall_ns": 17908664
+          }
+        ]
+      },
+      "set_sha256": "ad8293975425d61d9a5f9685969f0ea38635051624429f26469e852761107f30"
+    },
+    {
+      "case": "hidden",
+      "edges": 4096,
+      "eligible_bits": 16386,
+      "input": "e6c57e8cf16e60b21c428817b5e69351e76e0d285c8241886e6809cf55f953b1",
+      "options": 4096,
+      "runs": {
+        "host": [
+          {
+            "cpu_ns": 64063978,
+            "peak_bytes": 27529216,
+            "prior_peak_bytes": 27529216,
+            "wall_ns": 64086668
+          },
+          {
+            "cpu_ns": 63624330,
+            "peak_bytes": 27705344,
+            "prior_peak_bytes": 27705344,
+            "wall_ns": 63629638
+          },
+          {
+            "cpu_ns": 64885045,
+            "peak_bytes": 27525120,
+            "prior_peak_bytes": 27525120,
+            "wall_ns": 64901639
+          },
+          {
+            "cpu_ns": 63783327,
+            "peak_bytes": 27668480,
+            "prior_peak_bytes": 27668480,
+            "wall_ns": 63788199
+          },
+          {
+            "cpu_ns": 64004015,
+            "peak_bytes": 27660288,
+            "prior_peak_bytes": 27660288,
+            "wall_ns": 64009519
+          }
+        ]
+      },
+      "set_sha256": "28e6ef428083012c81d491d459bd66ad0276de9e4f0716cd3d771434fafeca12"
+    },
+    {
+      "case": "hidden",
+      "edges": 16384,
+      "eligible_bits": 65538,
+      "input": "f3a65e2d1f97e68244145084b347f04e07d5f175d23df11475842a4e4df3935d",
+      "options": 16384,
+      "runs": {
+        "host": [
+          {
+            "cpu_ns": 248774336,
+            "peak_bytes": 29687808,
+            "prior_peak_bytes": 27721728,
+            "wall_ns": 248814816
+          },
+          {
+            "cpu_ns": 250263541,
+            "peak_bytes": 29687808,
+            "prior_peak_bytes": 27721728,
+            "wall_ns": 250267588
+          },
+          {
+            "cpu_ns": 258975788,
+            "peak_bytes": 29495296,
+            "prior_peak_bytes": 27529216,
+            "wall_ns": 258990672
+          },
+          {
+            "cpu_ns": 247586257,
+            "peak_bytes": 29564928,
+            "prior_peak_bytes": 27729920,
+            "wall_ns": 247591166
+          },
+          {
+            "cpu_ns": 246449394,
+            "peak_bytes": 29491200,
+            "prior_peak_bytes": 27525120,
+            "wall_ns": 246498308
+          }
+        ]
+      },
+      "set_sha256": "e9fcefd531c85e8a05858f343c0ec0d28c0eaa673f3feb242c2ce3a5a41fdd34"
+    },
+    {
+      "case": "two",
+      "edges": 64,
+      "eligible_bits": 384,
+      "input": "29c0434f769ad48fb224274cc70d3e33686cfef4465231f8b5115f14f507c8f5",
+      "options": 0,
+      "runs": {
+        "host": [
+          {
+            "cpu_ns": 2728845,
+            "peak_bytes": 27680768,
+            "prior_peak_bytes": 27680768,
+            "wall_ns": 2733750
+          },
+          {
+            "cpu_ns": 2697685,
+            "peak_bytes": 27451392,
+            "prior_peak_bytes": 27451392,
+            "wall_ns": 2702750
+          },
+          {
+            "cpu_ns": 2742707,
+            "peak_bytes": 27611136,
+            "prior_peak_bytes": 27611136,
+            "wall_ns": 2747952
+          },
+          {
+            "cpu_ns": 2676599,
+            "peak_bytes": 27480064,
+            "prior_peak_bytes": 27480064,
+            "wall_ns": 2681680
+          },
+          {
+            "cpu_ns": 2674168,
+            "peak_bytes": 27635712,
+            "prior_peak_bytes": 27635712,
+            "wall_ns": 2679518
+          }
+        ],
+        "parallel": [
+          {
+            "cpu_ns": 335303,
+            "peak_bytes": 27717632,
+            "prior_peak_bytes": 27717632,
+            "wall_ns": 339770
+          },
+          {
+            "cpu_ns": 340583,
+            "peak_bytes": 27721728,
+            "prior_peak_bytes": 27721728,
+            "wall_ns": 344987
+          },
+          {
+            "cpu_ns": 320222,
+            "peak_bytes": 27668480,
+            "prior_peak_bytes": 27668480,
+            "wall_ns": 324574
+          },
+          {
+            "cpu_ns": 350634,
+            "peak_bytes": 27709440,
+            "prior_peak_bytes": 27709440,
+            "wall_ns": 355322
+          },
+          {
+            "cpu_ns": 356775,
+            "peak_bytes": 27721728,
+            "prior_peak_bytes": 27721728,
+            "wall_ns": 360951
+          }
+        ],
+        "rescan": [
+          {
+            "cpu_ns": 365391,
+            "peak_bytes": 27709440,
+            "prior_peak_bytes": 27709440,
+            "wall_ns": 369871
+          },
+          {
+            "cpu_ns": 374836,
+            "peak_bytes": 27721728,
+            "prior_peak_bytes": 27721728,
+            "wall_ns": 379002
+          },
+          {
+            "cpu_ns": 376052,
+            "peak_bytes": 27586560,
+            "prior_peak_bytes": 27586560,
+            "wall_ns": 380550
+          },
+          {
+            "cpu_ns": 396085,
+            "peak_bytes": 27721728,
+            "prior_peak_bytes": 27721728,
+            "wall_ns": 400641
+          },
+          {
+            "cpu_ns": 379661,
+            "peak_bytes": 27729920,
+            "prior_peak_bytes": 27729920,
+            "wall_ns": 384139
+          }
+        ]
+      },
+      "set_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    {
+      "case": "two",
+      "edges": 256,
+      "eligible_bits": 1536,
+      "input": "6ef78ea97c02c501c6ea5a50427ff5bb214033fa2ce4df9e26f67ee826145152",
+      "options": 0,
+      "runs": {
+        "host": [
+          {
+            "cpu_ns": 2978374,
+            "peak_bytes": 27639808,
+            "prior_peak_bytes": 27639808,
+            "wall_ns": 2983792
+          },
+          {
+            "cpu_ns": 3058376,
+            "peak_bytes": 27500544,
+            "prior_peak_bytes": 27500544,
+            "wall_ns": 3063703
+          },
+          {
+            "cpu_ns": 3055991,
+            "peak_bytes": 27680768,
+            "prior_peak_bytes": 27680768,
+            "wall_ns": 3061050
+          },
+          {
+            "cpu_ns": 3154292,
+            "peak_bytes": 27656192,
+            "prior_peak_bytes": 27656192,
+            "wall_ns": 3159414
+          },
+          {
+            "cpu_ns": 3046550,
+            "peak_bytes": 27615232,
+            "prior_peak_bytes": 27615232,
+            "wall_ns": 3051604
+          }
+        ],
+        "parallel": [
+          {
+            "cpu_ns": 1283064,
+            "peak_bytes": 27533312,
+            "prior_peak_bytes": 27533312,
+            "wall_ns": 1287720
+          },
+          {
+            "cpu_ns": 1269952,
+            "peak_bytes": 27537408,
+            "prior_peak_bytes": 27537408,
+            "wall_ns": 1274466
+          },
+          {
+            "cpu_ns": 1315427,
+            "peak_bytes": 27557888,
+            "prior_peak_bytes": 27557888,
+            "wall_ns": 1320553
+          },
+          {
+            "cpu_ns": 1287358,
+            "peak_bytes": 27668480,
+            "prior_peak_bytes": 27668480,
+            "wall_ns": 1292047
+          },
+          {
+            "cpu_ns": 1300621,
+            "peak_bytes": 27680768,
+            "prior_peak_bytes": 27680768,
+            "wall_ns": 1305296
+          }
+        ],
+        "rescan": [
+          {
+            "cpu_ns": 1326881,
+            "peak_bytes": 27525120,
+            "prior_peak_bytes": 27525120,
+            "wall_ns": 1331297
+          },
+          {
+            "cpu_ns": 1320307,
+            "peak_bytes": 27721728,
+            "prior_peak_bytes": 27721728,
+            "wall_ns": 1324871
+          },
+          {
+            "cpu_ns": 1347720,
+            "peak_bytes": 27721728,
+            "prior_peak_bytes": 27721728,
+            "wall_ns": 1351976
+          },
+          {
+            "cpu_ns": 1300800,
+            "peak_bytes": 27676672,
+            "prior_peak_bytes": 27676672,
+            "wall_ns": 1305751
+          },
+          {
+            "cpu_ns": 1267305,
+            "peak_bytes": 27553792,
+            "prior_peak_bytes": 27553792,
+            "wall_ns": 1271984
+          }
+        ]
+      },
+      "set_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    {
+      "case": "two",
+      "edges": 1024,
+      "eligible_bits": 6144,
+      "input": "8140798565ff92e36c6c3680dbc3dbb9eb2f8b192beb81377f043c61f394e6d0",
+      "options": 0,
+      "runs": {
+        "host": [
+          {
+            "cpu_ns": 4352446,
+            "peak_bytes": 27492352,
+            "prior_peak_bytes": 27492352,
+            "wall_ns": 4357244
+          },
+          {
+            "cpu_ns": 4418209,
+            "peak_bytes": 27451392,
+            "prior_peak_bytes": 27451392,
+            "wall_ns": 4423412
+          },
+          {
+            "cpu_ns": 4440660,
+            "peak_bytes": 27676672,
+            "prior_peak_bytes": 27676672,
+            "wall_ns": 4445528
+          },
+          {
+            "cpu_ns": 4411938,
+            "peak_bytes": 27652096,
+            "prior_peak_bytes": 27652096,
+            "wall_ns": 4416846
+          },
+          {
+            "cpu_ns": 4407502,
+            "peak_bytes": 27680768,
+            "prior_peak_bytes": 27680768,
+            "wall_ns": 4412489
+          }
+        ],
+        "parallel": [
+          {
+            "cpu_ns": 7158639,
+            "peak_bytes": 28110848,
+            "prior_peak_bytes": 27717632,
+            "wall_ns": 7163840
+          },
+          {
+            "cpu_ns": 6960191,
+            "peak_bytes": 27930624,
+            "prior_peak_bytes": 27537408,
+            "wall_ns": 6964784
+          },
+          {
+            "cpu_ns": 7207947,
+            "peak_bytes": 28078080,
+            "prior_peak_bytes": 27684864,
+            "wall_ns": 7213150
+          },
+          {
+            "cpu_ns": 7302604,
+            "peak_bytes": 28114944,
+            "prior_peak_bytes": 27721728,
+            "wall_ns": 7308008
+          },
+          {
+            "cpu_ns": 7043259,
+            "peak_bytes": 28119040,
+            "prior_peak_bytes": 27725824,
+            "wall_ns": 7048783
+          }
+        ]
+      },
+      "set_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    {
+      "case": "two",
+      "edges": 4096,
+      "eligible_bits": 24576,
+      "input": "35546e21603096710769f5d0e8e0a2e7ee8d9d9ceaea3aa74b88733af4c1c181",
+      "options": 0,
+      "runs": {
+        "host": [
+          {
+            "cpu_ns": 10124535,
+            "peak_bytes": 27656192,
+            "prior_peak_bytes": 27656192,
+            "wall_ns": 10146150
+          },
+          {
+            "cpu_ns": 10084047,
+            "peak_bytes": 27680768,
+            "prior_peak_bytes": 27680768,
+            "wall_ns": 10100158
+          },
+          {
+            "cpu_ns": 10032099,
+            "peak_bytes": 27660288,
+            "prior_peak_bytes": 27660288,
+            "wall_ns": 10038218
+          },
+          {
+            "cpu_ns": 9835956,
+            "peak_bytes": 27496448,
+            "prior_peak_bytes": 27496448,
+            "wall_ns": 9841271
+          },
+          {
+            "cpu_ns": 10028939,
+            "peak_bytes": 27500544,
+            "prior_peak_bytes": 27500544,
+            "wall_ns": 10034205
+          }
+        ],
+        "parallel": [
+          {
+            "cpu_ns": 66887574,
+            "peak_bytes": 50253824,
+            "prior_peak_bytes": 27709440,
+            "wall_ns": 66894719
+          },
+          {
+            "cpu_ns": 66307048,
+            "peak_bytes": 50266112,
+            "prior_peak_bytes": 27721728,
+            "wall_ns": 66328940
+          },
+          {
+            "cpu_ns": 65673116,
+            "peak_bytes": 50266112,
+            "prior_peak_bytes": 27721728,
+            "wall_ns": 65680890
+          },
+          {
+            "cpu_ns": 67143488,
+            "peak_bytes": 50225152,
+            "prior_peak_bytes": 27680768,
+            "wall_ns": 67150182
+          },
+          {
+            "cpu_ns": 66268394,
+            "peak_bytes": 50102272,
+            "prior_peak_bytes": 27557888,
+            "wall_ns": 66290613
+          }
+        ]
+      },
+      "set_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    {
+      "case": "two",
+      "edges": 16384,
+      "eligible_bits": 98304,
+      "input": "635f2453d0b16bbbebd09bbebd57a3fbdd7dd434ccab85eb602986dbf5d4a94f",
+      "options": 0,
+      "runs": {
+        "host": [
+          {
+            "cpu_ns": 33548768,
+            "peak_bytes": 28385280,
+            "prior_peak_bytes": 27680768,
+            "wall_ns": 33554290
+          },
+          {
+            "cpu_ns": 32743507,
+            "peak_bytes": 28381184,
+            "prior_peak_bytes": 27676672,
+            "wall_ns": 32762619
+          },
+          {
+            "cpu_ns": 33164008,
+            "peak_bytes": 28221440,
+            "prior_peak_bytes": 27484160,
+            "wall_ns": 33169841
+          },
+          {
+            "cpu_ns": 32749843,
+            "peak_bytes": 28381184,
+            "prior_peak_bytes": 27652096,
+            "wall_ns": 32755014
+          },
+          {
+            "cpu_ns": 32726606,
+            "peak_bytes": 28385280,
+            "prior_peak_bytes": 27680768,
+            "wall_ns": 32744756
+          }
+        ]
+      },
+      "set_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    }
+  ],
+  "machine": "x86_64",
+  "python": "3.13.18",
+  "quick": false,
+  "repeat": 5,
+  "system": "Linux"
+}

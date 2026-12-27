@@ -2,6 +2,10 @@
 
 This is an index of decisions that affect interpretation of evidence. For commands, start at [installation](install.md) and [replay](verification.md). Each receipt describes one run. Build locally to check it again.
 
+## 2026-12-27 · Keep the suffix when explaining a wrong bit
+
+A changed alarm can explain the first mismatch but break a later Sticky reading. Reuse the entering sticky states and the backward constraint of every later report. Reuse both sides of the affected lane group in the same way. Expose every compatible single acquisition, leave the original verdict untouched and distinguish an empty set from a recording that already fits. On the [900-edge recording](flag-audit.md), restoring Known is only one of three explanations. The [measured comparison](../benchmarks/scan/flips.md) also preserves the short cases where a direct reference wins.
+
 ## 2026-12-27 · Preserve the part of the trace discarded by alignment
 
 Right shifts align delayed taps with their source launches. They also discard the first 127 and 31 readings in the OpenTitan trace. A check of deadline outputs alone accepted a marked high in that discarded region, despite a zero reset. The [full quotation](verification.md#checking-the-900-edge-opentitan-trace) now checks the marked prehistory before shifting. It allows either value on unmarked payloads. Require the generated source, input and dependency hashes as well as the statement hash. Changing the definition of `Capture` changed the obligation without changing the literal statement’s reference to that name.

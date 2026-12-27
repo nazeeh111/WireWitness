@@ -73,7 +73,7 @@ function singleBit(item) {
   return null;
 }
 
-let item, report, probe, target, through, start, paired, chosen;
+let item, report, probe, target, through, start, paired, chosen, inspection;
 const end = () => item.rows.length-1;
 const sample = () => item.rows[target];
 const limit = () => paired ? item.pair.end-1 : through;
@@ -88,12 +88,13 @@ function show(i) {
 function setTarget(i,restore=false) {
   target=Math.min(end(),Math.max(0,i));
   through=sample().delay>0 ? sample().decided_at : end();
-  paired=false; chosen=null;
+  paired=false; chosen=null; inspection=null;
   show(target);
   render();
   if(restore) focus("t"+target);
 }
 function setLimit(i) {
+  inspection=null;
   through=Math.max(target,Math.min(end(),i));
   show(through);
   render();
@@ -103,7 +104,7 @@ function setPair(read=null) {
     target=item.pair.target;
     through=sample().decided_at ?? end();
   }
-  paired=true; chosen=read;
+  paired=true; chosen=read;inspection=null;
   show(read?.sample ?? target);
   render();
   const mark=$("#chart .mark");
@@ -145,6 +146,38 @@ function by(row) {
   if(row.sample>through) return null;
   return row.decided_at!=null && row.decided_at<=through ? row.verdict : "ambiguous";
 }
+function singleFlips(panel,changes) {
+  const n=changes.count;
+  panel.append(tag("h3",n?noun(n,"one-bit explanation"):"One bit cannot explain this"));
+  if(!n) {
+    panel.append(tag("p","No single binary probe, presence or flag change makes the whole trace consistent."));
+    return;
+  }
+  panel.append(tag("p","Each change alone could explain all "+item.rows.length+" samples. Inspect a position. The recording stays unchanged."));
+  const list=tag("div",null,"flipList");
+  for(const [j,c] of changes.examples.entries()) {
+    const id="flip"+j;
+    const field=c.field==="report"?["Prior sticky","Alarm","Known","Valid"][c.bit]:
+      (c.field==="present"?"Present":"Data")+" · lane "+c.bit;
+    const b=button(id,null,()=>{
+      target=c.source ?? c.report;
+      through=end();
+      paired=false;chosen=null;inspection=c;
+      show(c.sample);
+      render();
+      focus(id);
+    },"Inspect "+field+" at sample "+c.sample+", "+c.before+" to "+c.after);
+    pressed(b,inspection===c);
+    b.title=c.name+" · sample "+c.sample+" · report "+c.report;
+    b.append(tag("span",field),tag("code",c.before+" → "+c.after),tag("small","Sample "+c.sample+" · report "+c.report));
+    list.append(b);
+  }
+  panel.append(list);
+  if(n>changes.examples.length)
+    panel.append(tag("p","First "+changes.examples.length+" shown. See timeline.csv for all "+n+" positions.","quiet"));
+  if(target!==report.focus.sample)
+    panel.append(button("returnFocus","Back to sample "+report.focus.sample,()=>setTarget(report.focus.sample,true)));
+}
 function describe() {
   const r=sample(), conflict=report.first_conflict;
   const result=paired?"ambiguous":by(r);
@@ -168,7 +201,10 @@ function describe() {
   $("#reason").textContent=report.flag_audit && !paired?"Tap evidence only. "+reason:reason;
   const panel=$("#compare");
   panel.replaceChildren();
-  if(paired && chosen) {
+  const flips=report.flag_audit?.single_flips;
+  if(!paired && flips?.status==="checked") {
+    singleFlips(panel,flips);
+  } else if(paired && chosen) {
     panel.append(tag("h3","One decisive reading"),tag("p",chosen.signal+" @ "+chosen.sample,"kv"),
       tag("p","Across all histories through "+limit()+", a "+chosen.failure_if+" here implies the event and a "+(1-chosen.failure_if)+" rules it out."));
   } else if(target!==report.focus.sample) {
@@ -237,6 +273,8 @@ function arrivals() {
     }, "Inspect lane "+i+" at sample "+at+" · "+item.signals[pin]+" · "+value);
     b.disabled=at>end();
     b.title=item.signals[pin]+" · age "+age;
+    if(inspection && inspection.field!=="report" && inspection.bit===i && inspection.sample===at)
+      b.classList.add("inspected");
     b.append(tag("small","Lane "+i+" · "+at),tag("span",value,at>through?"quiet":mark==="1"&&bit!=="?"?"clear":"ambiguous"));
     if(at>=start && at<start+width()) b.classList.add("inView");
     line.append(b);
@@ -249,6 +287,7 @@ function arrivals() {
       focus("deadline");
     },"Inspect flags at sample "+due+" · "+flags);
     b.className="deadline"+(due>=start && due<start+width()?" inView":"");
+    if(inspection?.field==="report" && inspection.sample===due) b.classList.add("inspected");
     b.append(tag("small","Flags · "+due),due>through?tag("span",flags,"quiet"):
       tag("code",flags,due===audit.first_mismatch?.sample?"failure":""));
     line.append(b);
@@ -324,6 +363,8 @@ function plot() {
         td.title=name+" @ "+i+" = "+bit;
         if(!paired && item.lanes?.some(l=>l.pin===k && i===target+l.age))
           td.classList.add("arrival");
+        if(inspection && inspection.field!=="report" && i===inspection.sample && item.lanes?.[inspection.bit].pin===k)
+          td.classList.add("inspected");
         if(bit==="?") td.classList.add("unknown");
         else {
           const trace=tag("span",null,"trace "+(bit==="1"?"high":"low")+(side?" "+side:""));
@@ -345,6 +386,8 @@ function plot() {
           td.title="Recorded "+name.toLowerCase()+" at sample "+i+" · "+bit;
           td.textContent=bit;
           if(bit==="?") td.classList.add("unknown");
+          if(inspection?.field==="report" && i===inspection.sample && k===3-inspection.bit)
+            td.classList.add("inspected");
           if(issue && i>=issue.reports.start && i<=issue.sample) td.classList.add("chain");
           if(i===target+report.flag_audit.delay && i>=report.flag_audit.first_due) td.classList.add("due");
           if(issue && i===issue.sample && bit!=="?" && issue.expected.every(word=>word[k]!==bit))
@@ -550,7 +593,7 @@ $("#target").onchange=event=>{
 $("#prev").onclick=()=>setTarget(target-1);
 $("#next").onclick=()=>setTarget(target+1);
 $("#through").oninput=()=>setLimit(Number($("#through").value));
-$("#recorded").onclick=()=>{paired=false;chosen=null;show(target);render()};
+$("#recorded").onclick=()=>{paired=false;chosen=null;inspection=null;show(target);render()};
 $("#histories").onclick=()=>setPair();
 $("#pageBack").onclick=()=>{start=Math.max(0,start-width());plot()};
 $("#pageNext").onclick=()=>{start=Math.min(end()+1-width(),start+width());plot()};

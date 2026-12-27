@@ -180,6 +180,13 @@ input#target.wide{width:68px}
 #compare p{margin-top:8px}
 #compare button{margin-top:12px}
 #compare .kv{color:var(--text);font-size:13px}
+.flipList{display:grid;gap:8px;margin-top:14px;max-height:330px;overflow:auto;padding:3px}
+#compare .flipList button{margin:0;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2px 6px;text-align:left;padding:9px 12px}
+.flipList small{grid-column:1/-1;font-size:12px;font-weight:400}
+.flipList button code{font-size:13px;color:#adc6ff}
+.flipList button[aria-pressed=true]{background:#33291d}
+#chart td.inspected,.laneList button.inspected{outline:2px solid var(--gold);outline-offset:-2px}
+.laneList button.inspected{background:#33291d}
 .switch{margin-top:12px}
 #compare .switch button{flex:1;margin:0;min-height:44px;font:16px var(--mono)}
 .switch button small{display:block;font:12px "Public Sans",system-ui,sans-serif;color:inherit}

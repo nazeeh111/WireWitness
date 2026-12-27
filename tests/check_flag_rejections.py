@@ -35,6 +35,9 @@ block-late = block-row (collect a m (soften z)) flipped refl refl
 
 wrong-age : m.0 ≡ a.0 + n127
 wrong-age = refl
+
+force-original : Forcing a m z recorded
+force-original = forced
 """
 
 
@@ -67,7 +70,7 @@ def recording(text):
         "extra-difference": (good, changed(bad, 141, 4, 0, "0")),
     }
     original = packed(good, bad)
-    literal = text[text.index("pub literal :") :]
+    literal = text[text.index("pub literal :") : text.index("-- Three single-observation repairs")]
     checks = []
     for name, (left, right) in mutations.items():
         altered = literal
@@ -79,6 +82,20 @@ def recording(text):
         if altered == literal:
             raise ValueError("Unchanged capture")
         checks.append(altered.replace("literal", name))
+    # A binary one hidden behind a low mark still admits the original
+    # comparison, but cannot become a delivered zero by changing only the mark.
+    # Require both modified Capture claims to pass before accepting rejection
+    # of the corresponding Repairs claims.
+    repair = text[text.index("pub repairs :") :]
+    for name, at, bit in (("middle", 45, 2), ("late", 141, 1)):
+        lanes = packed(changed(good, at, 3, bit, "1"), bad)["LANES"]
+        base = "possible-" + name
+        checks.append(literal.replace(original["LANES"], lanes).replace("literal", base))
+        checks.append(
+            repair.replace(original["LANES"], lanes)
+            .replace("literal", base)
+            .replace("repairs", "forbid-" + name)
+        )
     return "\n".join(checks)
 
 
@@ -86,6 +103,7 @@ def check(upstream, folder, whole):
     text, _, _ = source(whole=whole)
     negative = recording(text) if whole else LOCAL
     claims = set(re.findall(r"^(?:pub )?([a-z-]+) :", negative, re.MULTILINE))
+    claims -= {"possible-middle", "possible-late"}
     project, _ = stage_libraries(
         folder,
         upstream,

@@ -82,6 +82,7 @@ def recordings(page, qualification=None):
             options = {
                 "qualification": q,
                 "report_bus": "capture.flags",
+                "single_flips": True,
                 "target": 14,
                 "anchor": "reset",
                 "timeout": 600,
@@ -99,7 +100,7 @@ def recordings(page, qualification=None):
             del item["downloads"]["evidence.zip"]  # Both scans share the complete archive.
             records.append(item)
         check(records)
-        simulate_pair(base, q.files(), records[0])
+        simulate_pair(base, q.files(), records)
         return records, {NAME: _download(zip_files(items))}
 
 
@@ -149,24 +150,56 @@ def original_edges(data):
     return [(time, marks, pins, flags) for time, _, marks, pins, flags in rows[1:]]
 
 
-def simulate_pair(base, hardware, item):
-    """Exercise the displayed source bits, not a stimulus designed for the monitor."""
-    edges = original_edges((base / "marked.vcd").read_bytes())
+def reverse(word, edit):
+    """Apply one asserted reversal to a private simulation vector."""
+    k = len(word) - 1 - edit["bit"]
+    require(
+        0 <= k < len(word) and word[k] == str(edit["before"]) and edit["before"] + edit["after"] == 1,
+        "Proposed site disagrees with the sampled word",
+    )
+    return word[:k] + str(edit["after"]) + word[k + 1 :]
+
+
+def simulate_pair(base, hardware, records):
+    """Test four binary histories, preserving all unmodified recorded bits."""
+    item, altered = records
+    original = original_edges((base / "marked.vcd").read_bytes())
+    changed = original_edges((base / "changed.vcd").read_bytes())
     pair = item["pair"]
-    require(pair["target"] == 14 and pair["end"] == len(edges) == 900, "Wrong witness range")
+    require(pair["target"] == 14 and pair["end"] == len(original) == 900, "Wrong witness range")
     require(item["signals"][0] == "filter_i", "Expected source on the first displayed row")
+    # The two restored-Known witnesses differ at 14. A changed mark must
+    # agree with the recorded clear, so both mark trials use the low word.
+    candidates = altered["report"]["flag_audit"]["single_flips"]["examples"]
+    middle, known, late = candidates
+    paths = [("clear", known), ("failure", known), ("clear", middle), ("clear", late)]
     with (base / "witness.txt").open("x") as out:
-        for side in ("clear", "failure"):
-            for i, (time, present, probes, flags) in enumerate(edges):
-                word = pair[side][i]
-                row = item["rows"][i]
+        for side, edit in paths:
+            for i, (time, present, probes, flags) in enumerate(changed):
+                row = altered["rows"][i]
+                value = pair[side][i][0]
                 require(
                     row["time"] == time
                     and row["flags"] == flags
-                    and set(word + present + flags) <= {"0", "1"},
-                    "Display disagrees with the original pre-edge recording",
+                    and set(value + present + flags) <= set("01"),
+                    "Display disagrees with the pre-edge recording",
                 )
-                out.write(f"{word[0]} {present} {probes} {flags}\n")
+                if i == edit["sample"]:
+                    if edit["field"] == "report":
+                        flags = reverse(flags, edit)
+                    else:
+                        require(
+                            edit["field"] == "present" and probes[-1 - edit["bit"]] == "x",
+                            "Expected an unrecorded payload for the proposed mark",
+                        )
+                        present = reverse(present, edit)
+                if edit["field"] == "report":
+                    require(
+                        (time, present, probes, flags) == original[i],
+                        "Restoring Known changed other data",
+                    )
+                # A wildcard may be completed to zero. Never replace a captured binary bit.
+                out.write(f"{value} {present} {probes.replace('x', '0')} {flags}\n")
     # Only compile regenerated HDL and the checked-in original and testbench.
     for name in ("instrumented.sv", "monitor.sv"):
         (base / name).write_bytes(hardware[name])
@@ -185,8 +218,8 @@ def simulate_pair(base, hardware, item):
         ],
         cwd=base,
     )
-    output = execute(["vvp", "-n", "sim"], cwd=base)
-    require("Matched both histories at 900 edges each" in output, "Incomplete pair simulation")
+    output = execute(["vvp", "-n", "sim"], cwd=base, timeout=600)
+    require("Matched all four histories at 900 edges each" in output, "Incomplete pair simulation")
     print(output.splitlines()[0])
 
 
@@ -201,7 +234,14 @@ def check(records):
         and a["pair"] == b["pair"]
         and ok["status"] == "match"
         and ok["exact"] == len(a["rows"]) == 900
+        and ok["single_flips"] == {"status": "not_needed", "count": None}
         and bad["status"] == "mismatch"
+        and bad["single_flips"]["count"] == 3
+        and [
+            (x["sample"], x["field"], x["bit"], x["before"], x["after"])
+            for x in bad["single_flips"]["examples"]
+        ]
+        == [(45, "present", 2, 0, 1), (141, "report", 2, 1, 0), (141, "present", 1, 0, 1)]
         and bad["first_mismatch"]
         == {
             "sample": 141,
