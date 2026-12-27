@@ -103,30 +103,55 @@ def recordings(page, qualification=None):
         return records, {NAME: _download(zip_files(items))}
 
 
-def original_edges(data):
-    """Independent reader for the five fixed Icarus identifiers in marked.vcd."""
+def recording_edges(data):
+    """Independent reader for this fixed Icarus dump, including the sampled reset."""
+    header, body = data.decode("ascii").split("$enddefinitions $end")
+    layout = [v for v in header.splitlines() if v.startswith("$var")]
+    require(
+        layout
+        == [
+            "$var reg 1 ! clk $end",
+            '$var reg 1 " rst_n $end',
+            "$var wire 3 # probe [2:0] $end",
+            "$var reg 3 $ present [2:0] $end",
+            "$var wire 4 % flags [3:0] $end",
+        ],
+        "Different OpenTitan fixture declaration",
+    )
     state = {}
-    reset = False
     widths = {"#": 3, "$": 3, "%": 4}
-    for tick in data.decode().split("$enddefinitions $end")[-1].split("\n#")[1:]:
+    clock = -1
+    for tick in body.split("\n#")[1:]:
         time, *lines = tick.splitlines()
+        require(time.isdecimal() and int(time) > clock, "Unordered fixture timestamp")
+        clock = int(time)
         before = state.copy()
         for line in lines:
             if line.startswith("b"):
                 raw, key = line[1:].split()
+                require(0 < len(raw) <= widths[key] and set(raw) <= set("01xz"), "Bad fixture vector")
                 state[key] = raw.rjust(widths[key], raw[0] if raw[0] in "xz" else "0")
             elif line and line[0] in "01xz":
+                require(line[1:] in ("!", '"') and line[0] in "01", "Bad fixture clock or reset")
                 state[line[1:]] = line[0]
+            else:
+                require(line in ("", "$dumpvars", "$end"), "Unsupported fixture directive")
         if before.get("!") == "0" and state["!"] == "1":
-            require(before['"'] == str(int(reset)), "Expected just one initial reset edge")
-            if reset:
-                yield time, before["$"], before["#"], before["%"]
-            reset = True
+            yield time, before['"'], before["$"], before["#"], before["%"]
+
+
+def original_edges(data):
+    rows = list(recording_edges(data))
+    require(
+        len(rows) == 901 and rows[0][1] == "0" and all(r[1] == "1" for r in rows[1:]),
+        "Expected one reset and 900 active edges",
+    )
+    return [(time, marks, pins, flags) for time, _, marks, pins, flags in rows[1:]]
 
 
 def simulate_pair(base, hardware, item):
     """Exercise the displayed source bits, not a stimulus designed for the monitor."""
-    edges = list(original_edges((base / "marked.vcd").read_bytes()))
+    edges = original_edges((base / "marked.vcd").read_bytes())
     pair = item["pair"]
     require(pair["target"] == 14 and pair["end"] == len(edges) == 900, "Wrong witness range")
     require(item["signals"][0] == "filter_i", "Expected source on the first displayed row")
