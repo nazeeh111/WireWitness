@@ -116,7 +116,7 @@ def _exceptions(c, p, credit, weight, cap, dist, length):
     return sorted(rows)
 
 
-def drive(c, p, h, weight, raw_limit, budget, limit):
+def drive(c, p, h, weight, raw_limit, budget, limit, *, tight=False):
     # The same price bound applies at every partial walk. Deduct remaining
     # state credit, and charge only a previously untested goal on each step.
     credit = dict(zip(c.nodes, h, strict=True))
@@ -125,6 +125,7 @@ def drive(c, p, h, weight, raw_limit, budget, limit):
     parent = {source: (None, [-1, 0])}
     queue = [(1 + sum(p) - credit[c.start] - weight * raw_limit, len(p), 1, source, sum(p))]
     out = {s: [(a, sum(1 << i for i in a.hits)) for a in c.arcs[s]] for s in c.nodes}
+    goal_mask = (1 << len(c.goals)) - 1
     expanded = 0
     while queue:
         _, _, length, x, charge = heappop(queue)
@@ -148,6 +149,8 @@ def drive(c, p, h, weight, raw_limit, budget, limit):
         for a, hit in out[v]:
             if a.raw and spent == raw_limit:
                 continue
+            if tight and not (todo & hit & goal_mask):
+                continue
             remaining = todo & ~hit
             step = a.target, remaining, spent + a.raw
             if length + 1 >= dist.get(step, MAX_CLOCKS + 1):
@@ -162,14 +165,25 @@ def drive(c, p, h, weight, raw_limit, budget, limit):
     return None, expanded, []
 
 
-def plan(c, budget, limit=100000, allowance=None):
+def plan(c, budget, limit=100000, allowance=None, *, unit_first=True):
     integer(limit, "drive search limit", 0, 500000)
     raw = choose_raw(c, budget)
     requested = 0 if allowance is None else integer(allowance, "raw allowance", 0, 256)
     cap = max(len(raw), requested)
-    p, h, weight = prices(c, budget, cap)
-    c.clocks(p, h, weight, cap)
-    path, expanded, rows = drive(c, p, h, weight, cap, budget, limit)
+    path, expanded = None, 0
+    # With pairwise disjoint disagreement groups an edge can cover at most
+    # one. A drive attaining 1 + |groups| must cover a fresh group on every
+    # ordinary edge, with no later resets. Try just these walks briefly.
+    # The certificate is the same local price argument with unit fees.
+    if unit_first and limit and sum(map(len, c.goals)) == len({w for g in c.goals for w in g}):
+        p = [1] * len(c.goals) + [0] * (c.required - len(c.goals))
+        h, weight = [0] * len(c.nodes), 0
+        path, expanded, rows = drive(c, p, h, weight, cap, budget, min(limit, 512), tight=True)
+    if path is None:
+        p, h, weight = prices(c, budget, cap)
+        c.clocks(p, h, weight, cap)
+        path, effort, rows = drive(c, p, h, weight, cap, budget, limit)
+        expanded += effort
     if path is None:
         path = _simple(c, raw)
     if len(path) > MAX_CLOCKS:
