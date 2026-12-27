@@ -1,0 +1,333 @@
+"""Check the minimum direct readings, then minimum clocks, on sampled RTL."""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import platform
+import subprocess
+import sys
+import time
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from fixtures import BUS, ROOT, SOURCES, project, sample
+from oracle import Machine
+
+HERE = Path(__file__).resolve().parent
+REFERENCE = HERE / "reference.json"
+
+
+def require(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def encode(value):
+    return json.dumps(value, sort_keys=True, separators=(",", ":")).encode()
+
+
+def sha(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def outcome(m, sticky):
+    (raw, clocks), route, expanded = m.shortest(sticky)
+    require(not m.survivors(route), "Lower bound witness failed exhaustive replay")
+    raw_edges = [i for i, (_, direct, _) in enumerate(route, 1) if direct]
+    require((len(raw_edges), len(route)) == (raw, clocks), "Inconsistent reference cost")
+    return {
+        "raw": raw,
+        "clocks": clocks,
+        "commands": [u for u, _, _ in route],
+        "raw_edges": raw_edges,
+        "settled": expanded,
+    }
+
+
+def setup(case, work):
+    # Use the same FIFO configuration as the integration study, but make
+    # full immediately visible. The trigger receives only write and full.
+    path = project(case)
+    if case == "stream_fifo":
+        cfg = json.loads(path.read_bytes())
+        cfg.update(observed=["i_wr", "o_full"], candidates=[])
+        cfg["sources"] = ["sfifo.v"]
+        (work / "sfifo.v").write_bytes((path.parent / "sfifo.v").read_bytes())
+        path = work / "project.json"
+        path.write_bytes(encode(cfg))
+    return path
+
+
+def check_steps(machine, steps, expected):
+    state = machine.start
+    route = []
+    for step in steps:
+        if step is None:
+            state, latch = machine.start, 0
+            route.append((None, False, False))
+            continue
+        require(route, "Output omitted the first reset")
+        u = step["drive"]
+        word, alarm, state = machine.graph[state][u]
+        latch |= alarm
+        require(
+            (word, alarm, latch) == (step["word"], step["alarm"], step["sticky"]),
+            f"Pre/post-edge disagreement at clock {len(route) + 1}",
+        )
+        require(type(step["raw"]) is bool and type(step["read"]) is bool, "Invalid sample selection")
+        route.append((u, step["raw"], step["read"]))
+    require(
+        (sum(q for _, q, _ in route), len(route)) == (expected["raw"], expected["clocks"]),
+        "Drive cost differs from the independent optimum",
+    )
+    require(not machine.survivors(route), "Selected samples leave a wrong alarm")
+
+
+def check_readings(machine, report):
+    """Evaluate the claimed witnesses directly, independent of the compiler."""
+    steps = report["steps"]
+    asked = {
+        (i, k)
+        for i, s in enumerate(steps, 1)
+        if s
+        for k in ("alarm", "sticky")
+        if s["raw" if k == "alarm" else "read"]
+    }
+    used = set()
+    packed = 0
+    explained = set()
+    for wit in report["readings"]:
+        site = (wit["edge"], wit["signal"])
+        require(site in asked and site not in explained, "Unscheduled or duplicate observation")
+        explained.add(site)
+        rival = machine.ref ^ sum(1 << machine.index[w] for w in wit["flips"])
+        require(rival in machine.rivals, "Unknown rival")
+        sticky = 0
+        changed = set()
+        for i, s in enumerate(steps, 1):
+            if not s:
+                sticky = 0
+                continue
+            bit = (rival >> machine.index[s["word"]]) & 1
+            sticky |= bit
+            if bit != s["alarm"]:
+                changed.add((i, "alarm"))
+            if sticky != s["sticky"]:
+                changed.add((i, "sticky"))
+        require(changed & asked == {site}, "Reading has no isolating alternative")
+        if wit["packed"]:
+            require(used.isdisjoint(changed), "One site detects two charged rivals")
+            used.update(changed)
+            packed += 1
+    require(
+        explained == asked
+        and packed == report["read_lower_on_drive"]
+        and report["read_optimal_on_drive"] == (packed == len(asked)),
+        "Wrong reading bound",
+    )
+
+
+def check_report(case, family, m, ref, report):
+    require((report["inputs_lsb"], report["pins_lsb"]) == BUS[case], "Changed command or pin order")
+    require(
+        report["alarm_family"] == family and report["status"] == "complete" and not report["assume"],
+        "Wrong scope for the unconstrained control graph",
+    )
+    require(
+        report["legal_words"] == m.words and report["alarm_words"] == m.ones,
+        "Reachable truth table differs from original RTL",
+    )
+    require(
+        report["minimum_raw"] == report["clock_bound_at_raw"] == ref["raw"]
+        and report["clock_lower"] == report["clocks"] == ref["clocks"]
+        and report["clock_optimal"] is True,
+        "Missing or incorrect optimality claim",
+    )
+    require(report["sticky_sufficient"] == (ref["raw"] == 0), "Incorrect observability decision")
+    flips = report["alternative_flips"]
+    require(flips == sorted(set(flips)), "Invalid rival word set")
+    rival = m.ref ^ sum(1 << m.index[w] for w in flips)
+    require(rival in m.rivals and m.hidden(rival) == bool(ref["raw"]), "Incorrect alternative")
+    steps = report["steps"]
+    for key, kind in [("raw_edges", "raw"), ("sticky_edges", "read")]:
+        require(
+            report[key] == [i for i, x in enumerate(steps, 1) if x and x[kind]], "Changed sample index"
+        )
+    check_steps(m, steps, ref)
+    check_readings(m, report)
+
+
+def native(case, family, m, ref, path, work):
+    folder = work / (case + "-" + family)
+    base = [sys.executable, "-B", ROOT / "ww"]
+    cmd = [*base, "trial", path, "--json", "--timeout", "420"]
+    if case == "mailbox":
+        cmd += ["--history", "0"]
+
+    def ww(args):
+        return json.loads(subprocess.check_output(args, cwd=ROOT, timeout=900))
+
+    r = ww([*cmd, "--family", family, "-o", folder])
+    require(r == ww([*cmd, "--replay", folder]), "Replay changed report or EDA results")
+    eda = r.pop("eda")
+    require(
+        eda and all(eda[x] for x in ("trial_full_trace", "trial_readings", "alternative_rejected")),
+        "Missing trial simulation evidence",
+    )
+    require(
+        r == json.loads((folder / "report.json").read_bytes()) and r["proof"] == "rattle",
+        "Unverified saved report",
+    )
+    proof = json.loads((folder / "proof.json").read_bytes())
+    verdict = ww([*base, "replay", folder / "closed.ww", "--json"])
+    require(
+        verdict["status"] == "accepted"
+        and verdict["replay_sha256"] == proof["replay_sha256"]
+        and verdict["transcript_sha256"] == sha((folder / "closed.ww").read_bytes()),
+        "Missing or changed transcript check",
+    )
+    check_report(case, family, m, ref, r)
+    return len(r["sticky_edges"])
+
+
+def worker(method):
+    """Time only one search in a fresh process, including Z3 for the planner."""
+    import resource
+
+    data, family = json.load(sys.stdin)
+    start, moves, width = data
+    if method == "planner":
+        sys.path.insert(0, str(ROOT / "src"))
+        from wirewitness.common import Budget
+        from wirewitness.trial_model import Campaign
+        from wirewitness.trial_search import plan
+
+    t0 = time.perf_counter_ns()
+    if method == "planner":
+        c = Campaign(width, [start], moves, family)
+        record, effort = plan(c, Budget(180))
+        steps = c.play(record["path"])
+        cost = sum(x["raw"] for x in steps if x), len(steps)
+    else:
+        m = Machine(start, moves, width, family)
+        cost, route, effort = m.shortest(True)
+    elapsed = time.perf_counter_ns() - t0
+
+    def memory(who):
+        return resource.getrusage(who).ru_maxrss * (1 if sys.platform == "darwin" else 1024)
+
+    result = {
+        "ns": elapsed,
+        "host_peak_bytes": memory(resource.RUSAGE_SELF),
+        "child_peak_bytes": memory(resource.RUSAGE_CHILDREN),
+        "expanded": effort,
+        "cost": cost,
+    }
+    if method == "planner":
+        check_steps(Machine(*data, family), steps, {"raw": cost[0], "clocks": cost[1]})
+        result["canonical_sticky_reads"] = sum(x["read"] for x in steps if x)
+    else:
+        require(not m.survivors(route), "Measured witness failed exhaustive replay")
+    print(json.dumps(result))
+
+
+def measure(data, family, expected, repeat):
+    rows = {"reference": [], "planner": []}
+    for i in range(repeat):
+        for method in list(rows)[:: (-1 if i % 2 else 1)]:
+            row = json.loads(
+                subprocess.check_output(
+                    [sys.executable, "-B", __file__, "--worker", method],
+                    input=encode([data, family]),
+                    timeout=400,
+                )
+            )
+            require(row["cost"] == [expected["raw"], expected["clocks"]], "Measured cost mismatch")
+            rows[method].append(row)
+    return rows
+
+
+def save(path, data):
+    path.parent.mkdir(exist_ok=True, parents=True)
+    with path.open("x") as f:
+        json.dump(data, f, sort_keys=True, indent=2)
+        f.write("\n")
+
+
+def run(args):
+    tables, samples = {}, {}
+    with TemporaryDirectory(prefix="trial-study-") as name:
+        work = Path(name)
+        for case in SOURCES:
+            data = sample(case, work)
+            path = setup(case, work)
+            info = {
+                "project_sha256": sha(encode(json.loads(path.read_bytes()))),
+                "rtl_sha256": {p.name: sha(p.read_bytes()) for p in SOURCES[case][3]},
+                "commands_lsb": BUS[case][0],
+                "pins_lsb": BUS[case][1],
+                "graph_sha256": sha(encode(data)),
+                "transitions": len(data[1]),
+            }
+            for family in ("cube", "boolean"):
+                m = Machine(*data, family)
+                ref = outcome(m, True)
+                baseline = outcome(m, False)
+                hidden = sum(m.hidden(f) for f in m.rivals)
+                require(bool(hidden) == bool(ref["raw"]), "Inconsistent sticky-only diagnosis")
+                info[family] = {
+                    "indistinguishable_by_sticky": hidden,
+                    "mixed": ref,
+                    "direct_only": baseline,
+                    "rivals": len(m.rivals),
+                    "search_rivals": len(m.search),
+                }
+                detail = ""
+                if args.native:
+                    reads = native(case, family, m, ref, path, work)
+                    detail = f", CLI passed with {reads} sticky reads"
+                print(
+                    f"{case:12} {family:7} raw/clocks {ref['raw']}/{ref['clocks']}, "
+                    f"direct only {baseline['raw']}/{baseline['clocks']}{detail}",
+                    flush=True,
+                )
+                if args.measure:
+                    samples[f"{case}/{family}"] = measure(data, family, ref, args.repeat)
+            info.update(words=m.words, positive=m.ones, states=len(m.graph))
+            tables[case] = info
+    if args.compare:
+        require(encode(tables) == encode(json.loads(REFERENCE.read_bytes())), "Reference changed")
+    if args.out:
+        save(args.out, tables)
+    if args.measure:
+        save(
+            args.measure,
+            {
+                "os": platform.system(),
+                "arch": platform.machine(),
+                "python": platform.python_version(),
+                "z3": subprocess.check_output(["z3", "--version"], text=True).strip(),
+                "reference_sha256": sha(encode(tables)),
+                "samples": samples,
+            },
+        )
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument(
+        "--out", type=Path, help="fresh file for deterministic graph and reference results"
+    )
+    mode.add_argument("--compare", action="store_true", help="compare with the archived reference")
+    parser.add_argument("--native", action="store_true", help="also build and replay each ww trial")
+    parser.add_argument("--measure", type=Path, help="fresh file for host search measurements")
+    parser.add_argument("--repeat", type=int, choices=range(1, 11), default=3)
+    parser.add_argument("--worker", choices=["reference", "planner"], help=argparse.SUPPRESS)
+    args = parser.parse_args()
+    if args.worker:
+        worker(args.worker)
+    else:
+        run(args)
