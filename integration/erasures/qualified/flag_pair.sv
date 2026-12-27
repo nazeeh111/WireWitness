@@ -1,4 +1,4 @@
-// Drive both source histories displayed in the public filter recording.
+// Run both histories with restored Known, then the two alternative marks.
 // Only marks, marked data and flags are evidence. Enable was not captured.
 module flag_pair;
     reg clk=0, rst_n=0, enable=0, value=0;
@@ -19,13 +19,13 @@ module flag_pair;
     initial begin
         f=$fopen("witness.txt","r");
         if (!f) $fatal(1,"missing input");
-        for (side=0; side<2; side=side+1) begin
+        for (side=0; side<4; side=side+1) begin
             rst_n=0; value=0; enable=0; present=0;
             #1; clk=1; #1; clk=0; #1; rst_n=1;
             for (t=0; t<900; t=t+1) begin
                 if ($fscanf(f,"%b %b %b %b",value,present,observed,expected)!=4)
                     $fatal(1,"missing row at %0d",t);
-                if (t==14 && value!==side[0]) $fatal(1,"wrong value for launch 14");
+                if (t==14 && value!==(side==1)) $fatal(1,"wrong value for launch 14");
                 enable=(t%4!=0);
                 #1;
                 if ((inst.ww_taps & present)!==(observed & present))
@@ -38,7 +38,7 @@ module flag_pair;
             end
         end
         $fclose(f);
-        $display("Matched both histories at 900 edges each");
+        $display("Matched all four histories at 900 edges each");
         $finish;
     end
 endmodule
