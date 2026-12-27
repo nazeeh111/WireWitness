@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="@policy@">
+<meta name="description" content="Remove a reading from an FPGA trigger test and inspect a faulty monitor that passes. Compare waveforms and replay the evidence locally.">
+<title>Test a trigger · WireWitness</title>
+<style>@css@</style>
+</head>
+<body>
+<a class="skip" href="#bench">Skip to experiment</a>
+<header>
+  <div class="page bar">
+    <a class="brand" href="https://nazeeh111.github.io/WireWitness/" aria-label="WireWitness studio" rel="noreferrer">
+      <svg viewBox="0 0 56 36" width="38" height="26" fill="none" stroke-linejoin="round" stroke-width="4" aria-hidden="true">
+        <path d="M2 3H10V32H22V3H34V32H46V3H54" stroke="currentColor"/>
+        <path d="M2 14H10V32H22V14H34V21H46V14H54" stroke="var(--mint)"/>
+      </svg>WireWitness
+    </a>
+    <span class="subject">Trigger tests</span>
+    <a id="go-proof" href="#proof">Evidence</a>
+    <button id="save" title="Download the original test and both implementations">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M8 1v9m-4-4 4 4 4-4M2 10v4h12v-4"/></svg><span id="zip-label">Test ZIP</span>
+    </button>
+  </div>
+</header>
+<main class="page">
+  <div class="intro">
+    <div><h1 id="title">Test a trigger</h1><p id="lead"></p></div>
+    <label id="switch" hidden>Experiment<select id="experiment-pick"></select></label>
+  </div>
+  <p id="above" hidden></p>
+  <section id="bench" aria-label="Fault isolation">
+    <div id="scope">
+      <div class="toolbar">
+        <h2 id="timeline">Drive</h2>
+        <div class="group" id="presets" role="group" aria-label="Choose readings">
+          <button id="clear">None</button><button id="sticky">Sticky only</button><button id="all">Full test</button>
+        </div>
+      </div>
+      <div class="screen" id="screen">
+        <div class="tier" id="ticks"><span>Edge</span><div id="edges" class="cells" role="group" aria-label="Inspect a clock edge"></div></div>
+        <div id="waves" aria-label="Expected levels at each edge"></div>
+        <div class="tier" id="pick-row">
+          <span>Read</span><div id="sites" class="cells" role="group" aria-label="Toggle the scheduled readings"></div>
+        </div>
+      </div>
+      <div id="pan" hidden><button id="prev-page">← Earlier</button><span id="page"></span><button id="next-page">Later →</button></div>
+      <div class="caption">
+        <span><i class="marker alarm" aria-hidden="true"></i>Alarm before edge</span>
+        <span><i class="marker sticky" aria-hidden="true"></i>Sticky after edge</span>
+        <span class="hint">Select a marker to toggle it</span>
+      </div>
+    </div>
+    <aside aria-label="Effect of your readings">
+      <div id="outcome" aria-live="polite" aria-atomic="true">
+        <div class="status"><span id="result"></span><span id="fraction"></span></div>
+        <h2 id="verdict"></h2>
+        <p id="reason"></p>
+      </div>
+      <div class="rival">
+        <div class="row">
+          <span id="fault-index"></span>
+          <div class="group"><button id="back" aria-label="Previous fault">←</button><button id="next" aria-label="Next fault">→</button></div>
+        </div>
+        <h3 id="fault"></h3>
+        <p id="explain"></p>
+        <button id="resolve"></button>
+      </div>
+    </aside>
+  </section>
+  <section id="edge-info" aria-label="Sample values">
+    <div class="locator">
+      <div class="group"><button id="left" aria-label="Previous edge">←</button><button id="right" aria-label="Next edge">→</button></div>
+      <h2 id="cursor"></h2>
+    </div>
+    <div class="measure"><span>Drive</span><code id="inputs"></code></div>
+    <div class="measure"><span>Pins</span><code id="pins"></code></div>
+    <div class="measure"><span>Alarm · before</span><div id="before" class="levels"></div></div>
+    <div class="measure"><span>Sticky · after</span><div id="after" class="levels"></div></div>
+  </section>
+  <section id="scope-notes">
+    <article>
+      <h2>What the full test establishes</h2>
+      <p id="family"></p>
+      <dl>
+        <div><dt>Direct alarm reads</dt><dd id="direct"></dd></div>
+        <div><dt>Clocks including reset</dt><dd id="length"></dd></div>
+        <div><dt>Readings on this drive</dt><dd id="total"></dd></div>
+      </dl>
+    </article>
+    <article>
+      <h2>Run the fault</h2>
+      <p id="demo"></p>
+      <div class="snippet"><code id="formula"></code></div>
+      <div class="actions"><button id="fault-download">Download fault.sv</button><a href="#proof">Replay instructions ↓</a></div>
+    </article>
+  </section>
+  <details id="wiring">
+    <summary>Pin order, reset and traffic rules</summary>
+    <div>
+      <p>Waveforms show settled binary samples, with one column per rising edge. Alarm and probe values are sampled just before that edge. Sticky accumulates alarms through the edge and clears on a shared synchronous reset. The plot connects samples and makes no prediction about glitches.</p>
+      <dl id="mapping"></dl>
+    </div>
+  </details>
+  <details id="proof">
+    <summary>Evidence and local replay</summary>
+    <div>
+      <p id="method"></p>
+      <p id="bundle-text"></p>
+      <pre id="commands"></pre>
+      <p id="simulate"></p>
+      <pre id="simulation"></pre>
+      <p>Only the original test is in the ZIP. Browser edits and counts are exploratory. Native replay reconstructs obligations from the project and checks the completed transcript. Translation from RTL, the wiring, the choice of fault family and physical timing remain assumptions. A physical test requires reliable access to the signals at the specified sampling phases.</p>
+      <p>SHA-256 · closed.ww</p><code id="hash"></code>
+    </div>
+  </details>
+  <footer><a href="https://github.com/nazeeh111/WireWitness" rel="noreferrer">WireWitness on GitHub ↗</a><a href="https://nazeeh111.github.io/WireWitness/trial.html" rel="noreferrer">Explore the mailbox test ↗</a></footer>
+</main>
+<noscript>This offline viewer needs JavaScript. The same experiment is in report.json and trial.sv.</noscript>
+<script type="application/json" id="experiment">@payload@</script>
+<script>@app@</script>
+<!-- @licenses@ -->
+</body>
+</html>

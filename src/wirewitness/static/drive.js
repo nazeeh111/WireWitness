@@ -1,0 +1,430 @@
+"use strict";
+
+// The page only lets a reader remove scheduled observations. The native
+// receipt contains a different surviving classifier for each deletion.
+// Small alphabets also admit independent counts of *all* survivors.
+const Drive = (() => {
+  function counter(r) {
+    const words = r.legal_words;
+    if (words.length > 16 || r.readings.length > 128) return null;
+    const count = 1 << words.length;
+    const domain = count - 1;
+    let family;
+    if (r.alarm_family === "cube") {
+      // Closing under intersection with each signed literal counts distinct
+      // behaviors on legal words, even when the pins are correlated.
+      const masks = new Set([0,domain]);
+      for (let i=0; i<r.pins_lsb.length; i++) {
+        let literal = 0;
+        words.forEach((w,j)=>{if(w[i]==="1")literal |= 1<<j;});
+        for (const prefix of Array.from(masks)) {
+          masks.add(prefix & literal);
+          masks.add(prefix & (domain ^ literal));
+        }
+      }
+      family = Array.from(masks);
+    }
+    const bits = new Map(words.map((w,i)=>[w,1<<i]));
+    let prefix = 0;
+    const rows = r.steps.map(step=>{
+      if (!step) {prefix=0; return null;}
+      const word = bits.get(step.word);
+      prefix |= word;
+      return {alarm:word,sticky:prefix};
+    });
+    const questions = r.readings.map(({edge,signal})=>[rows[edge-1][signal],r.steps[edge-1][signal]]);
+    const total = family ? family.length : count;
+    // Histogram by which readings catch a candidate. Subset sums give
+    // counts for every edit without re-enumerating on each click.
+    const counts = questions.length<=16 ? new Uint32Array(1<<questions.length) : null;
+    if(counts) {
+      for(let k=0;k<total;k++) {
+        const f=family ? family[k] : k;
+        let failed=0;
+        for(let i=0;i<questions.length;i++) {
+          const [mask,want]=questions[i];
+          if(Number(Boolean(mask&f))!==want)failed |= 1<<i;
+        }
+        counts[failed]++;
+      }
+      for(let bit=1;bit<counts.length;bit*=2){
+        for(let mask=bit;mask<counts.length;mask++)if(mask&bit)counts[mask]+=counts[mask^bit];
+      }
+    }
+    function matches(chosen) {
+      if(counts) {
+        let omitted=counts.length-1;
+        for(const j of chosen)omitted &= ~(1<<j);
+        return counts[omitted];
+      }
+      const selected = questions.filter((_,i)=>chosen.has(i));
+      let n = 0;
+      candidate: for(let k=0;k<total;k++) {
+        const f = family ? family[k] : k;
+        for(const [mask,want] of selected) {
+          if (Number(Boolean(mask & f))!==want) continue candidate;
+        }
+        n++;
+      }
+      return n;
+    }
+    return {total,matches};
+  }
+
+  function rival(steps, flips) {
+    const changed = new Set(flips);
+    let sticky=0;
+    return steps.map(step=>{
+      if (!step) {sticky=0;return null;}
+      const alarm=step.alarm ^ Number(changed.has(step.word));
+      sticky |= alarm;
+      return {alarm,sticky};
+    });
+  }
+
+  function path(bits) {
+    const y = bit=>bit ? 8 : 36;
+    let line = "M0 "+y(bits[0]);
+    bits.forEach((bit,i)=>{
+      if (i && bit!==bits[i-1]) line+=" V"+y(bit);
+      line+=" H"+(100*(i+1));
+    });
+    return line;
+  }
+  return {counter,rival,path};
+})();
+
+(() => {
+  const get = id=>document.getElementById(id);
+  const set = (id,s)=>{get(id).textContent=s;};
+  const make = (tag,cls="",s="")=>{
+    const el=document.createElement(tag);
+    if(cls)el.className=cls;
+    el.textContent=s;
+    return el;
+  };
+  const shape = (tag,attrs)=>{
+    const el=document.createElementNS("http://www.w3.org/2000/svg",tag);
+    for(const [k,v] of Object.entries(attrs)) el.setAttribute(k,v);
+    return el;
+  };
+  const {items,lab} = JSON.parse(get("experiment").textContent);
+  const num = n=>n.toLocaleString("en-US");
+  const name = s=>s==="sticky"?"sticky":"alarm";
+  const phase = s=>s==="sticky"?"after":"before";
+  const site = x=>name(x.signal)+" "+phase(x.signal)+" edge "+x.edge;
+  const brief = (s,n=14)=>s.length>n?s.slice(0,Math.max(1,n-4))+"…"+s.slice(-3):s;
+  const shown = s=>s || "∅";
+  const clear = el=>el.replaceChildren();
+  const pressed = (el,yes)=>el.setAttribute("aria-pressed",String(yes));
+  const activate = (id,handler)=>get(id).addEventListener("click",handler);
+  const controls = get("experiment-pick");
+  let item, r, alternatives, chosen, focused, cursor, start, span, stats, differences;
+  const all = ()=>new Set(r.readings.map((_,i)=>i));
+  const current = ()=>r.readings[focused];
+  const openSlot = ()=>r.readings.findIndex((_,i)=>!chosen.has(i));
+
+  function capacity() {
+    const width = get("edges").clientWidth || 692;
+    const px = width<335?34:width<480?42:53;
+    return Math.max(1,Math.min(r.clocks,Math.floor(width/px)));
+  }
+
+  function center() {
+    span=capacity();
+    const high=r.clocks-span;
+    start=Math.max(0,Math.min(cursor-Math.floor(span/2),high));
+  }
+
+  function pick(i, jump=true) {
+    focused=(i+r.readings.length)%r.readings.length;
+    alternatives=Drive.rival(r.steps,current().flips);
+    differences=r.steps.map((step,j)=>step && {
+      alarm:step.alarm!==alternatives[j].alarm,
+      sticky:step.sticky!==alternatives[j].sticky
+    });
+    if(jump) {
+      cursor=current().edge-1;
+      if(cursor<start || cursor>=start+span) center();
+    }
+  }
+
+  function move(i) {
+    if(i<0 || i>=r.clocks)return;
+    cursor=i;
+    if(cursor<start || cursor>=start+span)center();
+    for (const el of get("screen").querySelectorAll("[data-edge]")) {
+      const hit=Number(el.getAttribute("data-edge"))===i+1;
+      el.classList.toggle("here",hit);
+      if(el.tagName==="BUTTON")el.setAttribute("aria-pressed",String(hit));
+    }
+    if(!get("edge-"+(i+1)))plot();
+    edgeInfo();
+  }
+
+  function edgeInfo() {
+    const s=r.steps[cursor], a=alternatives[cursor];
+    set("cursor","Edge "+(cursor+1)+(s?"":" · reset"));
+    set("inputs",s?shown(s.drive):"Reset");
+    set("pins",s?shown(s.word):"—");
+    for(const id of ["before","after"]) {
+      const key=id==="before"?"alarm":"sticky";
+      const into=get(id);
+      clear(into);
+      for (const [label,row,cls] of [["Ref",s,"ref"],["Fault",a,"bad"]]) {
+        const el=make("span",cls,label);
+        el.append(make("b","",row?row[key]:0));
+        into.append(el);
+      }
+    }
+    get("left").disabled=cursor===0;
+    get("right").disabled=cursor===r.clocks-1;
+  }
+
+  function cell(tag,i,value) {
+    const el=make(tag,i===cursor?"here":"",value);
+    el.setAttribute("data-edge",i+1);
+    return el;
+  }
+
+  function wave(label,code,rows,field,bus=false) {
+    const row=make("div","tier signal "+code);
+    const cells=make("div","cells");
+    row.append(make("span","",label),cells);
+    get("waves").append(row);
+    const svg=shape("svg",{viewBox:"0 0 "+(100*span)+" 44",preserveAspectRatio:"none","aria-hidden":"true"});
+    const samples=[];
+    for(let i=start; i<start+span; i++) {
+      const step=rows[i], value=step?step[field]:bus?"":0;
+      const text=bus?step?value.length>4?"…"+value.slice(-3):shown(value):field==="word"?"RST":"—":value;
+      const el=cell("span",i,text);
+      el.title=label+" · edge "+(i+1)+" · "+(step?shown(String(value)):"reset");
+      el.setAttribute("aria-label",el.title);
+      if(!step && bus)el.classList.add("reset");
+      if(!bus && differences[i]?.[field])el.classList.add("diff");
+      el.addEventListener("click",()=>move(i));
+      cells.append(el);
+      if(bus && step) {
+        const x=(i-start)*100;
+        svg.append(shape("path",{class:"bus",d:"M"+x+" 22 l6 -14 h88 l6 14 -6 14 h-88 z"}));
+      }
+      samples.push(value);
+    }
+    if(!bus) {
+      const d=Drive.path(samples);
+      svg.append(shape("path",{class:"fill",d:d+" V36 H0 Z"}),shape("path",{d}));
+    }
+    cells.append(svg);
+  }
+
+  function toggle(i,viaPlot) {
+    if(chosen.has(i))chosen.delete(i);
+    else chosen.add(i);
+    pick(i);
+    update();
+    if(viaPlot)get("site-"+i)?.focus?.({preventScroll:true});
+  }
+
+  function plot() {
+    get("screen").style.setProperty("--n",String(span));
+    for(const id of ["edges","waves","sites"])clear(get(id));
+    for(let i=start;i<start+span;i++) {
+      const edge=cell("button",i,i+1);
+      edge.id="edge-"+(i+1);
+      edge.setAttribute("aria-label","Inspect edge "+(i+1)+(r.steps[i]?"":" · reset"));
+      pressed(edge,i===cursor);
+      edge.addEventListener("click",()=>move(i));
+      get("edges").append(edge);
+      const col=cell("span",i,"");
+      r.readings.forEach((x,j)=>{
+        if(x.edge!==i+1)return;
+        const button=make("button",j===focused?"spot":"");
+        button.id="site-"+j;
+        button.title="Read "+site(x)+" · expect "+r.steps[i][x.signal];
+        button.setAttribute("aria-label",button.title);
+        pressed(button,chosen.has(j));
+        const m=make("i","marker "+x.signal);
+        m.setAttribute("aria-hidden","true");
+        button.append(m);
+        button.addEventListener("click",()=>toggle(j,true));
+        col.append(button);
+      });
+      get("sites").append(col);
+    }
+    wave("Drive","bus-row",r.steps,"drive",true);
+    wave("Probe pins","bus-row",r.steps,"word",true);
+    wave("Alarm · ref","ref divider",r.steps,"alarm");
+    wave("Alarm · bad","bad",alternatives,"alarm");
+    wave("Sticky · ref","ref divider",r.steps,"sticky");
+    wave("Sticky · bad","bad",alternatives,"sticky");
+    get("pan").hidden=span===r.clocks;
+    set("page",(start+1)+"–"+(start+span)+" of "+r.clocks);
+    get("prev-page").disabled=start===0;
+    get("next-page").disabled=start+span===r.clocks;
+  }
+
+  function outcome() {
+    const n=r.readings.length, full=n===chosen.size;
+    const missing=n-chosen.size;
+    const wrong=stats ? stats.matches(chosen)-1 : missing;
+    const x=current();
+    const on=chosen.has(focused);
+    const prefix=stats?"":"At least ";
+    get("outcome").classList.toggle("complete",full);
+    set("result",full?"Conclusive":"Ambiguous");
+    set("fraction",chosen.size+" / "+n+" reads");
+    set("verdict",full?"Only the reference fits":prefix+num(wrong)+(wrong===1?" fault fits":" faults fit"));
+    const what=stats?" of "+num(stats.total)+" distinct alarm behaviors":"";
+    set("reason",full?
+      (stats?"One"+what+" agrees with every reading.":"Every permitted alarm that fits agrees on all legal pin words.")+" Remove any reading to expose a gap.":
+      stats ? num(wrong+1)+what+" match these readings, including the reference." :
+      "Each omitted reading hides a distinct error. The total number of possible errors may be larger.");
+    set("fault-index","Fault "+(focused+1)+" / "+n);
+    get("back").disabled=get("next").disabled=n===1;
+    const word=x.flips.find(w=>r.steps[x.edge-1].word===w) ?? x.flips[0];
+    const high=r.alarm_words.includes(word);
+    set("fault",(high?"Misses ":"Fires on ")+(word?brief(word):"the only input")+
+      (x.flips.length>1?" and "+(x.flips.length-1)+" more":""));
+    const row=x.edge-1;
+    const prev=r.steps[row][x.signal], other=alternatives[row][x.signal];
+    const same=differences.every(d=>!d?.sticky);
+    const blind=x.flips.every(w=>r.post_rise_only.includes(w));
+    const lead=blind ? "Sticky agrees on every legal drive. " :
+      same ? "Sticky agrees throughout this drive. " : "";
+    const detail="The "+site(x)+" reads "+prev+" for the reference and "+other+" for this fault.";
+    const suffix=on && !full ? " This fault is caught. Another still fits." : "";
+    set("explain",lead+detail+suffix);
+    const allSticky=r.readings.every((e,i)=>chosen.has(i)===(e.signal==="sticky"));
+    pressed(get("sticky"),allSticky);
+    pressed(get("clear"),chosen.size===0);
+    pressed(get("all"),full);
+    get("sticky").disabled=!r.raw_edges.length || !r.sticky_edges.length;
+    get("resolve").classList.toggle("remove",full);
+    set("resolve",on&&!full?"Show a fault that fits":(on?"Omit ":"Read ")+site(x));
+    set("demo","This replacement changes "+(x.flips.length===1?"one legal word":num(x.flips.length)+" legal words")+
+      ". Only the "+site(x)+" catches it in the original test.");
+    set("formula",x.monitor.split("\n").find(s=>s.includes("assign alarm")).trim());
+    set("simulate","Place the downloaded fault.sv beside trial.sv in "+(lab?"evidence/":"the extracted folder")+
+      ". Run these commands there. Expect an Icarus mismatch on "+x.signal+" at edge "+x.edge+".");
+  }
+
+  function update() {plot();edgeInfo();outcome();}
+
+  function download(name,content,type) {
+    const a=make("a");
+    const url=URL.createObjectURL(new Blob([content],{type}));
+    a.download=name;
+    a.href=url;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),30000);
+  }
+
+  function describe() {
+    const cube=r.alarm_family==="cube";
+    const family=cube?"conjunctions of signed pins, including constants":"Boolean functions of the pins";
+    const allSticky=r.sticky_sufficient?"Sticky alone can distinguish all of them.":
+      "Even unlimited sticky readings can miss a fault.";
+    const labTitle=item.slug==="short"||item.slug==="long"?"Spend a read, save four clocks":
+      item.slug==="quiet-cube"?"When sticky stays high":"What can hide after a hit?";
+    set("title",lab?labTitle:item.title);
+    document.title=get("title").textContent+" · WireWitness";
+    set("lead",item.intro || "Remove a reading to see an incorrect trigger pass. Each column compares the reference with one faulty implementation on the same inputs.");
+    set("timeline",r.clocks+" clocks");
+    set("family","The test covers all "+family+" on "+r.legal_words.length+
+      " legal pin "+(r.legal_words.length===1?"word. ":"words. ")+allSticky);
+    set("direct",r.raw_edges.length===r.minimum_raw?r.minimum_raw+" · minimum":
+      r.raw_edges.length+" used · minimum "+r.minimum_raw);
+    set("length",r.clocks+(r.clock_optimal?" · minimum":" · lower bound "+r.clock_lower)+
+      " at ≤"+r.clock_bound_at_raw+" raw");
+    set("total",r.readings.length+(r.read_optimal_on_drive?" · minimum":" · lower bound "+r.read_lower_on_drive));
+    get("above").hidden=r.status!=="over_budget";
+    if(r.status==="over_budget")set("above","Budget exceeded. You allowed "+r.requested_raw+
+      " direct readings. The minimum is "+r.minimum_raw+". This is the least extra access needed.");
+    const pins=xs=>xs.length?xs.slice().reverse().join(" · "):"No variable bits";
+    clear(get("mapping"));
+    for(const [k,v] of [
+      ["Module",r.top], ["Event",r.event],
+      ["Drive · MSB first",pins(r.inputs_lsb)],
+      ["Pins · MSB first",pins(r.pins_lsb)],
+      ["Reset",r.reset.signal+" = "+r.reset.active],
+      ["Rules",r.assume.join(" and ")||"No additional input constraints"],
+      ["Control graph",r.states+" states · "+r.moves+" moves"],
+      ["After a hit only",r.post_rise_only.map(shown).join(", ")||"None"]
+    ]) {
+      const entry=make("div");
+      entry.append(make("dt","",k),make("dd","",v));
+      get("mapping").append(entry);
+    }
+    set("method","The original test has "+item.questions+" native obligations. Each chosen reading has an alternative that disagrees there and matches every other scheduled reading. "+
+      r.read_lower_on_drive+" of those alternatives have disjoint responses across all positions. Every sufficient test on this drive needs at least that many readings, even if you move them.");
+    set("hash",item.transcript);
+    set("zip-label",lab?"Lab ZIP":"Test ZIP");
+    set("bundle-text",lab?
+      "Extract the ZIP for this experiment. With WireWitness and the pinned EDA tools installed, run these commands from the extracted folder.":
+      "Extract the evidence ZIP into a fresh evidence/ directory. Use the original project and the same history override, if any.");
+    set("commands","ww trial project.json --replay evidence\nww replay evidence/closed.ww");
+    set("simulation","iverilog -g2012 -s ww_trial -o fault.vvp instrumented.sv fault.sv trial.sv\nvvp fault.vvp");
+  }
+
+  function load(i) {
+    item=items[i];
+    r=item.r;
+    stats=Drive.counter(r);
+    chosen=all();
+    const raw=r.readings.findIndex(x=>x.signal==="alarm");
+    const first=raw<0?r.readings.length-1:raw;
+    if(lab)chosen.delete(first);
+    cursor=r.readings[first].edge-1;
+    center();
+    pick(first);
+    describe();
+    update();
+  }
+
+  function preset(which) {
+    chosen=all();
+    if(which==="clear")chosen.clear();
+    if(which==="sticky")r.readings.forEach((x,i)=>{if(x.signal==="alarm")chosen.delete(i);});
+    const first=openSlot();
+    if(first>=0)pick(first);
+    update();
+  }
+
+  function scroll(amount) {
+    const offset=cursor-start;
+    start=Math.max(0,Math.min(r.clocks-span,start+amount*span));
+    cursor=start+offset;
+    plot();
+    edgeInfo();
+  }
+
+  activate("resolve",()=>{
+    if(chosen.has(focused)&&openSlot()>=0) {pick(openSlot());update();}
+    else toggle(focused,false);
+  });
+  for(const id of ["clear","sticky","all"])activate(id,()=>preset(id));
+  for(const [id,direction] of [["next",1],["back",-1]])activate(id,()=>{pick(focused+direction);update();});
+  activate("left",()=>move(cursor-1));
+  activate("right",()=>move(cursor+1));
+  activate("prev-page",()=>scroll(-1));
+  activate("next-page",()=>scroll(1));
+  activate("fault-download",()=>download("fault.sv",current().monitor,"text/plain;charset=utf-8"));
+  activate("save",()=>download("wirewitness-"+item.slug+".zip",Uint8Array.from(atob(item.bundle),c=>c.charCodeAt(0)),"application/zip"));
+  for(const a of document.querySelectorAll('a[href="#proof"]'))a.addEventListener("click",()=>{get("proof").open=true;});
+
+  items.forEach((item,i)=>{
+    const option=make("option","",item.title);
+    option.value=String(i);
+    controls.append(option);
+  });
+  get("switch").hidden=items.length===1;
+  controls.addEventListener("change",()=>load(Number(controls.value)));
+  load(0);
+  if(typeof ResizeObserver!=="undefined"){
+    new ResizeObserver(()=>{
+      if(capacity()!==span){center();plot();}
+    }).observe(get("edges"));
+  }
+})();

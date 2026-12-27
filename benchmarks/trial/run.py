@@ -192,10 +192,29 @@ def native(case, family, m, ref, path, work):
     return len(r["sticky_edges"])
 
 
-def worker(method):
-    """Time only one search in a fresh process, including Z3 for the planner."""
+def maxrss(children=False):
     import resource
 
+    who = resource.RUSAGE_CHILDREN if children else resource.RUSAGE_SELF
+    return resource.getrusage(who).ru_maxrss * (1 if sys.platform == "darwin" else 1024)
+
+
+def host_peak():
+    if sys.platform == "darwin":
+        return maxrss()
+    if sys.platform == "linux":
+        # ru_maxrss may include the launching process's RSS before exec.
+        # VmHWM belongs to the current address space.
+        for line in Path("/proc/self/status").read_text().splitlines():
+            if line.startswith("VmHWM:"):
+                _, value, unit = line.split()
+                require(unit == "kB" and int(value) > 0, "Invalid VmHWM")
+                return int(value) * 1024
+    raise ValueError("Measurements require Linux with /proc or macOS")
+
+
+def worker(method):
+    """Time one mixed search and its separate exhaustive replay."""
     data, family = json.load(sys.stdin)
     start, moves, width = data
     if method == "planner":
@@ -204,6 +223,8 @@ def worker(method):
         from wirewitness.trial_model import Campaign
         from wirewitness.trial_search import plan
 
+    require(maxrss(children=True) == 0, "A child ran before search")
+    before = host_peak()
     t0 = time.perf_counter_ns()
     if method == "planner":
         c = Campaign(width, [start], moves, family)
@@ -215,21 +236,24 @@ def worker(method):
         cost, route, effort = m.shortest(True)
     elapsed = time.perf_counter_ns() - t0
 
-    def memory(who):
-        return resource.getrusage(who).ru_maxrss * (1 if sys.platform == "darwin" else 1024)
-
     result = {
         "ns": elapsed,
-        "host_peak_bytes": memory(resource.RUSAGE_SELF),
-        "child_peak_bytes": memory(resource.RUSAGE_CHILDREN),
+        "host_peak_bytes": host_peak(),
+        "host_before_bytes": before,
+        "child_peak_bytes": maxrss(children=True),
+        "rusage_peak_bytes": maxrss(),
         "expanded": effort,
         "cost": cost,
     }
+    t0 = time.perf_counter_ns()
+    replay = Machine(*data, family)
     if method == "planner":
-        check_steps(Machine(*data, family), steps, {"raw": cost[0], "clocks": cost[1]})
-        result["canonical_sticky_reads"] = sum(x["read"] for x in steps if x)
+        check_steps(replay, steps, {"raw": cost[0], "clocks": cost[1]})
     else:
-        require(not m.survivors(route), "Measured witness failed exhaustive replay")
+        require(not replay.survivors(route), "Measured witness failed exhaustive replay")
+    result["replay_ns"] = time.perf_counter_ns() - t0
+    if method == "planner":
+        result["canonical_sticky_reads"] = sum(x["read"] for x in steps if x)
     print(json.dumps(result))
 
 
@@ -245,8 +269,21 @@ def measure(data, family, expected, repeat):
                 )
             )
             require(row["cost"] == [expected["raw"], expected["clocks"]], "Measured cost mismatch")
+            require((row["child_peak_bytes"] > 0) == (method == "planner"), "Unexpected child RSS")
             rows[method].append(row)
     return rows
+
+
+def memory_control():
+    """Run both searches from a deliberately large driver on a tiny common graph."""
+    data = [0, [[0, 0, 0, 0, 0], [0, 1, 1, 0, 1]], 1]
+    pad = b"x" * (64 << 20)
+    results = measure(data, "boolean", {"raw": 0, "clocks": 3}, 1)
+    control = {"driver_padding_bytes": len(pad)}
+    for method, (row,) in results.items():
+        control[method] = {key: val for key, val in row.items() if key.endswith("_bytes")}
+        require(row["host_peak_bytes"] < len(pad), f"{method} failed driver isolation control")
+    return control
 
 
 def save(path, data):
@@ -310,6 +347,7 @@ def run(args):
                 "python": platform.python_version(),
                 "z3": subprocess.check_output(["z3", "--version"], text=True).strip(),
                 "reference_sha256": sha(encode(tables)),
+                "memory_control": memory_control(),
                 "samples": samples,
             },
         )

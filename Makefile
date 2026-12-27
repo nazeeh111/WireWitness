@@ -1,7 +1,7 @@
 PYTHON ?= python3
 BAZEL ?= bazel
 JOBS ?= 1
-UI_TESTS = tests/studio.test.mjs tests/track.test.mjs tests/channel.test.mjs tests/scan.test.mjs tests/horizon.test.mjs tests/state.test.mjs tests/allocation.test.mjs tests/loss.test.mjs tests/trial.test.mjs
+UI_TESTS = tests/studio.test.mjs tests/track.test.mjs tests/channel.test.mjs tests/scan.test.mjs tests/horizon.test.mjs tests/state.test.mjs tests/allocation.test.mjs tests/loss.test.mjs tests/trial.test.mjs tests/drive.test.mjs
 WW = $(PYTHON) -B ./ww
 RATTLE = build/rattle/rattle
 KIT = build/community

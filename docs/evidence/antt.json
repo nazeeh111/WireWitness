@@ -1762,6 +1762,73 @@
       "sha256": "f7d39e51bf1a6af6813ce964d5004ece60234becc28e194d84e27ea7ee1dd7a5",
       "source": "theory/cube/Lib.antt"
     },
+    "disjoint": {
+      "claims": {
+        "detect": {
+          "axioms": [],
+          "content": {
+            "lines": 25,
+            "sha256": "6946e989485f36d5870b92fd54ca8c9ae4a291978842e17301cca57174d943ae"
+          },
+          "dependencies": 35,
+          "kernels": [
+            "new",
+            "proved"
+          ],
+          "native_items": 0,
+          "statement": "911ddd71a26848fa235c361b109d60c38a8487fcea83013ab7509aef30cca857"
+        },
+        "essential": {
+          "axioms": [],
+          "content": {
+            "lines": 25,
+            "sha256": "2c5f250c625bff07c71b9e77bf376107dfed7c727932e0d747a7d312f33fb17b"
+          },
+          "dependencies": 43,
+          "kernels": [
+            "new",
+            "proved"
+          ],
+          "native_items": 0,
+          "statement": "83e7d63f03ba87715897d1c259dae4208abf54d486d2a83296302700003fa589"
+        },
+        "every-prefix": {
+          "axioms": [],
+          "content": {
+            "lines": 18,
+            "sha256": "2028aa8e158f8257e85eeedf8a95bfe5c0bb01ab58d27e93fd6b5f30268e444e"
+          },
+          "dependencies": 22,
+          "kernels": [
+            "new",
+            "proved"
+          ],
+          "native_items": 0,
+          "statement": "10a8e636ae88f9561aaa2ebd916a2c5a09cdaea2b6b613b4fd6d055f5f27e650"
+        },
+        "reading-bound": {
+          "axioms": [],
+          "content": {
+            "lines": 31,
+            "sha256": "48660b803221b9f7bbde0434631bb738e9c89cb96038f6a741db9d276b337a97"
+          },
+          "dependencies": 90,
+          "kernels": [
+            "new",
+            "proved"
+          ],
+          "native_items": 0,
+          "statement": "e3ebefed36a5a654ac0d480dce8991bca9f9631f6e230e4c60cff283eda3e42e"
+        }
+      },
+      "declarations": 22,
+      "extensions": [],
+      "imports": {
+        "theory/firsthit/Lib.antt": "5f3cc2bcfbd653112da0b8677e50891f86bc4228bfbf1c00c25bc90d0ea70197"
+      },
+      "sha256": "7d0351e9007e8524a2a8a8ff70264f39dda231dd10ccbffba1f039739f9dd6b9",
+      "source": "theory/disjoint/Lib.antt"
+    },
     "erasures": {
       "claims": {
         "absent": {
@@ -7981,6 +8048,227 @@
       "extensions": [],
       "sha256": "81711a4f7baad5d61a506f44a2bf88aa9c735656cf21fb0cc03b95da7b6966ac",
       "source": "theory/rails/Lib.antt"
+    },
+    "rawbound": {
+      "claims": {
+        "boolean-rival": {
+          "axioms": [],
+          "content": {
+            "lines": 8,
+            "sha256": "65231a540b3504fafe5dee15088b664b688dd1d757d74ff0807bd8afe6b80fad"
+          },
+          "dependencies": 34,
+          "kernels": [
+            "new",
+            "proved"
+          ],
+          "native_items": 0,
+          "statement": "187cdad32baf29959ef2466ee9dfc49a7ec24bf23856de67b513cb3d22432968"
+        },
+        "distinct-cost": {
+          "axioms": [],
+          "content": {
+            "lines": 13,
+            "sha256": "ab96ee41f581c6a9887a7403b805399e685cfbd8c1e5d29ca73b2057a6de2abd"
+          },
+          "dependencies": 63,
+          "kernels": [
+            "new",
+            "proved"
+          ],
+          "native_items": 0,
+          "statement": "21d59868eb1234d98412a8fd15c5eea83e3ab8973aa127bfe61f9727a6f35cce"
+        },
+        "hidden-hit": {
+          "axioms": [],
+          "content": {
+            "lines": 20,
+            "sha256": "b51f78f5894611a03835908c4cb237c9106dd637a9d76fbffbfa4a00e74fba3f"
+          },
+          "dependencies": 81,
+          "kernels": [
+            "new",
+            "proved"
+          ],
+          "native_items": 0,
+          "statement": "814e010f9543121a309c21d3565005cd0fa099e498ed2f4bc406b2dfdb7dacf9"
+        },
+        "negative-rival": {
+          "axioms": [],
+          "content": {
+            "lines": 17,
+            "sha256": "c4ed9481707ec169610fa02119cc10ef8dd6b1cc7553edbd6c55f98b810f8e12"
+          },
+          "dependencies": 75,
+          "kernels": [
+            "new",
+            "proved"
+          ],
+          "native_items": 0,
+          "statement": "123f7cb0cde629fb0282b860262e9c3d3883b090effc66196c2443830954749e"
+        },
+        "paid-at-most": {
+          "axioms": [],
+          "content": {
+            "lines": 19,
+            "sha256": "420ec5fad7ab6a3d7c2c57af0e78b5d25c34fe669189eeaf9a2af3e4a6298cc1"
+          },
+          "dependencies": 52,
+          "kernels": [
+            "new",
+            "proved"
+          ],
+          "native_items": 0,
+          "statement": "2470341bed19ddd5c2bfc07061c128a452817cbc18c8b94ebf4b728532f087bf"
+        },
+        "positive-rival": {
+          "axioms": [],
+          "content": {
+            "lines": 11,
+            "sha256": "3a8b1baabffd7c9f235950617dfcdb1527d0a2e3492c33d98e7375ae5b72407f"
+          },
+          "dependencies": 30,
+          "kernels": [
+            "new",
+            "proved"
+          ],
+          "native_items": 0,
+          "statement": "b3ac60af29e4cfc89456ec90f93a29ac730ddad4fd925d60719106b2569f301c"
+        },
+        "raw-lower": {
+          "axioms": [],
+          "content": {
+            "lines": 27,
+            "sha256": "63502b41f3d3a18a30a46447e68e6a6e364c4e45bc13f18bcf2fb215ee49bbc6"
+          },
+          "dependencies": 128,
+          "kernels": [
+            "new",
+            "proved"
+          ],
+          "native_items": 0,
+          "statement": "dacbe051cc1b9bb873ed5eb73389efa1c02ea6aaaaa03236ddf3f002722075cc"
+        },
+        "visible-prefix": {
+          "axioms": [],
+          "content": {
+            "lines": 12,
+            "sha256": "2dfabc55211f886d5ddb56495e21eda4f054d64add5d00e215ac8b1eefd8e89b"
+          },
+          "dependencies": 16,
+          "kernels": [
+            "new",
+            "proved"
+          ],
+          "native_items": 0,
+          "statement": "eb0c281cccfccb169be090171fe42f7d0f0015d103acdffcc9f91ada6cc48d6c"
+        }
+      },
+      "declarations": 25,
+      "extensions": [],
+      "imports": {
+        "theory/cube/Lib.antt": "f7d39e51bf1a6af6813ce964d5004ece60234becc28e194d84e27ea7ee1dd7a5",
+        "theory/firsthit/Lib.antt": "5f3cc2bcfbd653112da0b8677e50891f86bc4228bfbf1c00c25bc90d0ea70197"
+      },
+      "sha256": "add55f912a2078b33377ce84c8219c1a52cc45f72617b81a0e5bfffee6a0b3fc",
+      "source": "theory/rawbound/Lib.antt"
+    },
+    "readcount": {
+      "claims": {
+        "four-raw": {
+          "axioms": [],
+          "content": {
+            "lines": 33,
+            "sha256": "6db81ab472b6f0a08418c90234eeb4b78fd32efe5bf8e65788fe0d8da099cc20"
+          },
+          "dependencies": 194,
+          "kernels": [
+            "new",
+            "proved"
+          ],
+          "native_items": 0,
+          "statement": "ac8f36d48c4e3295bf0edd3f1760cc8b60ea171ae89588290a9a0c94ccef560a"
+        },
+        "nine-necessary": {
+          "axioms": [],
+          "content": {
+            "lines": 32,
+            "sha256": "bcc7a806c4df347dca1623156b943449d82098126c284fd2200557667c45364c"
+          },
+          "dependencies": 196,
+          "kernels": [
+            "new",
+            "proved"
+          ],
+          "native_items": 0,
+          "statement": "ff12a8977c5723a0eb25786761f1bdf4e50deffa46a8b2b98b9c8251935490e7"
+        },
+        "quoted-exact": {
+          "axioms": [],
+          "content": {
+            "lines": 28,
+            "sha256": "666c8030d81f436f6ac39400e22467ee7de6f9dfc085564812d0182708f9b627"
+          },
+          "dependencies": 106,
+          "kernels": [
+            "new",
+            "proved"
+          ],
+          "native_items": 0,
+          "statement": "f2399f576b7eff84ea6a9b2628038df00b1a5d26caaf6460ca6bb4f463123c6f"
+        },
+        "read-minimum": {
+          "axioms": [],
+          "content": {
+            "lines": 39,
+            "sha256": "3b31035fe409791aa2f7d3a1ad5ba319c0b581b413569707503215375add6068"
+          },
+          "dependencies": 303,
+          "kernels": [
+            "new",
+            "proved"
+          ],
+          "native_items": 0,
+          "statement": "5badc6e02a3fc7e0b83c33a5a6ecf76136f866867774f12aac63e57fd2b30b98"
+        },
+        "tag-safe": {
+          "axioms": [],
+          "content": {
+            "lines": 63,
+            "sha256": "0db6f9c001de366049711786b55485621bcaec016b59b1e29b89a14bf9a51cac"
+          },
+          "dependencies": 109,
+          "kernels": [
+            "new",
+            "proved"
+          ],
+          "native_items": 0,
+          "statement": "e14b395b0ead895b757aaed202f79d3928e4509df95461eeab53a75b0307cbe9"
+        },
+        "unique-tag": {
+          "axioms": [],
+          "content": {
+            "lines": 66,
+            "sha256": "e60f1dd15c557c1ce2500e9ad99844a5af2666fd3fe252fe1438ef8cb4ac92ff"
+          },
+          "dependencies": 116,
+          "kernels": [
+            "new",
+            "proved"
+          ],
+          "native_items": 0,
+          "statement": "eb08b2ee78e4c3485ad2e17009a4517db7aa85c29d4953e2271f71ee0a2ec3bb"
+        }
+      },
+      "declarations": 52,
+      "extensions": [],
+      "imports": {
+        "theory/cube/Lib.antt": "f7d39e51bf1a6af6813ce964d5004ece60234becc28e194d84e27ea7ee1dd7a5",
+        "theory/firsthit/Lib.antt": "5f3cc2bcfbd653112da0b8677e50891f86bc4228bfbf1c00c25bc90d0ea70197",
+        "theory/rawbound/Lib.antt": "add55f912a2078b33377ce84c8219c1a52cc45f72617b81a0e5bfffee6a0b3fc"
+      },
+      "sha256": "e1dd6e812c8df75ec4c36a205b4f6d67f84bb9b891a8641d560c10edaf12bc25",
+      "source": "theory/readcount/Lib.antt"
     },
     "repair": {
       "claims": {
