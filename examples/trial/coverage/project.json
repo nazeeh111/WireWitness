@@ -1,0 +1,5 @@
+{
+  "top":"coverage", "sources":["coverage.sv"],
+  "clock":"clk", "reset":{"signal":"rst_n","active":0}, "start":"any",
+  "event":"hit", "observed":["word"],"delay":0,"history":0
+}

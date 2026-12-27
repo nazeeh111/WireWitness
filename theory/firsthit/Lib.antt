@@ -1,0 +1,586 @@
+from std.List use length, reverse, ◌++◌, get_or
+from std.Nat use ℕ, suc, ◌+◌, ◌≤◌, add_right_comm, add_assoc, add-le-add
+from std.Nat use le_refl, zero-le, le-add_left, le-add_right, le_trans, le_of_eq
+from std.Nat use pred, beq, dec_le, le_antisymm, le_step
+from std.Nat use suc-add, suc-le-suc
+-- After a sampled synchronous clear, histories list ordinary words newest
+-- first. A word includes every input to the combinational alarm. Both
+-- monitors see the same drive and sample the same settled binary inputs.
+-- A fixed enable can be folded into both alarms. Feedback into the DUT,
+-- faulty clears and extra hidden monitor state are outside these equations.
+from std.Bool use Bool, false, true, cond, not, false≢true, true≢false, ◌||◌
+from std.List use List, [], ◌∷◌
+from std.Logic use inl, inr, ◌⊎◌, ◌↔◌, ◌≢◌
+from std.Path use refl, sym, subst, ap, ◌≡◌, ◌∙◌
+
+abbrev pub latch : Bool → Bool → Bool → Bool
+latch clear prior alarm = cond clear false (prior || alarm)
+
+pub reset-level : (prior alarm : Bool) → latch true prior alarm ≡ false
+reset-level prior alarm = refl
+
+-- Only a low prefix permits a new alarm to affect the sticky level.
+abbrev start-low : (a b : Bool) → (a || b) ≡ false → a ≡ false
+start-low false b ok = refl
+start-low true b ok = ok
+
+low-step : (a b p q : Bool) → a ≡ b → (a || p) ≡ (b || q) →
+    a ≡ false → p ≡ q
+low-step a b p q old now zero =
+    sym (ap (λ t. t || p) zero) ∙ now ∙ ap (λ t. t || q) (sym old ∙ zero)
+
+next-level : (a b p q : Bool) → a ≡ b → (a ≡ false → p ≡ q) →
+    (a || p) ≡ (b || q)
+next-level false b p q old ok = ok refl ∙ ap (λ t. t || q) old
+next-level true b p q old ok = ap (λ t. t || q) old
+
+-- Read the final low only, or the last low and first high in a segment.
+-- If the first active word raises the flag, the low is known from clear.
+abbrev plan : Bool → Bool → Bool → Bool → Type 0 → Type 0
+plan true bit prev now past = past
+plan false false prev now past = now ≡ false
+plan false true prev now past = (prev ≡ false) × (now ≡ true)
+
+keep-plan : (a b p q : Bool) (A : Type 0) → a ≡ b → (a || p) ≡ (b || q) → A →
+    plan a p b (b || q) A
+keep-plan true b p q A old now past = past
+keep-plan false b false q A old now past = sym now
+keep-plan false b true q A old now past = (sym old, sym now)
+
+use-plan : (a b p q : Bool) (A : Type 0) →
+    (A → a ≡ b) → (a ≡ false → b ≡ false → A) →
+    plan a p b (b || q) A → ((a || p) ≡ (b || q)) × A
+use-plan true b p q A old low ok = (ap (λ t. t || q) (old ok), ok)
+use-plan false b false q A old low ok = (sym ok, low refl (start-low b q ok))
+use-plan false b true q A old low ok = (sym ok.1, low refl ok.0)
+
+mod _ {W : Type 0} where
+    abbrev pub latched : (W → Bool) → List W → Bool
+    latched f [] = false
+    latched f (x ∷ xs) = latch false (latched f xs) (f x)
+
+    abbrev pub Every : (W → Bool) → (W → Bool) → List W → Type 0
+    Every f g [] = Unit {0}
+    Every f g (x ∷ xs) = (latched f (x ∷ xs) ≡ latched g (x ∷ xs)) × Every f g xs
+
+    abbrev pub Endpoints : (W → Bool) → (W → Bool) → List W → Type 0
+    Endpoints f g [] = Unit {0}
+    Endpoints f g (x ∷ xs) = plan (latched f xs) (f x) (latched g xs)
+        (latched g (x ∷ xs)) (Endpoints f g xs)
+
+    abbrev pub Tested : (W → Bool) → List W → W → Type 0
+    Tested f [] w = ⊥
+    Tested f (x ∷ xs) w = ((w ≡ x) × (latched f xs ≡ false)) ⊎ Tested f xs w
+
+    mod _ (f g : W → Bool) where
+        latest : (xs : List W) → Every f g xs → latched f xs ≡ latched g xs
+        latest [] h = refl
+        latest (x ∷ xs) h = h.0
+
+        lows : (xs : List W) → latched f xs ≡ false → latched g xs ≡ false → Every f g xs
+        lows [] a b = tt
+        lows (x ∷ xs) a b = (a ∙ sym b,
+            lows xs (start-low (latched f xs) (f x) a) (start-low (latched g xs) (g x) b))
+
+        compress : (xs : List W) → Every f g xs → Endpoints f g xs
+        compress [] h = tt
+        compress (x ∷ xs) h = keep-plan (latched f xs) (latched g xs) (f x) (g x)
+            (Endpoints f g xs) (latest xs h.1) h.0 (compress xs h.1)
+
+        expand : (xs : List W) → Endpoints f g xs → Every f g xs
+        expand [] h = tt
+        expand (x ∷ xs) h = let
+            step = use-plan (latched f xs) (latched g xs) (f x) (g x) (Endpoints f g xs)
+                (λ ok. latest xs (expand xs ok)) (λ a b. compress xs (lows xs a b)) h
+            in (step.0, expand xs step.1)
+
+        pub endpoint-iff : (xs : List W) → Endpoints f g xs ↔ Every f g xs
+        endpoint-iff xs = (expand xs, compress xs)
+
+        pinpoint : (xs : List W) → Every f g xs → (w : W) → Tested f xs w → f w ≡ g w
+        pinpoint [] h w test = absurd test
+        pinpoint (x ∷ xs) h w (inl pair) = ap f pair.0 ∙
+            low-step (latched f xs) (latched g xs) (f x) (g x) (latest xs h.1) h.0 pair.1 ∙
+            sym (ap g pair.0)
+        pinpoint (x ∷ xs) h w (inr past) = pinpoint xs h.1 w past
+
+        reproduce : (xs : List W) → ((w : W) → Tested f xs w → f w ≡ g w) → Every f g xs
+        reproduce [] h = tt
+        reproduce (x ∷ xs) h =
+            let past = reproduce xs (λ w t. h w (inr t)) in
+            (next-level (latched f xs) (latched g xs) (f x) (g x)
+                (latest xs past) (λ zero. h x (inl (refl,zero))), past)
+
+        pub tested-iff : (xs : List W) →
+            Endpoints f g xs ↔ ((w : W) → Tested f xs w → f w ≡ g w)
+        tested-iff xs = (λ h. pinpoint xs (expand xs h), λ h. compress xs (reproduce xs h))
+
+    -- Arbitrary legal language, including disjoint reset images and dead ends.
+    -- Each prefix denotes an available post-edge sticky level.
+    abbrev pub Visible : (W → Bool) → (List W → Type 0) → W → Type 0
+    Visible f legal x = (xs : List W) × legal (x ∷ xs) × (latched f xs ≡ false)
+
+    mod _ (f g : W → Bool) (legal : List W → Type 0)
+          (prefix : (x : W) (xs : List W) → legal (x ∷ xs) → legal xs) where
+        visible : ((xs : List W) → legal xs → latched f xs ≡ latched g xs) →
+            (x : W) → Visible f legal x → f x ≡ g x
+        visible eq x t = low-step (latched f t.0) (latched g t.0) (f x) (g x)
+            (eq t.0 (prefix x t.0 t.1)) (eq (x ∷ t.0) t.1) t.2
+
+        hidden : ((x : W) → Visible f legal x → f x ≡ g x) →
+            (xs : List W) → legal xs → latched f xs ≡ latched g xs
+        hidden eq [] ok = refl
+        hidden eq (x ∷ xs) ok = next-level (latched f xs) (latched g xs) (f x) (g x)
+            (hidden eq xs (prefix x xs ok)) (λ zero. eq x (xs,ok,zero))
+
+        pub visible-iff :
+            ((xs : List W) → legal xs → latched f xs ≡ latched g xs) ↔
+            ((x : W) → Visible f legal x → f x ≡ g x)
+        visible-iff = (visible,hidden)
+
+    -- A drive index supplies legal input histories, ending at each shared
+    -- reset or test boundary. Raw names any available pre-edge alarm sample.
+    -- Multiple visits to a word all ask for the same combinational bit.
+    mod _ {D : Type 0} (f : W → Bool) (drive : D → List W) (raw : W → Type 0) where
+        abbrev pub Sampled : W → Type 0
+        Sampled w = raw w ⊎ ((k : D) × Tested f (drive k) w)
+
+        abbrev pub Pass : (W → Bool) → Type 0
+        Pass g = ((k : D) → Endpoints f g (drive k)) × ((w : W) → raw w → f w ≡ g w)
+
+        pub suite-iff : (g : W → Bool) → Pass g ↔ ((w : W) → Sampled w → f w ≡ g w)
+        suite-iff g =
+            (λ p w seen. elim seen [
+                inl direct ↦ p.1 w direct
+              | inr trial ↦ (tested-iff f g (drive trial.0)).0 (p.0 trial.0) w trial.1 ],
+            λ ok. ((λ k. (tested-iff f g (drive k)).1 (λ w t. ok w (inr (k,t)))),
+                λ w r. ok w (inl r)))
+
+        pub complete : (legal : W → Type 0) → ((w : W) → legal w → Sampled w) →
+            (g : W → Bool) → Pass g → (w : W) → legal w → f w ≡ g w
+        complete legal cover g p w ok = (suite-iff g).0 p w (cover w ok)
+
+    -- Extensional counterexample at one chosen truth-table entry. This
+    -- requires a free choice of the Boolean value at that reachable word.
+    mod _ (dec : (v w : W) → Dec (v ≡ w)) (f : W → Bool) (x : W) where
+        abbrev swap : (y : W) → Dec (x ≡ y) → Bool
+        swap y (yes eq) = not (f y)
+        swap y (no miss) = f y
+
+        abbrev pub fault : W → Bool
+        fault y = swap y (dec x y)
+
+        flip-at : (hit : Dec (x ≡ x)) → swap x hit ≡ not (f x)
+        flip-at (yes eq) = refl
+        flip-at (no miss) = absurd (miss refl)
+
+        away : (y : W) → x ≢ y → (hit : Dec (x ≡ y)) → f y ≡ swap y hit
+        away y no-eq (yes eq) = absurd (no-eq eq)
+        away y no-eq (no miss) = refl
+
+        not-equal : (b : Bool) → b ≢ not b
+        not-equal false = false≢true
+        not-equal true = true≢false
+
+        pub single-entry : (f x ≢ fault x) × ((y : W) → x ≢ y → f y ≡ fault y)
+        single-entry = (λ same. not-equal (f x) (same ∙ flip-at (dec x x)), λ y h. away y h (dec x y))
+
+        pub invisible-fault : (legal : List W → Type 0)
+            (prefix : (y : W) (ys : List W) → legal (y ∷ ys) → legal ys) →
+            (Visible f legal x → ⊥) →
+            (f x ≢ fault x) × ((ys : List W) → legal ys → latched f ys ≡ latched fault ys)
+        invisible-fault legal prefix hidden-x = (single-entry.0,
+            (visible-iff f fault legal prefix).1
+                (λ y h. single-entry.1 y (λ eq. hidden-x (subst (Visible f legal) (sym eq) h))))
+
+        pub missing-fault : {D : Type 0} (drive : D → List W) (raw : W → Type 0) →
+            (Sampled f drive raw x → ⊥) → (f x ≢ fault x) × Pass f drive raw fault
+        missing-fault drive raw missing = (single-entry.0, (suite-iff f drive raw fault).1
+            (λ y seen. single-entry.1 y (λ eq. missing (subst (Sampled f drive raw) (sym eq) seen))))
+
+    -- Finite exports can decide coverage. Completeness here is agreement on
+    -- reachable alarm words, never the literal identity of a source file.
+    pub coverage-iff : {D : Type 0} (dec : (v w : W) → Dec (v ≡ w))
+        (f : W → Bool) (drive : D → List W) (raw legal : W → Type 0) →
+        ((x : W) → Dec (Sampled f drive raw x)) →
+        ((x : W) → legal x → Sampled f drive raw x) ↔
+        ((g : W → Bool) → Pass f drive raw g → (x : W) → legal x → f x ≡ g x)
+    coverage-iff dec f drive raw legal test = (complete f drive raw legal,
+        λ correct x ok. elim (test x) [
+            yes present ↦ present
+          | no miss ↦ let bad = missing-fault dec f x drive raw miss in
+                absurd (bad.0 (correct (fault dec f x) bad.1 x ok)) ])
+
+-- A clock bound for any reset-bearing walk. A move can meet several goals,
+-- each with its own natural price. Charge all goals it meets, including any
+-- repeated labels. A nonnegative state potential pays for the excess above
+-- a single clock on some moves. The proof also permits weighted resets.
+
+mod _ {A : Type 0} where
+    abbrev pub total : (A → ℕ) → List A → ℕ
+    total p [] = 0
+    total p (a ∷ tail) = total p tail + p a
+
+    abbrev pub Listed : A → List A → Type 0
+    Listed x [] = ⊥
+    Listed x (y ∷ ys) = (x ≡ y) ⊎ Listed x ys
+
+    split-total : (p q : A → ℕ) (xs : List A) →
+        total (λ x. p x + q x) xs ≡ total p xs + total q xs
+    split-total p q [] = refl
+    split-total p q (x ∷ xs) =
+        ap (λ z. z + (p x + q x)) (split-total p q xs) ∙
+        sym (add_assoc (total p xs + total q xs) (p x) (q x)) ∙
+        ap (λ z. z + q x) (add_right_comm (total p xs) (total q xs) (p x)) ∙
+        add_assoc (total p xs + p x) (total q xs) (q x)
+
+    one-step : (xs : List A) → total (λ x. 1) xs ≡ length xs
+    one-step [] = refl
+    one-step (x ∷ xs) = ap suc (one-step xs)
+
+    abbrev pub Occurs : (A → Bool) → List A → Type 0
+    Occurs b [] = ⊥
+    Occurs b (x ∷ xs) = (b x ≡ true) ⊎ Occurs b xs
+
+    collected : (b : A → Bool) (n : ℕ) (xs : List A) →
+        Occurs b xs → n ≤ total (λ x. cond (b x) n 0) xs
+    collected b n [] on = absurd on
+    collected b n (x ∷ xs) (inl here) =
+        let t = total (λ y. cond (b y) n 0) xs in
+        subst (λ v. n ≤ t + cond v n 0) (sym here) (le-add_left n t)
+    collected b n (x ∷ xs) (inr later) =
+        le_trans (collected b n xs later)
+            (le-add_right (total (λ y. cond (b y) n 0) xs) (cond (b x) n 0))
+
+mod _ {L E : Type 0} (hit : L → E → Bool) where
+    abbrev pub Covers : List L → List E → Type 0
+    Covers goals es = (x : L) → Listed x goals → Occurs (hit x) es
+
+    mod _ (price : L → ℕ) where
+        abbrev pub fee : List L → E → ℕ
+        fee goals e = total (λ x. cond (hit x e) (price x) 0) goals
+
+        pub collect : (goals : List L) (es : List E) →
+            Covers goals es → total price goals ≤ total (fee goals) es
+        collect [] es full = zero-le
+        collect (x ∷ xs) es full =
+            let p = collect xs es (λ y h. full y (inr h)) in
+            let q = collected (hit x) (price x) es (full x (inl refl)) in
+            le_trans (add-le-add p q) (le_of_eq (sym
+                (split-total (fee xs) (λ e. cond (hit x e) (price x) 0) es)))
+
+-- A walk here is chronological. Include ordinary moves and every shared
+-- clear. A distinct start vertex with only clear exits charges the first.
+mod _ {S E : Type 0} (arc : S → E → S → Type 0) where
+    abbrev pub Walk : S → List E → Type 0
+    Walk s [] = Unit {0}
+    Walk s (x ∷ xs) = (t : S) × arc s x t × Walk t xs
+
+    mod _ (cost : E → ℕ) (h : S → ℕ) (bill : E → ℕ) where
+        abbrev pub Local : Type 0
+        Local = (s : S) (e : E) (t : S) → arc s e t → bill e + h t ≤ cost e + h s
+
+        pub telescope : Local → (s : S) (es : List E) →
+            Walk s es → total bill es ≤ total cost es + h s
+        telescope checked s [] p = zero-le
+        telescope checked s (e ∷ es) p =
+            let k = total cost es in
+            let bound = telescope checked p.0 es p.2 in
+            let step = checked s e p.0 p.1 in
+            le_trans (add-le-add bound (le_refl (bill e)))
+                (le_trans (le_of_eq (add_right_comm k (h p.0) (bill e) ∙
+                    add_assoc k (bill e) (h p.0)))
+                    (le_trans (add-le-add (le_refl k) step)
+                        (le_of_eq (sym (add_assoc k (cost e) (h s))))))
+
+    mod _ {L : Type 0} (hit : L → E → Bool) (price : L → ℕ) (goals : List L)
+          (h : S → ℕ) (start : S) (boot : h start ≡ 0) where
+        pub price-bound : (cost : E → ℕ) → Local cost h (fee hit price goals) →
+            (es : List E) → Walk start es → Covers hit goals es →
+            total price goals ≤ total cost es
+        price-bound cost checked es legal all =
+            le_trans (collect hit price goals es all)
+                (le_trans (telescope cost h (fee hit price goals) checked start es legal)
+                    (le_of_eq (ap (λ z. total cost es + z) boot)))
+
+        pub clock-bound : Local (λ e. 1) h (fee hit price goals) →
+            (es : List E) → Walk start es → Covers hit goals es →
+            total price goals ≤ length es
+        clock-bound checked es legal all =
+            le_trans (price-bound (λ e. 1) checked es legal all) (le_of_eq (one-step es))
+
+    -- A lifted state may also track a high sticky bit, a raw budget or
+    -- previous samples. Encode creditable state-dependent moves in E.
+    mod _ {L : Type 0} (hit : L → E → Bool) (price : L → ℕ) (goals : List L)
+          (h : S → ℕ) (checked : Local (λ e. 1) h (fee hit price goals)) where
+        pub clock-credit : (s : S) (es : List E) → Walk s es → Covers hit goals es →
+            total price goals ≤ length es + h s
+        clock-credit s es path full =
+            let pay = telescope (λ e. 1) h (fee hit price goals) checked s es path in
+            le_trans (collect hit price goals es full)
+                (le_trans pay (le_of_eq (ap (λ z. z + h s) (one-step es))))
+
+        -- s is the post-reset state. Charge one preceding clear. This is
+        -- 1 + sum of prices - h(s) as a lower bound, without subtraction.
+        pub initial-clear : (s : S) (es : List E) → Walk s es → Covers hit goals es →
+            suc (total price goals) ≤ suc (length es) + h s
+        initial-clear s es path full =
+            le_trans (suc-le-suc (clock-credit s es path full))
+                (le_of_eq (sym (suc-add (length es) (h s))))
+
+-- Every sampled word must occur on an eligible move in the walk. The bound
+-- needs only that direction. Drives can come from several reset epochs.
+mod _ {W : Type 0} where
+    pub tested-listed : (f : W → Bool) (xs : List W) (w : W) → Tested f xs w → Listed w xs
+    tested-listed f [] w here = absurd here
+    tested-listed f (x ∷ xs) w (inl at) = inl at.0
+    tested-listed f (x ∷ xs) w (inr earlier) = inr (tested-listed f xs w earlier)
+
+mod _ {E : Type 0} where
+    occurs-dec : (b : E → Bool) (es : List E) → Dec (Occurs b es)
+    occurs-dec b [] = no (λ h. h)
+    occurs-dec b (e ∷ es) = extend (b e) (occurs-dec b es)
+      where
+        extend : (a : Bool) → Dec (Occurs b es) → Dec ((a ≡ true) ⊎ Occurs b es)
+        extend true rest = yes (inl refl)
+        extend false (yes h) = yes (inr h)
+        extend false (no miss) = no (λ p. elim p [ inl h ↦ false≢true h | inr t ↦ miss t ])
+
+mod _ {W E : Type 0} where
+    mod _ {D : Type 0} (same : (x y : W) → Dec (x ≡ y)) (f : W → Bool)
+          (drive : D → List W) (raw : W → Type 0) (hit : W → E → Bool) (goals : List W)
+          (es : List E) (direct : (x : W) → raw x → Occurs (hit x) es)
+          (source : (i : D) (x : W) → Tested f (drive i) x → Occurs (hit x) es)
+          (exact : (g : W → Bool) → Pass f drive raw g →
+              (x : W) → Listed x goals → f x ≡ g x) where
+        submitted : (x : W) → Sampled f drive raw x → Occurs (hit x) es
+        submitted x (inl r) = direct x r
+        submitted x (inr t) = source t.0 x t.1
+
+        pub mandatory : Covers hit goals es
+        mandatory x goal = elim (occurs-dec (hit x) es) [
+            yes p ↦ p
+          | no miss ↦ let bad = missing-fault same f x drive raw (λ a. miss (submitted x a)) in
+                absurd (bad.0 (exact (fault same f x) bad.1 x goal)) ]
+
+        pub campaign-bound : {S : Type 0} (arc : S → E → S → Type 0)
+            (price : W → ℕ) (h : S → ℕ) (start : S) → h start ≡ 0 →
+            Local arc (λ e. 1) h (fee hit price goals) →
+            Walk arc start es → total price goals ≤ length es
+        campaign-bound arc price h start boot check path =
+            clock-bound arc hit price goals h start boot check es path mandatory
+
+        pub campaign-clear : {S : Type 0} (arc : S → E → S → Type 0)
+            (price : W → ℕ) (h : S → ℕ) (start : S) →
+            Local arc (λ e. 1) h (fee hit price goals) → Walk arc start es →
+            suc (total price goals) ≤ suc (length es) + h start
+        campaign-clear arc price h start check path =
+            initial-clear arc hit price goals h check start es path mandatory
+
+-- Quoted control graph of the two-entry skid buffer. Words are
+-- {s_valid,s_ready,m_valid,m_ready}. 16 is the separate common clear
+-- action. State 4 is the boot vertex. 0 is the reset image, 1 empty
+-- with ready high, 2 holding a word and 3 holding two words.
+mod _ {X : Type 0} where
+    abbrev Each : (X → Type 0) → List X → Type 0
+    Each p [] = Unit {0}
+    Each p (x ∷ xs) = p x × Each p xs
+
+    each-listed : (p : X → Type 0) (xs : List X) → Each p xs →
+        (x : X) → Listed x xs → p x
+    each-listed p [] done x h = absurd h
+    each-listed p (y ∷ ys) done x (inl eq) = subst p (sym eq) done.0
+    each-listed p (y ∷ ys) done x (inr next) = each-listed p ys done.1 x next
+
+abbrev pub label : ℕ → ℕ → Bool
+label x y = beq true false x y
+
+nat-eq : (x y : ℕ) → Dec (x ≡ y)
+nat-eq x y = elim (dec_le x y) [
+    no above ↦ no (λ eq. above (le_of_eq eq))
+  | yes lower ↦ elim (dec_le y x) [
+        no below ↦ no (λ eq. below (le_of_eq (sym eq)))
+      | yes upper ↦ yes (le_antisymm lower upper) ] ]
+
+abbrev pub pins : List ℕ
+pins = [ 0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15 ]
+
+abbrev pub Row : Type 0
+Row = ℕ × ℕ × ℕ
+
+abbrev pub rows : List Row
+rows = [
+    (0,0,1), (0,1,1), (0,8,1), (0,9,1),
+    (1,4,1), (1,5,1), (1,12,2), (1,13,2),
+    (2,6,2), (2,7,1), (2,14,3), (2,15,2),
+    (3,2,3), (3,3,2), (3,10,3), (3,11,2),
+    (0,16,0), (1,16,0), (2,16,0), (3,16,0), (4,16,0) ]
+
+abbrev pub step : ℕ → ℕ → ℕ → Type 0
+step s w t = Listed (s,w,t) rows
+
+abbrev pub price : ℕ → ℕ
+price w = cond (label w 14) 0 (cond
+    (label w 0 || label w 1 || label w 8 || label w 9 || label w 3 || label w 11) 2 1)
+
+abbrev pub credit : ℕ → ℕ
+credit s = cond (label s 0 || label s 3) 1 0
+
+abbrev due : Row → Type 0
+due r = fee label price pins r.1 + credit r.2 ≤ 1 + credit r.0
+
+checked : Each due rows
+unfolding beq
+checked =
+    (le_refl 2, (le_refl 2, (le_refl 2,
+    (le_refl 2, (le_refl 1, (le_refl 1,
+    (le_refl 1, (le_refl 1, (le_refl 1,
+    (le_refl 1, (le_refl 1, (le_refl 1,
+    (le_refl 2, (le_refl 2, (le_refl 2,
+    (le_refl 2, (le_step (le_refl 1), (le_refl 1,
+    (le_refl 1, (le_step (le_refl 1), (le_refl 1, tt)))))))))))))))))))))
+
+pub axis-potential : Local step (λ w. 1) credit (fee label price pins)
+axis-potential s w t = each-listed due rows checked (s,w,t)
+
+pub axis-walk-bound : (es : List ℕ) → Walk step 4 es → Covers label pins es → 21 ≤ length es
+unfolding beq
+axis-walk-bound = clock-bound step label price pins credit 4 refl axis-potential
+
+abbrev pub event : ℕ → Bool
+event w = label w 14
+
+pub axis-test-bound : {D : Type 0} (drive : D → List ℕ) (raw : ℕ → Type 0)
+    (es : List ℕ) → Walk step 4 es →
+    ((x : ℕ) → raw x → Occurs (label x) es) →
+    ((i : D) (x : ℕ) → Listed x (drive i) → Occurs (label x) es) →
+    ((g : ℕ → Bool) → Pass event drive raw g → (x : ℕ) → Listed x pins → event x ≡ g x) →
+    21 ≤ length es
+unfolding beq
+axis-test-bound drive raw es path direct source exact =
+    campaign-bound nat-eq event drive raw label pins es direct
+        (λ i x here. source i x (tested-listed event (drive i) x here)) exact step price credit 4
+        refl axis-potential path
+
+-- The physical drive (chronological) and its four post-reset segments.
+-- The event is sampled on ordinary rows only. Segment words are newest first.
+abbrev pub trace : List ℕ
+trace = [ 16,0,12,6,15,7,4,5,13,14,3,14,2,10,11,16,1,16,8,16,9 ]
+
+abbrev pub trial : (Bool × Bool) → List ℕ
+trial (false,false) = [ 11,10,2,14,3,14,13,5,4,7,15,6,12,0 ]
+trial (false,true) = [ 1 ]
+trial (true,false) = [ 8 ]
+trial (true,true) = [ 9 ]
+
+abbrev segment : Bool × Bool → List ℕ
+segment i = 16 ∷ reverse (trial i)
+
+abbrev pub raw : ℕ → Type 0
+raw w = Listed w [ 3,2,10,11 ]
+
+pub split-drive : trace ≡ (segment (false,false) ++ segment (false,true) ++
+    segment (true,false) ++ segment (true,true))
+split-drive = refl
+
+pub raw-positions : (get_or trace 10 16 ≡ 3) × (get_or trace 12 16 ≡ 2) ×
+    (get_or trace 13 16 ≡ 10) × (get_or trace 14 16 ≡ 11)
+raw-positions = (refl,refl,refl,refl)
+
+-- Compact row indices avoid quoting a separate long membership proof
+-- for every transition. An out-of-range index has an empty witness type.
+abbrev at-row : ℕ → Row → List Row → Type 0
+at-row i r [] = ⊥
+at-row i r (x ∷ xs) = cond (label i 0) (r ≡ x) (at-row (pred i) r xs)
+
+side : {A B : Type 0} (pick : Bool) → cond pick A B → A ⊎ B
+side true p = inl p
+side false p = inr p
+
+locate : (i : ℕ) (r : Row) (xs : List Row) → at-row i r xs → Listed r xs
+locate i r [] p = absurd p
+locate i r (x ∷ xs) p =
+    elim (side {A = r ≡ x} {B = at-row (pred i) r xs} (label i 0) p) [
+        inl here ↦ inl here | inr later ↦ inr (locate (pred i) r xs later) ]
+
+use-row : (i s w t : ℕ) → at-row i (s,w,t) rows → step s w t
+use-row i s w t = locate i (s,w,t) rows
+
+pub axis-walk : Walk step 4 trace × (length trace ≡ 21)
+unfolding beq
+axis-walk = (
+    (0, use-row 20 4 16 0 refl,
+    (1, use-row 0 0 0 1 refl,
+    (2, use-row 6 1 12 2 refl,
+    (2, use-row 8 2 6 2 refl,
+    (2, use-row 11 2 15 2 refl,
+    (1, use-row 9 2 7 1 refl,
+    (1, use-row 4 1 4 1 refl,
+    (1, use-row 5 1 5 1 refl,
+    (2, use-row 7 1 13 2 refl,
+    (3, use-row 10 2 14 3 refl,
+    (2, use-row 13 3 3 2 refl,
+    (3, use-row 10 2 14 3 refl,
+    (3, use-row 12 3 2 3 refl,
+    (3, use-row 14 3 10 3 refl,
+    (2, use-row 15 3 11 2 refl,
+    (0, use-row 18 2 16 0 refl,
+    (1, use-row 1 0 1 1 refl,
+    (0, use-row 17 1 16 0 refl,
+    (1, use-row 2 0 8 1 refl,
+    (0, use-row 17 1 16 0 refl,
+    (1, use-row 3 0 9 1 refl, tt))))))))))))))))))))), refl)
+
+covered : Each (Sampled event trial raw) pins
+unfolding beq
+covered =
+    (inr ((false,false), (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inl (refl,refl)))))))))))))))),
+    (inr ((false,true), (inl (refl,refl))),
+    (inl (inr (inl refl)),
+    (inl (inl refl),
+    (inr ((false,false), (inr (inr (inr (inr (inr (inr (inr (inr (inl (refl,refl))))))))))),
+    (inr ((false,false), (inr (inr (inr (inr (inr (inr (inr (inl (refl,refl)))))))))),
+    (inr ((false,false), (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inl (refl,refl)))))))))))))),
+    (inr ((false,false), (inr (inr (inr (inr (inr (inr (inr (inr (inr (inl (refl,refl)))))))))))),
+    (inr ((true,false), (inl (refl,refl))),
+    (inr ((true,true), (inl (refl,refl))),
+    (inl (inr (inr (inl refl))),
+    (inl (inr (inr (inr (inl refl)))),
+    (inr ((false,false), (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inl (refl,refl))))))))))))))),
+    (inr ((false,false), (inr (inr (inr (inr (inr (inr (inl (refl,refl))))))))),
+    (inr ((false,false), (inr (inr (inr (inr (inr (inl (refl,refl)))))))),
+    (inr ((false,false), (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inl (refl,refl))))))))))))), tt))))))))))))))))
+
+pub axis-passes : (g : ℕ → Bool) → Pass event trial raw g →
+    (x : ℕ) → Listed x pins → event x ≡ g x
+axis-passes = complete event trial raw (λ x. Listed x pins)
+    (each-listed (Sampled event trial raw) pins covered)
+
+-- The two latched values at clocks 9 and 10, raw values at clocks
+-- 11, 13, 14, 15, and the three post-reset lows at 17, 19 and 21.
+abbrev pub Nine : (ℕ → Bool) → Type 0
+Nine g =
+    (latched g [ 13,5,4,7,15,6,12,0 ] ≡ false) ×
+    (latched g [ 14,13,5,4,7,15,6,12,0 ] ≡ true) ×
+    (g 3 ≡ false) × (g 2 ≡ false) × (g 10 ≡ false) × (g 11 ≡ false) ×
+    (g 1 ≡ false) × (g 8 ≡ false) × (g 9 ≡ false)
+
+levels : (g : ℕ → Bool) → Nine g →
+    (i : Bool × Bool) → Endpoints event g (trial i)
+unfolding beq
+levels g reads (false,false) = (reads.0,reads.1)
+levels g reads (false,true) = reads.6
+levels g reads (true,false) = reads.7
+levels g reads (true,true) = reads.8
+
+pub nine-sufficient : (g : ℕ → Bool) → Nine g →
+    (x : ℕ) → Listed x pins → event x ≡ g x
+unfolding beq
+nine-sufficient g reads =
+    let known : Each (λ x. event x ≡ g x) [ 3,2,10,11 ] =
+        (sym reads.2, (sym reads.3, (sym reads.4, (sym reads.5, tt)))) in
+    axis-passes g (levels g reads, each-listed (λ x. event x ≡ g x) [ 3,2,10,11 ] known)
+
+pub reference-passes : Nine event
+unfolding beq
+reference-passes = (refl,refl,refl,refl,refl,refl,refl,refl,refl)

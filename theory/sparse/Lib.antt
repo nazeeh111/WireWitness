@@ -1,0 +1,258 @@
+-- A finite table may raise an already consistent distance estimate.
+-- The proof needs neither a priority queue nor a trusted distance-to-start.
+from std.Bool use Bool, false, true, cond, false≢true
+from std.List use List, [], ◌∷◌, length
+from std.Logic use inl, inr, ◌⊎◌
+from std.Nat use ℕ, suc, ◌≤◌, le_refl, le_trans, le_of_eq, suc-le-suc
+from std.Path use ap, refl, sym, ◌≡◌, ◌∙◌
+from std.Nat use ◌+◌, ◌-◌, ◌*◌, dec_le, le_of_lt, lt_of_not-le, zero-le, le-add_left
+from std.Nat use add-le-add, add-le-add_iff_right, sub-add_cancel, sub-eq-zero_of_le
+from std.Nat use add_assoc, add_right_comm, mul-add, suc-add
+from firsthit use Listed, total, fee, Walk, Covers, Occurs
+
+mod _ {X : Type 0} where
+    abbrev pub Support : (X → ℕ) → List (X × ℕ) → (X → ℕ) → Type 0
+    Support base rows strong = (x : X) →
+        (strong x ≡ base x) ⊎ Listed (x,strong x) rows
+
+    abbrev choose : {A : Type 0} → Dec A → ℕ → ℕ → ℕ
+    choose (yes p) v k = v
+    choose (no p) v k = k
+
+    -- First matching entry wins. Repeated keys are harmless provided
+    -- every submitted row satisfies the same local obligations.
+    mod _ (eq : (x y : X) → Dec (x ≡ y)) (base : X → ℕ) where
+        abbrev pub patch : List (X × ℕ) → X → ℕ
+        patch [] x = base x
+        patch ((y,v) ∷ rs) x = choose (eq x y) v (patch rs x)
+
+        extend : (x y : X) (v t : ℕ) (rs : List (X × ℕ)) →
+            ((t ≡ base x) ⊎ Listed (x,t) rs) → (d : Dec (x ≡ y)) →
+            (choose d v t ≡ base x) ⊎ Listed (x,choose d v t) ((y,v) ∷ rs)
+        extend x y v t rs old (yes e) = inr (inl (λ i. (e i,v)))
+        extend x y v t rs (inl hit) (no e) = inl hit
+        extend x y v t rs (inr row) (no e) = inr (inr row)
+
+        pub patch-support : (rs : List (X × ℕ)) → Support base rs (patch rs)
+        patch-support [] x = inl refl
+        patch-support ((y,v) ∷ rs) x =
+            extend x y v (patch rs x) rs (patch-support rs x) (eq x y)
+
+mod _ {X E : Type 0} (arc : X → E → X → Type 0) (goal : X → Type 0) where
+    abbrev pub Success : X → List E → Type 0
+    Success x [] = goal x
+    Success x (e ∷ es) = (y : X) × arc x e y × Success y es
+
+    abbrev pub Consistent : (X → ℕ) → Type 0
+    Consistent b = ((x : X) → goal x → b x ≡ 0) ×
+        ((x : X) (e : E) (y : X) → arc x e y → b x ≤ suc (b y))
+
+    pub distance-bound : (b : X → ℕ) → Consistent b →
+        (x : X) (es : List E) → Success x es → b x ≤ length es
+    distance-bound b ok x [] done = le_of_eq (ok.0 x done)
+    distance-bound b ok x (e ∷ es) p =
+        le_trans (ok.1 x e p.0 p.1) (suc-le-suc (distance-bound b ok p.0 es p.2))
+
+    -- Only outgoing arcs of raised states need the stronger check.
+    -- Transitions into omitted states use their original estimate.
+    abbrev pub Checked : (X → ℕ) → List (X × ℕ) → (X → ℕ) → Type 0
+    Checked base rows strong = (x : X) (v : ℕ) → Listed (x,v) rows →
+        (base x ≤ v) × (goal x → v ≡ 0) ×
+        ((e : E) (y : X) → arc x e y → v ≤ suc (strong y))
+
+    mod _ (base : X → ℕ) (valid : Consistent base)
+          (rows : List (X × ℕ)) (strong : X → ℕ)
+          (support : Support base rows strong) (checks : Checked base rows strong) where
+        pub dominates : (x : X) → base x ≤ strong x
+        dominates x = elim (support x) [
+            inl old ↦ le_of_eq (sym old)
+          | inr row ↦ (checks x (strong x) row).0 ]
+
+        terminal : (x : X) → goal x → strong x ≡ 0
+        terminal x done = elim (support x) [
+            inl old ↦ old ∙ valid.0 x done
+          | inr row ↦ (checks x (strong x) row).1 done ]
+
+        successor : (x : X) (e : E) (y : X) → arc x e y → strong x ≤ suc (strong y)
+        successor x e y step = elim (support x) [
+            inl old ↦ le_trans (le_of_eq old) (le_trans (valid.1 x e y step)
+                (suc-le-suc (dominates y)))
+          | inr row ↦ (checks x (strong x) row).2 e y step ]
+
+        pub raised-consistent : Consistent strong
+        raised-consistent = (terminal, successor)
+
+        pub sparse-bound : (x : X) (es : List E) → Success x es → strong x ≤ length es
+        sparse-bound = distance-bound strong raised-consistent
+
+    pub table-bound : (eq : (x y : X) → Dec (x ≡ y))
+        (base : X → ℕ) → Consistent base →
+        (rows : List (X × ℕ)) → Checked base rows (patch eq base rows) →
+        (x : X) (es : List E) → Success x es → patch eq base rows x ≤ length es
+    table-bound eq base valid rows checks =
+        sparse-bound base valid rows (patch eq base rows) (patch-support eq base rows) checks
+
+-- Truncated natural subtraction is max(0, demand - reserve).
+funded : (n d : ℕ) → n ≤ (n - d) + d
+funded n d = elim (dec_le d n) [
+    yes ok ↦ le_of_eq (sym (sub-add_cancel ok))
+  | no bad ↦ le_trans (le_of_lt (lt_of_not-le bad)) (le-add_left d (n - d)) ]
+
+unfunded : (n d k : ℕ) → n ≤ k + d → n - d ≤ k
+unfunded n d k ok = elim (dec_le d n) [
+    yes small ↦ (add-le-add_iff_right d).0 (le_trans (le_of_eq (sub-add_cancel small)) ok)
+  | no large ↦ le_trans (le_of_eq (sub-eq-zero_of_le (le_of_lt (lt_of_not-le large)))) zero-le ]
+
+-- Newly settled prices cannot exceed the full charge of the move.
+pub residual-step : (n m d u a : ℕ) → n ≤ m + a → a + u ≤ suc d →
+    n - d ≤ suc (m - u)
+residual-step n m d u a price reserve =
+    let b = m - u in
+    let add = add-le-add (funded m u) (le_refl a) in
+    let turn = add_right_comm b u a ∙ add_assoc b a u in
+    let close = sym (add_assoc b d 1) ∙ add_right_comm b d 1 in
+    unfunded n d (suc b) (le_trans price (le_trans add (le_trans (le_of_eq turn)
+        (le_trans (add-le-add (le_refl b) reserve) (le_of_eq close)))))
+
+-- The allowance is charged once per raw read on this move. It cannot be
+-- recreated by an ordinary reset if the tester has already used it.
+reserve-step : (a h k w r s b : ℕ) → a + k ≤ suc h + (w * b) →
+    r ≡ s + b → a + (k + w * s) ≤ suc (h + w * r)
+reserve-step a h k w r s b local used =
+    let t = w * s in
+    let cash = w * b in
+    let balance = sym (mul-add w s b) ∙ sym (ap (λ z. w * z) used) in
+    let turn = add_right_comm (suc h) cash t ∙ add_assoc (suc h) t cash ∙
+        ap (λ z. suc h + z) balance ∙ suc-add h (w * r) in
+    le_trans (le_of_eq (sym (add_assoc a k t)))
+        (le_trans (add-le-add local (le_refl t)) (le_of_eq turn))
+
+
+-- A pending mask determines the remaining obligations from the finite list.
+mod _ {L : Type 0} where
+    abbrev pub demand : (L → ℕ) → List L → (L → Bool) → ℕ
+    demand price goals pending = total (λ k. cond (pending k) (price k) 0) goals
+
+    abbrev pub ClearMask : List L → (L → Bool) → Type 0
+    ClearMask goals pending = (k : L) → Listed k goals → pending k ≡ false
+
+    empty-mask : (price : L → ℕ) (gs : List L) (b : L → Bool) →
+        ClearMask gs b → demand price gs b ≡ 0
+    empty-mask price [] b done = refl
+    empty-mask price (k ∷ ks) b done =
+        let tail = empty-mask price ks b (λ j h. done j (inr h)) in
+        λ i. tail i + cond (done k (inl refl) i) (price k) 0
+
+-- If the move hits the same goal twice it still clears only its one bit.
+one-bit : (n : ℕ) (hit x y : Bool) → y ≡ cond hit false x →
+    cond x n 0 ≤ cond y n 0 + cond hit n 0
+one-bit n true false y next = zero-le
+one-bit n true true y next = le-add_left n (cond y n 0)
+one-bit n false x y next = le_of_eq (ap (λ b. cond b n 0) (sym next))
+
+mod _ {L E : Type 0} (hit : L → E → Bool) (price : L → ℕ) where
+    pub discharge : (gs : List L) (e : E) (p q : L → Bool) →
+        ((k : L) → q k ≡ cond (hit k e) false (p k)) →
+        demand price gs p ≤ demand price gs q + fee hit price gs e
+    discharge [] e p q update = zero-le
+    discharge (k ∷ ks) e p q update =
+        let a = demand price ks q in
+        let b = fee hit price ks e in
+        let c = cond (q k) (price k) 0 in
+        let d = cond (hit k e) (price k) 0 in
+        let tail = discharge ks e p q update in
+        let head = one-bit (price k) (hit k e) (p k) (q k) (update k) in
+        let shift = sym (add_assoc (a + b) c d) ∙
+            ap (λ z. z + d) (add_right_comm a b c) ∙ add_assoc (a + c) b d in
+        le_trans (add-le-add tail head) (le_of_eq shift)
+
+-- Node stores the plant/sticky state, pending goals and remaining raw
+-- allowance. The move includes whether the raw pin is actually read.
+abbrev pub Node : Type 0 → Type 0 → Type 0
+Node S L = S × (L → Bool) × ℕ
+
+mod _ {S E L : Type 0} (arc : S → E → S → Type 0) (hit : L → E → Bool)
+      (reads : E → ℕ) where
+    abbrev pub Advance : Node S L → E → Node S L → Type 0
+    Advance x e y = arc x.0 e y.0 ×
+        ((k : L) → y.1 k ≡ cond (hit k e) false (x.1 k)) ×
+        (x.2 ≡ y.2 + reads e)
+
+    mod _ (goals : List L) (price : L → ℕ) (h : S → ℕ) (weight : ℕ) where
+        abbrev pub Priced : Type 0
+        Priced = (s : S) (e : E) (t : S) → arc s e t →
+            fee hit price goals e + h t ≤ suc (h s) + weight * reads e
+
+abbrev pub Finished : {S L : Type 0} → List L → Node S L → Type 0
+Finished goals x = ClearMask goals x.1
+
+abbrev pub estimate : {S L : Type 0} → List L → (L → ℕ) → (S → ℕ) → ℕ → Node S L → ℕ
+estimate goals price h weight x =
+    demand price goals x.1 - (h x.0 + weight * x.2)
+
+mod _ {S E L : Type 0} (arc : S → E → S → Type 0) (hit : L → E → Bool)
+      (reads : E → ℕ) (goals : List L) (price : L → ℕ) (h : S → ℕ) (weight : ℕ)
+      (local : Priced arc hit reads goals price h weight) where
+    pub base-consistent : Consistent (Advance arc hit reads) (Finished goals)
+        (estimate goals price h weight)
+    base-consistent = (λ x done. sub-eq-zero_of_le {m = h x.0 + weight * x.2} (le_trans
+        (le_of_eq (empty-mask price goals x.1 done)) zero-le),
+        λ x e y move. residual-step
+            (demand price goals x.1) (demand price goals y.1)
+            (h x.0 + weight * x.2) (h y.0 + weight * y.2) (fee hit price goals e)
+            (discharge hit price goals e x.1 y.1 move.1)
+            (reserve-step (fee hit price goals e) (h x.0) (h y.0) weight x.2 y.2
+                (reads e) (local x.0 e y.0 move.0) move.2))
+
+    -- x follows the mandatory initial clear. Additional resets are ordinary
+    -- arcs with no new credit and no replenishment of the raw budget.
+    pub firsthit-bound : (rows : List (Node S L × ℕ)) (strong : Node S L → ℕ) →
+        Support (estimate goals price h weight) rows strong →
+        Checked (Advance arc hit reads) (Finished goals)
+            (estimate goals price h weight) rows strong →
+        (x : Node S L) (es : List E) → Success (Advance arc hit reads) (Finished goals) x es →
+        suc (strong x) ≤ suc (length es)
+    firsthit-bound rows strong support checks x es path =
+        suc-le-suc (sparse-bound (Advance arc hit reads) (Finished goals)
+            (estimate goals price h weight) base-consistent rows strong support checks x es path)
+
+-- Lift an ordinary legal walk with a raw cap and mandatory coverage.
+-- This quantifies over every such walk, including redundant reads.
+off : (b : Bool) → (b ≡ true → ⊥) → b ≡ false
+off false none = refl
+off true none = absurd (none refl)
+
+still : {A : Type 0} (b p : Bool) →
+    (p ≡ true → (b ≡ true) ⊎ A) → cond b false p ≡ true → A
+still true p need on = absurd (false≢true on)
+still false p need on = elim (need on) [
+    inl h ↦ absurd (false≢true h) | inr next ↦ next ]
+
+mod _ {S E L : Type 0} (arc : S → E → S → Type 0) (hit : L → E → Bool)
+      (reads : E → ℕ) (goals : List L) where
+    pub lift-walk : (x : Node S L) (es : List E) → Walk arc x.0 es →
+        ((k : L) → Listed k goals → x.1 k ≡ true → Occurs (hit k) es) →
+        total reads es ≤ x.2 → Success (Advance arc hit reads) (Finished goals) x es
+    lift-walk x [] legal need budget = λ k h. off (x.1 k) (need k h)
+    lift-walk x (e ∷ es) legal need budget =
+        let b = reads e in
+        let q : L → Bool = λ k. cond (hit k e) false (x.1 k) in
+        let saved : x.2 ≡ (x.2 - b) + b = sym (sub-add_cancel (le_trans (le-add_left b (total reads es)) budget)) in
+        let after : total reads es ≤ x.2 - b = (add-le-add_iff_right b).0 (le_trans budget (le_of_eq saved)) in
+        let y : Node S L = (legal.0,q,x.2 - b) in
+        (y, (legal.1, (λ k. refl), saved), lift-walk y es legal.2
+            (λ k h. still (hit k e) (x.1 k) (need k h)) after)
+
+    pub sparse-campaign : (price : L → ℕ) (h : S → ℕ) (weight : ℕ) →
+        Priced arc hit reads goals price h weight →
+        (rows : List (Node S L × ℕ)) (strong : Node S L → ℕ) →
+        Support (estimate goals price h weight) rows strong →
+        Checked (Advance arc hit reads) (Finished goals)
+            (estimate goals price h weight) rows strong →
+        (start : S) (cap : ℕ) (es : List E) → Walk arc start es →
+        Covers hit goals es → total reads es ≤ cap →
+        suc (strong (start, (λ k. true), cap)) ≤ suc (length es)
+    sparse-campaign price h weight local rows strong support checks start cap es path full budget =
+        let root : Node S L = (start, (λ k. true), cap) in
+        firsthit-bound arc hit reads goals price h weight local rows strong support checks root es
+            (lift-walk root es path (λ k h on. full k h) budget)

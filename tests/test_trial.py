@@ -1,0 +1,294 @@
+"""Test the observation model, saved proof obligations and emitted hardware."""
+
+import itertools
+import json
+import shutil
+import tempfile
+import unittest
+from copy import deepcopy
+from pathlib import Path
+from unittest.mock import patch
+
+from trial_cases import stress_cases, two_state_cases
+
+from wirewitness import proof, replay
+from wirewitness.common import Budget, Error, Limit, canonical
+from wirewitness.engine import Project, write_files
+from wirewitness.spec import load_project, nets
+from wirewitness.trial import Trial, _read_plan
+from wirewitness.trial_claims import clock_bound, minimum_raw, passes
+from wirewitness.trial_model import Campaign, differences
+from wirewitness.trial_search import drive, plan
+
+ROOT = Path(__file__).resolve().parents[1]
+Z3 = bool(shutil.which("z3"))
+EDA = Z3 and all(shutil.which(name) for name in ("yosys", "iverilog", "vvp"))
+PAIR = bool(proof.executable() and replay.executable(proof.executable()))
+
+
+def closes(question):
+    """Literal reference evaluation restricted to the small tasks below."""
+    free = [i for i, v in enumerate(question.seeds) if v == 2]
+    if len(free) > 16:
+        raise ValueError("Use the native checker on larger inputs")
+    for bits in itertools.product((0, 1), repeat=len(free)):
+        values = list(question.seeds)
+        for i, b in zip(free, bits, strict=True):
+            values[i] = b
+        for a, b in question.gates:
+            values.append(1 - (values[a] & values[b]))
+        if values[question.root]:
+            return False
+    return True
+
+
+def prices(c, m, bound):
+    return clock_bound(
+        c,
+        m["prices"],
+        m["credit"],
+        m["weight"],
+        max(m["allowance"] or 0, len(m["raw_cover"])),
+        bound,
+        m["corrections"],
+    )
+
+
+def trial_fixture(name):
+    return Project(*load_project(ROOT / "examples/trial" / name / "project.json"))
+
+
+def binary_rival(c, steps, f):
+    sticky = 0
+    for s in steps:
+        if s is None:
+            sticky = 0
+            continue
+        out = (f >> s["word"]) & 1
+        sticky |= out
+        if s["raw"] and s["alarm"] != out or s["read"] and s["sticky"] != sticky:
+            return True
+    return False
+
+
+def redundant():
+    # No productive observation is possible on the second or third one.
+    # A viable lower bound still needs the edge spending a raw read there.
+    moves = [(i, 1, 1, i + 1, 0) for i in range(3)] + [(3, 0, 0, 3, 0)]
+    c = Campaign(1, [0], moves, "boolean")
+    rows = [[0, 7, 0, 4], [3, 1, 0, 3], [0, 1, 0, 2], [5, 1, 0, 2], [5, 1, 1, 2]]
+    return c, rows
+
+
+class ModelTests(unittest.TestCase):
+    def test_all_small_transducers(self):
+        checked = 0
+        for moves, cost in two_state_cases():
+            usable = moves if any(m[3] for m in moves[:2]) else moves[:2]
+            for family in ("cube", "boolean"):
+                c = Campaign(1, [0], usable, family)
+                for cap in range(cost[0] + 1):
+                    path, _, _ = drive(
+                        c, [0] * c.required, [0] * len(c.nodes), 0, cap, Budget(30), 5000
+                    )
+                    if cap < cost[0]:
+                        self.assertIsNone(path)
+                        continue
+                    steps = c.play(path)
+                    self.assertEqual((sum(r for _, r in path), len(path)), cost)
+                    for f in range(4):
+                        if any((f >> w) & 1 != y for w, y in c.table.items()):
+                            self.assertTrue(binary_rival(c, steps, f))
+                    checked += 1
+        self.assertEqual(checked, 2048)
+
+    def test_negative_raw_and_extra_edges(self):
+        c, rows = redundant()
+        p, h = [1, 0, 1], [0] * len(c.nodes)
+        self.assertEqual(c.clocks(p, h, 0, 1), 3)
+        self.assertTrue(closes(clock_bound(c, p, h, 0, 1, 5, rows)))
+        self.assertFalse(closes(clock_bound(c, p, h, 0, 1, 6, rows)))
+        self.assertFalse(closes(clock_bound(c, p, h, 0, 1, 5, rows[:-1])))
+        self.assertTrue(closes(minimum_raw(c, 1)))
+        self.assertFalse(closes(minimum_raw(c, 2)))
+        steps = c.play([[-1, 0], [0, 0], [1, 0], [2, 0], [3, 1]])
+        self.assertTrue(closes(passes(c, steps)))
+        steps[-1]["raw"] = False
+        self.assertFalse(closes(passes(c, steps)))
+
+    def test_only_one_reset_image_and_combinational_events(self):
+        with self.assertRaisesRegex(Error, "one reset image"):
+            Campaign(1, [0, 1], [], "boolean")
+        with self.assertRaisesRegex(Error, "more than"):
+            Campaign(1, [0], [(0, 0, 0, 0, 0), (0, 0, 1, 0, 1)], "cube")
+        with self.assertRaisesRegex(Error, "signed conjunction"):
+            differences(2, {0: 0, 1: 1, 2: 1, 3: 0}, "cube")
+        with self.assertRaisesRegex(Limit, "legal pin words"):
+            Campaign(9, [0], [(0, i, 0, 0, i) for i in range(257)], "boolean")
+
+    def test_corrupt_schedules(self):
+        c, rows = redundant()
+        for bad in (rows + [rows[0]], rows[1:], [[0, 7, False, 4]], [[0, 0, 0, 1]], [[2, 7, 0, 2]]):
+            with self.assertRaises(Error):
+                c.corrections(3, bad, 1)
+        for path in ([], [[0, 0]], [[-1, 0], [2, 0]], [[-1, 0], [0, 0]], [[-1, 0], [0, False]]):
+            with self.assertRaises(Error):
+                c.play(path)
+        with self.assertRaisesRegex(Error, "potential"):
+            c.clocks([20, 0, 0], [0] * len(c.nodes), 0, 1)
+
+    def test_minimal_cube_differences(self):
+        cases = 0
+        for width in range(4):
+            universe = range(1 << width)
+            tables = {0}
+            for choices in itertools.product((-1, 0, 1), repeat=width):
+                tables.add(
+                    sum(
+                        1 << w
+                        for w in universe
+                        if all(sign < 0 or ((w >> j) & 1) == sign for j, sign in enumerate(choices))
+                    )
+                )
+            for legal in range(1 << len(universe)):
+                domain = {w for w in universe if legal >> w & 1}
+                family = {t & legal for t in tables}
+                for f in family:
+                    wrong = {other ^ f for other in family - {f}}
+                    minimal = {a for a in wrong if not any(a != b and a & b == b for b in wrong)}
+                    groups = differences(width, {w: (f >> w) & 1 for w in domain}, "cube")
+                    self.assertEqual({sum(1 << w for w in g) for g in groups}, minimal)
+                    cases += 1
+        self.assertEqual(cases, 2996)
+
+    @unittest.skipUnless(Z3, "requires Z3 proposals")
+    def test_stress_and_fallback(self):
+        cases = 0
+        for name, width, moves, cube, boolean in stress_cases():
+            for family, cost in (("boolean", boolean), ("cube", cube)):
+                with self.subTest(case=name, family=family):
+                    c = Campaign(width, [0], moves, family)
+                    m, _ = plan(c, Budget(60))
+                    steps, bound = _read_plan(c, m)
+                    self.assertEqual((sum(r for _, r in m["path"]), len(steps)), cost)
+                    self.assertEqual(bound, len(steps))
+                    self.assertTrue(closes(prices(c, m, bound)))
+                    self.assertFalse(closes(prices(c, m, bound + 1)))
+                    if m["corrections"]:
+                        bad = deepcopy(m)
+                        next(
+                            row
+                            for row in bad["corrections"]
+                            if row[0:3] == [c.start, (1 << c.required) - 1, 0]
+                        )[3] += 1
+                        self.assertFalse(closes(prices(c, bad, bound)))
+                    if c.missing:
+                        self.assertTrue(closes(minimum_raw(c, cost[0])))
+                        self.assertFalse(closes(minimum_raw(c, cost[0] + 1)))
+                    if c.family == "boolean" or c.width <= 7:
+                        self.assertTrue(closes(passes(c, steps)))
+                    alt, _ = plan(c, Budget(60), 0)
+                    slower, lower = _read_plan(c, alt)
+                    self.assertLessEqual(lower, bound)
+                    self.assertGreaterEqual(len(slower), bound)
+                    self.assertEqual(sum(r for _, r in alt["path"]), cost[0])
+                    if name == "triangle" and family == "cube":
+                        self.assertLess(lower, len(slower))
+                    cases += 1
+        self.assertEqual(cases, 30)
+
+
+@unittest.skipUnless(EDA, "requires Yosys, Z3 and Icarus")
+class RTLTests(unittest.TestCase):
+    def test_unusual_bus_ranges(self):
+        cfg = {
+            "top": "dut",
+            "clock": "clk",
+            "reset": {"signal": "rst", "active": 1},
+            "sources": ["dut.sv"],
+            "event": "hit",
+            "observed": ["cmd"],
+            "start": "reachable",
+        }
+        with self.assertRaises(Error):
+            nets(["cmd[-1]"], "observed")
+        for rng in ("[-1:0]", "[0:-1]", "[3:4]", "[4:3]"):
+            src = {
+                "dut.sv": f"module dut(input clk,rst,input {rng} cmd,output hit); assign hit=^cmd; endmodule\n"
+            }
+            project = Project(cfg, src)
+            saved = project.fresh().search(Budget(120), full_model=True)
+            for origin in (None, saved.record):
+                result = Trial(project, origin=origin)
+                record = json.loads(canonical(result.record))
+                with (
+                    patch("wirewitness.trial.plan", side_effect=AssertionError("planned again")),
+                    patch(
+                        "wirewitness.solver.Oracle.__init__", side_effect=AssertionError("queried Z3")
+                    ),
+                ):
+                    again = Trial(project, record=record)
+                    self.assertEqual(again.files(), result.files())
+                    self.assertEqual(again.report()["clocks"], 6)
+            again.validate(120)
+
+    def test_raw_tradeoff(self):
+        p = trial_fixture("reserve")
+        for allowance, paid, clocks in [(None, 1, 9), (0, 1, 9), (1, 1, 9), (2, 2, 5)]:
+            trial = Trial(p, allowance=allowance, family="cube")
+            r = trial.report()
+            self.assertEqual(
+                (len(r["raw_edges"]), r["clock_lower"], r["clocks"]), (paid, clocks, clocks)
+            )
+            self.assertEqual(r["minimum_raw"], 1)
+            self.assertEqual(r["status"] == "over_budget", allowance == 0)
+            trial.validate(120)
+
+    @unittest.skipUnless(PAIR, "requires both Rattle programs")
+    def test_native_replay_and_rehashed_changes(self):
+        from wirewitness.engine import manifest, read_files
+
+        p = trial_fixture("coverage")
+        x = Trial(p, family="cube")
+        x.certify()
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "trial"
+            write_files(out, p.binding, x.files())
+            with patch("wirewitness.solver.Oracle.__init__", side_effect=AssertionError("search")):
+                before = Trial.replay(p, out, 120)
+                self.assertEqual(before.files(), x.files())
+            data = read_files(out, p.binding)
+
+            def tamper(k, body):
+                (out / k).write_bytes(body)
+                (out / "manifest.json").write_bytes(canonical(manifest(p.binding, {**data, k: body})))
+                with self.assertRaises(Error):
+                    Trial.replay(p, out, 120)
+                (out / k).write_bytes(data[k])
+                (out / "manifest.json").write_bytes(canonical(manifest(p.binding, data)))
+
+            tamper("monitor.sv", data["alternative.sv"])
+            tamper("trial.sv", data["trial.sv"].replace(b"!==", b"==="))
+            tamper("closed.ww", data["closed.ww"] + b"\n")
+            doc = json.loads(data["trial.json"])
+            doc["plan"]["path"][0] = [0, 0]
+            tamper("trial.json", canonical(doc))
+            receipt = json.loads(data["proof.json"])
+            receipt.pop("replay_sha256")
+            tamper("proof.json", canonical(receipt))
+
+    @unittest.skipUnless(PAIR, "requires both Rattle programs")
+    def test_native_sparse_rejection(self):
+        c, rows = redundant()
+
+        def question(rs, lower):
+            return clock_bound(c, [1, 0, 1], [0] * len(c.nodes), 0, 1, lower, rs)
+
+        proof.check([question(rows, 5)])
+        for goal in (question(rows[:-1], 5), question(rows, 6), minimum_raw(c, 2)):
+            with self.assertRaisesRegex(Error, "did not close"):
+                proof.check([goal])
+
+
+if __name__ == "__main__":
+    unittest.main()
