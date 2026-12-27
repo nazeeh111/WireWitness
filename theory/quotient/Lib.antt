@@ -1,0 +1,225 @@
+-- Valid-guarded state reduction. Histories and outputs are newest first.
+-- A reset command carries a possibly state-restricted payload. Projection
+-- erases only that payload, retaining each reset position and ordinary input.
+from std.Bool use Bool, true, false, cond, ◌&&◌, and-eq-true_iff
+from std.List use List, [], ◌∷◌
+from std.Logic use inl, inr, ◌⊎◌, ◌↔◌
+from std.Path use refl, sym, subst, ap, fun_ext, ◌≡◌, ◌∙◌
+
+abbrev pub Drive : Type 0 → Type 0 → Type 0
+Drive R U = List (R ⊎ U)
+
+abbrev pub Plan : Type 0 → Type 0
+Plan U = Drive (Unit {0}) U
+
+abbrev pub Report : Type 0 → Type 0
+Report W = List (Unit {0} ⊎ (W × Bool))
+
+abbrev pub erase : {R U : Type 0} → Drive R U → Plan U
+erase [] = []
+erase (inl r ∷ xs) = inl tt ∷ erase xs
+erase (inr u ∷ xs) = inr u ∷ erase xs
+
+pub record Machine (S R U W : Type 0) : Type 0 where
+    pub reset : S → R → S
+    pub step : S → U → S
+    pub allow : S → U → Bool
+    pub word : S → U → W
+    pub event : S → U → Bool
+
+mod _ {S R U W : Type 0} (m : Machine S R U W) where
+    abbrev pub finish : S → Drive R U → S
+    finish s [] = s
+    finish s (inl r ∷ xs) = m.reset (finish s xs) r
+    finish s (inr u ∷ xs) = m.step (finish s xs) u
+
+    -- Reset admissibility is separate from ordinary-command legality.
+    abbrev pub Eligible : (S → R → Type 0) → S → Drive R U → Type 0
+    Eligible policy s [] = Unit {0}
+    Eligible policy s (inl r ∷ xs) = Eligible policy s xs × policy (finish s xs) r
+    Eligible policy s (inr u ∷ xs) = Eligible policy s xs
+
+    abbrev pub legal : S → Drive R U → Bool
+    legal s [] = true
+    legal s (inl r ∷ xs) = legal s xs
+    legal s (inr u ∷ xs) = legal s xs && m.allow (finish s xs) u
+
+    abbrev pub report : S → Drive R U → Report W
+    report s [] = []
+    report s (inl r ∷ xs) = inl tt ∷ report s xs
+    report s (inr u ∷ xs) =
+        let q = finish s xs in inr (m.word q u,m.event q u) ∷ report s xs
+
+    abbrev pub compact : (S → S) → S → Machine S (Unit {0}) U W
+    compact p root = record {
+        reset = λ _ _. root; step = λ s u. p (m.step s u);
+        allow = m.allow; word = m.word; event = m.event }
+
+pub record Laws {S R U W : Type 0} (m : Machine S R U W) (p : S → S) (root : S)
+        (policy : S → R → Type 0) : Type 0 where
+    pub fixed : (s : S) → p (p s) ≡ p s
+    pub clear : (s : S) (r : R) → policy s r → p (m.reset s r) ≡ root
+    pub enabled : (s : S) (u : U) → m.allow s u ≡ m.allow (p s) u
+    pub local : (s : S) (u : U) → m.allow s u ≡ true →
+        (m.word s u ≡ m.word (p s) u) × (m.event s u ≡ m.event (p s) u) ×
+        (p (m.step s u) ≡ p (m.step (p s) u))
+
+-- Once a command is illegal, there are no requirements on later outputs.
+both : (x y a b : Bool) → x ≡ y → (x ≡ true → a ≡ b) → (x && a) ≡ (y && b)
+both false y a b same agree = ap (λ t. t && b) same
+both true y a b same agree = agree refl ∙ ap (λ t. t && b) same
+
+mod _ {S R U W : Type 0} (m : Machine S R U W) (p : S → S) (root : S)
+      (policy : S → R → Type 0) (laws : Laws m p root policy) where
+    abbrev q : Machine S (Unit {0}) U W
+    q = compact m p root
+
+    pub equivalent : (s : S) (xs : Drive R U) → Eligible m policy s xs →
+        (legal m s xs ≡ legal q (p s) (erase xs)) ×
+        (legal m s xs ≡ true →
+         (p (finish m s xs) ≡ finish q (p s) (erase xs)) ×
+         (report m s xs ≡ report q (p s) (erase xs)))
+    equivalent s [] ok = (refl, λ _. (refl,refl))
+    equivalent s (inl r ∷ xs) ok =
+        let pre = equivalent s xs ok.0 in
+        (pre.0, λ valid. (laws.clear (finish m s xs) r ok.1,
+            ap (λ ys. inl tt ∷ ys) (pre.1 valid).1))
+    equivalent s (inr u ∷ xs) ok =
+        let pre = equivalent s xs ok in
+        let a = finish m s xs in
+        let b = finish q (p s) (erase xs) in
+        (both (legal m s xs) (legal q (p s) (erase xs)) (m.allow a u) (m.allow b u)
+            pre.0 (λ h. laws.enabled a u ∙ ap (λ t. m.allow t u) (pre.1 h).0),
+         λ valid.
+            let parts = (and-eq-true_iff (legal m s xs) (m.allow a u)).0 valid in
+            let old = pre.1 parts.0 in
+            let now = laws.local a u parts.1 in
+            (now.2 ∙ ap (λ t. p (m.step t u)) old.0,
+             λ i. inr ((now.0 ∙ ap (λ t. m.word t u) old.0) i,
+                       (now.1 ∙ ap (λ t. m.event t u) old.0) i) ∷ old.1 i))
+
+    pub canonical : (s : S) (xs : Drive R U) → Eligible m policy s xs →
+        legal m s xs ≡ true →
+        p (finish q (p s) (erase xs)) ≡ finish q (p s) (erase xs)
+    canonical s xs ok valid =
+        let eq = ((equivalent s xs ok).1 valid).0 in
+        sym (ap p eq) ∙ laws.fixed (finish m s xs) ∙ eq
+
+    abbrev pub Result : S → Plan U → S → Report W → Type 0
+    Result s ys t out = (legal q (p s) ys ≡ true) ×
+        (finish q (p s) ys ≡ t) × (report q (p s) ys ≡ out)
+
+    abbrev pub Realizes : S → Plan U → S → Report W → Type 0
+    Realizes s ys t out = (xs : Drive R U) × (erase xs ≡ ys) × Eligible m policy s xs ×
+        (legal m s xs ≡ true) × (p (finish m s xs) ≡ t) × (report m s xs ≡ out)
+
+    -- Every raw execution yields the same result after projection.
+    pub forward : (s : S) (ys : Plan U) (t : S) (out : Report W) →
+        Realizes s ys t out → Result s ys t out
+    forward s ys t out h =
+        let eq = equivalent s h.0 h.2 in
+        let ends = eq.1 h.3 in
+        subst (λ zs. Result s zs t out) h.1
+            (sym eq.0 ∙ h.3, sym ends.0 ∙ h.4, sym ends.1 ∙ h.5)
+
+    -- Conversely, choose a permitted payload at each actual reset. With
+    -- a fixed legal reset input, the choice can be a constant function.
+    mod _ (choose : (a : S) → (r : R) × policy a r) where
+        pub restore : (s : S) (ys : Plan U) →
+            (xs : Drive R U) × (erase xs ≡ ys) × Eligible m policy s xs
+        restore s [] = ([],refl,tt)
+        restore s (inl unit ∷ ys) =
+            let pre = restore s ys in
+            let pick = choose (finish m s pre.0) in
+            (inl pick.0 ∷ pre.0, ap (λ zs. inl tt ∷ zs) pre.1, (pre.2,pick.1))
+        restore s (inr u ∷ ys) =
+            let pre = restore s ys in
+            (inr u ∷ pre.0, ap (λ zs. inr u ∷ zs) pre.1, pre.2)
+
+        pub transfer : (s : S) (ys : Plan U) (t : S) (out : Report W) →
+            Realizes s ys t out ↔ Result s ys t out
+        transfer s ys t out = (forward s ys t out, λ h.
+            let run = restore s ys in
+            let lifted = subst (λ zs. Result s zs t out) (sym run.1) h in
+            let eq = equivalent s run.0 run.2 in
+            let valid = eq.0 ∙ lifted.0 in
+            let ends = eq.1 valid in
+            (run.0, run.1, run.2, valid, ends.0 ∙ lifted.1, ends.1 ∙ lifted.2))
+
+-- All guards read the original state simultaneously. Controls that
+-- determine the guards must survive the erasure. No sequential update
+-- order or pairwise independence of the erased bits is assumed.
+abbrev pub Bits : Type 0 → Type 0
+Bits I = I → Bool
+
+mod _ {I : Type 0} (keep : Bits I → I → Bool) where
+    abbrev pub mask : Bits I → Bits I
+    mask x i = keep x i && x i
+
+    pub mask-equal : (x y : Bits I) → ((i : I) → keep x i ≡ keep y i) →
+        ((i : I) → keep x i ≡ true → x i ≡ y i) → mask x ≡ mask y
+    mask-equal x y guards bits =
+        fun_ext (λ i. both (keep x i) (keep y i) (x i) (y i) (guards i) (bits i))
+
+    pub stable-mask : (control : I → Type 0) →
+        ((x : Bits I) (i : I) → control i → keep x i ≡ true) →
+        ((x y : Bits I) → ((i : I) → control i → x i ≡ y i) →
+            (i : I) → keep x i ≡ keep y i) →
+        (x : Bits I) → mask (mask x) ≡ mask x
+    stable-mask control live depends x =
+        let guards = depends (mask x) x (λ i h. ap (λ b. b && x i) (live x i h)) in
+        mask-equal (mask x) x guards
+            (λ i enabled. ap (λ b. b && x i) (sym (guards i) ∙ enabled))
+
+    -- Per-bit comparisons suffice. Hidden register bits themselves need
+    -- not be equal, even after reset. Only the masked next state matters.
+    pub bit-laws : {R U J : Type 0} (m : Machine (Bits I) R U (Bits J))
+        (root : Bits I) (policy : Bits I → R → Type 0) →
+        ((s : Bits I) → mask (mask s) ≡ mask s) →
+        ((s : Bits I) (r : R) → policy s r → (i : I) → mask (m.reset s r) i ≡ root i) →
+        ((s : Bits I) (u : U) → m.allow s u ≡ m.allow (mask s) u) →
+        ((s : Bits I) (u : U) → m.allow s u ≡ true →
+            ((j : J) → m.word s u j ≡ m.word (mask s) u j) ×
+            (m.event s u ≡ m.event (mask s) u) ×
+            ((i : I) → mask (m.step s u) i ≡ mask (m.step (mask s) u) i)) →
+        Laws m mask root policy
+    bit-laws m root policy idem reset-bits enable compare = record {
+        fixed = idem;
+        clear = λ s r ok. fun_ext (reset-bits s r ok);
+        enabled = enable;
+        local = λ s u ok. let row = compare s u ok in (fun_ext row.0,row.1,fun_ext row.2) }
+
+-- The trial compiler uses one shared enable, with either polarity.
+-- If enabled, the projection is identity. On the inactive slice its
+-- right-hand copy simply ties every payload source to zero.
+mod _ {I : Type 0} (flag : I) (sense : Bool → Bool) (payload : I → Bool) where
+    abbrev pub guard : Bits I → I → Bool
+    guard x i = cond (payload i) (sense (x flag)) true
+
+    pub shared-fixed : payload flag ≡ false → (x : Bits I) →
+        mask guard (mask guard x) ≡ mask guard x
+    shared-fixed apart = stable-mask guard (λ i. i ≡ flag)
+        (λ x i eq. ap (λ b. cond b (sense (x flag)) true) (ap payload eq ∙ apart))
+        (λ x y same i. ap (λ b. cond (payload i) (sense b) true) (same flag refl))
+
+    abbrev cell : (x : Bits I) → Bool → Bits I
+    cell x active i = cond (payload i) active true && x i
+
+    blank : (b v : Bool) → (cond b false true && v) ≡ cond b false v
+    blank false v = refl
+    blank true v = refl
+
+    full : (b v : Bool) → (cond b true true && v) ≡ v
+    full false v = refl
+    full true v = refl
+
+    pub dormant-only : {A : Type 0} (f : Bits I → A) (x : Bits I) →
+        (sense (x flag) ≡ false → f x ≡ f (λ i. cond (payload i) false (x i))) →
+        f x ≡ f (mask guard x)
+    dormant-only f x checked = choose (sense (x flag)) checked
+      where
+        choose : (b : Bool) → (b ≡ false → f x ≡ f (λ i. cond (payload i) false (x i))) →
+            f x ≡ f (cell x b)
+        choose false agrees =
+            agrees refl ∙ sym (ap f (fun_ext (λ i. blank (payload i) (x i))))
+        choose true agrees = sym (ap f (fun_ext (λ i. full (payload i) (x i))))

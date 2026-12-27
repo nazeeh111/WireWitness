@@ -8,7 +8,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 
-from . import proof, reach, trial_readings, trial_separation, trial_viewer
+from . import proof, reach, trial_readings, trial_reset, trial_separation, trial_viewer
 from .common import Budget, ProcessFailure, canonical, execute, tool
 from .engine import (
     Project,
@@ -22,6 +22,7 @@ from .hardware import probe_map
 from .plant import Plant, live_registers, pack_words
 from .rtl import Circuit
 from .spec import integer, load_project, require
+from .synthesis import Detector
 from .trial_claims import claims, separation, witnesses
 from .trial_model import Campaign
 from .trial_rtl import fault_monitor, testbench
@@ -29,6 +30,13 @@ from .trial_search import plan
 from .window import Window
 
 FORMAT = "wirewitness.trial/1"
+
+
+class _Connector(Detector):
+    """Keep every bit of a declared observation bus, including unused inputs."""
+
+    def taps(self, window):
+        return window.observed
 
 
 def _source(project, origin, projected, budget):
@@ -51,9 +59,19 @@ def _table(project, pins, record, budget):
     # Whole buses can expand to names like bus[-1]. These are already
     # resolved by the netlist. Do not reinterpret them as project syntax.
     selected = replace(project.spec, start="reachable", observed=tuple(pins), candidates=())
-    obs = SimpleNamespace(spec=selected, window=Window(Circuit(project.design, selected)))
+    obs = SimpleNamespace(
+        spec=selected,
+        window=Window(Circuit(project.design, selected), port_aliases=project.port_aliases),
+    )
     require(record is None or "independent" not in record, "Every physical input bit is needed")
-    plant = Plant(obs, record=record, budget=budget if record is None else None)
+    registers = live_registers(obs.window)
+    if record is None:
+        mask = trial_reset.discover(obs.window, registers, budget)
+    elif "normalization" in record:
+        mask = trial_reset.Mask(registers, record["normalization"])
+    else:
+        mask = None
+    plant = Plant(obs, record=record, budget=budget if record is None else None, mask=mask)
     by_label = {t.label: i for i, t in enumerate(plant.w.all_taps)}
     require(set(by_label) == set(pins) and len(by_label) == len(pins), "Changed physical pin labels")
     columns = [by_label[name] for name in pins]
@@ -100,6 +118,7 @@ class Trial:
         record=None,
         origin=None,
         family="boolean",
+        keep_pins=False,
         allowance=None,
         limit=100000,
         timeout=120,
@@ -116,7 +135,7 @@ class Trial:
         if record is not None:
             require(
                 isinstance(record, dict)
-                and set(record)
+                and set(record) - {"keep_pins"}
                 == {
                     "format",
                     "family",
@@ -137,8 +156,17 @@ class Trial:
             origin = record["origin"]
             plant_record = record["plant"]
             family = record["family"]
+            keep_pins = "keep_pins" in record
+            require(not keep_pins or record["keep_pins"] is True, "Invalid pin policy")
         self.source = r = _source(self.project, origin, projected, budget)
         require(r.detector and r.memory is None, "A trial needs an exact, unencoded detector")
+        if keep_pins:
+            require(
+                projected and not spec.candidates,
+                "Keeping pins requires fixed observations and a new monitor",
+            )
+            d = r.detector
+            r.detector = _Connector(d.graph, d.root, d.method)
         self.pins = pins = [q["net"] for q in probe_map(r.w, r.detector)]
         self.plant, columns, rows = _table(self.project, pins, plant_record, budget)
         self.c = c = Campaign(len(pins), self.plant.initial, rows, family)
@@ -155,6 +183,7 @@ class Trial:
         self.read_lower = trial_separation.check(c, packing)
         require(self.read_lower <= len(self.examples), "Readings contradict separation bound")
         self.record = {
+            **({"keep_pins": True} if keep_pins else {}),
             "separation": packing,
             "readings": readings,
             "format": FORMAT,
@@ -211,8 +240,14 @@ class Trial:
             "reset": self.project.cfg["reset"],
             "inputs_lsb": [k.removeprefix("in:0:") for k in self.plant.inputs],
             "pins_lsb": self.pins,
+            **({"keep_pins": True} if "keep_pins" in self.record else {}),
             "states": len(self.plant.states),
             "live_bits": len(self.plant.registers),
+            **(
+                {"normalization": self.plant.record["normalization"]}
+                if "normalization" in self.plant.record
+                else {}
+            ),
             "design_bits": len(self.project.circuit.ff),
             "moves": len(c.moves),
             "legal_words": sorted(c.table),
@@ -265,7 +300,7 @@ class Trial:
         write_files(out, self.project.binding, files)
 
     def validate(self, timeout):
-        self.source.validate(timeout)
+        self.source.validate(timeout, fixed_observations="keep_pins" in self.record)
         with TemporaryDirectory(prefix="ww-trial-") as tmp:
             work = Path(tmp)
             files = self.files()
@@ -324,10 +359,15 @@ def run(args):
     cfg, sources = load_project(args.project)
     if args.history is not None:
         cfg["history"] = args.history
-    project = Project(cfg, sources, seconds=args.timeout)
+    project = Project(
+        cfg, sources, seconds=args.timeout, port_aliases=bool(args.keep_pins or args.replay)
+    )
     if args.replay:
         require(
-            all(x is None for x in (args.family, args.raw_budget, args.drive_limit, args.from_build)),
+            not args.keep_pins
+            and all(
+                x is None for x in (args.family, args.raw_budget, args.drive_limit, args.from_build)
+            ),
             "Replay takes the detector, fault family, raw budget and drive from the saved trial",
         )
         result = Trial.replay(project, args.replay, args.timeout)
@@ -339,6 +379,7 @@ def run(args):
             project,
             origin=source,
             family=args.family or "boolean",
+            keep_pins=args.keep_pins,
             allowance=args.raw_budget,
             limit=100000 if args.drive_limit is None else args.drive_limit,
             timeout=args.timeout,
@@ -412,7 +453,13 @@ def add_parser(sub):
     target = p.add_mutually_exclusive_group(required=True)
     target.add_argument("-o", "--out", type=Path, help="fresh testbench and evidence directory")
     target.add_argument("--replay", type=Path, help="reconstruct a saved drive without search")
-    p.add_argument("--from-build", type=Path, help="use a checked zero-age ww build monitor")
+    mode = p.add_mutually_exclusive_group()
+    mode.add_argument("--from-build", type=Path, help="use a checked zero-age ww build monitor")
+    mode.add_argument(
+        "--keep-pins",
+        action="store_true",
+        help="retain all fixed observed positions, even if the reference ignores them",
+    )
     p.add_argument(
         "--family",
         choices=("boolean", "cube"),

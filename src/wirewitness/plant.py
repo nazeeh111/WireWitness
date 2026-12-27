@@ -148,7 +148,9 @@ def reuse(project, path, kind, *, budget=None):
 class Plant:
     """Build or reconstruct a certified transition table for a trusted circuit."""
 
-    def __init__(self, project, *, budget=None, record=None, independent=False, auto_project=False):
+    def __init__(
+        self, project, *, budget=None, record=None, independent=False, auto_project=False, mask=None
+    ):
         w, s = project.window, project.spec
         require(s.start == "reachable", "Tracking requires start=reachable and a declared reset")
         require(
@@ -166,28 +168,36 @@ class Plant:
             "Replay uses the saved projection",
         )
         if record is not None:
+            fields = {"domain", "inputs", "moves"}
+            if mask is not None:
+                fields.add("normalization")
             require(
-                isinstance(record, dict)
-                and set(record) - {"independent"} == {"domain", "inputs", "moves"},
+                isinstance(record, dict) and set(record) - {"independent"} == fields,
                 "Invalid transition table",
             )
             require(isinstance(record["domain"], dict), "Missing reset domain")
         self.w = w
         self.registers = live_registers(w)
         self.domain = reach.Domain(
-            w, None if record is None else record["domain"], budget, registers=self.registers
+            w,
+            None if record is None else record["domain"],
+            budget,
+            registers=self.registers,
+            mask=mask,
         )
         self.states = self.domain.states
         self.initial = tuple(i for i, row in enumerate(self.domain.rows) if row["parent"] is None)
         # For a reset-synchronized observer the reset image itself must
         # be exact. Reachability alone only needed closure into the whole table.
-        self.reset = reach.Transition(w, self.registers, True)
+        self.reset = reach.Transition(w, self.registers, True, mask=mask)
         self.problems = list(self.domain.problems)
         initial = self.reset.closure([self.states[i] for i in self.initial])
         initial.label = "Every reset successor is an initial observer state"
         self.problems.append(initial)
         self.before = [guarded_read(w.circuit, q, 0) for q in self.registers]
         self.after = [guarded_read(w.circuit, q, 1) for q in self.registers]
+        if mask is not None:
+            self.after = mask.project(w.graph, self.after)
         self.ports = [t.ref for t in w.all_taps]
         self.roots = [w.legal, w.event, *self.ports, *self.after]
         self.inputs = sorted(name for name in w.graph.names.values() if name.startswith("in:0:"))
@@ -250,6 +260,8 @@ class Plant:
                 )
         self.moves = self.enumerate(budget) if record is None else record["moves"]
         self.record = {"domain": self.domain.record, "inputs": self.inputs, "moves": self.moves}
+        if mask is not None:
+            self.record["normalization"] = mask.record
         if self.independent:
             self.record["independent"] = self.independent
         if record is not None:

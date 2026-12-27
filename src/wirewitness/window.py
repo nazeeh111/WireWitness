@@ -31,7 +31,7 @@ class Action:
 
 
 class Window:
-    def __init__(self, circuit, *, origin=None):
+    def __init__(self, circuit, *, origin=None, port_aliases=False):
         self.origin = origin
         self.circuit = circuit
         self.spec = s = circuit.spec
@@ -55,7 +55,9 @@ class Window:
         self.legal = g.all(
             c.predicate(circuit, t) for c in self.constraints for t in range(s.last + 1)
         )
-        self.observed = self.taps(s.observed, s.last)
+        # A conformance test may keep two distinct connector positions
+        # even if a bypass mode aliases them. Never relax a priced group.
+        self.observed = self.taps(s.observed, s.last, port_aliases=port_aliases)
         self.actions = []
         for j, group in enumerate(s.candidates):
             end = s.last if group.max_age is None else min(s.last, group.max_age)
@@ -80,8 +82,9 @@ class Window:
             len(self.all_taps) <= 32768, "Over 32,768 distinct wire samples. Narrow the candidate set."
         )
 
-    def taps(self, signals, depth):
+    def taps(self, signals, depth, *, port_aliases=False):
         bits = self.circuit.expand(signals)
+        ports_only = port_aliases and all(k in self.circuit.ports for k in signals)
         labels, wires = set(), set()
         for label, w in bits:
             require(w != self.circuit.rst and w != self.circuit.clk, f"{label} is a control input")
@@ -89,7 +92,7 @@ class Window:
             # Expanding a vector and naming one of its bits again is a duplicate
             # even when synthesis has replaced that bit by a constant.
             require(
-                label not in labels and w not in wires,
+                label not in labels and (ports_only or w not in wires),
                 f"{label} duplicates a probe bit in the same bundle",
             )
             labels.add(label)

@@ -10,7 +10,7 @@ import re
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from .common import Budget, Error, Limit, execute, tool
+from .common import Budget, Error, Limit, ProcessFailure, execute, tool
 from .logic import FALSE, TRUE, Graph
 from .spec import ID, Spec, require
 
@@ -122,14 +122,21 @@ def lower(spec: Spec, sources: dict[str, str], timeout=60) -> dict:
         # Memory ports can have unused clocks and constant init enables.
         # Inspect the elaborated cell parameters before any techmapping.
         # Use identical source bytes and parameters for both invocations.
+        hierarchy = f"hierarchy -check -top {spec.top} {params}"
         prelude = f"""read_verilog -sv -defer -noopt {" ".join(files)}
-hierarchy -check -top {spec.top} {params}
+{hierarchy}
 proc -noopt
 """
         budget = Budget(timeout)
         (wd / "inspect.ys").write_text(prelude + "write_json early.json\n")
         yosys = [tool("yosys"), "-Q", "-s"]
-        result = execute([*yosys, "inspect.ys"], cwd=wd, timeout=budget.remaining())
+        try:
+            result = execute([*yosys, "inspect.ys"], cwd=wd, timeout=budget.remaining())
+        except ProcessFailure as exc:
+            from .parameters import preflight
+
+            preflight(wd, files, hierarchy, yosys, budget, exc)
+            result = execute([*yosys, "inspect.ys"], cwd=wd, timeout=budget.remaining())
         guard = ""
         if _needs_select_guard(json.loads((wd / "early.json").read_bytes())):
             (wd / "select.v").write_text(SELECT_MAP)
