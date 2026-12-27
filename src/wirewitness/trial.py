@@ -8,7 +8,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 
-from . import proof, reach, trial_readings, trial_viewer
+from . import proof, reach, trial_readings, trial_separation, trial_viewer
 from .common import Budget, ProcessFailure, canonical, execute, tool
 from .engine import (
     Project,
@@ -22,7 +22,7 @@ from .hardware import probe_map
 from .plant import Plant, live_registers, pack_words
 from .rtl import Circuit
 from .spec import integer, load_project, require
-from .trial_claims import claims, witnesses
+from .trial_claims import claims, separation, witnesses
 from .trial_model import Campaign
 from .trial_rtl import fault_monitor, testbench
 from .trial_search import plan
@@ -117,7 +117,16 @@ class Trial:
             require(
                 isinstance(record, dict)
                 and set(record)
-                == {"format", "family", "projected", "origin", "plant", "plan", "readings"}
+                == {
+                    "format",
+                    "family",
+                    "projected",
+                    "origin",
+                    "plant",
+                    "plan",
+                    "readings",
+                    "separation",
+                }
                 and record["format"] == FORMAT
                 and type(record["projected"]) is bool
                 and isinstance(record["origin"], dict)
@@ -142,7 +151,11 @@ class Trial:
             trial_readings.propose(c, self.steps, budget) if record is None else record["readings"]
         )
         self.examples = trial_readings.apply(c, self.steps, readings)
+        packing = trial_separation.choose(c) if record is None else record["separation"]
+        self.read_lower = trial_separation.check(c, packing)
+        require(self.read_lower <= len(self.examples), "Readings contradict separation bound")
         self.record = {
+            "separation": packing,
             "readings": readings,
             "format": FORMAT,
             "family": family,
@@ -164,6 +177,7 @@ class Trial:
                 budget if record is None else None,
             ),
             witnesses(c, self.steps, self.examples),
+            separation(c, packing),
         ]
         self.trees = None
         self.rival = c.goals[c.missing[0] if c.missing else 0]
@@ -218,8 +232,13 @@ class Trial:
             "raw_edges": self.raw,
             "sticky_edges": self.read,
             "readings": self.examples,
-            "read_lower_on_drive": sum(x["packed"] for x in self.examples),
-            "read_optimal_on_drive": all(x["packed"] for x in self.examples),
+            "separated_flips": [c.goals[j] for j in self.record["separation"]["groups"]],
+            "read_lower": self.read_lower,
+            "read_optimal": self.read_lower == len(self.examples),
+            "read_lower_on_drive": max(self.read_lower, sum(x["packed"] for x in self.examples)),
+            "read_optimal_on_drive": (
+                self.read_lower == len(self.examples) or all(x["packed"] for x in self.examples)
+            ),
             "steps": self.steps,
             "proof": "rattle" if self.trees else "unchecked",
         }
@@ -366,7 +385,9 @@ def run(args):
     for field, what in (("raw_edges", "Read alarm before"), ("sticky_edges", "Read sticky after")):
         if r[field]:
             print(f"  {what} edges  " + ", ".join(map(str, r[field])))
-    if r["read_optimal_on_drive"]:
+    if r["read_optimal"]:
+        print(f"  Minimum total readings  {len(r['readings'])}, even with unlimited clocks.")
+    elif r["read_optimal_on_drive"]:
         print(
             f"  This drive needs at least {len(r['readings'])} readings. The test attains that bound."
         )
@@ -374,6 +395,8 @@ def run(args):
         print(
             f"  Every chosen reading is essential. On this drive the minimum lies between {r['read_lower_on_drive']} and {len(r['readings'])}."
         )
+    if not r["read_optimal"]:
+        print(f"  Every drive needs at least {r['read_lower']} readings in total.")
     print("  Evidence replayed by both native Rattle programs.")
     if not args.no_eda:
         print("  Icarus passed the monitor and caught the generated alternative.")

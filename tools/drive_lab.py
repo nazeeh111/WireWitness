@@ -131,6 +131,7 @@ def inspect(slug, data, project):
     require(
         r["clock_optimal"]
         and r["read_optimal_on_drive"]
+        and r["read_optimal"]
         and r["status"] == "complete"
         and (r["clocks"], len(r["raw_edges"]), len(r["readings"])) == costs
         and r["alarm_family"] == ("boolean" if slug.endswith("-boolean") else "cube")

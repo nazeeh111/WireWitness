@@ -338,7 +338,8 @@ const Drive = (() => {
       r.raw_edges.length+" used · minimum "+r.minimum_raw);
     set("length",r.clocks+(r.clock_optimal?" · minimum":" · lower bound "+r.clock_lower)+
       " at ≤"+r.clock_bound_at_raw+" raw");
-    set("total",r.readings.length+(r.read_optimal_on_drive?" · minimum":" · lower bound "+r.read_lower_on_drive));
+    set("total",r.readings.length+(r.read_optimal?" · minimum on any drive":
+      r.read_optimal_on_drive?" · minimum here":" · lower bound "+r.read_lower_on_drive));
     get("above").hidden=r.status!=="over_budget";
     if(r.status==="over_budget")set("above","Budget exceeded. You allowed "+r.requested_raw+
       " direct readings. The minimum is "+r.minimum_raw+". This is the least extra access needed.");
@@ -358,7 +359,7 @@ const Drive = (() => {
       get("mapping").append(entry);
     }
     set("method","The original test has "+item.questions+" native obligations. Each chosen reading has an alternative that disagrees there and matches every other scheduled reading. "+
-      r.read_lower_on_drive+" of those alternatives have disjoint responses across all positions. Every sufficient test on this drive needs at least that many readings, even if you move them.");
+      "A separate set of "+r.read_lower+" faults forces at least that many readings on any legal drive, however long. No single reading can expose two of them.");
     set("hash",item.transcript);
     set("zip-label",lab?"Lab ZIP":"Test ZIP");
     set("bundle-text",lab?

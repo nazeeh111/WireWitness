@@ -11,12 +11,12 @@ from unittest.mock import patch
 
 from trial_cases import stress_cases, two_state_cases
 
-from wirewitness import proof, replay, trial_readings
+from wirewitness import proof, replay, trial_readings, trial_separation
 from wirewitness.common import Budget, Error, Limit, canonical
 from wirewitness.engine import Project
 from wirewitness.spec import load_project, nets
 from wirewitness.trial import Trial, _read_plan
-from wirewitness.trial_claims import clock_bound, minimum_raw, passes, witnesses
+from wirewitness.trial_claims import clock_bound, minimum_raw, passes, separation, witnesses
 from wirewitness.trial_model import Campaign, differences
 from wirewitness.trial_search import drive, plan
 
@@ -94,6 +94,27 @@ class ModelTests(unittest.TestCase):
                     if cap < cost[0]:
                         self.assertIsNone(path)
                         continue
+                    packing = trial_separation.choose(c)
+                    k = trial_separation.check(c, packing)
+                    self.assertTrue(closes(separation(c, packing)))
+                    # With two legal words a single reading covers both
+                    # singleton errors only along a quiet two-word prefix.
+                    if len(c.table) == 2:
+                        refs = {s: set() for s in (0, 1)}
+                        roots = {(0, 0)}
+                        queue = list(roots)
+                        while queue:
+                            s, mask = queue.pop()
+                            for src, w, _, t, _ in usable:
+                                if src != s:
+                                    continue
+                                after = mask | (1 << w)
+                                refs[t].add(after)
+                                if (t, after) not in roots:
+                                    roots.add((t, after))
+                                    queue.append((t, after))
+                        both = not any(c.table.values()) and any(3 in x for x in refs.values())
+                        self.assertEqual(k, 1 if both else 2)
                     steps = c.play(path)
                     self.assertEqual((sum(r for _, r in path), len(path)), cost)
                     for f in range(4):
@@ -144,6 +165,47 @@ class ModelTests(unittest.TestCase):
                 trial_readings.apply(c, steps, [[3, [0]]])
             with self.assertRaisesRegex(Limit, "clock and rival"):
                 trial_readings.propose(c, steps, Budget(20))
+
+    def test_marks_distinguish_alternative_prefixes(self):
+        # Words 0 and 1 merge into the same state but never occur together
+        # while the reference is low. Word 2 raises the latch.
+        rows = [(0, 0, 0, 1, 0), (0, 1, 0, 1, 1), (1, 2, 1, 1, 0)]
+        c = Campaign(2, [0], rows, "boolean")
+        doc = trial_separation.choose(c)
+        self.assertEqual(doc, {"groups": [0, 1, 2], "marks": [0, 4]})
+        self.assertEqual(trial_separation.check(c, doc), 3)
+        self.assertTrue(closes(separation(c, doc)))
+        for marks in ([5, 4], [0, 1], [0, 5], [2, 4]):
+            forged = dict(doc, marks=marks)
+            with self.assertRaises(Error):
+                trial_separation.check(c, forged)
+            self.assertFalse(closes(separation(c, forged)))
+        # A new false positive at state 1 would share a sticky sample
+        # with an earlier one. Test this independently of reachability.
+        other = Campaign(2, [0], [*rows, (1, 1, 0, 1, 1)], "boolean")
+        with self.assertRaisesRegex(Error, "sticky reading"):
+            trial_separation.check(other, doc)
+        self.assertFalse(closes(separation(other, doc)))
+        with self.assertRaisesRegex(Error, "separated rivals"):
+            trial_separation.check(c, dict(doc, groups=[0, 0]))
+
+    def test_not_every_lower_bound_is_tight(self):
+        # After reset choose one word, then a second word which repeats.
+        # Every pair of single-entry faults shares a sticky reading. No
+        # reading sees all three. The packing proves just one, but two
+        # suffice and are necessary.
+        rows = [(0, w, 0, w + 1, w) for w in range(3)]
+        for w in range(3):
+            rows.extend((w + 1, v, 0, v + 4, v) for v in range(3) if v != w)
+        rows.extend((w + 4, w, 0, w + 4, 0) for w in range(3))
+        c = Campaign(2, [0], rows, "boolean")
+        self.assertEqual(trial_separation.check(c, trial_separation.choose(c)), 1)
+        steps = c.play([[-1, 0], [0, 0], [3, 0], [-1, 0], [2, 0]])
+        self.assertEqual(len(trial_readings.selected(steps)), 2)
+        self.assertTrue(closes(passes(c, steps)))
+        for first, second in itertools.permutations(range(3), 2):
+            missing = next(iter({0, 1, 2} - {first, second}))
+            self.assertEqual(((1 << first) | (1 << second)) & (1 << missing), 0)
 
     def test_only_one_reset_image_and_combinational_events(self):
         with self.assertRaisesRegex(Error, "one reset image"):
@@ -316,6 +378,8 @@ class RTLTests(unittest.TestCase):
             self.assertEqual(r["minimum_raw"], 1)
             self.assertEqual(r["read_lower_on_drive"], 3)
             self.assertTrue(r["read_optimal_on_drive"])
+            self.assertTrue(r["read_optimal"])
+            self.assertEqual(len(r["separated_flips"]), 3)
             self.assertEqual(len(r["readings"]), 3)
             self.assertEqual(len(r["sticky_edges"]), 3 - paid)
             self.assertEqual(r["status"] == "over_budget", allowance == 0)
@@ -351,6 +415,11 @@ class RTLTests(unittest.TestCase):
             doc = json.loads(data["trial.json"])
             doc["plan"]["path"][0] = [0, 0]
             tamper("trial.json", canonical(doc))
+            doc = json.loads(data["trial.json"])
+            doc["separation"]["marks"] = [len(doc["separation"]["groups"]) + 2] * len(
+                doc["separation"]["marks"]
+            )
+            tamper("trial.json", canonical(doc))
             receipt = json.loads(data["proof.json"])
             receipt.pop("replay_sha256")
             tamper("proof.json", canonical(receipt))
@@ -362,7 +431,10 @@ class RTLTests(unittest.TestCase):
         def question(rs, lower):
             return clock_bound(c, [1, 0, 1], [0] * len(c.nodes), 0, 1, lower, rs)
 
-        proof.check([question(rows, 5)])
+        table = Campaign(1, [0], [(0, 0, 0, 0, 0), (0, 1, 0, 0, 1)], "boolean")
+        proof.check([question(rows, 5), separation(table, trial_separation.choose(table))])
+        with self.assertRaisesRegex(Error, "did not close"):
+            proof.check([separation(table, {"groups": [0, 1], "marks": [3]})])
         for goal in (question(rows[:-1], 5), question(rows, 6), minimum_raw(c, 2)):
             with self.assertRaisesRegex(Error, "did not close"):
                 proof.check([goal])

@@ -139,6 +139,12 @@ JOBS = [
         ),
     ),
     (
+        "packing",
+        "theory/packing/Lib.antt",
+        (),
+        ("pair-walk", "all-sites", "global-bound"),
+    ),
+    (
         "observability",
         "theory/src/Lib.antt",
         (),
@@ -1488,6 +1494,7 @@ def check(args, folder):
                 "rawbound",
             ),
             "disjoint": ("firsthit",),
+            "packing": ("firsthit", "disjoint"),
             "sticky": ("access",),
             "allocation": ("access", "sticky"),
             "plans": ("access", "sticky", "allocation"),

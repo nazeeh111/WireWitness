@@ -85,6 +85,39 @@ def check_steps(machine, steps, expected):
     require(not machine.survivors(route), "Selected samples leave a wrong alarm")
 
 
+def all_drives(machine, groups):
+    """Simulate every pair of charged alarms together with the reference.
+
+    A reset always returns all three latches to zero. Reachability of
+    ordinary prefixes therefore covers any number of reset segments.
+    """
+    from itertools import combinations
+
+    rivals = []
+    for words in groups:
+        require(words and words == sorted(set(words)), "Malformed charged rival")
+        f = machine.ref ^ sum(1 << machine.index[w] for w in words)
+        require(f in machine.rivals and f not in rivals, "Invalid charged rival")
+        rivals.append(f)
+    states = 0
+    for a, b in combinations(rivals, 2):
+        pending = [(machine.start, 0, 0, 0)]
+        seen = set(pending)
+        while pending:
+            s, r, x, y = pending.pop()
+            for w, bit, t in machine.graph[s].values():
+                u = a >> machine.index[w] & 1
+                v = b >> machine.index[w] & 1
+                require(bit in (u, v), "One raw bit catches both rivals")
+                step = t, r | bit, x | u, y | v
+                require(step[1] in step[2:], "One sticky bit catches both rivals")
+                if step not in seen:
+                    seen.add(step)
+                    pending.append(step)
+        states += len(seen)
+    return states
+
+
 def check_readings(machine, report):
     """Evaluate the claimed witnesses directly, independent of the compiler."""
     steps = report["steps"]
@@ -121,6 +154,15 @@ def check_readings(machine, report):
             require(used.isdisjoint(changed), "One site detects two charged rivals")
             used.update(changed)
             packed += 1
+    lower = len(report["separated_flips"])
+    all_drives(machine, report["separated_flips"])
+    require(
+        0 < lower <= len(asked)
+        and lower == report["read_lower"]
+        and report["read_optimal"] == (lower == len(asked)),
+        "Wrong all-drive reading bound",
+    )
+    packed = max(packed, lower)
     require(
         explained == asked
         and packed == report["read_lower_on_drive"]
@@ -189,6 +231,7 @@ def native(case, family, m, ref, path, work):
         "Missing or changed transcript check",
     )
     check_report(case, family, m, ref, r)
+    require(r["read_optimal"], "Open total-read gap on a reference case")
     return len(r["sticky_edges"])
 
 
