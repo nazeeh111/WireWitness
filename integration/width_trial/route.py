@@ -71,11 +71,15 @@ def implementation(out, widths, installed):
     )
     (out / "map.ys").write_text(script)
     run(out, "yosys", "-Q", "-s", "map.ys")
+    expected = 5 + a + 6 + b + b // 8 + (3 if installed else 0)
+    return place(out, top, script, expected)
+
+
+def place(out, top, script, expected):
     mapped = (out / "net.json").read_bytes()
     module = json.loads(mapped)["modules"][top]
     counts = Counter(c["type"] for c in module["cells"].values())
     pins = sum(len(p["bits"]) for p in module["ports"].values())
-    expected = 5 + a + 6 + b + b // 8 + (3 if installed else 0)
     check(pins == expected, "Changed top-level interface")
     routes = []
     for seed in SEEDS:
@@ -121,6 +125,138 @@ def implementation(out, widths, installed):
     }
 
 
+PROBE = ("m_ready", "m_valid", "s_ready", "s_valid")  # LSB first
+OUTPUTS = ("valid", "alarm", "sticky")
+LINK = """read_json baseline.json
+design -stash source
+read_verilog -sv monitor.sv
+synth_ice40 -top ww_monitor -json monitor.json
+design -copy-from source adapter
+read_verilog -sv link.sv
+hierarchy -check -top ww_attached
+flatten -noscopeinfo
+check -assert
+write_json net.json
+"""
+
+
+def primitive(cell):
+    # Only source locations and hierarchical names change during flattening.
+    attrs = {k: v for k, v in cell["attributes"].items() if k not in ("src", "hdlname")}
+    return cell["type"], cell["parameters"], cell["port_directions"], attrs
+
+
+def structure(dut, monitor, linked):
+    """Verify two injective net renamings anchored to the external port bits."""
+    ports = linked["ports"]
+    cells = linked["cells"]
+    check(set(ports) == set(dut["ports"]) | {"ww_" + k for k in OUTPUTS}, "Added or missing port")
+    names = set()
+    for module in (dut, monitor, linked):
+        check(
+            all("init" not in net["attributes"] for net in module["netnames"].values()),
+            "Unexpected initialization outside the mapped primitives",
+        )
+
+    def component(source, scope, pins):
+        wires = {}
+
+        def connect(left, right):
+            for a, b in zip(left, right, strict=True):
+                if isinstance(a, str):
+                    check(a == b, "Changed mapped constant")
+                else:
+                    check(type(b) is int and wires.setdefault(a, b) == b, "Changed mapped connection")
+
+        check(pins.keys() == source["ports"].keys(), "Missing mapped port")
+        for name, port in source["ports"].items():
+            connect(port["bits"], pins[name])
+        for name, old in source["cells"].items():
+            key = scope + "." + name
+            names.add(key)
+            new = cells[key]
+            check(
+                primitive(old) == primitive(new)
+                and old["connections"].keys() == new["connections"].keys(),
+                "Changed mapped primitive",
+            )
+            for pin, bits in old["connections"].items():
+                connect(bits, new["connections"][pin])
+        check(len(set(wires.values())) == len(wires), "Mapped nets became tied")
+        return set(wires.values())
+
+    for name, port in dut["ports"].items():
+        check(ports[name]["direction"] == port["direction"], "Changed DUT port direction")
+    for k, port in monitor["ports"].items():
+        expected = "output" if k in OUTPUTS else "input"
+        check(port["direction"] == expected, "Changed observer port direction")
+    for k in OUTPUTS:
+        check(ports["ww_" + k]["direction"] == "output", "Missing observer output")
+    shared = []
+    for k in ("clk", "rst", *PROBE):
+        (bit,) = ports[k]["bits"]
+        shared.append(bit)
+    inputs = {"clk": shared[:1], "clear": shared[1:2], "probe": shared[2:]}
+    outputs = {k: ports["ww_" + k]["bits"] for k in OUTPUTS}
+    a = component(dut, "ww_subject", {k: ports[k]["bits"] for k in dut["ports"]})
+    b = component(monitor, "ww_observer", {**inputs, **outputs})
+    check(names == cells.keys(), "Unexpected primitive in linked design")
+    check(len(set(shared)) == 6 and a & b == set(shared), "Unexpected interconnection")
+
+
+def lut_cones(path, top):
+    """Count mapped LUTs exclusive to each output group, following FF inputs too."""
+    m = json.loads(path.read_bytes())["modules"][top]
+    drivers = {}
+    for name, cell in m["cells"].items():
+        for pin, bits in cell["connections"].items():
+            if cell["port_directions"][pin] == "output":
+                for bit in bits:
+                    check(type(bit) is int and bit not in drivers, "Conflicting mapped outputs")
+                    drivers[bit] = name
+    cones = {"data": set(), "other": set(), "monitor": set()}
+    for name, port in m["ports"].items():
+        if port["direction"] == "output":
+            group = "data" if name == "m_data" else "monitor" if name.startswith("ww_") else "other"
+            todo, seen = list(port["bits"]), cones[group]
+            while todo:
+                wire = todo.pop()
+                if wire not in drivers or drivers[wire] in seen:
+                    continue
+                seen.add(drivers[wire])
+                cell = m["cells"][drivers[wire]]
+                for pin, bits in cell["connections"].items():
+                    if cell["port_directions"][pin] == "input":
+                        todo.extend(bits)
+    luts = {k for k, cell in m["cells"].items() if cell["type"] == "SB_LUT4"}
+    return {
+        k + "_only": len(luts.intersection(here).difference(*(v for j, v in cones.items() if j != k)))
+        for k, here in cones.items()
+    }
+
+
+def fixed(folder, widths, baseline):
+    a, b = widths
+    original = folder / "baseline.json"
+    (folder / "net.json").rename(original)
+    dut = json.loads(original.read_bytes())["modules"]["adapter"]
+    # The stored adapter is already specialized. Keep all instance wiring.
+    wrapper = (folder / "attached.sv").read_text()
+    declaration = f"adapter #(.IN_BITS({a}), .OUT_BITS({b})) ww_subject"
+    check(wrapper.count(declaration) == 1, "Different adapter specialization")
+    (folder / "link.sv").write_text(wrapper.replace(declaration, "adapter ww_subject"))
+    (folder / "link.ys").write_text(LINK)
+    run(folder, "yosys", "-Q", "-s", "link.ys")
+    monitor = json.loads((folder / "monitor.json").read_bytes())["modules"]["ww_monitor"]
+    path = folder / "net.json"
+    data = path.read_bytes()
+    linked = json.loads(data)["modules"]["ww_attached"]
+    structure(dut, monitor, linked)
+    result = place(folder, "ww_attached", LINK, baseline["pins"] + 3)
+    result["observer"] = dict(Counter(c["type"] for c in monitor["cells"].values()))
+    return result
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--study", required=True, type=Path)
@@ -146,10 +282,18 @@ def main():
                 for n in ("adapter.sv", "axis_adapter.v", "attached.sv", "monitor.sv")
             }
         }
-        for label in ("baseline", "installed"):
-            row[label] = implementation(folder, pair, label == "installed")
-            print(name, label, row[label], flush=True)
+        row["baseline"] = implementation(folder, pair, False)
+        row["fixed"] = fixed(folder, pair, row["baseline"])
+        (folder / "net.json").rename(folder / "fixed-net.json")
+        (folder / "map.ys").rename(folder / "baseline-map.ys")
+        row["installed"] = implementation(folder, pair, True)
+        row["lut_cones"] = {
+            "baseline": lut_cones(folder / "baseline.json", "adapter"),
+            "fixed": lut_cones(folder / "fixed-net.json", "ww_attached"),
+            "installed": lut_cones(folder / "net.json", "ww_attached"),
+        }
         result["designs"][name] = row
+        print(name, row["fixed"], row["lut_cones"], flush=True)
     (dest / "routes.json").write_text(json.dumps(result, sort_keys=True, indent=2) + "\n")
 
 
