@@ -18,9 +18,11 @@ Run `./ww` directly from this checkout. The host uses the Python standard librar
 
 ## Linux download with native checker
 
-The [Linux release](https://github.com/nazeeh111/WireWitness/releases/latest) includes a compact source archive with the two checked x86-64 Linux programs, redistribution notices and build receipts. Use an [x86-64-v3 Linux host](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/docs/THREAT_MODEL.md) with Python 3.10+ and the EDA tools above. The archive omits the bootstrap kit and proof caches. The separate wheel contains the Python host only. GitHub's automatic source snapshots omit the native executable.
+The [0.9.0 Linux release](https://github.com/nazeeh111/WireWitness/releases/tag/v0.9.0) includes a compact source archive with the two checked x86-64 Linux programs, redistribution notices and build receipts. Use an [x86-64-v3 Linux host](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/docs/THREAT_MODEL.md) with Python 3.10+ and the EDA tools above. The archive omits the bootstrap kit and proof caches. The separate wheel contains the Python host only. GitHub's automatic source snapshots omit both executables.
 
-Start in an empty directory. This example verifies the download against the published checksum, selects the included checker explicitly and replays a generated mailbox trigger. It needs `curl`, `sha256sum` and `tar`.
+The [clean installation run](https://github.com/nazeeh111/WireWitness/actions/runs/52097331412) started without a checkout, downloaded all 15 published files, installed the wheel and replayed the trigger lab. It rebuilt both executables byte for byte under the [recorded compiler settings](#community-bootstrap) and ran both AnTT kernels. It also checked an upgrade using the published 0.8.0 host.
+
+Start in an empty directory. This example verifies the download against the published checksum, selects both included executables explicitly and replays a generated mailbox trigger. It needs `curl`, `sha256sum` and `tar`.
 
 ```sh
 set -eu
