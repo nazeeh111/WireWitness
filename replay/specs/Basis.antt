@@ -1,0 +1,100 @@
+-- The cut splits the gate list, not the primary inputs or the wire numbers.
+-- A Basis holds arity, prefix, suffix, legal, event and free port occurrences.
+abbrev pub Basis : Type 0
+Basis = ℕ × List Gate × List Gate × ℕ × ℕ × List ℕ
+
+abbrev pub total-gates : Basis → ℕ
+total-gates m = length m.1 + length m.2
+
+abbrev pub source-size : Basis → ℕ
+source-size m = m.0 + total-gates m
+
+abbrev pub basis-words : Basis → List ℕ → List ℕ
+basis-words m rest = m.0 ∷ total-gates m ∷
+    gate-words m.1 (gate-words m.2 (m.3 ∷ m.4 ∷ port-words m.5 rest))
+
+abbrev pub BasisFit : ℕ → Basis → Type 0
+BasisFit cut m =
+    (2 ≤ m.0) × (length m.1 ≡ cut) × Wired m.0 m.1 × Wired (m.0 + cut) m.2 ×
+    (m.3 < source-size m) × (m.4 < source-size m) × PortsFit (source-size m) m.5
+
+abbrev pub BasisRead : List ℕ → List ℕ → ℕ → Basis → Type 0
+BasisRead old tail cut m =
+    BasisFit cut m × (reverse old ≡ basis-words m (reverse tail))
+
+pub basis-build : (old a b c d e f tail : List ℕ) (n ng cut : ℕ)
+    (pre post : List Gate) (legal event : ℕ) (free : List ℕ) →
+    reverse old ≡ n ∷ reverse a → reverse a ≡ ng ∷ reverse b →
+    2 ≤ n → cut ≤ ng →
+    GatesRead b c n cut pre → GatesRead c d (n + cut) (ng - cut) post →
+    reverse d ≡ legal ∷ reverse e → reverse e ≡ event ∷ reverse f →
+    legal < n + ng → event < n + ng → PortsRead f tail (n + ng) free →
+    BasisRead old tail cut (n, pre, post, legal, event, free)
+basis-build old a b c d e f tail n ng cut pre post legal event free
+    start count lo span left right legal-at event-at good valid obs =
+    let size : ng ≡ length pre + length post = omega (left.0, right.0) in
+    let ports = legal-at ∙ (λ i. legal ∷ (event-at ∙ (λ j. event ∷ obs.1 j)) i) in
+    let graph = left.2 ∙ ap (gate-words pre) (right.2 ∙ ap (gate-words post) ports) in
+    ((lo, left.0, left.1, right.1, omega size, omega size,
+      subst (λ x. PortsFit (n + x) free) size obs.0),
+     start ∙ (λ i. n ∷ (count ∙ (λ j. size j ∷ graph j)) i))
+
+pub basis-unique : (cut : ℕ) (m p : Basis) (xs ys : List ℕ) →
+    BasisFit cut m → BasisFit cut p → basis-words m xs ≡ basis-words p ys →
+    (m ≡ p) × (xs ≡ ys)
+basis-unique cut m p xs ys u v tape =
+    let first = cons-eq-cons.0 tape in
+    let counts = cons-eq-cons.0 first.1 in
+    let ls = m.3 ∷ m.4 ∷ port-words m.5 xs in
+    let rs = p.3 ∷ p.4 ∷ port-words p.5 ys in
+    let left = gates-unique m.1 p.1 (gate-words m.2 ls) (gate-words p.2 rs)
+        (u.1 ∙ sym v.1) counts.1 in
+    let same : length m.2 ≡ length p.2 = omega (u.1, v.1, counts.0) in
+    let right = gates-unique m.2 p.2 ls rs same left.1 in
+    let legal = cons-eq-cons.0 right.1 in
+    let event = cons-eq-cons.0 legal.1 in
+    let ports = ports-unique m.5 p.5 xs ys event.1 in
+    ((λ i. (first.0 i, left.0 i, right.0 i, legal.0 i, event.0 i, ports.0 i)), ports.1)
+
+-- Every charge names a pair of full input vectors of this one circuit.
+-- Each row has a price and a mark for every offered group.
+abbrev pub Terms : Type 0
+Terms = Basis × Groups × Row × Ledger × Trials
+
+abbrev pub terms-words : Terms → List ℕ → List ℕ
+terms-words q rest = basis-words q.0
+    (group-words q.1 (account-words q.2 q.3 q.4 rest))
+
+abbrev pub TermsFit : ℕ → Terms → Type 0
+TermsFit cut q = BasisFit cut q.0 × GroupsFit (source-size q.0) q.1 ×
+    AccountFit q.0.0 (group-count q.1) q.2 q.3 q.4
+
+abbrev pub TermsRead : List ℕ → List ℕ → ℕ → ℕ → ℕ → Terms → Type 0
+TermsRead old tail cut w count q =
+    (group-count q.1 ≡ w) × (height q.3 ≡ count) × TermsFit cut q ×
+    (reverse old ≡ terms-words q (reverse tail))
+
+pub terms-build : (old a b tail : List ℕ) (cut w count : ℕ) (m : Basis) (gs : Groups)
+    (r : Row) (l : Ledger) (ts : Trials) →
+    BasisRead old a cut m → GroupsRead a b (source-size m) w gs →
+    AccountRead b tail m.0 w count r l ts →
+    TermsRead old tail cut w count (m, gs, r, l, ts)
+terms-build old a b tail cut w count m gs r l ts model groups account =
+    (groups.0, account.0, (model.0, groups.1,
+      subst (λ k. AccountFit m.0 k r l ts) (sym groups.0) account.1),
+     model.1 ∙ ap (basis-words m) (groups.2 ∙ ap (group-words gs) account.2))
+
+pub terms-unique : (cut : ℕ) (q r : Terms) (xs ys : List ℕ) →
+    TermsFit cut q → TermsFit cut r → group-count q.1 ≡ group-count r.1 →
+    height q.3 ≡ height r.3 → terms-words q xs ≡ terms-words r ys →
+    (q ≡ r) × (xs ≡ ys)
+terms-unique cut q r xs ys u v widths heights tape =
+    let a = account-words q.2 q.3 q.4 xs in
+    let b = account-words r.2 r.3 r.4 ys in
+    let model = basis-unique cut q.0 r.0 (group-words q.1 a) (group-words r.1 b) u.0 v.0 tape in
+    let groups = groups-unique q.1 r.1 a b widths model.1 in
+    let fit = subst (λ n. AccountFit n (group-count q.1) r.2 r.3 r.4) (sym (λ i. (model.0 i).0))
+        (subst (λ w. AccountFit r.0.0 w r.2 r.3 r.4) (sym widths) v.2) in
+    let rows = account-unique q.0.0 (group-count q.1) q.2 q.3 q.4 r.2 r.3 r.4
+        xs ys u.2 fit heights groups.1 in
+    ((λ i. (model.0 i, groups.0 i, rows.0 i, rows.1 i, rows.2 i)), rows.3)
