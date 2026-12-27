@@ -1,0 +1,213 @@
+-- Zero-width requests after 0 0. Codes 1..512 are group counts.
+-- For the two detector tags, the cut determines which one is encoded.
+abbrev pub OutputCircuit : Type 0
+OutputCircuit = List Bool × List Gate × ℕ × Cover
+
+pub data Subject : Type 0 where
+    table : ℕ → List Gate → ℕ → List (List Bool) → Subject
+    gap : Basis → List Bool → List Bool → Subject
+    estimate : ℕ → Terms → Subject
+    joint : ℕ → ℕ → Terms → OutputCircuit → Subject
+
+abbrev pub bid-words : ℕ → Terms → List ℕ → List ℕ
+bid-words claim q rest = group-count q.1 ∷ height q.3 ∷ claim ∷ terms-words q rest
+
+abbrev pub output-words : OutputCircuit → List ℕ → List ℕ
+output-words p rest = detector-words p.0 p.1 p.2 p.3 rest
+
+abbrev pub header-words : ℕ → List ℕ → List ℕ
+header-words zero rest = 513 ∷ rest
+header-words (suc k) rest = 514 ∷ suc k ∷ rest
+
+abbrev pub subject-words : Subject → List ℕ → List ℕ
+subject-words (table n gs o rows) rest = 515 ∷ matrix-words n gs o rows rest
+subject-words (gap m x y) rest = 0 ∷ basis-words m (bit-words x (bit-words y rest))
+subject-words (estimate claim q) rest = bid-words claim q rest
+subject-words (joint cut claim q p) rest =
+    header-words cut (bid-words claim q (output-words p rest))
+
+abbrev pub Admissible : Subject → Type 0
+Admissible (table n gs o rows) = Uniform n rows
+Admissible (gap m x y) = BasisFit 0 m × (length x ≡ m.0) × (length y ≡ m.0)
+Admissible (estimate claim q) =
+    (0 < group-count q.1) × (group-count q.1 ≤ 512) × TermsFit 0 q
+Admissible (joint cut claim q p) =
+    TermsFit cut q × DetectorFit q.1 (length q.0.5 + 2) (q.0.0 + cut) p.0 p.1 p.2 p.3
+
+-- Soundness for a hidden event includes the submitted witness itself.
+-- A lower bound quantifies over all deterministic classifiers.
+abbrev pub Conclusion : Subject → Type 0
+Conclusion (table n gs o rows) = MatrixFalse n gs o rows
+Conclusion (gap m x y) =
+    Collision m.0 m.2 m.3 m.4 m.5 empty end x y ×
+    ((alarm : List Bool → Bool) → Visible m.0 m.2 m.3 m.4 m.5 alarm → ⊥)
+Conclusion (estimate claim q) =
+    let m = q.0 in
+    funded q.2 q.3 claim × Witnessed m.0 m.2 m.3 m.4 m.5 q.1 q.2 q.3 q.4 ×
+    ((plan : List Bool) (alarm : Word → Bool) →
+        Exact m.0 m.2 m.3 m.4 m.5 q.1 plan alarm → claim ≤ price q.2 plan)
+Conclusion (joint cut claim q p) =
+    let m = q.0 in
+    funded q.2 q.3 claim × Witnessed m.0 (m.1 ++ m.2) m.3 m.4 m.5 q.1 q.2 q.3 q.4 ×
+    (covered p.3 (replay m.1 (initial m.0)) m.2 m.3 m.4 m.5 q.1 p.0 p.1 p.2 ≡ true) ×
+    Optimum m.0 (m.1 ++ m.2) m.3 m.4 m.5 q.1 q.2 p.0 p.1 p.2 claim
+
+-- A typed claim binds the entire portion following the 0 0 marker.
+abbrev pub Typed : List ℕ → List ℕ → Type 0
+Typed tape tail = (x : Subject) × (tape ≡ subject-words x (reverse tail)) ×
+    Admissible x × Conclusion x
+
+pub accept-table : (old tail : List ℕ) → MatrixRead old tail →
+    Typed (515 ∷ reverse old) tail
+accept-table old tail ok =
+    let p = matrix-quote old tail ok in
+    (table p.0 p.1 p.2 p.3, (λ i. 515 ∷ p.5 i), p.4, p.6)
+
+pub accept-gap : (old a b tail : List ℕ) (m : Basis) (x y : List Bool) →
+    BasisRead old a 0 m → BitsRead a b m.0 x → BitsRead b tail m.0 y →
+    Collision m.0 m.2 m.3 m.4 m.5 empty end x y → Typed (0 ∷ reverse old) tail
+accept-gap old a b tail m x y model lhs rhs pair =
+    let bits = lhs.1 ∙ ap (bit-words x) rhs.1 in
+    (gap m x y, (λ i. 0 ∷ (model.1 ∙ ap (basis-words m) bits) i),
+     (model.0, lhs.0, rhs.0), (pair, hidden-sound m.0 m.2 m.3 m.4 m.5 x y pair))
+
+pub accept-estimate : (old a b tail : List ℕ) (w count claim : ℕ) (q : Terms) →
+    0 < w → w ≤ 512 → reverse old ≡ count ∷ reverse a → reverse a ≡ claim ∷ reverse b →
+    TermsRead b tail 0 w count q →
+    funded q.2 q.3 claim →
+    Witnessed q.0.0 q.0.2 q.0.3 q.0.4 q.0.5 q.1 q.2 q.3 q.4 →
+    Typed (w ∷ reverse old) tail
+accept-estimate old a b tail w count claim q lo hi size amount shape paid pairs =
+    let lower = bound-sound q.0.0 q.0.2 q.0.3 q.0.4 q.0.5 q.1 q.2 q.3 q.4 claim paid pairs in
+    let packed = size ∙ (λ i. count ∷ amount i) in
+    (estimate claim q,
+     (λ i. w ∷ packed i) ∙ (λ i. sym shape.0 i ∷ sym shape.1 i ∷ claim ∷ shape.3 i),
+     (omega shape.0, omega shape.0, shape.2), (paid, pairs, lower))
+
+abbrev pub Award : List ℕ → List ℕ → ℕ → Type 0
+Award old tail cut = Typed (header-words cut (reverse old)) tail
+
+pub accept-offer : (old a b c d tail : List ℕ) (cut w count claim : ℕ)
+    (q : Terms) (p : OutputCircuit) →
+    reverse old ≡ w ∷ reverse a → reverse a ≡ count ∷ reverse b →
+    reverse b ≡ claim ∷ reverse c → TermsRead c d cut w count q →
+    DetectorRead d tail q.1 (length q.0.5 + 2) (q.0.0 + cut) p.0 p.1 p.2 p.3 →
+    funded q.2 q.3 claim →
+    Witnessed q.0.0 (q.0.1 ++ q.0.2) q.0.3 q.0.4 q.0.5 q.1 q.2 q.3 q.4 →
+    price q.2 p.0 ≡ claim →
+    covered p.3 (replay q.0.1 (initial q.0.0)) q.0.2 q.0.3 q.0.4 q.0.5 q.1 p.0 p.1 p.2 ≡ true →
+    Award old tail cut
+accept-offer old a b c d tail cut w count claim q p groups size amount shape read paid pairs cost cover =
+    let optimality = prefix-optimal-sound q.0.0 q.0.1 q.0.2 q.0.3 q.0.4 q.0.5 q.1 q.2 q.3 q.4
+        claim p.0 p.1 p.2 p.3 paid pairs cost cover in
+    let before = groups ∙ (λ i. w ∷ (size ∙ (λ j. count ∷ amount j)) i) in
+    let after = shape.3 ∙ ap (terms-words q) read.1 in
+    (joint cut claim q p,
+     ap (header-words cut) (before ∙ (λ i. sym shape.0 i ∷ sym shape.1 i ∷ claim ∷ after i)),
+     (shape.2, read.0), (paid, pairs, cover, optimality))
+
+pub cut-bind : (old a tail : List ℕ) (cut : ℕ) →
+    reverse old ≡ cut ∷ reverse a → 0 < cut → Award a tail cut →
+    Typed (514 ∷ reverse old) tail
+cut-bind old a tail zero head live proof = absurd omega
+cut-bind old a tail (suc k) head live proof =
+    subst (λ t. Typed (514 ∷ t) tail) (sym head) proof
+
+pub typed-bind : (old a tail : List ℕ) (code : ℕ) →
+    reverse old ≡ code ∷ reverse a → Typed (code ∷ reverse a) tail →
+    Typed (reverse old) tail
+typed-bind old a tail code pop proof = subst (λ t. Typed t tail) (sym pop) proof
+
+pub rows-unique : (n : ℕ) (rs ss : List (List Bool)) (xs ys : List ℕ) →
+    Uniform n rs → Uniform n ss → length rs ≡ length ss →
+    row-words rs xs ≡ row-words ss ys → (rs ≡ ss) × (xs ≡ ys)
+rows-unique n [] [] xs ys u v count tape = (refl, tape)
+rows-unique n [] (b ∷ ss) xs ys u v count tape = absurd omega
+rows-unique n (a ∷ rs) [] xs ys u v count tape = absurd omega
+rows-unique n (a ∷ rs) (b ∷ ss) xs ys u v count tape =
+    let head = bits-unique a b (row-words rs xs) (row-words ss ys) (u.0 ∙ sym v.0) tape in
+    let more = rows-unique n rs ss xs ys u.1 v.1 (omega count) head.1 in
+    ((λ i. head.0 i ∷ more.0 i), more.1)
+
+-- Uniqueness of the byte interpretation ultimately rests on the disjoint
+-- tag ranges and the exact length of each variable-size field.
+pub bid-unique : (cut claim fee : ℕ) (q r : Terms) (xs ys : List ℕ) →
+    TermsFit cut q → TermsFit cut r → bid-words claim q xs ≡ bid-words fee r ys →
+    (claim ≡ fee) × (q ≡ r) × (xs ≡ ys)
+bid-unique cut claim fee q r xs ys u v eq =
+    let width-eq = cons-eq-cons.0 eq in
+    let count-eq = cons-eq-cons.0 width-eq.1 in
+    let price-eq = cons-eq-cons.0 count-eq.1 in
+    let packed = terms-unique cut q r xs ys u v width-eq.0 count-eq.0 price-eq.1 in
+    (price-eq.0, packed.0, packed.1)
+
+header-range : (cut code : ℕ) (xs ys : List ℕ) →
+    header-words cut xs ≡ code ∷ ys → (513 ≤ code) × (code ≤ 514)
+header-range zero code xs ys eq = (omega (cons-eq-cons.0 eq).0, omega (cons-eq-cons.0 eq).0)
+header-range (suc k) code xs ys eq = (omega (cons-eq-cons.0 eq).0, omega (cons-eq-cons.0 eq).0)
+
+header-unique : (cut other : ℕ) (xs ys : List ℕ) →
+    header-words cut xs ≡ header-words other ys → (cut ≡ other) × (xs ≡ ys)
+header-unique zero zero xs ys eq = (refl, (cons-eq-cons.0 eq).1)
+header-unique zero (suc k) xs ys eq = absurd (omega (cons-eq-cons.0 eq).0)
+header-unique (suc k) zero xs ys eq = absurd (omega (cons-eq-cons.0 eq).0)
+header-unique (suc k) (suc j) xs ys eq = cons-eq-cons.0 (cons-eq-cons.0 eq).1
+
+pub subject-unique : (a b : Subject) (xs ys : List ℕ) →
+    Admissible a → Admissible b → subject-words a xs ≡ subject-words b ys →
+    (a ≡ b) × (xs ≡ ys)
+subject-unique (table n gs i rs) (table m hs j ss) xs ys u v tape =
+    let head = cons-eq-cons.0 (cons-eq-cons.0 tape).1 in
+    let counts = cons-eq-cons.0 head.1 in
+    let gates = gates-unique gs hs (i ∷ length rs ∷ row-words rs xs)
+        (j ∷ length ss ∷ row-words ss ys) counts.0 counts.1 in
+    let roots = cons-eq-cons.0 gates.1 in
+    let lens = cons-eq-cons.0 roots.1 in
+    let rows = rows-unique n rs ss xs ys u (rw head.0 v) lens.0 lens.1 in
+    ((λ k. table (head.0 k) (gates.0 k) (roots.0 k) (rows.0 k)), rows.1)
+subject-unique (gap m x y) (gap p z t) xs ys u v tape =
+    let model = basis-unique 0 m p (bit-words x (bit-words y xs))
+        (bit-words z (bit-words t ys)) u.0 v.0 (cons-eq-cons.0 tape).1 in
+    let n : m.0 ≡ p.0 = λ i. (model.0 i).0 in
+    let left = bits-unique x z (bit-words y xs) (bit-words t ys)
+        (u.1 ∙ n ∙ sym v.1) model.1 in
+    let right = bits-unique y t xs ys (u.2 ∙ n ∙ sym v.2) left.1 in
+    ((λ i. gap (model.0 i) (left.0 i) (right.0 i)), right.1)
+subject-unique (estimate c q) (estimate d r) xs ys u v tape =
+    let terms = bid-unique 0 c d q r xs ys u.2 v.2 tape in
+    ((λ i. estimate (terms.0 i) (terms.1 i)), terms.2)
+subject-unique (joint cut c q p) (joint other d r s) xs ys u v tape =
+    let left = output-words p xs in
+    let right = output-words s ys in
+    let head = header-unique cut other (bid-words c q left) (bid-words d r right) tape in
+    let terms = bid-unique cut c d q r left right u.0
+        (subst (λ k. TermsFit k r) (sym head.0) v.0) head.1 in
+    let widths : group-count q.1 ≡ group-count r.1 = λ i. group-count (terms.1 i).1 in
+    let out = detector-unique p.0 s.0 p.1 s.1 p.2 s.2 p.3 s.3 xs ys
+        (u.1.0 ∙ widths ∙ sym v.1.0) terms.2 in
+    ((λ i. joint (head.0 i) (terms.0 i) (terms.1 i)
+           (out.0 i, out.1 i, out.2 i, out.3 i)), out.4)
+subject-unique (table _ _ _ _) (gap _ _ _) xs ys u v eq = absurd (omega (cons-eq-cons.0 eq).0)
+subject-unique (gap _ _ _) (table _ _ _ _) xs ys u v eq = absurd (omega (cons-eq-cons.0 eq).0)
+subject-unique (table _ _ _ _) (estimate _ _) xs ys u v eq =
+    absurd (omega (v.1, (cons-eq-cons.0 eq).0))
+subject-unique (estimate _ _) (table _ _ _ _) xs ys u v eq =
+    absurd (omega (u.1, (cons-eq-cons.0 eq).0))
+subject-unique (gap _ _ _) (estimate _ _) xs ys u v eq =
+    absurd (omega (v.0, (cons-eq-cons.0 eq).0))
+subject-unique (estimate _ _) (gap _ _ _) xs ys u v eq =
+    absurd (omega (u.0, (cons-eq-cons.0 eq).0))
+subject-unique (joint k c q p) (table n gs i rs) xs ys u v eq =
+    absurd (omega (header-range k 515 (bid-words c q (output-words p xs)) (matrix-words n gs i rs ys) eq).1)
+subject-unique (table n gs i rs) (joint k c q p) xs ys u v eq =
+    absurd (omega (header-range k 515 (bid-words c q (output-words p ys)) (matrix-words n gs i rs xs) (sym eq)).1)
+subject-unique (joint k c q p) (gap m x y) xs ys u v eq =
+    absurd (omega (header-range k 0 (bid-words c q (output-words p xs)) (basis-words m (bit-words x (bit-words y ys))) eq).0)
+subject-unique (gap m x y) (joint k c q p) xs ys u v eq =
+    absurd (omega (header-range k 0 (bid-words c q (output-words p ys)) (basis-words m (bit-words x (bit-words y xs))) (sym eq)).0)
+subject-unique (joint k c q p) (estimate e r) xs ys u v eq =
+    absurd (omega (v.1, (header-range k (group-count r.1) (bid-words c q (output-words p xs))
+        (height r.3 ∷ e ∷ terms-words r ys) eq).0))
+subject-unique (estimate e r) (joint k c q p) xs ys u v eq =
+    absurd (omega (u.1, (header-range k (group-count r.1) (bid-words c q (output-words p ys))
+        (height r.3 ∷ e ∷ terms-words r xs) (sym eq)).0))
