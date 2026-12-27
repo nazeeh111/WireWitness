@@ -43,6 +43,7 @@ def case(scan, files, *, label=None, capture=None):
             {
                 "pin": names.index(name),
                 "age": age,
+                **({"payloads": scan.audit.flips.payloads(name)} if scan.audit.flips else {}),
                 "marks": "".join("01?"[v] for v in scan.marks[name]),
             }
             for name, age in scan.audit.ages.items()

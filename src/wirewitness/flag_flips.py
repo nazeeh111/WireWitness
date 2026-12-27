@@ -53,16 +53,21 @@ class Flips:
     def observe(self, label, mark, data):
         self.raw[label].append(3 * _code(mark) + _code(data))
 
+    def payloads(self, label):
+        """Expose the captured payloads separately from trusted readings."""
+        return "".join("01?"[code % 3] for code in self.raw[label])
+
     def timeline(self, i):
         if not self.masks:
             return ("", "", "")
         return tuple(hex(self.masks[k][i]) for k in FIELDS)
 
-    def _changes(self, audit, source, joins):
+    def _changes(self, audit, source, joins, initial=None):
         """At each pin, reuse every other pin via two linear scans."""
         values = [
-            (source + age, *divmod(self.raw[label][source + age], 3))
-            for label, age in audit.ages.items()
+            (bit, source + age, *divmod(self.raw[label][source + age], 3))
+            for bit, (label, age) in enumerate(audit.ages.items())
+            if 0 <= source + age < len(audit.recorded)
         ]
 
         def extend(group, mark, data):
@@ -71,27 +76,54 @@ class Flips:
             audit.readings.add((group, a, b, merged))
             return merged
 
-        left = [1]
-        for _, mark, data in values:
+        # Before sample zero the sampled reset is an immutable copy. It can
+        # constrain the value but has no reporter row or editable lane.
+        left = [1 if initial is None else 2 << initial]
+        for _, _, mark, data in values:
             left.append(extend(left[-1], mark, data))
-        require(left[-1] == audit.allowed[source], "Lane order changed event support")
+        expected = audit.allowed[source] if source >= 0 else 0
+        require(left[-1] == expected, "Lane order changed event support")
         right = 1
         for j in reversed(range(len(values))):
-            at, mark, data = values[j]
+            bit, at, mark, data = values[j]
             other = join(left[j], right)
             joins.add((left[j], right, other))
             if mark < 2:
-                yield "present", at, j, extend(other, 1 - mark, data) << 1
+                yield "present", at, bit, extend(other, 1 - mark, data) << 1
             if data < 2 and mark != 0:
-                yield "probe", at, j, extend(other, mark, 1 - data) << 1
+                yield "probe", at, bit, extend(other, mark, 1 - data) << 1
             right = extend(right, mark, data)
 
-    def search(self, audit, times, prefix, rows, budget):
+    def search(self, audit, sweep, times, prefix, rows, budget):
         """Cut each trial between the unchanged prefix and the unchanged suffix."""
         n = len(times)
         require(all(len(r) == n for r in self.raw.values()), "Missing physical reading")
         self.masks = {k: [0] * n for k in FIELDS}
         joins, intersections = set(), set()
+        if sweep.conflict is not None:
+            # One physical bit belongs to one launch. Distinct broken
+            # launches cannot be repaired by a single change.
+            broken = (
+                k - sweep.line.depth for k, pair in enumerate(sweep.first) if max(pair) < sweep.empty
+            )
+            source = next(broken, None)
+            require(source is not None, "Missing conflicting launch")
+            if next(broken, None) is not None:
+                return []
+            if not audit.first_due <= source + audit.delay < n:
+                # Reset padding, a skipped launch or a still pending report.
+                # The edit can only restore the tap group. All reports must
+                # already fit, including those after the first bad reading.
+                if prefix[-1]:
+                    for field, at, j, new in self._changes(
+                        audit, source, joins, sweep.initial(source)
+                    ):
+                        if new:
+                            self.masks[field][at] |= 1 << j
+                return [_groups(joins)] if joins else []
+            # A conflicting due group has no events. Prefix and suffix
+            # supports can meet only at that deadline, through a lane edit.
+            require(audit.allowed[source] == 0, "Conflicting group still admits an event")
         live = 3
         # prefix ends at the first contradiction. Later edits cannot undo it.
         for t in range(n - 1, -1, -1):
@@ -107,7 +139,7 @@ class Flips:
                 intersections.add((after, live, ok))
                 return ok
 
-            if t < len(prefix):
+            if t + 1 < len(prefix):
                 before = prefix[t]
                 for k in range(4):
                     if mask >> k & 1 and fits(events, before, value ^ (1 << k)):
@@ -137,11 +169,17 @@ class Flips:
                         name = audit.subject["order"][3 - j]
                         old = (audit.recorded[i] >> j) & 1
                         due = i
+                        source = i - audit.delay if i >= audit.first_due else None
                     else:
                         name = names[j]
                         mark, data = divmod(self.raw[name][i], 3)
                         old = mark if field == "present" else data
-                        due = i - audit.ages[name] + audit.delay
+                        source = i - audit.ages[name]
+                        due = source + audit.delay
+                        if not audit.first_due <= due < len(times):
+                            due = None
+                        if source < 0:
+                            source = None
                     examples.append(
                         {
                             "sample": i,
@@ -152,7 +190,7 @@ class Flips:
                             "before": old,
                             "after": 1 - old,
                             "report": due,
-                            "source": due - audit.delay if due >= audit.first_due else None,
+                            "source": source,
                         }
                     )
                     bits &= bits - 1
