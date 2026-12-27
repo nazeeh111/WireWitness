@@ -49,7 +49,7 @@ Select each of the three explanations. Either of two presence marks could be wro
 
 For a browser-only tour, [open the studio](https://nazeeh111.github.io/WireWitness/) or run `python3 ww studio --offline studio.html`. The file contains six recorded projects, their RTL, waveforms and downloadable evidence. New compilations run locally.
 
-For checked results, [install](docs/install.md) Python 3.10+, Yosys, Z3 and Icarus Verilog. The [Linux x86-64-v3 archive](https://github.com/nazeeh111/WireWitness/releases/tag/v0.9.0) includes both native Rattle programs. The Python host has no third-party runtime dependencies. Run these commands in the archive or checkout root with fresh output paths.
+For checked results, [install](docs/install.md) Python 3.10+, Yosys, Z3 and Icarus Verilog. Use the OSS CAD Suite release named in the install guide, because an older Yosys such as Ubuntu's 0.33 can fail the build. The [Linux x86-64-v3 archive](https://github.com/nazeeh111/WireWitness/releases/tag/v0.9.0) includes both native Rattle programs. The Python host has no third-party runtime dependencies. Run these commands in the archive or checkout root with fresh output paths.
 
 ```sh
 ./ww doctor
