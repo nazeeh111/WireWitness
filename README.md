@@ -21,7 +21,7 @@ An OpenTitan filter needs five consecutive highs. Your trace lost one input read
 2. Select **Recover the missing bit with Age 2**. An existing history register exposes sample 1 again at sample 3. The bit was high. When the input falls at sample 4, the answer is certain.
 3. Give the monitor **one data bit**. See why it now needs two extra wires. Inspect the histories a cheaper monitor would confuse, then download the RTL, both recordings and the evidence.
 
-[LEARN.md](LEARN.md)
+[Learn the workflow](LEARN.md) · [Download 0.8.0](https://github.com/nazeeh111/WireWitness/releases/tag/v0.8.0) · [Clean installation and proof replay](https://github.com/nazeeh111/WireWitness/actions/runs/52060656681)
 
 The [probe planner](docs/allocation.md) finds four minimum-price choices. The monitor assumes intact inputs. The missing reading is in the recording. [Native Rattle](kernel/src/main.rt) checks the evidence for the reported price intervals. [AnTT proofs](docs/verification.md#pricing-probes-against-data-memory) establish the underlying arguments and check five small scheduled monitors down to their decoded case tables. Both tools come from [Anthropic's Rattle project](https://github.com/anthropics/rattle).
 
