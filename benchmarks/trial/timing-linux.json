@@ -3,16 +3,22 @@
   "memory_control": {
     "driver_padding_bytes": 67108864,
     "planner": {
+      "child_peak_bytes": 0,
+      "host_before_bytes": 21954560,
+      "host_peak_bytes": 21958656,
+      "rusage_peak_bytes": 136269824
+    },
+    "priced": {
       "child_peak_bytes": 36573184,
-      "host_before_bytes": 22552576,
-      "host_peak_bytes": 22626304,
-      "rusage_peak_bytes": 134881280
+      "host_before_bytes": 21823488,
+      "host_peak_bytes": 21897216,
+      "rusage_peak_bytes": 136269824
     },
     "reference": {
       "child_peak_bytes": 0,
-      "host_before_bytes": 20373504,
-      "host_peak_bytes": 20373504,
-      "rusage_peak_bytes": 134881280
+      "host_before_bytes": 20279296,
+      "host_peak_bytes": 20279296,
+      "rusage_peak_bytes": 136269824
     }
   },
   "os": "Linux",
@@ -23,31 +29,103 @@
       "planner": [
         {
           "canonical_sticky_reads": 2,
-          "child_peak_bytes": 37670912,
+          "child_peak_bytes": 0,
           "cost": [
             0,
             11
           ],
           "expanded": 38,
-          "host_before_bytes": 22790144,
-          "host_peak_bytes": 24842240,
-          "ns": 61007061,
-          "replay_ns": 1270337,
-          "rusage_peak_bytes": 24842240
+          "host_before_bytes": 22106112,
+          "host_peak_bytes": 23511040,
+          "ns": 7378370,
+          "replay_ns": 877816,
+          "rusage_peak_bytes": 24268800
         },
         {
           "canonical_sticky_reads": 2,
-          "child_peak_bytes": 37621760,
+          "child_peak_bytes": 0,
           "cost": [
             0,
             11
           ],
           "expanded": 38,
-          "host_before_bytes": 22679552,
-          "host_peak_bytes": 24825856,
-          "ns": 61362304,
-          "replay_ns": 1253211,
-          "rusage_peak_bytes": 24825856
+          "host_before_bytes": 22147072,
+          "host_peak_bytes": 23552000,
+          "ns": 7604131,
+          "replay_ns": 897907,
+          "rusage_peak_bytes": 24268800
+        },
+        {
+          "canonical_sticky_reads": 2,
+          "child_peak_bytes": 0,
+          "cost": [
+            0,
+            11
+          ],
+          "expanded": 38,
+          "host_before_bytes": 22274048,
+          "host_peak_bytes": 23678976,
+          "ns": 7676571,
+          "replay_ns": 917667,
+          "rusage_peak_bytes": 24268800
+        },
+        {
+          "canonical_sticky_reads": 2,
+          "child_peak_bytes": 0,
+          "cost": [
+            0,
+            11
+          ],
+          "expanded": 38,
+          "host_before_bytes": 22274048,
+          "host_peak_bytes": 23678976,
+          "ns": 7432021,
+          "replay_ns": 921533,
+          "rusage_peak_bytes": 24268800
+        },
+        {
+          "canonical_sticky_reads": 2,
+          "child_peak_bytes": 0,
+          "cost": [
+            0,
+            11
+          ],
+          "expanded": 38,
+          "host_before_bytes": 22151168,
+          "host_peak_bytes": 23556096,
+          "ns": 7406964,
+          "replay_ns": 913030,
+          "rusage_peak_bytes": 24268800
+        },
+        {
+          "canonical_sticky_reads": 2,
+          "child_peak_bytes": 0,
+          "cost": [
+            0,
+            11
+          ],
+          "expanded": 38,
+          "host_before_bytes": 22274048,
+          "host_peak_bytes": 23678976,
+          "ns": 7419373,
+          "replay_ns": 890536,
+          "rusage_peak_bytes": 24268800
+        }
+      ],
+      "priced": [
+        {
+          "canonical_sticky_reads": 2,
+          "child_peak_bytes": 37675008,
+          "cost": [
+            0,
+            11
+          ],
+          "expanded": 38,
+          "host_before_bytes": 22278144,
+          "host_peak_bytes": 24592384,
+          "ns": 48921992,
+          "replay_ns": 884417,
+          "rusage_peak_bytes": 24592384
         },
         {
           "canonical_sticky_reads": 2,
@@ -57,39 +135,67 @@
             11
           ],
           "expanded": 38,
-          "host_before_bytes": 22691840,
-          "host_peak_bytes": 24838144,
-          "ns": 61243065,
-          "replay_ns": 1292160,
-          "rusage_peak_bytes": 24838144
+          "host_before_bytes": 22122496,
+          "host_peak_bytes": 24440832,
+          "ns": 47252038,
+          "replay_ns": 905358,
+          "rusage_peak_bytes": 24440832
         },
         {
           "canonical_sticky_reads": 2,
-          "child_peak_bytes": 37670912,
+          "child_peak_bytes": 37658624,
           "cost": [
             0,
             11
           ],
           "expanded": 38,
-          "host_before_bytes": 22818816,
-          "host_peak_bytes": 24981504,
-          "ns": 61648483,
-          "replay_ns": 1281373,
-          "rusage_peak_bytes": 24981504
+          "host_before_bytes": 22106112,
+          "host_peak_bytes": 24428544,
+          "ns": 48266341,
+          "replay_ns": 890256,
+          "rusage_peak_bytes": 24428544
         },
         {
           "canonical_sticky_reads": 2,
-          "child_peak_bytes": 37670912,
+          "child_peak_bytes": 37675008,
           "cost": [
             0,
             11
           ],
           "expanded": 38,
-          "host_before_bytes": 22790144,
-          "host_peak_bytes": 24903680,
-          "ns": 62450557,
-          "replay_ns": 1261864,
-          "rusage_peak_bytes": 24903680
+          "host_before_bytes": 22167552,
+          "host_peak_bytes": 24461312,
+          "ns": 46653764,
+          "replay_ns": 836263,
+          "rusage_peak_bytes": 24461312
+        },
+        {
+          "canonical_sticky_reads": 2,
+          "child_peak_bytes": 37650432,
+          "cost": [
+            0,
+            11
+          ],
+          "expanded": 38,
+          "host_before_bytes": 22274048,
+          "host_peak_bytes": 24592384,
+          "ns": 46145956,
+          "replay_ns": 848923,
+          "rusage_peak_bytes": 24592384
+        },
+        {
+          "canonical_sticky_reads": 2,
+          "child_peak_bytes": 37675008,
+          "cost": [
+            0,
+            11
+          ],
+          "expanded": 38,
+          "host_before_bytes": 22269952,
+          "host_peak_bytes": 24592384,
+          "ns": 46847802,
+          "replay_ns": 849645,
+          "rusage_peak_bytes": 24592384
         }
       ],
       "reference": [
@@ -100,11 +206,11 @@
             11
           ],
           "expanded": 8393,
-          "host_before_bytes": 20377600,
-          "host_peak_bytes": 23904256,
-          "ns": 80838189,
-          "replay_ns": 1445821,
-          "rusage_peak_bytes": 23904256
+          "host_before_bytes": 20447232,
+          "host_peak_bytes": 24084480,
+          "ns": 54952409,
+          "replay_ns": 941553,
+          "rusage_peak_bytes": 24268800
         },
         {
           "child_peak_bytes": 0,
@@ -113,11 +219,11 @@
             11
           ],
           "expanded": 8393,
-          "host_before_bytes": 20373504,
-          "host_peak_bytes": 23900160,
-          "ns": 80564248,
-          "replay_ns": 1426050,
-          "rusage_peak_bytes": 23900160
+          "host_before_bytes": 20541440,
+          "host_peak_bytes": 24178688,
+          "ns": 58740409,
+          "replay_ns": 993041,
+          "rusage_peak_bytes": 24268800
         },
         {
           "child_peak_bytes": 0,
@@ -126,11 +232,11 @@
             11
           ],
           "expanded": 8393,
-          "host_before_bytes": 20525056,
-          "host_peak_bytes": 24051712,
-          "ns": 78498578,
-          "replay_ns": 1410187,
-          "rusage_peak_bytes": 24051712
+          "host_before_bytes": 20545536,
+          "host_peak_bytes": 24182784,
+          "ns": 56694888,
+          "replay_ns": 983005,
+          "rusage_peak_bytes": 24268800
         },
         {
           "child_peak_bytes": 0,
@@ -139,11 +245,11 @@
             11
           ],
           "expanded": 8393,
-          "host_before_bytes": 20512768,
-          "host_peak_bytes": 23945216,
-          "ns": 81441045,
-          "replay_ns": 1430688,
-          "rusage_peak_bytes": 23945216
+          "host_before_bytes": 20537344,
+          "host_peak_bytes": 24059904,
+          "ns": 56110104,
+          "replay_ns": 945730,
+          "rusage_peak_bytes": 24268800
         },
         {
           "child_peak_bytes": 0,
@@ -152,11 +258,24 @@
             11
           ],
           "expanded": 8393,
-          "host_before_bytes": 20393984,
-          "host_peak_bytes": 23920640,
-          "ns": 79089224,
-          "replay_ns": 1426722,
-          "rusage_peak_bytes": 23920640
+          "host_before_bytes": 20418560,
+          "host_peak_bytes": 24043520,
+          "ns": 55588376,
+          "replay_ns": 952509,
+          "rusage_peak_bytes": 24268800
+        },
+        {
+          "child_peak_bytes": 0,
+          "cost": [
+            0,
+            11
+          ],
+          "expanded": 8393,
+          "host_before_bytes": 20541440,
+          "host_peak_bytes": 24178688,
+          "ns": 54573202,
+          "replay_ns": 933490,
+          "rusage_peak_bytes": 24268800
         }
       ]
     },
@@ -164,45 +283,103 @@
       "planner": [
         {
           "canonical_sticky_reads": 2,
-          "child_peak_bytes": 37445632,
+          "child_peak_bytes": 0,
           "cost": [
             0,
             6
           ],
           "expanded": 20,
-          "host_before_bytes": 22716416,
-          "host_peak_bytes": 24326144,
-          "ns": 52075903,
-          "replay_ns": 964127,
-          "rusage_peak_bytes": 24326144
+          "host_before_bytes": 22274048,
+          "host_peak_bytes": 23371776,
+          "ns": 6186693,
+          "replay_ns": 657180,
+          "rusage_peak_bytes": 23281664
         },
         {
           "canonical_sticky_reads": 2,
-          "child_peak_bytes": 37408768,
+          "child_peak_bytes": 0,
           "cost": [
             0,
             6
           ],
           "expanded": 20,
-          "host_before_bytes": 22843392,
-          "host_peak_bytes": 24424448,
-          "ns": 51816855,
-          "replay_ns": 947973,
-          "rusage_peak_bytes": 24424448
+          "host_before_bytes": 22274048,
+          "host_peak_bytes": 23367680,
+          "ns": 6252593,
+          "replay_ns": 638342,
+          "rusage_peak_bytes": 23281664
         },
         {
           "canonical_sticky_reads": 2,
-          "child_peak_bytes": 37416960,
+          "child_peak_bytes": 0,
           "cost": [
             0,
             6
           ],
           "expanded": 20,
-          "host_before_bytes": 22827008,
-          "host_peak_bytes": 24461312,
-          "ns": 52239449,
-          "replay_ns": 950967,
-          "rusage_peak_bytes": 24461312
+          "host_before_bytes": 22274048,
+          "host_peak_bytes": 23367680,
+          "ns": 6218250,
+          "replay_ns": 633294,
+          "rusage_peak_bytes": 23281664
+        },
+        {
+          "canonical_sticky_reads": 2,
+          "child_peak_bytes": 0,
+          "cost": [
+            0,
+            6
+          ],
+          "expanded": 20,
+          "host_before_bytes": 22274048,
+          "host_peak_bytes": 23371776,
+          "ns": 6247024,
+          "replay_ns": 627526,
+          "rusage_peak_bytes": 23281664
+        },
+        {
+          "canonical_sticky_reads": 2,
+          "child_peak_bytes": 0,
+          "cost": [
+            0,
+            6
+          ],
+          "expanded": 20,
+          "host_before_bytes": 22147072,
+          "host_peak_bytes": 23244800,
+          "ns": 6290530,
+          "replay_ns": 637711,
+          "rusage_peak_bytes": 23142400
+        },
+        {
+          "canonical_sticky_reads": 2,
+          "child_peak_bytes": 0,
+          "cost": [
+            0,
+            6
+          ],
+          "expanded": 20,
+          "host_before_bytes": 22220800,
+          "host_peak_bytes": 23314432,
+          "ns": 6301026,
+          "replay_ns": 634016,
+          "rusage_peak_bytes": 23199744
+        }
+      ],
+      "priced": [
+        {
+          "canonical_sticky_reads": 2,
+          "child_peak_bytes": 37371904,
+          "cost": [
+            0,
+            6
+          ],
+          "expanded": 20,
+          "host_before_bytes": 22147072,
+          "host_peak_bytes": 24092672,
+          "ns": 39786738,
+          "replay_ns": 625182,
+          "rusage_peak_bytes": 23928832
         },
         {
           "canonical_sticky_reads": 2,
@@ -212,11 +389,11 @@
             6
           ],
           "expanded": 20,
-          "host_before_bytes": 22691840,
-          "host_peak_bytes": 24313856,
-          "ns": 53186460,
-          "replay_ns": 972731,
-          "rusage_peak_bytes": 24313856
+          "host_before_bytes": 22126592,
+          "host_peak_bytes": 24072192,
+          "ns": 40639313,
+          "replay_ns": 656619,
+          "rusage_peak_bytes": 23920640
         },
         {
           "canonical_sticky_reads": 2,
@@ -226,11 +403,53 @@
             6
           ],
           "expanded": 20,
-          "host_before_bytes": 22691840,
-          "host_peak_bytes": 24313856,
-          "ns": 51851356,
-          "replay_ns": 959580,
-          "rusage_peak_bytes": 24313856
+          "host_before_bytes": 22274048,
+          "host_peak_bytes": 24219648,
+          "ns": 40322996,
+          "replay_ns": 631232,
+          "rusage_peak_bytes": 24068096
+        },
+        {
+          "canonical_sticky_reads": 2,
+          "child_peak_bytes": 37412864,
+          "cost": [
+            0,
+            6
+          ],
+          "expanded": 20,
+          "host_before_bytes": 22151168,
+          "host_peak_bytes": 24096768,
+          "ns": 40412150,
+          "replay_ns": 647255,
+          "rusage_peak_bytes": 23932928
+        },
+        {
+          "canonical_sticky_reads": 2,
+          "child_peak_bytes": 37412864,
+          "cost": [
+            0,
+            6
+          ],
+          "expanded": 20,
+          "host_before_bytes": 22269952,
+          "host_peak_bytes": 24215552,
+          "ns": 39845005,
+          "replay_ns": 615788,
+          "rusage_peak_bytes": 24064000
+        },
+        {
+          "canonical_sticky_reads": 2,
+          "child_peak_bytes": 37412864,
+          "cost": [
+            0,
+            6
+          ],
+          "expanded": 20,
+          "host_before_bytes": 22228992,
+          "host_peak_bytes": 24174592,
+          "ns": 40770850,
+          "replay_ns": 659163,
+          "rusage_peak_bytes": 24113152
         }
       ],
       "reference": [
@@ -241,11 +460,11 @@
             6
           ],
           "expanded": 2072,
-          "host_before_bytes": 20406272,
-          "host_peak_bytes": 21442560,
-          "ns": 17541362,
-          "replay_ns": 861894,
-          "rusage_peak_bytes": 21622784
+          "host_before_bytes": 20541440,
+          "host_peak_bytes": 21708800,
+          "ns": 11468403,
+          "replay_ns": 577299,
+          "rusage_peak_bytes": 22003712
         },
         {
           "child_peak_bytes": 0,
@@ -254,11 +473,11 @@
             6
           ],
           "expanded": 2072,
-          "host_before_bytes": 20414464,
-          "host_peak_bytes": 21463040,
-          "ns": 17076334,
-          "replay_ns": 855144,
-          "rusage_peak_bytes": 21622784
+          "host_before_bytes": 20541440,
+          "host_peak_bytes": 21708800,
+          "ns": 11555073,
+          "replay_ns": 556098,
+          "rusage_peak_bytes": 22003712
         },
         {
           "child_peak_bytes": 0,
@@ -267,11 +486,24 @@
             6
           ],
           "expanded": 2072,
-          "host_before_bytes": 20369408,
+          "host_before_bytes": 20541440,
           "host_peak_bytes": 21544960,
-          "ns": 16766439,
-          "replay_ns": 831107,
-          "rusage_peak_bytes": 21622784
+          "ns": 11509364,
+          "replay_ns": 560534,
+          "rusage_peak_bytes": 22003712
+        },
+        {
+          "child_peak_bytes": 0,
+          "cost": [
+            0,
+            6
+          ],
+          "expanded": 2072,
+          "host_before_bytes": 20488192,
+          "host_peak_bytes": 21565440,
+          "ns": 11423585,
+          "replay_ns": 548887,
+          "rusage_peak_bytes": 22003712
         },
         {
           "child_peak_bytes": 0,
@@ -281,10 +513,10 @@
           ],
           "expanded": 2072,
           "host_before_bytes": 20545536,
-          "host_peak_bytes": 21594112,
-          "ns": 17859220,
-          "replay_ns": 869746,
-          "rusage_peak_bytes": 21622784
+          "host_peak_bytes": 21708800,
+          "ns": 11625720,
+          "replay_ns": 548226,
+          "rusage_peak_bytes": 22003712
         },
         {
           "child_peak_bytes": 0,
@@ -293,11 +525,11 @@
             6
           ],
           "expanded": 2072,
-          "host_before_bytes": 20512768,
-          "host_peak_bytes": 21467136,
-          "ns": 17025548,
-          "replay_ns": 854282,
-          "rusage_peak_bytes": 21622784
+          "host_before_bytes": 20541440,
+          "host_peak_bytes": 21708800,
+          "ns": 11629275,
+          "replay_ns": 558081,
+          "rusage_peak_bytes": 22003712
         }
       ]
     },
@@ -310,12 +542,112 @@
             4,
             21
           ],
+          "expanded": 4413,
+          "host_before_bytes": 21999616,
+          "host_peak_bytes": 24330240,
+          "ns": 31697192,
+          "replay_ns": 70699634,
+          "rusage_peak_bytes": 101502976
+        },
+        {
+          "canonical_sticky_reads": 5,
+          "child_peak_bytes": 36872192,
+          "cost": [
+            4,
+            21
+          ],
+          "expanded": 4413,
+          "host_before_bytes": 22003712,
+          "host_peak_bytes": 24330240,
+          "ns": 31883848,
+          "replay_ns": 64040256,
+          "rusage_peak_bytes": 101502976
+        },
+        {
+          "canonical_sticky_reads": 5,
+          "child_peak_bytes": 36888576,
+          "cost": [
+            4,
+            21
+          ],
+          "expanded": 4413,
+          "host_before_bytes": 22020096,
+          "host_peak_bytes": 24350720,
+          "ns": 33511311,
+          "replay_ns": 65402219,
+          "rusage_peak_bytes": 101502976
+        },
+        {
+          "canonical_sticky_reads": 5,
+          "child_peak_bytes": 36888576,
+          "cost": [
+            4,
+            21
+          ],
+          "expanded": 4413,
+          "host_before_bytes": 21839872,
+          "host_peak_bytes": 24170496,
+          "ns": 32329299,
+          "replay_ns": 64190643,
+          "rusage_peak_bytes": 101502976
+        },
+        {
+          "canonical_sticky_reads": 5,
+          "child_peak_bytes": 36872192,
+          "cost": [
+            4,
+            21
+          ],
+          "expanded": 4413,
+          "host_before_bytes": 21999616,
+          "host_peak_bytes": 24330240,
+          "ns": 32018010,
+          "replay_ns": 66807187,
+          "rusage_peak_bytes": 101502976
+        },
+        {
+          "canonical_sticky_reads": 5,
+          "child_peak_bytes": 36888576,
+          "cost": [
+            4,
+            21
+          ],
+          "expanded": 4413,
+          "host_before_bytes": 21843968,
+          "host_peak_bytes": 24178688,
+          "ns": 33125299,
+          "replay_ns": 66301024,
+          "rusage_peak_bytes": 101502976
+        }
+      ],
+      "priced": [
+        {
+          "canonical_sticky_reads": 5,
+          "child_peak_bytes": 36884480,
+          "cost": [
+            4,
+            21
+          ],
           "expanded": 3911,
-          "host_before_bytes": 22519808,
-          "host_peak_bytes": 24801280,
-          "ns": 38214965,
-          "replay_ns": 94308761,
-          "rusage_peak_bytes": 101146624
+          "host_before_bytes": 21856256,
+          "host_peak_bytes": 24190976,
+          "ns": 30801977,
+          "replay_ns": 63687024,
+          "rusage_peak_bytes": 101502976
+        },
+        {
+          "canonical_sticky_reads": 5,
+          "child_peak_bytes": 36835328,
+          "cost": [
+            4,
+            21
+          ],
+          "expanded": 3911,
+          "host_before_bytes": 21999616,
+          "host_peak_bytes": 24330240,
+          "ns": 30956049,
+          "replay_ns": 64022590,
+          "rusage_peak_bytes": 101502976
         },
         {
           "canonical_sticky_reads": 5,
@@ -325,53 +657,53 @@
             21
           ],
           "expanded": 3911,
-          "host_before_bytes": 22552576,
-          "host_peak_bytes": 24723456,
-          "ns": 38446652,
-          "replay_ns": 96049740,
-          "rusage_peak_bytes": 101146624
+          "host_before_bytes": 21999616,
+          "host_peak_bytes": 24330240,
+          "ns": 32357071,
+          "replay_ns": 64947323,
+          "rusage_peak_bytes": 101502976
         },
         {
           "canonical_sticky_reads": 5,
-          "child_peak_bytes": 36864000,
+          "child_peak_bytes": 36921344,
           "cost": [
             4,
             21
           ],
           "expanded": 3911,
-          "host_before_bytes": 22548480,
-          "host_peak_bytes": 24723456,
-          "ns": 38850738,
-          "replay_ns": 97063822,
-          "rusage_peak_bytes": 101146624
+          "host_before_bytes": 21999616,
+          "host_peak_bytes": 24330240,
+          "ns": 31377565,
+          "replay_ns": 63878253,
+          "rusage_peak_bytes": 101502976
         },
         {
           "canonical_sticky_reads": 5,
-          "child_peak_bytes": 36888576,
+          "child_peak_bytes": 36896768,
           "cost": [
             4,
             21
           ],
           "expanded": 3911,
-          "host_before_bytes": 22384640,
-          "host_peak_bytes": 24571904,
-          "ns": 38482680,
-          "replay_ns": 95344218,
-          "rusage_peak_bytes": 101146624
+          "host_before_bytes": 21999616,
+          "host_peak_bytes": 24330240,
+          "ns": 31233818,
+          "replay_ns": 64435372,
+          "rusage_peak_bytes": 101502976
         },
         {
           "canonical_sticky_reads": 5,
-          "child_peak_bytes": 36892672,
+          "child_peak_bytes": 36847616,
           "cost": [
             4,
             21
           ],
           "expanded": 3911,
-          "host_before_bytes": 22409216,
-          "host_peak_bytes": 24584192,
-          "ns": 38817052,
-          "replay_ns": 97603831,
-          "rusage_peak_bytes": 101146624
+          "host_before_bytes": 22003712,
+          "host_peak_bytes": 24330240,
+          "ns": 32118261,
+          "replay_ns": 64732650,
+          "rusage_peak_bytes": 101502976
         }
       ],
       "reference": [
@@ -382,11 +714,11 @@
             21
           ],
           "expanded": 142626,
-          "host_before_bytes": 20316160,
-          "host_peak_bytes": 62550016,
-          "ns": 743242446,
-          "replay_ns": 120051962,
-          "rusage_peak_bytes": 101146624
+          "host_before_bytes": 20258816,
+          "host_peak_bytes": 62496768,
+          "ns": 498875191,
+          "replay_ns": 81557872,
+          "rusage_peak_bytes": 101502976
         },
         {
           "child_peak_bytes": 0,
@@ -395,11 +727,11 @@
             21
           ],
           "expanded": 142626,
-          "host_before_bytes": 20365312,
-          "host_peak_bytes": 62627840,
-          "ns": 745240336,
-          "replay_ns": 121635400,
-          "rusage_peak_bytes": 101146624
+          "host_before_bytes": 20234240,
+          "host_peak_bytes": 62492672,
+          "ns": 506171251,
+          "replay_ns": 81990883,
+          "rusage_peak_bytes": 101502976
         },
         {
           "child_peak_bytes": 0,
@@ -408,11 +740,11 @@
             21
           ],
           "expanded": 142626,
-          "host_before_bytes": 20262912,
-          "host_peak_bytes": 62627840,
-          "ns": 745564322,
-          "replay_ns": 121193846,
-          "rusage_peak_bytes": 101146624
+          "host_before_bytes": 20250624,
+          "host_peak_bytes": 62496768,
+          "ns": 508938582,
+          "replay_ns": 81122574,
+          "rusage_peak_bytes": 101502976
         },
         {
           "child_peak_bytes": 0,
@@ -421,11 +753,11 @@
             21
           ],
           "expanded": 142626,
-          "host_before_bytes": 20295680,
-          "host_peak_bytes": 62529536,
-          "ns": 767488840,
-          "replay_ns": 120481715,
-          "rusage_peak_bytes": 101146624
+          "host_before_bytes": 20385792,
+          "host_peak_bytes": 62644224,
+          "ns": 497296724,
+          "replay_ns": 81491290,
+          "rusage_peak_bytes": 101502976
         },
         {
           "child_peak_bytes": 0,
@@ -434,11 +766,24 @@
             21
           ],
           "expanded": 142626,
-          "host_before_bytes": 20369408,
-          "host_peak_bytes": 62631936,
-          "ns": 748683720,
-          "replay_ns": 122232653,
-          "rusage_peak_bytes": 101146624
+          "host_before_bytes": 20217856,
+          "host_peak_bytes": 62476288,
+          "ns": 513527329,
+          "replay_ns": 81744301,
+          "rusage_peak_bytes": 101502976
+        },
+        {
+          "child_peak_bytes": 0,
+          "cost": [
+            4,
+            21
+          ],
+          "expanded": 142626,
+          "host_before_bytes": 20381696,
+          "host_peak_bytes": 62640128,
+          "ns": 502370392,
+          "replay_ns": 82150003,
+          "rusage_peak_bytes": 101502976
         }
       ]
     },
@@ -451,12 +796,98 @@
             1,
             7
           ],
+          "expanded": 12,
+          "host_before_bytes": 21876736,
+          "host_peak_bytes": 21966848,
+          "ns": 17129074,
+          "replay_ns": 509017,
+          "rusage_peak_bytes": 26984448
+        },
+        {
+          "canonical_sticky_reads": 2,
+          "child_peak_bytes": 36732928,
+          "cost": [
+            1,
+            7
+          ],
+          "expanded": 12,
+          "host_before_bytes": 22016000,
+          "host_peak_bytes": 22106112,
+          "ns": 16384713,
+          "replay_ns": 480344,
+          "rusage_peak_bytes": 26984448
+        },
+        {
+          "canonical_sticky_reads": 2,
+          "child_peak_bytes": 36757504,
+          "cost": [
+            1,
+            7
+          ],
+          "expanded": 12,
+          "host_before_bytes": 21860352,
+          "host_peak_bytes": 21950464,
+          "ns": 16919208,
+          "replay_ns": 509288,
+          "rusage_peak_bytes": 26984448
+        },
+        {
+          "canonical_sticky_reads": 2,
+          "child_peak_bytes": 36753408,
+          "cost": [
+            1,
+            7
+          ],
+          "expanded": 12,
+          "host_before_bytes": 21966848,
+          "host_peak_bytes": 22056960,
+          "ns": 16564704,
+          "replay_ns": 514396,
+          "rusage_peak_bytes": 26984448
+        },
+        {
+          "canonical_sticky_reads": 2,
+          "child_peak_bytes": 36765696,
+          "cost": [
+            1,
+            7
+          ],
+          "expanded": 12,
+          "host_before_bytes": 22016000,
+          "host_peak_bytes": 22106112,
+          "ns": 17149755,
+          "replay_ns": 510839,
+          "rusage_peak_bytes": 26984448
+        },
+        {
+          "canonical_sticky_reads": 2,
+          "child_peak_bytes": 36757504,
+          "cost": [
+            1,
+            7
+          ],
+          "expanded": 12,
+          "host_before_bytes": 22016000,
+          "host_peak_bytes": 22106112,
+          "ns": 17394124,
+          "replay_ns": 470028,
+          "rusage_peak_bytes": 26984448
+        }
+      ],
+      "priced": [
+        {
+          "canonical_sticky_reads": 2,
+          "child_peak_bytes": 36757504,
+          "cost": [
+            1,
+            7
+          ],
           "expanded": 11,
-          "host_before_bytes": 22540288,
-          "host_peak_bytes": 22618112,
-          "ns": 19637279,
-          "replay_ns": 710456,
-          "rusage_peak_bytes": 26583040
+          "host_before_bytes": 21884928,
+          "host_peak_bytes": 21975040,
+          "ns": 17449988,
+          "replay_ns": 523169,
+          "rusage_peak_bytes": 26984448
         },
         {
           "canonical_sticky_reads": 2,
@@ -466,11 +897,11 @@
             7
           ],
           "expanded": 11,
-          "host_before_bytes": 22548480,
-          "host_peak_bytes": 22626304,
-          "ns": 19167413,
-          "replay_ns": 754473,
-          "rusage_peak_bytes": 26583040
+          "host_before_bytes": 22016000,
+          "host_peak_bytes": 22106112,
+          "ns": 16066222,
+          "replay_ns": 478631,
+          "rusage_peak_bytes": 26984448
         },
         {
           "canonical_sticky_reads": 2,
@@ -480,39 +911,53 @@
             7
           ],
           "expanded": 11,
-          "host_before_bytes": 22560768,
-          "host_peak_bytes": 22638592,
-          "ns": 19092170,
-          "replay_ns": 713582,
-          "rusage_peak_bytes": 26583040
+          "host_before_bytes": 22011904,
+          "host_peak_bytes": 22102016,
+          "ns": 16611254,
+          "replay_ns": 520514,
+          "rusage_peak_bytes": 26984448
         },
         {
           "canonical_sticky_reads": 2,
-          "child_peak_bytes": 36716544,
+          "child_peak_bytes": 36765696,
           "cost": [
             1,
             7
           ],
           "expanded": 11,
-          "host_before_bytes": 22548480,
-          "host_peak_bytes": 22626304,
-          "ns": 19078029,
-          "replay_ns": 731137,
-          "rusage_peak_bytes": 26583040
+          "host_before_bytes": 22016000,
+          "host_peak_bytes": 22106112,
+          "ns": 16991337,
+          "replay_ns": 497900,
+          "rusage_peak_bytes": 26984448
         },
         {
           "canonical_sticky_reads": 2,
-          "child_peak_bytes": 36704256,
+          "child_peak_bytes": 36757504,
           "cost": [
             1,
             7
           ],
           "expanded": 11,
-          "host_before_bytes": 22564864,
-          "host_peak_bytes": 22642688,
-          "ns": 19511920,
-          "replay_ns": 743126,
-          "rusage_peak_bytes": 26583040
+          "host_before_bytes": 22016000,
+          "host_peak_bytes": 22106112,
+          "ns": 16174756,
+          "replay_ns": 497991,
+          "rusage_peak_bytes": 26984448
+        },
+        {
+          "canonical_sticky_reads": 2,
+          "child_peak_bytes": 36757504,
+          "cost": [
+            1,
+            7
+          ],
+          "expanded": 11,
+          "host_before_bytes": 21921792,
+          "host_peak_bytes": 22011904,
+          "ns": 15961836,
+          "replay_ns": 484711,
+          "rusage_peak_bytes": 26984448
         }
       ],
       "reference": [
@@ -523,11 +968,11 @@
             7
           ],
           "expanded": 4706,
-          "host_before_bytes": 20238336,
-          "host_peak_bytes": 21442560,
-          "ns": 20418161,
-          "replay_ns": 684708,
-          "rusage_peak_bytes": 26583040
+          "host_before_bytes": 20336640,
+          "host_peak_bytes": 21434368,
+          "ns": 14971263,
+          "replay_ns": 494825,
+          "rusage_peak_bytes": 26984448
         },
         {
           "child_peak_bytes": 0,
@@ -536,24 +981,11 @@
             7
           ],
           "expanded": 4706,
-          "host_before_bytes": 20242432,
-          "host_peak_bytes": 21250048,
-          "ns": 20949047,
-          "replay_ns": 710236,
-          "rusage_peak_bytes": 26583040
-        },
-        {
-          "child_peak_bytes": 0,
-          "cost": [
-            1,
-            7
-          ],
-          "expanded": 4706,
-          "host_before_bytes": 20369408,
+          "host_before_bytes": 20381696,
           "host_peak_bytes": 21577728,
-          "ns": 21578672,
-          "replay_ns": 737307,
-          "rusage_peak_bytes": 26583040
+          "ns": 14492671,
+          "replay_ns": 476358,
+          "rusage_peak_bytes": 26984448
         },
         {
           "child_peak_bytes": 0,
@@ -562,29 +994,169 @@
             7
           ],
           "expanded": 4706,
-          "host_before_bytes": 20172800,
-          "host_peak_bytes": 21381120,
-          "ns": 21086674,
-          "replay_ns": 701473,
-          "rusage_peak_bytes": 26583040
-        },
-        {
-          "child_peak_bytes": 0,
-          "cost": [
-            1,
-            7
-          ],
-          "expanded": 4706,
-          "host_before_bytes": 20369408,
+          "host_before_bytes": 20385792,
           "host_peak_bytes": 21577728,
-          "ns": 21031291,
-          "replay_ns": 721474,
-          "rusage_peak_bytes": 26583040
+          "ns": 14632512,
+          "replay_ns": 474756,
+          "rusage_peak_bytes": 26984448
+        },
+        {
+          "child_peak_bytes": 0,
+          "cost": [
+            1,
+            7
+          ],
+          "expanded": 4706,
+          "host_before_bytes": 20217856,
+          "host_peak_bytes": 21413888,
+          "ns": 14386892,
+          "replay_ns": 470399,
+          "rusage_peak_bytes": 26984448
+        },
+        {
+          "child_peak_bytes": 0,
+          "cost": [
+            1,
+            7
+          ],
+          "expanded": 4706,
+          "host_before_bytes": 20328448,
+          "host_peak_bytes": 21434368,
+          "ns": 14336355,
+          "replay_ns": 476608,
+          "rusage_peak_bytes": 26984448
+        },
+        {
+          "child_peak_bytes": 0,
+          "cost": [
+            1,
+            7
+          ],
+          "expanded": 4706,
+          "host_before_bytes": 20381696,
+          "host_peak_bytes": 21577728,
+          "ns": 14743860,
+          "replay_ns": 504681,
+          "rusage_peak_bytes": 26984448
         }
       ]
     },
     "coverage/boolean": {
       "planner": [
+        {
+          "canonical_sticky_reads": 2,
+          "child_peak_bytes": 0,
+          "cost": [
+            7,
+            10
+          ],
+          "expanded": 138,
+          "host_before_bytes": 21946368,
+          "host_peak_bytes": 21962752,
+          "ns": 473703,
+          "replay_ns": 322857,
+          "rusage_peak_bytes": 21889024
+        },
+        {
+          "canonical_sticky_reads": 2,
+          "child_peak_bytes": 0,
+          "cost": [
+            7,
+            10
+          ],
+          "expanded": 138,
+          "host_before_bytes": 21835776,
+          "host_peak_bytes": 21852160,
+          "ns": 456338,
+          "replay_ns": 321465,
+          "rusage_peak_bytes": 21807104
+        },
+        {
+          "canonical_sticky_reads": 2,
+          "child_peak_bytes": 0,
+          "cost": [
+            7,
+            10
+          ],
+          "expanded": 138,
+          "host_before_bytes": 21868544,
+          "host_peak_bytes": 21884928,
+          "ns": 469147,
+          "replay_ns": 350057,
+          "rusage_peak_bytes": 21827584
+        },
+        {
+          "canonical_sticky_reads": 2,
+          "child_peak_bytes": 0,
+          "cost": [
+            7,
+            10
+          ],
+          "expanded": 138,
+          "host_before_bytes": 21876736,
+          "host_peak_bytes": 21893120,
+          "ns": 481095,
+          "replay_ns": 348715,
+          "rusage_peak_bytes": 21835776
+        },
+        {
+          "canonical_sticky_reads": 2,
+          "child_peak_bytes": 0,
+          "cost": [
+            7,
+            10
+          ],
+          "expanded": 138,
+          "host_before_bytes": 22003712,
+          "host_peak_bytes": 22020096,
+          "ns": 482016,
+          "replay_ns": 319241,
+          "rusage_peak_bytes": 21938176
+        },
+        {
+          "canonical_sticky_reads": 2,
+          "child_peak_bytes": 0,
+          "cost": [
+            7,
+            10
+          ],
+          "expanded": 138,
+          "host_before_bytes": 21999616,
+          "host_peak_bytes": 22016000,
+          "ns": 465852,
+          "replay_ns": 322796,
+          "rusage_peak_bytes": 21803008
+        }
+      ],
+      "priced": [
+        {
+          "canonical_sticky_reads": 2,
+          "child_peak_bytes": 36704256,
+          "cost": [
+            7,
+            10
+          ],
+          "expanded": 138,
+          "host_before_bytes": 22020096,
+          "host_peak_bytes": 22163456,
+          "ns": 17553593,
+          "replay_ns": 325110,
+          "rusage_peak_bytes": 21987328
+        },
+        {
+          "canonical_sticky_reads": 2,
+          "child_peak_bytes": 36741120,
+          "cost": [
+            7,
+            10
+          ],
+          "expanded": 138,
+          "host_before_bytes": 21999616,
+          "host_peak_bytes": 22142976,
+          "ns": 17040750,
+          "replay_ns": 320553,
+          "rusage_peak_bytes": 21970944
+        },
         {
           "canonical_sticky_reads": 2,
           "child_peak_bytes": 36757504,
@@ -593,25 +1165,11 @@
             10
           ],
           "expanded": 138,
-          "host_before_bytes": 22540288,
-          "host_peak_bytes": 22618112,
-          "ns": 20400058,
-          "replay_ns": 493742,
-          "rusage_peak_bytes": 22495232
-        },
-        {
-          "canonical_sticky_reads": 2,
-          "child_peak_bytes": 36716544,
-          "cost": [
-            7,
-            10
-          ],
-          "expanded": 138,
-          "host_before_bytes": 22536192,
-          "host_peak_bytes": 22614016,
-          "ns": 20209022,
-          "replay_ns": 504297,
-          "rusage_peak_bytes": 22495232
+          "host_before_bytes": 21999616,
+          "host_peak_bytes": 22142976,
+          "ns": 17216825,
+          "replay_ns": 321215,
+          "rusage_peak_bytes": 21970944
         },
         {
           "canonical_sticky_reads": 2,
@@ -621,25 +1179,25 @@
             10
           ],
           "expanded": 138,
-          "host_before_bytes": 22482944,
-          "host_peak_bytes": 22560768,
-          "ns": 20139447,
-          "replay_ns": 485528,
-          "rusage_peak_bytes": 22413312
+          "host_before_bytes": 21843968,
+          "host_peak_bytes": 21987328,
+          "ns": 18021227,
+          "replay_ns": 355115,
+          "rusage_peak_bytes": 21819392
         },
         {
           "canonical_sticky_reads": 2,
-          "child_peak_bytes": 36790272,
+          "child_peak_bytes": 36741120,
           "cost": [
             7,
             10
           ],
           "expanded": 138,
-          "host_before_bytes": 22425600,
-          "host_peak_bytes": 22503424,
-          "ns": 20596574,
-          "replay_ns": 484417,
-          "rusage_peak_bytes": 22360064
+          "host_before_bytes": 21913600,
+          "host_peak_bytes": 22056960,
+          "ns": 17316055,
+          "replay_ns": 323217,
+          "rusage_peak_bytes": 21864448
         },
         {
           "canonical_sticky_reads": 2,
@@ -649,11 +1207,11 @@
             10
           ],
           "expanded": 138,
-          "host_before_bytes": 22548480,
-          "host_peak_bytes": 22626304,
-          "ns": 20530935,
-          "replay_ns": 490196,
-          "rusage_peak_bytes": 22495232
+          "host_before_bytes": 21999616,
+          "host_peak_bytes": 22142976,
+          "ns": 17266380,
+          "replay_ns": 345871,
+          "rusage_peak_bytes": 21970944
         }
       ],
       "reference": [
@@ -664,49 +1222,10 @@
             10
           ],
           "expanded": 513,
-          "host_before_bytes": 20320256,
-          "host_peak_bytes": 20365312,
-          "ns": 4559035,
-          "replay_ns": 636606,
-          "rusage_peak_bytes": 20242432
-        },
-        {
-          "child_peak_bytes": 0,
-          "cost": [
-            7,
-            10
-          ],
-          "expanded": 513,
-          "host_before_bytes": 20234240,
-          "host_peak_bytes": 20279296,
-          "ns": 4572385,
-          "replay_ns": 592620,
-          "rusage_peak_bytes": 20242432
-        },
-        {
-          "child_peak_bytes": 0,
-          "cost": [
-            7,
-            10
-          ],
-          "expanded": 513,
-          "host_before_bytes": 20246528,
-          "host_peak_bytes": 20291584,
-          "ns": 4698834,
-          "replay_ns": 617066,
-          "rusage_peak_bytes": 20242432
-        },
-        {
-          "child_peak_bytes": 0,
-          "cost": [
-            7,
-            10
-          ],
-          "expanded": 513,
-          "host_before_bytes": 20373504,
-          "host_peak_bytes": 20418560,
-          "ns": 4587387,
-          "replay_ns": 599350,
+          "host_before_bytes": 20381696,
+          "host_peak_bytes": 20439040,
+          "ns": 3174814,
+          "replay_ns": 390499,
           "rusage_peak_bytes": 20398080
         },
         {
@@ -716,11 +1235,63 @@
             10
           ],
           "expanded": 513,
-          "host_before_bytes": 20365312,
-          "host_peak_bytes": 20410368,
-          "ns": 4738915,
-          "replay_ns": 587452,
-          "rusage_peak_bytes": 20262912
+          "host_before_bytes": 20221952,
+          "host_peak_bytes": 20279296,
+          "ns": 3132751,
+          "replay_ns": 389937,
+          "rusage_peak_bytes": 20398080
+        },
+        {
+          "child_peak_bytes": 0,
+          "cost": [
+            7,
+            10
+          ],
+          "expanded": 513,
+          "host_before_bytes": 20385792,
+          "host_peak_bytes": 20443136,
+          "ns": 3148465,
+          "replay_ns": 401616,
+          "rusage_peak_bytes": 20398080
+        },
+        {
+          "child_peak_bytes": 0,
+          "cost": [
+            7,
+            10
+          ],
+          "expanded": 513,
+          "host_before_bytes": 20381696,
+          "host_peak_bytes": 20439040,
+          "ns": 3382787,
+          "replay_ns": 420794,
+          "rusage_peak_bytes": 20398080
+        },
+        {
+          "child_peak_bytes": 0,
+          "cost": [
+            7,
+            10
+          ],
+          "expanded": 513,
+          "host_before_bytes": 20381696,
+          "host_peak_bytes": 20439040,
+          "ns": 3190859,
+          "replay_ns": 398601,
+          "rusage_peak_bytes": 20398080
+        },
+        {
+          "child_peak_bytes": 0,
+          "cost": [
+            7,
+            10
+          ],
+          "expanded": 513,
+          "host_before_bytes": 20201472,
+          "host_peak_bytes": 20258816,
+          "ns": 3207733,
+          "replay_ns": 395446,
+          "rusage_peak_bytes": 20398080
         }
       ]
     },
@@ -728,17 +1299,31 @@
       "planner": [
         {
           "canonical_sticky_reads": 2,
-          "child_peak_bytes": 36749312,
+          "child_peak_bytes": 36757504,
           "cost": [
             2,
             5
           ],
           "expanded": 7,
-          "host_before_bytes": 22380544,
-          "host_peak_bytes": 22454272,
-          "ns": 37407443,
-          "replay_ns": 9222056,
-          "rusage_peak_bytes": 22339584
+          "host_before_bytes": 21893120,
+          "host_peak_bytes": 21975040,
+          "ns": 32321723,
+          "replay_ns": 6635679,
+          "rusage_peak_bytes": 21839872
+        },
+        {
+          "canonical_sticky_reads": 2,
+          "child_peak_bytes": 36790272,
+          "cost": [
+            2,
+            5
+          ],
+          "expanded": 7,
+          "host_before_bytes": 21852160,
+          "host_peak_bytes": 21934080,
+          "ns": 31290503,
+          "replay_ns": 6034274,
+          "rusage_peak_bytes": 21823488
         },
         {
           "canonical_sticky_reads": 2,
@@ -748,11 +1333,11 @@
             5
           ],
           "expanded": 7,
-          "host_before_bytes": 22552576,
-          "host_peak_bytes": 22626304,
-          "ns": 36590656,
-          "replay_ns": 9180784,
-          "rusage_peak_bytes": 22495232
+          "host_before_bytes": 21999616,
+          "host_peak_bytes": 22081536,
+          "ns": 30871041,
+          "replay_ns": 6374907,
+          "rusage_peak_bytes": 21970944
         },
         {
           "canonical_sticky_reads": 2,
@@ -762,12 +1347,42 @@
             5
           ],
           "expanded": 7,
-          "host_before_bytes": 22413312,
-          "host_peak_bytes": 22487040,
-          "ns": 37135765,
-          "replay_ns": 9394645,
-          "rusage_peak_bytes": 22360064
+          "host_before_bytes": 21864448,
+          "host_peak_bytes": 21946368,
+          "ns": 31403013,
+          "replay_ns": 6126302,
+          "rusage_peak_bytes": 21827584
         },
+        {
+          "canonical_sticky_reads": 2,
+          "child_peak_bytes": 36757504,
+          "cost": [
+            2,
+            5
+          ],
+          "expanded": 7,
+          "host_before_bytes": 22003712,
+          "host_peak_bytes": 22085632,
+          "ns": 31546093,
+          "replay_ns": 6161665,
+          "rusage_peak_bytes": 21970944
+        },
+        {
+          "canonical_sticky_reads": 2,
+          "child_peak_bytes": 36757504,
+          "cost": [
+            2,
+            5
+          ],
+          "expanded": 7,
+          "host_before_bytes": 21999616,
+          "host_peak_bytes": 22081536,
+          "ns": 31832280,
+          "replay_ns": 6264660,
+          "rusage_peak_bytes": 21970944
+        }
+      ],
+      "priced": [
         {
           "canonical_sticky_reads": 2,
           "child_peak_bytes": 36753408,
@@ -776,25 +1391,81 @@
             5
           ],
           "expanded": 7,
-          "host_before_bytes": 22384640,
-          "host_peak_bytes": 22458368,
-          "ns": 37416286,
-          "replay_ns": 9208675,
-          "rusage_peak_bytes": 22343680
+          "host_before_bytes": 21999616,
+          "host_peak_bytes": 22081536,
+          "ns": 31813471,
+          "replay_ns": 6209437,
+          "rusage_peak_bytes": 21970944
         },
         {
           "canonical_sticky_reads": 2,
-          "child_peak_bytes": 36753408,
+          "child_peak_bytes": 36757504,
           "cost": [
             2,
             5
           ],
           "expanded": 7,
-          "host_before_bytes": 22593536,
-          "host_peak_bytes": 22667264,
-          "ns": 37850608,
-          "replay_ns": 9642958,
-          "rusage_peak_bytes": 22540288
+          "host_before_bytes": 21987328,
+          "host_peak_bytes": 22069248,
+          "ns": 30828406,
+          "replay_ns": 6170148,
+          "rusage_peak_bytes": 21798912
+        },
+        {
+          "canonical_sticky_reads": 2,
+          "child_peak_bytes": 36704256,
+          "cost": [
+            2,
+            5
+          ],
+          "expanded": 7,
+          "host_before_bytes": 21995520,
+          "host_peak_bytes": 22077440,
+          "ns": 30394764,
+          "replay_ns": 6146163,
+          "rusage_peak_bytes": 21839872
+        },
+        {
+          "canonical_sticky_reads": 2,
+          "child_peak_bytes": 36704256,
+          "cost": [
+            2,
+            5
+          ],
+          "expanded": 7,
+          "host_before_bytes": 22003712,
+          "host_peak_bytes": 22085632,
+          "ns": 31079455,
+          "replay_ns": 6077188,
+          "rusage_peak_bytes": 21970944
+        },
+        {
+          "canonical_sticky_reads": 2,
+          "child_peak_bytes": 36761600,
+          "cost": [
+            2,
+            5
+          ],
+          "expanded": 7,
+          "host_before_bytes": 21872640,
+          "host_peak_bytes": 21954560,
+          "ns": 30614654,
+          "replay_ns": 6032701,
+          "rusage_peak_bytes": 21831680
+        },
+        {
+          "canonical_sticky_reads": 2,
+          "child_peak_bytes": 36757504,
+          "cost": [
+            2,
+            5
+          ],
+          "expanded": 7,
+          "host_before_bytes": 21999616,
+          "host_peak_bytes": 22081536,
+          "ns": 32266845,
+          "replay_ns": 6303719,
+          "rusage_peak_bytes": 21970944
         }
       ],
       "reference": [
@@ -805,10 +1476,10 @@
             5
           ],
           "expanded": 57,
-          "host_before_bytes": 20369408,
-          "host_peak_bytes": 20373504,
-          "ns": 10018823,
-          "replay_ns": 9509938,
+          "host_before_bytes": 20328448,
+          "host_peak_bytes": 20332544,
+          "ns": 6496811,
+          "replay_ns": 6082466,
           "rusage_peak_bytes": 20267008
         },
         {
@@ -818,11 +1489,11 @@
             5
           ],
           "expanded": 57,
-          "host_before_bytes": 20221952,
-          "host_peak_bytes": 20226048,
-          "ns": 11131713,
-          "replay_ns": 9585501,
-          "rusage_peak_bytes": 20119552
+          "host_before_bytes": 20365312,
+          "host_peak_bytes": 20369408,
+          "ns": 6413875,
+          "replay_ns": 6021104,
+          "rusage_peak_bytes": 20267008
         },
         {
           "child_peak_bytes": 0,
@@ -831,10 +1502,23 @@
             5
           ],
           "expanded": 57,
-          "host_before_bytes": 20373504,
-          "host_peak_bytes": 20377600,
-          "ns": 9629678,
-          "replay_ns": 9157909,
+          "host_before_bytes": 20381696,
+          "host_peak_bytes": 20385792,
+          "ns": 6441757,
+          "replay_ns": 6106392,
+          "rusage_peak_bytes": 20267008
+        },
+        {
+          "child_peak_bytes": 0,
+          "cost": [
+            2,
+            5
+          ],
+          "expanded": 57,
+          "host_before_bytes": 20250624,
+          "host_peak_bytes": 20254720,
+          "ns": 6476750,
+          "replay_ns": 6075846,
           "rusage_peak_bytes": 20267008
         },
         {
@@ -846,9 +1530,9 @@
           "expanded": 57,
           "host_before_bytes": 20213760,
           "host_peak_bytes": 20217856,
-          "ns": 9835137,
-          "replay_ns": 9351950,
-          "rusage_peak_bytes": 20111360
+          "ns": 6558083,
+          "replay_ns": 6203849,
+          "rusage_peak_bytes": 20267008
         },
         {
           "child_peak_bytes": 0,
@@ -857,10 +1541,10 @@
             5
           ],
           "expanded": 57,
-          "host_before_bytes": 20369408,
-          "host_peak_bytes": 20373504,
-          "ns": 9985932,
-          "replay_ns": 9465501,
+          "host_before_bytes": 20258816,
+          "host_peak_bytes": 20262912,
+          "ns": 6698594,
+          "replay_ns": 6288717,
           "rusage_peak_bytes": 20267008
         }
       ]
@@ -869,17 +1553,131 @@
       "planner": [
         {
           "canonical_sticky_reads": 2,
+          "child_peak_bytes": 0,
+          "cost": [
+            0,
+            9
+          ],
+          "expanded": 12,
+          "host_before_bytes": 21856256,
+          "host_peak_bytes": 21868544,
+          "ns": 167753,
+          "replay_ns": 147132,
+          "rusage_peak_bytes": 21807104
+        },
+        {
+          "canonical_sticky_reads": 2,
+          "child_peak_bytes": 0,
+          "cost": [
+            0,
+            9
+          ],
+          "expanded": 12,
+          "host_before_bytes": 21872640,
+          "host_peak_bytes": 21884928,
+          "ns": 163076,
+          "replay_ns": 148744,
+          "rusage_peak_bytes": 21815296
+        },
+        {
+          "canonical_sticky_reads": 2,
+          "child_peak_bytes": 0,
+          "cost": [
+            0,
+            9
+          ],
+          "expanded": 12,
+          "host_before_bytes": 22016000,
+          "host_peak_bytes": 22028288,
+          "ns": 157958,
+          "replay_ns": 151558,
+          "rusage_peak_bytes": 21975040
+        },
+        {
+          "canonical_sticky_reads": 2,
+          "child_peak_bytes": 0,
+          "cost": [
+            0,
+            9
+          ],
+          "expanded": 12,
+          "host_before_bytes": 21860352,
+          "host_peak_bytes": 21872640,
+          "ns": 156445,
+          "replay_ns": 146641,
+          "rusage_peak_bytes": 21811200
+        },
+        {
+          "canonical_sticky_reads": 2,
+          "child_peak_bytes": 0,
+          "cost": [
+            0,
+            9
+          ],
+          "expanded": 12,
+          "host_before_bytes": 22016000,
+          "host_peak_bytes": 22028288,
+          "ns": 160552,
+          "replay_ns": 145630,
+          "rusage_peak_bytes": 21790720
+        },
+        {
+          "canonical_sticky_reads": 2,
+          "child_peak_bytes": 0,
+          "cost": [
+            0,
+            9
+          ],
+          "expanded": 12,
+          "host_before_bytes": 21995520,
+          "host_peak_bytes": 22007808,
+          "ns": 161163,
+          "replay_ns": 145339,
+          "rusage_peak_bytes": 21860352
+        }
+      ],
+      "priced": [
+        {
+          "canonical_sticky_reads": 2,
+          "child_peak_bytes": 36757504,
+          "cost": [
+            0,
+            9
+          ],
+          "expanded": 12,
+          "host_before_bytes": 22020096,
+          "host_peak_bytes": 22102016,
+          "ns": 17008453,
+          "replay_ns": 173211,
+          "rusage_peak_bytes": 21970944
+        },
+        {
+          "canonical_sticky_reads": 2,
+          "child_peak_bytes": 36765696,
+          "cost": [
+            0,
+            9
+          ],
+          "expanded": 12,
+          "host_before_bytes": 21999616,
+          "host_peak_bytes": 22081536,
+          "ns": 17441025,
+          "replay_ns": 173682,
+          "rusage_peak_bytes": 22048768
+        },
+        {
+          "canonical_sticky_reads": 2,
           "child_peak_bytes": 36753408,
           "cost": [
             0,
             9
           ],
           "expanded": 12,
-          "host_before_bytes": 22552576,
-          "host_peak_bytes": 22622208,
-          "ns": 19782630,
-          "replay_ns": 215804,
-          "rusage_peak_bytes": 22495232
+          "host_before_bytes": 22011904,
+          "host_peak_bytes": 22093824,
+          "ns": 16568690,
+          "replay_ns": 169635,
+          "rusage_peak_bytes": 21966848
         },
         {
           "canonical_sticky_reads": 2,
@@ -889,11 +1687,11 @@
             9
           ],
           "expanded": 12,
-          "host_before_bytes": 22552576,
-          "host_peak_bytes": 22622208,
-          "ns": 19467497,
-          "replay_ns": 218348,
-          "rusage_peak_bytes": 22495232
+          "host_before_bytes": 22016000,
+          "host_peak_bytes": 22097920,
+          "ns": 17237769,
+          "replay_ns": 156796,
+          "rusage_peak_bytes": 21970944
         },
         {
           "canonical_sticky_reads": 2,
@@ -903,39 +1701,25 @@
             9
           ],
           "expanded": 12,
-          "host_before_bytes": 22552576,
-          "host_peak_bytes": 22622208,
-          "ns": 19435369,
-          "replay_ns": 218388,
-          "rusage_peak_bytes": 22495232
+          "host_before_bytes": 21880832,
+          "host_peak_bytes": 21962752,
+          "ns": 16917666,
+          "replay_ns": 154463,
+          "rusage_peak_bytes": 21831680
         },
         {
           "canonical_sticky_reads": 2,
-          "child_peak_bytes": 36757504,
+          "child_peak_bytes": 36753408,
           "cost": [
             0,
             9
           ],
           "expanded": 12,
-          "host_before_bytes": 22523904,
-          "host_peak_bytes": 22593536,
-          "ns": 19203851,
-          "replay_ns": 213190,
-          "rusage_peak_bytes": 22212608
-        },
-        {
-          "canonical_sticky_reads": 2,
-          "child_peak_bytes": 36749312,
-          "cost": [
-            0,
-            9
-          ],
-          "expanded": 12,
-          "host_before_bytes": 22392832,
-          "host_peak_bytes": 22462464,
-          "ns": 19265494,
-          "replay_ns": 217527,
-          "rusage_peak_bytes": 22335488
+          "host_before_bytes": 22016000,
+          "host_peak_bytes": 22097920,
+          "ns": 16627960,
+          "replay_ns": 174944,
+          "rusage_peak_bytes": 21970944
         }
       ],
       "reference": [
@@ -946,11 +1730,11 @@
             9
           ],
           "expanded": 554,
-          "host_before_bytes": 20201472,
-          "host_peak_bytes": 20230144,
-          "ns": 3239654,
-          "replay_ns": 210706,
-          "rusage_peak_bytes": 20242432
+          "host_before_bytes": 20385792,
+          "host_peak_bytes": 20418560,
+          "ns": 2235810,
+          "replay_ns": 147733,
+          "rusage_peak_bytes": 20529152
         },
         {
           "child_peak_bytes": 0,
@@ -959,11 +1743,24 @@
             9
           ],
           "expanded": 554,
-          "host_before_bytes": 20234240,
+          "host_before_bytes": 20242432,
+          "host_peak_bytes": 20271104,
+          "ns": 2255770,
+          "replay_ns": 147242,
+          "rusage_peak_bytes": 20529152
+        },
+        {
+          "child_peak_bytes": 0,
+          "cost": [
+            0,
+            9
+          ],
+          "expanded": 554,
+          "host_before_bytes": 20230144,
           "host_peak_bytes": 20262912,
-          "ns": 3307245,
-          "replay_ns": 213591,
-          "rusage_peak_bytes": 20242432
+          "ns": 2344764,
+          "replay_ns": 153742,
+          "rusage_peak_bytes": 20529152
         },
         {
           "child_peak_bytes": 0,
@@ -972,11 +1769,11 @@
             9
           ],
           "expanded": 554,
-          "host_before_bytes": 20213760,
-          "host_peak_bytes": 20242432,
-          "ns": 3367346,
-          "replay_ns": 218739,
-          "rusage_peak_bytes": 20242432
+          "host_before_bytes": 20332544,
+          "host_peak_bytes": 20361216,
+          "ns": 2378996,
+          "replay_ns": 155024,
+          "rusage_peak_bytes": 20660224
         },
         {
           "child_peak_bytes": 0,
@@ -985,11 +1782,11 @@
             9
           ],
           "expanded": 554,
-          "host_before_bytes": 20201472,
-          "host_peak_bytes": 20230144,
-          "ns": 3311972,
-          "replay_ns": 220941,
-          "rusage_peak_bytes": 20242432
+          "host_before_bytes": 20303872,
+          "host_peak_bytes": 20336640,
+          "ns": 2310001,
+          "replay_ns": 152990,
+          "rusage_peak_bytes": 20791296
         },
         {
           "child_peak_bytes": 0,
@@ -998,11 +1795,11 @@
             9
           ],
           "expanded": 554,
-          "host_before_bytes": 20209664,
-          "host_peak_bytes": 20238336,
-          "ns": 3305272,
-          "replay_ns": 212349,
-          "rusage_peak_bytes": 20242432
+          "host_before_bytes": 20385792,
+          "host_peak_bytes": 20418560,
+          "ns": 2234608,
+          "replay_ns": 151468,
+          "rusage_peak_bytes": 20791296
         }
       ]
     },
@@ -1010,17 +1807,103 @@
       "planner": [
         {
           "canonical_sticky_reads": 2,
-          "child_peak_bytes": 36749312,
+          "child_peak_bytes": 0,
           "cost": [
             0,
             5
           ],
           "expanded": 7,
-          "host_before_bytes": 22544384,
-          "host_peak_bytes": 22614016,
-          "ns": 19311665,
-          "replay_ns": 170184,
-          "rusage_peak_bytes": 22495232
+          "host_before_bytes": 22016000,
+          "host_peak_bytes": 22020096,
+          "ns": 139991,
+          "replay_ns": 113722,
+          "rusage_peak_bytes": 21970944
+        },
+        {
+          "canonical_sticky_reads": 2,
+          "child_peak_bytes": 0,
+          "cost": [
+            0,
+            5
+          ],
+          "expanded": 7,
+          "host_before_bytes": 22016000,
+          "host_peak_bytes": 22020096,
+          "ns": 156866,
+          "replay_ns": 119430,
+          "rusage_peak_bytes": 21970944
+        },
+        {
+          "canonical_sticky_reads": 2,
+          "child_peak_bytes": 0,
+          "cost": [
+            0,
+            5
+          ],
+          "expanded": 7,
+          "host_before_bytes": 21880832,
+          "host_peak_bytes": 21884928,
+          "ns": 141523,
+          "replay_ns": 112640,
+          "rusage_peak_bytes": 21831680
+        },
+        {
+          "canonical_sticky_reads": 2,
+          "child_peak_bytes": 0,
+          "cost": [
+            0,
+            5
+          ],
+          "expanded": 7,
+          "host_before_bytes": 21860352,
+          "host_peak_bytes": 21864448,
+          "ns": 142165,
+          "replay_ns": 113642,
+          "rusage_peak_bytes": 21815296
+        },
+        {
+          "canonical_sticky_reads": 2,
+          "child_peak_bytes": 0,
+          "cost": [
+            0,
+            5
+          ],
+          "expanded": 7,
+          "host_before_bytes": 22016000,
+          "host_peak_bytes": 22020096,
+          "ns": 142425,
+          "replay_ns": 126080,
+          "rusage_peak_bytes": 21970944
+        },
+        {
+          "canonical_sticky_reads": 2,
+          "child_peak_bytes": 0,
+          "cost": [
+            0,
+            5
+          ],
+          "expanded": 7,
+          "host_before_bytes": 22016000,
+          "host_peak_bytes": 22020096,
+          "ns": 154433,
+          "replay_ns": 114362,
+          "rusage_peak_bytes": 21970944
+        }
+      ],
+      "priced": [
+        {
+          "canonical_sticky_reads": 2,
+          "child_peak_bytes": 36757504,
+          "cost": [
+            0,
+            5
+          ],
+          "expanded": 7,
+          "host_before_bytes": 22011904,
+          "host_peak_bytes": 22085632,
+          "ns": 17147984,
+          "replay_ns": 123837,
+          "rusage_peak_bytes": 21966848
         },
         {
           "canonical_sticky_reads": 2,
@@ -1030,11 +1913,39 @@
             5
           ],
           "expanded": 7,
-          "host_before_bytes": 22552576,
-          "host_peak_bytes": 22622208,
-          "ns": 19083453,
-          "replay_ns": 173259,
-          "rusage_peak_bytes": 22495232
+          "host_before_bytes": 21889024,
+          "host_peak_bytes": 21962752,
+          "ns": 16987132,
+          "replay_ns": 114773,
+          "rusage_peak_bytes": 21831680
+        },
+        {
+          "canonical_sticky_reads": 2,
+          "child_peak_bytes": 36753408,
+          "cost": [
+            0,
+            5
+          ],
+          "expanded": 7,
+          "host_before_bytes": 22032384,
+          "host_peak_bytes": 22106112,
+          "ns": 16201186,
+          "replay_ns": 115394,
+          "rusage_peak_bytes": 21987328
+        },
+        {
+          "canonical_sticky_reads": 2,
+          "child_peak_bytes": 36757504,
+          "cost": [
+            0,
+            5
+          ],
+          "expanded": 7,
+          "host_before_bytes": 22016000,
+          "host_peak_bytes": 22089728,
+          "ns": 16534449,
+          "replay_ns": 115183,
+          "rusage_peak_bytes": 21970944
         },
         {
           "canonical_sticky_reads": 2,
@@ -1044,39 +1955,25 @@
             5
           ],
           "expanded": 7,
-          "host_before_bytes": 22540288,
-          "host_peak_bytes": 22609920,
-          "ns": 19120368,
-          "replay_ns": 179689,
-          "rusage_peak_bytes": 22495232
+          "host_before_bytes": 22011904,
+          "host_peak_bytes": 22085632,
+          "ns": 16495570,
+          "replay_ns": 133902,
+          "rusage_peak_bytes": 21970944
         },
         {
           "canonical_sticky_reads": 2,
-          "child_peak_bytes": 36704256,
+          "child_peak_bytes": 36765696,
           "cost": [
             0,
             5
           ],
           "expanded": 7,
-          "host_before_bytes": 22388736,
-          "host_peak_bytes": 22458368,
-          "ns": 18996974,
-          "replay_ns": 180339,
-          "rusage_peak_bytes": 22331392
-        },
-        {
-          "canonical_sticky_reads": 2,
-          "child_peak_bytes": 36757504,
-          "cost": [
-            0,
-            5
-          ],
-          "expanded": 7,
-          "host_before_bytes": 22388736,
-          "host_peak_bytes": 22458368,
-          "ns": 18893329,
-          "replay_ns": 176224,
-          "rusage_peak_bytes": 22130688
+          "host_before_bytes": 22020096,
+          "host_peak_bytes": 22093824,
+          "ns": 16638806,
+          "replay_ns": 113581,
+          "rusage_peak_bytes": 21970944
         }
       ],
       "reference": [
@@ -1087,11 +1984,11 @@
             5
           ],
           "expanded": 124,
-          "host_before_bytes": 20209664,
-          "host_peak_bytes": 20209664,
-          "ns": 749781,
-          "replay_ns": 151476,
-          "rusage_peak_bytes": 20242432
+          "host_before_bytes": 20254720,
+          "host_peak_bytes": 20254720,
+          "ns": 503499,
+          "replay_ns": 97396,
+          "rusage_peak_bytes": 20529152
         },
         {
           "child_peak_bytes": 0,
@@ -1100,11 +1997,11 @@
             5
           ],
           "expanded": 124,
-          "host_before_bytes": 20369408,
-          "host_peak_bytes": 20369408,
-          "ns": 733616,
-          "replay_ns": 152168,
-          "rusage_peak_bytes": 20267008
+          "host_before_bytes": 20246528,
+          "host_peak_bytes": 20246528,
+          "ns": 469218,
+          "replay_ns": 95824,
+          "rusage_peak_bytes": 20529152
         },
         {
           "child_peak_bytes": 0,
@@ -1113,11 +2010,11 @@
             5
           ],
           "expanded": 124,
-          "host_before_bytes": 20369408,
-          "host_peak_bytes": 20369408,
-          "ns": 730342,
-          "replay_ns": 153300,
-          "rusage_peak_bytes": 20267008
+          "host_before_bytes": 20250624,
+          "host_peak_bytes": 20250624,
+          "ns": 474635,
+          "replay_ns": 96215,
+          "rusage_peak_bytes": 20529152
         },
         {
           "child_peak_bytes": 0,
@@ -1126,11 +2023,11 @@
             5
           ],
           "expanded": 124,
-          "host_before_bytes": 20316160,
-          "host_peak_bytes": 20316160,
-          "ns": 698365,
-          "replay_ns": 140520,
-          "rusage_peak_bytes": 20242432
+          "host_before_bytes": 20234240,
+          "host_peak_bytes": 20234240,
+          "ns": 475937,
+          "replay_ns": 97287,
+          "rusage_peak_bytes": 20529152
         },
         {
           "child_peak_bytes": 0,
@@ -1139,11 +2036,24 @@
             5
           ],
           "expanded": 124,
-          "host_before_bytes": 20283392,
-          "host_peak_bytes": 20283392,
-          "ns": 683291,
-          "replay_ns": 138467,
-          "rusage_peak_bytes": 20242432
+          "host_before_bytes": 20250624,
+          "host_peak_bytes": 20250624,
+          "ns": 487395,
+          "replay_ns": 99610,
+          "rusage_peak_bytes": 20529152
+        },
+        {
+          "child_peak_bytes": 0,
+          "cost": [
+            0,
+            5
+          ],
+          "expanded": 124,
+          "host_before_bytes": 20385792,
+          "host_peak_bytes": 20385792,
+          "ns": 472331,
+          "replay_ns": 96796,
+          "rusage_peak_bytes": 20529152
         }
       ]
     },
@@ -1151,73 +2061,173 @@
       "planner": [
         {
           "canonical_sticky_reads": 2,
+          "child_peak_bytes": 0,
+          "cost": [
+            0,
+            9
+          ],
+          "expanded": 15,
+          "host_before_bytes": 22016000,
+          "host_peak_bytes": 22036480,
+          "ns": 192390,
+          "replay_ns": 149605,
+          "rusage_peak_bytes": 21970944
+        },
+        {
+          "canonical_sticky_reads": 2,
+          "child_peak_bytes": 0,
+          "cost": [
+            0,
+            9
+          ],
+          "expanded": 15,
+          "host_before_bytes": 22020096,
+          "host_peak_bytes": 22040576,
+          "ns": 201633,
+          "replay_ns": 159230,
+          "rusage_peak_bytes": 21970944
+        },
+        {
+          "canonical_sticky_reads": 2,
+          "child_peak_bytes": 0,
+          "cost": [
+            0,
+            9
+          ],
+          "expanded": 15,
+          "host_before_bytes": 22011904,
+          "host_peak_bytes": 22032384,
+          "ns": 188864,
+          "replay_ns": 148645,
+          "rusage_peak_bytes": 21970944
+        },
+        {
+          "canonical_sticky_reads": 2,
+          "child_peak_bytes": 0,
+          "cost": [
+            0,
+            9
+          ],
+          "expanded": 15,
+          "host_before_bytes": 21966848,
+          "host_peak_bytes": 21987328,
+          "ns": 206742,
+          "replay_ns": 148243,
+          "rusage_peak_bytes": 21827584
+        },
+        {
+          "canonical_sticky_reads": 2,
+          "child_peak_bytes": 0,
+          "cost": [
+            0,
+            9
+          ],
+          "expanded": 15,
+          "host_before_bytes": 21917696,
+          "host_peak_bytes": 21938176,
+          "ns": 193331,
+          "replay_ns": 147112,
+          "rusage_peak_bytes": 21839872
+        },
+        {
+          "canonical_sticky_reads": 2,
+          "child_peak_bytes": 0,
+          "cost": [
+            0,
+            9
+          ],
+          "expanded": 15,
+          "host_before_bytes": 21880832,
+          "host_peak_bytes": 21901312,
+          "ns": 198629,
+          "replay_ns": 150757,
+          "rusage_peak_bytes": 21835776
+        }
+      ],
+      "priced": [
+        {
+          "canonical_sticky_reads": 2,
+          "child_peak_bytes": 36888576,
+          "cost": [
+            0,
+            9
+          ],
+          "expanded": 15,
+          "host_before_bytes": 21872640,
+          "host_peak_bytes": 21966848,
+          "ns": 17005108,
+          "replay_ns": 156576,
+          "rusage_peak_bytes": 21831680
+        },
+        {
+          "canonical_sticky_reads": 2,
+          "child_peak_bytes": 36888576,
+          "cost": [
+            0,
+            9
+          ],
+          "expanded": 15,
+          "host_before_bytes": 21889024,
+          "host_peak_bytes": 21983232,
+          "ns": 17789580,
+          "replay_ns": 167061,
+          "rusage_peak_bytes": 21831680
+        },
+        {
+          "canonical_sticky_reads": 2,
+          "child_peak_bytes": 36888576,
+          "cost": [
+            0,
+            9
+          ],
+          "expanded": 15,
+          "host_before_bytes": 21884928,
+          "host_peak_bytes": 21975040,
+          "ns": 17252611,
+          "replay_ns": 161743,
+          "rusage_peak_bytes": 21827584
+        },
+        {
+          "canonical_sticky_reads": 2,
+          "child_peak_bytes": 36888576,
+          "cost": [
+            0,
+            9
+          ],
+          "expanded": 15,
+          "host_before_bytes": 21913600,
+          "host_peak_bytes": 22003712,
+          "ns": 17058138,
+          "replay_ns": 159410,
+          "rusage_peak_bytes": 21839872
+        },
+        {
+          "canonical_sticky_reads": 2,
+          "child_peak_bytes": 36896768,
+          "cost": [
+            0,
+            9
+          ],
+          "expanded": 15,
+          "host_before_bytes": 21995520,
+          "host_peak_bytes": 22085632,
+          "ns": 17813757,
+          "replay_ns": 206381,
+          "rusage_peak_bytes": 22048768
+        },
+        {
+          "canonical_sticky_reads": 2,
           "child_peak_bytes": 36835328,
           "cost": [
             0,
             9
           ],
           "expanded": 15,
-          "host_before_bytes": 22540288,
-          "host_peak_bytes": 22618112,
-          "ns": 19812024,
-          "replay_ns": 252048,
-          "rusage_peak_bytes": 22327296
-        },
-        {
-          "canonical_sticky_reads": 2,
-          "child_peak_bytes": 36888576,
-          "cost": [
-            0,
-            9
-          ],
-          "expanded": 15,
-          "host_before_bytes": 22536192,
-          "host_peak_bytes": 22614016,
-          "ns": 20074698,
-          "replay_ns": 220842,
-          "rusage_peak_bytes": 22495232
-        },
-        {
-          "canonical_sticky_reads": 2,
-          "child_peak_bytes": 36888576,
-          "cost": [
-            0,
-            9
-          ],
-          "expanded": 15,
-          "host_before_bytes": 22552576,
-          "host_peak_bytes": 22630400,
-          "ns": 19673254,
-          "replay_ns": 217407,
-          "rusage_peak_bytes": 22495232
-        },
-        {
-          "canonical_sticky_reads": 2,
-          "child_peak_bytes": 36888576,
-          "cost": [
-            0,
-            9
-          ],
-          "expanded": 15,
-          "host_before_bytes": 22552576,
-          "host_peak_bytes": 22630400,
-          "ns": 19764670,
-          "replay_ns": 220672,
-          "rusage_peak_bytes": 22495232
-        },
-        {
-          "canonical_sticky_reads": 2,
-          "child_peak_bytes": 36884480,
-          "cost": [
-            0,
-            9
-          ],
-          "expanded": 15,
-          "host_before_bytes": 22507520,
-          "host_peak_bytes": 22585344,
-          "ns": 19807234,
-          "replay_ns": 236825,
-          "rusage_peak_bytes": 22540288
+          "host_before_bytes": 21893120,
+          "host_peak_bytes": 21987328,
+          "ns": 18153569,
+          "replay_ns": 167182,
+          "rusage_peak_bytes": 21835776
         }
       ],
       "reference": [
@@ -1228,11 +2238,11 @@
             9
           ],
           "expanded": 538,
-          "host_before_bytes": 20361216,
-          "host_peak_bytes": 20406272,
-          "ns": 3103189,
-          "replay_ns": 216055,
-          "rusage_peak_bytes": 20373504
+          "host_before_bytes": 20381696,
+          "host_peak_bytes": 20426752,
+          "ns": 2181798,
+          "replay_ns": 150647,
+          "rusage_peak_bytes": 20791296
         },
         {
           "child_peak_bytes": 0,
@@ -1241,11 +2251,11 @@
             9
           ],
           "expanded": 538,
-          "host_before_bytes": 20369408,
-          "host_peak_bytes": 20414464,
-          "ns": 3096128,
-          "replay_ns": 208874,
-          "rusage_peak_bytes": 20373504
+          "host_before_bytes": 20385792,
+          "host_peak_bytes": 20430848,
+          "ns": 2244353,
+          "replay_ns": 158059,
+          "rusage_peak_bytes": 20791296
         },
         {
           "child_peak_bytes": 0,
@@ -1254,11 +2264,11 @@
             9
           ],
           "expanded": 538,
-          "host_before_bytes": 20213760,
-          "host_peak_bytes": 20258816,
-          "ns": 3216749,
-          "replay_ns": 214512,
-          "rusage_peak_bytes": 20373504
+          "host_before_bytes": 20365312,
+          "host_peak_bytes": 20410368,
+          "ns": 2172274,
+          "replay_ns": 148373,
+          "rusage_peak_bytes": 20791296
         },
         {
           "child_peak_bytes": 0,
@@ -1267,11 +2277,11 @@
             9
           ],
           "expanded": 538,
-          "host_before_bytes": 20246528,
-          "host_peak_bytes": 20291584,
-          "ns": 3125452,
-          "replay_ns": 215884,
-          "rusage_peak_bytes": 20373504
+          "host_before_bytes": 20381696,
+          "host_peak_bytes": 20426752,
+          "ns": 2193235,
+          "replay_ns": 150416,
+          "rusage_peak_bytes": 20791296
         },
         {
           "child_peak_bytes": 0,
@@ -1280,11 +2290,24 @@
             9
           ],
           "expanded": 538,
-          "host_before_bytes": 20369408,
-          "host_peak_bytes": 20414464,
-          "ns": 3120484,
-          "replay_ns": 208032,
-          "rusage_peak_bytes": 20373504
+          "host_before_bytes": 20381696,
+          "host_peak_bytes": 20426752,
+          "ns": 3045811,
+          "replay_ns": 297148,
+          "rusage_peak_bytes": 20791296
+        },
+        {
+          "child_peak_bytes": 0,
+          "cost": [
+            0,
+            9
+          ],
+          "expanded": 538,
+          "host_before_bytes": 20287488,
+          "host_peak_bytes": 20332544,
+          "ns": 2214768,
+          "replay_ns": 153421,
+          "rusage_peak_bytes": 20791296
         }
       ]
     },
@@ -1292,18 +2315,90 @@
       "planner": [
         {
           "canonical_sticky_reads": 2,
-          "child_peak_bytes": 36880384,
+          "child_peak_bytes": 0,
           "cost": [
             0,
             6
           ],
           "expanded": 12,
-          "host_before_bytes": 22552576,
-          "host_peak_bytes": 22630400,
-          "ns": 19702780,
-          "replay_ns": 394292,
-          "rusage_peak_bytes": 22495232
+          "host_before_bytes": 21884928,
+          "host_peak_bytes": 21901312,
+          "ns": 182265,
+          "replay_ns": 248645,
+          "rusage_peak_bytes": 21831680
         },
+        {
+          "canonical_sticky_reads": 2,
+          "child_peak_bytes": 0,
+          "cost": [
+            0,
+            6
+          ],
+          "expanded": 12,
+          "host_before_bytes": 21880832,
+          "host_peak_bytes": 21897216,
+          "ns": 195565,
+          "replay_ns": 256116,
+          "rusage_peak_bytes": 21835776
+        },
+        {
+          "canonical_sticky_reads": 2,
+          "child_peak_bytes": 0,
+          "cost": [
+            0,
+            6
+          ],
+          "expanded": 12,
+          "host_before_bytes": 22016000,
+          "host_peak_bytes": 22032384,
+          "ns": 179421,
+          "replay_ns": 271519,
+          "rusage_peak_bytes": 21807104
+        },
+        {
+          "canonical_sticky_reads": 2,
+          "child_peak_bytes": 0,
+          "cost": [
+            0,
+            6
+          ],
+          "expanded": 12,
+          "host_before_bytes": 21860352,
+          "host_peak_bytes": 21876736,
+          "ns": 180622,
+          "replay_ns": 248925,
+          "rusage_peak_bytes": 21815296
+        },
+        {
+          "canonical_sticky_reads": 2,
+          "child_peak_bytes": 0,
+          "cost": [
+            0,
+            6
+          ],
+          "expanded": 12,
+          "host_before_bytes": 21999616,
+          "host_peak_bytes": 22016000,
+          "ns": 206641,
+          "replay_ns": 265720,
+          "rusage_peak_bytes": 21860352
+        },
+        {
+          "canonical_sticky_reads": 2,
+          "child_peak_bytes": 0,
+          "cost": [
+            0,
+            6
+          ],
+          "expanded": 12,
+          "host_before_bytes": 22016000,
+          "host_peak_bytes": 22032384,
+          "ns": 180922,
+          "replay_ns": 278920,
+          "rusage_peak_bytes": 21970944
+        }
+      ],
+      "priced": [
         {
           "canonical_sticky_reads": 2,
           "child_peak_bytes": 36888576,
@@ -1312,39 +2407,11 @@
             6
           ],
           "expanded": 12,
-          "host_before_bytes": 22552576,
-          "host_peak_bytes": 22630400,
-          "ns": 19623981,
-          "replay_ns": 389945,
-          "rusage_peak_bytes": 22495232
-        },
-        {
-          "canonical_sticky_reads": 2,
-          "child_peak_bytes": 36872192,
-          "cost": [
-            0,
-            6
-          ],
-          "expanded": 12,
-          "host_before_bytes": 22421504,
-          "host_peak_bytes": 22499328,
-          "ns": 19526746,
-          "replay_ns": 422585,
-          "rusage_peak_bytes": 22351872
-        },
-        {
-          "canonical_sticky_reads": 2,
-          "child_peak_bytes": 36835328,
-          "cost": [
-            0,
-            6
-          ],
-          "expanded": 12,
-          "host_before_bytes": 22388736,
-          "host_peak_bytes": 22466560,
-          "ns": 19894848,
-          "replay_ns": 376766,
-          "rusage_peak_bytes": 22339584
+          "host_before_bytes": 21868544,
+          "host_peak_bytes": 21958656,
+          "ns": 17133361,
+          "replay_ns": 301775,
+          "rusage_peak_bytes": 21819392
         },
         {
           "canonical_sticky_reads": 2,
@@ -1354,11 +2421,67 @@
             6
           ],
           "expanded": 12,
-          "host_before_bytes": 22540288,
-          "host_peak_bytes": 22618112,
-          "ns": 20104753,
-          "replay_ns": 380141,
-          "rusage_peak_bytes": 22495232
+          "host_before_bytes": 21942272,
+          "host_peak_bytes": 22032384,
+          "ns": 17105860,
+          "replay_ns": 254554,
+          "rusage_peak_bytes": 21864448
+        },
+        {
+          "canonical_sticky_reads": 2,
+          "child_peak_bytes": 36864000,
+          "cost": [
+            0,
+            6
+          ],
+          "expanded": 12,
+          "host_before_bytes": 21856256,
+          "host_peak_bytes": 21946368,
+          "ns": 17237819,
+          "replay_ns": 251489,
+          "rusage_peak_bytes": 21815296
+        },
+        {
+          "canonical_sticky_reads": 2,
+          "child_peak_bytes": 36732928,
+          "cost": [
+            0,
+            6
+          ],
+          "expanded": 12,
+          "host_before_bytes": 21856256,
+          "host_peak_bytes": 21946368,
+          "ns": 17294955,
+          "replay_ns": 250658,
+          "rusage_peak_bytes": 21815296
+        },
+        {
+          "canonical_sticky_reads": 2,
+          "child_peak_bytes": 36896768,
+          "cost": [
+            0,
+            6
+          ],
+          "expanded": 12,
+          "host_before_bytes": 21880832,
+          "host_peak_bytes": 21970944,
+          "ns": 17205480,
+          "replay_ns": 249195,
+          "rusage_peak_bytes": 21835776
+        },
+        {
+          "canonical_sticky_reads": 2,
+          "child_peak_bytes": 36884480,
+          "cost": [
+            0,
+            6
+          ],
+          "expanded": 12,
+          "host_before_bytes": 22020096,
+          "host_peak_bytes": 22110208,
+          "ns": 17018729,
+          "replay_ns": 252881,
+          "rusage_peak_bytes": 21970944
         }
       ],
       "reference": [
@@ -1369,11 +2492,11 @@
             6
           ],
           "expanded": 147,
-          "host_before_bytes": 20230144,
-          "host_peak_bytes": 20234240,
-          "ns": 1017778,
-          "replay_ns": 364076,
-          "rusage_peak_bytes": 20373504
+          "host_before_bytes": 20316160,
+          "host_peak_bytes": 20320256,
+          "ns": 723420,
+          "replay_ns": 240433,
+          "rusage_peak_bytes": 20791296
         },
         {
           "child_peak_bytes": 0,
@@ -1382,11 +2505,11 @@
             6
           ],
           "expanded": 147,
-          "host_before_bytes": 20205568,
-          "host_peak_bytes": 20209664,
-          "ns": 1085279,
-          "replay_ns": 382294,
-          "rusage_peak_bytes": 20373504
+          "host_before_bytes": 20377600,
+          "host_peak_bytes": 20381696,
+          "ns": 723831,
+          "replay_ns": 235725,
+          "rusage_peak_bytes": 20791296
         },
         {
           "child_peak_bytes": 0,
@@ -1395,11 +2518,11 @@
             6
           ],
           "expanded": 147,
-          "host_before_bytes": 20246528,
-          "host_peak_bytes": 20250624,
-          "ns": 1038439,
-          "replay_ns": 349595,
-          "rusage_peak_bytes": 20373504
+          "host_before_bytes": 20381696,
+          "host_peak_bytes": 20385792,
+          "ns": 723120,
+          "replay_ns": 238850,
+          "rusage_peak_bytes": 20791296
         },
         {
           "child_peak_bytes": 0,
@@ -1408,11 +2531,11 @@
             6
           ],
           "expanded": 147,
-          "host_before_bytes": 20373504,
-          "host_peak_bytes": 20377600,
-          "ns": 1024558,
-          "replay_ns": 352039,
-          "rusage_peak_bytes": 20373504
+          "host_before_bytes": 20381696,
+          "host_peak_bytes": 20385792,
+          "ns": 716600,
+          "replay_ns": 235955,
+          "rusage_peak_bytes": 20791296
         },
         {
           "child_peak_bytes": 0,
@@ -1421,11 +2544,24 @@
             6
           ],
           "expanded": 147,
-          "host_before_bytes": 20369408,
-          "host_peak_bytes": 20373504,
-          "ns": 1038970,
-          "replay_ns": 354121,
-          "rusage_peak_bytes": 20373504
+          "host_before_bytes": 20254720,
+          "host_peak_bytes": 20258816,
+          "ns": 717121,
+          "replay_ns": 243487,
+          "rusage_peak_bytes": 20791296
+        },
+        {
+          "child_peak_bytes": 0,
+          "cost": [
+            0,
+            6
+          ],
+          "expanded": 147,
+          "host_before_bytes": 20254720,
+          "host_peak_bytes": 20258816,
+          "ns": 702970,
+          "replay_ns": 252261,
+          "rusage_peak_bytes": 20791296
         }
       ]
     },
@@ -1433,17 +2569,117 @@
       "planner": [
         {
           "canonical_sticky_reads": 2,
+          "child_peak_bytes": 36704256,
+          "cost": [
+            3,
+            11
+          ],
+          "expanded": 110,
+          "host_before_bytes": 22016000,
+          "host_peak_bytes": 22110208,
+          "ns": 17316647,
+          "replay_ns": 65619,
+          "rusage_peak_bytes": 21970944
+        },
+        {
+          "canonical_sticky_reads": 2,
+          "child_peak_bytes": 36790272,
+          "cost": [
+            3,
+            11
+          ],
+          "expanded": 110,
+          "host_before_bytes": 22020096,
+          "host_peak_bytes": 22114304,
+          "ns": 17020170,
+          "replay_ns": 61853,
+          "rusage_peak_bytes": 21970944
+        },
+        {
+          "canonical_sticky_reads": 2,
+          "child_peak_bytes": 36888576,
+          "cost": [
+            3,
+            11
+          ],
+          "expanded": 110,
+          "host_before_bytes": 22016000,
+          "host_peak_bytes": 22110208,
+          "ns": 16908273,
+          "replay_ns": 60161,
+          "rusage_peak_bytes": 21970944
+        },
+        {
+          "canonical_sticky_reads": 2,
+          "child_peak_bytes": 36757504,
+          "cost": [
+            3,
+            11
+          ],
+          "expanded": 110,
+          "host_before_bytes": 22016000,
+          "host_peak_bytes": 22110208,
+          "ns": 16625917,
+          "replay_ns": 59500,
+          "rusage_peak_bytes": 21970944
+        },
+        {
+          "canonical_sticky_reads": 2,
           "child_peak_bytes": 36741120,
           "cost": [
             3,
             11
           ],
+          "expanded": 110,
+          "host_before_bytes": 21897216,
+          "host_peak_bytes": 21991424,
+          "ns": 16959519,
+          "replay_ns": 61292,
+          "rusage_peak_bytes": 21835776
+        },
+        {
+          "canonical_sticky_reads": 2,
+          "child_peak_bytes": 36888576,
+          "cost": [
+            3,
+            11
+          ],
+          "expanded": 110,
+          "host_before_bytes": 21889024,
+          "host_peak_bytes": 21983232,
+          "ns": 17437900,
+          "replay_ns": 59500,
+          "rusage_peak_bytes": 21831680
+        }
+      ],
+      "priced": [
+        {
+          "canonical_sticky_reads": 2,
+          "child_peak_bytes": 36757504,
+          "cost": [
+            3,
+            11
+          ],
           "expanded": 100,
-          "host_before_bytes": 22548480,
-          "host_peak_bytes": 22630400,
-          "ns": 20007589,
-          "replay_ns": 91087,
-          "rusage_peak_bytes": 22495232
+          "host_before_bytes": 21864448,
+          "host_peak_bytes": 21958656,
+          "ns": 17017086,
+          "replay_ns": 63406,
+          "rusage_peak_bytes": 21815296
+        },
+        {
+          "canonical_sticky_reads": 2,
+          "child_peak_bytes": 36847616,
+          "cost": [
+            3,
+            11
+          ],
+          "expanded": 100,
+          "host_before_bytes": 21852160,
+          "host_peak_bytes": 21946368,
+          "ns": 17237919,
+          "replay_ns": 63336,
+          "rusage_peak_bytes": 21807104
         },
         {
           "canonical_sticky_reads": 2,
@@ -1453,25 +2689,11 @@
             11
           ],
           "expanded": 100,
-          "host_before_bytes": 22425600,
-          "host_peak_bytes": 22507520,
-          "ns": 19794579,
-          "replay_ns": 87802,
-          "rusage_peak_bytes": 22355968
-        },
-        {
-          "canonical_sticky_reads": 2,
-          "child_peak_bytes": 36753408,
-          "cost": [
-            3,
-            11
-          ],
-          "expanded": 100,
-          "host_before_bytes": 22585344,
-          "host_peak_bytes": 22667264,
-          "ns": 19958636,
-          "replay_ns": 86280,
-          "rusage_peak_bytes": 22523904
+          "host_before_bytes": 22016000,
+          "host_peak_bytes": 22110208,
+          "ns": 17088123,
+          "replay_ns": 65269,
+          "rusage_peak_bytes": 21970944
         },
         {
           "canonical_sticky_reads": 2,
@@ -1481,25 +2703,39 @@
             11
           ],
           "expanded": 100,
-          "host_before_bytes": 22417408,
-          "host_peak_bytes": 22499328,
-          "ns": 20092848,
-          "replay_ns": 81612,
-          "rusage_peak_bytes": 22360064
+          "host_before_bytes": 22016000,
+          "host_peak_bytes": 22110208,
+          "ns": 16594559,
+          "replay_ns": 58799,
+          "rusage_peak_bytes": 21970944
         },
         {
           "canonical_sticky_reads": 2,
-          "child_peak_bytes": 36757504,
+          "child_peak_bytes": 36888576,
           "cost": [
             3,
             11
           ],
           "expanded": 100,
-          "host_before_bytes": 22425600,
-          "host_peak_bytes": 22507520,
-          "ns": 20370344,
-          "replay_ns": 83175,
-          "rusage_peak_bytes": 22355968
+          "host_before_bytes": 21860352,
+          "host_peak_bytes": 21954560,
+          "ns": 16871347,
+          "replay_ns": 59971,
+          "rusage_peak_bytes": 21811200
+        },
+        {
+          "canonical_sticky_reads": 2,
+          "child_peak_bytes": 36880384,
+          "cost": [
+            3,
+            11
+          ],
+          "expanded": 100,
+          "host_before_bytes": 22024192,
+          "host_peak_bytes": 22118400,
+          "ns": 16753979,
+          "replay_ns": 60611,
+          "rusage_peak_bytes": 21970944
         }
       ],
       "reference": [
@@ -1510,11 +2746,11 @@
             11
           ],
           "expanded": 103,
-          "host_before_bytes": 20332544,
-          "host_peak_bytes": 20332544,
-          "ns": 347652,
-          "replay_ns": 68153,
-          "rusage_peak_bytes": 20242432
+          "host_before_bytes": 20242432,
+          "host_peak_bytes": 20242432,
+          "ns": 255726,
+          "replay_ns": 49825,
+          "rusage_peak_bytes": 20529152
         },
         {
           "child_peak_bytes": 0,
@@ -1523,11 +2759,11 @@
             11
           ],
           "expanded": 103,
-          "host_before_bytes": 20369408,
-          "host_peak_bytes": 20369408,
-          "ns": 338839,
-          "replay_ns": 86811,
-          "rusage_peak_bytes": 20267008
+          "host_before_bytes": 20385792,
+          "host_peak_bytes": 20385792,
+          "ns": 250067,
+          "replay_ns": 50636,
+          "rusage_peak_bytes": 20529152
         },
         {
           "child_peak_bytes": 0,
@@ -1536,11 +2772,11 @@
             11
           ],
           "expanded": 103,
-          "host_before_bytes": 20365312,
-          "host_peak_bytes": 20365312,
-          "ns": 334833,
-          "replay_ns": 66189,
-          "rusage_peak_bytes": 20262912
+          "host_before_bytes": 20381696,
+          "host_peak_bytes": 20381696,
+          "ns": 244258,
+          "replay_ns": 49985,
+          "rusage_peak_bytes": 20529152
         },
         {
           "child_peak_bytes": 0,
@@ -1549,11 +2785,11 @@
             11
           ],
           "expanded": 103,
-          "host_before_bytes": 20287488,
-          "host_peak_bytes": 20287488,
-          "ns": 364727,
-          "replay_ns": 66490,
-          "rusage_peak_bytes": 20242432
+          "host_before_bytes": 20381696,
+          "host_peak_bytes": 20381696,
+          "ns": 242946,
+          "replay_ns": 50446,
+          "rusage_peak_bytes": 20529152
         },
         {
           "child_peak_bytes": 0,
@@ -1562,16 +2798,99 @@
             11
           ],
           "expanded": 103,
-          "host_before_bytes": 20369408,
-          "host_peak_bytes": 20369408,
-          "ns": 336705,
-          "replay_ns": 65818,
-          "rusage_peak_bytes": 20267008
+          "host_before_bytes": 20385792,
+          "host_peak_bytes": 20385792,
+          "ns": 256807,
+          "replay_ns": 50275,
+          "rusage_peak_bytes": 20529152
+        },
+        {
+          "child_peak_bytes": 0,
+          "cost": [
+            3,
+            11
+          ],
+          "expanded": 103,
+          "host_before_bytes": 20230144,
+          "host_peak_bytes": 20230144,
+          "ns": 241824,
+          "replay_ns": 49214,
+          "rusage_peak_bytes": 20529152
         }
       ]
     },
     "reserve/cube": {
       "planner": [
+        {
+          "canonical_sticky_reads": 2,
+          "child_peak_bytes": 36884480,
+          "cost": [
+            1,
+            9
+          ],
+          "expanded": 41,
+          "host_before_bytes": 21864448,
+          "host_peak_bytes": 21958656,
+          "ns": 31511416,
+          "replay_ns": 98839,
+          "rusage_peak_bytes": 21819392
+        },
+        {
+          "canonical_sticky_reads": 2,
+          "child_peak_bytes": 36835328,
+          "cost": [
+            1,
+            9
+          ],
+          "expanded": 41,
+          "host_before_bytes": 21925888,
+          "host_peak_bytes": 22020096,
+          "ns": 31418987,
+          "replay_ns": 111247,
+          "rusage_peak_bytes": 21975040
+        },
+        {
+          "canonical_sticky_reads": 2,
+          "child_peak_bytes": 36888576,
+          "cost": [
+            1,
+            9
+          ],
+          "expanded": 41,
+          "host_before_bytes": 22016000,
+          "host_peak_bytes": 22110208,
+          "ns": 30884140,
+          "replay_ns": 101774,
+          "rusage_peak_bytes": 21970944
+        },
+        {
+          "canonical_sticky_reads": 2,
+          "child_peak_bytes": 36888576,
+          "cost": [
+            1,
+            9
+          ],
+          "expanded": 41,
+          "host_before_bytes": 22016000,
+          "host_peak_bytes": 22110208,
+          "ns": 31826721,
+          "replay_ns": 104628,
+          "rusage_peak_bytes": 21970944
+        },
+        {
+          "canonical_sticky_reads": 2,
+          "child_peak_bytes": 36835328,
+          "cost": [
+            1,
+            9
+          ],
+          "expanded": 41,
+          "host_before_bytes": 22016000,
+          "host_peak_bytes": 22110208,
+          "ns": 31391705,
+          "replay_ns": 99459,
+          "rusage_peak_bytes": 21970944
+        },
         {
           "canonical_sticky_reads": 2,
           "child_peak_bytes": 36872192,
@@ -1580,11 +2899,27 @@
             9
           ],
           "expanded": 41,
-          "host_before_bytes": 22601728,
-          "host_peak_bytes": 22683648,
-          "ns": 36896026,
-          "replay_ns": 161783,
-          "rusage_peak_bytes": 22544384
+          "host_before_bytes": 21864448,
+          "host_peak_bytes": 21958656,
+          "ns": 31058284,
+          "replay_ns": 99410,
+          "rusage_peak_bytes": 21823488
+        }
+      ],
+      "priced": [
+        {
+          "canonical_sticky_reads": 2,
+          "child_peak_bytes": 36888576,
+          "cost": [
+            1,
+            9
+          ],
+          "expanded": 41,
+          "host_before_bytes": 21966848,
+          "host_peak_bytes": 22061056,
+          "ns": 30470687,
+          "replay_ns": 98728,
+          "rusage_peak_bytes": 21889024
         },
         {
           "canonical_sticky_reads": 2,
@@ -1594,11 +2929,11 @@
             9
           ],
           "expanded": 41,
-          "host_before_bytes": 22556672,
-          "host_peak_bytes": 22638592,
-          "ns": 37558189,
-          "replay_ns": 145699,
-          "rusage_peak_bytes": 22495232
+          "host_before_bytes": 22016000,
+          "host_peak_bytes": 22110208,
+          "ns": 30914066,
+          "replay_ns": 98779,
+          "rusage_peak_bytes": 21970944
         },
         {
           "canonical_sticky_reads": 2,
@@ -1608,11 +2943,11 @@
             9
           ],
           "expanded": 41,
-          "host_before_bytes": 22552576,
-          "host_peak_bytes": 22634496,
-          "ns": 37294523,
-          "replay_ns": 145489,
-          "rusage_peak_bytes": 22495232
+          "host_before_bytes": 21966848,
+          "host_peak_bytes": 22061056,
+          "ns": 31680831,
+          "replay_ns": 100722,
+          "rusage_peak_bytes": 22016000
         },
         {
           "canonical_sticky_reads": 2,
@@ -1622,25 +2957,39 @@
             9
           ],
           "expanded": 41,
-          "host_before_bytes": 22495232,
-          "host_peak_bytes": 22577152,
-          "ns": 37250307,
-          "replay_ns": 146170,
-          "rusage_peak_bytes": 22413312
+          "host_before_bytes": 22011904,
+          "host_peak_bytes": 22106112,
+          "ns": 30924542,
+          "replay_ns": 95815,
+          "rusage_peak_bytes": 21970944
         },
         {
           "canonical_sticky_reads": 2,
-          "child_peak_bytes": 36864000,
+          "child_peak_bytes": 36884480,
           "cost": [
             1,
             9
           ],
           "expanded": 41,
-          "host_before_bytes": 22417408,
-          "host_peak_bytes": 22499328,
-          "ns": 36635013,
-          "replay_ns": 175013,
-          "rusage_peak_bytes": 22355968
+          "host_before_bytes": 22020096,
+          "host_peak_bytes": 22114304,
+          "ns": 31110862,
+          "replay_ns": 97938,
+          "rusage_peak_bytes": 21970944
+        },
+        {
+          "canonical_sticky_reads": 2,
+          "child_peak_bytes": 36884480,
+          "cost": [
+            1,
+            9
+          ],
+          "expanded": 41,
+          "host_before_bytes": 21958656,
+          "host_peak_bytes": 22052864,
+          "ns": 31508292,
+          "replay_ns": 101242,
+          "rusage_peak_bytes": 21889024
         }
       ],
       "reference": [
@@ -1651,11 +3000,11 @@
             9
           ],
           "expanded": 45,
-          "host_before_bytes": 20369408,
-          "host_peak_bytes": 20369408,
-          "ns": 251207,
-          "replay_ns": 110716,
-          "rusage_peak_bytes": 20267008
+          "host_before_bytes": 20381696,
+          "host_peak_bytes": 20381696,
+          "ns": 184598,
+          "replay_ns": 80051,
+          "rusage_peak_bytes": 20398080
         },
         {
           "child_peak_bytes": 0,
@@ -1664,11 +3013,11 @@
             9
           ],
           "expanded": 45,
-          "host_before_bytes": 20197376,
-          "host_peak_bytes": 20197376,
-          "ns": 298869,
-          "replay_ns": 119059,
-          "rusage_peak_bytes": 20242432
+          "host_before_bytes": 20381696,
+          "host_peak_bytes": 20381696,
+          "ns": 197477,
+          "replay_ns": 79290,
+          "rusage_peak_bytes": 20398080
         },
         {
           "child_peak_bytes": 0,
@@ -1677,11 +3026,11 @@
             9
           ],
           "expanded": 45,
-          "host_before_bytes": 20398080,
-          "host_peak_bytes": 20398080,
-          "ns": 250827,
-          "replay_ns": 108013,
-          "rusage_peak_bytes": 20291584
+          "host_before_bytes": 20381696,
+          "host_peak_bytes": 20381696,
+          "ns": 184729,
+          "replay_ns": 78068,
+          "rusage_peak_bytes": 20398080
         },
         {
           "child_peak_bytes": 0,
@@ -1690,11 +3039,11 @@
             9
           ],
           "expanded": 45,
-          "host_before_bytes": 20393984,
-          "host_peak_bytes": 20393984,
-          "ns": 254282,
-          "replay_ns": 111338,
-          "rusage_peak_bytes": 20291584
+          "host_before_bytes": 20258816,
+          "host_peak_bytes": 20258816,
+          "ns": 184959,
+          "replay_ns": 78157,
+          "rusage_peak_bytes": 20398080
         },
         {
           "child_peak_bytes": 0,
@@ -1703,11 +3052,24 @@
             9
           ],
           "expanded": 45,
-          "host_before_bytes": 20242432,
-          "host_peak_bytes": 20242432,
-          "ns": 262564,
-          "replay_ns": 119509,
-          "rusage_peak_bytes": 20242432
+          "host_before_bytes": 20258816,
+          "host_peak_bytes": 20258816,
+          "ns": 197398,
+          "replay_ns": 79409,
+          "rusage_peak_bytes": 20529152
+        },
+        {
+          "child_peak_bytes": 0,
+          "cost": [
+            1,
+            9
+          ],
+          "expanded": 45,
+          "host_before_bytes": 20258816,
+          "host_peak_bytes": 20258816,
+          "ns": 183927,
+          "replay_ns": 78869,
+          "rusage_peak_bytes": 20529152
         }
       ]
     },
@@ -1720,54 +3082,12 @@
             0,
             12
           ],
-          "expanded": 14,
-          "host_before_bytes": 22556672,
-          "host_peak_bytes": 22634496,
-          "ns": 20970251,
-          "replay_ns": 76615,
-          "rusage_peak_bytes": 22495232
-        },
-        {
-          "canonical_sticky_reads": 2,
-          "child_peak_bytes": 37019648,
-          "cost": [
-            0,
-            12
-          ],
-          "expanded": 14,
-          "host_before_bytes": 22507520,
-          "host_peak_bytes": 22585344,
-          "ns": 20728768,
-          "replay_ns": 77417,
-          "rusage_peak_bytes": 22544384
-        },
-        {
-          "canonical_sticky_reads": 2,
-          "child_peak_bytes": 37052416,
-          "cost": [
-            0,
-            12
-          ],
-          "expanded": 14,
-          "host_before_bytes": 22552576,
-          "host_peak_bytes": 22630400,
-          "ns": 21071933,
-          "replay_ns": 78698,
-          "rusage_peak_bytes": 22437888
-        },
-        {
-          "canonical_sticky_reads": 2,
-          "child_peak_bytes": 37019648,
-          "cost": [
-            0,
-            12
-          ],
-          "expanded": 14,
-          "host_before_bytes": 22433792,
-          "host_peak_bytes": 22511616,
-          "ns": 21142440,
-          "replay_ns": 78598,
-          "rusage_peak_bytes": 22360064
+          "expanded": 19,
+          "host_before_bytes": 22028288,
+          "host_peak_bytes": 22134784,
+          "ns": 18957586,
+          "replay_ns": 80512,
+          "rusage_peak_bytes": 21970944
         },
         {
           "canonical_sticky_reads": 2,
@@ -1776,12 +3096,154 @@
             0,
             12
           ],
+          "expanded": 19,
+          "host_before_bytes": 22016000,
+          "host_peak_bytes": 22122496,
+          "ns": 18374053,
+          "replay_ns": 65539,
+          "rusage_peak_bytes": 21970944
+        },
+        {
+          "canonical_sticky_reads": 2,
+          "child_peak_bytes": 37019648,
+          "cost": [
+            0,
+            12
+          ],
+          "expanded": 19,
+          "host_before_bytes": 22020096,
+          "host_peak_bytes": 22126592,
+          "ns": 18385136,
+          "replay_ns": 58037,
+          "rusage_peak_bytes": 21970944
+        },
+        {
+          "canonical_sticky_reads": 2,
+          "child_peak_bytes": 37019648,
+          "cost": [
+            0,
+            12
+          ],
+          "expanded": 19,
+          "host_before_bytes": 22024192,
+          "host_peak_bytes": 22130688,
+          "ns": 18523404,
+          "replay_ns": 61522,
+          "rusage_peak_bytes": 21970944
+        },
+        {
+          "canonical_sticky_reads": 2,
+          "child_peak_bytes": 37019648,
+          "cost": [
+            0,
+            12
+          ],
+          "expanded": 19,
+          "host_before_bytes": 21966848,
+          "host_peak_bytes": 22073344,
+          "ns": 18763305,
+          "replay_ns": 62324,
+          "rusage_peak_bytes": 22016000
+        },
+        {
+          "canonical_sticky_reads": 2,
+          "child_peak_bytes": 37019648,
+          "cost": [
+            0,
+            12
+          ],
+          "expanded": 19,
+          "host_before_bytes": 22024192,
+          "host_peak_bytes": 22130688,
+          "ns": 18219186,
+          "replay_ns": 59079,
+          "rusage_peak_bytes": 21970944
+        }
+      ],
+      "priced": [
+        {
+          "canonical_sticky_reads": 2,
+          "child_peak_bytes": 37011456,
+          "cost": [
+            0,
+            12
+          ],
           "expanded": 14,
-          "host_before_bytes": 22450176,
-          "host_peak_bytes": 22528000,
-          "ns": 20990471,
-          "replay_ns": 76735,
-          "rusage_peak_bytes": 22364160
+          "host_before_bytes": 21975040,
+          "host_peak_bytes": 22081536,
+          "ns": 26584767,
+          "replay_ns": 66160,
+          "rusage_peak_bytes": 22016000
+        },
+        {
+          "canonical_sticky_reads": 2,
+          "child_peak_bytes": 37019648,
+          "cost": [
+            0,
+            12
+          ],
+          "expanded": 14,
+          "host_before_bytes": 21872640,
+          "host_peak_bytes": 21979136,
+          "ns": 18190933,
+          "replay_ns": 62544,
+          "rusage_peak_bytes": 21684224
+        },
+        {
+          "canonical_sticky_reads": 2,
+          "child_peak_bytes": 37019648,
+          "cost": [
+            0,
+            12
+          ],
+          "expanded": 14,
+          "host_before_bytes": 22052864,
+          "host_peak_bytes": 22159360,
+          "ns": 18993794,
+          "replay_ns": 68453,
+          "rusage_peak_bytes": 22003712
+        },
+        {
+          "canonical_sticky_reads": 2,
+          "child_peak_bytes": 36978688,
+          "cost": [
+            0,
+            12
+          ],
+          "expanded": 14,
+          "host_before_bytes": 22020096,
+          "host_peak_bytes": 22126592,
+          "ns": 18395932,
+          "replay_ns": 62654,
+          "rusage_peak_bytes": 21970944
+        },
+        {
+          "canonical_sticky_reads": 2,
+          "child_peak_bytes": 37019648,
+          "cost": [
+            0,
+            12
+          ],
+          "expanded": 14,
+          "host_before_bytes": 22040576,
+          "host_peak_bytes": 22147072,
+          "ns": 19027945,
+          "replay_ns": 61672,
+          "rusage_peak_bytes": 21991424
+        },
+        {
+          "canonical_sticky_reads": 2,
+          "child_peak_bytes": 37015552,
+          "cost": [
+            0,
+            12
+          ],
+          "expanded": 14,
+          "host_before_bytes": 22024192,
+          "host_peak_bytes": 22130688,
+          "ns": 17724971,
+          "replay_ns": 54512,
+          "rusage_peak_bytes": 21970944
         }
       ],
       "reference": [
@@ -1792,11 +3254,11 @@
             12
           ],
           "expanded": 44,
-          "host_before_bytes": 20422656,
-          "host_peak_bytes": 20422656,
-          "ns": 225829,
-          "replay_ns": 52970,
-          "rusage_peak_bytes": 20635648
+          "host_before_bytes": 20258816,
+          "host_peak_bytes": 20258816,
+          "ns": 169977,
+          "replay_ns": 39761,
+          "rusage_peak_bytes": 20791296
         },
         {
           "child_peak_bytes": 0,
@@ -1805,11 +3267,11 @@
             12
           ],
           "expanded": 44,
-          "host_before_bytes": 20246528,
-          "host_peak_bytes": 20246528,
-          "ns": 241773,
-          "replay_ns": 55553,
-          "rusage_peak_bytes": 20635648
+          "host_before_bytes": 20385792,
+          "host_peak_bytes": 20385792,
+          "ns": 170246,
+          "replay_ns": 39179,
+          "rusage_peak_bytes": 20791296
         },
         {
           "child_peak_bytes": 0,
@@ -1818,11 +3280,11 @@
             12
           ],
           "expanded": 44,
-          "host_before_bytes": 20373504,
-          "host_peak_bytes": 20373504,
-          "ns": 246330,
-          "replay_ns": 55864,
-          "rusage_peak_bytes": 20635648
+          "host_before_bytes": 20226048,
+          "host_peak_bytes": 20226048,
+          "ns": 175605,
+          "replay_ns": 40380,
+          "rusage_peak_bytes": 20922368
         },
         {
           "child_peak_bytes": 0,
@@ -1831,11 +3293,11 @@
             12
           ],
           "expanded": 44,
-          "host_before_bytes": 20238336,
-          "host_peak_bytes": 20238336,
-          "ns": 265589,
-          "replay_ns": 57907,
-          "rusage_peak_bytes": 20635648
+          "host_before_bytes": 20217856,
+          "host_peak_bytes": 20217856,
+          "ns": 168554,
+          "replay_ns": 39069,
+          "rusage_peak_bytes": 20922368
         },
         {
           "child_peak_bytes": 0,
@@ -1844,11 +3306,24 @@
             12
           ],
           "expanded": 44,
-          "host_before_bytes": 20238336,
-          "host_peak_bytes": 20238336,
-          "ns": 251057,
-          "replay_ns": 54742,
-          "rusage_peak_bytes": 20635648
+          "host_before_bytes": 20381696,
+          "host_peak_bytes": 20381696,
+          "ns": 169115,
+          "replay_ns": 38829,
+          "rusage_peak_bytes": 20922368
+        },
+        {
+          "child_peak_bytes": 0,
+          "cost": [
+            0,
+            12
+          ],
+          "expanded": 44,
+          "host_before_bytes": 20385792,
+          "host_peak_bytes": 20385792,
+          "ns": 168464,
+          "replay_ns": 39299,
+          "rusage_peak_bytes": 20922368
         }
       ]
     },
@@ -1861,12 +3336,98 @@
             0,
             11
           ],
+          "expanded": 15,
+          "host_before_bytes": 21884928,
+          "host_peak_bytes": 21983232,
+          "ns": 18180843,
+          "replay_ns": 76786,
+          "rusage_peak_bytes": 21835776
+        },
+        {
+          "canonical_sticky_reads": 2,
+          "child_peak_bytes": 36880384,
+          "cost": [
+            0,
+            11
+          ],
+          "expanded": 15,
+          "host_before_bytes": 21942272,
+          "host_peak_bytes": 22040576,
+          "ns": 17649109,
+          "replay_ns": 71989,
+          "rusage_peak_bytes": 21864448
+        },
+        {
+          "canonical_sticky_reads": 2,
+          "child_peak_bytes": 36896768,
+          "cost": [
+            0,
+            11
+          ],
+          "expanded": 15,
+          "host_before_bytes": 22016000,
+          "host_peak_bytes": 22114304,
+          "ns": 18451662,
+          "replay_ns": 67492,
+          "rusage_peak_bytes": 21970944
+        },
+        {
+          "canonical_sticky_reads": 2,
+          "child_peak_bytes": 36888576,
+          "cost": [
+            0,
+            11
+          ],
+          "expanded": 15,
+          "host_before_bytes": 22020096,
+          "host_peak_bytes": 22118400,
+          "ns": 18532965,
+          "replay_ns": 74803,
+          "rusage_peak_bytes": 21970944
+        },
+        {
+          "canonical_sticky_reads": 2,
+          "child_peak_bytes": 36880384,
+          "cost": [
+            0,
+            11
+          ],
+          "expanded": 15,
+          "host_before_bytes": 22020096,
+          "host_peak_bytes": 22118400,
+          "ns": 18759977,
+          "replay_ns": 74413,
+          "rusage_peak_bytes": 21970944
+        },
+        {
+          "canonical_sticky_reads": 2,
+          "child_peak_bytes": 36888576,
+          "cost": [
+            0,
+            11
+          ],
+          "expanded": 15,
+          "host_before_bytes": 21889024,
+          "host_peak_bytes": 21987328,
+          "ns": 18434917,
+          "replay_ns": 74012,
+          "rusage_peak_bytes": 21827584
+        }
+      ],
+      "priced": [
+        {
+          "canonical_sticky_reads": 2,
+          "child_peak_bytes": 36888576,
+          "cost": [
+            0,
+            11
+          ],
           "expanded": 13,
-          "host_before_bytes": 22568960,
-          "host_peak_bytes": 22642688,
-          "ns": 20575267,
-          "replay_ns": 95373,
-          "rusage_peak_bytes": 22511616
+          "host_before_bytes": 22020096,
+          "host_peak_bytes": 22118400,
+          "ns": 17395175,
+          "replay_ns": 67763,
+          "rusage_peak_bytes": 21970944
         },
         {
           "canonical_sticky_reads": 2,
@@ -1876,11 +3437,39 @@
             11
           ],
           "expanded": 13,
-          "host_before_bytes": 22552576,
-          "host_peak_bytes": 22626304,
-          "ns": 20528207,
-          "replay_ns": 95073,
-          "rusage_peak_bytes": 22495232
+          "host_before_bytes": 21889024,
+          "host_peak_bytes": 21987328,
+          "ns": 18277289,
+          "replay_ns": 83807,
+          "rusage_peak_bytes": 21827584
+        },
+        {
+          "canonical_sticky_reads": 2,
+          "child_peak_bytes": 36888576,
+          "cost": [
+            0,
+            11
+          ],
+          "expanded": 13,
+          "host_before_bytes": 21921792,
+          "host_peak_bytes": 22020096,
+          "ns": 18483400,
+          "replay_ns": 85139,
+          "rusage_peak_bytes": 21843968
+        },
+        {
+          "canonical_sticky_reads": 2,
+          "child_peak_bytes": 36888576,
+          "cost": [
+            0,
+            11
+          ],
+          "expanded": 13,
+          "host_before_bytes": 22016000,
+          "host_peak_bytes": 22114304,
+          "ns": 18739927,
+          "replay_ns": 68774,
+          "rusage_peak_bytes": 21970944
         },
         {
           "canonical_sticky_reads": 2,
@@ -1890,39 +3479,25 @@
             11
           ],
           "expanded": 13,
-          "host_before_bytes": 22405120,
-          "host_peak_bytes": 22478848,
-          "ns": 20429298,
-          "replay_ns": 96234,
-          "rusage_peak_bytes": 22343680
+          "host_before_bytes": 22016000,
+          "host_peak_bytes": 22114304,
+          "ns": 18462829,
+          "replay_ns": 76816,
+          "rusage_peak_bytes": 21970944
         },
         {
           "canonical_sticky_reads": 2,
-          "child_peak_bytes": 36884480,
+          "child_peak_bytes": 36888576,
           "cost": [
             0,
             11
           ],
           "expanded": 13,
-          "host_before_bytes": 22552576,
-          "host_peak_bytes": 22626304,
-          "ns": 21416595,
-          "replay_ns": 100140,
-          "rusage_peak_bytes": 22495232
-        },
-        {
-          "canonical_sticky_reads": 2,
-          "child_peak_bytes": 36884480,
-          "cost": [
-            0,
-            11
-          ],
-          "expanded": 13,
-          "host_before_bytes": 22396928,
-          "host_peak_bytes": 22470656,
-          "ns": 20783511,
-          "replay_ns": 101893,
-          "rusage_peak_bytes": 22343680
+          "host_before_bytes": 22020096,
+          "host_peak_bytes": 22118400,
+          "ns": 18721139,
+          "replay_ns": 81554,
+          "rusage_peak_bytes": 21970944
         }
       ],
       "reference": [
@@ -1933,11 +3508,11 @@
             11
           ],
           "expanded": 30,
-          "host_before_bytes": 20365312,
-          "host_peak_bytes": 20365312,
-          "ns": 189584,
-          "replay_ns": 66259,
-          "rusage_peak_bytes": 20504576
+          "host_before_bytes": 20377600,
+          "host_peak_bytes": 20377600,
+          "ns": 142795,
+          "replay_ns": 47611,
+          "rusage_peak_bytes": 20791296
         },
         {
           "child_peak_bytes": 0,
@@ -1946,11 +3521,11 @@
             11
           ],
           "expanded": 30,
-          "host_before_bytes": 20357120,
-          "host_peak_bytes": 20357120,
-          "ns": 213791,
-          "replay_ns": 67181,
-          "rusage_peak_bytes": 20504576
+          "host_before_bytes": 20381696,
+          "host_peak_bytes": 20381696,
+          "ns": 146261,
+          "replay_ns": 49965,
+          "rusage_peak_bytes": 20791296
         },
         {
           "child_peak_bytes": 0,
@@ -1959,11 +3534,11 @@
             11
           ],
           "expanded": 30,
-          "host_before_bytes": 20205568,
-          "host_peak_bytes": 20205568,
-          "ns": 189034,
-          "replay_ns": 67060,
-          "rusage_peak_bytes": 20504576
+          "host_before_bytes": 20242432,
+          "host_peak_bytes": 20242432,
+          "ns": 149336,
+          "replay_ns": 47251,
+          "rusage_peak_bytes": 20791296
         },
         {
           "child_peak_bytes": 0,
@@ -1972,11 +3547,11 @@
             11
           ],
           "expanded": 30,
-          "host_before_bytes": 20213760,
-          "host_peak_bytes": 20213760,
-          "ns": 215573,
-          "replay_ns": 69625,
-          "rusage_peak_bytes": 20504576
+          "host_before_bytes": 20414464,
+          "host_peak_bytes": 20414464,
+          "ns": 143066,
+          "replay_ns": 48864,
+          "rusage_peak_bytes": 20791296
         },
         {
           "child_peak_bytes": 0,
@@ -1985,11 +3560,24 @@
             11
           ],
           "expanded": 30,
-          "host_before_bytes": 20213760,
-          "host_peak_bytes": 20213760,
-          "ns": 197396,
-          "replay_ns": 69935,
-          "rusage_peak_bytes": 20504576
+          "host_before_bytes": 20385792,
+          "host_peak_bytes": 20385792,
+          "ns": 142405,
+          "replay_ns": 48734,
+          "rusage_peak_bytes": 20791296
+        },
+        {
+          "child_peak_bytes": 0,
+          "cost": [
+            0,
+            11
+          ],
+          "expanded": 30,
+          "host_before_bytes": 20381696,
+          "host_peak_bytes": 20381696,
+          "ns": 147373,
+          "replay_ns": 48933,
+          "rusage_peak_bytes": 20791296
         }
       ]
     }
