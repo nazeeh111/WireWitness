@@ -217,6 +217,20 @@ class ModelTests(unittest.TestCase):
         with self.assertRaisesRegex(Limit, "legal pin words"):
             Campaign(9, [0], [(0, i, 0, 0, i) for i in range(257)], "boolean")
 
+    def test_unit_fees_skip_solver_only_on_a_tight_walk(self):
+        c = Campaign(3, [0], [(0, i, int(i == 7), 0, i) for i in range(8)], "boolean")
+        with patch("wirewitness.trial_search._solve", side_effect=AssertionError("solver")):
+            record, _ = plan(c, Budget(30))
+        steps, lower = _read_plan(c, record)
+        self.assertEqual((lower, len(steps), record["corrections"]), (9, 9, []))
+        self.assertTrue(closes(prices(c, record, lower)))
+        self.assertTrue(closes(passes(c, steps)))
+        with patch("wirewitness.trial_search.prices", side_effect=Limit("needs prices")):
+            # The first word is forced to repeat before the second can occur.
+            repeat = Campaign(1, [0], [(0, 0, 0, 1, 0), (1, 0, 0, 2, 0), (2, 1, 1, 0, 0)], "boolean")
+            with self.assertRaisesRegex(Limit, "needs prices"):
+                plan(repeat, Budget(30))
+
     def test_corrupt_schedules(self):
         c, rows = redundant()
         for bad in (rows + [rows[0]], rows[1:], [[0, 7, False, 4]], [[0, 0, 0, 1]], [[2, 7, 0, 2]]):

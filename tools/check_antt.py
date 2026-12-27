@@ -145,6 +145,12 @@ JOBS = [
         ("pair-walk", "all-sites", "global-bound"),
     ),
     (
+        "tag",
+        "theory/tag/Lib.antt",
+        (),
+        ("tag-check", "tag-certificate"),
+    ),
+    (
         "observability",
         "theory/src/Lib.antt",
         (),
@@ -1495,6 +1501,7 @@ def check(args, folder):
             ),
             "disjoint": ("firsthit",),
             "packing": ("firsthit", "disjoint"),
+            "tag": ("firsthit", "disjoint", "packing"),
             "sticky": ("access",),
             "allocation": ("access", "sticky"),
             "plans": ("access", "sticky", "allocation"),

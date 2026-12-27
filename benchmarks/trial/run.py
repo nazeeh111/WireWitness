@@ -260,7 +260,7 @@ def worker(method):
     """Time one mixed search and its separate exhaustive replay."""
     data, family = json.load(sys.stdin)
     start, moves, width = data
-    if method == "planner":
+    if method != "reference":
         sys.path.insert(0, str(ROOT / "src"))
         from wirewitness.common import Budget
         from wirewitness.trial_model import Campaign
@@ -269,9 +269,9 @@ def worker(method):
     require(maxrss(children=True) == 0, "A child ran before search")
     before = host_peak()
     t0 = time.perf_counter_ns()
-    if method == "planner":
+    if method != "reference":
         c = Campaign(width, [start], moves, family)
-        record, effort = plan(c, Budget(180))
+        record, effort = plan(c, Budget(180), unit_first=method == "planner")
         steps = c.play(record["path"])
         cost = sum(x["raw"] for x in steps if x), len(steps)
     else:
@@ -290,20 +290,22 @@ def worker(method):
     }
     t0 = time.perf_counter_ns()
     replay = Machine(*data, family)
-    if method == "planner":
+    if method != "reference":
         check_steps(replay, steps, {"raw": cost[0], "clocks": cost[1]})
     else:
         require(not replay.survivors(route), "Measured witness failed exhaustive replay")
     result["replay_ns"] = time.perf_counter_ns() - t0
-    if method == "planner":
+    if method != "reference":
         result["canonical_sticky_reads"] = sum(x["read"] for x in steps if x)
     print(json.dumps(result))
 
 
 def measure(data, family, expected, repeat):
-    rows = {"reference": [], "planner": []}
+    rows = {"reference": [], "planner": [], "priced": []}
+    methods = list(rows)
     for i in range(repeat):
-        for method in list(rows)[:: (-1 if i % 2 else 1)]:
+        offset = i % len(methods)
+        for method in methods[offset:] + methods[:offset]:
             row = json.loads(
                 subprocess.check_output(
                     [sys.executable, "-B", __file__, "--worker", method],
@@ -312,13 +314,14 @@ def measure(data, family, expected, repeat):
                 )
             )
             require(row["cost"] == [expected["raw"], expected["clocks"]], "Measured cost mismatch")
-            require((row["child_peak_bytes"] > 0) == (method == "planner"), "Unexpected child RSS")
+            if method != "planner":
+                require((row["child_peak_bytes"] > 0) == (method == "priced"), "Unexpected child RSS")
             rows[method].append(row)
     return rows
 
 
 def memory_control():
-    """Run both searches from a deliberately large driver on a tiny common graph."""
+    """Run all three searches from a deliberately large driver on a tiny common graph."""
     data = [0, [[0, 0, 0, 0, 0], [0, 1, 1, 0, 1]], 1]
     pad = b"x" * (64 << 20)
     results = measure(data, "boolean", {"raw": 0, "clocks": 3}, 1)
@@ -406,7 +409,7 @@ if __name__ == "__main__":
     parser.add_argument("--native", action="store_true", help="also build and replay each ww trial")
     parser.add_argument("--measure", type=Path, help="fresh file for host search measurements")
     parser.add_argument("--repeat", type=int, choices=range(1, 11), default=3)
-    parser.add_argument("--worker", choices=["reference", "planner"], help=argparse.SUPPRESS)
+    parser.add_argument("--worker", choices=["reference", "planner", "priced"], help=argparse.SUPPRESS)
     args = parser.parse_args()
     if args.worker:
         worker(args.worker)

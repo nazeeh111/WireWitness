@@ -1,0 +1,107 @@
+-- Interpret one compressed tag at a vertex. A mixed tag marks every
+-- rival, even if they can only fire on mutually exclusive histories.
+-- Tags can use any type. Only the displayed inequalities are needed.
+from std.Bool use Bool, true, false, true≢false, Bool-discrete
+from std.List use List, [], ◌∷◌
+from std.Logic use inl, inr, ◌⊎◌, ◌≢◌
+from std.Path use refl, sym, subst, ◌≡◌, ◌∙◌
+from firsthit use Listed
+from packing use Match, Flow, Check, Pairs, Certificate, Local
+
+-- The truth-table test verifies both directions. Only this one is needed.
+abbrev pub Own : {T : Type 0} → T → T → Bool → Bool → Type 0
+Own owner i r a = a ≢ r → owner ≡ i
+
+mod _ {T : Type 0} where
+    raw : (o i j : T) (r a b : Bool) → i ≢ j → Own o i r a → Own o j r b → Match r a b
+    raw o i j r a b apart left right = elim (Bool-discrete a r) [
+        yes same ↦ inl same
+      | no diff ↦ elim (Bool-discrete b r) [
+            yes same ↦ inr same
+          | no other ↦ absurd (apart (sym (left diff) ∙ right other)) ] ]
+
+    fires : (o i : T) (r a : Bool) → Own o i r a → r ≡ false → a ≡ true → o ≡ i
+    fires o i r a own quiet high = own (λ eq. true≢false (sym high ∙ eq ∙ quiet))
+
+    mod _ (blank mixed outside : T) where
+        abbrev pub Valid : T → Type 0
+        Valid i = (i ≢ blank) × (i ≢ mixed)
+
+        abbrev pub Marked : T → T → Type 0
+        Marked s i = (s ≡ i) ⊎ (s ≡ mixed)
+
+        abbrev Keep : T → T → Type 0
+        Keep s t = (s ≡ blank) ⊎ ((t ≡ mixed) ⊎ (t ≡ s))
+
+        abbrev Add : T → T → T → Type 0
+        Add s t o = o ≢ blank → Marked t o × ((s ≡ blank) ⊎ (s ≡ o))
+
+        -- This is the guard and the three successful comparisons on a
+        -- reference-low move s -> t whose word has owner o.
+        abbrev pub Gates : T → T → T → Bool → Type 0
+        Gates s t o r = s ≢ outside → r ≡ false → (t ≢ outside) × Keep s t × Add s t o
+
+        incompatible : (s i j : T) → i ≢ j → j ≢ mixed → Marked s i → s ≡ j → ⊥
+        incompatible s i j apart plain (inl exact) same = apart (sym exact ∙ same)
+        incompatible s i j apart plain (inr all) same = plain (sym same ∙ all)
+
+        mod _ (distinct : blank ≢ mixed) where
+            retain : (s t i : T) → Valid i → Keep s t → Marked s i → Marked t i
+            retain s t i valid (inl none) active =
+                absurd (incompatible s i blank valid.0 distinct active none)
+            retain s t i valid (inr (inl all)) active = inr all
+            retain s t i valid (inr (inr same)) active =
+                subst (λ v. Marked v i) (sym same) active
+
+            transfer : (s t o i j : T) (r a b : Bool) → Valid i → Valid j → i ≢ j →
+                Own o i r a → Own o j r b → r ≡ false → Keep s t → Add s t o →
+                Flow (Marked s i) (Marked t i) a b
+            transfer s t o i j r a b vi vj apart left right quiet keep add =
+                (λ entered. elim entered [
+                    inl was ↦ retain s t i vi keep was
+                  | inr hit ↦ let id = fires o i r a left quiet hit in
+                        subst (Marked t) id (add (λ eq. vi.0 (sym id ∙ eq))).0 ],
+                 λ was hit. let id = fires o j r b right quiet hit in
+                    elim (add (λ eq. vj.0 (sym id ∙ eq))).1 [
+                        inl none ↦ incompatible s i blank vi.0 distinct was none
+                      | inr same ↦ incompatible s i j apart vj.1 was (same ∙ id) ])
+
+            pub tag-check : (s t o i j : T) (r a b : Bool) → Valid i → Valid j → i ≢ j →
+                Own o i r a → Own o j r b → Gates s t o r →
+                Check r a b (s ≢ outside) (t ≢ outside)
+                    (Marked s i) (Marked s j) (Marked t i) (Marked t j)
+            tag-check s t o i j r a b vi vj apart left right gates =
+                (raw o i j r a b apart left right, λ live quiet.
+                    let checks = gates live quiet in
+                    (checks.0,
+                     transfer s t o i j r a b vi vj apart left right quiet checks.1 checks.2,
+                     transfer s t o j i r b a vj vi (λ eq. apart (sym eq))
+                        right left quiet checks.1 checks.2))
+
+            mod _ {S W C : Type 0} (arc : S → W → S → Type 0) (tag : S → T)
+                  (owner : W → T) (index : C → T) (f : W → Bool) (alarm : C → W → Bool)
+                  (checked : (s : S) (w : W) (t : S) → arc s w t →
+                      Gates (tag s) (tag t) (owner w) (f w)) where
+                abbrev pub Rival : C → Type 0
+                Rival x = Valid (index x) × ((s : S) (w : W) (t : S) → arc s w t →
+                    Own (owner w) (index x) (f w) (alarm x w))
+
+                abbrev live : S → Type 0
+                live s = tag s ≢ outside
+
+                abbrev marks : C → S → Type 0
+                marks x s = Marked (tag s) (index x)
+
+                edge : (x y : C) → Rival x → Rival y → index x ≢ index y →
+                    Local arc live f (alarm x) (alarm y) (marks x) (marks y)
+                edge x y vx vy apart s w t step =
+                    tag-check (tag s) (tag t) (owner w) (index x) (index y)
+                        (f w) (alarm x w) (alarm y w) vx.0 vy.0 apart
+                        (vx.1 s w t step) (vy.1 s w t step) (checked s w t step)
+
+                pub tag-certificate : (cs : List C) → ((x : C) → Listed x cs → Rival x) →
+                    Pairs (λ x y. index x ≢ index y) cs → Certificate arc live f alarm marks cs
+                tag-certificate [] valid apart = tt
+                tag-certificate (x ∷ xs) valid apart =
+                    (λ y h. edge x y (valid x (inl refl)) (valid y (inr h)) (apart.0 y h),
+                     tag-certificate xs (λ y h. valid y (inr h)) apart.1)
