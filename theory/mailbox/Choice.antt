@@ -1,0 +1,46 @@
+-- The whole family of four-entry shopping lists, including byte-wide data.
+-- Admission or the bus alone already exceeds budget. Without either,
+-- each submitted collision forces one of the two remaining probes.
+mail-forced : (o r a d : Bool) → price mail-prices [ o,r,a,d ] ≤ 2 →
+    hits mail-prices mail-ledger [ o,r,a,d ] → [ o,r,a,d ] ≡ mail-plan
+mail-forced false false true d cheap hit = absurd omega
+mail-forced false true true d cheap hit = absurd omega
+mail-forced true false true d cheap hit = absurd omega
+mail-forced true true true d cheap hit = absurd omega
+mail-forced false false false true cheap hit = absurd omega
+mail-forced false true false true cheap hit = absurd omega
+mail-forced true false false true cheap hit = absurd omega
+mail-forced true true false true cheap hit = absurd omega
+mail-forced false false false false cheap hit = absurd hit.0
+mail-forced false true false false cheap hit = absurd hit.0
+mail-forced true false false false cheap hit = absurd hit.1.0
+mail-forced true true false false cheap hit = refl
+
+pub mail-optimum : Optimum 14 mail-source 1 18 [ 2, 5 ] mail-groups mail-prices mail-plan mail-detector 10 2
+mail-optimum = mail-optimal mail-accepted
+
+pub mail-unique : (occupancy reader admission bus : Bool) (alarm : Word → Bool) →
+    Exact 14 mail-source 1 18 [ 2,5 ] mail-groups [ occupancy, reader, admission, bus ] alarm →
+    price mail-prices [ occupancy, reader, admission, bus ] ≤ 2 →
+    [ occupancy, reader, admission, bus ] ≡ [ true, true, false, false ]
+mail-unique o r a d alarm exact cheap =
+    let pairs = (mail-verdicts mail-accepted).1.1.1.1.0.1 in
+    mail-forced o r a d cheap
+      (witnessed-hits 14 mail-source 1 18 [ 2, 5 ] mail-groups mail-prices mail-ledger
+         mail-trials pairs [ o,r,a,d ] alarm exact)
+
+-- Evaluate the detector on its selected observation word.
+pub mail-trigger : (put full take ack : Bool) →
+    monitor mail-detector 10 [ [ put, ack ], [ full ], [ take ] ] ≡ (put && full && not take)
+mail-trigger false full take ack = refl
+mail-trigger true false take ack = refl
+mail-trigger true true false ack = refl
+mail-trigger true true true ack = refl
+
+-- The quoted source and the same detector agree for every data byte.
+pub mail-dropped : (put full take ack d0 d1 d2 d3 d4 d5 d6 d7 : Bool) →
+    value mail-source [ false, true, put, full, take, ack, d0, d1, d2, d3, d4, d5, d6, d7 ] 18 ≡
+        (put && full && not take)
+mail-dropped put full take ack d0 d1 d2 d3 d4 d5 d6 d7 =
+    let bs = [ false, true, put, full, take, ack, d0, d1, d2, d3, d4, d5, d6, d7 ] in
+    sym (mail-optimum.1 bs (refl, refl, refl) refl) ∙ mail-trigger put full take ack

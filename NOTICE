@@ -19,8 +19,9 @@ See src/wirewitness/static/plex-mono-license.txt
 Both were obtained from https://github.com/fontsource/font-files at
 f2c88fb3456fd56ffb62c2c189e8360c44ac58b8.
 
-The Linux distribution includes a checker compiled with Rattle and linked
-with its libraries. It includes upstream license and attribution files
+The Linux distribution includes two checkers compiled with Rattle and linked
+with its libraries. The descriptor read loop and its proofs in replay/ adapt
+the Rattle cat example under the Apache License, Version 2.0. It includes upstream license and attribution files
 under licenses/, including rattle/NOTICE and rattle/library/third_party/.
 
 Rattle
@@ -33,6 +34,11 @@ was written by Dan Gisselquist of Gisselquist Technology, LLC. The source
 grants this design to the public domain. The streaming monitor and its
 test fixtures use this particular revision.
 https://github.com/ZipCPU/wb2axip/blob/2e8d3bc2d26ddc33d1881022a2a2b9d3f0c16b9b/rtl/sfifo.v
+
+The unmodified arbiter.v and priority_encoder.v in integration/arbiter/
+are copyright (c) 2014-2021 Alex Forencich. Both files retain their MIT
+permission notice and disclaimer.
+https://github.com/alexforencich/verilog-axis/tree/48ff7a7e2ef782cf778d47910cf85835c64b1bce/rtl
 
 The unmodified AXI Stream register in integration/axis_scan/axis_register.v
 is copyright (c) 2014-2018 Alex Forencich. The MIT permission notice and
@@ -63,6 +69,6 @@ https://github.com/olofk/serv/blob/f200eb2ed7b69ac1c6b8eddd47654522aeee5ce8/rtl/
 
 Other third-party RTL used for measurements is fetched separately.
 Its original license terms apply. See benchmarks/sources.json and the
-arbiter and WBScope integration guides for source revisions. The bundled
+WBScope integration guide for source revisions. The bundled
 examples, scope bridge and testbenches are WireWitness project material.
 WireWitness is an independent project.

@@ -11,9 +11,9 @@ import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from . import __version__, proof
+from . import __version__, proof, replay
 from .common import Budget, Error, Limit
-from .engine import Project, verify_bundle, write_bundle
+from .engine import MAX_FILE_BYTES, Project, verify_bundle, write_bundle
 from .spec import load_project
 
 EXAMPLES = Path(__file__).with_name("examples")
@@ -59,8 +59,11 @@ def doctor():
             summary = f"version check exited {p.returncode}" + (" (optional)" if not required else "")
         print(f"  {name:<19} {summary}")
         ok &= p.returncode == 0 or not required
-    print(f"  {'Rattle kernel':<19} {proof.executable() or 'missing'}")
-    if proof.executable():
+    kernel = proof.executable()
+    print(f"  {'Rattle kernel':<19} {kernel or 'missing'}")
+    companion = replay.executable(kernel)
+    print(f"  {'Rattle replay':<19} {companion or 'absent (legacy kernel only)'}")
+    if kernel:
         from .matrix import Matrix
         from .model_claim import ModelClaim
         from .obligations import Problem
@@ -94,10 +97,23 @@ def doctor():
         print(
             "  Native split tree, price, impossibility, detector, prefix and matrix self-tests passed"
         )
+        if accepted.replay_hash:
+            print(f"  Confined replay passed  {accepted.replay_hash}")
     else:
         print("  Build the kernel for checked results. Use --explore only for preliminary searches.")
         ok = False
     return 0 if ok else 1
+
+
+def replay_file(args):
+    report = replay.transcript(args.file, proof.executable(), args.timeout, MAX_FILE_BYTES)
+    if args.json:
+        print(json.dumps(report, sort_keys=True))
+        return
+    print(f"Rattle accepted {report['bytes']:,} transcript bytes")
+    print(f"  Transcript SHA-256  {report['transcript_sha256']}")
+    print(f"  Checker SHA-256     {report['replay_sha256']}")
+    print("Transcript only. Use project verification to bind the claims to RTL and sampling.")
 
 
 def load(args):
@@ -486,6 +502,10 @@ def parser():
         return c
 
     command("doctor", lambda _: doctor(), "check local tool availability")
+    reader = command("replay", replay_file, "check a closed.ww transcript without RTL or EDA tools")
+    reader.add_argument("file", type=Path, help="path to closed.ww")
+    reader.add_argument("--timeout", type=int, default=90)
+    reader.add_argument("--json", action="store_true")
     init = command("init", example, "copy an editable example")
     init.add_argument("out", type=Path)
     choices = sorted(p.stem for p in EXAMPLES.glob("*.json"))

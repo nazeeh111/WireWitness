@@ -1,0 +1,46 @@
+-- Three independent one-byte changes, each preserving decimal syntax and
+-- the shape of all six requests. Byte offsets count from zero.
+abbrev mail-modified : ℕ → Terms → OutputCircuit → List ReplayItem
+mail-modified claim terms output = set mail-batch 4 (typed (joint 0 claim terms output))
+
+-- A lower price with the same two-bit plan is impossible.
+pub mail-wrong-price : ByteAccepted (set mail-bytes 1629 49) → ⊥
+mail-wrong-price accepted =
+    let bytes = set mail-bytes 1629 49 in
+    let batch = mail-modified 1 mail-offer mail-output in
+    let read = decimal?-sound bytes 0 false (batch-words batch) refl in
+    let ok = (stream-sound bytes batch accepted read mail-shapes).1 in
+    absurd (omega ok.1.1.1.1.0.3.0)
+
+-- Flipping the occupancy of the first clear witness makes the pair
+-- identical. Its two events would have to be both true and false.
+pub mail-wrong-witness : ByteAccepted (set mail-bytes 1850 49) → ⊥
+mail-wrong-witness accepted =
+    let bytes = set mail-bytes 1850 49 in
+    let x = mail-input true false in
+    let trials = trial x x (trial x (mail-input true true) finished) in
+    let terms : Terms = (mail-offer.0, mail-groups, mail-prices, mail-ledger, trials) in
+    let batch = mail-modified 2 terms mail-output in
+    let read = decimal?-sound bytes 0 false (batch-words batch) refl in
+    let ok = (stream-sound bytes batch accepted read mail-shapes).1 in
+    let pair = ok.1.1.1.1.0.1.0 in
+    true≢false (sym pair.4 ∙ pair.5)
+
+-- Replacing root 10 with 00 leaves an in-range detector. It now says
+-- false on the very execution whose positive event the ledger proves.
+pub mail-wrong-root : ByteAccepted (set mail-bytes 1902 48) → ⊥
+mail-wrong-root accepted =
+    let bytes = set mail-bytes 1902 48 in
+    let output : OutputCircuit = (mail-plan, mail-detector, 0, mail-cover) in
+    let batch = mail-modified 2 mail-offer output in
+    let read = decimal?-sound bytes 0 false (batch-words batch) refl in
+    let circuit : DetectorFit mail-groups 4 14 mail-plan mail-detector 0 mail-cover =
+        (mail-circuit.0, mail-circuit.1, omega, mail-circuit.3) in
+    let shape : Shapes batch =
+        (omega, (omega, (omega, (omega,
+           (((mail-model, mail-group-bounds, mail-account), circuit), (omega, refl)))))) in
+    let ok = (stream-sound bytes batch accepted read shape).1 in
+    let verdict = ok.1.1.1.1.0 in
+    let pair = verdict.1.0 in
+    let alarm = verdict.3.1 (mail-input true false) pair.0 pair.2 in
+    true≢false (sym pair.4 ∙ sym alarm)

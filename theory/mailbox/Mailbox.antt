@@ -1,0 +1,119 @@
+-- Reconstruct all six questions independently of the input bytes.
+-- The archive fixes history and delay at zero and admits arbitrary entry states.
+abbrev mail-source : List Gate
+mail-source = [ (4,4), (3,14), (15,15), (2,16), (17,17) ]
+
+abbrev mail-input : Bool → Bool → List Bool
+mail-input full take =
+    [ false, true, true, full, take, false, false, false, false, false, false, false, false, false ]
+
+abbrev mail-zero : List Rail
+mail-zero = [ pin false, pin false, pin false, pin false, pin false, pin false, pin false, pin false, pin false ]
+
+abbrev mail-state : Bool → Bool → List Rail
+mail-state full take = pin true ∷ pin full ∷ pin take ∷ mail-zero
+
+abbrev mail-first : Bool → List Rail
+mail-first full = pin false ∷ pin true ∷ mail-state full false
+
+abbrev mail-both : Bool → Bool → List Rail
+mail-both full take = mail-first true ++ mail-state full take
+
+-- The two 107-gate collision checks each compare thirteen pairs of wires.
+abbrev same-wire : ℕ → ℕ → ℕ → List Gate
+same-wire a b start =
+    [ (a,b), (a,start), (b,start), (start + 1,start + 2), (start + 3,start + 3) ]
+
+abbrev mail-pair : ℕ → ℕ → List Gate
+mail-pair u v =
+    [ (4,4), (3,26), (27,27), (2,28), (29,29), (16,16), (15,31), (32,32), (14,33), (34,34) ] ++
+    same-wire 5 17 36 ++ same-wire 6 18 41 ++ same-wire 7 19 46 ++ same-wire 8 20 51 ++
+    same-wire 9 21 56 ++ same-wire 10 22 61 ++ same-wire 11 23 66 ++ same-wire 12 24 71 ++
+    same-wire 13 25 76 ++ same-wire 3 15 81 ++ same-wire 2 14 86 ++
+    same-wire 27 32 91 ++ same-wire 4 16 96 ++
+    [ (45,50), (101,101), (55,60), (103,103), (65,70), (105,105), (75,80), (107,107),
+      (102,104), (109,109), (106,108), (111,111), (110,112), (113,113), (1,1), (115,115),
+      (30,34), (117,117), (40,90), (119,119), (u,v), (121,121), (94,114), (123,123),
+      (116,118), (125,125), (120,122), (127,127), (126,128), (129,129), (124,130), (131,131) ]
+
+-- Base probes put and ack are wires 2 and 5. The paid groups are
+-- occupancy, reader, admission and the eight-bit data bus.
+abbrev mail-groups : Groups
+mail-groups = group [ 3 ] (group [ 4 ] (group [ 15 ] (group [ 6, 7, 8, 9, 10, 11, 12, 13 ] empty)))
+
+abbrev mail-prices : Row
+mail-prices = slot 1 true (slot 1 false (slot 4 true (slot 8 false end)))
+
+abbrev mail-ledger : Ledger
+mail-ledger = debit 1 (slot 0 false (slot 1 true (slot 3 true (slot 8 false end))))
+    (debit 1 (slot 0 false (slot 0 false (slot 2 false (slot 8 false end)))) settled)
+
+abbrev mail-trials : Trials
+mail-trials = trial (mail-input true false) (mail-input false false)
+    (trial (mail-input true false) (mail-input true true) finished)
+
+abbrev mail-offer : Terms
+mail-offer = ((14, [], mail-source, 1, 18, [ 2, 5 ]), mail-groups, mail-prices, mail-ledger, mail-trials)
+
+abbrev mail-plan : List Bool
+mail-plan = [ true, true, false, false ]
+
+abbrev mail-detector : List Gate
+mail-detector = [ (5,5), (4,6), (7,7), (2,8), (9,9) ]
+
+abbrev mail-cover : Cover
+mail-cover = fork 2 done (fork 3 done (fork 4 done done))
+
+abbrev mail-output : OutputCircuit
+mail-output = (mail-plan, mail-detector, 10, mail-cover)
+
+abbrev mail-last : List Gate
+mail-last = [ (3,3), (2,5), (6,6), (4,7), (8,8), (9,9), (9,10), (11,11), (1,12), (13,13) ]
+
+abbrev mail-last-tree : Cover
+mail-last-tree = fork 2 done (fork 3 (fork 4 done done) done)
+
+abbrev pub mail-batch : List ReplayItem
+mail-batch =
+    [ boolean (mail-first true) (mail-source ++ [ (1,18) ]) 19 done,
+      boolean (mail-first false) (mail-source ++ [ (1,17) ]) 19 done,
+      boolean (mail-both false false) (mail-pair 84 100) 131 done,
+      boolean (mail-both true true) (mail-pair 85 99) 131 done,
+      typed (joint 0 2 mail-offer mail-output),
+      boolean [ pin false, pin true, any, any, any ] mail-last 14 mail-last-tree ]
+
+pub mail-decoded : Decoded mail-bytes (batch-words mail-batch)
+mail-decoded = decimal?-sound mail-bytes 0 false (batch-words mail-batch) refl
+
+mail-graph : Wired 14 mail-source
+mail-graph = (omega, omega, (omega, omega, (omega, omega, (omega, omega, (omega, omega, refl)))))
+
+mail-model : BasisFit 0 mail-offer.0
+mail-model = (omega, refl, refl, mail-graph, omega, omega, (omega, (omega, (omega, refl))))
+
+mail-group-bounds : GroupsFit 19 mail-groups
+mail-group-bounds =
+    ((omega, (omega, refl)), ((omega, (omega, refl)), ((omega, (omega, refl)),
+        ((omega, (omega, (omega, (omega, (omega, (omega, (omega, (omega, (omega, refl))))))))), refl))))
+
+mail-account : AccountFit 14 4 mail-prices mail-ledger mail-trials
+mail-account =
+    let unmarked : false ≡ true → 14 ≡ 0 = λ bad. absurd cc in
+    (refl, refl, refl, (refl, refl, refl, (refl, (unmarked, (unmarked, (unmarked, (unmarked, refl)))))))
+
+mail-circuit : DetectorFit mail-groups 4 14 mail-plan mail-detector 10 mail-cover
+mail-circuit = (refl,
+    (omega, omega, (omega, omega, (omega, omega, (omega, omega, (omega, omega, refl))))),
+    omega, (omega, omega, refl, (omega, omega, refl, (omega, omega, refl, refl))))
+
+pub mail-shapes : Shapes mail-batch
+mail-shapes =
+    (omega, (omega, (omega, (omega,
+       (((mail-model, mail-group-bounds, mail-account), mail-circuit), (omega, refl))))))
+
+pub mail-verdicts : ByteAccepted mail-bytes → Verdicts mail-batch
+mail-verdicts accepted = (stream-sound mail-bytes mail-batch accepted mail-decoded mail-shapes).1
+
+pub mail-optimal : ByteAccepted mail-bytes →
+    Optimum 14 mail-source 1 18 [ 2, 5 ] mail-groups mail-prices mail-plan mail-detector 10 2
+mail-optimal accepted = (mail-verdicts accepted).1.1.1.1.0.3

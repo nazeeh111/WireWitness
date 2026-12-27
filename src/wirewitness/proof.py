@@ -10,6 +10,7 @@ import os
 import shutil
 from pathlib import Path
 
+from . import replay
 from .common import Budget, Error, Limit, ProcessFailure, canonical, digest, execute
 from .matrix import Matrix
 from .model_claim import ModelClaim
@@ -104,10 +105,11 @@ def valid_tree(problem, tree):
 class Checked(list):
     """Keep the checker identity and exact accepted questions with its response."""
 
-    def __init__(self, trees, kernel_hash, transcript_hash):
+    def __init__(self, trees, kernel_hash, transcript_hash, replay_hash=None):
         super().__init__(trees)
         self.kernel_hash = kernel_hash
         self.transcript_hash = transcript_hash
+        self.replay_hash = replay_hash
 
 
 def check(problems, trees=None, timeout=90, limit=100000, *, prefix=None):
@@ -117,6 +119,7 @@ def check(problems, trees=None, timeout=90, limit=100000, *, prefix=None):
             "The native Rattle kernel is missing. Build it first or use --explore for an unchecked run."
         )
     require(problems, "No proof obligations")
+    companion = replay.executable(path)
     try:
         if prefix is not None:
             require(
@@ -179,7 +182,9 @@ def check(problems, trees=None, timeout=90, limit=100000, *, prefix=None):
                 raise Error("Rattle rejected its exported proof during replay. No verdict.") from exc
             require(echo == result, "Native replay returned a different proof. No verdict.")
             require(digest(path.read_bytes()) == kernel_hash, "Rattle checker changed during replay")
-        return Checked(proofs, kernel_hash, digest(closed))
+        # The confined process sees only a completed replay, never search advice.
+        replay_hash = replay.check(companion, closed, budget) if companion else None
+        return Checked(proofs, kernel_hash, digest(closed), replay_hash)
     except (StopIteration, ValueError) as exc:
         raise Error("Malformed or truncated proof stream") from exc
 
@@ -195,6 +200,7 @@ def receipt(problems, trees):
     return {
         "format": "wirewitness.proof/1",
         "kernel_sha256": trees.kernel_hash,
+        **({"replay_sha256": trees.replay_hash} if trees.replay_hash else {}),
         "questions": [p.summary() for p in problems],
         "trees": trees,
         "transcript_sha256": trees.transcript_hash,
