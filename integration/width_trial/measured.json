@@ -1,0 +1,1324 @@
+{
+  "cases": {
+    "16x8/boolean": {
+      "compile_ns": 1070978052,
+      "exit": 0,
+      "kernel": "9664eb2701e2a98ca8a0a2e52a4aebd40e28584494325bb3b78f4b612f3ad90b",
+      "monitor_sha256": "18bf989a5b0dd0cc815cd2639cf7c207a9bbf3bbaac2510530925fa2395362c7",
+      "normalization": {
+        "active": 1,
+        "enable": 85,
+        "payload": [
+          89
+        ]
+      },
+      "outcome": "checked",
+      "questions": 78,
+      "replay": "941930ad4cda6f77cdabc5804b4fc66955fddf234ffede0b121c1b5f220d52ce",
+      "report": {
+        "alarm_words": [
+          14
+        ],
+        "clock_bound_at_raw": 0,
+        "clock_lower": 14,
+        "clock_optimal": true,
+        "clocks": 14,
+        "design_bits": 68,
+        "eda": {
+          "alternative_rejected": true,
+          "attachment": {
+            "dut_ports": 14,
+            "pin_bits": 4
+          },
+          "dut_preservation": {
+            "dut_output_bits": 15,
+            "state_bits": 34,
+            "tap_bus_bits": 4
+          },
+          "integration_elaborated": true,
+          "monitor_replay": true,
+          "observer_equivalence": {
+            "pin_bits": 4,
+            "samples": 1,
+            "word_bits": 4
+          },
+          "trial_full_trace": true,
+          "trial_readings": true,
+          "yosys_sat_checks": 4
+        },
+        "inputs_lsb": [
+          "m_ready",
+          "s_last",
+          "s_valid"
+        ],
+        "legal_words": [
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "live_bits": 6,
+        "minimum_raw": 0,
+        "moves": 34,
+        "pins_lsb": [
+          "m_ready",
+          "m_valid",
+          "s_ready",
+          "s_valid"
+        ],
+        "raw_edges": [],
+        "read_lower": 2,
+        "read_lower_on_drive": 2,
+        "read_optimal": true,
+        "separated_flips": [
+          [
+            2
+          ],
+          [
+            14
+          ]
+        ],
+        "states": 11,
+        "sticky_edges": [
+          13,
+          14
+        ]
+      },
+      "simulation": {
+        "boolean": 4096,
+        "boolean_pass": 1,
+        "cube": 55,
+        "cube_pass": 1,
+        "domain_edges": 48,
+        "drive_edges": 14,
+        "inversion_rejected": true,
+        "legal_words": [
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "random": {
+          "cycles": 8192,
+          "inputs": 2050,
+          "outputs": 4064,
+          "seed": "c95ed218",
+          "stalls": 5412,
+          "triggers": 991
+        },
+        "wrong_if_omitted": {
+          "sticky/13": 4094,
+          "sticky/14": 1
+        }
+      },
+      "transcript_bytes": 133976,
+      "transcript_sha256": "66d895989258c96def4280eccb2c84d22beccf43ab267584c2dc0ff6e1ba36e0"
+    },
+    "16x8/cube": {
+      "compile_ns": 1163157771,
+      "exit": 0,
+      "kernel": "9664eb2701e2a98ca8a0a2e52a4aebd40e28584494325bb3b78f4b612f3ad90b",
+      "monitor_sha256": "18bf989a5b0dd0cc815cd2639cf7c207a9bbf3bbaac2510530925fa2395362c7",
+      "normalization": {
+        "active": 1,
+        "enable": 85,
+        "payload": [
+          89
+        ]
+      },
+      "outcome": "checked",
+      "questions": 78,
+      "replay": "941930ad4cda6f77cdabc5804b4fc66955fddf234ffede0b121c1b5f220d52ce",
+      "report": {
+        "alarm_words": [
+          14
+        ],
+        "clock_bound_at_raw": 0,
+        "clock_lower": 9,
+        "clock_optimal": true,
+        "clocks": 9,
+        "design_bits": 68,
+        "eda": {
+          "alternative_rejected": true,
+          "attachment": {
+            "dut_ports": 14,
+            "pin_bits": 4
+          },
+          "dut_preservation": {
+            "dut_output_bits": 15,
+            "state_bits": 34,
+            "tap_bus_bits": 4
+          },
+          "integration_elaborated": true,
+          "monitor_replay": true,
+          "observer_equivalence": {
+            "pin_bits": 4,
+            "samples": 1,
+            "word_bits": 4
+          },
+          "trial_full_trace": true,
+          "trial_readings": true,
+          "yosys_sat_checks": 4
+        },
+        "inputs_lsb": [
+          "m_ready",
+          "s_last",
+          "s_valid"
+        ],
+        "legal_words": [
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "live_bits": 6,
+        "minimum_raw": 0,
+        "moves": 34,
+        "pins_lsb": [
+          "m_ready",
+          "m_valid",
+          "s_ready",
+          "s_valid"
+        ],
+        "raw_edges": [],
+        "read_lower": 2,
+        "read_lower_on_drive": 2,
+        "read_optimal": true,
+        "separated_flips": [
+          [
+            6
+          ],
+          [
+            14
+          ]
+        ],
+        "states": 11,
+        "sticky_edges": [
+          8,
+          9
+        ]
+      },
+      "simulation": {
+        "boolean": 4096,
+        "boolean_pass": 16,
+        "cube": 55,
+        "cube_pass": 1,
+        "domain_edges": 48,
+        "drive_edges": 9,
+        "inversion_rejected": true,
+        "legal_words": [
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "random": {
+          "cycles": 8192,
+          "inputs": 2050,
+          "outputs": 4064,
+          "seed": "c95ed218",
+          "stalls": 5412,
+          "triggers": 991
+        },
+        "wrong_if_omitted": {
+          "sticky/8": 47,
+          "sticky/9": 7
+        }
+      },
+      "transcript_bytes": 115028,
+      "transcript_sha256": "b132aa31f5dc9e2c3b969bb388972281c5ec8398c610c5b9a89cd0cd32beb19c"
+    },
+    "64x8/boolean": {
+      "compile_ns": 1556679192,
+      "exit": 0,
+      "kernel": "9664eb2701e2a98ca8a0a2e52a4aebd40e28584494325bb3b78f4b612f3ad90b",
+      "monitor_sha256": "18bf989a5b0dd0cc815cd2639cf7c207a9bbf3bbaac2510530925fa2395362c7",
+      "normalization": {
+        "active": 1,
+        "enable": 133,
+        "payload": [
+          137,
+          139,
+          141,
+          143,
+          145,
+          147,
+          149
+        ]
+      },
+      "outcome": "checked",
+      "questions": 192,
+      "replay": "941930ad4cda6f77cdabc5804b4fc66955fddf234ffede0b121c1b5f220d52ce",
+      "report": {
+        "alarm_words": [
+          14
+        ],
+        "clock_bound_at_raw": 0,
+        "clock_lower": 32,
+        "clock_optimal": true,
+        "clocks": 32,
+        "design_bits": 122,
+        "eda": {
+          "alternative_rejected": true,
+          "attachment": {
+            "dut_ports": 14,
+            "pin_bits": 4
+          },
+          "dut_preservation": {
+            "dut_output_bits": 15,
+            "state_bits": 88,
+            "tap_bus_bits": 4
+          },
+          "integration_elaborated": true,
+          "monitor_replay": true,
+          "observer_equivalence": {
+            "pin_bits": 4,
+            "samples": 1,
+            "word_bits": 4
+          },
+          "trial_full_trace": true,
+          "trial_readings": true,
+          "yosys_sat_checks": 4
+        },
+        "inputs_lsb": [
+          "m_ready",
+          "s_last",
+          "s_valid"
+        ],
+        "legal_words": [
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "live_bits": 12,
+        "minimum_raw": 0,
+        "moves": 94,
+        "pins_lsb": [
+          "m_ready",
+          "m_valid",
+          "s_ready",
+          "s_valid"
+        ],
+        "raw_edges": [],
+        "read_lower": 2,
+        "read_lower_on_drive": 2,
+        "read_optimal": true,
+        "separated_flips": [
+          [
+            2
+          ],
+          [
+            14
+          ]
+        ],
+        "states": 29,
+        "sticky_edges": [
+          31,
+          32
+        ]
+      },
+      "simulation": {
+        "boolean": 4096,
+        "boolean_pass": 1,
+        "cube": 55,
+        "cube_pass": 1,
+        "domain_edges": 72,
+        "drive_edges": 32,
+        "inversion_rejected": true,
+        "legal_words": [
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "random": {
+          "cycles": 8192,
+          "inputs": 524,
+          "outputs": 4081,
+          "seed": "c95ed218",
+          "stalls": 7466,
+          "triggers": 263
+        },
+        "wrong_if_omitted": {
+          "sticky/31": 4094,
+          "sticky/32": 1
+        }
+      },
+      "transcript_bytes": 730536,
+      "transcript_sha256": "dbf1617a217fdd24219cd3c39c28926cc4d31d13a745126d54c3c977fd5fb8da"
+    },
+    "64x8/cube": {
+      "compile_ns": 1508735356,
+      "exit": 0,
+      "kernel": "9664eb2701e2a98ca8a0a2e52a4aebd40e28584494325bb3b78f4b612f3ad90b",
+      "monitor_sha256": "18bf989a5b0dd0cc815cd2639cf7c207a9bbf3bbaac2510530925fa2395362c7",
+      "normalization": {
+        "active": 1,
+        "enable": 133,
+        "payload": [
+          137,
+          139,
+          141,
+          143,
+          145,
+          147,
+          149
+        ]
+      },
+      "outcome": "checked",
+      "questions": 192,
+      "replay": "941930ad4cda6f77cdabc5804b4fc66955fddf234ffede0b121c1b5f220d52ce",
+      "report": {
+        "alarm_words": [
+          14
+        ],
+        "clock_bound_at_raw": 0,
+        "clock_lower": 21,
+        "clock_optimal": true,
+        "clocks": 21,
+        "design_bits": 122,
+        "eda": {
+          "alternative_rejected": true,
+          "attachment": {
+            "dut_ports": 14,
+            "pin_bits": 4
+          },
+          "dut_preservation": {
+            "dut_output_bits": 15,
+            "state_bits": 88,
+            "tap_bus_bits": 4
+          },
+          "integration_elaborated": true,
+          "monitor_replay": true,
+          "observer_equivalence": {
+            "pin_bits": 4,
+            "samples": 1,
+            "word_bits": 4
+          },
+          "trial_full_trace": true,
+          "trial_readings": true,
+          "yosys_sat_checks": 4
+        },
+        "inputs_lsb": [
+          "m_ready",
+          "s_last",
+          "s_valid"
+        ],
+        "legal_words": [
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "live_bits": 12,
+        "minimum_raw": 0,
+        "moves": 94,
+        "pins_lsb": [
+          "m_ready",
+          "m_valid",
+          "s_ready",
+          "s_valid"
+        ],
+        "raw_edges": [],
+        "read_lower": 2,
+        "read_lower_on_drive": 2,
+        "read_optimal": true,
+        "separated_flips": [
+          [
+            6
+          ],
+          [
+            14
+          ]
+        ],
+        "states": 29,
+        "sticky_edges": [
+          20,
+          21
+        ]
+      },
+      "simulation": {
+        "boolean": 4096,
+        "boolean_pass": 16,
+        "cube": 55,
+        "cube_pass": 1,
+        "domain_edges": 72,
+        "drive_edges": 21,
+        "inversion_rejected": true,
+        "legal_words": [
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "random": {
+          "cycles": 8192,
+          "inputs": 524,
+          "outputs": 4081,
+          "seed": "c95ed218",
+          "stalls": 7466,
+          "triggers": 263
+        },
+        "wrong_if_omitted": {
+          "sticky/20": 47,
+          "sticky/21": 7
+        }
+      },
+      "transcript_bytes": 599562,
+      "transcript_sha256": "9be6a3e4db1726e6e4837417d32e32e58ae9fed7d2b9ca6eb0499a96b7624cb4"
+    },
+    "8x16/boolean": {
+      "compile_ns": 1552716960,
+      "exit": 0,
+      "kernel": "9664eb2701e2a98ca8a0a2e52a4aebd40e28584494325bb3b78f4b612f3ad90b",
+      "monitor_sha256": "18bf989a5b0dd0cc815cd2639cf7c207a9bbf3bbaac2510530925fa2395362c7",
+      "normalization": {
+        "active": 1,
+        "enable": 360,
+        "payload": [
+          358
+        ]
+      },
+      "outcome": "checked",
+      "questions": 104,
+      "replay": "941930ad4cda6f77cdabc5804b4fc66955fddf234ffede0b121c1b5f220d52ce",
+      "report": {
+        "alarm_words": [
+          14
+        ],
+        "clock_bound_at_raw": 4,
+        "clock_lower": 14,
+        "clock_optimal": true,
+        "clocks": 14,
+        "design_bits": 183,
+        "eda": {
+          "alternative_rejected": true,
+          "attachment": {
+            "dut_ports": 14,
+            "pin_bits": 4
+          },
+          "dut_preservation": {
+            "dut_output_bits": 24,
+            "state_bits": 35,
+            "tap_bus_bits": 4
+          },
+          "integration_elaborated": true,
+          "monitor_replay": true,
+          "observer_equivalence": {
+            "pin_bits": 4,
+            "samples": 1,
+            "word_bits": 4
+          },
+          "trial_full_trace": true,
+          "trial_readings": true,
+          "yosys_sat_checks": 4
+        },
+        "inputs_lsb": [
+          "m_ready",
+          "s_last",
+          "s_valid"
+        ],
+        "legal_words": [
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "live_bits": 7,
+        "minimum_raw": 4,
+        "moves": 46,
+        "pins_lsb": [
+          "m_ready",
+          "m_valid",
+          "s_ready",
+          "s_valid"
+        ],
+        "raw_edges": [
+          10,
+          11,
+          12,
+          14
+        ],
+        "read_lower": 6,
+        "read_lower_on_drive": 6,
+        "read_optimal": true,
+        "separated_flips": [
+          [
+            2
+          ],
+          [
+            3
+          ],
+          [
+            4
+          ],
+          [
+            10
+          ],
+          [
+            11
+          ],
+          [
+            14
+          ]
+        ],
+        "states": 14,
+        "sticky_edges": [
+          8,
+          9
+        ]
+      },
+      "simulation": {
+        "boolean": 4096,
+        "boolean_pass": 1,
+        "cube": 55,
+        "cube_pass": 1,
+        "domain_edges": 48,
+        "drive_edges": 14,
+        "inversion_rejected": true,
+        "legal_words": [
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "random": {
+          "cycles": 8192,
+          "inputs": 4513,
+          "outputs": 2962,
+          "seed": "c95ed218",
+          "stalls": 2152,
+          "triggers": 1296
+        },
+        "wrong_if_omitted": {
+          "alarm/10": 1,
+          "alarm/11": 1,
+          "alarm/12": 1,
+          "alarm/14": 1,
+          "sticky/8": 254,
+          "sticky/9": 1
+        }
+      },
+      "transcript_bytes": 200204,
+      "transcript_sha256": "82b831faba495ca114d3393a5af793a21945c24adc960f0c5e3c1fcc6ca6cdee"
+    },
+    "8x16/cube": {
+      "compile_ns": 1564191117,
+      "exit": 0,
+      "kernel": "9664eb2701e2a98ca8a0a2e52a4aebd40e28584494325bb3b78f4b612f3ad90b",
+      "monitor_sha256": "18bf989a5b0dd0cc815cd2639cf7c207a9bbf3bbaac2510530925fa2395362c7",
+      "normalization": {
+        "active": 1,
+        "enable": 360,
+        "payload": [
+          358
+        ]
+      },
+      "outcome": "checked",
+      "questions": 104,
+      "replay": "941930ad4cda6f77cdabc5804b4fc66955fddf234ffede0b121c1b5f220d52ce",
+      "report": {
+        "alarm_words": [
+          14
+        ],
+        "clock_bound_at_raw": 1,
+        "clock_lower": 7,
+        "clock_optimal": true,
+        "clocks": 7,
+        "design_bits": 183,
+        "eda": {
+          "alternative_rejected": true,
+          "attachment": {
+            "dut_ports": 14,
+            "pin_bits": 4
+          },
+          "dut_preservation": {
+            "dut_output_bits": 24,
+            "state_bits": 35,
+            "tap_bus_bits": 4
+          },
+          "integration_elaborated": true,
+          "monitor_replay": true,
+          "observer_equivalence": {
+            "pin_bits": 4,
+            "samples": 1,
+            "word_bits": 4
+          },
+          "trial_full_trace": true,
+          "trial_readings": true,
+          "yosys_sat_checks": 4
+        },
+        "inputs_lsb": [
+          "m_ready",
+          "s_last",
+          "s_valid"
+        ],
+        "legal_words": [
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "live_bits": 7,
+        "minimum_raw": 1,
+        "moves": 46,
+        "pins_lsb": [
+          "m_ready",
+          "m_valid",
+          "s_ready",
+          "s_valid"
+        ],
+        "raw_edges": [
+          7
+        ],
+        "read_lower": 3,
+        "read_lower_on_drive": 3,
+        "read_optimal": true,
+        "separated_flips": [
+          [
+            6
+          ],
+          [
+            10
+          ],
+          [
+            14
+          ]
+        ],
+        "states": 14,
+        "sticky_edges": [
+          5,
+          6
+        ]
+      },
+      "simulation": {
+        "boolean": 4096,
+        "boolean_pass": 64,
+        "cube": 55,
+        "cube_pass": 1,
+        "domain_edges": 48,
+        "drive_edges": 7,
+        "inversion_rejected": true,
+        "legal_words": [
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "random": {
+          "cycles": 8192,
+          "inputs": 4513,
+          "outputs": 2962,
+          "seed": "c95ed218",
+          "stalls": 2152,
+          "triggers": 1296
+        },
+        "wrong_if_omitted": {
+          "alarm/7": 1,
+          "sticky/5": 29,
+          "sticky/6": 13
+        }
+      },
+      "transcript_bytes": 165539,
+      "transcript_sha256": "5ac2b238d8903472cc55fe9be253a8a6edb6956db2a5cb5df772fd9c791b6e64"
+    },
+    "8x64/boolean": {
+      "compile_ns": 2625580216,
+      "exit": 0,
+      "kernel": "9664eb2701e2a98ca8a0a2e52a4aebd40e28584494325bb3b78f4b612f3ad90b",
+      "monitor_sha256": "18bf989a5b0dd0cc815cd2639cf7c207a9bbf3bbaac2510530925fa2395362c7",
+      "normalization": {
+        "active": 1,
+        "enable": 498,
+        "payload": [
+          496
+        ]
+      },
+      "outcome": "checked",
+      "questions": 164,
+      "replay": "941930ad4cda6f77cdabc5804b4fc66955fddf234ffede0b121c1b5f220d52ce",
+      "report": {
+        "alarm_words": [
+          14
+        ],
+        "clock_bound_at_raw": 4,
+        "clock_lower": 14,
+        "clock_optimal": true,
+        "clocks": 14,
+        "design_bits": 293,
+        "eda": {
+          "alternative_rejected": true,
+          "attachment": {
+            "dut_ports": 14,
+            "pin_bits": 4
+          },
+          "dut_preservation": {
+            "dut_output_bits": 78,
+            "state_bits": 91,
+            "tap_bus_bits": 4
+          },
+          "integration_elaborated": true,
+          "monitor_replay": true,
+          "observer_equivalence": {
+            "pin_bits": 4,
+            "samples": 1,
+            "word_bits": 4
+          },
+          "trial_full_trace": true,
+          "trial_readings": true,
+          "yosys_sat_checks": 4
+        },
+        "inputs_lsb": [
+          "m_ready",
+          "s_last",
+          "s_valid"
+        ],
+        "legal_words": [
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "live_bits": 9,
+        "minimum_raw": 4,
+        "moves": 82,
+        "pins_lsb": [
+          "m_ready",
+          "m_valid",
+          "s_ready",
+          "s_valid"
+        ],
+        "raw_edges": [
+          10,
+          11,
+          12,
+          14
+        ],
+        "read_lower": 6,
+        "read_lower_on_drive": 6,
+        "read_optimal": true,
+        "separated_flips": [
+          [
+            2
+          ],
+          [
+            3
+          ],
+          [
+            4
+          ],
+          [
+            10
+          ],
+          [
+            11
+          ],
+          [
+            14
+          ]
+        ],
+        "states": 20,
+        "sticky_edges": [
+          8,
+          9
+        ]
+      },
+      "simulation": {
+        "boolean": 4096,
+        "boolean_pass": 1,
+        "cube": 55,
+        "cube_pass": 1,
+        "domain_edges": 48,
+        "drive_edges": 14,
+        "inversion_rejected": true,
+        "legal_words": [
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "random": {
+          "cycles": 8192,
+          "inputs": 4807,
+          "outputs": 2362,
+          "seed": "c95ed218",
+          "stalls": 1770,
+          "triggers": 1044
+        },
+        "wrong_if_omitted": {
+          "alarm/10": 1,
+          "alarm/11": 1,
+          "alarm/12": 1,
+          "alarm/14": 1,
+          "sticky/8": 254,
+          "sticky/9": 1
+        }
+      },
+      "transcript_bytes": 445437,
+      "transcript_sha256": "72205a330fca8abb10b9d6550bf25649086c40a89f93875161e3e57dae65d738"
+    },
+    "8x64/cube": {
+      "compile_ns": 2537671525,
+      "exit": 0,
+      "kernel": "9664eb2701e2a98ca8a0a2e52a4aebd40e28584494325bb3b78f4b612f3ad90b",
+      "monitor_sha256": "18bf989a5b0dd0cc815cd2639cf7c207a9bbf3bbaac2510530925fa2395362c7",
+      "normalization": {
+        "active": 1,
+        "enable": 498,
+        "payload": [
+          496
+        ]
+      },
+      "outcome": "checked",
+      "questions": 164,
+      "replay": "941930ad4cda6f77cdabc5804b4fc66955fddf234ffede0b121c1b5f220d52ce",
+      "report": {
+        "alarm_words": [
+          14
+        ],
+        "clock_bound_at_raw": 1,
+        "clock_lower": 7,
+        "clock_optimal": true,
+        "clocks": 7,
+        "design_bits": 293,
+        "eda": {
+          "alternative_rejected": true,
+          "attachment": {
+            "dut_ports": 14,
+            "pin_bits": 4
+          },
+          "dut_preservation": {
+            "dut_output_bits": 78,
+            "state_bits": 91,
+            "tap_bus_bits": 4
+          },
+          "integration_elaborated": true,
+          "monitor_replay": true,
+          "observer_equivalence": {
+            "pin_bits": 4,
+            "samples": 1,
+            "word_bits": 4
+          },
+          "trial_full_trace": true,
+          "trial_readings": true,
+          "yosys_sat_checks": 4
+        },
+        "inputs_lsb": [
+          "m_ready",
+          "s_last",
+          "s_valid"
+        ],
+        "legal_words": [
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "live_bits": 9,
+        "minimum_raw": 1,
+        "moves": 82,
+        "pins_lsb": [
+          "m_ready",
+          "m_valid",
+          "s_ready",
+          "s_valid"
+        ],
+        "raw_edges": [
+          7
+        ],
+        "read_lower": 3,
+        "read_lower_on_drive": 3,
+        "read_optimal": true,
+        "separated_flips": [
+          [
+            6
+          ],
+          [
+            10
+          ],
+          [
+            14
+          ]
+        ],
+        "states": 20,
+        "sticky_edges": [
+          5,
+          6
+        ]
+      },
+      "simulation": {
+        "boolean": 4096,
+        "boolean_pass": 64,
+        "cube": 55,
+        "cube_pass": 1,
+        "domain_edges": 48,
+        "drive_edges": 7,
+        "inversion_rejected": true,
+        "legal_words": [
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "random": {
+          "cycles": 8192,
+          "inputs": 4807,
+          "outputs": 2362,
+          "seed": "c95ed218",
+          "stalls": 1770,
+          "triggers": 1044
+        },
+        "wrong_if_omitted": {
+          "alarm/7": 1,
+          "sticky/5": 29,
+          "sticky/6": 13
+        }
+      },
+      "transcript_bytes": 371389,
+      "transcript_sha256": "1f2c09120595f18f2bde8bcf5295f29776985438e1d7a5a4e8d629e905ee01b0"
+    },
+    "8x8/boolean": {
+      "compile_ns": 700427700,
+      "exit": 0,
+      "kernel": "9664eb2701e2a98ca8a0a2e52a4aebd40e28584494325bb3b78f4b612f3ad90b",
+      "monitor_sha256": "c5f7c291e20cddd3eb43b9ea78f8e022edbc09c811dc34d0ffd5e7a259a7b3d1",
+      "normalization": null,
+      "outcome": "checked",
+      "questions": 32,
+      "replay": "941930ad4cda6f77cdabc5804b4fc66955fddf234ffede0b121c1b5f220d52ce",
+      "report": {
+        "alarm_words": [],
+        "clock_bound_at_raw": 0,
+        "clock_lower": 5,
+        "clock_optimal": true,
+        "clocks": 5,
+        "design_bits": 3,
+        "eda": {
+          "alternative_rejected": true,
+          "attachment": {
+            "dut_ports": 14,
+            "pin_bits": 4
+          },
+          "dut_preservation": {
+            "dut_output_bits": 15,
+            "state_bits": 3,
+            "tap_bus_bits": 4
+          },
+          "integration_elaborated": true,
+          "monitor_replay": true,
+          "observer_equivalence": {
+            "pin_bits": 4,
+            "samples": 1,
+            "word_bits": 4
+          },
+          "trial_full_trace": true,
+          "trial_readings": true,
+          "yosys_sat_checks": 4
+        },
+        "inputs_lsb": [
+          "m_ready",
+          "s_last",
+          "s_valid"
+        ],
+        "legal_words": [
+          0,
+          5,
+          10,
+          15
+        ],
+        "live_bits": 3,
+        "minimum_raw": 0,
+        "moves": 11,
+        "pins_lsb": [
+          "m_ready",
+          "m_valid",
+          "s_ready",
+          "s_valid"
+        ],
+        "raw_edges": [],
+        "read_lower": 1,
+        "read_lower_on_drive": 1,
+        "read_optimal": true,
+        "separated_flips": [
+          [
+            0
+          ]
+        ],
+        "states": 4,
+        "sticky_edges": [
+          5
+        ]
+      },
+      "simulation": {
+        "boolean": 16,
+        "boolean_pass": 1,
+        "cube": 10,
+        "cube_pass": 1,
+        "domain_edges": 12,
+        "drive_edges": 5,
+        "inversion_rejected": true,
+        "legal_words": [
+          0,
+          5,
+          10,
+          15
+        ],
+        "random": {
+          "cycles": 8192,
+          "inputs": 3537,
+          "outputs": 3537,
+          "seed": "c95ed218",
+          "stalls": 3509,
+          "triggers": 0
+        },
+        "wrong_if_omitted": {
+          "sticky/5": 15
+        }
+      },
+      "transcript_bytes": 17085,
+      "transcript_sha256": "719f8b70cdf7d72342ab51ff444ca38eacfff5959696ca5444c0a4345a41eb7b"
+    },
+    "8x8/cube": {
+      "compile_ns": 843122142,
+      "exit": 0,
+      "kernel": "9664eb2701e2a98ca8a0a2e52a4aebd40e28584494325bb3b78f4b612f3ad90b",
+      "monitor_sha256": "c5f7c291e20cddd3eb43b9ea78f8e022edbc09c811dc34d0ffd5e7a259a7b3d1",
+      "normalization": null,
+      "outcome": "checked",
+      "questions": 32,
+      "replay": "941930ad4cda6f77cdabc5804b4fc66955fddf234ffede0b121c1b5f220d52ce",
+      "report": {
+        "alarm_words": [],
+        "clock_bound_at_raw": 0,
+        "clock_lower": 5,
+        "clock_optimal": true,
+        "clocks": 5,
+        "design_bits": 3,
+        "eda": {
+          "alternative_rejected": true,
+          "attachment": {
+            "dut_ports": 14,
+            "pin_bits": 4
+          },
+          "dut_preservation": {
+            "dut_output_bits": 15,
+            "state_bits": 3,
+            "tap_bus_bits": 4
+          },
+          "integration_elaborated": true,
+          "monitor_replay": true,
+          "observer_equivalence": {
+            "pin_bits": 4,
+            "samples": 1,
+            "word_bits": 4
+          },
+          "trial_full_trace": true,
+          "trial_readings": true,
+          "yosys_sat_checks": 4
+        },
+        "inputs_lsb": [
+          "m_ready",
+          "s_last",
+          "s_valid"
+        ],
+        "legal_words": [
+          0,
+          5,
+          10,
+          15
+        ],
+        "live_bits": 3,
+        "minimum_raw": 0,
+        "moves": 11,
+        "pins_lsb": [
+          "m_ready",
+          "m_valid",
+          "s_ready",
+          "s_valid"
+        ],
+        "raw_edges": [],
+        "read_lower": 1,
+        "read_lower_on_drive": 1,
+        "read_optimal": true,
+        "separated_flips": [
+          [
+            0
+          ]
+        ],
+        "states": 4,
+        "sticky_edges": [
+          5
+        ]
+      },
+      "simulation": {
+        "boolean": 16,
+        "boolean_pass": 1,
+        "cube": 10,
+        "cube_pass": 1,
+        "domain_edges": 12,
+        "drive_edges": 5,
+        "inversion_rejected": true,
+        "legal_words": [
+          0,
+          5,
+          10,
+          15
+        ],
+        "random": {
+          "cycles": 8192,
+          "inputs": 3537,
+          "outputs": 3537,
+          "seed": "c95ed218",
+          "stalls": 3509,
+          "triggers": 0
+        },
+        "wrong_if_omitted": {
+          "sticky/5": 9
+        }
+      },
+      "transcript_bytes": 19093,
+      "transcript_sha256": "375824ac1918542185c0a79c5bdc26bdfcd24672501b630371a58df464670f56"
+    }
+  },
+  "compiler": "current",
+  "harness": {
+    "measure.py": "9a2bf79de43e02bc158f635f6a99d559570bbb3c71c902731f0c80bb2aea3b60",
+    "sim.sv": "6dc2049c15ab3c3eac0eed0d196747414a09ddcd0eac26ceccda2da5088125c4",
+    "verify.py": "7e2442569f539e814128e4cc3b4f41c4386ea4cac3a2189b19a2a70fe84234b2"
+  },
+  "inputs": {
+    "PROTOCOL.md": "90bca27d264a9bd724f7ed7b09f00bc0200f46ed047805b39ccdbd9cdf625bc1",
+    "adapter.sv": "156664d6bf449ccea9756cab78bd8560c1b319b090bc7b12c70789c595ff45e0",
+    "axis_adapter.v": "42e8a1289d4aa2dfd90785c983d3f5790c9c4a2cb957cfd42ea1d39435032c67",
+    "project.json": "3e9bfa12a3a44286ee5e42a59f823a4245259a0985c4c82271d7d9b9029ff3b3"
+  }
+}

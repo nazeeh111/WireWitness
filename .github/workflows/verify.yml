@@ -28,93 +28,7 @@ jobs:
           github-token: ${{ github.token }}
       - name: Prove and compile the kernel with pinned community dependencies
         run: ulimit -v 8388608 && make community JOBS=2
-      - name: Check the reset projection and legal-drive correspondence with both kernels
-        run: |
-          set -euo pipefail
-          export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
-          export PYTHONPATH="$GITHUB_WORKSPACE/src"
-          report() {
-            rc=$?
-            if [ "$rc" -ne 0 ];then
-              python3 -B - <<'ERROR_NOTE'
-          from pathlib import Path
-          txt=Path("build/action.log").read_text(errors="replace")[-3050:]
-          print("::error::"+txt.replace("%","%25").replace("\n","%0A").replace("\r","%0D"))
-          ERROR_NOTE
-            fi
-            exit "$rc"
-          }
-          trap report EXIT
-          : > build/action.log
-          exec > >(tee -a build/action.log) 2>&1
-          python3 -B - <<'PY'
-          import sys
-          sys.path.insert(0,'tools')
-          import check_antt
-          check_antt.JOBS=[job for job in check_antt.JOBS if job[0] in ("quotient",)]
-          assert len(check_antt.JOBS)==1
-          sys.argv=['check_antt','--out','build/packing.json']
-          check_antt.main()
-          PY
-      - name: Record the theorems result for independent reproduction
-        run: |
-          set -euo pipefail
-          export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
-          export PYTHONPATH="$GITHUB_WORKSPACE/src"
-          report() {
-            rc=$?
-            if [ "$rc" -ne 0 ];then
-              python3 -B - <<'ERROR_NOTE'
-          from pathlib import Path
-          txt=Path("build/action.log").read_text(errors="replace")[-3050:]
-          print("::error::"+txt.replace("%","%25").replace("\n","%0A").replace("\r","%0D"))
-          ERROR_NOTE
-            fi
-            exit "$rc"
-          }
-          trap report EXIT
-          : > build/action.log
-          exec > >(tee -a build/action.log) 2>&1
-          python3 -B - <<'PY'
-          import json,zlib,base64,hashlib
-          from pathlib import Path
-          src=Path('build/packing.json')
-          if src.is_dir():
-              data=json.dumps({p.name:p.read_text() for p in sorted(src.iterdir()) if p.name!='report.html'}, separators=(',',':')).encode()
-          else:
-              data=src.read_bytes()
-          compressed=base64.b64encode(zlib.compress(data,level=9)).decode()
-          print("::notice title=theorems::ww-trial theorems "+hashlib.sha256(data).hexdigest()+" "+str(len(compressed)))
-          for start in range(0,len(compressed),3650):
-              head=f'theorems-{start}'
-              line=f'ww-trial-chunk theorems {start} '+compressed[start:start+3650]
-              if start<3650*9:
-                  print(f"::notice title={head}::{line}")
-              else:
-                  print(line)
-          PY
-      - name: Reject wrong guard substitutions, data-dependent parameter checks and broken replays
-        run: |
-          set -euo pipefail
-          export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
-          export PYTHONPATH="$GITHUB_WORKSPACE/src"
-          report() {
-            rc=$?
-            if [ "$rc" -ne 0 ];then
-              python3 -B - <<'ERROR_NOTE'
-          from pathlib import Path
-          txt=Path("build/action.log").read_text(errors="replace")[-3050:]
-          print("::error::"+txt.replace("%","%25").replace("\n","%0A").replace("\r","%0D"))
-          ERROR_NOTE
-            fi
-            exit "$rc"
-          }
-          trap report EXIT
-          : > build/action.log
-          exec > >(tee -a build/action.log) 2>&1
-          python3 -B tests/test_trial_reset.py -v
-          python3 -B tests/test_trial.py -v
-      - name: Test all ten width conversions against the original Icarus and Yosys models
+      - name: Build all control trials and compare every report to the saved measurement
         run: |
           set -euo pipefail
           export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
@@ -134,7 +48,38 @@ jobs:
           : > build/action.log
           exec > >(tee -a build/action.log) 2>&1
           python3 -B integration/width_trial/measure.py --out build/width
-      - name: Record the width result for independent reproduction
+          python3 -B - <<'PY'
+          import json
+          from pathlib import Path
+          def normalized(x):
+              r=json.loads(Path(x).read_bytes())
+              assert len(r['cases'])==10
+              for row in r['cases'].values():
+                  assert row['outcome']=='checked' and row.pop('compile_ns')>0
+              return r
+          assert normalized("build/width/results.json")==normalized("integration/width_trial/measured.json")
+          PY
+      - name: Place both width converters with and without the actual observation bus
+        run: |
+          set -euo pipefail
+          export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
+          export PYTHONPATH="$GITHUB_WORKSPACE/src"
+          report() {
+            rc=$?
+            if [ "$rc" -ne 0 ];then
+              python3 -B - <<'ERROR_NOTE'
+          from pathlib import Path
+          txt=Path("build/action.log").read_text(errors="replace")[-3050:]
+          print("::error::"+txt.replace("%","%25").replace("\n","%0A").replace("\r","%0D"))
+          ERROR_NOTE
+            fi
+            exit "$rc"
+          }
+          trap report EXIT
+          : > build/action.log
+          exec > >(tee -a build/action.log) 2>&1
+          python3 -B integration/width_trial/route.py --study build/width --out build/route
+      - name: Record the routes result for independent reproduction
         run: |
           set -euo pipefail
           export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
@@ -156,22 +101,22 @@ jobs:
           python3 -B - <<'PY'
           import json,zlib,base64,hashlib
           from pathlib import Path
-          src=Path('build/width/results.json')
+          src=Path('build/route/routes.json')
           if src.is_dir():
               data=json.dumps({p.name:p.read_text() for p in sorted(src.iterdir()) if p.name!='report.html'}, separators=(',',':')).encode()
           else:
               data=src.read_bytes()
           compressed=base64.b64encode(zlib.compress(data,level=9)).decode()
-          print("::notice title=width::ww-trial width "+hashlib.sha256(data).hexdigest()+" "+str(len(compressed)))
+          print("::notice title=routes::ww-trial routes "+hashlib.sha256(data).hexdigest()+" "+str(len(compressed)))
           for start in range(0,len(compressed),3650):
-              head=f'width-{start}'
-              line=f'ww-trial-chunk width {start} '+compressed[start:start+3650]
+              head=f'routes-{start}'
+              line=f'ww-trial-chunk routes {start} '+compressed[start:start+3650]
               if start<3650*9:
                   print(f"::notice title={head}::{line}")
               else:
                   print(line)
           PY
-      - name: Confirm acceptance counts and all deletion controls
+      - name: Run the original and new test suites with native Rattle and the Linux tools
         run: |
           set -euo pipefail
           export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
@@ -190,14 +135,4 @@ jobs:
           trap report EXIT
           : > build/action.log
           exec > >(tee -a build/action.log) 2>&1
-          python3 -B - <<'PY'
-          from pathlib import Path
-          import json
-          r=json.loads(Path('build/width/results.json').read_bytes())
-          assert len(r["cases"])==10
-          for name,row in r["cases"].items():
-              assert row["outcome"]=="checked",row
-              print(name,row["report"]["clocks"],row["report"]["states"],row["simulation"]["random"])
-          PY
-          python3 -B tools/drive_lab.py --build
-          python3 -B benchmarks/trial/run.py --compare --native
+          python3 -B -m unittest discover -s tests -v
