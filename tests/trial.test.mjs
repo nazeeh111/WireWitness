@@ -96,6 +96,24 @@ test("Only the two recorded four-command orders admit a complete pair",()=>{
   assert.deepEqual(wins.sort(),[[[2,0,3,2],24],[[2,3,0,2],24]]);
 });
 
+test("Repairs minimize edited commands then new readings for all 8192 input and mask pairs",()=>{
+  const possible = [[2,0,3,2],[2,3,0,2]];
+  for (let i=0;i<256;i++) {
+    const drive = [0,1,2,3].map(j=>(i>>(j*2))&3);
+    const changes = q => q.filter((cmd,j)=>cmd!==drive[j]).length;
+    const nearest = Math.min(...possible.map(changes));
+    for (let mask=0;mask<32;mask++) {
+      const fix = model.repair(drive,mask);
+      assert.equal(changes(fix.commands),nearest);
+      assert.equal(fix.changes,nearest);
+      assert.ok(possible.some(q=>q.join()===fix.commands.join()));
+      assert.deepEqual([...fix.more].sort(),[3,4].filter(j=>!(mask&(1<<j))));
+      // Subsequent UI edits must leave the cached search results untouched.
+      fix.commands[0]=0;
+    }
+  }
+});
+
 test("A second sample exposes the early alarm and leaves only equivalent circuits",{skip},async()=>{
   const {get,click,saved} = await load();
   assert.equal(get("fits").textContent,"6,912");
@@ -124,6 +142,7 @@ test("When more samples cannot help, change the actual mailbox input",{skip},asy
   click("put-1");
   assert.match(get("why").textContent,/all five readings/);
   assert.match(get("action").textContent,/complete test/);
+  assert.match(get("why").textContent,/and read edge 4\./);
   click("action");
   assert.equal(get("fits").textContent,"6");
   click("restore");

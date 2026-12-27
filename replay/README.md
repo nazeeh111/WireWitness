@@ -2,7 +2,7 @@
 
 The silent Rattle program checks a complete [771 transcript](../docs/frame.md). Give it the bytes you intend to keep. A successful run commits to every question in the stream, including repeated wires, debits, witnesses, detector gates, split trees and the last delimiter.
 
-With the paired Linux distribution, try the [2,013-byte mailbox transcript](../docs/evidence/mailbox/closed.ww). Neither command needs an RTL front end or a solver.
+Run these commands from the root of the **full Linux archive**. The [2,013-byte mailbox transcript](../docs/evidence/mailbox/closed.ww) is included. Neither command needs an RTL front end or a solver.
 
 ```sh
 ./ww replay docs/evidence/mailbox/closed.ww --json
@@ -10,7 +10,9 @@ build/wirewitness-replay < docs/evidence/mailbox/closed.ww
 echo "$?"
 ```
 
-The first command prints an input digest and the checker digest. The second invokes the program directly. It has no text protocol. Only the following normal process returns have a meaning.
+In the **checker-only archive** the executables are at the top level. Use `./wirewitness-replay < /path/to/closed.ww` with your own transcript. To add the CLI, follow the [wheel instructions](https://github.com/nazeeh111/WireWitness/blob/v0.9.0/docs/install.md#wheel-and-standalone-checker).
+
+The CLI prints an input digest and the checker digest. The direct invocation runs the Rattle program by itself. It has no text protocol. Only the following normal process returns have a meaning.
 
 | Status | Meaning |
 | --- | --- |

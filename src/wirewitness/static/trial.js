@@ -137,10 +137,16 @@
       const fix = Trial.repair(commands,mask);
       const changed = fix.commands.flatMap((c,i) => commands[i] === c ? [] : [i+2]);
       const which = changed.length === 1 ? "edge " + changed[0] : "edges " + changed.join(", ");
+      const reads = fix.more.map(i => i+1).sort();
       text("why","Even all five readings leave a fault hidden. Change " + which +
-        (fix.more.length ? " and read edges 4 and 5." : " to expose it."));
+        (reads.length === 2 ? " and read edges " + reads.join(" and ") + "." :
+         reads.length ? " and read edge " + reads[0] + "." : " to expose it."));
       text("action","Use the closest complete test");
-      action.onclick = () => { commands = [...fix.commands]; mask |= 24; refresh(); };
+      action.onclick = () => {
+        commands = fix.commands;
+        for (const i of fix.more) mask |= 1 << i;
+        refresh();
+      };
     } else {
       const edge = extra[0];
       text("why",extra.length === 1 ? (edge === 3 && mask === 16 && same(commands,Trial.defaults)

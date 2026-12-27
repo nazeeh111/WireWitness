@@ -134,19 +134,28 @@ const Trial = (() => {
     return sets.map(group => group.key === preferred ? early : group.codes[0]);
   }
 
-  // Each write uses the real full state before the edge. Search every
-  // four-command continuation after clear, including arbitrary idle times.
-  function repair(commands, mask) {
-    let best = null;
+  // A drive that fails with every edge observed also fails with any
+  // subset. Keep just the complete drives for subsequent input edits.
+  let completeDrives;
+  function searchDrives() {
+    const found = [];
     for (let id = 0; id < 256; id++) {
       const choice = [0,1,2,3].map(i => (id >> (2 * i)) & 3);
+      const sim = simulate(choice);
+      if (count(sim,31) === good.codes.length) found.push({choice,sim});
+    }
+    return found;
+  }
+
+  function repair(commands, mask) {
+    completeDrives ??= searchDrives();
+    let best = null;
+    for (const {choice,sim} of completeDrives) {
       const changes = choice.reduce((n,x,i) => n + (x !== commands[i]), 0);
       if (best && changes > best.changes) continue;
-      const sim = simulate(choice);
-      if (count(sim,31) !== good.codes.length) continue;
       const more = augment(sim,mask);
       if (!best || changes < best.changes || more.length < best.more.length) {
-        best = {commands:choice,changes,more};
+        best = {commands:[...choice],changes,more};
       }
     }
     return best;
