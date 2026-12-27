@@ -55,3 +55,17 @@ The [study](study.py) checks the source hash before placing a single copy beside
 The [Icarus testbench](controls.sv) reaches each skid state by a clocked prefix, tests all four combinations of the two command bits and rejects an inverted stall condition. The study applies the traffic rules independently, checks every graph edge against the exported table up to state numbering, then enumerates alarm functions on the legal words. For each traffic model, two conjunctions and sixteen Boolean functions including the target survive **all** sticky observations. Only the target survives the selected readings. This finite reference check is independent of native certificate replay.
 
 **Why the bounds change.** The four words 2, 3, 10 and 11 occur only with sticky already high. A Boolean rival can flip any one, forcing four raw reads. Every legal word must occur. Words 0, 1, 8 and 9 can occur only immediately after reset. Quiet removes 8 and 9, saving two commands and two resets. The two exits from a full skid slot, 3 and 11, each need a preceding entry at 14. That adds one repeated word, giving `16 + 4 + 1 = 21` or `14 + 2 + 1 = 17` clocks. For conjunctions the mandatory words are 14 and its four one-bit neighbors. None is a first word. Including a reset and a first command gives seven clocks.
+
+## Four direct reads, nine in total
+
+For unrestricted traffic and all Boolean alarms, [AnTT proves](../../../theory/readcount/Lib.antt) that every complete test needs at least four raw samples and nine readings overall. Consider the nine wrong alarms obtained by flipping one word among 2, 3, 10, 11, 0, 1, 8, 9 and 14. A single reading exposes at most one of these errors on any allowed drive. Only a raw read can expose any of the first four.
+
+The [quoted 21-clock drive](../../../theory/firsthit/Lib.antt) attains both minima. Sample sticky after edges 9, 10, 17, 19 and 21. Read the raw alarm before edges 11, 13, 14 and 15. Only the second sticky reading is high. Edges start at one and include shared clears.
+
+After the comparison above, run the [quotation audit](quote.py) against the same unrestricted graph. Omit `--study build/traffic-study` to run just the audit using Python and Icarus.
+
+```sh
+python3 integration/axis_scan/trial/quote.py --out build/axis-quote --study build/traffic-study
+```
+
+The audit reconstructs the literal rows, drive and readings from Icarus, follows the nine rivals through every reachable control and latch state, and tests all 65,536 truth tables. The planner can choose a different order on this graph. This host check connects the sampled RTL to the quoted instance. Run `make check-logic` separately to verify the theorems.
