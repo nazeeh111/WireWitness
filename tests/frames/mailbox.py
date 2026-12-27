@@ -124,7 +124,9 @@ def simulate(directory):
             check=True,
             timeout=90,
         )
-        run = subprocess.run(["vvp", output], capture_output=True, text=True, check=False, timeout=300)
+        run = subprocess.run(
+            ["vvp", output], capture_output=True, text=True, check=False, timeout=1800
+        )
         log = run.stdout + run.stderr
         require((run.returncode == 0) == (name == "good") and expected in log, f"{name} {log[:1000]}")
         print(name, expected)

@@ -1,0 +1,153 @@
+-- A spelling in this closed grammar fixes its value and the suffix left over.
+-- The suffix discipline matters because the unary complement adds one byte.
+pub record Spelling (A : Type 0) : Type 0 where
+    pub write-sv : A → List ℕ → List ℕ
+    pub recover-sv : (x y : A) (xs ys : List ℕ) →
+        write-sv x xs ≡ write-sv y ys → (x ≡ y) × (xs ≡ ys)
+
+abbrev wrap-sv : {A : Type 0} → List ℕ → Spelling A → List ℕ → Spelling A
+wrap-sv left inner right = record {
+    write-sv = λ x xs. left ++ inner.write-sv x (right ++ xs);
+    recover-sv = λ x y xs ys eq.
+        let inside = append_cancel_left left _ _ eq in
+        let p = inner.recover-sv x y (right ++ xs) (right ++ ys) inside in
+        (p.0, append_cancel_left right xs ys p.1);
+}
+
+abbrev then-sv : {A B : Type 0} → Spelling A → List ℕ → Spelling B → Spelling (A × B)
+then-sv first between last = record {
+    write-sv = λ x xs. first.write-sv x.0 (between ++ last.write-sv x.1 xs);
+    recover-sv = λ x y xs ys eq.
+        let f = first.recover-sv x.0 y.0 (between ++ last.write-sv x.1 xs)
+            (between ++ last.write-sv y.1 ys) eq in
+        let g = last.recover-sv x.1 y.1 xs ys (append_cancel_left between _ _ f.1) in
+        ((λ i. (f.0 i, g.0 i)), g.1);
+}
+
+mod _ {A B : Type 0} (m n : ℕ) (apart : m ≡ n → ⊥) (left : Spelling A) (right : Spelling B) where
+    abbrev write-case : A ⊎ B → List ℕ → List ℕ
+    write-case (inl a) xs = m ∷ left.write-sv a xs
+    write-case (inr b) xs = n ∷ right.write-sv b xs
+
+    pub read-case : (x y : A ⊎ B) (xs ys : List ℕ) →
+        write-case x xs ≡ write-case y ys → (x ≡ y) × (xs ≡ ys)
+    read-case (inl a) (inl b) xs ys eq =
+        let p = left.recover-sv a b xs ys (cons-eq-cons.0 eq).1 in (ap inl p.0, p.1)
+    read-case (inl a) (inr b) xs ys eq = absurd (apart (cons-eq-cons.0 eq).0)
+    read-case (inr a) (inl b) xs ys eq = absurd (apart (sym (cons-eq-cons.0 eq).0))
+    read-case (inr a) (inr b) xs ys eq =
+        let p = right.recover-sv a b xs ys (cons-eq-cons.0 eq).1 in (ap inr p.0, p.1)
+
+    abbrev either-sv : Spelling (A ⊎ B)
+    either-sv = record { write-sv = write-case; recover-sv = read-case }
+
+abbrev one-sv : {A : Type 0} → (f : A → ℕ) → ((x y : A) → f x ≡ f y → x ≡ y) → Spelling A
+one-sv code inject = record {
+    write-sv = λ x xs. code x ∷ xs;
+    recover-sv = λ x y xs ys eq.
+        let p = cons-eq-cons.0 eq in (inject x y p.0, p.1);
+}
+
+abbrev choose-code : ℕ → ℕ → Bool → ℕ
+choose-code off on value = cond value on off
+
+pub choose-inj : (off on : ℕ) → (off ≡ on → ⊥) → (x y : Bool) →
+    choose-code off on x ≡ choose-code off on y → x ≡ y
+choose-inj a b distinct false false eq = refl
+choose-inj a b distinct false true eq = absurd (distinct eq)
+choose-inj a b distinct true false eq = absurd (distinct (sym eq))
+choose-inj a b distinct true true eq = refl
+
+abbrev sv-bit : Spelling Bool
+sv-bit = one-sv (choose-code 48 49) (choose-inj 48 49 (λ eq. absurd omega))
+
+abbrev sv-root : Spelling Bool
+sv-root = one-sv (choose-code 53 54) (choose-inj 53 54 (λ eq. absurd omega))
+
+pub data SvPin : Type 0 where
+    p0 p1 p2 : SvPin
+
+abbrev pin-code : SvPin → ℕ
+pin-code p0 = 48
+pin-code p1 = 49
+pin-code p2 = 50
+
+pub pin-inj : (x y : SvPin) → pin-code x ≡ pin-code y → x ≡ y
+pin-inj p0 p0 eq = refl
+pin-inj p0 p1 eq = absurd omega
+pin-inj p0 p2 eq = absurd omega
+pin-inj p1 p0 eq = absurd omega
+pin-inj p1 p1 eq = refl
+pin-inj p1 p2 eq = absurd omega
+pin-inj p2 p0 eq = absurd omega
+pin-inj p2 p1 eq = absurd omega
+pin-inj p2 p2 eq = refl
+
+abbrev sv-index : Spelling SvPin
+sv-index = one-sv pin-code pin-inj
+
+-- After the initial letter p, print robe[<index>].
+abbrev sv-tail : Spelling SvPin
+sv-tail = wrap-sv [ 114,111,98,101,91 ] sv-index [ 93 ]
+
+-- A signed operand is probe[i] or ~probe[i].
+abbrev pub SvOperand : Type 0
+SvOperand = SvPin ⊎ SvPin
+
+abbrev sv-operand : Spelling SvOperand
+sv-operand = either-sv 112 126 (λ eq. absurd omega) sv-tail (wrap-sv [ 112 ] sv-tail [])
+
+-- The second gate may use any raw pin or the output of gate_5.
+abbrev pub SvLink : Type 0
+SvLink = SvPin ⊎ Unit {0}
+
+abbrev sv-earlier : Spelling (Unit {0})
+sv-earlier = record {
+    write-sv = λ _ xs. [ 97,116,101,95,53 ] ++ xs;
+    recover-sv = λ _ _ xs ys eq. (refl, append_cancel_left [ 97,116,101,95,53 ] xs ys eq);
+}
+
+abbrev sv-link : Spelling SvLink
+sv-link = either-sv 112 103 (λ eq. absurd omega) sv-tail sv-earlier
+
+-- Enable bit, both first AND operands, both second AND operands,
+-- selected alarm gate (5 or 6), synchronous clear value and set value.
+abbrev pub SvCode : Type 0
+SvCode = Bool × SvOperand × SvOperand × SvOperand × SvLink × Bool × Bool × Bool
+
+abbrev SvParts : Type 0
+SvParts = Bool × (SvOperand × (SvOperand × (SvOperand × (SvLink × (Bool × (Bool × Bool))))))
+
+abbrev parts : SvCode → SvParts
+parts c = (c.0, (c.1, (c.2, (c.3, (c.4, (c.5, (c.6, c.7)))))))
+
+abbrev assemble-sv : SvParts → SvCode
+assemble-sv p =
+    let a = p.1 in
+    let b = a.1 in
+    let c = b.1 in
+    let d = c.1 in
+    let e = d.1 in
+    (p.0, a.0, b.0, c.0, d.0, e.0, e.1.0, e.1.1)
+
+abbrev sv-grammar : Spelling SvParts
+sv-grammar = wrap-sv sv-open
+    (then-sv sv-bit sv-first
+    (then-sv sv-operand sv-and
+    (then-sv sv-operand sv-second
+    (then-sv sv-operand sv-and
+    (then-sv sv-link sv-alarm
+    (then-sv sv-root sv-clear
+    (then-sv sv-bit sv-set sv-bit))))))) sv-end
+
+abbrev pub sv-print : SvCode → List ℕ
+sv-print code = sv-grammar.write-sv (parts code) []
+
+pub sv-unique : (x y : SvCode) → sv-print x ≡ sv-print y → x ≡ y
+sv-unique x y eq = ap assemble-sv (sv-grammar.recover-sv (parts x) (parts y) [] [] eq).0
+
+abbrev pub sv-original : SvCode
+sv-original = (true, inr p2, inl p0, inl p1, inr tt, true, false, true)
+
+pub sv-binding : sv-print sv-original ≡ sv-bytes
+sv-binding = refl

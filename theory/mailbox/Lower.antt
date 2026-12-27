@@ -1,0 +1,81 @@
+-- Even a single post-sticky reading of a known initial state cannot
+-- suffice. Keep the original logic but write b on BOTH clear and alarm.
+abbrev same-write : Bool → SvCode
+same-write b = (true, inr p2, inl p0, inl p1, inr tt, true, b, b)
+
+abbrev LastOrSame : Bool → Bool → Bool → Type 0
+LastOrSame b left right = (left ≡ b) ⊎ (left ≡ right)
+
+write-once : (b clear alarm left right : Bool) → LastOrSame b left right →
+    LastOrSame b (cond clear b (cond alarm b left)) (cond clear false (cond alarm true right))
+write-once b true alarm left right related = inl refl
+write-once b false true left right related = inl refl
+write-once b false false left right related = related
+
+writes : (b left right : Bool) (xs : List SvSample) → LastOrSame b left right →
+    LastOrSame b (latest left (sv-trace (sv-clock (same-write b)) left xs))
+        (latest right (sv-trace (sv-clock sv-original) right xs))
+writes b left right [] related = related
+writes b left right (x ∷ xs) related =
+    let alarm = (sv-clock sv-original x right).1 in
+    writes b (sv-clock (same-write b) x left).3 (sv-clock sv-original x right).3 xs
+        (write-once b x.clearing alarm left right related)
+
+no-rise : (v : Bool) → PassesFive (same-write v) → ⊥
+no-rise false ok = true≢false (sym (ap read-sticky ok.0))
+no-rise true ok = true≢false ok.4
+
+-- The witness matches this one reading after any prefix. The very same
+-- witness always fails the two-reading test on a legal mailbox trial.
+pub mb-one-insufficient : (old : Bool) (xs : List SvSample) →
+    (c : SvCode) ×
+    (latest old (sv-trace (sv-clock c) old xs) ≡ latest old (sv-trace sv-reference old xs)) ×
+    ((q : MbState) (a b z : MbByte) (initial : Bool) →
+        LastRise initial (sv-trace (sv-clock c) initial (mb-wave q a b z)) → ⊥)
+mb-one-insufficient old xs =
+    let v = latest old (sv-trace (sv-clock sv-original) old xs) in
+    let alt = same-write v in
+    let same : latest old (sv-trace (sv-clock alt) old xs) ≡ v =
+        elim (writes v old old xs (inr refl)) [ inl a ↦ a | inr b ↦ b ] in
+    (alt, same ∙ ap (latest old) (sv-all-edges sv-original sv-binding old xs),
+     λ q a b z initial passed. no-rise v (mb-backward alt q a b z initial passed))
+
+-- Lower bound on the number of clock edges. Here agreement even includes
+-- valid, alarm and both sticky levels at every driven edge.
+abbrev pub CompleteDrive : Bool → List SvSample → Type 0
+CompleteDrive old xs = (c : SvCode) →
+    sv-trace (sv-clock c) old xs ≡ sv-trace sv-reference old xs →
+    (x : SvSample) (prior : Bool) → sv-clock c x prior ≡ sv-reference x prior
+
+pub mb-complete : (q : MbState) (a b z : MbByte) (old : Bool) →
+    (length (mb-wave q a b z) ≡ 5) × CompleteDrive old (mb-wave q a b z)
+mb-complete q a b z old =
+    (refl, λ c agrees. sv-five-step c (mb-backward c q a b z old
+        (subst (LastRise old) (sym (agrees ∙ mb-reference q a b z old)) (refl, refl))))
+
+-- Index each sample by the register it would encounter in the reference.
+abbrev driven-rows : Bool → List SvSample → SvTests
+driven-rows old [] = []
+driven-rows old (x ∷ xs) = (x,old) ∷ driven-rows (sv-reference x old).3 xs
+
+row-length : (old : Bool) (xs : List SvSample) → length (driven-rows old xs) ≡ length xs
+row-length old [] = refl
+row-length old (x ∷ xs) = ap suc (row-length (sv-reference x old).3 xs)
+
+row-agreement : (c : SvCode) (old : Bool) (xs : List SvSample) →
+    SvChecked c (driven-rows old xs) →
+    sv-trace (sv-clock c) old xs ≡ sv-trace sv-reference old xs
+row-agreement c old [] ok = refl
+row-agreement c old (x ∷ xs) ok =
+    let step = ok.0 in
+    (λ i. step i ∷ sv-trace (sv-clock c) (step i).3 xs) ∙
+        ap (λ tail. sv-reference x old ∷ tail)
+            (row-agreement c (sv-reference x old).3 xs ok.1)
+
+pub mb-five-necessary : (old : Bool) (xs : List SvSample) → CompleteDrive old xs →
+    (pick : Need → ℕ) × ((k : Need) → pick k < length xs) ×
+    ((k j : Need) → pick k ≡ pick j → k ≡ j)
+mb-five-necessary old xs complete =
+    let lower = sv-five-needed (driven-rows old xs)
+        (λ c ok. complete c (row-agreement c old xs ok)) in
+    (lower.0, λ k. omega (row-length old xs, lower.1 k), lower.2)

@@ -14,6 +14,7 @@ from pathlib import Path
 
 from allocation_quote import verify
 from deps import ROOT
+from mailbox_monitor import extend_mailbox
 from replay_sources import PURE, hashes, specification
 
 CLAIMS = (
@@ -112,23 +113,35 @@ def mailbox():
     literal = "\nabbrev pub mail-bytes : List ℕ\nmail-bytes =\n    " + " ++\n    ".join(chunks) + "\n"
     text = shared + files[names[0]].decode() + literal
     text += "".join("\n" + files[path].decode() for path in names[1:])
-    return text, MAILBOX_CLAIMS, hashes(files)
+    return extend_mailbox((text, MAILBOX_CLAIMS, hashes(files)))
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--mailbox", action="store_true", help="prove the archived 2,013-byte example")
+    parser.add_argument(
+        "--mailbox",
+        action="store_true",
+        help="prove the literal mailbox frame, monitor and minimum conformance test",
+    )
     parser.add_argument("--upstream", type=Path, default=ROOT / "build/rattle")
     parser.add_argument("--antt", default="antt")
     parser.add_argument("--core", default="antt-core")
     parser.add_argument("--runner", type=Path, help="optional trusted AnTT launcher")
-    parser.add_argument("--out", type=Path, help="fresh path for a dual-kernel receipt")
-    parser.set_defaults(emit=None)
+    dest = parser.add_mutually_exclusive_group()
+    dest.add_argument("--out", type=Path, help="fresh path for a dual-kernel receipt")
+    dest.add_argument("--emit", type=Path, help="write just the AnTT source to a fresh file")
     args = parser.parse_args()
+    build = mailbox if args.mailbox else subject
+    if args.emit:
+        args.emit.parent.mkdir(parents=True, exist_ok=True)
+        with args.emit.open("x", encoding="utf-8") as f:
+            f.write(build()[0])
+        print(f"Wrote {args.emit} for inspection. No check performed.")
+        return
     if args.out and (args.out.exists() or args.out.is_symlink()):
         parser.error("Choose a fresh output")
     with tempfile.TemporaryDirectory(prefix="ww-replay-") as folder:
-        report = verify(args, Path(folder), mailbox if args.mailbox else subject, {}, ("nat",))
+        report = verify(args, Path(folder), build, {}, ("nat",))
     encoded = json.dumps(report, indent=2, sort_keys=True) + "\n"
     if args.out:
         args.out.parent.mkdir(parents=True, exist_ok=True)
