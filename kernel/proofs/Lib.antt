@@ -1,6 +1,20 @@
 from RattleGenerated.Prelude use ThisTarget
 mod proofs ⦃this_target : ThisTarget⦄ where
 
+from Rattle.witness.specs use close-boolean, close-matrix, close-empty, close-cons, close-batch
+
+mod Channels
+from Rattle.witness.crate.proofs.Channels use filled, report, readError, successCount, received
+from Rattle.witness.crate.needs use main-needs, receive-needs
+from Rattle.std.specs.Lemmas.Claims use only_own
+from RattleStatements.Proofs.OwnCalls use own_steps
+from Rattle.witness.specs use Gathered, begin, ended, failedRead
+from RattleIntegers.Integer use pos
+from std.List use []
+from native.List use length
+from std.Path use ap, refl, subst
+
+from Rattle.witness.specs use scan-start, scan-digit, scan-end, scan-finish, bytes-bound, accepted-code, rejected-code
 from Rattle.core.specs.Lemmas.Auto use auto, with_elements
 from Rattle.witness.crate.needs use
     bound-returns-goal, hidden-returns-goal, optimal-returns-goal, prefix_optimal-returns-goal, proof_word-returns-goal
@@ -59,7 +73,57 @@ pub proof_word-returns {𝓁} : proof_word-returns-goal {𝓁}
 proof_word-returns known n selected =
     tape-pop known.args.words.old known.args.words.new n cc cc
 
-pub ruleset default_tactic = (auto, with_elements, elements, append-nil, append_assoc, tape-fork,
+pub ruleset batch_rules = (close-boolean, close-matrix, close-empty, close-cons, close-batch)
+
+-- Insert imports and mod just below mod proofs in proofs/Lib.antt.
+-- WireWitness contributors. Adapted from Anthropic PBC's Rattle examples.
+-- SPDX-License-Identifier: Apache-2.0
+
+pub receive {𝓁} : receive-needs {𝓁}
+receive = record {
+  loop-buffer-init = λ known. (rw known.new-input.ensures.value
+    (subst (λ io. Gathered io []) known.requires.io begin), filled 8192);
+  read-requires = λ known. record { plain = tt; io = omega known.loop-buffer.invariant.1 };
+  read-always = λ known. own_steps λ _ it.
+    (known.loop-buffer.io, known.loop-buffer.input, length known.loop-buffer.buffer,
+      known.loop-buffer.invariant.0, it);
+  returns-in-Err = λ known.
+    let it = known.read.ensures.io.0 in
+    record { plain = tt; io = failedRead refl (record {
+      before = known.loop-buffer.io;
+      partial = known.loop-buffer.input;
+      gathered = known.loop-buffer.invariant.0;
+      size = length known.loop-buffer.buffer;
+      attempt = it;
+      failed = readError known.in-Err.field-0 it.call.result cc;
+    }) };
+  returns-then-count-eq0 = λ known.
+    let it = known.read.ensures.io.0 in
+    record { plain = tt; io = ended known.as_slice.result.now (record {
+      before = known.loop-buffer.io;
+      collected = rw known.as_slice.ensures.value known.loop-buffer.invariant.0;
+      size = length known.loop-buffer.buffer;
+      lastRead = it;
+      eof = successCount known.in-Ok.field-0 it.call.result cc ∙ ap pos omega;
+    }) known.verdict.ensures.value };
+  split_at-chunk-requires = λ known. grind;
+  loop-buffer-preserved = λ known.
+    let n = known.in-Ok.field-0 in
+    let buf = known.borrow-read.new in
+    let gathered = received _ _ _ known.loop-buffer.input buf n known.loop-buffer.invariant.0
+       known.read.ensures.io.0 known.read.ensures.io.1 cc omega in
+    (subst (λ xs. Gathered known.read.io xs) cc gathered,
+     known.read.ensures.plain.same_length ∙ known.loop-buffer.invariant.1);
+}
+
+pub main {𝓁} : main-needs {𝓁}
+main = record {
+  receive-requires = λ _. record { plain = tt; io = refl };
+  receive-always = λ _ _ claim. claim;
+  returns = λ known _ ends. rw (only_own ends) (record { plain = tt; io = report _ _ known.receive.ensures.io });
+}
+
+pub ruleset default_tactic = (batch_rules, scan-start, scan-digit, scan-end, scan-finish, bytes-bound, accepted-code, rejected-code, auto, with_elements, elements, append-nil, append_assoc, tape-fork,
     reverse-reverse, append-gate, wired-snoc, append-rail, live-snoc, holes-snoc, bind-replay,
     append-bit, matrix-cons, matrix-empty, bind-matrix,
     get_or-eq_default, length-set, set_of_length-le, repeated-any, sound, dual-sound)

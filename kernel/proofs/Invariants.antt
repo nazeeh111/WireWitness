@@ -1,6 +1,14 @@
 from RattleGenerated.Prelude use ThisTarget
 mod invariants ⦃this_target : ThisTarget⦄ where
 
+from Rattle.witness.crate.given use receive-given
+from Rattle.witness.specs use Gathered
+
+from Rattle.witness.crate.given use closed_items-given
+from Rattle.witness.specs use ClosedItems
+
+from Rattle.witness.crate.given use decimal-given
+from Rattle.witness.specs use Scanned
 from Rattle.witness.crate.given use
     append_ports-given, duplicate-given, evaluate-given, replay-given, same-given, read_gates-given, read_rails-given,
     input_bits-given, matrix_rows-given
@@ -125,4 +133,26 @@ matrix_rows = record {
        MatrixRows now.args.words.old now.args.words.new now.args.n now.args.gates.now now.args.root
          now.args.count);
   loop-left-measure = λ now. now.left;
+}
+
+abbrev pub decimal {𝓁} : decimal-given {𝓁, _}
+decimal = record {
+  loop-b = λ now. Scanned now.args.bytes.now now.done now.b-iterator now.value now.live;
+}
+
+
+abbrev pub closed_items {𝓁} : closed_items-given {𝓁, _}
+closed_items = record {
+  loop-left = λ now.
+      (now.words.new ≡ now.args.words.new) ×
+      (ClosedItems now.words.old now.words.new now.left →
+       ClosedItems now.args.words.old now.args.words.new now.args.count);
+  loop-left-measure = λ now. now.left;
+}
+
+-- Add the two imports among imports, then append the invariant body.
+
+abbrev pub receive {𝓁} : receive-given {𝓁, _}
+receive = record {
+  loop-buffer = λ now. Gathered now.io.now now.input × (length now.buffer ≡ 8192);
 }
