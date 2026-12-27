@@ -224,6 +224,62 @@ class Reports(unittest.TestCase):
             with self.subTest(options=options), self.assertRaises(Error):
                 Scan(self.project, capture(rows), self.cfg, **{**self.options, **options})
 
+    def test_single_flip_explanations_bind_the_original_input(self):
+        # The prefix would accept flipping Sticky at t=1. The entire trace
+        # excludes it because the third word also has Sticky low.
+        rows = [("x", "1", "1110"), ("0", "1", "1100"), ("0", "1", "1100")]
+        raw = capture(rows)
+        opts = {**self.options, "single_flips": True}
+        scan = Scan(self.project, raw, self.cfg, **opts)
+        scan.certify()
+        audit_result = scan.report()["flag_audit"]
+        self.assertEqual(audit_result["first_mismatch"]["sample"], 1)
+        self.assertEqual(
+            audit_result["single_flips"],
+            {
+                "status": "checked",
+                "count": 1,
+                "counts": {"report": 1, "present": 0, "probe": 0},
+                "examples": [
+                    {
+                        "sample": 0,
+                        "time": 3,
+                        "field": "report",
+                        "bit": 1,
+                        "name": "alarm",
+                        "before": 1,
+                        "after": 0,
+                        "source": 0,
+                        "report": 0,
+                    }
+                ],
+            },
+        )
+        self.assertEqual(scan.audit.flips.masks["report"], [2, 0, 0])
+        self.assertEqual(scan.report()["counts"], self.build(rows).report()["counts"])
+        for matrix in scan.problems[-2:]:
+            row = bytearray(matrix.rows[0])
+            row[-1] ^= 1
+            with self.assertRaisesRegex(Error, "Rattle did not close"):
+                proof.check([replace(matrix, rows=(bytes(row), *matrix.rows[1:]))])
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "changes"
+            scan.save(path)
+            replay = Scan.replay(self.project, raw, self.cfg, path, **opts)
+            self.assertEqual(replay.report(), scan.report())
+            with self.assertRaisesRegex(Error, "Project, inputs"):
+                Scan.replay(self.project, raw, self.cfg, path, **self.options)
+            files = {p.name: p.read_bytes() for p in path.iterdir() if p.name != "manifest.json"}
+            old = files["timeline.csv"]
+            files["timeline.csv"] = old.replace(b",0x2,0x0,0x0\n", b",0x0,0x0,0x0\n", 1)
+            self.assertNotEqual(old, files["timeline.csv"])
+            (path / "timeline.csv").write_bytes(files["timeline.csv"])
+            (path / "manifest.json").write_bytes(canonical(manifest(scan.binding, files)))
+            with self.assertRaisesRegex(Error, "Regenerated timeline"):
+                Scan.replay(self.project, raw, self.cfg, path, **opts)
+        with self.assertRaisesRegex(Error, "--single-flips"):
+            Scan(self.project, raw, self.cfg, **{**opts, "report_bus": None})
+
     def test_qualified_cli_on_real_three_lane_data(self):
         root = ROOT / "integration"
         source = root / "erasures/qualified/marked.vcd"
@@ -311,6 +367,40 @@ class Reports(unittest.TestCase):
                     "reports": {"start": 141, "needs_reset": False},
                 },
             )
+
+            trials = [*args, "--single-flips"]
+            result = json.loads(execute([*trials, "-o", path / "hypotheses"], timeout=420))
+            self.assertEqual(
+                result, json.loads(execute([*trials, "--replay", path / "hypotheses"], timeout=420))
+            )
+            self.assertEqual(result["focus"], mismatch["focus"])
+            self.assertEqual(result["counts"], mismatch["counts"])
+            self.assertEqual(
+                result["flag_audit"]["first_mismatch"], mismatch["flag_audit"]["first_mismatch"]
+            )
+            flips = result["flag_audit"]["single_flips"]
+            self.assertEqual(flips["count"], 3)
+            self.assertEqual(
+                [
+                    (p["field"], p["bit"], p["sample"], p["source"], p["report"])
+                    for p in flips["examples"]
+                ],
+                [
+                    ("present", 2, 45, 14, 141),
+                    ("report", 2, 141, 14, 141),
+                    ("present", 1, 141, 14, 141),
+                ],
+            )
+            with (path / "hypotheses/timeline.csv").open() as f:
+                words = [
+                    (r["flip_report"], r["flip_present"], r["flip_probe"]) for r in csv.DictReader(f)
+                ]
+            self.assertEqual(
+                {k: r for k, r in enumerate(words) if any(int(x, 16) for x in r)},
+                {45: ("0x0", "0x4", "0x0"), 141: ("0x4", "0x2", "0x0")},
+            )
+            self.assertEqual(bad.read_bytes(), data.replace(old, new))
+            self.assertEqual(source.read_bytes(), data)
 
 
 if __name__ == "__main__":
