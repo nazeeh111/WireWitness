@@ -14,6 +14,12 @@ The event is a high `filter_i` input on a 128-stage OpenTitan filter. The record
 
 The first trace is a negative control. We changed just the Known bit for one sampled interval in a copy of an Icarus VCD. Both scans use the same [installed design](../integration/erasures/qualified/word.md). A mismatch in a new capture could also indicate a wiring, reset or sampling error.
 
+## Which measurement would decide the event?
+
+The waveform offers **four decisive readings** for launch 14. These ask what extra reliable information would distinguish the two possible source histories. The one-bit explanations above ask which existing readings could have been recorded incorrectly. They answer different questions.
+
+Three readings use the installed lanes. The fourth, `stored_vector_q[127]` at 142, would require an **extra probe** and arrives one clock after report 141. You could use it for a later diagnosis if you recorded it. It cannot supply a result at the original deadline. Select that reading to compare the two possible histories at 142.
+
 ## Why the three marks tell different stories
 
 The hypothesis here is that a single mark was misrecorded. Keep every recorded payload unchanged. The words in the table are in VCD order, bit 2 first. Each row uses a different physical lane.
@@ -26,7 +32,7 @@ The hypothesis here is that a single mark was misrecorded. Keep every recorded p
 
 The low mark at 14 normally makes that payload irrelevant. If you instead hypothesize that the mark was high, the stored 1 must be respected. Only the two later marks can explain the full altered flag word in this local test. Rechecking the flags alone cannot determine which mark, if any, was recorded incorrectly.
 
-[Read the two concrete AnTT checks](verification.md#checking-the-900-edge-opentitan-trace). The first proof rules out every other single coordinate without a native extension. The second constructs full histories for all three alternatives and checks reset, warmup, alignment and all four flags using the native `nat` extension. Use WireWitness 0.8.0 or a checkout containing `make flag-proof`. To replay a [0.7.0 gallery](https://github.com/nazeeh111/WireWitness/releases/tag/v0.7.0) archive with its original evidence, omit `--single-flips`.
+[Read the two concrete AnTT checks](verification.md#checking-the-900-edge-opentitan-trace). The first proof rules out every other single coordinate without a native extension. The second constructs full histories for all three alternatives and checks reset, warmup, alignment and all four flags using the native `nat` extension. Use WireWitness 0.8.0 or later. Confirm that `ww scan --help` lists `--single-flips`. To replay a [0.7.0 gallery](https://github.com/nazeeh111/WireWitness/releases/tag/v0.7.0) archive with its original evidence, omit `--single-flips`.
 
 ## Replay both captures
 

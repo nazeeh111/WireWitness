@@ -668,8 +668,22 @@ def run(args):
             print(
                 f"  In the prefix through {f['opposed_through']}, {f['single_reads']} single readings would each settle the question."
             )
+            if result.audit and f["single_reads"]:
+                print("  These require reliable measurements. The flag audit stays unchanged.")
             for r in f["nearest"][:5]:
-                print(f"    {r['signal']} at {r['sample']}  ·  failure if {r['failure_if']}")
+                site = ""
+                if result.audit:
+                    pins = list(result.audit.ages)
+                    due = f["sample"] + result.audit.delay
+                    name = r["signal"]
+                    site = (
+                        f"  ·  Installed lane {pins.index(name)}"
+                        if name in pins
+                        else "  ·  Extra probe"
+                    )
+                    if result.audit.first_due <= due < r["sample"]:
+                        site += f" · after report {due}"
+                print(f"    {r['signal']} at {r['sample']}  ·  failure if {r['failure_if']}{site}")
     kind = "first-reading matrices" if "pipeline" in report else "capture transfers"
     print(
         f"  Rattle accepted {report['questions']} obligations including {report['transfers']} {kind}"

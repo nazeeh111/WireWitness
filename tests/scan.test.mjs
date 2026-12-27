@@ -21,10 +21,11 @@ async function view(examples=cases,opts={}){
   const {document}=parseHTML(html);
   const el=q=>{const x=document.querySelector(q);assert.ok(x,"Expected "+q);return x};
   const click=q=>el(q).click();
-  const saved=[];
+  const saved=[],events={};
   const context=vm.createContext({
     document,Blob,Uint8Array,atob,console,location:{hash:opts.hash},innerWidth:opts.width,
     URL:{createObjectURL(blob){saved.push(blob);return "blob:test";},revokeObjectURL(){}},
+    addEventListener(key,fn){events[key]=fn},
     setTimeout(){return 1}
   });
   el("#experiment").textContent=JSON.stringify({cases:examples,downloads:opts.downloads});
@@ -36,7 +37,8 @@ async function view(examples=cases,opts={}){
   }
   function at(i){const t=el("#target");t.value=String(i);t.onchange({target:t});}
   function through(i){const s=el("#through");s.value=String(i);s.oninput();}
-  return {el,click,choose,at,through,document,saved};
+  function resize(width){context.innerWidth=width;events.resize()}
+  return {el,click,choose,at,through,document,saved,resize};
 }
 
 test("scan contains six checked VCDs and matching inline content",()=>{
@@ -279,6 +281,46 @@ test("A reset or pending conflict has no observed reporter row",{skip},async()=>
   assert.match(el("#arrivals").textContent,/Due 903.*outside trace/);
   assert.ok(el("#t807"));
   assert.equal(el("#chart").querySelectorAll("td.inspected").length,1);
+});
+
+test("Resizing and tabbing follow the inspection point without changing the launch",{skip},async()=>{
+  const {el,click,resize}=await view(lab.cases,{hash:"#flags",width:1280});
+  function visible(time) {
+    assert.equal(el("#target").value,"14");
+    const stops=el("#chart").querySelectorAll('.ticks button[tabindex="0"]');
+    assert.equal(stops.length,1);
+    assert.equal(stops[0].textContent,String(time));
+  }
+  for(const [button,time] of [["flip0",45],["flip1",141],["reportEdge",141],["lane2",45]]) {
+    click("#"+button);
+    for(const width of [320,321,1280]) {
+      resize(width);
+      visible(time);
+      if(button.startsWith("flip")) assert.equal(el("#chart").querySelectorAll("td.inspected").length,1);
+    }
+  }
+  assert.match(el("#read0").textContent,/Installed lane 0/);
+  assert.match(el("#read1").textContent,/Installed lane 2/);
+  assert.match(el("#read2").textContent,/Installed lane 1/);
+  assert.match(el("#read3").textContent,/stored_vector_q\[127\] @ 142.*Extra probe.*after report 141/);
+  click("#read3");
+  assert.match(el("#compare").textContent,/Extra probe.*after report 141/);
+  for(const width of [1280,320,1280]) {
+    resize(width);
+    assert.equal(el("#target").value,"14");
+    assert.ok(el(".paired.failure td.mark"));
+    assert.equal(el(".paired.clear td.mark").textContent,"0");
+  }
+  click("#recorded");
+  click("#pageNext");
+  const first=el("#chart .ticks button").textContent;
+  resize(320);
+  visible(first);
+  click("#reportEdge");
+  el("#t141").onkeydown({key:"ArrowRight",preventDefault(){}});
+  assert.equal(el("#target").value,"142");
+  resize(1280);
+  assert.equal(el("#t142").getAttribute("tabindex"),"0");
 });
 
 test("Follow a lost launch to its altered deadline in the real OpenTitan capture",{skip},async()=>{

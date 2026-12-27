@@ -376,6 +376,11 @@ class Reports(unittest.TestCase):
             self.assertEqual(
                 result, json.loads(execute([*trials, "--replay", path / "hypotheses"], timeout=420))
             )
+            text = execute(
+                [*(v for v in trials if v != "--json"), "--replay", path / "hypotheses"], timeout=420
+            )
+            self.assertIn("Extra probe · after report 141", text)
+            self.assertEqual(text.count("Installed lane"), 3)
             self.assertEqual(result["focus"], mismatch["focus"])
             self.assertEqual(result["counts"], mismatch["counts"])
             self.assertEqual(

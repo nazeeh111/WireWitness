@@ -74,6 +74,8 @@ function singleBit(item) {
 }
 
 let item, report, probe, target, through, start, paired, chosen, inspection;
+// The selected launch and the sample being inspected may be far apart.
+let cursor, columns;
 const end = () => item.rows.length-1;
 const sample = () => item.rows[target];
 const limit = () => paired ? item.pair.end-1 : through;
@@ -81,6 +83,7 @@ const bad = () => report.status==="inconsistent";
 const width = () => Math.min(item.rows.length,
   end()>=100 && globalThis.innerWidth<=560 ? end()>=1000 ? 4 : 5 : 8);
 function show(i) {
+  cursor=i;
   if(i<start || i>=start+width()) {
     start=Math.min(end()+1-width(),Math.max(0,i-2));
   }
@@ -208,6 +211,7 @@ function describe() {
   } else if(paired && chosen) {
     panel.append(tag("h3","One decisive reading"),tag("p",chosen.signal+" @ "+chosen.sample,"kv"),
       tag("p","Across all histories through "+limit()+", a "+chosen.failure_if+" here implies the event and a "+(1-chosen.failure_if)+" rules it out."));
+    if(item.lanes) panel.append(tag("p",readingSite(chosen)+". This needs a reliable reading of the same launch.","quiet"));
   } else if(target!==report.focus.sample) {
     panel.append(tag("h3","Scan focus"),
       button("returnFocus","Back to sample "+report.focus.sample,()=>setTarget(report.focus.sample,true)));
@@ -239,7 +243,7 @@ function clock(i) {
   const b=button("t"+i,i,()=>setTarget(i,true),"Inspect "+name.toLowerCase());
   b.title=name;
   pressed(b,target===i);
-  b.tabIndex=i===target?0:-1;
+  b.setAttribute("tabindex",i===cursor?"0":"-1");
   b.onkeydown=event=>{
     const next={ArrowLeft:i-1,ArrowRight:i+1,Home:0,End:end()}[event.key];
     if(next==null) return;
@@ -311,6 +315,7 @@ function arrivals() {
   if(excluded && audit.single_flips?.status==="checked") path.append(tag("p",excluded,"laneNote"));
 }
 function plot() {
+  columns=width();
   arrivals();
   const table=tag("table");
   table.setAttribute("aria-label", paired ? "Possible histories for the event at sample "+target : "Sampled signals and event verdicts");
@@ -460,6 +465,12 @@ function controls() {
     bad()?"The lower row marks the entire capture inconsistent, even where a shorter prefix gave an answer.":
     "Pick a sample to inspect. Event values use 1 for detected, 0 for ruled out and ? for either outcome.";
 }
+function readingSite(read) {
+  const j=item.lanes.findIndex(lane=>item.signals[lane.pin]===read.signal);
+  const audit=report.flag_audit, due=report.focus.sample+audit.delay;
+  const later=due>=audit.first_due && read.sample>due;
+  return (j<0?"Extra probe":"Installed lane "+j)+(later?" · after report "+due:"");
+}
 function readings() {
   const f=report.focus;
   $("#alternatives").hidden=!item.pair;
@@ -470,12 +481,16 @@ function readings() {
     (count?"each option alone settles the event at "+f.sample+". Select one to compare the two histories.":
       "no missing bit in this menu can decide the event at "+f.sample+" for both values.")+
     (count>f.nearest.length?" Showing the nearest "+f.nearest.length+".":"");
+  if(item.lanes && count) $("#alternativeNote").textContent+=" These are reliable measurements you would need to obtain. They do not change the flag audit.";
   const list=$("#reads");
   list.replaceChildren();
   for(const [i,read] of f.nearest.entries()) {
     const id="read"+i;
     const b=button(id,null,()=>{setPair(read);focus(id)});
-    b.append(tag("code",read.signal+" @ "+read.sample),tag("span","Event if "+read.failure_if,"pick-bit"));
+    const site=tag("span",null,"readSite");
+    site.append(tag("code",read.signal+" @ "+read.sample));
+    if(item.lanes) site.append(tag("small",readingSite(read)));
+    b.append(site,tag("span","Event if "+read.failure_if,"pick-bit"));
     pressed(b,read===chosen);
     list.append(b);
   }
@@ -612,12 +627,20 @@ $("#next").onclick=()=>setTarget(target+1);
 $("#through").oninput=()=>setLimit(Number($("#through").value));
 $("#recorded").onclick=()=>{paired=false;chosen=null;inspection=null;show(target);render()};
 $("#histories").onclick=()=>setPair();
-$("#pageBack").onclick=()=>{start=Math.max(0,start-width());plot()};
-$("#pageNext").onclick=()=>{start=Math.min(end()+1-width(),start+width());plot()};
-globalThis.addEventListener?.("resize",()=>{
-  start=Math.min(start,item.rows.length-width());
-  show(target);
+function page(direction) {
+  start=Math.max(0,Math.min(end()+1-width(),start+direction*width()));
+  cursor=target>=start && target<start+width()?target:start;
   plot();
+}
+$("#pageBack").onclick=()=>page(-1);
+$("#pageNext").onclick=()=>page(1);
+globalThis.addEventListener?.("resize",()=>{
+  if(columns===width()) return;
+  const active=document.activeElement?.id;
+  start=Math.min(start,item.rows.length-width());
+  show(cursor);
+  plot();
+  if(active) focus(active);
 });
 function openExample() {
   const index=globalThis.location?.hash==="#flags"?
