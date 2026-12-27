@@ -1,0 +1,3046 @@
+{
+  "cases": {
+    "arbiter/boolean": {
+      "closed_bytes": 453335,
+      "closed_sha256": "44667936618bb59e8470a05582e510b732b6b8d36e18c050d6ecbbde4574c449",
+      "kernel": "9664eb2701e2a98ca8a0a2e52a4aebd40e28584494325bb3b78f4b612f3ad90b",
+      "monitor_sha256": "717c87db934dc7d4a4aa5a7a2f0727930599fe40461c0a4aef33a38b106a2e63",
+      "questions": 127,
+      "replay": "941930ad4cda6f77cdabc5804b4fc66955fddf234ffede0b121c1b5f220d52ce",
+      "report": {
+        "alarm_family": "boolean",
+        "alarm_words": [
+          8
+        ],
+        "alternative_flips": [
+          0
+        ],
+        "assume": [],
+        "clock_bound_at_raw": 0,
+        "clock_lower": 11,
+        "clock_optimal": true,
+        "clocks": 11,
+        "corrected_states": 0,
+        "design_bits": 11,
+        "difference_groups": [
+          [
+            0
+          ],
+          [
+            1
+          ],
+          [
+            8
+          ],
+          [
+            9
+          ],
+          [
+            10
+          ],
+          [
+            11
+          ],
+          [
+            12
+          ],
+          [
+            13
+          ],
+          [
+            14
+          ],
+          [
+            15
+          ]
+        ],
+        "event": "grant[0] && !acknowledge[0]",
+        "format": "wirewitness.trial/1",
+        "hidden_groups": [],
+        "inputs_lsb": [
+          "acknowledge[0]",
+          "acknowledge[1]",
+          "acknowledge[2]",
+          "acknowledge[3]",
+          "request[0]",
+          "request[1]",
+          "request[2]",
+          "request[3]"
+        ],
+        "legal_words": [
+          0,
+          1,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "live_bits": 11,
+        "minimum_raw": 0,
+        "monitor_price": 0,
+        "monitor_status": "observable",
+        "moves": 76,
+        "pins_lsb": [
+          "acknowledge[0]",
+          "grant_encoded[0]",
+          "grant_encoded[1]",
+          "grant_valid"
+        ],
+        "post_rise_only": [],
+        "proof": "rattle",
+        "raw_edges": [],
+        "read_lower": 2,
+        "read_lower_on_drive": 2,
+        "read_optimal": true,
+        "read_optimal_on_drive": true,
+        "readings": [
+          {
+            "edge": 10,
+            "flips": [
+              12
+            ],
+            "packed": true,
+            "signal": "sticky"
+          },
+          {
+            "edge": 11,
+            "flips": [
+              8
+            ],
+            "packed": true,
+            "signal": "sticky"
+          }
+        ],
+        "requested_raw": null,
+        "reset": {
+          "active": 1,
+          "signal": "rst"
+        },
+        "separated_flips": [
+          [
+            0
+          ],
+          [
+            8
+          ]
+        ],
+        "states": 8,
+        "status": "complete",
+        "steps": [
+          null,
+          {
+            "alarm": 0,
+            "drive": 1,
+            "raw": false,
+            "read": false,
+            "sticky": 0,
+            "word": 1
+          },
+          {
+            "alarm": 0,
+            "drive": 144,
+            "raw": false,
+            "read": false,
+            "sticky": 0,
+            "word": 0
+          },
+          {
+            "alarm": 0,
+            "drive": 177,
+            "raw": false,
+            "read": false,
+            "sticky": 0,
+            "word": 9
+          },
+          {
+            "alarm": 0,
+            "drive": 35,
+            "raw": false,
+            "read": false,
+            "sticky": 0,
+            "word": 11
+          },
+          {
+            "alarm": 0,
+            "drive": 130,
+            "raw": false,
+            "read": false,
+            "sticky": 0,
+            "word": 10
+          },
+          {
+            "alarm": 0,
+            "drive": 1,
+            "raw": false,
+            "read": false,
+            "sticky": 0,
+            "word": 15
+          },
+          {
+            "alarm": 0,
+            "drive": 200,
+            "raw": false,
+            "read": false,
+            "sticky": 0,
+            "word": 14
+          },
+          {
+            "alarm": 0,
+            "drive": 77,
+            "raw": false,
+            "read": false,
+            "sticky": 0,
+            "word": 13
+          },
+          {
+            "alarm": 0,
+            "drive": 92,
+            "raw": false,
+            "read": true,
+            "sticky": 0,
+            "word": 12
+          },
+          {
+            "alarm": 1,
+            "drive": 48,
+            "raw": false,
+            "read": true,
+            "sticky": 1,
+            "word": 8
+          }
+        ],
+        "sticky_edges": [
+          10,
+          11
+        ],
+        "sticky_sufficient": true,
+        "top": "arbiter"
+      },
+      "states_over_rival_pairs": 24
+    },
+    "arbiter/cube": {
+      "closed_bytes": 379407,
+      "closed_sha256": "34472b03df2ea4ec5957dc3d98e15e222d36d1ba3d29efd9e3d39959a4f325b1",
+      "kernel": "9664eb2701e2a98ca8a0a2e52a4aebd40e28584494325bb3b78f4b612f3ad90b",
+      "monitor_sha256": "717c87db934dc7d4a4aa5a7a2f0727930599fe40461c0a4aef33a38b106a2e63",
+      "questions": 127,
+      "replay": "941930ad4cda6f77cdabc5804b4fc66955fddf234ffede0b121c1b5f220d52ce",
+      "report": {
+        "alarm_family": "cube",
+        "alarm_words": [
+          8
+        ],
+        "alternative_flips": [
+          0
+        ],
+        "assume": [],
+        "clock_bound_at_raw": 0,
+        "clock_lower": 6,
+        "clock_optimal": true,
+        "clocks": 6,
+        "corrected_states": 0,
+        "design_bits": 11,
+        "difference_groups": [
+          [
+            0
+          ],
+          [
+            8
+          ],
+          [
+            9
+          ],
+          [
+            10
+          ],
+          [
+            12
+          ]
+        ],
+        "event": "grant[0] && !acknowledge[0]",
+        "format": "wirewitness.trial/1",
+        "hidden_groups": [],
+        "inputs_lsb": [
+          "acknowledge[0]",
+          "acknowledge[1]",
+          "acknowledge[2]",
+          "acknowledge[3]",
+          "request[0]",
+          "request[1]",
+          "request[2]",
+          "request[3]"
+        ],
+        "legal_words": [
+          0,
+          1,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "live_bits": 11,
+        "minimum_raw": 0,
+        "monitor_price": 0,
+        "monitor_status": "observable",
+        "moves": 76,
+        "pins_lsb": [
+          "acknowledge[0]",
+          "grant_encoded[0]",
+          "grant_encoded[1]",
+          "grant_valid"
+        ],
+        "post_rise_only": [],
+        "proof": "rattle",
+        "raw_edges": [],
+        "read_lower": 2,
+        "read_lower_on_drive": 2,
+        "read_optimal": true,
+        "read_optimal_on_drive": true,
+        "readings": [
+          {
+            "edge": 5,
+            "flips": [
+              12
+            ],
+            "packed": true,
+            "signal": "sticky"
+          },
+          {
+            "edge": 6,
+            "flips": [
+              8
+            ],
+            "packed": true,
+            "signal": "sticky"
+          }
+        ],
+        "requested_raw": null,
+        "reset": {
+          "active": 1,
+          "signal": "rst"
+        },
+        "separated_flips": [
+          [
+            0
+          ],
+          [
+            8
+          ]
+        ],
+        "states": 8,
+        "status": "complete",
+        "steps": [
+          null,
+          {
+            "alarm": 0,
+            "drive": 144,
+            "raw": false,
+            "read": false,
+            "sticky": 0,
+            "word": 0
+          },
+          {
+            "alarm": 0,
+            "drive": 177,
+            "raw": false,
+            "read": false,
+            "sticky": 0,
+            "word": 9
+          },
+          {
+            "alarm": 0,
+            "drive": 226,
+            "raw": false,
+            "read": false,
+            "sticky": 0,
+            "word": 10
+          },
+          {
+            "alarm": 0,
+            "drive": 92,
+            "raw": false,
+            "read": true,
+            "sticky": 0,
+            "word": 12
+          },
+          {
+            "alarm": 1,
+            "drive": 48,
+            "raw": false,
+            "read": true,
+            "sticky": 1,
+            "word": 8
+          }
+        ],
+        "sticky_edges": [
+          5,
+          6
+        ],
+        "sticky_sufficient": true,
+        "top": "arbiter"
+      },
+      "states_over_rival_pairs": 24
+    },
+    "axis_scan/boolean": {
+      "closed_bytes": 93025,
+      "closed_sha256": "047dfd7a4ef534ab8ac11560b69b2fedf3f579bfcd4cb3d7aafae4a699a76b1c",
+      "kernel": "9664eb2701e2a98ca8a0a2e52a4aebd40e28584494325bb3b78f4b612f3ad90b",
+      "monitor_sha256": "1cdb4133c4f762a2bc932ecdcdadc0835885d22f97135df87cd1e9a5ce7e4473",
+      "questions": 51,
+      "replay": "941930ad4cda6f77cdabc5804b4fc66955fddf234ffede0b121c1b5f220d52ce",
+      "report": {
+        "alarm_family": "boolean",
+        "alarm_words": [
+          14
+        ],
+        "alternative_flips": [
+          2
+        ],
+        "assume": [],
+        "clock_bound_at_raw": 4,
+        "clock_lower": 21,
+        "clock_optimal": true,
+        "clocks": 21,
+        "corrected_states": 0,
+        "design_bits": 111,
+        "difference_groups": [
+          [
+            0
+          ],
+          [
+            1
+          ],
+          [
+            2
+          ],
+          [
+            3
+          ],
+          [
+            4
+          ],
+          [
+            5
+          ],
+          [
+            6
+          ],
+          [
+            7
+          ],
+          [
+            8
+          ],
+          [
+            9
+          ],
+          [
+            10
+          ],
+          [
+            11
+          ],
+          [
+            12
+          ],
+          [
+            13
+          ],
+          [
+            14
+          ],
+          [
+            15
+          ]
+        ],
+        "event": "genblk1.store_axis_input_to_temp && s_axis_tvalid",
+        "format": "wirewitness.trial/1",
+        "hidden_groups": [
+          2,
+          3,
+          10,
+          11
+        ],
+        "inputs_lsb": [
+          "m_axis_tready",
+          "s_axis_tvalid"
+        ],
+        "legal_words": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "live_bits": 3,
+        "minimum_raw": 4,
+        "monitor_price": 0,
+        "monitor_status": "observable",
+        "moves": 16,
+        "pins_lsb": [
+          "m_axis_tready",
+          "m_axis_tvalid",
+          "s_axis_tready",
+          "s_axis_tvalid"
+        ],
+        "post_rise_only": [
+          2,
+          3,
+          10,
+          11
+        ],
+        "proof": "rattle",
+        "raw_edges": [
+          7,
+          8,
+          9,
+          11
+        ],
+        "read_lower": 9,
+        "read_lower_on_drive": 9,
+        "read_optimal": true,
+        "read_optimal_on_drive": true,
+        "readings": [
+          {
+            "edge": 5,
+            "flips": [
+              13
+            ],
+            "packed": true,
+            "signal": "sticky"
+          },
+          {
+            "edge": 6,
+            "flips": [
+              14
+            ],
+            "packed": true,
+            "signal": "sticky"
+          },
+          {
+            "edge": 7,
+            "flips": [
+              10
+            ],
+            "packed": true,
+            "signal": "alarm"
+          },
+          {
+            "edge": 8,
+            "flips": [
+              2
+            ],
+            "packed": true,
+            "signal": "alarm"
+          },
+          {
+            "edge": 9,
+            "flips": [
+              11
+            ],
+            "packed": true,
+            "signal": "alarm"
+          },
+          {
+            "edge": 11,
+            "flips": [
+              3
+            ],
+            "packed": true,
+            "signal": "alarm"
+          },
+          {
+            "edge": 17,
+            "flips": [
+              7
+            ],
+            "packed": true,
+            "signal": "sticky"
+          },
+          {
+            "edge": 19,
+            "flips": [
+              1
+            ],
+            "packed": true,
+            "signal": "sticky"
+          },
+          {
+            "edge": 21,
+            "flips": [
+              0
+            ],
+            "packed": true,
+            "signal": "sticky"
+          }
+        ],
+        "requested_raw": null,
+        "reset": {
+          "active": 1,
+          "signal": "rst"
+        },
+        "separated_flips": [
+          [
+            0
+          ],
+          [
+            1
+          ],
+          [
+            2
+          ],
+          [
+            3
+          ],
+          [
+            8
+          ],
+          [
+            9
+          ],
+          [
+            10
+          ],
+          [
+            11
+          ],
+          [
+            14
+          ]
+        ],
+        "states": 4,
+        "status": "complete",
+        "steps": [
+          null,
+          {
+            "alarm": 0,
+            "drive": 3,
+            "raw": false,
+            "read": false,
+            "sticky": 0,
+            "word": 9
+          },
+          {
+            "alarm": 0,
+            "drive": 1,
+            "raw": false,
+            "read": false,
+            "sticky": 0,
+            "word": 5
+          },
+          {
+            "alarm": 0,
+            "drive": 0,
+            "raw": false,
+            "read": false,
+            "sticky": 0,
+            "word": 4
+          },
+          {
+            "alarm": 0,
+            "drive": 3,
+            "raw": false,
+            "read": true,
+            "sticky": 0,
+            "word": 13
+          },
+          {
+            "alarm": 1,
+            "drive": 2,
+            "raw": false,
+            "read": true,
+            "sticky": 1,
+            "word": 14
+          },
+          {
+            "alarm": 0,
+            "drive": 2,
+            "raw": true,
+            "read": false,
+            "sticky": 1,
+            "word": 10
+          },
+          {
+            "alarm": 0,
+            "drive": 0,
+            "raw": true,
+            "read": false,
+            "sticky": 1,
+            "word": 2
+          },
+          {
+            "alarm": 0,
+            "drive": 3,
+            "raw": true,
+            "read": false,
+            "sticky": 1,
+            "word": 11
+          },
+          {
+            "alarm": 1,
+            "drive": 2,
+            "raw": false,
+            "read": false,
+            "sticky": 1,
+            "word": 14
+          },
+          {
+            "alarm": 0,
+            "drive": 1,
+            "raw": true,
+            "read": false,
+            "sticky": 1,
+            "word": 3
+          },
+          null,
+          {
+            "alarm": 0,
+            "drive": 2,
+            "raw": false,
+            "read": false,
+            "sticky": 0,
+            "word": 8
+          },
+          {
+            "alarm": 0,
+            "drive": 2,
+            "raw": false,
+            "read": false,
+            "sticky": 0,
+            "word": 12
+          },
+          {
+            "alarm": 0,
+            "drive": 3,
+            "raw": false,
+            "read": false,
+            "sticky": 0,
+            "word": 15
+          },
+          {
+            "alarm": 0,
+            "drive": 0,
+            "raw": false,
+            "read": false,
+            "sticky": 0,
+            "word": 6
+          },
+          {
+            "alarm": 0,
+            "drive": 1,
+            "raw": false,
+            "read": true,
+            "sticky": 0,
+            "word": 7
+          },
+          null,
+          {
+            "alarm": 0,
+            "drive": 1,
+            "raw": false,
+            "read": true,
+            "sticky": 0,
+            "word": 1
+          },
+          null,
+          {
+            "alarm": 0,
+            "drive": 0,
+            "raw": false,
+            "read": true,
+            "sticky": 0,
+            "word": 0
+          }
+        ],
+        "sticky_edges": [
+          5,
+          6,
+          17,
+          19,
+          21
+        ],
+        "sticky_sufficient": false,
+        "top": "axis_register"
+      },
+      "states_over_rival_pairs": 280
+    },
+    "axis_scan/cube": {
+      "closed_bytes": 47550,
+      "closed_sha256": "a9aa4fe308b7e386e42b6041194c97d9f846ca1e3b73a59e833dae6e1622d61c",
+      "kernel": "9664eb2701e2a98ca8a0a2e52a4aebd40e28584494325bb3b78f4b612f3ad90b",
+      "monitor_sha256": "1cdb4133c4f762a2bc932ecdcdadc0835885d22f97135df87cd1e9a5ce7e4473",
+      "questions": 51,
+      "replay": "941930ad4cda6f77cdabc5804b4fc66955fddf234ffede0b121c1b5f220d52ce",
+      "report": {
+        "alarm_family": "cube",
+        "alarm_words": [
+          14
+        ],
+        "alternative_flips": [
+          10
+        ],
+        "assume": [],
+        "clock_bound_at_raw": 1,
+        "clock_lower": 7,
+        "clock_optimal": true,
+        "clocks": 7,
+        "corrected_states": 0,
+        "design_bits": 111,
+        "difference_groups": [
+          [
+            6
+          ],
+          [
+            10
+          ],
+          [
+            12
+          ],
+          [
+            14
+          ],
+          [
+            15
+          ]
+        ],
+        "event": "genblk1.store_axis_input_to_temp && s_axis_tvalid",
+        "format": "wirewitness.trial/1",
+        "hidden_groups": [
+          1
+        ],
+        "inputs_lsb": [
+          "m_axis_tready",
+          "s_axis_tvalid"
+        ],
+        "legal_words": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15
+        ],
+        "live_bits": 3,
+        "minimum_raw": 1,
+        "monitor_price": 0,
+        "monitor_status": "observable",
+        "moves": 16,
+        "pins_lsb": [
+          "m_axis_tready",
+          "m_axis_tvalid",
+          "s_axis_tready",
+          "s_axis_tvalid"
+        ],
+        "post_rise_only": [
+          2,
+          3,
+          10,
+          11
+        ],
+        "proof": "rattle",
+        "raw_edges": [
+          7
+        ],
+        "read_lower": 3,
+        "read_lower_on_drive": 3,
+        "read_optimal": true,
+        "read_optimal_on_drive": true,
+        "readings": [
+          {
+            "edge": 5,
+            "flips": [
+              6
+            ],
+            "packed": true,
+            "signal": "sticky"
+          },
+          {
+            "edge": 6,
+            "flips": [
+              14
+            ],
+            "packed": true,
+            "signal": "sticky"
+          },
+          {
+            "edge": 7,
+            "flips": [
+              10
+            ],
+            "packed": true,
+            "signal": "alarm"
+          }
+        ],
+        "requested_raw": null,
+        "reset": {
+          "active": 1,
+          "signal": "rst"
+        },
+        "separated_flips": [
+          [
+            6
+          ],
+          [
+            10
+          ],
+          [
+            14
+          ]
+        ],
+        "states": 4,
+        "status": "complete",
+        "steps": [
+          null,
+          {
+            "alarm": 0,
+            "drive": 0,
+            "raw": false,
+            "read": false,
+            "sticky": 0,
+            "word": 0
+          },
+          {
+            "alarm": 0,
+            "drive": 2,
+            "raw": false,
+            "read": false,
+            "sticky": 0,
+            "word": 12
+          },
+          {
+            "alarm": 0,
+            "drive": 3,
+            "raw": false,
+            "read": false,
+            "sticky": 0,
+            "word": 15
+          },
+          {
+            "alarm": 0,
+            "drive": 0,
+            "raw": false,
+            "read": true,
+            "sticky": 0,
+            "word": 6
+          },
+          {
+            "alarm": 1,
+            "drive": 2,
+            "raw": false,
+            "read": true,
+            "sticky": 1,
+            "word": 14
+          },
+          {
+            "alarm": 0,
+            "drive": 2,
+            "raw": true,
+            "read": false,
+            "sticky": 1,
+            "word": 10
+          }
+        ],
+        "sticky_edges": [
+          5,
+          6
+        ],
+        "sticky_sufficient": false,
+        "top": "axis_register"
+      },
+      "states_over_rival_pairs": 22
+    },
+    "coverage/boolean": {
+      "closed_bytes": 54791,
+      "closed_sha256": "83202feb9286a9ea17530421106f5087b510bd46f5df01effa348a3a472ade04",
+      "kernel": "9664eb2701e2a98ca8a0a2e52a4aebd40e28584494325bb3b78f4b612f3ad90b",
+      "monitor_sha256": "80ec8cefe650c08baae148c74abd222c0beaf54d6ce495c55d823971d42fb762",
+      "questions": 34,
+      "replay": "941930ad4cda6f77cdabc5804b4fc66955fddf234ffede0b121c1b5f220d52ce",
+      "report": {
+        "alarm_family": "boolean",
+        "alarm_words": [
+          0,
+          15,
+          17,
+          18,
+          19,
+          36,
+          40,
+          44
+        ],
+        "alternative_flips": [
+          15
+        ],
+        "assume": [],
+        "clock_bound_at_raw": 7,
+        "clock_lower": 10,
+        "clock_optimal": true,
+        "clocks": 10,
+        "corrected_states": 0,
+        "design_bits": 2,
+        "difference_groups": [
+          [
+            0
+          ],
+          [
+            15
+          ],
+          [
+            17
+          ],
+          [
+            18
+          ],
+          [
+            19
+          ],
+          [
+            36
+          ],
+          [
+            40
+          ],
+          [
+            44
+          ],
+          [
+            64
+          ]
+        ],
+        "event": "hit",
+        "format": "wirewitness.trial/1",
+        "hidden_groups": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "inputs_lsb": [
+          "command[0]",
+          "command[1]",
+          "command[2]"
+        ],
+        "legal_words": [
+          0,
+          15,
+          17,
+          18,
+          19,
+          36,
+          40,
+          44,
+          64
+        ],
+        "live_bits": 2,
+        "minimum_raw": 7,
+        "monitor_price": 0,
+        "monitor_status": "observable",
+        "moves": 10,
+        "pins_lsb": [
+          "word[0]",
+          "word[1]",
+          "word[2]",
+          "word[3]",
+          "word[4]",
+          "word[5]",
+          "word[6]"
+        ],
+        "post_rise_only": [
+          15,
+          17,
+          18,
+          19,
+          36,
+          40,
+          44
+        ],
+        "proof": "rattle",
+        "raw_edges": [
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10
+        ],
+        "read_lower": 9,
+        "read_lower_on_drive": 9,
+        "read_optimal": true,
+        "read_optimal_on_drive": true,
+        "readings": [
+          {
+            "edge": 2,
+            "flips": [
+              64
+            ],
+            "packed": true,
+            "signal": "sticky"
+          },
+          {
+            "edge": 3,
+            "flips": [
+              0
+            ],
+            "packed": true,
+            "signal": "sticky"
+          },
+          {
+            "edge": 4,
+            "flips": [
+              44
+            ],
+            "packed": true,
+            "signal": "alarm"
+          },
+          {
+            "edge": 5,
+            "flips": [
+              40
+            ],
+            "packed": true,
+            "signal": "alarm"
+          },
+          {
+            "edge": 6,
+            "flips": [
+              36
+            ],
+            "packed": true,
+            "signal": "alarm"
+          },
+          {
+            "edge": 7,
+            "flips": [
+              19
+            ],
+            "packed": true,
+            "signal": "alarm"
+          },
+          {
+            "edge": 8,
+            "flips": [
+              18
+            ],
+            "packed": true,
+            "signal": "alarm"
+          },
+          {
+            "edge": 9,
+            "flips": [
+              17
+            ],
+            "packed": true,
+            "signal": "alarm"
+          },
+          {
+            "edge": 10,
+            "flips": [
+              15
+            ],
+            "packed": true,
+            "signal": "alarm"
+          }
+        ],
+        "requested_raw": null,
+        "reset": {
+          "active": 0,
+          "signal": "rst_n"
+        },
+        "separated_flips": [
+          [
+            0
+          ],
+          [
+            15
+          ],
+          [
+            17
+          ],
+          [
+            18
+          ],
+          [
+            19
+          ],
+          [
+            36
+          ],
+          [
+            40
+          ],
+          [
+            44
+          ],
+          [
+            64
+          ]
+        ],
+        "states": 2,
+        "status": "complete",
+        "steps": [
+          null,
+          {
+            "alarm": 0,
+            "drive": 2,
+            "raw": false,
+            "read": true,
+            "sticky": 0,
+            "word": 64
+          },
+          {
+            "alarm": 1,
+            "drive": 7,
+            "raw": false,
+            "read": true,
+            "sticky": 1,
+            "word": 0
+          },
+          {
+            "alarm": 1,
+            "drive": 2,
+            "raw": true,
+            "read": false,
+            "sticky": 1,
+            "word": 44
+          },
+          {
+            "alarm": 1,
+            "drive": 6,
+            "raw": true,
+            "read": false,
+            "sticky": 1,
+            "word": 40
+          },
+          {
+            "alarm": 1,
+            "drive": 5,
+            "raw": true,
+            "read": false,
+            "sticky": 1,
+            "word": 36
+          },
+          {
+            "alarm": 1,
+            "drive": 1,
+            "raw": true,
+            "read": false,
+            "sticky": 1,
+            "word": 19
+          },
+          {
+            "alarm": 1,
+            "drive": 4,
+            "raw": true,
+            "read": false,
+            "sticky": 1,
+            "word": 18
+          },
+          {
+            "alarm": 1,
+            "drive": 3,
+            "raw": true,
+            "read": false,
+            "sticky": 1,
+            "word": 17
+          },
+          {
+            "alarm": 1,
+            "drive": 0,
+            "raw": true,
+            "read": false,
+            "sticky": 1,
+            "word": 15
+          }
+        ],
+        "sticky_edges": [
+          2,
+          3
+        ],
+        "sticky_sufficient": false,
+        "top": "coverage"
+      },
+      "states_over_rival_pairs": 88
+    },
+    "coverage/cube": {
+      "closed_bytes": 47783,
+      "closed_sha256": "8e0db9d6d11e7df823fec954a792391026f8450d76cc19f2329421b015e75b26",
+      "kernel": "9664eb2701e2a98ca8a0a2e52a4aebd40e28584494325bb3b78f4b612f3ad90b",
+      "monitor_sha256": "80ec8cefe650c08baae148c74abd222c0beaf54d6ce495c55d823971d42fb762",
+      "questions": 34,
+      "replay": "941930ad4cda6f77cdabc5804b4fc66955fddf234ffede0b121c1b5f220d52ce",
+      "report": {
+        "alarm_family": "cube",
+        "alarm_words": [
+          0,
+          15,
+          17,
+          18,
+          19,
+          36,
+          40,
+          44
+        ],
+        "alternative_flips": [
+          15,
+          17,
+          19
+        ],
+        "assume": [],
+        "clock_bound_at_raw": 2,
+        "clock_lower": 5,
+        "clock_optimal": true,
+        "clocks": 5,
+        "corrected_states": 0,
+        "design_bits": 2,
+        "difference_groups": [
+          [
+            15,
+            17,
+            19
+          ],
+          [
+            15,
+            18,
+            19
+          ],
+          [
+            15,
+            36,
+            44
+          ],
+          [
+            15,
+            40,
+            44
+          ],
+          [
+            17,
+            18,
+            19
+          ],
+          [
+            36,
+            40,
+            44
+          ],
+          [
+            64
+          ]
+        ],
+        "event": "hit",
+        "format": "wirewitness.trial/1",
+        "hidden_groups": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "inputs_lsb": [
+          "command[0]",
+          "command[1]",
+          "command[2]"
+        ],
+        "legal_words": [
+          0,
+          15,
+          17,
+          18,
+          19,
+          36,
+          40,
+          44,
+          64
+        ],
+        "live_bits": 2,
+        "minimum_raw": 2,
+        "monitor_price": 0,
+        "monitor_status": "observable",
+        "moves": 10,
+        "pins_lsb": [
+          "word[0]",
+          "word[1]",
+          "word[2]",
+          "word[3]",
+          "word[4]",
+          "word[5]",
+          "word[6]"
+        ],
+        "post_rise_only": [
+          15,
+          17,
+          18,
+          19,
+          36,
+          40,
+          44
+        ],
+        "proof": "rattle",
+        "raw_edges": [
+          4,
+          5
+        ],
+        "read_lower": 3,
+        "read_lower_on_drive": 3,
+        "read_optimal": true,
+        "read_optimal_on_drive": true,
+        "readings": [
+          {
+            "edge": 2,
+            "flips": [
+              64
+            ],
+            "packed": true,
+            "signal": "sticky"
+          },
+          {
+            "edge": 4,
+            "flips": [
+              15,
+              36,
+              44
+            ],
+            "packed": true,
+            "signal": "alarm"
+          },
+          {
+            "edge": 5,
+            "flips": [
+              15,
+              17,
+              19
+            ],
+            "packed": true,
+            "signal": "alarm"
+          }
+        ],
+        "requested_raw": null,
+        "reset": {
+          "active": 0,
+          "signal": "rst_n"
+        },
+        "separated_flips": [
+          [
+            15,
+            36,
+            44
+          ],
+          [
+            17,
+            18,
+            19
+          ],
+          [
+            64
+          ]
+        ],
+        "states": 2,
+        "status": "complete",
+        "steps": [
+          null,
+          {
+            "alarm": 0,
+            "drive": 2,
+            "raw": false,
+            "read": true,
+            "sticky": 0,
+            "word": 64
+          },
+          {
+            "alarm": 1,
+            "drive": 7,
+            "raw": false,
+            "read": false,
+            "sticky": 1,
+            "word": 0
+          },
+          {
+            "alarm": 1,
+            "drive": 2,
+            "raw": true,
+            "read": false,
+            "sticky": 1,
+            "word": 44
+          },
+          {
+            "alarm": 1,
+            "drive": 1,
+            "raw": true,
+            "read": false,
+            "sticky": 1,
+            "word": 19
+          }
+        ],
+        "sticky_edges": [
+          2
+        ],
+        "sticky_sufficient": false,
+        "top": "coverage"
+      },
+      "states_over_rival_pairs": 8
+    },
+    "mailbox/boolean": {
+      "closed_bytes": 30715,
+      "closed_sha256": "dd5ec3353f6ffc6a66f7ffb3b9d41bb61f535d20c469a4e80c6879824f640e44",
+      "kernel": "9664eb2701e2a98ca8a0a2e52a4aebd40e28584494325bb3b78f4b612f3ad90b",
+      "monitor_sha256": "35179bd1a312a8d218b46734d38d863c5f7c235c6da8dd9130c096b764f77fab",
+      "questions": 26,
+      "replay": "941930ad4cda6f77cdabc5804b4fc66955fddf234ffede0b121c1b5f220d52ce",
+      "report": {
+        "alarm_family": "boolean",
+        "alarm_words": [
+          3
+        ],
+        "alternative_flips": [
+          0
+        ],
+        "assume": [],
+        "clock_bound_at_raw": 0,
+        "clock_lower": 9,
+        "clock_optimal": true,
+        "clocks": 9,
+        "corrected_states": 0,
+        "design_bits": 10,
+        "difference_groups": [
+          [
+            0
+          ],
+          [
+            1
+          ],
+          [
+            2
+          ],
+          [
+            3
+          ],
+          [
+            4
+          ],
+          [
+            5
+          ],
+          [
+            6
+          ],
+          [
+            7
+          ]
+        ],
+        "event": "dropped",
+        "format": "wirewitness.trial/1",
+        "hidden_groups": [],
+        "inputs_lsb": [
+          "put",
+          "take"
+        ],
+        "legal_words": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "live_bits": 1,
+        "minimum_raw": 0,
+        "monitor_price": 2,
+        "monitor_status": "repair",
+        "moves": 8,
+        "pins_lsb": [
+          "full",
+          "put",
+          "take"
+        ],
+        "post_rise_only": [],
+        "proof": "rattle",
+        "raw_edges": [],
+        "read_lower": 2,
+        "read_lower_on_drive": 2,
+        "read_optimal": true,
+        "read_optimal_on_drive": true,
+        "readings": [
+          {
+            "edge": 8,
+            "flips": [
+              1
+            ],
+            "packed": true,
+            "signal": "sticky"
+          },
+          {
+            "edge": 9,
+            "flips": [
+              3
+            ],
+            "packed": true,
+            "signal": "sticky"
+          }
+        ],
+        "requested_raw": null,
+        "reset": {
+          "active": 1,
+          "signal": "rst"
+        },
+        "separated_flips": [
+          [
+            0
+          ],
+          [
+            3
+          ]
+        ],
+        "states": 2,
+        "status": "complete",
+        "steps": [
+          null,
+          {
+            "alarm": 0,
+            "drive": 2,
+            "raw": false,
+            "read": false,
+            "sticky": 0,
+            "word": 4
+          },
+          {
+            "alarm": 0,
+            "drive": 0,
+            "raw": false,
+            "read": false,
+            "sticky": 0,
+            "word": 0
+          },
+          {
+            "alarm": 0,
+            "drive": 3,
+            "raw": false,
+            "read": false,
+            "sticky": 0,
+            "word": 6
+          },
+          {
+            "alarm": 0,
+            "drive": 2,
+            "raw": false,
+            "read": false,
+            "sticky": 0,
+            "word": 5
+          },
+          {
+            "alarm": 0,
+            "drive": 1,
+            "raw": false,
+            "read": false,
+            "sticky": 0,
+            "word": 2
+          },
+          {
+            "alarm": 0,
+            "drive": 3,
+            "raw": false,
+            "read": false,
+            "sticky": 0,
+            "word": 7
+          },
+          {
+            "alarm": 0,
+            "drive": 0,
+            "raw": false,
+            "read": true,
+            "sticky": 0,
+            "word": 1
+          },
+          {
+            "alarm": 1,
+            "drive": 1,
+            "raw": false,
+            "read": true,
+            "sticky": 1,
+            "word": 3
+          }
+        ],
+        "sticky_edges": [
+          8,
+          9
+        ],
+        "sticky_sufficient": true,
+        "top": "mailbox"
+      },
+      "states_over_rival_pairs": 6
+    },
+    "mailbox/cube": {
+      "closed_bytes": 19830,
+      "closed_sha256": "0d7978ba9ac4a71cd036ca3bdfd2cb10dedba8e1279aa1269d44c0cfde83c637",
+      "kernel": "9664eb2701e2a98ca8a0a2e52a4aebd40e28584494325bb3b78f4b612f3ad90b",
+      "monitor_sha256": "35179bd1a312a8d218b46734d38d863c5f7c235c6da8dd9130c096b764f77fab",
+      "questions": 26,
+      "replay": "941930ad4cda6f77cdabc5804b4fc66955fddf234ffede0b121c1b5f220d52ce",
+      "report": {
+        "alarm_family": "cube",
+        "alarm_words": [
+          3
+        ],
+        "alternative_flips": [
+          1
+        ],
+        "assume": [],
+        "clock_bound_at_raw": 0,
+        "clock_lower": 5,
+        "clock_optimal": true,
+        "clocks": 5,
+        "corrected_states": 0,
+        "design_bits": 10,
+        "difference_groups": [
+          [
+            1
+          ],
+          [
+            2
+          ],
+          [
+            3
+          ],
+          [
+            7
+          ]
+        ],
+        "event": "dropped",
+        "format": "wirewitness.trial/1",
+        "hidden_groups": [],
+        "inputs_lsb": [
+          "put",
+          "take"
+        ],
+        "legal_words": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "live_bits": 1,
+        "minimum_raw": 0,
+        "monitor_price": 2,
+        "monitor_status": "repair",
+        "moves": 8,
+        "pins_lsb": [
+          "full",
+          "put",
+          "take"
+        ],
+        "post_rise_only": [],
+        "proof": "rattle",
+        "raw_edges": [],
+        "read_lower": 2,
+        "read_lower_on_drive": 2,
+        "read_optimal": true,
+        "read_optimal_on_drive": true,
+        "readings": [
+          {
+            "edge": 4,
+            "flips": [
+              1
+            ],
+            "packed": true,
+            "signal": "sticky"
+          },
+          {
+            "edge": 5,
+            "flips": [
+              3
+            ],
+            "packed": true,
+            "signal": "sticky"
+          }
+        ],
+        "requested_raw": null,
+        "reset": {
+          "active": 1,
+          "signal": "rst"
+        },
+        "separated_flips": [
+          [
+            1
+          ],
+          [
+            3
+          ]
+        ],
+        "states": 2,
+        "status": "complete",
+        "steps": [
+          null,
+          {
+            "alarm": 0,
+            "drive": 1,
+            "raw": false,
+            "read": false,
+            "sticky": 0,
+            "word": 2
+          },
+          {
+            "alarm": 0,
+            "drive": 3,
+            "raw": false,
+            "read": false,
+            "sticky": 0,
+            "word": 7
+          },
+          {
+            "alarm": 0,
+            "drive": 0,
+            "raw": false,
+            "read": true,
+            "sticky": 0,
+            "word": 1
+          },
+          {
+            "alarm": 1,
+            "drive": 1,
+            "raw": false,
+            "read": true,
+            "sticky": 1,
+            "word": 3
+          }
+        ],
+        "sticky_edges": [
+          4,
+          5
+        ],
+        "sticky_sufficient": true,
+        "top": "mailbox"
+      },
+      "states_over_rival_pairs": 6
+    },
+    "phase/boolean": {
+      "closed_bytes": 59474,
+      "closed_sha256": "d888f67d9661380fd9e844f272a22b725ddf3195d755542d3c9467536105dcd7",
+      "kernel": "9664eb2701e2a98ca8a0a2e52a4aebd40e28584494325bb3b78f4b612f3ad90b",
+      "monitor_sha256": "7a0697e4ef194d9bc1dc7189723ebd5f37ca6f9e3285237656cd3e97982f50cc",
+      "questions": 47,
+      "replay": "941930ad4cda6f77cdabc5804b4fc66955fddf234ffede0b121c1b5f220d52ce",
+      "report": {
+        "alarm_family": "boolean",
+        "alarm_words": [
+          8
+        ],
+        "alternative_flips": [
+          0
+        ],
+        "assume": [],
+        "clock_bound_at_raw": 0,
+        "clock_lower": 9,
+        "clock_optimal": true,
+        "clocks": 9,
+        "corrected_states": 0,
+        "design_bits": 4,
+        "difference_groups": [
+          [
+            0
+          ],
+          [
+            1
+          ],
+          [
+            2
+          ],
+          [
+            4
+          ],
+          [
+            8
+          ],
+          [
+            9
+          ],
+          [
+            10
+          ],
+          [
+            12
+          ]
+        ],
+        "event": "late_request",
+        "format": "wirewitness.trial/1",
+        "hidden_groups": [],
+        "inputs_lsb": [
+          "advance",
+          "request"
+        ],
+        "legal_words": [
+          0,
+          1,
+          2,
+          4,
+          8,
+          9,
+          10,
+          12
+        ],
+        "live_bits": 4,
+        "minimum_raw": 0,
+        "monitor_price": 0,
+        "monitor_status": "observable",
+        "moves": 16,
+        "pins_lsb": [
+          "early[0]",
+          "early[1]",
+          "early[2]",
+          "request"
+        ],
+        "post_rise_only": [],
+        "proof": "rattle",
+        "raw_edges": [],
+        "read_lower": 2,
+        "read_lower_on_drive": 2,
+        "read_optimal": true,
+        "read_optimal_on_drive": true,
+        "readings": [
+          {
+            "edge": 8,
+            "flips": [
+              0
+            ],
+            "packed": true,
+            "signal": "sticky"
+          },
+          {
+            "edge": 9,
+            "flips": [
+              8
+            ],
+            "packed": true,
+            "signal": "sticky"
+          }
+        ],
+        "requested_raw": null,
+        "reset": {
+          "active": 1,
+          "signal": "rst"
+        },
+        "separated_flips": [
+          [
+            0
+          ],
+          [
+            8
+          ]
+        ],
+        "states": 4,
+        "status": "complete",
+        "steps": [
+          null,
+          {
+            "alarm": 0,
+            "drive": 2,
+            "raw": false,
+            "read": false,
+            "sticky": 0,
+            "word": 9
+          },
+          {
+            "alarm": 0,
+            "drive": 1,
+            "raw": false,
+            "read": false,
+            "sticky": 0,
+            "word": 1
+          },
+          {
+            "alarm": 0,
+            "drive": 2,
+            "raw": false,
+            "read": false,
+            "sticky": 0,
+            "word": 10
+          },
+          {
+            "alarm": 0,
+            "drive": 1,
+            "raw": false,
+            "read": false,
+            "sticky": 0,
+            "word": 2
+          },
+          {
+            "alarm": 0,
+            "drive": 2,
+            "raw": false,
+            "read": false,
+            "sticky": 0,
+            "word": 12
+          },
+          {
+            "alarm": 0,
+            "drive": 1,
+            "raw": false,
+            "read": false,
+            "sticky": 0,
+            "word": 4
+          },
+          {
+            "alarm": 0,
+            "drive": 0,
+            "raw": false,
+            "read": true,
+            "sticky": 0,
+            "word": 0
+          },
+          {
+            "alarm": 1,
+            "drive": 3,
+            "raw": false,
+            "read": true,
+            "sticky": 1,
+            "word": 8
+          }
+        ],
+        "sticky_edges": [
+          8,
+          9
+        ],
+        "sticky_sufficient": true,
+        "top": "phase"
+      },
+      "states_over_rival_pairs": 12
+    },
+    "phase/cube": {
+      "closed_bytes": 45035,
+      "closed_sha256": "90f6e18d263edbbc476a4ad3ee399bd8292f7726d954dde88ab3abab8db6f4d5",
+      "kernel": "9664eb2701e2a98ca8a0a2e52a4aebd40e28584494325bb3b78f4b612f3ad90b",
+      "monitor_sha256": "7a0697e4ef194d9bc1dc7189723ebd5f37ca6f9e3285237656cd3e97982f50cc",
+      "questions": 47,
+      "replay": "941930ad4cda6f77cdabc5804b4fc66955fddf234ffede0b121c1b5f220d52ce",
+      "report": {
+        "alarm_family": "cube",
+        "alarm_words": [
+          8
+        ],
+        "alternative_flips": [
+          0
+        ],
+        "assume": [],
+        "clock_bound_at_raw": 0,
+        "clock_lower": 6,
+        "clock_optimal": true,
+        "clocks": 6,
+        "corrected_states": 0,
+        "design_bits": 4,
+        "difference_groups": [
+          [
+            0
+          ],
+          [
+            8
+          ],
+          [
+            9
+          ],
+          [
+            10
+          ],
+          [
+            12
+          ]
+        ],
+        "event": "late_request",
+        "format": "wirewitness.trial/1",
+        "hidden_groups": [],
+        "inputs_lsb": [
+          "advance",
+          "request"
+        ],
+        "legal_words": [
+          0,
+          1,
+          2,
+          4,
+          8,
+          9,
+          10,
+          12
+        ],
+        "live_bits": 4,
+        "minimum_raw": 0,
+        "monitor_price": 0,
+        "monitor_status": "observable",
+        "moves": 16,
+        "pins_lsb": [
+          "early[0]",
+          "early[1]",
+          "early[2]",
+          "request"
+        ],
+        "post_rise_only": [],
+        "proof": "rattle",
+        "raw_edges": [],
+        "read_lower": 2,
+        "read_lower_on_drive": 2,
+        "read_optimal": true,
+        "read_optimal_on_drive": true,
+        "readings": [
+          {
+            "edge": 5,
+            "flips": [
+              0
+            ],
+            "packed": true,
+            "signal": "sticky"
+          },
+          {
+            "edge": 6,
+            "flips": [
+              8
+            ],
+            "packed": true,
+            "signal": "sticky"
+          }
+        ],
+        "requested_raw": null,
+        "reset": {
+          "active": 1,
+          "signal": "rst"
+        },
+        "separated_flips": [
+          [
+            0
+          ],
+          [
+            8
+          ]
+        ],
+        "states": 4,
+        "status": "complete",
+        "steps": [
+          null,
+          {
+            "alarm": 0,
+            "drive": 3,
+            "raw": false,
+            "read": false,
+            "sticky": 0,
+            "word": 9
+          },
+          {
+            "alarm": 0,
+            "drive": 3,
+            "raw": false,
+            "read": false,
+            "sticky": 0,
+            "word": 10
+          },
+          {
+            "alarm": 0,
+            "drive": 3,
+            "raw": false,
+            "read": false,
+            "sticky": 0,
+            "word": 12
+          },
+          {
+            "alarm": 0,
+            "drive": 0,
+            "raw": false,
+            "read": true,
+            "sticky": 0,
+            "word": 0
+          },
+          {
+            "alarm": 1,
+            "drive": 3,
+            "raw": false,
+            "read": true,
+            "sticky": 1,
+            "word": 8
+          }
+        ],
+        "sticky_edges": [
+          5,
+          6
+        ],
+        "sticky_sufficient": true,
+        "top": "phase"
+      },
+      "states_over_rival_pairs": 12
+    },
+    "reserve/boolean": {
+      "closed_bytes": 52791,
+      "closed_sha256": "c62a28e1f6cb2190bcc7bf74c22c3a978e3cd0bcc37a4cc9a2d4583e6174a6ad",
+      "kernel": "9664eb2701e2a98ca8a0a2e52a4aebd40e28584494325bb3b78f4b612f3ad90b",
+      "monitor_sha256": "04553d3625e08a52f753b1ccb35413675e62cb11a606882a49a7edb78fe2b19a",
+      "questions": 44,
+      "replay": "941930ad4cda6f77cdabc5804b4fc66955fddf234ffede0b121c1b5f220d52ce",
+      "report": {
+        "alarm_family": "boolean",
+        "alarm_words": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "alternative_flips": [
+          1
+        ],
+        "assume": [],
+        "clock_bound_at_raw": 3,
+        "clock_lower": 11,
+        "clock_optimal": true,
+        "clocks": 11,
+        "corrected_states": 0,
+        "design_bits": 3,
+        "difference_groups": [
+          [
+            0
+          ],
+          [
+            1
+          ],
+          [
+            2
+          ],
+          [
+            3
+          ],
+          [
+            4
+          ]
+        ],
+        "event": "hit",
+        "format": "wirewitness.trial/1",
+        "hidden_groups": [
+          1,
+          2,
+          3
+        ],
+        "inputs_lsb": [
+          "command[0]",
+          "command[1]"
+        ],
+        "legal_words": [
+          0,
+          1,
+          2,
+          3,
+          4
+        ],
+        "live_bits": 3,
+        "minimum_raw": 3,
+        "monitor_price": 0,
+        "monitor_status": "observable",
+        "moves": 11,
+        "pins_lsb": [
+          "word[0]",
+          "word[1]",
+          "word[2]"
+        ],
+        "post_rise_only": [
+          1,
+          2,
+          3
+        ],
+        "proof": "rattle",
+        "raw_edges": [
+          4,
+          5,
+          11
+        ],
+        "read_lower": 5,
+        "read_lower_on_drive": 5,
+        "read_optimal": true,
+        "read_optimal_on_drive": true,
+        "readings": [
+          {
+            "edge": 2,
+            "flips": [
+              4
+            ],
+            "packed": true,
+            "signal": "sticky"
+          },
+          {
+            "edge": 3,
+            "flips": [
+              0
+            ],
+            "packed": true,
+            "signal": "sticky"
+          },
+          {
+            "edge": 4,
+            "flips": [
+              2
+            ],
+            "packed": true,
+            "signal": "alarm"
+          },
+          {
+            "edge": 5,
+            "flips": [
+              1
+            ],
+            "packed": true,
+            "signal": "alarm"
+          },
+          {
+            "edge": 11,
+            "flips": [
+              3
+            ],
+            "packed": true,
+            "signal": "alarm"
+          }
+        ],
+        "requested_raw": null,
+        "reset": {
+          "active": 0,
+          "signal": "rst_n"
+        },
+        "separated_flips": [
+          [
+            0
+          ],
+          [
+            1
+          ],
+          [
+            2
+          ],
+          [
+            3
+          ],
+          [
+            4
+          ]
+        ],
+        "states": 7,
+        "status": "complete",
+        "steps": [
+          null,
+          {
+            "alarm": 0,
+            "drive": 2,
+            "raw": false,
+            "read": true,
+            "sticky": 0,
+            "word": 4
+          },
+          {
+            "alarm": 1,
+            "drive": 1,
+            "raw": false,
+            "read": true,
+            "sticky": 1,
+            "word": 0
+          },
+          {
+            "alarm": 1,
+            "drive": 1,
+            "raw": true,
+            "read": false,
+            "sticky": 1,
+            "word": 2
+          },
+          {
+            "alarm": 1,
+            "drive": 0,
+            "raw": true,
+            "read": false,
+            "sticky": 1,
+            "word": 1
+          },
+          {
+            "alarm": 1,
+            "drive": 3,
+            "raw": false,
+            "read": false,
+            "sticky": 1,
+            "word": 0
+          },
+          {
+            "alarm": 1,
+            "drive": 1,
+            "raw": false,
+            "read": false,
+            "sticky": 1,
+            "word": 0
+          },
+          {
+            "alarm": 1,
+            "drive": 1,
+            "raw": false,
+            "read": false,
+            "sticky": 1,
+            "word": 0
+          },
+          {
+            "alarm": 1,
+            "drive": 1,
+            "raw": false,
+            "read": false,
+            "sticky": 1,
+            "word": 0
+          },
+          {
+            "alarm": 1,
+            "drive": 1,
+            "raw": false,
+            "read": false,
+            "sticky": 1,
+            "word": 0
+          },
+          {
+            "alarm": 1,
+            "drive": 1,
+            "raw": true,
+            "read": false,
+            "sticky": 1,
+            "word": 3
+          }
+        ],
+        "sticky_edges": [
+          2,
+          3
+        ],
+        "sticky_sufficient": false,
+        "top": "reserve"
+      },
+      "states_over_rival_pairs": 98
+    },
+    "reserve/cube": {
+      "closed_bytes": 60263,
+      "closed_sha256": "27a209cd9269d18edec6bcb8c4fa12c02b3843af1b72f88debdc2c6853001698",
+      "kernel": "9664eb2701e2a98ca8a0a2e52a4aebd40e28584494325bb3b78f4b612f3ad90b",
+      "monitor_sha256": "04553d3625e08a52f753b1ccb35413675e62cb11a606882a49a7edb78fe2b19a",
+      "questions": 44,
+      "replay": "941930ad4cda6f77cdabc5804b4fc66955fddf234ffede0b121c1b5f220d52ce",
+      "report": {
+        "alarm_family": "cube",
+        "alarm_words": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "alternative_flips": [
+          1,
+          3
+        ],
+        "assume": [],
+        "clock_bound_at_raw": 1,
+        "clock_lower": 9,
+        "clock_optimal": true,
+        "clocks": 9,
+        "corrected_states": 0,
+        "design_bits": 3,
+        "difference_groups": [
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            1,
+            3
+          ],
+          [
+            2,
+            3
+          ],
+          [
+            4
+          ]
+        ],
+        "event": "hit",
+        "format": "wirewitness.trial/1",
+        "hidden_groups": [
+          2,
+          3
+        ],
+        "inputs_lsb": [
+          "command[0]",
+          "command[1]"
+        ],
+        "legal_words": [
+          0,
+          1,
+          2,
+          3,
+          4
+        ],
+        "live_bits": 3,
+        "minimum_raw": 1,
+        "monitor_price": 0,
+        "monitor_status": "observable",
+        "moves": 11,
+        "pins_lsb": [
+          "word[0]",
+          "word[1]",
+          "word[2]"
+        ],
+        "post_rise_only": [
+          1,
+          2,
+          3
+        ],
+        "proof": "rattle",
+        "raw_edges": [
+          9
+        ],
+        "read_lower": 3,
+        "read_lower_on_drive": 3,
+        "read_optimal": true,
+        "read_optimal_on_drive": true,
+        "readings": [
+          {
+            "edge": 2,
+            "flips": [
+              4
+            ],
+            "packed": true,
+            "signal": "sticky"
+          },
+          {
+            "edge": 3,
+            "flips": [
+              0,
+              1
+            ],
+            "packed": true,
+            "signal": "sticky"
+          },
+          {
+            "edge": 9,
+            "flips": [
+              1,
+              3
+            ],
+            "packed": true,
+            "signal": "alarm"
+          }
+        ],
+        "requested_raw": null,
+        "reset": {
+          "active": 0,
+          "signal": "rst_n"
+        },
+        "separated_flips": [
+          [
+            0,
+            1
+          ],
+          [
+            2,
+            3
+          ],
+          [
+            4
+          ]
+        ],
+        "states": 7,
+        "status": "complete",
+        "steps": [
+          null,
+          {
+            "alarm": 0,
+            "drive": 2,
+            "raw": false,
+            "read": true,
+            "sticky": 0,
+            "word": 4
+          },
+          {
+            "alarm": 1,
+            "drive": 1,
+            "raw": false,
+            "read": true,
+            "sticky": 1,
+            "word": 0
+          },
+          {
+            "alarm": 1,
+            "drive": 3,
+            "raw": false,
+            "read": false,
+            "sticky": 1,
+            "word": 0
+          },
+          {
+            "alarm": 1,
+            "drive": 1,
+            "raw": false,
+            "read": false,
+            "sticky": 1,
+            "word": 0
+          },
+          {
+            "alarm": 1,
+            "drive": 1,
+            "raw": false,
+            "read": false,
+            "sticky": 1,
+            "word": 0
+          },
+          {
+            "alarm": 1,
+            "drive": 1,
+            "raw": false,
+            "read": false,
+            "sticky": 1,
+            "word": 0
+          },
+          {
+            "alarm": 1,
+            "drive": 1,
+            "raw": false,
+            "read": false,
+            "sticky": 1,
+            "word": 0
+          },
+          {
+            "alarm": 1,
+            "drive": 1,
+            "raw": true,
+            "read": false,
+            "sticky": 1,
+            "word": 3
+          }
+        ],
+        "sticky_edges": [
+          2,
+          3
+        ],
+        "sticky_sufficient": false,
+        "top": "reserve"
+      },
+      "states_over_rival_pairs": 35
+    },
+    "stream_fifo/boolean": {
+      "closed_bytes": 183459,
+      "closed_sha256": "1c9e8a088609e53bfc0a0ce44814fe640806231de920690ee48210eac0c34c07",
+      "kernel": "9664eb2701e2a98ca8a0a2e52a4aebd40e28584494325bb3b78f4b612f3ad90b",
+      "monitor_sha256": "f6fb3fe6fee69fd9aefc73107985d49abf43b645ab2eb182773703f6f73a349d",
+      "questions": 90,
+      "replay": "941930ad4cda6f77cdabc5804b4fc66955fddf234ffede0b121c1b5f220d52ce",
+      "report": {
+        "alarm_family": "boolean",
+        "alarm_words": [
+          3
+        ],
+        "alternative_flips": [
+          0
+        ],
+        "assume": [],
+        "clock_bound_at_raw": 0,
+        "clock_lower": 12,
+        "clock_optimal": true,
+        "clocks": 12,
+        "corrected_states": 0,
+        "design_bits": 96,
+        "difference_groups": [
+          [
+            0
+          ],
+          [
+            1
+          ],
+          [
+            2
+          ],
+          [
+            3
+          ]
+        ],
+        "event": "i_wr && o_full",
+        "format": "wirewitness.trial/1",
+        "hidden_groups": [],
+        "inputs_lsb": [
+          "i_rd",
+          "i_wr"
+        ],
+        "legal_words": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "live_bits": 5,
+        "minimum_raw": 0,
+        "monitor_price": 0,
+        "monitor_status": "observable",
+        "moves": 34,
+        "pins_lsb": [
+          "i_wr",
+          "o_full"
+        ],
+        "post_rise_only": [],
+        "proof": "rattle",
+        "raw_edges": [],
+        "read_lower": 2,
+        "read_lower_on_drive": 2,
+        "read_optimal": true,
+        "read_optimal_on_drive": true,
+        "readings": [
+          {
+            "edge": 11,
+            "flips": [
+              2
+            ],
+            "packed": true,
+            "signal": "sticky"
+          },
+          {
+            "edge": 12,
+            "flips": [
+              3
+            ],
+            "packed": true,
+            "signal": "sticky"
+          }
+        ],
+        "requested_raw": null,
+        "reset": {
+          "active": 1,
+          "signal": "i_reset"
+        },
+        "separated_flips": [
+          [
+            0
+          ],
+          [
+            3
+          ]
+        ],
+        "states": 9,
+        "status": "complete",
+        "steps": [
+          null,
+          {
+            "alarm": 0,
+            "drive": 0,
+            "raw": false,
+            "read": false,
+            "sticky": 0,
+            "word": 0
+          },
+          {
+            "alarm": 0,
+            "drive": 2,
+            "raw": false,
+            "read": false,
+            "sticky": 0,
+            "word": 1
+          },
+          {
+            "alarm": 0,
+            "drive": 2,
+            "raw": false,
+            "read": false,
+            "sticky": 0,
+            "word": 1
+          },
+          {
+            "alarm": 0,
+            "drive": 2,
+            "raw": false,
+            "read": false,
+            "sticky": 0,
+            "word": 1
+          },
+          {
+            "alarm": 0,
+            "drive": 2,
+            "raw": false,
+            "read": false,
+            "sticky": 0,
+            "word": 1
+          },
+          {
+            "alarm": 0,
+            "drive": 2,
+            "raw": false,
+            "read": false,
+            "sticky": 0,
+            "word": 1
+          },
+          {
+            "alarm": 0,
+            "drive": 2,
+            "raw": false,
+            "read": false,
+            "sticky": 0,
+            "word": 1
+          },
+          {
+            "alarm": 0,
+            "drive": 2,
+            "raw": false,
+            "read": false,
+            "sticky": 0,
+            "word": 1
+          },
+          {
+            "alarm": 0,
+            "drive": 2,
+            "raw": false,
+            "read": false,
+            "sticky": 0,
+            "word": 1
+          },
+          {
+            "alarm": 0,
+            "drive": 0,
+            "raw": false,
+            "read": true,
+            "sticky": 0,
+            "word": 2
+          },
+          {
+            "alarm": 1,
+            "drive": 3,
+            "raw": false,
+            "read": true,
+            "sticky": 1,
+            "word": 3
+          }
+        ],
+        "sticky_edges": [
+          11,
+          12
+        ],
+        "sticky_sufficient": true,
+        "top": "sfifo"
+      },
+      "states_over_rival_pairs": 27
+    },
+    "stream_fifo/cube": {
+      "closed_bytes": 153869,
+      "closed_sha256": "711c9f3611dfc539973d4cf0d08ebb7c6fa926c70929e9dbf059d15792650571",
+      "kernel": "9664eb2701e2a98ca8a0a2e52a4aebd40e28584494325bb3b78f4b612f3ad90b",
+      "monitor_sha256": "f6fb3fe6fee69fd9aefc73107985d49abf43b645ab2eb182773703f6f73a349d",
+      "questions": 90,
+      "replay": "941930ad4cda6f77cdabc5804b4fc66955fddf234ffede0b121c1b5f220d52ce",
+      "report": {
+        "alarm_family": "cube",
+        "alarm_words": [
+          3
+        ],
+        "alternative_flips": [
+          1
+        ],
+        "assume": [],
+        "clock_bound_at_raw": 0,
+        "clock_lower": 11,
+        "clock_optimal": true,
+        "clocks": 11,
+        "corrected_states": 0,
+        "design_bits": 96,
+        "difference_groups": [
+          [
+            1
+          ],
+          [
+            2
+          ],
+          [
+            3
+          ]
+        ],
+        "event": "i_wr && o_full",
+        "format": "wirewitness.trial/1",
+        "hidden_groups": [],
+        "inputs_lsb": [
+          "i_rd",
+          "i_wr"
+        ],
+        "legal_words": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "live_bits": 5,
+        "minimum_raw": 0,
+        "monitor_price": 0,
+        "monitor_status": "observable",
+        "moves": 34,
+        "pins_lsb": [
+          "i_wr",
+          "o_full"
+        ],
+        "post_rise_only": [],
+        "proof": "rattle",
+        "raw_edges": [],
+        "read_lower": 2,
+        "read_lower_on_drive": 2,
+        "read_optimal": true,
+        "read_optimal_on_drive": true,
+        "readings": [
+          {
+            "edge": 10,
+            "flips": [
+              2
+            ],
+            "packed": true,
+            "signal": "sticky"
+          },
+          {
+            "edge": 11,
+            "flips": [
+              3
+            ],
+            "packed": true,
+            "signal": "sticky"
+          }
+        ],
+        "requested_raw": null,
+        "reset": {
+          "active": 1,
+          "signal": "i_reset"
+        },
+        "separated_flips": [
+          [
+            1
+          ],
+          [
+            3
+          ]
+        ],
+        "states": 9,
+        "status": "complete",
+        "steps": [
+          null,
+          {
+            "alarm": 0,
+            "drive": 2,
+            "raw": false,
+            "read": false,
+            "sticky": 0,
+            "word": 1
+          },
+          {
+            "alarm": 0,
+            "drive": 2,
+            "raw": false,
+            "read": false,
+            "sticky": 0,
+            "word": 1
+          },
+          {
+            "alarm": 0,
+            "drive": 2,
+            "raw": false,
+            "read": false,
+            "sticky": 0,
+            "word": 1
+          },
+          {
+            "alarm": 0,
+            "drive": 2,
+            "raw": false,
+            "read": false,
+            "sticky": 0,
+            "word": 1
+          },
+          {
+            "alarm": 0,
+            "drive": 2,
+            "raw": false,
+            "read": false,
+            "sticky": 0,
+            "word": 1
+          },
+          {
+            "alarm": 0,
+            "drive": 2,
+            "raw": false,
+            "read": false,
+            "sticky": 0,
+            "word": 1
+          },
+          {
+            "alarm": 0,
+            "drive": 2,
+            "raw": false,
+            "read": false,
+            "sticky": 0,
+            "word": 1
+          },
+          {
+            "alarm": 0,
+            "drive": 2,
+            "raw": false,
+            "read": false,
+            "sticky": 0,
+            "word": 1
+          },
+          {
+            "alarm": 0,
+            "drive": 0,
+            "raw": false,
+            "read": true,
+            "sticky": 0,
+            "word": 2
+          },
+          {
+            "alarm": 1,
+            "drive": 3,
+            "raw": false,
+            "read": true,
+            "sticky": 1,
+            "word": 3
+          }
+        ],
+        "sticky_edges": [
+          10,
+          11
+        ],
+        "sticky_sufficient": true,
+        "top": "sfifo"
+      },
+      "states_over_rival_pairs": 19
+    }
+  },
+  "reference_sha256": "bc23e040ffc64ac53cc435c69c37ac8a083b526cfe2d9668b89db7ecd1cb0490"
+}

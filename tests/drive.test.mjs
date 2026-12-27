@@ -72,6 +72,17 @@ for(const item of items) {
       const keep=new Set(r.readings.map((_,i)=>i).filter(i=>mask&(1<<i)));
       const actual=counter.matches(keep);
       assert.equal(actual,expect(mask));
+      const file=model.experiment(item,0,keep);
+      assert.ok(file.endsWith(r.readings[0].monitor));
+      const ticks=file.split("\n").filter(s=>s.trim().startsWith("ww_tick("));
+      assert.equal(ticks.length,r.clocks);
+      const enabled=[];
+      ticks.forEach((line,j)=>{
+        const bits=line.slice(0,-2).split(", ").slice(-2);
+        if(bits[0]==="1'b1")enabled.push("alarm/"+(j+1));
+        if(bits[1]==="1'b1")enabled.push("sticky/"+(j+1));
+      });
+      assert.deepEqual(enabled,r.readings.filter((x,i)=>keep.has(i)).map(x=>x.signal+"/"+x.edge));
       assert.equal(actual===1,mask===2**n-1);
     }
     r.readings.forEach((x,i)=>{
@@ -114,6 +125,11 @@ test("Catch the edge 7 error, compare pin levels, export a real fault, undo and 
   assert.equal(await saved[0].text(),items[0].r.readings[2].monitor);
   click("save");
   assert.deepEqual(Buffer.from(await saved[1].arrayBuffer()),Buffer.from(items[0].bundle,"base64"));
+  click("experiment-download");
+  assert.match(await saved[2].text(),/Expect mismatch at edge 7/);
+  click("resolve");
+  click("experiment-download");
+  assert.match(await saved[3].text(),/EXPERIMENT MATCH steps=7 reads=2/);
   click("clear");
   assert.equal(text("verdict"),"69 faults fit");
   click("sticky");

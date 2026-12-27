@@ -399,6 +399,105 @@ def pulse_chart():
     return "\n".join(pieces) + "\n"
 
 
+def drive_chart():
+    """Derive the README timing diagram from the exact downloaded experiment."""
+    page = (ROOT / "docs/drive.html").read_bytes()
+    lab = json.loads(page.split(b'id="experiment">')[1].split(b"</script>", 1)[0])
+    (case,) = (x for x in lab["items"] if x["slug"] == "quiet-cube")
+    r = case["r"]
+    (witness,) = (x for x in r["readings"] if x["signal"] == "alarm")
+    words = [s["word"] if s else "RST" for s in r["steps"]]
+    hit = [s["alarm"] if s else 0 for s in r["steps"]]
+    hold = [s["sticky"] if s else 0 for s in r["steps"]]
+    bad = [y ^ (w in witness["flips"]) for y, w in zip(hit, words, strict=True)]
+    if not (
+        words == ["RST", "0000", "1100", "1111", "0110", "1110", "1010"]
+        and hit == [0, 0, 0, 0, 0, 1, 0]
+        and bad == hold == [0, 0, 0, 0, 0, 1, 1]
+        and r["sticky_edges"] == [5, 6]
+        and r["raw_edges"] == [7]
+        and r["read_lower"] == 3
+        and r["clock_lower"] == 7
+    ):
+        raise ValueError("The downloaded test no longer supports the caption")
+    gold = "#ffcc86"
+    blue = "#b5caff"
+    grid = "#313d45"
+    x0 = 232
+    width = 91
+    pieces = [
+        '<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="title desc" viewBox="0 0 1280 532" width="1280" height="532">',
+        '<title id="title">One reading exposes an extra hit</title>',
+        '<desc id="desc">At clock six both triggers fire. At seven input ready drops, yet the faulty one still fires. Both sticky outputs remain high.</desc>',
+        '<rect width="1280" height="532" rx="22" fill="#101519"/>',
+        mark(48, 40),
+        txt(125, 66, "WireWitness", 29, INK, 600),
+        txt(1230, 64, "AXI STREAM   /   TRIGGER TEST", 20, DIM, 500, "end", True),
+        '<path d="M48 98H1232" stroke="#37414a" stroke-width="1.4"/>',
+        f'<rect x="{x0 + 6 * width}" y="126" width="{width}" height="307" fill="{gold}" opacity=".07"/>',
+        f'<path d="M{x0 + 6 * width} 126h{width}" stroke="{gold}" stroke-width="3"/>',
+        txt(48, 161, "Clock edge", 21),
+        txt(48, 215, "Probe pins", 21, blue),
+        txt(48, 280, "Alarm", 24, MINT, 550),
+        txt(48, 350, "Faulty alarm", 24, HOT, 550),
+        txt(48, 417, "Sticky · both", 24, INK, 550),
+    ]
+    for i, w in enumerate(words):
+        x = x0 + i * width
+        mid = x + width / 2
+        pieces.extend(
+            [
+                f'<path d="M{x} 135V433" stroke="{grid}" stroke-width="1.5" stroke-dasharray="5 5"/>',
+                txt(mid, 161, i + 1, 22, gold if i == 6 else DIM, 500, "middle", True),
+                f'<path d="M{x + 1} 206 l8 -19h73l8 19 -8 19h-73Z" fill="#1b2938" stroke="#536888" stroke-width="1.2"/>',
+                txt(mid, 214, w, 23, gold if i == 0 else blue, 500, "middle", True),
+            ]
+        )
+    for levels, y, color in [(hit, 287, MINT), (bad, 357, HOT), (hold, 427, INK)]:
+        path = f"M{x0} {y}"
+        for i, level in enumerate(levels):
+            top = y - 34 * level
+            if i and levels[i - 1] != level:
+                path += f" V{top}"
+            path += f" h{width}"
+        pieces.extend(
+            [
+                f'<path d="{path}V{y}Z" fill="{color}" opacity=".09"/>',
+                f'<path d="{path}" fill="none" stroke="{color}" stroke-width="4" stroke-linejoin="round"/>',
+            ]
+        )
+    for i, y in [(4, 427), (5, 393)]:
+        pieces.append(
+            f'<circle cx="{x0 + (i + 0.5) * width}" cy="{y}" r="9" stroke="{blue}" stroke-width="4" fill="#101519"/>'
+        )
+    for y in (287, 323):
+        pieces.append(
+            f'<path d="M{824} {y - 10}l10 10 -10 10 -10 -10Z" fill="{gold}" stroke="#101519" stroke-width="2"/>'
+        )
+    pieces.extend(
+        [
+            '<path d="M910 130V434" stroke="#37414a" stroke-width="1.4"/>',
+            txt(953, 170, "Edge 7", 34, INK, 600),
+            txt(953, 212, "Input ready fell.", 25),
+            txt(953, 248, "Sticky stayed high.", 25),
+            txt(953, 304, "Read the alarm", 25, gold, 550),
+            txt(953, 337, "before the edge.", 25, gold, 550),
+            txt(956, 412, "0", 47, MINT, 550, "start", True),
+            txt(995, 411, "ref", 22, INK),
+            txt(1081, 412, "1", 47, HOT, 550, "start", True),
+            txt(1120, 411, "fault", 22, INK),
+            '<path d="M48 461H1232" stroke="#37414a" stroke-width="1.4"/>',
+            f'<circle cx="59" cy="495" r="8" fill="none" stroke="{blue}" stroke-width="3"/>',
+            txt(81, 502, "Read sticky after the edge", 21, INK),
+            f'<path d="M428 485l10 10 -10 10 -10 -10Z" fill="{gold}"/>',
+            txt(451, 502, "Read alarm before the edge", 21, INK),
+            txt(1231, 502, "3 readings  /  7 clocks", 20, DIM, 500, "end", True),
+            "</svg>",
+        ]
+    )
+    return "\n".join(pieces) + "\n"
+
+
 def main():
     samples = scope_rows((ROOT / "integration/wbscope/readback.vcd").read_bytes())
     rows = [x for x in samples if 38 <= x["t"] <= 43]
@@ -410,6 +509,7 @@ def main():
     ):
         raise ValueError("The headline no longer describes the captured transaction.")
     MEDIA.mkdir(parents=True, exist_ok=True)
+    (MEDIA / "drive.svg").write_text(drive_chart())
     (MEDIA / "scan.svg").write_text(scan_chart())
     (MEDIA / "state.svg").write_text(memory_chart())
     (MEDIA / "allocation.svg").write_text(pulse_chart())

@@ -28,7 +28,7 @@ jobs:
           github-token: ${{ github.token }}
       - name: Prove and compile the kernel with pinned community dependencies
         run: ulimit -v 8388608 && make community JOBS=2
-      - name: Rebuild the fourteen shortest-drive results and compare every rival
+      - name: Verify all regenerated browser files, edited Icarus simulations and VCD times
         run: |
           set -euo pipefail
           export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
@@ -47,8 +47,50 @@ jobs:
           trap report EXIT
           : > build/action.log
           exec > >(tee -a build/action.log) 2>&1
+          python3 -B tools/drive_lab.py --replay
+          python3 -B tools/drive_lab.py --build
+          make test-ui
           python3 -B benchmarks/trial/run.py --compare --native --receipts build/receipts.json
-      - name: Record the receipts result for independent reproduction
+          cmp build/receipts.json benchmarks/trial/native.json
+      - name: Compare a structurally fixed DUT with both measured installations
+        run: |
+          set -euo pipefail
+          export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
+          export PYTHONPATH="$GITHUB_WORKSPACE/src"
+          report() {
+            rc=$?
+            if [ "$rc" -ne 0 ];then
+              python3 -B - <<'ERROR_NOTE'
+          from pathlib import Path
+          txt=Path("build/action.log").read_text(errors="replace")[-3050:]
+          print("::error::"+txt.replace("%","%25").replace("\n","%0A").replace("\r","%0D"))
+          ERROR_NOTE
+            fi
+            exit "$rc"
+          }
+          trap report EXIT
+          : > build/action.log
+          exec > >(tee -a build/action.log) 2>&1
+          python3 -B integration/width_trial/measure.py --out build/width
+          python3 -B integration/width_trial/route.py --study build/width --out build/placement
+          python3 -B - <<'PY'
+          from pathlib import Path
+          import sys,json
+          sys.path.insert(0,'integration/width_trial')
+          from audit import mutations,check_routes,check_study,times_removed
+          def read(p):return json.loads(Path(p).read_bytes())
+          new=read('build/placement/routes.json')
+          old=read('integration/width_trial/routes.json')
+          study=read('build/width/results.json')
+          assert times_removed(study)==times_removed(read('integration/width_trial/measured.json'))
+          check_study(read('integration/width_trial/frozen.json'),study)
+          check_routes(new,study)
+          for name,row in new["designs"].items():
+              assert {k:v for k,v in row.items() if k not in ('fixed','lut_cones')}==old['designs'][name]
+              mutations(Path('build/placement')/name)
+              print(name,'eight mapping corruptions rejected')
+          PY
+      - name: Record the routes result for independent reproduction
         run: |
           set -euo pipefail
           export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
@@ -70,43 +112,18 @@ jobs:
           python3 -B - <<'PY'
           import json,zlib,base64,hashlib
           from pathlib import Path
-          src=Path('build/receipts.json')
+          src=Path('build/placement/routes.json')
           if src.is_dir():
               data=json.dumps({p.name:p.read_text() for p in sorted(src.iterdir()) if p.name!='report.html'}, separators=(',',':')).encode()
           else:
               data=src.read_bytes()
           compressed=base64.b64encode(zlib.compress(data,level=9)).decode()
-          print("::notice title=receipts::ww-trial receipts "+hashlib.sha256(data).hexdigest()+" "+str(len(compressed)))
+          print("::notice title=routes::ww-trial routes "+hashlib.sha256(data).hexdigest()+" "+str(len(compressed)))
           for start in range(0,len(compressed),3650):
-              head=f'receipts-{start}'
-              line=f'ww-trial-chunk receipts {start} '+compressed[start:start+3650]
+              head=f'routes-{start}'
+              line=f'ww-trial-chunk routes {start} '+compressed[start:start+3650]
               if start<3650*9:
                   print(f"::notice title={head}::{line}")
               else:
                   print(line)
           PY
-      - name: Close the original projection controls on hardware
-        run: |
-          set -euo pipefail
-          export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
-          export PYTHONPATH="$GITHUB_WORKSPACE/src"
-          report() {
-            rc=$?
-            if [ "$rc" -ne 0 ];then
-              python3 -B - <<'ERROR_NOTE'
-          from pathlib import Path
-          txt=Path("build/action.log").read_text(errors="replace")[-3050:]
-          print("::error::"+txt.replace("%","%25").replace("\n","%0A").replace("\r","%0D"))
-          ERROR_NOTE
-            fi
-            exit "$rc"
-          }
-          trap report EXIT
-          : > build/action.log
-          exec > >(tee -a build/action.log) 2>&1
-          python3 -B tests/test_width_trial.py -v
-          python3 -B tests/test_trial_reset.py -v
-          python3 -B tests/test_trial.py -v
-          python3 -B integration/width_trial/measure.py --out build/width
-          python3 -B integration/width_trial/route.py --study build/width --out build/placement
-          python3 -B integration/width_trial/audit.py --study build/width --placement build/placement

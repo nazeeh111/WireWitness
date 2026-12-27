@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="title desc" viewBox="0 0 1280 532" width="1280" height="532">
+<title id="title">One reading exposes an extra hit</title>
+<desc id="desc">At clock six both triggers fire. At seven input ready drops, yet the faulty one still fires. Both sticky outputs remain high.</desc>
+<rect width="1280" height="532" rx="22" fill="#101519"/>
+<g fill="none" stroke-linejoin="round" stroke-width="4" transform="translate(48 40)">
+<path d="M0 4 H8 V32 H20 V4 H32 V32 H44 V4 H52" stroke="#f5f5f6"/>
+<path d="M0 14 H8 V32 H20 V14 H32 V21 H44 V14 H52" stroke="#78e4ca"/>
+</g>
+<text x="125" y="66" font-family="Public Sans, Helvetica, Arial, sans-serif" font-size="29" font-weight="600" fill="#f5f5f6" text-anchor="start">WireWitness</text>
+<text x="1230" y="64" font-family="IBM Plex Mono, Menlo, monospace" font-size="20" font-weight="500" fill="#b4b5bb" text-anchor="end">AXI STREAM   /   TRIGGER TEST</text>
+<path d="M48 98H1232" stroke="#37414a" stroke-width="1.4"/>
+<rect x="778" y="126" width="91" height="307" fill="#ffcc86" opacity=".07"/>
+<path d="M778 126h91" stroke="#ffcc86" stroke-width="3"/>
+<text x="48" y="161" font-family="Public Sans, Helvetica, Arial, sans-serif" font-size="21" font-weight="400" fill="#b4b5bb" text-anchor="start">Clock edge</text>
+<text x="48" y="215" font-family="Public Sans, Helvetica, Arial, sans-serif" font-size="21" font-weight="400" fill="#b5caff" text-anchor="start">Probe pins</text>
+<text x="48" y="280" font-family="Public Sans, Helvetica, Arial, sans-serif" font-size="24" font-weight="550" fill="#78e4ca" text-anchor="start">Alarm</text>
+<text x="48" y="350" font-family="Public Sans, Helvetica, Arial, sans-serif" font-size="24" font-weight="550" fill="#ff957e" text-anchor="start">Faulty alarm</text>
+<text x="48" y="417" font-family="Public Sans, Helvetica, Arial, sans-serif" font-size="24" font-weight="550" fill="#f5f5f6" text-anchor="start">Sticky · both</text>
+<path d="M232 135V433" stroke="#313d45" stroke-width="1.5" stroke-dasharray="5 5"/>
+<text x="277.5" y="161" font-family="IBM Plex Mono, Menlo, monospace" font-size="22" font-weight="500" fill="#b4b5bb" text-anchor="middle">1</text>
+<path d="M233 206 l8 -19h73l8 19 -8 19h-73Z" fill="#1b2938" stroke="#536888" stroke-width="1.2"/>
+<text x="277.5" y="214" font-family="IBM Plex Mono, Menlo, monospace" font-size="23" font-weight="500" fill="#ffcc86" text-anchor="middle">RST</text>
+<path d="M323 135V433" stroke="#313d45" stroke-width="1.5" stroke-dasharray="5 5"/>
+<text x="368.5" y="161" font-family="IBM Plex Mono, Menlo, monospace" font-size="22" font-weight="500" fill="#b4b5bb" text-anchor="middle">2</text>
+<path d="M324 206 l8 -19h73l8 19 -8 19h-73Z" fill="#1b2938" stroke="#536888" stroke-width="1.2"/>
+<text x="368.5" y="214" font-family="IBM Plex Mono, Menlo, monospace" font-size="23" font-weight="500" fill="#b5caff" text-anchor="middle">0000</text>
+<path d="M414 135V433" stroke="#313d45" stroke-width="1.5" stroke-dasharray="5 5"/>
+<text x="459.5" y="161" font-family="IBM Plex Mono, Menlo, monospace" font-size="22" font-weight="500" fill="#b4b5bb" text-anchor="middle">3</text>
+<path d="M415 206 l8 -19h73l8 19 -8 19h-73Z" fill="#1b2938" stroke="#536888" stroke-width="1.2"/>
+<text x="459.5" y="214" font-family="IBM Plex Mono, Menlo, monospace" font-size="23" font-weight="500" fill="#b5caff" text-anchor="middle">1100</text>
+<path d="M505 135V433" stroke="#313d45" stroke-width="1.5" stroke-dasharray="5 5"/>
+<text x="550.5" y="161" font-family="IBM Plex Mono, Menlo, monospace" font-size="22" font-weight="500" fill="#b4b5bb" text-anchor="middle">4</text>
+<path d="M506 206 l8 -19h73l8 19 -8 19h-73Z" fill="#1b2938" stroke="#536888" stroke-width="1.2"/>
+<text x="550.5" y="214" font-family="IBM Plex Mono, Menlo, monospace" font-size="23" font-weight="500" fill="#b5caff" text-anchor="middle">1111</text>
+<path d="M596 135V433" stroke="#313d45" stroke-width="1.5" stroke-dasharray="5 5"/>
+<text x="641.5" y="161" font-family="IBM Plex Mono, Menlo, monospace" font-size="22" font-weight="500" fill="#b4b5bb" text-anchor="middle">5</text>
+<path d="M597 206 l8 -19h73l8 19 -8 19h-73Z" fill="#1b2938" stroke="#536888" stroke-width="1.2"/>
+<text x="641.5" y="214" font-family="IBM Plex Mono, Menlo, monospace" font-size="23" font-weight="500" fill="#b5caff" text-anchor="middle">0110</text>
+<path d="M687 135V433" stroke="#313d45" stroke-width="1.5" stroke-dasharray="5 5"/>
+<text x="732.5" y="161" font-family="IBM Plex Mono, Menlo, monospace" font-size="22" font-weight="500" fill="#b4b5bb" text-anchor="middle">6</text>
+<path d="M688 206 l8 -19h73l8 19 -8 19h-73Z" fill="#1b2938" stroke="#536888" stroke-width="1.2"/>
+<text x="732.5" y="214" font-family="IBM Plex Mono, Menlo, monospace" font-size="23" font-weight="500" fill="#b5caff" text-anchor="middle">1110</text>
+<path d="M778 135V433" stroke="#313d45" stroke-width="1.5" stroke-dasharray="5 5"/>
+<text x="823.5" y="161" font-family="IBM Plex Mono, Menlo, monospace" font-size="22" font-weight="500" fill="#ffcc86" text-anchor="middle">7</text>
+<path d="M779 206 l8 -19h73l8 19 -8 19h-73Z" fill="#1b2938" stroke="#536888" stroke-width="1.2"/>
+<text x="823.5" y="214" font-family="IBM Plex Mono, Menlo, monospace" font-size="23" font-weight="500" fill="#b5caff" text-anchor="middle">1010</text>
+<path d="M232 287 h91 h91 h91 h91 h91 V253 h91 V287 h91V287Z" fill="#78e4ca" opacity=".09"/>
+<path d="M232 287 h91 h91 h91 h91 h91 V253 h91 V287 h91" fill="none" stroke="#78e4ca" stroke-width="4" stroke-linejoin="round"/>
+<path d="M232 357 h91 h91 h91 h91 h91 V323 h91 h91V357Z" fill="#ff957e" opacity=".09"/>
+<path d="M232 357 h91 h91 h91 h91 h91 V323 h91 h91" fill="none" stroke="#ff957e" stroke-width="4" stroke-linejoin="round"/>
+<path d="M232 427 h91 h91 h91 h91 h91 V393 h91 h91V427Z" fill="#f5f5f6" opacity=".09"/>
+<path d="M232 427 h91 h91 h91 h91 h91 V393 h91 h91" fill="none" stroke="#f5f5f6" stroke-width="4" stroke-linejoin="round"/>
+<circle cx="641.5" cy="427" r="9" stroke="#b5caff" stroke-width="4" fill="#101519"/>
+<circle cx="732.5" cy="393" r="9" stroke="#b5caff" stroke-width="4" fill="#101519"/>
+<path d="M824 277l10 10 -10 10 -10 -10Z" fill="#ffcc86" stroke="#101519" stroke-width="2"/>
+<path d="M824 313l10 10 -10 10 -10 -10Z" fill="#ffcc86" stroke="#101519" stroke-width="2"/>
+<path d="M910 130V434" stroke="#37414a" stroke-width="1.4"/>
+<text x="953" y="170" font-family="Public Sans, Helvetica, Arial, sans-serif" font-size="34" font-weight="600" fill="#f5f5f6" text-anchor="start">Edge 7</text>
+<text x="953" y="212" font-family="Public Sans, Helvetica, Arial, sans-serif" font-size="25" font-weight="400" fill="#b4b5bb" text-anchor="start">Input ready fell.</text>
+<text x="953" y="248" font-family="Public Sans, Helvetica, Arial, sans-serif" font-size="25" font-weight="400" fill="#b4b5bb" text-anchor="start">Sticky stayed high.</text>
+<text x="953" y="304" font-family="Public Sans, Helvetica, Arial, sans-serif" font-size="25" font-weight="550" fill="#ffcc86" text-anchor="start">Read the alarm</text>
+<text x="953" y="337" font-family="Public Sans, Helvetica, Arial, sans-serif" font-size="25" font-weight="550" fill="#ffcc86" text-anchor="start">before the edge.</text>
+<text x="956" y="412" font-family="IBM Plex Mono, Menlo, monospace" font-size="47" font-weight="550" fill="#78e4ca" text-anchor="start">0</text>
+<text x="995" y="411" font-family="Public Sans, Helvetica, Arial, sans-serif" font-size="22" font-weight="400" fill="#f5f5f6" text-anchor="start">ref</text>
+<text x="1081" y="412" font-family="IBM Plex Mono, Menlo, monospace" font-size="47" font-weight="550" fill="#ff957e" text-anchor="start">1</text>
+<text x="1120" y="411" font-family="Public Sans, Helvetica, Arial, sans-serif" font-size="22" font-weight="400" fill="#f5f5f6" text-anchor="start">fault</text>
+<path d="M48 461H1232" stroke="#37414a" stroke-width="1.4"/>
+<circle cx="59" cy="495" r="8" fill="none" stroke="#b5caff" stroke-width="3"/>
+<text x="81" y="502" font-family="Public Sans, Helvetica, Arial, sans-serif" font-size="21" font-weight="400" fill="#f5f5f6" text-anchor="start">Read sticky after the edge</text>
+<path d="M428 485l10 10 -10 10 -10 -10Z" fill="#ffcc86"/>
+<text x="451" y="502" font-family="Public Sans, Helvetica, Arial, sans-serif" font-size="21" font-weight="400" fill="#f5f5f6" text-anchor="start">Read alarm before the edge</text>
+<text x="1231" y="502" font-family="IBM Plex Mono, Menlo, monospace" font-size="20" font-weight="500" fill="#b4b5bb" text-anchor="end">3 readings  /  7 clocks</text>
+</svg>

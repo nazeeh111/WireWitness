@@ -7,7 +7,7 @@ from pathlib import Path
 from statistics import median
 
 from measure import FROZEN, HERE, VENDOR, WIDTHS, sha
-from route import SEEDS, check
+from route import PROBE, SEEDS, check, structure
 
 
 def read(path):
@@ -82,11 +82,80 @@ def check_routes(routes, current):
                 name,
             )
         check(row["installed"]["pins"] == row["baseline"]["pins"] + 3, name)
-        for kind in ["baseline", "installed"]:
+        check(row["fixed"]["pins"] == row["installed"]["pins"], name)
+        monitor = row["fixed"]["observer"]
+        check(row["fixed"]["lut4"] == row["baseline"]["lut4"] + monitor["SB_LUT4"], name)
+        check(row["fixed"]["flops"] == row["baseline"]["flops"] + monitor["SB_DFFESR"], name)
+        check(
+            row["lut_cones"]["baseline"]["data_only"] == row["lut_cones"]["fixed"]["data_only"], name
+        )
+        for kind in ["baseline", "fixed", "installed"]:
             seeds = row[kind]["routes"]
             check(tuple(s["seed"] for s in seeds) == SEEDS, name)
             check(all(s["logic_cells"] > 0 and s["mhz"] > 0 for s in seeds), name)
             print(name, kind, "median MHz", median(s["mhz"] for s in seeds))
+
+
+def mutations(folder):
+    """Perturb each component and the connection, including a cross-component short."""
+    dut = read(folder / "baseline.json")["modules"]["adapter"]
+    monitor = read(folder / "monitor.json")["modules"]["ww_monitor"]
+    good = read(folder / "fixed-net.json")["modules"]["ww_attached"]
+    structure(dut, monitor, good)
+
+    def wires(cells, prefix):
+        return {
+            i
+            for n, c in cells.items()
+            if n.startswith(prefix)
+            for pins in c["connections"].values()
+            for i in pins
+            if type(i) is int
+        }
+
+    for tag in ("lut", "tie", "reset", "probe", "output", "extra", "init", "short"):
+        changed = deepcopy(good)
+        cells, ports = changed["cells"], changed["ports"]
+        lut = next(
+            c for n, c in cells.items() if n.startswith("ww_subject.") and c["type"] == "SB_LUT4"
+        )
+        if tag == "lut":
+            v = lut["parameters"]["LUT_INIT"]
+            lut["parameters"]["LUT_INIT"] = str(int(v[0]) ^ 1) + v[1:]
+        elif tag == "tie":
+            lut["connections"]["I1"] = ports["clk"]["bits"]
+        elif tag == "reset":
+            cell = next(
+                c
+                for n, c in cells.items()
+                if n.startswith("ww_observer.") and c["type"] == "SB_DFFESR"
+            )
+            cell["connections"]["R"] = ports["clk"]["bits"]
+        elif tag == "output":
+            a, b = ports["ww_sticky"], ports["ww_valid"]
+            a["bits"], b["bits"] = b["bits"], a["bits"]
+        elif tag == "extra":
+            cells["extra"] = lut
+        elif tag == "init":
+            changed["netnames"]["m_ready"]["attributes"]["init"] = "0"
+        else:
+            if tag == "short":
+                top = {i for p in ports.values() for i in p["bits"]}
+                old = min(wires(cells, "ww_observer.") - top)
+                new = min(wires(cells, "ww_subject.") - top)
+                remap = {old: new}
+            else:
+                u, v = (ports[n]["bits"][0] for n in PROBE[:2])
+                remap = {u: v, v: u}
+            for n, c in cells.items():
+                if n.startswith("ww_observer."):
+                    for pin, bits in c["connections"].items():
+                        c["connections"][pin] = [remap.get(i, i) for i in bits]
+        try:
+            structure(dut, monitor, changed)
+        except ValueError:
+            continue
+        raise ValueError(f"Accepted broken mapping {tag}")
 
 
 def main():
@@ -105,6 +174,8 @@ def main():
         )
     if args.placement:
         check(routes == read(args.placement / "routes.json"), "Different mapping or timing")
+        for name in routes["designs"]:
+            mutations(args.placement / name)
 
 
 if __name__ == "__main__":
