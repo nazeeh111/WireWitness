@@ -1,0 +1,115 @@
+-- Combine two groups of readings of the same binary launch. The first
+-- support bit permits complete absence. The next two require at least
+-- one arrival and state which shared source value can be delivered.
+from std.Bool use Bool, true, false, So, ◌&&◌, ◌||◌, and_assoc, or_assoc
+from std.Bool use and_comm, or_comm, and-or_distrib_left, and-or_distrib_right
+from std.List use List, [], ◌∷◌, ◌++◌
+from std.Logic use ◌↔◌
+from std.Path use refl, sym, subst, ap, ◌≡◌, ◌∙◌
+from flagscan use matches
+from arrivals use Lane, Mask, get, merge, fold, Witness, exact, logic
+
+-- For one fixed source x, (m,a) gives the support for absence and for
+-- delivery of x on the left. Likewise (n,b) on the right.
+abbrev delivered : Bool → Bool → Bool → Bool → Bool
+delivered m a n b = (a && n) || ((m || a) && b)
+
+abbrev pub join : Mask → Mask → Mask
+join p q = (p.0 && q.0, λ x. delivered p.0 (p.1 x) q.0 (q.1 x))
+
+-- Bitwise form. Both deliver, only the left delivers, or only the right.
+-- On the missing bit all three terms reduce to m && n.
+pub gate : (m a n b : Bool) →
+    delivered m a n b ≡ ((a && b) || ((n && a) || (m && b)))
+gate m a n b =
+    (λ i. (a && n) || and-or_distrib_right m a b i) ∙
+    sym (or_assoc (a && n) (m && b) (a && b)) ∙
+    or_comm ((a && n) || (m && b)) (a && b) ∙
+    (λ i. (a && b) || (and_comm a n i || (m && b)))
+
+missing : (m n : Bool) → (m && n) ≡ ((m && n) || ((n && m) || (m && n)))
+missing false false = refl
+missing false true = refl
+missing true false = refl
+missing true true = refl
+
+-- For all three coordinates, intersect the masks and include either
+-- side unchanged whenever the other side can miss all its readings.
+pub bitwise : (p q : Mask) (x b : Bool) →
+    get (join p q) x b ≡ ((get p x b && get q x b) ||
+        ((q.0 && get p x b) || (p.0 && get q x b)))
+bitwise p q x false = missing p.0 q.0
+bitwise p q x true = gate p.0 (p.1 x) q.0 (q.1 x)
+
+abbrev pub single : Lane → Mask
+single r = (matches r.0 false, λ x. matches r.0 true && matches r.1 x)
+
+pub merge-join : (s : Mask) (r : Lane) → merge s r ≡ join s (single r)
+merge-join s r = λ i. (s.0 && matches r.0 false,
+    λ x. (logic r.0 s.0 (s.1 x) (matches r.1 x)).1 i)
+
+swap : (m a n b : Bool) → delivered m a n b ≡ delivered n b m a
+swap m a n b =
+    gate m a n b ∙
+    (λ i. and_comm a b i || or_comm (n && a) (m && b) i) ∙
+    sym (gate n b m a)
+
+pub commute : (p q : Mask) → join p q ≡ join q p
+commute p q = λ i. (and_comm p.0 q.0 i,
+    λ x. swap p.0 (p.1 x) q.0 (q.1 x) i)
+
+-- A source is possible in the union iff it is possible on each side.
+possible : (m a n b : Bool) →
+    ((m && n) || delivered m a n b) ≡ ((m || a) && (n || b))
+possible false false n b = refl
+possible false true n b = refl
+possible true false n b = refl
+possible true true false b = refl
+possible true true true b = refl
+
+group : (m a n b k c : Bool) →
+    delivered (m && n) (delivered m a n b) k c ≡
+        delivered m a (n && k) (delivered n b k c)
+group m a n b k c =
+    let x = m || a in
+    let y = n || b in
+    (λ i. and-or_distrib_right (a && n) (x && b) k i || (possible m a n b i && c)) ∙
+    (λ i. (and_assoc a n k i || and_assoc x b k i) || and_assoc x y c i) ∙
+    or_assoc (a && (n && k)) (x && (b && k)) (x && (y && c)) ∙
+    (λ i. (a && (n && k)) || sym (and-or_distrib_left x (b && k) (y && c)) i)
+
+pub associate : (p q s : Mask) → join (join p q) s ≡ join p (join q s)
+associate p q s = λ i. (and_assoc p.0 q.0 s.0 i,
+    λ x. group p.0 (p.1 x) q.0 (q.1 x) s.0 (s.1 x) i)
+
+-- A cached prefix and suffix can be combined in either processing order.
+pub append : (ls rs : List Lane) → fold (ls ++ rs) ≡ join (fold ls) (fold rs)
+append [] rs = refl
+append (l ∷ ls) rs =
+    let p = fold ls in
+    let q = fold rs in
+    ap (λ s. merge s l) (append ls rs) ∙
+    merge-join (join p q) l ∙ associate p q (single l) ∙
+    ap (join p) (commute q (single l)) ∙
+    sym (associate p (single l) q) ∙
+    ap (λ s. join s q) (sym (merge-join p l))
+
+pub replace : (ls rs : List Lane) (r : Lane) →
+    fold (ls ++ (r ∷ rs)) ≡ merge (join (fold ls) (fold rs)) r
+replace ls rs r =
+    let p = fold ls in
+    let q = fold rs in
+    append ls (r ∷ rs) ∙ ap (join p) (merge-join q r) ∙
+    sym (associate p q (single r)) ∙ sym (merge-join (join p q) r)
+
+-- The left-to-right scan uses the same merge as the right-to-left fold.
+pub extend : (ls : List Lane) (r : Lane) → fold (ls ++ (r ∷ [])) ≡ merge (fold ls) r
+extend ls r = replace ls [] r ∙
+    ap (λ s. merge s r) (commute (fold ls) (fold []))
+
+-- Both directions, including a constructive list of binary completions.
+pub complete : (ls rs : List Lane) (r : Lane) (x b : Bool) →
+    So (get (merge (join (fold ls) (fold rs)) r) x b) ↔ Witness x (ls ++ (r ∷ rs)) b
+complete ls rs r x b =
+    subst (λ s. So (get s x b) ↔ Witness x (ls ++ (r ∷ rs)) b)
+        (replace ls rs r) (exact x (ls ++ (r ∷ rs)) b)

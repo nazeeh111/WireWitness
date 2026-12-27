@@ -1,0 +1,134 @@
+-- Replace a single sampled report without replaying the whole prefix
+-- or suffix for every candidate. All lists hold the newest sample first.
+from std.Bool use Bool, true, false, So, false≢true, and-eq-true_iff, ◌&&◌
+from std.List use List, [], ◌∷◌, ◌++◌
+from std.Logic use ◌↔◌
+from std.Path use subst, sym, refl
+from flagscan use Event, Row, bit, State, Agrees, held, audit, step, back, Empty
+from flagscan use witnesses, retained, preimage
+
+-- Membership of a concrete bit in both masks is a constructive
+-- certificate that their intersection is nonempty.
+abbrev pub Shared : State → State → Type 0
+Shared s f = (b : Bool) × So (s b && f b)
+
+abbrev pub Ending : List Row → State → Type 0
+Ending rs f = (es : List Event) × Agrees rs es × So (f (held es))
+
+pub forward : (rs : List Row) (f : State) → Shared (audit rs) f ↔ Ending rs f
+forward rs f =
+    ((λ p.
+        let x = (and-eq-true_iff (audit rs p.0) (f p.0)).0 p.1 in
+        let w = witnesses rs p.0 x.0 in
+        (w.0, w.1, subst (λ b. So (f b)) (sym w.2) x.1)),
+     λ w.
+        let b = held w.0 in
+        (b, (and-eq-true_iff (audit rs b) (f b)).1 (retained rs w.0 w.1, w.2)))
+
+-- Thread the actual event list through one reverse step. The observed
+-- sticky is compared with the held bit *before* adding this report.
+extend : (rs : List Row) (r : Row) (f : State) →
+    Ending rs (back r f) → Ending (r ∷ rs) f
+extend rs r f w =
+    let x = (preimage r f (held w.0)).0 w.2 in
+    (x.0 ∷ w.0, (w.1, x.1, x.2), x.3)
+
+trim : (rs : List Row) (r : Row) (f : State) →
+    Ending (r ∷ rs) f → Ending rs (back r f)
+trim rs r f ([], p, q) = absurd p
+trim rs r f (e ∷ es, p, q) =
+    (es, p.0, (preimage r f (held es)).1 (e, p.1, p.2, q))
+
+pub backward : (rs : List Row) (r : Row) (f : State) →
+    Ending rs (back r f) ↔ Ending (r ∷ rs) f
+backward rs r f = (extend rs r f, trim rs r f)
+
+-- One reverse sweep from the latest observed edge towards the edit.
+abbrev pub suffix : List Row → State → State
+suffix [] f = f
+suffix (r ∷ rs) f = suffix rs (back r f)
+
+pub cut : (older later : List Row) (f : State) →
+    Ending older (suffix later f) ↔ Ending (later ++ older) f
+cut older [] f = (λ w. w, λ w. w)
+cut older (r ∷ later) f =
+    let a = cut older later (back r f) in
+    let b = backward (later ++ older) r f in
+    (λ w. b.0 (a.0 w), λ w. a.1 (b.1 w))
+
+-- For each proposed row, only the step and the intersection change.
+-- The terminal restriction f can fix the final sticky or leave it free.
+pub query : (older later : List Row) (r : Row) (f : State) →
+    Shared (step (audit older) r) (suffix later f) ↔
+    Ending (later ++ (r ∷ older)) f
+query older later r f =
+    let a = forward (r ∷ older) (suffix later f) in
+    let b = cut (r ∷ older) later f in
+    (λ p. b.0 (a.0 p), λ w. a.1 (b.1 w))
+
+pub query-back : (older later : List Row) (r : Row) (f : State) →
+    Shared (audit older) (back r (suffix later f)) ↔
+    Ending (later ++ (r ∷ older)) f
+query-back older later r f =
+    let s = suffix later f in
+    let a = forward older (back r s) in
+    let b = backward older r s in
+    let c = cut (r ∷ older) later f in
+    (λ p. c.0 (b.0 (a.0 p)), λ w. a.1 (b.1 (c.1 w)))
+
+abbrev pub free : State
+free b = true
+
+abbrev pub Fits : List Row → Type 0
+Fits rs = (es : List Event) × Agrees rs es
+
+pub corrected : (older later : List Row) (r : Row) →
+    Shared (step (audit older) r) (suffix later free) ↔
+    Fits (later ++ (r ∷ older))
+corrected older later r =
+    let a = query older later r free in
+    ((λ p. let w = a.0 p in (w.0, w.1)), λ w. a.1 (w.0, w.1, refl))
+
+-- An edit cannot repair a contradiction wholly inside the earlier
+-- reports. This statement concerns the edited report time, which may
+-- differ from the acquisition time of a changed physical reading.
+pub too-late : (older : List Row) → Empty (audit older) →
+    (later : List Row) (r : Row) → Fits (later ++ (r ∷ older)) → ⊥
+too-late older none later r w =
+    let p = (query-back older later r free).1 (w.0, w.1, refl) in
+    none p.0 ((and-eq-true_iff (audit older p.0) (back r (suffix later free) p.0)).0 p.1).0
+
+-- A local edit may rescue the first conflicting prefix but fail at
+-- the next report. All rows below report known, valid events.
+abbrev word : Bool → Bool → Row
+word a b = record { allowed = λ _. true; valid = bit true; known = bit true;
+    alarm = bit a; sticky = bit b }
+
+abbrev hit : Row
+hit = word true false
+abbrev low : Row
+low = word false false
+abbrev raised : Row
+raised = word false true
+
+-- Flip Sticky in the second word of 1110, 1100, 1100. This works for
+-- the two-word prefix, but the third word requires Sticky low again.
+-- Flip Alarm in the first word instead and the entire recording fits.
+first-conflict : Empty (audit (low ∷ hit ∷ []))
+first-conflict false p = false≢true p
+first-conflict true p = false≢true p
+
+reject : Shared (audit (raised ∷ hit ∷ [])) (suffix (low ∷ []) free) → ⊥
+reject (false, p) = false≢true p
+reject (true, p) = false≢true p
+
+pub counterexample :
+    Empty (audit (low ∷ hit ∷ [])) ×
+    Fits (raised ∷ hit ∷ []) ×
+    (Fits (low ∷ raised ∷ hit ∷ []) → ⊥) ×
+    Fits (low ∷ low ∷ low ∷ [])
+counterexample =
+    (first-conflict,
+     (corrected (hit ∷ []) [] raised).0 (true, refl),
+     (λ w. reject ((corrected (hit ∷ []) (low ∷ []) raised).1 w)),
+     (corrected [] (low ∷ low ∷ []) low).0 (false, refl))

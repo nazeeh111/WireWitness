@@ -447,6 +447,37 @@ JOBS = [
         ),
     ),
     (
+        "repair",
+        "theory/repair/Lib.antt",
+        (),
+        (
+            "forward",
+            "backward",
+            "cut",
+            "query",
+            "query-back",
+            "corrected",
+            "too-late",
+            "counterexample",
+        ),
+    ),
+    (
+        "join",
+        "theory/join/Lib.antt",
+        (),
+        (
+            "gate",
+            "bitwise",
+            "merge-join",
+            "commute",
+            "associate",
+            "append",
+            "replace",
+            "extend",
+            "complete",
+        ),
+    ),
+    (
         "coverage",
         "theory/coverage/Lib.antt",
         (),
@@ -1296,6 +1327,8 @@ def check(args, folder):
             "cascade",
             "flagscan",
             "arrivals",
+            "join",
+            "repair",
             "coverage",
             "frontier",
             "columns",
@@ -1458,6 +1491,8 @@ def check(args, folder):
             "interval": ("window", "terminal"),
             "payload": ("window", "terminal", "interval"),
         }
+        chain["repair"] = (*chain["flagscan"], "flagscan")
+        chain["join"] = (*chain["arrivals"], "arrivals")
         for library in chain.get(name, ()):
             dep = project / library
             (dep / "src").mkdir(parents=True)
