@@ -7,9 +7,19 @@ is a nonempty set of legal pin words on which an alternative disagrees.
 
 from __future__ import annotations
 
+from .common import Limit
 from .logic import FALSE, Graph, bit
 from .solver import Oracle
 from .spec import integer, require
+
+# Limit the cross product before materializing per-rival site sets. The
+# individual clock and word limits do not bound this scratch space tightly.
+MAX_RESPONSES = 1 << 20
+
+
+def _room(steps, rivals):
+    if len(steps) * len(rivals) > MAX_RESPONSES:
+        raise Limit(f"More than {MAX_RESPONSES:,} clock and rival pairs. Use a smaller trial.")
 
 
 def cube(width, high):
@@ -76,6 +86,7 @@ def _alternatives(c, steps):
 
 def propose(c, steps, budget):
     """Strip redundant readings and retain an explicit counterexample to each deletion."""
+    _room(steps, c.goals)
     keep = selected(steps)
     # The minimal disagreement sets usually supply all witnesses directly.
     rows = [(different(steps, set(group)), group) for group in c.goals]
@@ -111,12 +122,14 @@ def apply(c, steps, rows):
     possible = selected(steps)
     require(isinstance(rows, list) and 1 <= len(rows) <= len(possible), "Invalid reading count")
     kept = {}
-    outputs = {}
+    seen = set()
+    last = -1
     for row in rows:
         require(isinstance(row, list) and len(row) == 2, "Malformed reading witness")
         i, words = row
         integer(i, "reading site", 0, 2 * len(steps) - 1)
-        require(i in possible and i > max(kept, default=-1), "Unexpected or repeated reading")
+        require(i in possible and i > last, "Unexpected or repeated reading")
+        last = i
         require(
             isinstance(words, list)
             and 0 < len(words) <= len(c.table)
@@ -124,6 +137,14 @@ def apply(c, steps, rows):
             and words == sorted(set(words)),
             "Expected distinct legal words",
         )
+        key = tuple(words)
+        require(key not in seen, "Repeated deletion witness")
+        seen.add(key)
+        kept[i] = words
+
+    _room(steps, kept)
+    outputs = {}
+    for i, words in kept.items():
         flips = set(words)
         if c.family == "cube":
             high = {w for w, y in c.table.items() if y ^ (w in flips)}
@@ -134,15 +155,14 @@ def apply(c, steps, rows):
                     high == {w for w in c.table if w & mask == value},
                     "Alternative is not a conjunction",
                 )
-        kept[i] = words
         outputs[i] = different(steps, flips)
+        require(outputs[i] & kept.keys() == {i}, "Changed deletion witness")
     # Only sampled positions with singleton differences survive. Pairwise
     # disjoint differences on *all* raw and sticky positions give a stronger
     # lower bound, even when an engineer relocates the readings.
     used = set()
     packed = set()
     for i in sorted(kept, key=lambda k: len(outputs[k])):
-        require(outputs[i] & kept.keys() == {i}, "Changed deletion witness")
         if used.isdisjoint(outputs[i]):
             packed.add(i)
             used.update(outputs[i])

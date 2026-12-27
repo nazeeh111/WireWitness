@@ -21,8 +21,8 @@ def check(ok, detail):
         raise ValueError(detail)
 
 
-def projects(out):
-    """Put both constrained projects beside one copy of the pinned RTL."""
+def materials():
+    """Use the same exact projects and sources in the study and the offline lab."""
     ref = AXIS / "project.json"
     cfg = json.loads(ref.read_bytes())
     src = (AXIS / "axis_register.v").read_bytes()
@@ -32,17 +32,22 @@ def projects(out):
     check(cfg["observed"] == PINS[::-1], "Changed scope")
     cfg.update(top="axis_source", event="skid." + cfg["event"])
     cfg["sources"].append("axis_source.sv")
-    out.mkdir(parents=True, exist_ok=False)
-    (out / "axis_register.v").write_bytes(src)
-    (out / "axis_source.sv").write_bytes((HERE / "axis_source.sv").read_bytes())
-    paths = {"free": ref}
+    files = {"axis_register.v": src, "axis_source.sv": (HERE / "axis_source.sv").read_bytes()}
     cfg["assume"] = ["!held || s_axis_tvalid"]
     for mode in ("hold", "quiet"):
         if mode == "quiet":
             cfg["assume"].append("!first || !s_axis_tvalid")
-        paths[mode] = out / f"{mode}.json"
-        paths[mode].write_text(json.dumps(cfg, indent=2) + "\n")
-    return paths
+        files[f"{mode}.json"] = (json.dumps(cfg, indent=2) + "\n").encode()
+    return files
+
+
+def projects(out):
+    """Put both constrained projects beside one copy of the pinned RTL."""
+    files = materials()
+    out.mkdir(parents=True, exist_ok=False)
+    for name, data in files.items():
+        (out / name).write_bytes(data)
+    return {"free": AXIS / "project.json", "hold": out / "hold.json", "quiet": out / "quiet.json"}
 
 
 def sample(out):

@@ -1,0 +1,262 @@
+"""Build the trigger-test lab, check the five exports, or replay them from source."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import subprocess
+import sys
+from base64 import b64decode
+from io import BytesIO
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from zipfile import ZIP_STORED, ZipFile
+
+from deps import ROOT
+
+sys.path[:0] = [str(ROOT), str(ROOT / "src")]
+from integration.axis_scan.trial.study import AXIS, materials
+from wirewitness.common import canonical, digest
+from wirewitness.engine import manifest
+from wirewitness.spec import require
+from wirewitness.trial_viewer import case, render
+
+PAGE = ROOT / "docs/drive.html"
+RESERVE = ROOT / "examples/trial/reserve"
+FILES = (
+    "alternative.sv",
+    "attached.sv",
+    "closed.ww",
+    "instrumented.sv",
+    "monitor.sv",
+    "proof.json",
+    "report.json",
+    "trial.json",
+    "trial.sv",
+)
+# Reading counts are optima on the displayed drive. The unrestricted AXI
+# graph also has a separate AnTT theorem covering every drive length.
+CASES = {
+    "quiet-cube": (
+        "AXI · Conjunction · 7 clocks",
+        "The skid buffer takes a beat at edge 6. A trigger that ignores input ready fires again at edge 7. Can you catch it once sticky is already high?",
+        (7, 1, 3),
+    ),
+    "quiet-boolean": (
+        "AXI · Boolean · 17 clocks",
+        "Allow any combinational error on the four pins. Hold valid through a stall and keep it low just after reset. Four input words occur only after a hit.",
+        (17, 4, 7),
+    ),
+    "free-boolean": (
+        "AXI · Free inputs · 21 clocks",
+        "Drop the two traffic rules. Two more pin words become possible, each requiring its own reset. This is a pin test outside normal AXI traffic.",
+        (21, 4, 9),
+    ),
+    "long": (
+        "Controller · 1 raw · 9 clocks",
+        "One direct alarm reading can rule out two kinds of error at once. Waiting for that input word takes nine clocks. Try the two-read experiment to finish sooner.",
+        (9, 1, 3),
+    ),
+    "short": (
+        "Controller · 2 raw · 5 clocks",
+        "With two direct alarm readings the same controller needs just five clocks. The longer drive trades four clocks for one less direct reading.",
+        (5, 2, 3),
+    ),
+}
+
+
+def project_files(slug):
+    if slug.startswith("quiet-"):
+        files = materials()
+        files["project.json"] = files.pop("quiet.json")
+        del files["hold.json"]
+    else:
+        folder = AXIS if slug == "free-boolean" else RESERVE
+        project = (folder / "project.json").read_bytes()
+        files = {k: (folder / k).read_bytes() for k in json.loads(project)["sources"]}
+        files["project.json"] = project
+    for k in ("LICENSE", "NOTICE"):
+        files[k] = (ROOT / k).read_bytes()
+    files["README.md"] = (
+        "# "
+        + CASES[slug][0]
+        + "\n\n"
+        + CASES[slug][1]
+        + "\n\nUse WireWitness from https://github.com/nazeeh111/WireWitness with both "
+        "native programs and the pinned EDA tools. Run from this directory.\n\n"
+        "    ww trial project.json --replay evidence\n"
+        "    ww replay evidence/closed.ww\n\n"
+        "Run the reference and the wrong implementation separately in evidence/.\n\n"
+        "    cd evidence\n"
+        "    iverilog -g2012 -s ww_trial -o ../good.vvp instrumented.sv monitor.sv trial.sv\n"
+        "    vvp ../good.vvp\n"
+        "    iverilog -g2012 -s ww_trial -o ../bad.vvp instrumented.sv alternative.sv trial.sv\n"
+        "    vvp ../bad.vvp\n\n"
+        "Expect the reference to pass and the alternative to fail. The ZIP always "
+        "holds the original test. A separately downloaded fault.sv is for the selected "
+        "reading and can replace alternative.sv on the compile command. Leave evidence "
+        "unchanged for replay.\n"
+    ).encode()
+    return files
+
+
+def decode(blob, project):
+    """Treat the embedded archive as data. Never run a script or unpack paths."""
+    raw = b64decode(blob, validate=True)
+    with ZipFile(BytesIO(raw)) as z:
+        expected = set(project) | {"evidence/" + k for k in (*FILES, "manifest.json")}
+        require(
+            len(z.infolist()) == len(expected)
+            and set(z.namelist()) == expected
+            and all(x.compress_type == ZIP_STORED and x.file_size < 1 << 20 for x in z.infolist()),
+            "Unexpected lab contents",
+        )
+        for k, source in project.items():
+            require(z.read(k) == source, f"Changed lab source {k}")
+        return {k: z.read("evidence/" + k) for k in (*FILES, "manifest.json")}
+
+
+def inspect(slug, data, project):
+    title, intro, costs = CASES[slug]
+    r = json.loads(data["report.json"])
+    doc = json.loads(data["manifest.json"])
+    binding = doc["binding"]
+    cfg = json.loads(project["project.json"])
+    require(
+        binding["project"] == digest(canonical(cfg))
+        and binding["sources"] == {k: digest(project[k]) for k in cfg["sources"]}
+        and data["manifest.json"] == canonical(manifest(binding, {k: data[k] for k in FILES})),
+        "Trial binding or archive member changed",
+    )
+    require(
+        r["clock_optimal"]
+        and r["read_optimal_on_drive"]
+        and r["status"] == "complete"
+        and (r["clocks"], len(r["raw_edges"]), len(r["readings"])) == costs
+        and r["alarm_family"] == ("boolean" if slug.endswith("-boolean") else "cube")
+        and r["minimum_raw"] == (4 if slug.endswith("-boolean") else 1)
+        and r["assume"] == cfg.get("assume", []),
+        f"Different result for {slug}",
+    )
+    return case(data, binding, project=project, title=title, intro=intro, slug=slug)
+
+
+def run(args, folder):
+    return subprocess.run(args, cwd=folder, check=True, timeout=480, capture_output=True).stdout
+
+
+def fresh(slug, folder):
+    family = "boolean" if slug.endswith("-boolean") else "cube"
+    options = ["--raw-budget", "2"] if slug == "short" else []
+    run(
+        [
+            ROOT / "ww",
+            "trial",
+            "project.json",
+            "--family",
+            family,
+            *options,
+            "--timeout",
+            "300",
+            "-o",
+            "evidence",
+        ],
+        folder,
+    )
+    return load(folder / "evidence")
+
+
+def load(folder):
+    return {k: (folder / k).read_bytes() for k in (*FILES, "manifest.json")}
+
+
+def replay(item, folder, data):
+    """Native replay before simulation. Each fault must fail at its own site only."""
+    out = folder / "evidence"
+    if not out.exists():
+        out.mkdir()
+        for k, content in data.items():
+            (out / k).write_bytes(content)
+    run([ROOT / "ww", "trial", "project.json", "--replay", out, "--timeout", "300"], folder)
+    run([ROOT / "ww", "replay", out / "closed.ww"], folder)
+    bench = data["trial.sv"].decode()
+    for x in item["r"]["readings"]:
+        edge, pin = x["edge"], x["signal"]
+        (folder / "fault.sv").write_text(x["monitor"])
+        # Switch exactly one scheduled enable to zero. Keep every other
+        # input and expectation identical to the original Icarus harness.
+        (tick,) = [s for s in bench.splitlines() if s.startswith(f"        ww_tick({edge}, ")]
+        bits = tick.removesuffix(");").split(", ")
+        require(bits[-2 if pin == "alarm" else -1] == "1'b1", "Reading missing in trial.sv")
+        bits[-2 if pin == "alarm" else -1] = "1'b0"
+        edited = bench.replace(tick, ", ".join(bits) + ");")
+        for code, text in enumerate((edited, bench)):
+            (folder / "drive.sv").write_text(text)
+            run(
+                [
+                    "iverilog",
+                    "-g2012",
+                    "-s",
+                    "ww_trial",
+                    "-o",
+                    "drive.vvp",
+                    out / "instrumented.sv",
+                    "fault.sv",
+                    "drive.sv",
+                ],
+                folder,
+            )
+            p = subprocess.run(
+                ["vvp", "drive.vvp"], cwd=folder, capture_output=True, timeout=20, check=False
+            )
+            message = f"TRIAL MISMATCH edge={edge} pin={pin} " if code else "TRIAL PASS "
+            require(p.returncode == code and message.encode() in p.stdout, f"Bad fault {edge} {pin}")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    origin = parser.add_mutually_exclusive_group()
+    origin.add_argument("--build", action="store_true", help="regenerate all five native trials")
+    origin.add_argument("--from-trials", type=Path, help="flat directories named by experiment")
+    parser.add_argument("--render", action="store_true", help="update the page")
+    parser.add_argument(
+        "--replay", action="store_true", help="replay evidence and simulate every fault"
+    )
+    args = parser.parse_args()
+    if not (args.build or args.from_trials):
+        blob = PAGE.read_bytes().split(b'id="experiment">', 1)[1].split(b"</script>", 1)[0]
+        archived = json.loads(blob)["items"]
+        require([x["slug"] for x in archived] == list(CASES), "Changed experiment menu")
+    items = []
+    for i, slug in enumerate(CASES):
+        project = project_files(slug)
+        if args.build or args.replay:
+            with TemporaryDirectory(prefix="ww lab ") as tmp:
+                folder = Path(tmp)
+                for name, source in project.items():
+                    (folder / name).write_bytes(source)
+                if args.build:
+                    data = fresh(slug, folder)
+                elif args.from_trials:
+                    data = load(args.from_trials / slug)
+                else:
+                    data = decode(archived[i]["bundle"], project)
+                item = inspect(slug, data, project)
+                replay(item, folder, data)
+        else:
+            data = (
+                load(args.from_trials / slug)
+                if args.from_trials
+                else decode(archived[i]["bundle"], project)
+            )
+            item = inspect(slug, data, project)
+        items.append(item)
+        print(slug, len(item["r"]["readings"]), "faults", digest(b64decode(item["bundle"])))
+    result = render(items, lab=True)
+    if args.render:
+        PAGE.write_bytes(result)
+    require(PAGE.read_bytes() == result, "Changed drive lab. Regenerate with --render.")
+
+
+if __name__ == "__main__":
+    main()

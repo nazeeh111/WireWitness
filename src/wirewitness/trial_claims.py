@@ -2,13 +2,22 @@
 
 from __future__ import annotations
 
-from functools import cache
-
+from . import proposal
+from .common import Limit
 from .horizon_claims import less
 from .logic import Graph
 from .obligations import Network
 from .reach import Transition
 from .trial_readings import cube, selected
+
+
+class _Network(Network):
+    """Bound trial-specific expansion before a large question exhausts RAM."""
+
+    def nand(self, a, b):
+        if len(self.gates) >= 1 << 19:
+            raise Limit("Trial question reached 524,288 NAND gates. Reduce the trial size.")
+        return super().nand(a, b)
 
 
 def _inputs(c, name, flips=None):
@@ -56,16 +65,25 @@ def _mismatches(n, bit, steps):
             yield site, n.inv(x) if y else x
 
 
-def passes(c, steps):
+def passes(c, steps, budget=None):
     """Require every passing classifier to agree on *all* legal pin words."""
-    n = Network(_inputs(c, ""))
+    n = _Network(_inputs(c, ""))
     bit = _truth(c, n, "")
     sites = selected(steps)
     match = n.all(n.inv(diff) for site, diff in _mismatches(n, bit, steps) if site in sites)
     same = n.all(bit[w] if c.table[w] else n.inv(bit[w]) for w in c.table)
-    return n.problem(
+    query = n.problem(
         f"No wrong {c.family} alarm passes the selected readings", n.land(match, n.inv(same))
     )
+    # The free bits encode two signs per pin. Lexicographic splitting can
+    # exhaust the native search budget even for a single 16-bit decoder.
+    # Suggest splits using the active gates. Neither the question nor the
+    # replay path depends on this heuristic. Rattle checks every leaf.
+    if budget is not None and c.family == "cube" and 16 <= len(n.inputs) - 2 <= 512:
+        width = len(n.inputs) + len(n.gates)
+        network = len(n.inputs), n.gates, (query.root, 0, 1)
+        query.advice = proposal.propose(network, proposal.priority(network), budget, width)
+    return query
 
 
 def witnesses(c, steps, examples):
@@ -73,7 +91,7 @@ def witnesses(c, steps, examples):
     names = {tuple(group): f"r{j}:" for j, group in enumerate(c.goals)}
     for x in examples:
         names.setdefault(tuple(x["flips"]), f"r{len(names)}:")
-    n = Network(
+    n = _Network(
         {k: v for group, prefix in names.items() for k, v in _inputs(c, prefix, set(group)).items()}
     )
     tables = {}
@@ -122,7 +140,7 @@ def minimum_raw(c, count):
     buys = {w: g.var(f"raw:{w}") for w in sorted(c.raw_words)}
     hit = g.all(g.any(buys[w] for w in c.goals[i]) for i in c.missing)
     lower = g.cheaper(list(buys.values()), [1] * len(buys), count)
-    n = Network(dict.fromkeys(g.names.values(), 2))
+    n = _Network(dict.fromkeys(g.names.values(), 2))
     cover, cheap = n.lower(g, [hit, lower], {k: n.wire[v] for k, v in g.names.items()})
     return n.problem(
         f"No cover of invisible errors with fewer than {count} raw readings", n.land(cover, cheap)
@@ -143,7 +161,7 @@ def clock_bound(c, prices, h, weight, raw, lower, rows=None):
     width = (
         sum(prices) + max(h) + lower + max(raised.values(), default=0) + (raw + 1) * weight + 2
     ).bit_length()
-    n = Network({f"{k}:{j}": (v >> j) & 1 for k, v in values.items() for j in range(width)})
+    n = _Network({f"{k}:{j}": (v >> j) & 1 for k, v in values.items() for j in range(width)})
 
     def bits(v):
         return [(v >> j) & 1 for j in range(width)]
@@ -178,12 +196,18 @@ def clock_bound(c, prices, h, weight, raw, lower, rows=None):
     for _ in range(raw):
         spare.append(add(spare[-1], read("weight")))
 
-    @cache
+    bills = {0: bits(0)}
+
     def bill(mask):
-        if mask == 0:
-            return bits(0)
-        low = mask & -mask
-        return add(bill(mask ^ low), costs[low.bit_length() - 1])
+        # Share suffixes without one Python stack frame per obligation.
+        pending = []
+        while mask not in bills:
+            pending.append(mask)
+            mask &= mask - 1
+        total = bills[mask]
+        for mask in reversed(pending):
+            total = bills[mask] = add(total, costs[(mask & -mask).bit_length() - 1])
+        return total
 
     def allowance(key):
         s, _, spent = key
@@ -207,8 +231,8 @@ def clock_bound(c, prices, h, weight, raw, lower, rows=None):
     return n.problem(f"At least {lower} clocks including first clear", n.inv(n.all(ok)))
 
 
-def claims(c, p, columns, steps, plan, lower):
-    yield passes(c, steps)
+def claims(c, p, columns, steps, plan, lower, budget=None):
+    yield passes(c, steps, budget)
     if c.missing:
         yield from silence(c, p, columns)
         yield minimum_raw(c, len(plan["raw_cover"]))

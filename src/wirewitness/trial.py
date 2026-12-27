@@ -8,7 +8,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 
-from . import proof, reach, trial_readings
+from . import proof, reach, trial_readings, trial_viewer
 from .common import Budget, ProcessFailure, canonical, execute, tool
 from .engine import (
     Project,
@@ -154,7 +154,15 @@ class Trial:
         self.problems = [
             *r.problems,
             *self.plant.problems,
-            *claims(c, self.plant, columns, self.steps, route, self.lower),
+            *claims(
+                c,
+                self.plant,
+                columns,
+                self.steps,
+                route,
+                self.lower,
+                budget if record is None else None,
+            ),
             witnesses(c, self.steps, self.examples),
         ]
         self.trees = None
@@ -227,6 +235,16 @@ class Trial:
             **proof.artifacts(self.problems, self.trees),
         }
 
+    def render(self, files):
+        return trial_viewer.render([trial_viewer.case(files, self.project.binding)])
+
+    def save(self, out):
+        require(self.trees, "A trial needs both native programs")
+        files = self.files()
+        if trial_viewer.printable(files):
+            files["report.html"] = self.render(files)
+        write_files(out, self.project.binding, files)
+
     def validate(self, timeout):
         self.source.validate(timeout)
         with TemporaryDirectory(prefix="ww-trial-") as tmp:
@@ -279,7 +297,7 @@ class Trial:
         require(
             isinstance(receipt, dict) and "replay_sha256" in receipt, "Missing trial replay checker"
         )
-        verify_artifacts(result, files, timeout)
+        verify_artifacts(result, files, timeout, viewer=True)
         return result
 
 
@@ -310,7 +328,7 @@ def run(args):
     if not args.no_eda:
         result.validate(args.timeout)
     if args.out:
-        write_files(args.out, project.binding, result.files())
+        result.save(args.out)
     r = result.report()
     # EDA concerns this invocation. The saved mathematical report remains
     # identical when a replay explicitly omits simulation.

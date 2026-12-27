@@ -13,7 +13,7 @@ from trial_cases import stress_cases, two_state_cases
 
 from wirewitness import proof, replay, trial_readings
 from wirewitness.common import Budget, Error, Limit, canonical
-from wirewitness.engine import Project, write_files
+from wirewitness.engine import Project
 from wirewitness.spec import load_project, nets
 from wirewitness.trial import Trial, _read_plan
 from wirewitness.trial_claims import clock_bound, minimum_raw, passes, witnesses
@@ -130,6 +130,20 @@ class ModelTests(unittest.TestCase):
         for x in examples:
             x["packed"] = True
         self.assertFalse(closes(witnesses(c, steps, examples)))
+
+    def test_reject_repeated_rival_before_expansion(self):
+        c = Campaign(0, [0], [(0, 0, 0, 0, 0)], "boolean")
+        steps = c.play([[-1, 0], [0, 0]] * 32)
+        with (
+            patch.object(trial_readings, "different", side_effect=AssertionError("expanded")),
+            self.assertRaisesRegex(Error, "Repeated deletion witness"),
+        ):
+            trial_readings.apply(c, steps, [[4 * i + 3, [0]] for i in range(32)])
+        with patch.object(trial_readings, "MAX_RESPONSES", 32):
+            with self.assertRaisesRegex(Limit, "clock and rival"):
+                trial_readings.apply(c, steps, [[3, [0]]])
+            with self.assertRaisesRegex(Limit, "clock and rival"):
+                trial_readings.propose(c, steps, Budget(20))
 
     def test_only_one_reset_image_and_combinational_events(self):
         with self.assertRaisesRegex(Error, "one reset image"):
@@ -257,6 +271,40 @@ class RTLTests(unittest.TestCase):
                     self.assertEqual(again.report()["clocks"], 6)
             again.validate(120)
 
+    def test_wide_cube(self):
+        cfg = {
+            "top": "decode",
+            "clock": "clk",
+            "reset": {"signal": "rst", "active": 1},
+            "sources": ["decode.sv"],
+            "event": "hit",
+            "observed": ["pins"],
+            "start": "reachable",
+        }
+        rtl = """module decode(input clk, rst, input [4:0] addr,
+                     output [15:0] pins, output hit);
+        for (genvar i = 0; i < 16; i = i + 1)
+            assign pins[i] = addr != i;
+        assign hit = &pins;
+        endmodule
+        """
+        project = Project(cfg, {"decode.sv": rtl})
+        trial = Trial(project, family="cube")
+        self.assertEqual((len(trial.c.table), len(trial.steps), trial.lower), (17, 18, 18))
+        query = next(p for p in trial.problems if p.label.startswith("No wrong cube"))
+        self.assertIsNotNone(query.advice)
+        self.assertEqual(query.summary(), passes(trial.c, trial.steps).summary())
+        trial.validate(120)
+        if PAIR:
+            trial.certify()
+            with patch("wirewitness.proposal.propose", side_effect=AssertionError("search")):
+                repeated = Trial(project, record=trial.record)
+                repeated.certify(trees=trial.trees)
+                self.assertEqual(repeated.files(), trial.files())
+            query.advice = [0]
+            with self.assertRaisesRegex(Error, "did not close"):
+                proof.check([query])
+
     def test_raw_tradeoff(self):
         p = trial_fixture("reserve")
         for allowance, paid, clocks in [(None, 1, 9), (0, 1, 9), (1, 1, 9), (2, 2, 5)]:
@@ -282,7 +330,7 @@ class RTLTests(unittest.TestCase):
         x.certify()
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp) / "trial"
-            write_files(out, p.binding, x.files())
+            x.save(out)
             with patch("wirewitness.solver.Oracle.__init__", side_effect=AssertionError("search")):
                 before = Trial.replay(p, out, 120)
                 self.assertEqual(before.files(), x.files())
@@ -296,6 +344,7 @@ class RTLTests(unittest.TestCase):
                 (out / k).write_bytes(data[k])
                 (out / "manifest.json").write_bytes(canonical(manifest(p.binding, data)))
 
+            tamper("report.html", data["report.html"] + b"<script></script>")
             tamper("monitor.sv", data["alternative.sv"])
             tamper("trial.sv", data["trial.sv"].replace(b"!==", b"==="))
             tamper("closed.ww", data["closed.ww"] + b"\n")

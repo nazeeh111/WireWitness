@@ -1,0 +1,167 @@
+import {strict as assert} from "node:assert";
+import {createHash} from "node:crypto";
+import {existsSync,readFileSync} from "node:fs";
+import {resolve} from "node:path";
+import test from "node:test";
+import {fileURLToPath,pathToFileURL} from "node:url";
+import vm from "node:vm";
+
+const root=fileURLToPath(new URL("../",import.meta.url));
+const read=path=>readFileSync(resolve(root,path),"utf8");
+const library=resolve(root,process.env.WW_DOM||"build/dev/linkedom.mjs");
+const skip=existsSync(library)?false:"make test-ui installs the pinned DOM fixture";
+const html=read("docs/drive.html");
+const source=read("src/wirewitness/static/drive.js");
+const script=html.split("<script>")[1].split("</script>")[0];
+const payload=html.split('id="experiment">')[1].split("</script>")[0];
+const {items}=JSON.parse(payload);
+const model=vm.runInNewContext(source.slice(0,source.indexOf("\n(() => {"))+"\nDrive");
+const sha=bytes=>createHash("sha256").update(bytes);
+
+test("The offline page pins its complete script and needs no network connection",()=>{
+  assert.equal(script,source);
+  assert.ok(html.includes("script-src 'sha256-"+sha(script).digest("base64")+"'"));
+  assert.ok(html.includes("default-src 'none'"));
+  assert.ok(!html.includes("connect-src"));
+  assert.deepEqual(items.map(x=>x.slug),["quiet-cube","quiet-boolean","free-boolean","long","short"]);
+  assert.equal(model.path([0,0,1,0]),"M0 36 H100 H200 V8 H300 V36 H400");
+});
+
+// Literal simulation has no prefix masks or subset transform in common
+// with the viewer. Try every polarity choice or Boolean table independently.
+function oracle(r) {
+  const n=r.legal_words.length;
+  const positions=r.steps.map(s=>s?r.legal_words.indexOf(s.word):-1);
+  const family=new Set();
+  if(r.alarm_family==="cube") {
+    family.add(0);
+    const width=r.pins_lsb.length;
+    for(let code=0;code<3**width;code++){
+      const term=code.toString(3).padStart(width,"0");
+      let table=0;
+      r.legal_words.forEach((word,j)=>{
+        if(Array.from(term).every((c,i)=>c==="0"||Number(c)===1+Number(word[i])))table+=2**j;
+      });
+      family.add(table);
+    }
+  } else for(let t=0;t<2**n;t++)family.add(t);
+  const distribution=new Map();
+  for(const table of family){
+    let latch=false;
+    const answers=positions.map(j=>{
+      if(j===-1){latch=false;return null;}
+      const alarm=Boolean(table & (1<<j));
+      latch ||= alarm;
+      return {sticky:+latch,alarm:+alarm};
+    });
+    let changed=0;
+    r.readings.forEach(({edge,signal},i)=>{
+      if(answers[edge-1][signal]!==r.steps[edge-1][signal])changed+=2**i;
+    });
+    distribution.set(changed,1+(distribution.get(changed)||0));
+  }
+  return chosen=>Array.from(distribution).reduce((n,[mask,count])=>n+((mask&chosen)?0:count),0);
+}
+
+for(const item of items) {
+  test(item.slug+" · counts and deletion witnesses for every subset",()=>{
+    const {r}=item, expect=oracle(r), counter=model.counter(r);
+    assert.equal(counter.total,expect(0));
+    const n=r.readings.length;
+    for(let mask=0;mask<2**n;mask++){
+      const keep=new Set(r.readings.map((_,i)=>i).filter(i=>mask&(1<<i)));
+      const actual=counter.matches(keep);
+      assert.equal(actual,expect(mask));
+      assert.equal(actual===1,mask===2**n-1);
+    }
+    r.readings.forEach((x,i)=>{
+      const responses=model.rival(r.steps,x.flips);
+      r.readings.forEach(({edge,signal},j)=>{
+        assert.equal(responses[edge-1][signal]!==r.steps[edge-1][signal],i===j);
+      });
+    });
+    assert.equal(model.counter({...r,legal_words:Array(17)}),null);
+  });
+}
+
+async function load(config,width) {
+  assert.equal(sha(readFileSync(library)).digest("hex"),"0f4d0c736eac11c98c1d7b7a041a0c36c8d5aa706dfeae64d84747d8b333f3d3");
+  const {parseHTML}=await import(pathToFileURL(library));
+  const {document}=parseHTML(html);
+  const saved=[];
+  const get=id=>document.getElementById(id);
+  if(config)get("experiment").textContent=JSON.stringify(config);
+  if(width)Object.defineProperty(get("edges"),"clientWidth",{value:width});
+  const context=vm.createContext({document,URL:{
+    createObjectURL(x){saved.push(x);return "blob:drive";},revokeObjectURL(){}
+  },Blob,atob,Uint8Array,Uint32Array,setTimeout(){},console});
+  new vm.Script(script,{filename:"drive.js"}).runInContext(context);
+  return {document,get,saved,click:id=>get(id).click(),text:id=>get(id).textContent};
+}
+
+test("Catch the edge 7 error, compare pin levels, export a real fault, undo and restore",{skip},async()=>{
+  const {text,get,click,saved}=await load();
+  assert.equal(text("verdict"),"1 fault fits");
+  assert.equal(text("pins"),"1010");
+  assert.equal(text("before"),"Ref0Fault1");
+  assert.equal(text("after"),"Ref1Fault1");
+  assert.equal(text("resolve"),"Read alarm before edge 7");
+  assert.match(text("explain"),/every legal drive/);
+  click("resolve");
+  assert.equal(text("verdict"),"Only the reference fits");
+  assert.equal(get("site-2").getAttribute("aria-pressed"),"true");
+  click("fault-download");
+  assert.equal(await saved[0].text(),items[0].r.readings[2].monitor);
+  click("save");
+  assert.deepEqual(Buffer.from(await saved[1].arrayBuffer()),Buffer.from(items[0].bundle,"base64"));
+  click("clear");
+  assert.equal(text("verdict"),"69 faults fit");
+  click("sticky");
+  assert.equal(text("fraction"),"2 / 3 reads");
+  click("site-1");
+  assert.equal(text("cursor"),"Edge 6");
+  assert.equal(text("after"),"Ref1Fault0");
+  click("resolve");
+  assert.equal(text("resolve"),"Show a fault that fits");
+  click("resolve");
+  assert.equal(text("cursor"),"Edge 7");
+  click("edge-1");
+  assert.equal(text("cursor"),"Edge 1 · reset");
+  click("right");
+  assert.equal(text("pins"),"0000");
+  const select=get("experiment-pick");
+  select.querySelectorAll("option")[2].selected=true;
+  select.dispatchEvent(new (select.ownerDocument.defaultView.Event)("change"));
+  assert.equal(text("timeline"),"21 clocks");
+  click("sticky");
+  assert.equal(text("verdict"),"15 faults fit");
+});
+
+test("A narrow viewport can reach the first and last edge without losing a reading",{skip},async()=>{
+  const {text,get,click}=await load({lab:true,items:[items[2]]},192);
+  assert.equal(get("pan").hidden,false);
+  click("prev-page");
+  assert.ok(get("edge-1"));
+  for(let i=0;i<6;i++)click("next-page");
+  click("edge-21");
+  assert.equal(text("cursor"),"Edge 21");
+  assert.equal(get("next-page").disabled,true);
+  assert.equal(text("fraction"),"8 / 9 reads");
+  click("all");
+  assert.equal(text("result"),"Conclusive");
+});
+
+test("Local reports open with the certified selection, show budget failures and treat names as text",{skip},async()=>{
+  const entry=structuredClone(items[4]);
+  entry.title="<i>Controller</i>";
+  entry.r.status="over_budget";
+  entry.r.requested_raw=0;
+  const {get,text,click}=await load({lab:false,items:[entry]});
+  assert.equal(get("title").children.length,0);
+  assert.equal(get("switch").hidden,true);
+  assert.equal(get("above").hidden,false);
+  assert.match(text("above"),/Budget exceeded/);
+  assert.equal(text("result"),"Conclusive");
+  click("resolve");
+  assert.equal(text("result"),"Ambiguous");
+});
