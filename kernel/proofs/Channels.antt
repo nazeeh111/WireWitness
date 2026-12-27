@@ -1,0 +1,85 @@
+-- Add as proofs/Channels.antt. Pure I/O lemmas for the replay companion.
+-- WireWitness contributors. Adapted from Anthropic PBC's Rattle examples.
+-- SPDX-License-Identifier: Apache-2.0
+from Prim.Native.Nat use zero, suc, ℕ, ◌<◌
+from native.List use length, take, replicate
+from Rattle.std.specs.Lemmas.Io use append_nothing, count_is, read_transfers
+from Rattle.std.specs.System.Io use Exchange, Transfers, bytes_read, Reads, StartsWith, decode
+from Rattle.witness.specs use Gathered, begin, appendRead, AtEnd, ExitEvidence, ended,
+    failedRead, Report, ByteAccepted, stream-sound
+from Rattle.std.types use io-Errno
+from RattleGenerated.Prelude use Result, Ok, Err
+from RattleIntegers.Integer use pos, negsuc, ℤ
+from std.List use List, [], ◌∷◌, ◌++◌
+from std.Logic use inl, inr
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+pub filled : (n : ℕ) → length {A = ℕ} (replicate n 0) ≡ n
+unfolding replicate
+filled zero = refl
+filled (suc n) = omega (filled n)
+
+abbrev pub failure : ℕ → Result ℕ io-Errno
+failure e = Err (record { field-0 = e })
+
+pub successCount : (n : ℕ) (code : ℤ) → Ok n ≡ decode Ok failure code → code ≡ pos n
+successCount n (pos m) same = cc
+successCount n (negsuc m) same = absurd cc
+
+pub received : (before after : List Exchange) (size : ℕ) (input buf : List ℕ) (count : ℕ)
+  → Gathered before input
+  → (it : Reads 0 size before after)
+  → StartsWith buf it.call
+  → Ok count ≡ decode Ok failure it.call.result
+  → 0 < count
+  → Gathered after (input ++ take count buf)
+received before after size input buf count previous it starts value positive =
+  let answered = successCount count it.call.result value in
+  let copied = sym starts ∙ ap (λ n. take n buf) (count_is it.call count answered) in
+  subst (λ part. Gathered after (input ++ part)) copied
+    (appendRead before after input size count previous it answered positive)
+
+pub readError : (e : io-Errno) (code : ℤ) → Err e ≡ decode Ok failure code →
+  (k : ℕ) × (code ≡ negsuc k)
+readError _ (pos _) bad = absurd cc
+readError _ (negsuc k) _ = (k, refl)
+
+empty : (xs : List ℕ) → length xs ≡ 0 → xs ≡ []
+empty [] _ = refl
+empty (_ ∷ _) eq = absurd omega
+
+gather : (calls : List Exchange) (input : List ℕ) →
+  Gathered calls input → Transfers 0 1 calls input []
+gather _ _ begin = record { nothing_else = refl; reads = refl; writes = refl; }
+gather _ _ (appendRead before _ xs _ _ prior it _ _) =
+  read_transfers (gather before xs prior) it
+
+atEnd : (calls : List Exchange) (input : List ℕ) →
+  AtEnd calls input → Transfers 0 1 calls input []
+atEnd calls input done =
+  let it = done.lastRead in
+  let none = empty (bytes_read it.call) (it.has_bytes ∙ count_is it.call 0 done.eof) in
+  let unchanged = ap (input ++◌) none ∙ append_nothing input in
+  subst (λ xs. Transfers 0 1 calls xs []) unchanged
+    (read_transfers (gather done.before input done.collected) it)
+
+pub report : (calls : List Exchange) (status : ℕ) →
+  ExitEvidence calls status → Report calls status
+report calls status (ended xs done value) =
+  let t = atEnd calls xs done in
+  record {
+    reason = ended xs done value;
+    silent = t.writes;
+    ok = λ good. subst ByteAccepted (sym t.reads) (value.1 good);
+    named = λ xs good. stream-sound _ xs (subst ByteAccepted (sym t.reads) (value.1 good));
+    stopped = λ bad. elim value.0 [ inl x ↦ absurd omega | inr y ↦ absurd omega ];
+  }
+report _ _ (failedRead rc err) =
+  let t = read_transfers (gather _ _ err.gathered) err.attempt in
+  record {
+    reason = failedRead rc err;
+    silent = t.writes;
+    ok = λ bad. absurd omega;
+    named = λ xs good. absurd omega;
+    stopped = λ _. err;
+  }

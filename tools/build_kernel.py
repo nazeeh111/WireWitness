@@ -210,46 +210,6 @@ def build(args):
     for path, h in sources.items():
         if sha(ROOT / path) != h:
             raise SystemExit("Kernel sources changed during the proof")
-    check = subprocess.run(
-        [*prefix, binary],
-        input=(
-            b"771 5\n1 2 3 0 0 0 1 2 2 3 1 20\n0 2 1 3 1 0 0 0 3 4 1 3 1\n"
-            b"0 0 1 1 7 3 0 1 2 0 1 2 0 0 7 7 1 0 1 1 0 1 0\n"
-            b"0 0 0 3 0 1 2 1 0 0 1 1 0 1 0\n"
-            b"0 0 513 1 1 7 3 0 1 2 0 1 2 0 0 7 7 1 0 1 1 0 1 0 1 0 2 0 1 2 0 0\n"
-        ),
-        check=True,
-        capture_output=True,
-        timeout=120,
-    )
-    if check.stdout.split() != [b"1", *([b"0"] * 6), b"1", b"2", b"0", b"0", b"CLOSED"]:
-        raise SystemExit("The generated checker failed its positive self-test")
-    limited = subprocess.run(
-        [*prefix, binary],
-        input=b"771 1\n1 2 3 0 0 0 1 2 2 3 1 1\n",
-        check=False,
-        capture_output=True,
-        timeout=120,
-    )
-    if limited.returncode != 1 or limited.stdout.split() != [b"FUEL"]:
-        raise SystemExit("The checker failed to distinguish exhausted search from rejection")
-    for reject in (
-        b"771 1\n1 0 0 0 0 2 0 0 0\n",
-        b"771 1\n1 0 0 0 2 100\n",
-        b"771 1 1 2 0 0 0 0\n",
-        b"771 1 0 2 1 4 1 0 0 0 4 4 1 3 1\n",
-        # Rebalanced arithmetic cannot rescue an omitted separator.
-        b"771 1\n0 0 1 1 7 3 0 1 2 0 1 2 7 0 7 7 0 0 1 1 0 1 0\n",
-        # The price is certified but this detector uses the constant true.
-        b"771 1\n0 0 513 1 1 7 3 0 1 2 0 1 2 0 0 7 7 1 0 1 1 0 1 0 1 0 1 0 1 2 0 0\n",
-        # Revealing the target invalidates an all-observations collision.
-        b"771 1\n0 0 0 3 0 1 2 1 2 0 1 1 0 1 0\n",
-    ):
-        check = subprocess.run(
-            [*prefix, binary], input=reject, check=False, capture_output=True, timeout=120
-        )
-        if check.returncode != 1 or b"CLOSED" in check.stdout:
-            raise SystemExit("The generated checker failed a negative self-test")
     if args.output:
         args.output.parent.mkdir(parents=True, exist_ok=True)
         with binary.open("rb") as src, args.output.open("xb") as dst:

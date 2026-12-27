@@ -1,3 +1,9 @@
+from Prim.Native.Nat use ◌*◌
+from std.List use append_assoc, append-nil
+pub from Rattle.std.specs.System.Io use Own, all_calls
+from Rattle.std.specs.System.Io use Exchange, Reads, bytes_read, bytes_in, bytes_out
+from RattleIntegers.Integer use pos, negsuc
+from std.Logic use ◌⊎◌, inl, inr
 from Prim.Native.Nat use ◌<◌
 from std.Bool use cond
 from std.Path use subst
@@ -1146,3 +1152,928 @@ singleton-matrix forward old prefix body tail count reply n gs root rs start rea
     let named = (cons-eq-cons.0 (cons-eq-cons.0 (sym tag ∙ middle)).1).1 in
     let valid = matrix-sound body tail n gs root rs [] ok widths named in
     (head.0, sym (reverse-reverse tail) ∙ ap reverse valid.0, valid.1)
+
+
+-- A successful closed.ww replay consumes a nonempty decimal numeral
+-- before each single space or LF, including the final separator.
+-- Accept leading zeroes. A plus sign and other whitespace are outside
+-- this smaller replay grammar. Live means a digit has been read.
+abbrev pub Separator : ℕ → Type 0
+Separator b = (b ≡ 32) ⊎ (b ≡ 10)
+
+abbrev pub Decimal : List ℕ → ℕ → Bool → List ℕ → Type 0
+Decimal [] value live result = (live ≡ false) × (result ≡ [])
+Decimal (b ∷ bs) value live result =
+    (Separator b × (live ≡ true) ×
+      ((rest : List ℕ) × (result ≡ value ∷ rest) × Decimal bs 0 false rest)) ⊎
+    ((48 ≤ b) × (b ≤ 57) × Decimal bs (value * 10 + (b - 48)) true result)
+
+abbrev pub Decoded : List ℕ → List ℕ → Type 0
+Decoded bs words = Decimal bs 0 false words
+
+abbrev pub Scanned : List ℕ → List ℕ → List ℕ → ℕ → Bool → Type 0
+Scanned raw prior bs value live =
+    (more : List ℕ) → Decimal bs value live more → Decoded raw (prior ++ more)
+
+pub scan-start : (raw : List ℕ) → Scanned raw [] raw 0 false
+scan-start raw more proof = proof
+
+pub scan-digit : (raw prior bs : List ℕ) (value b : ℕ) (live : Bool) →
+    Scanned raw prior (b ∷ bs) value live → 48 ≤ b → b ≤ 57 →
+    Scanned raw prior bs (value * 10 + (b - 48)) true
+scan-digit raw prior bs value b live prefix low high more p = prefix more (inr (low, high, p))
+
+pub scan-end : (raw prior bs : List ℕ) (value b : ℕ) (live : Bool) →
+    Scanned raw prior (b ∷ bs) value live → live ≡ true → Separator b →
+    Scanned raw (prior ++ (value ∷ [])) bs 0 false
+scan-end raw prior bs value b live prefix active sep more p =
+    subst (Decoded raw) (sym (append_assoc prior (value ∷ []) more))
+        (prefix (value ∷ more) (inl (sep, active, (more, refl, p))))
+
+pub scan-finish : (raw prior : List ℕ) (value : ℕ) (live : Bool) →
+    Scanned raw prior [] value live → live ≡ false → Decoded raw prior
+scan-finish raw prior value live prefix final =
+    subst (Decoded raw) (append-nil prior) (prefix [] (final, refl))
+
+-- No second decoding of the very same bytes can change a word or
+-- choose different question boundaries.
+pub decimal-unique : (bs : List ℕ) (value : ℕ) (live : Bool) (xs ys : List ℕ) →
+    Decimal bs value live xs → Decimal bs value live ys → xs ≡ ys
+decimal-unique [] value live xs ys p q = p.1 ∙ sym q.1
+decimal-unique (b ∷ bs) value live xs ys (inl p) (inl q) =
+    p.2.1 ∙ (λ i. value ∷ decimal-unique bs 0 false p.2.0 q.2.0 p.2.2 q.2.2 i) ∙ sym q.2.1
+decimal-unique (b ∷ bs) value live xs ys (inl (inl sep, same, read)) (inr (lo, hi, seen)) = absurd omega
+decimal-unique (b ∷ bs) value live xs ys (inl (inr sep, same, read)) (inr (lo, hi, seen)) = absurd omega
+decimal-unique (b ∷ bs) value live xs ys (inr (lo, hi, seen)) (inl (inl sep, same, read)) = absurd omega
+decimal-unique (b ∷ bs) value live xs ys (inr (lo, hi, seen)) (inl (inr sep, same, read)) = absurd omega
+decimal-unique (b ∷ bs) value live xs ys (inr p) (inr q) =
+    decimal-unique bs (value * 10 + (b - 48)) true xs ys p.2 q.2
+
+-- The leading word counts occurrences, including repeated wires. A group
+-- with no taps is encoded by a single zero and still costs one group.
+abbrev pub port-words : List ℕ → List ℕ → List ℕ
+port-words ps suffix = length ps ∷ (ps ++ suffix)
+
+abbrev pub group-words : Groups → List ℕ → List ℕ
+group-words empty suffix = suffix
+group-words (group ps gs) suffix = port-words ps (group-words gs suffix)
+
+abbrev pub PortBounds : ℕ → List ℕ → Type 0
+PortBounds limit [] = true ≡ true
+PortBounds limit (i ∷ ps) = (i < limit) × PortBounds limit ps
+
+abbrev pub PortsFit : ℕ → List ℕ → Type 0
+PortsFit limit ps = (length ps ≤ 32768) × PortBounds limit ps
+
+abbrev pub GroupsFit : ℕ → Groups → Type 0
+GroupsFit limit empty = true ≡ true
+GroupsFit limit (group ps gs) = PortsFit limit ps × GroupsFit limit gs
+
+abbrev pub PortsRead : List ℕ → List ℕ → ℕ → List ℕ → Type 0
+PortsRead old tail limit ps =
+    PortsFit limit ps × (reverse old ≡ port-words ps (reverse tail))
+
+abbrev pub GroupsRead : List ℕ → List ℕ → ℕ → ℕ → Groups → Type 0
+GroupsRead old tail limit count gs =
+    (group-count gs ≡ count) × GroupsFit limit gs ×
+    (reverse old ≡ group-words gs (reverse tail))
+
+-- Count the remaining wires as well as the ones already consumed. This
+-- ties the size limit and the split with the suffix to the original word.
+abbrev pub PortPrefix : List ℕ → List ℕ → ℕ → ℕ → List ℕ → Type 0
+PortPrefix old tail limit left ps =
+    (length ps + left ≤ 32768) × PortBounds limit ps ×
+    (reverse old ≡ (length ps + left) ∷ (ps ++ reverse tail))
+
+pub port-start : (old tail : List ℕ) (limit n : ℕ) →
+    reverse old ≡ n ∷ reverse tail → n ≤ 32768 → PortPrefix old tail limit n []
+port-start old tail limit n read cap =
+    let count : n ≡ 0 + n = omega in
+    (omega, refl, read ∙ (λ t. count t ∷ reverse tail))
+
+port-bound-snoc : (limit : ℕ) (ps : List ℕ) (i : ℕ) →
+    PortBounds limit ps → i < limit → PortBounds limit (ps ++ [ i ])
+port-bound-snoc limit [] i ok small = (small, refl)
+port-bound-snoc limit (p ∷ ps) i ok small =
+    (ok.0, port-bound-snoc limit ps i ok.1 small)
+
+port-push : (ps : List ℕ) (i : ℕ) (rest : List ℕ) →
+    (ps ++ [ i ]) ++ rest ≡ ps ++ (i ∷ rest)
+port-push [] i rest = refl
+port-push (p ∷ ps) i rest = λ t. p ∷ port-push ps i rest t
+
+pub port-step : (old mid tail : List ℕ) (limit left : ℕ) (ps : List ℕ) (i : ℕ) →
+    PortPrefix old mid limit left ps → 0 < left → reverse mid ≡ i ∷ reverse tail →
+    i < limit → PortPrefix old tail limit (left - 1) (ps ++ [ i ])
+port-step old mid tail limit left ps i prior live read small =
+    let count : length ps + left ≡ length (ps ++ [ i ]) + (left - 1) =
+        omega (length-append ps [ i ]) in
+    let rest = ap (λ (xs : List ℕ). ps ++ xs) read ∙ sym (port-push ps i (reverse tail)) in
+    (omega (prior.0, count), port-bound-snoc limit ps i prior.1 small,
+     prior.2 ∙ (λ t. count t ∷ rest t))
+
+pub port-finish : (old tail : List ℕ) (limit left : ℕ) (ps : List ℕ) →
+    PortPrefix old tail limit left ps → left ≡ 0 → PortsRead old tail limit ps
+port-finish old tail limit left ps prior none-left =
+    let count : length ps + left ≡ length ps = omega in
+    ((omega prior.0, prior.1), prior.2 ∙ (λ t. count t ∷ (ps ++ reverse tail)))
+
+pub groups-empty : (xs : List ℕ) (limit : ℕ) → GroupsRead xs xs limit 0 empty
+groups-empty xs limit = (refl, refl, refl)
+
+pub groups-cons : (old mid tail : List ℕ) (limit count : ℕ) (ps : List ℕ) (gs : Groups) →
+    0 < count → PortsRead old mid limit ps → GroupsRead mid tail limit (count - 1) gs →
+    GroupsRead old tail limit count (group ps gs)
+groups-cons old mid tail limit count ps gs live first rest =
+    (omega rest.0, (first.0, rest.1), first.1 ∙ ap (port-words ps) rest.2)
+
+-- Uniqueness is independent of bounds. The number of groups must come
+-- from the surrounding header because it is not part of group-words.
+port-body-unique : (ps qs xs ys : List ℕ) →
+    length ps ≡ length qs → ps ++ xs ≡ qs ++ ys → (ps ≡ qs) × (xs ≡ ys)
+port-body-unique [] [] xs ys len eq = (refl, eq)
+port-body-unique [] (q ∷ qs) xs ys len eq = absurd omega
+port-body-unique (p ∷ ps) [] xs ys len eq = absurd omega
+port-body-unique (p ∷ ps) (q ∷ qs) xs ys len eq =
+    let step = cons-eq-cons.0 eq in
+    let more = port-body-unique ps qs xs ys (omega len) step.1 in
+    ((λ t. step.0 t ∷ more.0 t), more.1)
+
+pub ports-unique : (ps qs xs ys : List ℕ) →
+    port-words ps xs ≡ port-words qs ys → (ps ≡ qs) × (xs ≡ ys)
+ports-unique ps qs xs ys eq =
+    let step = cons-eq-cons.0 eq in
+    port-body-unique ps qs xs ys step.0 step.1
+
+pub groups-unique : (gs hs : Groups) (xs ys : List ℕ) →
+    group-count gs ≡ group-count hs → group-words gs xs ≡ group-words hs ys →
+    (gs ≡ hs) × (xs ≡ ys)
+groups-unique empty empty xs ys size eq = (refl, eq)
+groups-unique empty (group qs hs) xs ys size eq = absurd omega
+groups-unique (group ps gs) empty xs ys size eq = absurd omega
+groups-unique (group ps gs) (group qs hs) xs ys size eq =
+    let head = ports-unique ps qs (group-words gs xs) (group-words hs ys) eq in
+    let more = groups-unique gs hs xs ys (omega size) head.1 in
+    ((λ t. group (head.0 t) (more.0 t)), more.1)
+
+-- Debits arrive last-to-first and cells arrive right-to-left. The suffix
+-- arguments keep the account and every following question on the same tape.
+abbrev pub price-words : Row → List ℕ → List ℕ
+price-words end rest = rest
+price-words (slot p b r) rest = price-words r (p ∷ matrix-digit b ∷ rest)
+
+-- A model-bound terminal row has no marks. Legacy price-only questions
+-- use n = 0, allow arbitrary terminal marks and carry no witness bits.
+abbrev pub TerminalMarks : ℕ → Row → Type 0
+TerminalMarks n end = true ≡ true
+TerminalMarks n (slot p b r) = (b ≡ true → n ≡ 0) × TerminalMarks n r
+
+abbrev pub PricesRead : List ℕ → List ℕ → ℕ → ℕ → Row → Type 0
+PricesRead old tail w n r = (width r ≡ w) × TerminalMarks n r ×
+    (reverse old ≡ price-words r (reverse tail))
+
+pub price-base : (old : List ℕ) (n : ℕ) → PricesRead old old 0 n end
+price-base old n = (refl, refl, refl)
+
+pub price-step : (old a b tail : List ℕ) (w n : ℕ) (r : Row) (p : ℕ) (m : Bool) →
+    0 < w → PricesRead old a (w - 1) n r →
+    reverse a ≡ p ∷ reverse b → reverse b ≡ matrix-digit m ∷ reverse tail →
+    (m ≡ true → n ≡ 0) → PricesRead old tail w n (slot p m r)
+price-step old a b tail w n r p m live prior amount mark ok =
+    (omega prior.0, (ok, prior.1), prior.2 ∙ ap (price-words r) (amount ∙ (λ i. p ∷ mark i)))
+
+pub prices-unique : (r s : Row) (xs ys : List ℕ) →
+    width r ≡ width s → price-words r xs ≡ price-words s ys → (r ≡ s) × (xs ≡ ys)
+prices-unique end end xs ys len eq = (refl, eq)
+prices-unique end (slot q d s) xs ys len eq = absurd omega
+prices-unique (slot p b r) end xs ys len eq = absurd omega
+prices-unique (slot p b r) (slot q d s) xs ys len eq =
+    let prior = prices-unique r s (p ∷ matrix-digit b ∷ xs) (q ∷ matrix-digit d ∷ ys)
+        (omega len) eq in
+    let fee = cons-eq-cons.0 prior.1 in
+    let mark = cons-eq-cons.0 fee.1 in
+    let same = matrix-digit-injective b d mark.0 in
+    ((λ i. slot (fee.0 i) (same i) (prior.0 i)), mark.1)
+
+abbrev pub account-words : Row → Ledger → Trials → List ℕ → List ℕ
+account-words r settled ts rest = price-words r rest
+account-words r (debit d after more) finished rest = rest
+account-words r (debit d after more) (trial x y ts) rest =
+    account-words after more ts (d ∷ price-words r (bit-words x (bit-words y rest)))
+
+abbrev pub AccountFit : ℕ → ℕ → Row → Ledger → Trials → Type 0
+AccountFit n w r settled finished = (width r ≡ w) × TerminalMarks n r
+AccountFit n w r settled (trial x y ts) = ⊥
+AccountFit n w r (debit d after more) finished = ⊥
+AccountFit n w r (debit d after more) (trial x y ts) =
+    (width r ≡ w) × (length x ≡ n) × (length y ≡ n) × AccountFit n w after more ts
+
+abbrev pub AccountRead : List ℕ → List ℕ → ℕ → ℕ → ℕ → Row → Ledger → Trials → Type 0
+AccountRead old tail n w count r l ts = (height l ≡ count) × AccountFit n w r l ts ×
+    (reverse old ≡ account-words r l ts (reverse tail))
+
+pub account-base : (old tail : List ℕ) (n w : ℕ) (r : Row) →
+    PricesRead old tail w n r → AccountRead old tail n w 0 r settled finished
+account-base old tail n w r step = (refl, (step.0, step.1), step.2)
+
+pub account-step : (old a b c e tail : List ℕ) (n w count : ℕ)
+    (after : Row) (more : Ledger) (ts : Trials) (d : ℕ) (r : Row) (x y : List Bool) →
+    0 < count → AccountRead old a n w (count - 1) after more ts → reverse a ≡ d ∷ reverse b →
+    PricesRead b c w 0 r → BitsRead c e n x → BitsRead e tail n y →
+    AccountRead old tail n w count r (debit d after more) (trial x y ts)
+account-step old a b c e tail n w count after more ts d r x y live prior amount row bad clear =
+    let bits = bad.1 ∙ ap (bit-words x) clear.1 in
+    let seen = row.2 ∙ ap (price-words r) bits in
+    (omega prior.0, (row.0, bad.0, clear.0, prior.1),
+     prior.2 ∙ ap (account-words after more ts) (amount ∙ (λ i. d ∷ seen i)))
+
+pub account-width : (n w : ℕ) (r : Row) (l : Ledger) (ts : Trials) →
+    AccountFit n w r l ts → width r ≡ w
+account-width n w r settled finished h = h.0
+account-width n w r settled (trial x y ts) h = absurd h
+account-width n w r (debit d after more) finished h = absurd h
+account-width n w r (debit d after more) (trial x y ts) h = h.0
+
+pub account-height : (n w : ℕ) (r : Row) (l : Ledger) (ts : Trials) →
+    AccountFit n w r l ts → trial-count ts ≡ height l
+account-height n w r settled finished h = refl
+account-height n w r settled (trial x y ts) h = absurd h
+account-height n w r (debit d after more) finished h = absurd h
+account-height n w r (debit d after more) (trial x y ts) h =
+    ap suc (account-height n w after more ts h.3)
+
+-- A common arity fixes both witness lengths. A common width fixes all
+-- prices, including the terminal marks. No suffix can be reinterpreted.
+pub account-unique : (n w : ℕ) (r : Row) (l : Ledger) (ts : Trials)
+    (s : Row) (k : Ledger) (us : Trials) (xs ys : List ℕ) →
+    AccountFit n w r l ts → AccountFit n w s k us → height l ≡ height k →
+    account-words r l ts xs ≡ account-words s k us ys →
+    (r ≡ s) × (l ≡ k) × (ts ≡ us) × (xs ≡ ys)
+account-unique n w r settled finished s settled finished xs ys u v count tape =
+    let row = prices-unique r s xs ys (u.0 ∙ sym v.0) tape in
+    (row.0, refl, refl, row.1)
+account-unique n w r settled (trial x y ts) s k us xs ys u v count tape = absurd u
+account-unique n w r settled finished s settled (trial z t us) xs ys u v count tape = absurd v
+account-unique n w r settled finished s (debit e b m) us xs ys u v count tape = absurd omega
+account-unique n w r (debit d a l) ts s settled us xs ys u v count tape = absurd omega
+account-unique n w r (debit d a l) finished s (debit e b m) us xs ys u v count tape = absurd u
+account-unique n w r (debit d a l) (trial x y ts) s (debit e b m) finished xs ys u v count tape =
+    absurd v
+account-unique n w r (debit d a l) (trial x y ts) s (debit e b m) (trial z t us) xs ys u v count tape =
+    let left = bit-words x (bit-words y xs) in
+    let right = bit-words z (bit-words t ys) in
+    let prior = account-unique n w a l ts b m us (d ∷ price-words r left)
+        (e ∷ price-words s right) u.3 v.3 (omega count) tape in
+    let amount = cons-eq-cons.0 prior.3 in
+    let row = prices-unique r s left right (u.0 ∙ sym v.0) amount.1 in
+    let bad = bits-unique x z (bit-words y xs) (bit-words t ys) (u.1 ∙ sym v.1) row.1 in
+    let clear = bits-unique y t xs ys (u.2 ∙ sym v.2) bad.1 in
+    (row.0, (λ i. debit (amount.0 i) (prior.0 i) (prior.1 i)),
+     (λ i. trial (bad.0 i) (clear.0 i) (prior.2 i)), clear.1)
+
+-- The plan enumerates every group in its declared order, including
+-- empty groups. Every selected port occurrence takes a detector input.
+abbrev pub picked-width : Groups → List Bool → ℕ
+picked-width empty plan = 0
+picked-width (group ports gs) [] = 0
+picked-width (group ports gs) (b ∷ plan) =
+    picked-width gs plan + cond b (length ports) 0
+
+abbrev pub PicksRead : List ℕ → List ℕ → Groups → List Bool → ℕ → Type 0
+PicksRead old tail gs plan extra =
+    (length plan ≡ group-count gs) × (extra ≡ picked-width gs plan) ×
+    (reverse old ≡ bit-words plan (reverse tail))
+
+pub read-pick : (old mid tail : List ℕ) (ports : List ℕ) (gs : Groups)
+    (b : Bool) (plan : List Bool) (extra : ℕ) →
+    reverse old ≡ matrix-digit b ∷ reverse mid →
+    PicksRead mid tail gs plan extra →
+    PicksRead old tail (group ports gs) (b ∷ plan) (extra + cond b (length ports) 0)
+read-pick old mid tail ports gs b plan extra head more =
+    (ap suc more.0, omega more.1, head ∙ (λ i. matrix-digit b ∷ more.2 i))
+
+-- The two input spaces differ. Only the detector sees the projection.
+-- Split indices address the source inputs and any precomputed gates.
+abbrev pub detector-words : List Bool → List Gate → ℕ → Cover → List ℕ → List ℕ
+detector-words plan det root t rest =
+    bit-words plan (length det ∷ gate-words det (root ∷ 0 ∷ preorder t rest))
+
+abbrev pub DetectorFit : Groups → ℕ → ℕ → List Bool → List Gate → ℕ → Cover → Type 0
+DetectorFit groups base slots plan det root t =
+    (length plan ≡ group-count groups) ×
+    Wired (base + picked-width groups plan) det ×
+    (root < base + picked-width groups plan + length det) × InRange slots 512 t
+
+abbrev pub DetectorRead : List ℕ → List ℕ → Groups → ℕ → ℕ →
+    List Bool → List Gate → ℕ → Cover → Type 0
+DetectorRead old tail groups base slots plan det root t =
+    DetectorFit groups base slots plan det root t ×
+    (reverse old ≡ detector-words plan det root t (reverse tail))
+
+pub bind-detector : (old a b c d mid tail : List ℕ) (groups : Groups)
+    (base slots extra ng : ℕ) (plan : List Bool) (det : List Gate)
+    (root : ℕ) (t : Cover) →
+    PicksRead old a groups plan extra → reverse a ≡ ng ∷ reverse b →
+    GatesRead b c (base + extra) ng det → reverse c ≡ root ∷ reverse d →
+    root < base + extra + ng → reverse d ≡ 0 ∷ reverse mid →
+    Consumed mid tail t → InRange slots 512 t →
+    DetectorRead old tail groups base slots plan det root t
+bind-detector old a b c d mid tail groups base slots extra ng plan det root t
+    choices count gates output bound mode parsed bounded =
+    let rest = output ∙ (λ i. root ∷ (mode ∙ (λ j. 0 ∷ parsed j)) i) in
+    let body = gates.2 ∙ ap (gate-words det) rest in
+    let payload-ok = count ∙ (λ i. sym gates.0 i ∷ body i) in
+    ((choices.0, rw (← choices.1) gates.1, omega (choices.1, gates.0), bounded),
+     choices.2 ∙ ap (bit-words plan) payload-ok)
+
+pub detector-unique : (p q : List Bool) (ds es : List Gate) (root other : ℕ)
+    (a b : Cover) (xs ys : List ℕ) →
+    length p ≡ length q → detector-words p ds root a xs ≡ detector-words q es other b ys →
+    (p ≡ q) × (ds ≡ es) × (root ≡ other) × (a ≡ b) × (xs ≡ ys)
+detector-unique p q ds es root other a b xs ys len tape =
+    let x = gate-words ds (root ∷ 0 ∷ preorder a xs) in
+    let y = gate-words es (other ∷ 0 ∷ preorder b ys) in
+    let same = bits-unique p q (length ds ∷ x) (length es ∷ y) len tape in
+    let counts = cons-eq-cons.0 same.1 in
+    let gates = gates-unique ds es (root ∷ 0 ∷ preorder a xs)
+        (other ∷ 0 ∷ preorder b ys) counts.0 counts.1 in
+    let outputs = cons-eq-cons.0 gates.1 in
+    let proof = prefix-unique a b xs ys (cons-eq-cons.0 outputs.1).1 in
+    (same.0, gates.0, outputs.0, proof.0, proof.1)
+
+-- Relate the arity used by the executable reader to the actual input
+-- vector of monitor for any values on the source wires.
+read-width : (bs : List Bool) (ports : List ℕ) → length (reads bs ports) ≡ length ports
+read-width bs [] = refl
+read-width bs (x ∷ xs) = ap suc (read-width bs xs)
+
+bought-width : (bs : List Bool) (gs : Groups) (plan : List Bool) →
+    length (flatten (bought bs gs plan)) ≡ picked-width gs plan
+bought-width bs empty plan = refl
+bought-width bs (group ports gs) [] = refl
+bought-width bs (group ports gs) (false ∷ plan) = omega (bought-width bs gs plan)
+bought-width bs (group ports gs) (true ∷ plan) =
+    omega (length-append (reads bs ports) (flatten (bought bs gs plan)),
+           read-width bs ports, bought-width bs gs plan)
+
+pub detector-arity : (bs : List Bool) (free : List ℕ) (groups : Groups) (plan : List Bool) →
+    length (false ∷ true ∷ flatten (observe bs free groups plan)) ≡
+        (2 + length free) + picked-width groups plan
+detector-arity bs free groups plan =
+    omega (length-append (reads bs free) (flatten (bought bs groups plan)),
+           read-width bs free, bought-width bs groups plan)
+
+-- The cut splits the gate list, not the primary inputs or the wire numbers.
+-- A Basis holds arity, prefix, suffix, legal, event and free port occurrences.
+abbrev pub Basis : Type 0
+Basis = ℕ × List Gate × List Gate × ℕ × ℕ × List ℕ
+
+abbrev pub total-gates : Basis → ℕ
+total-gates m = length m.1 + length m.2
+
+abbrev pub source-size : Basis → ℕ
+source-size m = m.0 + total-gates m
+
+abbrev pub basis-words : Basis → List ℕ → List ℕ
+basis-words m rest = m.0 ∷ total-gates m ∷
+    gate-words m.1 (gate-words m.2 (m.3 ∷ m.4 ∷ port-words m.5 rest))
+
+abbrev pub BasisFit : ℕ → Basis → Type 0
+BasisFit cut m =
+    (2 ≤ m.0) × (length m.1 ≡ cut) × Wired m.0 m.1 × Wired (m.0 + cut) m.2 ×
+    (m.3 < source-size m) × (m.4 < source-size m) × PortsFit (source-size m) m.5
+
+abbrev pub BasisRead : List ℕ → List ℕ → ℕ → Basis → Type 0
+BasisRead old tail cut m =
+    BasisFit cut m × (reverse old ≡ basis-words m (reverse tail))
+
+pub basis-build : (old a b c d e f tail : List ℕ) (n ng cut : ℕ)
+    (pre post : List Gate) (legal event : ℕ) (free : List ℕ) →
+    reverse old ≡ n ∷ reverse a → reverse a ≡ ng ∷ reverse b →
+    2 ≤ n → cut ≤ ng →
+    GatesRead b c n cut pre → GatesRead c d (n + cut) (ng - cut) post →
+    reverse d ≡ legal ∷ reverse e → reverse e ≡ event ∷ reverse f →
+    legal < n + ng → event < n + ng → PortsRead f tail (n + ng) free →
+    BasisRead old tail cut (n, pre, post, legal, event, free)
+basis-build old a b c d e f tail n ng cut pre post legal event free
+    start count lo span left right legal-at event-at good valid obs =
+    let size : ng ≡ length pre + length post = omega (left.0, right.0) in
+    let ports = legal-at ∙ (λ i. legal ∷ (event-at ∙ (λ j. event ∷ obs.1 j)) i) in
+    let graph = left.2 ∙ ap (gate-words pre) (right.2 ∙ ap (gate-words post) ports) in
+    ((lo, left.0, left.1, right.1, omega size, omega size,
+      subst (λ x. PortsFit (n + x) free) size obs.0),
+     start ∙ (λ i. n ∷ (count ∙ (λ j. size j ∷ graph j)) i))
+
+pub basis-unique : (cut : ℕ) (m p : Basis) (xs ys : List ℕ) →
+    BasisFit cut m → BasisFit cut p → basis-words m xs ≡ basis-words p ys →
+    (m ≡ p) × (xs ≡ ys)
+basis-unique cut m p xs ys u v tape =
+    let first = cons-eq-cons.0 tape in
+    let counts = cons-eq-cons.0 first.1 in
+    let ls = m.3 ∷ m.4 ∷ port-words m.5 xs in
+    let rs = p.3 ∷ p.4 ∷ port-words p.5 ys in
+    let left = gates-unique m.1 p.1 (gate-words m.2 ls) (gate-words p.2 rs)
+        (u.1 ∙ sym v.1) counts.1 in
+    let same : length m.2 ≡ length p.2 = omega (u.1, v.1, counts.0) in
+    let right = gates-unique m.2 p.2 ls rs same left.1 in
+    let legal = cons-eq-cons.0 right.1 in
+    let event = cons-eq-cons.0 legal.1 in
+    let ports = ports-unique m.5 p.5 xs ys event.1 in
+    ((λ i. (first.0 i, left.0 i, right.0 i, legal.0 i, event.0 i, ports.0 i)), ports.1)
+
+-- Every charge names a pair of full input vectors of this one circuit.
+-- Each row has a price and a mark for every offered group.
+abbrev pub Terms : Type 0
+Terms = Basis × Groups × Row × Ledger × Trials
+
+abbrev pub terms-words : Terms → List ℕ → List ℕ
+terms-words q rest = basis-words q.0
+    (group-words q.1 (account-words q.2 q.3 q.4 rest))
+
+abbrev pub TermsFit : ℕ → Terms → Type 0
+TermsFit cut q = BasisFit cut q.0 × GroupsFit (source-size q.0) q.1 ×
+    AccountFit q.0.0 (group-count q.1) q.2 q.3 q.4
+
+abbrev pub TermsRead : List ℕ → List ℕ → ℕ → ℕ → ℕ → Terms → Type 0
+TermsRead old tail cut w count q =
+    (group-count q.1 ≡ w) × (height q.3 ≡ count) × TermsFit cut q ×
+    (reverse old ≡ terms-words q (reverse tail))
+
+pub terms-build : (old a b tail : List ℕ) (cut w count : ℕ) (m : Basis) (gs : Groups)
+    (r : Row) (l : Ledger) (ts : Trials) →
+    BasisRead old a cut m → GroupsRead a b (source-size m) w gs →
+    AccountRead b tail m.0 w count r l ts →
+    TermsRead old tail cut w count (m, gs, r, l, ts)
+terms-build old a b tail cut w count m gs r l ts model groups account =
+    (groups.0, account.0, (model.0, groups.1,
+      subst (λ k. AccountFit m.0 k r l ts) (sym groups.0) account.1),
+     model.1 ∙ ap (basis-words m) (groups.2 ∙ ap (group-words gs) account.2))
+
+pub terms-unique : (cut : ℕ) (q r : Terms) (xs ys : List ℕ) →
+    TermsFit cut q → TermsFit cut r → group-count q.1 ≡ group-count r.1 →
+    height q.3 ≡ height r.3 → terms-words q xs ≡ terms-words r ys →
+    (q ≡ r) × (xs ≡ ys)
+terms-unique cut q r xs ys u v widths heights tape =
+    let a = account-words q.2 q.3 q.4 xs in
+    let b = account-words r.2 r.3 r.4 ys in
+    let model = basis-unique cut q.0 r.0 (group-words q.1 a) (group-words r.1 b) u.0 v.0 tape in
+    let groups = groups-unique q.1 r.1 a b widths model.1 in
+    let fit = subst (λ n. AccountFit n (group-count q.1) r.2 r.3 r.4) (sym (λ i. (model.0 i).0))
+        (subst (λ w. AccountFit r.0.0 w r.2 r.3 r.4) (sym widths) v.2) in
+    let rows = account-unique q.0.0 (group-count q.1) q.2 q.3 q.4 r.2 r.3 r.4
+        xs ys u.2 fit heights groups.1 in
+    ((λ i. (model.0 i, groups.0 i, rows.0 i, rows.1 i, rows.2 i)), rows.3)
+
+-- Zero-width requests after 0 0. Codes 1..512 are group counts.
+-- For the two detector tags, the cut determines which one is encoded.
+abbrev pub OutputCircuit : Type 0
+OutputCircuit = List Bool × List Gate × ℕ × Cover
+
+pub data Subject : Type 0 where
+    table : ℕ → List Gate → ℕ → List (List Bool) → Subject
+    gap : Basis → List Bool → List Bool → Subject
+    estimate : ℕ → Terms → Subject
+    joint : ℕ → ℕ → Terms → OutputCircuit → Subject
+
+abbrev pub bid-words : ℕ → Terms → List ℕ → List ℕ
+bid-words claim q rest = group-count q.1 ∷ height q.3 ∷ claim ∷ terms-words q rest
+
+abbrev pub output-words : OutputCircuit → List ℕ → List ℕ
+output-words p rest = detector-words p.0 p.1 p.2 p.3 rest
+
+abbrev pub header-words : ℕ → List ℕ → List ℕ
+header-words zero rest = 513 ∷ rest
+header-words (suc k) rest = 514 ∷ suc k ∷ rest
+
+abbrev pub subject-words : Subject → List ℕ → List ℕ
+subject-words (table n gs o rows) rest = 515 ∷ matrix-words n gs o rows rest
+subject-words (gap m x y) rest = 0 ∷ basis-words m (bit-words x (bit-words y rest))
+subject-words (estimate claim q) rest = bid-words claim q rest
+subject-words (joint cut claim q p) rest =
+    header-words cut (bid-words claim q (output-words p rest))
+
+abbrev pub Admissible : Subject → Type 0
+Admissible (table n gs o rows) = Uniform n rows
+Admissible (gap m x y) = BasisFit 0 m × (length x ≡ m.0) × (length y ≡ m.0)
+Admissible (estimate claim q) =
+    (0 < group-count q.1) × (group-count q.1 ≤ 512) × TermsFit 0 q
+Admissible (joint cut claim q p) =
+    TermsFit cut q × DetectorFit q.1 (length q.0.5 + 2) (q.0.0 + cut) p.0 p.1 p.2 p.3
+
+-- Soundness for a hidden event includes the submitted witness itself.
+-- A lower bound quantifies over all deterministic classifiers.
+abbrev pub Conclusion : Subject → Type 0
+Conclusion (table n gs o rows) = MatrixFalse n gs o rows
+Conclusion (gap m x y) =
+    Collision m.0 m.2 m.3 m.4 m.5 empty end x y ×
+    ((alarm : List Bool → Bool) → Visible m.0 m.2 m.3 m.4 m.5 alarm → ⊥)
+Conclusion (estimate claim q) =
+    let m = q.0 in
+    (plan : List Bool) (alarm : Word → Bool) →
+        Exact m.0 m.2 m.3 m.4 m.5 q.1 plan alarm → claim ≤ price q.2 plan
+Conclusion (joint cut claim q p) =
+    let m = q.0 in
+    Optimum m.0 (m.1 ++ m.2) m.3 m.4 m.5 q.1 q.2 p.0 p.1 p.2 claim
+
+-- A typed claim binds the entire portion following the 0 0 marker.
+abbrev pub Typed : List ℕ → List ℕ → Type 0
+Typed tape tail = (x : Subject) × (tape ≡ subject-words x (reverse tail)) ×
+    Admissible x × Conclusion x
+
+pub accept-table : (old tail : List ℕ) → MatrixRead old tail →
+    Typed (515 ∷ reverse old) tail
+accept-table old tail ok =
+    let p = matrix-quote old tail ok in
+    (table p.0 p.1 p.2 p.3, (λ i. 515 ∷ p.5 i), p.4, p.6)
+
+pub accept-gap : (old a b tail : List ℕ) (m : Basis) (x y : List Bool) →
+    BasisRead old a 0 m → BitsRead a b m.0 x → BitsRead b tail m.0 y →
+    Collision m.0 m.2 m.3 m.4 m.5 empty end x y → Typed (0 ∷ reverse old) tail
+accept-gap old a b tail m x y model lhs rhs pair =
+    let bits = lhs.1 ∙ ap (bit-words x) rhs.1 in
+    (gap m x y, (λ i. 0 ∷ (model.1 ∙ ap (basis-words m) bits) i),
+     (model.0, lhs.0, rhs.0), (pair, hidden-sound m.0 m.2 m.3 m.4 m.5 x y pair))
+
+pub accept-estimate : (old a b tail : List ℕ) (w count claim : ℕ) (q : Terms) →
+    0 < w → w ≤ 512 → reverse old ≡ count ∷ reverse a → reverse a ≡ claim ∷ reverse b →
+    TermsRead b tail 0 w count q →
+    ((plan : List Bool) (alarm : Word → Bool) →
+        Exact q.0.0 q.0.2 q.0.3 q.0.4 q.0.5 q.1 plan alarm → claim ≤ price q.2 plan) →
+    Typed (w ∷ reverse old) tail
+accept-estimate old a b tail w count claim q lo hi size amount shape lower =
+    let packed = size ∙ (λ i. count ∷ amount i) in
+    (estimate claim q,
+     (λ i. w ∷ packed i) ∙ (λ i. sym shape.0 i ∷ sym shape.1 i ∷ claim ∷ shape.3 i),
+     (omega shape.0, omega shape.0, shape.2), lower)
+
+abbrev pub Award : List ℕ → List ℕ → ℕ → Type 0
+Award old tail cut = Typed (header-words cut (reverse old)) tail
+
+pub accept-offer : (old a b c d tail : List ℕ) (cut w count claim : ℕ)
+    (q : Terms) (p : OutputCircuit) →
+    reverse old ≡ w ∷ reverse a → reverse a ≡ count ∷ reverse b →
+    reverse b ≡ claim ∷ reverse c → TermsRead c d cut w count q →
+    DetectorRead d tail q.1 (length q.0.5 + 2) (q.0.0 + cut) p.0 p.1 p.2 p.3 →
+    Optimum q.0.0 (q.0.1 ++ q.0.2) q.0.3 q.0.4 q.0.5 q.1 q.2 p.0 p.1 p.2 claim →
+    Award old tail cut
+accept-offer old a b c d tail cut w count claim q p groups size amount shape read optimality =
+    let before = groups ∙ (λ i. w ∷ (size ∙ (λ j. count ∷ amount j)) i) in
+    let after = shape.3 ∙ ap (terms-words q) read.1 in
+    (joint cut claim q p,
+     ap (header-words cut) (before ∙ (λ i. sym shape.0 i ∷ sym shape.1 i ∷ claim ∷ after i)),
+     (shape.2, read.0), optimality)
+
+pub cut-bind : (old a tail : List ℕ) (cut : ℕ) →
+    reverse old ≡ cut ∷ reverse a → 0 < cut → Award a tail cut →
+    Typed (514 ∷ reverse old) tail
+cut-bind old a tail zero head live proof = absurd omega
+cut-bind old a tail (suc k) head live proof =
+    subst (λ t. Typed (514 ∷ t) tail) (sym head) proof
+
+pub typed-bind : (old a tail : List ℕ) (code : ℕ) →
+    reverse old ≡ code ∷ reverse a → Typed (code ∷ reverse a) tail →
+    Typed (reverse old) tail
+typed-bind old a tail code pop proof = subst (λ t. Typed t tail) (sym pop) proof
+
+pub rows-unique : (n : ℕ) (rs ss : List (List Bool)) (xs ys : List ℕ) →
+    Uniform n rs → Uniform n ss → length rs ≡ length ss →
+    row-words rs xs ≡ row-words ss ys → (rs ≡ ss) × (xs ≡ ys)
+rows-unique n [] [] xs ys u v count tape = (refl, tape)
+rows-unique n [] (b ∷ ss) xs ys u v count tape = absurd omega
+rows-unique n (a ∷ rs) [] xs ys u v count tape = absurd omega
+rows-unique n (a ∷ rs) (b ∷ ss) xs ys u v count tape =
+    let head = bits-unique a b (row-words rs xs) (row-words ss ys) (u.0 ∙ sym v.0) tape in
+    let more = rows-unique n rs ss xs ys u.1 v.1 (omega count) head.1 in
+    ((λ i. head.0 i ∷ more.0 i), more.1)
+
+
+-- Uniqueness of the byte interpretation ultimately rests on the disjoint
+-- tag ranges and the exact length of each variable-size field.
+pub bid-unique : (cut claim fee : ℕ) (q r : Terms) (xs ys : List ℕ) →
+    TermsFit cut q → TermsFit cut r → bid-words claim q xs ≡ bid-words fee r ys →
+    (claim ≡ fee) × (q ≡ r) × (xs ≡ ys)
+bid-unique cut claim fee q r xs ys u v eq =
+    let width-eq = cons-eq-cons.0 eq in
+    let count-eq = cons-eq-cons.0 width-eq.1 in
+    let price-eq = cons-eq-cons.0 count-eq.1 in
+    let packed = terms-unique cut q r xs ys u v width-eq.0 count-eq.0 price-eq.1 in
+    (price-eq.0, packed.0, packed.1)
+
+header-range : (cut code : ℕ) (xs ys : List ℕ) →
+    header-words cut xs ≡ code ∷ ys → (513 ≤ code) × (code ≤ 514)
+header-range zero code xs ys eq = (omega (cons-eq-cons.0 eq).0, omega (cons-eq-cons.0 eq).0)
+header-range (suc k) code xs ys eq = (omega (cons-eq-cons.0 eq).0, omega (cons-eq-cons.0 eq).0)
+
+header-unique : (cut other : ℕ) (xs ys : List ℕ) →
+    header-words cut xs ≡ header-words other ys → (cut ≡ other) × (xs ≡ ys)
+header-unique zero zero xs ys eq = (refl, (cons-eq-cons.0 eq).1)
+header-unique zero (suc k) xs ys eq = absurd (omega (cons-eq-cons.0 eq).0)
+header-unique (suc k) zero xs ys eq = absurd (omega (cons-eq-cons.0 eq).0)
+header-unique (suc k) (suc j) xs ys eq = cons-eq-cons.0 (cons-eq-cons.0 eq).1
+
+pub subject-unique : (a b : Subject) (xs ys : List ℕ) →
+    Admissible a → Admissible b → subject-words a xs ≡ subject-words b ys →
+    (a ≡ b) × (xs ≡ ys)
+subject-unique (table n gs i rs) (table m hs j ss) xs ys u v tape =
+    let head = cons-eq-cons.0 (cons-eq-cons.0 tape).1 in
+    let counts = cons-eq-cons.0 head.1 in
+    let gates = gates-unique gs hs (i ∷ length rs ∷ row-words rs xs)
+        (j ∷ length ss ∷ row-words ss ys) counts.0 counts.1 in
+    let roots = cons-eq-cons.0 gates.1 in
+    let lens = cons-eq-cons.0 roots.1 in
+    let rows = rows-unique n rs ss xs ys u (rw head.0 v) lens.0 lens.1 in
+    ((λ k. table (head.0 k) (gates.0 k) (roots.0 k) (rows.0 k)), rows.1)
+subject-unique (gap m x y) (gap p z t) xs ys u v tape =
+    let model = basis-unique 0 m p (bit-words x (bit-words y xs))
+        (bit-words z (bit-words t ys)) u.0 v.0 (cons-eq-cons.0 tape).1 in
+    let n : m.0 ≡ p.0 = λ i. (model.0 i).0 in
+    let left = bits-unique x z (bit-words y xs) (bit-words t ys)
+        (u.1 ∙ n ∙ sym v.1) model.1 in
+    let right = bits-unique y t xs ys (u.2 ∙ n ∙ sym v.2) left.1 in
+    ((λ i. gap (model.0 i) (left.0 i) (right.0 i)), right.1)
+subject-unique (estimate c q) (estimate d r) xs ys u v tape =
+    let terms = bid-unique 0 c d q r xs ys u.2 v.2 tape in
+    ((λ i. estimate (terms.0 i) (terms.1 i)), terms.2)
+subject-unique (joint cut c q p) (joint other d r s) xs ys u v tape =
+    let left = output-words p xs in
+    let right = output-words s ys in
+    let head = header-unique cut other (bid-words c q left) (bid-words d r right) tape in
+    let terms = bid-unique cut c d q r left right u.0
+        (subst (λ k. TermsFit k r) (sym head.0) v.0) head.1 in
+    let widths : group-count q.1 ≡ group-count r.1 = λ i. group-count (terms.1 i).1 in
+    let out = detector-unique p.0 s.0 p.1 s.1 p.2 s.2 p.3 s.3 xs ys
+        (u.1.0 ∙ widths ∙ sym v.1.0) terms.2 in
+    ((λ i. joint (head.0 i) (terms.0 i) (terms.1 i)
+           (out.0 i, out.1 i, out.2 i, out.3 i)), out.4)
+subject-unique (table _ _ _ _) (gap _ _ _) xs ys u v eq = absurd (omega (cons-eq-cons.0 eq).0)
+subject-unique (gap _ _ _) (table _ _ _ _) xs ys u v eq = absurd (omega (cons-eq-cons.0 eq).0)
+subject-unique (table _ _ _ _) (estimate _ _) xs ys u v eq =
+    absurd (omega (v.1, (cons-eq-cons.0 eq).0))
+subject-unique (estimate _ _) (table _ _ _ _) xs ys u v eq =
+    absurd (omega (u.1, (cons-eq-cons.0 eq).0))
+subject-unique (gap _ _ _) (estimate _ _) xs ys u v eq =
+    absurd (omega (v.0, (cons-eq-cons.0 eq).0))
+subject-unique (estimate _ _) (gap _ _ _) xs ys u v eq =
+    absurd (omega (u.0, (cons-eq-cons.0 eq).0))
+subject-unique (joint k c q p) (table n gs i rs) xs ys u v eq =
+    absurd (omega (header-range k 515 (bid-words c q (output-words p xs)) (matrix-words n gs i rs ys) eq).1)
+subject-unique (table n gs i rs) (joint k c q p) xs ys u v eq =
+    absurd (omega (header-range k 515 (bid-words c q (output-words p ys)) (matrix-words n gs i rs xs) (sym eq)).1)
+subject-unique (joint k c q p) (gap m x y) xs ys u v eq =
+    absurd (omega (header-range k 0 (bid-words c q (output-words p xs)) (basis-words m (bit-words x (bit-words y ys))) eq).0)
+subject-unique (gap m x y) (joint k c q p) xs ys u v eq =
+    absurd (omega (header-range k 0 (bid-words c q (output-words p ys)) (basis-words m (bit-words x (bit-words y xs))) (sym eq)).0)
+subject-unique (joint k c q p) (estimate e r) xs ys u v eq =
+    absurd (omega (v.1, (header-range k (group-count r.1) (bid-words c q (output-words p xs))
+        (height r.3 ∷ e ∷ terms-words r ys) eq).0))
+subject-unique (estimate e r) (joint k c q p) xs ys u v eq =
+    absurd (omega (u.1, (header-range k (group-count r.1) (bid-words c q (output-words p ys))
+        (height r.3 ∷ e ∷ terms-words r xs) (sym eq)).0))
+
+pub data ReplayItem : Type 0 where
+    boolean : List Rail → List Gate → ℕ → Cover → ReplayItem
+    invoice : ℕ → Row → Ledger → Trials → ReplayItem
+    typed : Subject → ReplayItem
+
+abbrev pub item-words : ReplayItem → List ℕ → List ℕ
+item-words (boolean rs gs root t) rest = payload rs gs root t rest
+item-words (invoice claim r l ts) rest =
+    0 ∷ width r ∷ height l ∷ claim ∷ account-words r l ts rest
+item-words (typed x) rest = 0 ∷ 0 ∷ subject-words x rest
+
+abbrev pub item-list : List ReplayItem → List ℕ → List ℕ
+item-list [] rest = rest
+item-list (x ∷ xs) rest = item-words x (item-list xs rest)
+
+-- A requested interpretation needs only the shape facts that make parsing
+-- unambiguous. All wiring, pin, definedness and semantic checks follow.
+abbrev pub Shape : ReplayItem → Type 0
+Shape (boolean rs gs root t) = 0 < length rs
+Shape (invoice claim r l ts) = (0 < width r) × AccountFit 0 (width r) r l ts
+Shape (typed x) = Admissible x
+
+abbrev pub Verdict : ReplayItem → Type 0
+Verdict (boolean rs gs root t) =
+    WellFormed rs gs root t × (closed t gs rs root ≡ true) × Falsity rs gs root ×
+    ((bs : List Bool) × R rs bs) × ((bs : List Bool) → R rs bs → ReadsFalse gs bs root)
+Verdict (invoice claim r l ts) = (plan : List Bool) → hits r l plan → claim ≤ price r plan
+Verdict (typed x) = Conclusion x
+
+abbrev pub Shapes : List ReplayItem → Type 0
+Shapes [] = true ≡ true
+Shapes (x ∷ xs) = Shape x × Shapes xs
+
+abbrev pub Verdicts : List ReplayItem → Type 0
+Verdicts [] = true ≡ true
+Verdicts (x ∷ xs) = Verdict x × Verdicts xs
+
+abbrev pub Packet : List ℕ → List ℕ → Type 0
+Packet tape tail =
+    (x : ReplayItem) × (tape ≡ item-words x (reverse tail)) × Shape x × Verdict x
+
+abbrev pub ClosedItem : List ℕ → List ℕ → Type 0
+ClosedItem old tail = Packet (reverse old) tail
+
+abbrev pub AfterZero : List ℕ → List ℕ → Type 0
+AfterZero old tail = Packet (0 ∷ reverse old) tail
+
+abbrev pub ClosedItems : List ℕ → List ℕ → ℕ → Type 0
+ClosedItems old tail k = (xs : List ReplayItem) × (length xs ≡ k) ×
+    (reverse old ≡ item-list xs (reverse tail)) × Shapes xs × Verdicts xs
+
+abbrev pub batch-words : List ReplayItem → List ℕ
+batch-words xs = 771 ∷ length xs ∷ item-list xs []
+
+abbrev pub ClosedBatch : List ℕ → Type 0
+ClosedBatch forward = (xs : List ReplayItem) × (forward ≡ batch-words xs) ×
+    (0 < length xs) × Shapes xs × Verdicts xs
+
+pub close-boolean : (old tail : List ℕ) (t : Cover) →
+    Accepted old tail t → ClosedItem old tail
+close-boolean old tail t ok =
+    let rs = ok.0 in
+    let gs = ok.1 in
+    let root = ok.2 in
+    let well = ok.3 in
+    let pass = sound t gs rs root ok.5 in
+    (boolean rs gs root t, ok.4, well.0,
+        (well, ok.5, pass, populated rs well.1, λ bs h.
+          read-defined gs bs root (length rs) (width-of rs bs h) well.2 well.3 (pass bs h)))
+
+pub accept-invoice : (old a b tail : List ℕ) (w count claim : ℕ) (r : Row) (l : Ledger) (ts : Trials) →
+    0 < w → reverse old ≡ count ∷ reverse a → reverse a ≡ claim ∷ reverse b →
+    AccountRead b tail 0 w count r l ts →
+    ((plan : List Bool) → hits r l plan → claim ≤ price r plan) →
+    Packet (0 ∷ w ∷ reverse old) tail
+accept-invoice old a b tail w count claim r l ts positive first second account proof =
+    let same = account-width 0 w r l ts account.1 in
+    let view = first ∙ (λ i. count ∷ second i) in
+    (invoice claim r l ts,
+     (λ i. 0 ∷ w ∷ view i) ∙
+        (λ i. 0 ∷ sym same i ∷ sym account.0 i ∷ claim ∷ account.2 i),
+     (omega same, subst (λ k. AccountFit 0 k r l ts) (sym same) account.1), proof)
+
+pub accept-subject : (old tail : List ℕ) → Typed (reverse old) tail →
+    Packet (0 ∷ 0 ∷ reverse old) tail
+accept-subject old tail ok = (typed ok.0, (λ i. 0 ∷ 0 ∷ ok.1 i), ok.2, ok.3)
+
+pub zero-bind : (old a tail : List ℕ) (w : ℕ) →
+    reverse old ≡ w ∷ reverse a → Packet (0 ∷ w ∷ reverse a) tail → AfterZero old tail
+zero-bind old a tail w read ok = subst (λ xs. Packet (0 ∷ xs) tail) (sym read) ok
+
+pub consume-zero : (old a tail : List ℕ) →
+    reverse old ≡ 0 ∷ reverse a → AfterZero a tail → ClosedItem old tail
+consume-zero old a tail read ok = subst (λ xs. Packet xs tail) (sym read) ok
+
+pub close-empty : (xs : List ℕ) → ClosedItems xs xs 0
+close-empty xs = ([], refl, refl, refl, refl)
+
+pub close-cons : (old mid tail : List ℕ) (left : ℕ) →
+    0 < left → ClosedItem old mid → ClosedItems mid tail (left - 1) →
+    ClosedItems old tail left
+close-cons old mid tail zero live a b = absurd omega
+close-cons old mid tail (suc k) live a b =
+    (a.0 ∷ b.0, omega b.1, a.1 ∙ ap (item-words a.0) b.2,
+     (a.2, b.3), (a.3, b.4))
+
+pub close-batch : (forward old tail : List ℕ) (count : ℕ) →
+    0 < count → forward ≡ 771 ∷ count ∷ reverse old →
+    ClosedItems old tail count → length tail ≡ 0 → ClosedBatch forward
+close-batch forward old tail count live head checked no-left =
+    let no-tail = (length-eq-zero_iff tail).0 no-left in
+    let entire = checked.2 ∙ ap (item-list checked.0) (ap reverse no-tail) in
+    (checked.0, head ∙ (λ i. 771 ∷ sym checked.1 i ∷ entire i), omega checked.1,
+     checked.3, checked.4)
+
+-- A second reading, chosen independently of the successful run, gives
+-- exactly the same questions and suffix. Matrix row boundaries must have
+-- their declared width. Ordinary questions have positive input count.
+pub item-unique : (x y : ReplayItem) (xs ys : List ℕ) →
+    Shape x → Shape y → item-words x xs ≡ item-words y ys →
+    (x ≡ y) × (xs ≡ ys)
+item-unique (boolean rs gs i a) (boolean ts hs j b) xs ys u v tape =
+    let p = payload-unique rs ts gs hs i j a b xs ys tape in
+    ((λ k. boolean (p.0 k) (p.1 k) (p.2 k) (p.3 k)), p.4)
+item-unique (boolean rs gs i a) (invoice _ _ _ _) xs ys u v tape =
+    absurd (omega (cons-eq-cons.0 tape).0)
+item-unique (invoice _ _ _ _) (boolean rs gs i a) xs ys u v tape =
+    absurd (omega (cons-eq-cons.0 tape).0)
+item-unique (boolean rs gs i a) (typed _) xs ys u v tape =
+    absurd (omega (cons-eq-cons.0 tape).0)
+item-unique (typed _) (boolean rs gs i a) xs ys u v tape =
+    absurd (omega (cons-eq-cons.0 tape).0)
+item-unique (invoice c r l ts) (typed _) xs ys u v tape =
+    absurd (omega (u.0, (cons-eq-cons.0 (cons-eq-cons.0 tape).1).0))
+item-unique (typed _) (invoice c r l ts) xs ys u v tape =
+    absurd (omega (v.0, (cons-eq-cons.0 (cons-eq-cons.0 tape).1).0))
+item-unique (invoice c r l ts) (invoice d s k us) xs ys u v tape =
+    let widths = cons-eq-cons.0 (cons-eq-cons.0 tape).1 in
+    let counts = cons-eq-cons.0 widths.1 in
+    let claims = cons-eq-cons.0 counts.1 in
+    let same = account-unique 0 (width r) r l ts s k us xs ys u.1
+        (subst (λ w. AccountFit 0 w s k us) (sym widths.0) v.1) counts.0 claims.1 in
+    ((λ i. invoice (claims.0 i) (same.0 i) (same.1 i) (same.2 i)), same.3)
+item-unique (typed a) (typed b) xs ys u v tape =
+    let same = subject-unique a b xs ys u v (cons-eq-cons.0 (cons-eq-cons.0 tape).1).1 in
+    (ap typed same.0, same.1)
+
+pub items-unique : (xs ys : List ReplayItem) (a b : List ℕ) →
+    Shapes xs → Shapes ys → length xs ≡ length ys →
+    item-list xs a ≡ item-list ys b → (xs ≡ ys) × (a ≡ b)
+items-unique [] [] a b u v count tape = (refl, tape)
+items-unique [] (y ∷ ys) a b u v count tape = absurd omega
+items-unique (x ∷ xs) [] a b u v count tape = absurd omega
+items-unique (x ∷ xs) (y ∷ ys) a b u v count tape =
+    let first = item-unique x y (item-list xs a) (item-list ys b) u.0 v.0 tape in
+    let more = items-unique xs ys a b u.1 v.1 (omega count) first.1 in
+    ((λ i. first.0 i ∷ more.0 i), more.1)
+
+pub batch-sound : (forward : List ℕ) (xs : List ReplayItem) →
+    ClosedBatch forward → Shapes xs → forward ≡ batch-words xs →
+    (0 < length xs) × Verdicts xs
+batch-sound forward xs ok shape input =
+    let body = cons-eq-cons.0 (cons-eq-cons.0 (sym ok.1 ∙ input)).1 in
+    let same = items-unique ok.0 xs [] [] ok.3 shape body.0 body.1 in
+    (omega (body.0, ok.2), subst Verdicts same.0 ok.4)
+
+-- Place between Decoded / ClosedBatch and Process.antt.
+abbrev pub ByteAccepted : List ℕ → Type 0
+ByteAccepted input = (words : List ℕ) × Decoded input words × ClosedBatch words
+
+pub bytes-bound : (input words : List ℕ) →
+    Decoded input words → ClosedBatch words → ByteAccepted input
+bytes-bound input words decoded checked = (words, decoded, checked)
+
+-- An independently supplied decoding of these bytes is covered as well.
+pub bytes-sound : (input words : List ℕ) →
+    ByteAccepted input → Decoded input words → ClosedBatch words
+bytes-sound input words (actual, decoded, checked) other =
+    subst ClosedBatch (decimal-unique input 0 false actual words decoded other) checked
+
+-- Combine decimal uniqueness and the per-question decoders. The
+-- application may name its own exact byte stream and proposed batch.
+pub stream-sound : (input : List ℕ) (xs : List ReplayItem) →
+    ByteAccepted input → Decoded input (batch-words xs) → Shapes xs →
+    (0 < length xs) × Verdicts xs
+stream-sound input xs ok decoded shape =
+    batch-sound (batch-words xs) xs (bytes-sound input (batch-words xs) ok decoded) shape refl
+
+-- Append to the companion crate's specs/Lib.antt, after ByteAccepted.
+-- WireWitness contributors. Adapted from Anthropic PBC's Rattle examples.
+-- SPDX-License-Identifier: Apache-2.0
+
+-- The wrapper's pure verdict(input) returns this status. No equivalence
+-- with successful validation is required in the reverse direction.
+abbrev pub Returned : List ℕ → ℕ → Type 0
+Returned input status = ((status ≡ 0) ⊎ (status ≡ 1)) × (status ≡ 0 → ByteAccepted input)
+
+-- Prior reads must all have returned a strictly positive byte count.
+pub data Gathered : List Exchange → List ℕ → Type 0 where
+  begin : Gathered [] []
+  appendRead : (before after : List Exchange) (input : List ℕ) (size n : ℕ)
+    → Gathered before input → (it : Reads 0 size before after)
+    → it.call.result ≡ pos n → 0 < n
+    → Gathered after (input ++ bytes_read it.call)
+
+-- This predicate is required after every returned I/O call, including a
+-- failing read or the final zero-count read. No write fits the predicate.
+abbrev pub ReadOnly : List Exchange → Type 0
+ReadOnly calls =
+  (before : List Exchange) × (bytes : List ℕ) × (size : ℕ)
+    × Gathered before bytes × Reads 0 size before calls
+
+pub record AtEnd (calls : List Exchange) (input : List ℕ) : Type 0 where
+  pub before : List Exchange
+  pub collected : Gathered before input
+  pub size : ℕ
+  pub lastRead : Reads 0 size before calls
+  pub eof : lastRead.call.result ≡ pos 0
+
+pub record ReadError (calls : List Exchange) : Type 0 where
+  pub before : List Exchange
+  pub partial : List ℕ
+  pub gathered : Gathered before partial
+  pub size : ℕ
+  pub attempt : Reads 0 size before calls
+  pub failed : (k : ℕ) × (attempt.call.result ≡ negsuc k)
+
+pub data ExitEvidence (calls : List Exchange) (status : ℕ) : Type 0 where
+  ended : (xs : List ℕ) → AtEnd calls xs → Returned xs status → ExitEvidence calls status
+  failedRead : status ≡ 2 → ReadError calls → ExitEvidence calls status
+
+-- The public conclusion speaks directly about the observed stream.
+pub record Report (calls : List Exchange) (status : ℕ) : Type 0 where
+  pub reason : ExitEvidence calls status
+  pub silent : bytes_out 1 calls ≡ []
+  pub ok : status ≡ 0 → ByteAccepted (bytes_in 0 calls)
+  pub named : (xs : List ReplayItem) → status ≡ 0 →
+    Decoded (bytes_in 0 calls) (batch-words xs) → Shapes xs →
+    (0 < length xs) × Verdicts xs
+  pub stopped : status ≡ 2 → ReadError calls
+
+-- Place after Returned in Process.antt. Include these two lemmas and
+-- bytes-bound in the default tactic together with the receiver proofs.
+pub accepted-code : (input : List ℕ) → ByteAccepted input → Returned input 0
+accepted-code input proof = (inl refl, λ _. proof)
+pub rejected-code : (input : List ℕ) → Returned input 1
+rejected-code input = (inr refl, λ bad. absurd omega)
