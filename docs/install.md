@@ -2,7 +2,7 @@
 
 | Goal | What you need |
 | --- | --- |
-| Explore the examples or inspect an export | A current browser. Open [demo.html](demo.html), [the pulse lab](loss.html) or [the long-delay planner](deep.html). New compilations run locally. |
+| Explore the examples or inspect an export | A current browser. Open [the trigger lab](drive.html), [demo.html](demo.html), [the pulse lab](loss.html) or [the long-delay planner](deep.html). New compilations run locally. |
 | Inspect a netlist | Python 3.10+ and Yosys |
 | Explore a plan | Add Z3. Default validation also needs Icarus Verilog and `vvp`. |
 | Check a saved `closed.ww` only | Use `wirewitness-replay` on Linux. The `ww replay` command also needs Python 3.10+. |
@@ -14,19 +14,19 @@ The measured EDA environment was [OSS CAD Suite 2026-10-25](https://github.com/Y
 
 Run `./ww` directly from this checkout. The host uses the Python standard library. A wheel or `python3 -m pip install .` gives the `wirewitness` command. The wheel contains the host, offline studio, fonts and examples. Install the native checker separately.
 
-[Download the latest release](https://github.com/nazeeh111/WireWitness/releases/latest). These instructions target the 0.9.0 distribution. The Linux archive includes both native executables. The wheel and a plain source checkout require the [checker package](#wheel-and-standalone-checker) or a local build. For earlier releases use the instructions at the corresponding tag.
+[Download the latest release](https://github.com/nazeeh111/WireWitness/releases/latest). These instructions target the 0.10.0 distribution. The Linux archive includes both native executables. The wheel and a plain source checkout require the [checker package](#wheel-and-standalone-checker) or a local build. For earlier releases use the instructions at the corresponding tag.
 
 ## Linux download with native checker
 
-The [0.9.0 Linux release](https://github.com/nazeeh111/WireWitness/releases/tag/v0.9.0) includes a compact source archive with the two checked x86-64 Linux programs, redistribution notices and build receipts. Use an [x86-64-v3 Linux host](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/docs/THREAT_MODEL.md) with Python 3.10+ and the EDA tools above. The archive omits the bootstrap kit and proof caches. The separate wheel contains the Python host only. GitHub's automatic source snapshots omit both executables.
+The [0.10.0 Linux release](https://github.com/nazeeh111/WireWitness/releases/tag/v0.10.0) includes a compact source archive with the two checked x86-64 Linux programs, redistribution notices and build receipts. Use an [x86-64-v3 Linux host](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/docs/THREAT_MODEL.md) with Python 3.10+ and the EDA tools above. The archive omits the bootstrap kit and proof caches. The separate wheel contains the Python host only. GitHub's automatic source snapshots omit both executables.
 
-The [clean installation run](https://github.com/nazeeh111/WireWitness/actions/runs/52097331412) started without a checkout, downloaded all 15 published files, installed the wheel and replayed the trigger lab. It rebuilt both executables byte for byte under the [recorded compiler settings](#community-bootstrap) and ran both AnTT kernels. It also checked an upgrade using the published 0.8.0 host.
+The [published 0.9.0 verification](https://github.com/nazeeh111/WireWitness/actions/runs/52097331412) records the previous distribution. For the new trigger workflow, [the trial study](https://github.com/nazeeh111/WireWitness/actions/runs/52171352079) reproduces the RTL, tests, proofs and routes from source.
 
 Start in an empty directory. This example verifies the download against the published checksum, selects both included executables explicitly and replays a generated mailbox trigger. It needs `curl`, `sha256sum` and `tar`.
 
 ```sh
 set -eu
-version=0.9.0
+version=0.10.0
 base=https://github.com/nazeeh111/WireWitness/releases/download/v$version
 pkg=wirewitness-$version-linux-x86_64
 curl -fLO "$base/$pkg.tar.gz"
@@ -53,7 +53,7 @@ On the same Linux platform you can also install the Python host in an environmen
 
 ```sh
 set -eu
-version=0.9.0
+version=0.10.0
 base=https://github.com/nazeeh111/WireWitness/releases/download/v$version
 wheel=wirewitness-$version-py3-none-any.whl
 checker=wirewitness-kernel-linux-x86_64
@@ -71,6 +71,8 @@ python3 -m venv .venv
 ```
 
 ### Upgrades
+
+**From 0.9.0** · The native checker pair is unchanged. Keep both executables and your existing evidence directories. Replay a known result before issuing new evidence. The [trial compiler](drive.md) uses its own bundle and accepts a compatible exact, zero-history, zero-delay build through `--from-build DIR`. Use a fresh directory for its output.
 
 **From 0.8.0** · Upgrade the host and keep both native executables together. The original kernel still handles discovery. A separate [confined program](../replay/README.md) checks each final transcript. A new `replay_sha256` in `proof.json` identifies this second executable. A bundle recording both checkers needs both on replay. The [0.8.0 installation check](https://github.com/nazeeh111/WireWitness/actions/runs/52060656681) remains available for the legacy distribution. Do not overwrite an earlier evidence directory.
 
@@ -91,6 +93,19 @@ python3 -m venv .venv
 **Upgrading to 0.2.0** · Replay existing bundles before using them on a new design. This release rejects ambiguous VCD aliases and selected event variables. For measured asynchronous reset it checks the skipped prefix for unclocked assertions before reachable entry. If an old capture fails that check, retain the original capture and restart at a full reset edge. Rebuild earlier HTML reports of counters with ascending or partial packed vectors to obtain corrected state labels. Saved checker and mapping identities describe their own run.
 
 **Coming from v0.1.0**. Regenerate earlier results that involve unknown values, potentially out-of-range indexing or division. The old importer could discard an unknown selector before proof construction. See [the example and scope](projects.md#unknowns-during-rtl-import). The new verifier still checks the older producer's reports when their netlist, regenerated hardware and questions agree.
+
+## Run a seven-clock hardware test
+
+The [interactive lab](drive.html) works offline. The archive and source tree also contain the original AXI register and test generator. From the project root, use
+
+```sh
+python3 -B integration/axis_scan/trial/study.py --projects-only --out build/traffic
+./ww trial build/traffic/quiet.json --family cube -o build/pulse
+./ww trial build/traffic/quiet.json --replay build/pulse
+./ww replay build/pulse/closed.ww --json
+```
+
+Expect one direct alarm reading before edge 7 and sticky readings after edges 5 and 6. Open `build/pulse/report.html` to omit readings and save a faulty implementation. The [walkthrough](drive.md) covers the edited simulation, fault model and proof scope.
 
 ## Five-minute tour without a compiler build
 

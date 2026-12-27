@@ -8,6 +8,12 @@ For a waveform you can inspect directly, [boot PicoRV32 in Icarus](pico.md). Thr
 
 Each RTL observation result has a specified sampling window and entry condition. No failure in an upstream design is alleged. Prices, probe menus and events are experimental choices. All costs are additional to the observations already supplied. A plan can include a bundle of several signals bought together.
 
+## How many times do I have to read a trigger?
+
+[Independent trial search](trial/README.md) compares a direct-only test, a search over surviving alarm functions and a planner that tracks the groups of differences still to be tested. It includes raw timings, process memory controls, a pricing ablation and native replay for seven designs and two families. The independent reference is faster on several small inputs.
+
+The [AXI traffic comparison](../integration/axis_scan/trial/README.md) also varies the reset and source stability rules. The [width converter holdout](../integration/width_trial/README.md) keeps all ten first-contact failures and the ten results after compiler changes. The latter study includes simulation of ordinary stream outputs, enumeration of the alternative alarms and 18 iCE40 routing runs. With identical legal pin words, a widener requires four direct readings and a narrower converter can use just two sticky readings.
+
 ## Can a delayed copy survive a missing sample?
 
 [The pipeline study](pipeline/) derives the data bound for repeated copies, including a [900-case purchase oracle](pipeline/oracle.py), [ordering and MaxSAT comparison](pipeline/prices.md) and paired Icarus captures. [JPEG and CORDIC](../integration/transport/results.md) use 127-clock deadlines. [Three OpenTitan installations](../integration/erasures/deep/) add event-wise erasures, a missed-reset counterexample and independent Yosys induction. Each study lists the checked model and its exclusions.

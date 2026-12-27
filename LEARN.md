@@ -34,6 +34,16 @@ The monitor assumes intact inputs. The missing reading is in the recording.
 
 Research preview. The model is single-clock and two-state. No physical board results are claimed.
 
+## Test the monitor itself
+
+[Open the AXI register](https://nazeeh111.github.io/WireWitness/drive.html). The first two selected readings are equal on the reference and a faulty trigger. Both triggers fired on the accepted beat. The faulty one fires again on a blocked beat.
+
+1. Select **Read alarm before edge 7**. A direct sample can still distinguish the triggers after both latches have gone high.
+2. Remove the low sticky reading after edge 5. Examine the new alternative and locate the earliest difference.
+3. Restore **Full test**. Try both controller examples. Allowing one additional direct reading shortens the test from nine clocks to five while keeping the total reading count at three.
+
+[Run the edited test on the RTL](docs/drive.md) and inspect its VCD. For a smaller circuit with only a sticky pin, try [the mailbox](https://nazeeh111.github.io/WireWitness/trial.html).
+
 ## Next
 
 Return to the [README](README.md) for the rest of the project, or open the [WireWitness studio](https://nazeeh111.github.io/WireWitness/).

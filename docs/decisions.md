@@ -2,6 +2,18 @@
 
 This is an index of decisions that affect interpretation of evidence. For commands, start at [installation](install.md) and [replay](verification.md). Each receipt describes one run. Build locally to check it again.
 
+## 2026-12-27 · Charge each test at its actual observation phase
+
+[Trigger trials](drive.md) distinguish a raw alarm before the edge and a settled sticky reading after it. One can be indispensable even if the other is observed on every clock. Minimize direct access first, price clocks at that allowance and show the independent total-reading bound. Removing a selected reading must admit its own wrong implementation. A deletion witness alone cannot establish a minimum. [The site proof](../theory/sites/Lib.antt) turns arbitrary sufficient readings into coverage for the lower bounds. The particular graph, alignment of words to moves, charge accounting, host translation and electrical assumptions remain explicit.
+
+In the [reproduction run](https://github.com/nazeeh111/WireWitness/actions/runs/52171352079), both AnTT kernels accepted the nine selected site claims, the four changes failed at the intended definitions and the independent RTL study matched the archived records. The [published search measurements](../benchmarks/trial/README.md) include slower cases. The reference settles many more nodes on the unrestricted AXI graph and is faster than the solver-based strategy on the small FIFO.
+
+## 2026-12-27 · Preserve the failed transfer and hold the DUT fixed
+
+[The width-conversion protocol](../integration/width_trial/PROTOCOL.md) preceded development on the adapter. The frozen compiler rejected all ten inputs. A constant-diagnostic preflight, fixed physical connector positions and a checked dormant-state projection enabled all ten after adaptation. Review caught two further errors. Removing a disabled `initial` item could transfer the generate condition to a following `defparam`. Expanding a vector could lose its top-level connector identity. Keep the item in place and reuse the same port-position map for trial replay and the hardware wrapper.
+
+[The rerun](https://github.com/nazeeh111/WireWitness/actions/runs/52162193064) changed the 8→64 internal enable and payload identifiers. The transcripts and routes stayed identical. The apparent three-cell saving under joint mapping becomes a five-cell increase when the DUT's mapped primitive graph is fixed. [Publish both comparisons](../integration/width_trial/README.md), including all seeds and the separate simulation controls. A new module in a familiar repository gives one transfer test. Post-fix success is an in-sample result.
+
 ## 2026-12-27 · Observe a rise through the real mailbox
 
 [Five isolated vectors](../theory/mailbox/Minimal.antt) determine the trigger within a two-gate family. Driving the actual DUT in the order clear, fill, hold, replace, block realizes the cases with no forced registers. Reading sticky just after edges 4 and 5 preserves their force. A final high alone cannot exclude an earlier false alarm. [AnTT](../theory/mailbox/Lower.antt) gives lower bounds on both edges and sampled levels. The [finite comparison](evidence/conformance.json) checks all 13,824 programs in Icarus. Keep behavioral and literal uniqueness separate because six programs agree on every input.
