@@ -1,0 +1,253 @@
+-- Transfer from arbitrary chosen observation sites to the price proofs.
+-- The constructive witness for a changed sticky reading may be an older
+-- word in its segment. It need not be the word at the sampled edge.
+from std.Bool use Bool, false, true, true≢false, false≢true, ◌||◌
+from std.List use List, [], ◌∷◌, drop, length
+from std.Logic use inl, inr, ◌⊎◌, ◌≢◌
+from std.Nat use ℕ, zero, suc, ◌≤◌, le_trans
+from std.Path use refl, sym, ap, ◌≡◌, ◌∙◌
+from firsthit use latched, Tested, Sampled, suite-iff, Listed, Occurs, Covers
+from cube use In
+from disjoint use Site, level, Fits, Wrong, Sufficient
+from rawbound use Complete, Rival, Unique, charge, raw-lower
+from firsthit use Walk, total, Visible
+from sparse use Node, estimate, Checked, Priced, Advance, Finished, Support, sparse-campaign
+
+bits : (a b : Bool) → (a ≡ b) ⊎ (a ≢ b)
+bits false false = inl refl
+bits false true = inr false≢true
+bits true false = inr true≢false
+bits true true = inl refl
+
+positive : (a : Bool) → (a ≢ false) → a ≡ true
+positive false h = absurd (h refl)
+positive true h = refl
+
+mod _ {W : Type 0} where
+    abbrev take : List W → Bool → List W → List W
+    take _ false tail = tail
+    take [] true tail = tail
+    take (w ∷ xs) true tail = w ∷ tail
+
+    keep : (xs : List W) (b : Bool) (tail : List W) (w : W) →
+        In w tail → In w (take xs b tail)
+    keep xs false tail w p = p
+    keep [] true tail w p = p
+    keep (x ∷ xs) true tail w p = inr p
+
+    mod _ (f g : W → Bool) where
+        abbrev Change : List W → Type 0
+        Change xs = (x : W) × Tested f xs x × (f x ≢ g x)
+
+        -- Inspect older words first. If both latches were already high,
+        -- a disagreement now cannot change this sample.
+        step : (a p q : Bool) → (p ≡ q) ⊎ (p ≢ q) →
+            ((a || p) ≡ (a || q)) ⊎ ((a ≡ false) × (p ≢ q))
+        step true p q eq = inl refl
+        step false p q (inl eq) = inl eq
+        step false p q (inr ne) = inr (refl, ne)
+
+        pub changed-sticky : (xs : List W) →
+            (latched f xs ≡ latched g xs) ⊎ Change xs
+        changed-sticky [] = inl refl
+        changed-sticky (x ∷ xs) = elim (changed-sticky xs) [
+            inr p ↦ inr (p.0, inr p.1, p.2)
+          | inl old ↦ elim (step (latched f xs) (f x) (g x) (bits (f x) (g x))) [
+                inr bad ↦ inr (x, inl (refl, bad.0), bad.1)
+              | inl eq ↦ inl (eq ∙ ap (λ a. a || g x) old) ] ]
+
+    mod _ (f : W → Bool) where
+        widen : (xs : List W) (n : ℕ) (w : W) →
+            Tested f (drop n xs) w → Tested f xs w
+        widen [] zero w h = h
+        widen [] (suc n) w h = h
+        widen (x ∷ xs) zero w h = h
+        widen (x ∷ xs) (suc n) w h = inr (widen xs n w h)
+
+        abbrev Rise : List W → Type 0
+        Rise xs = (w : W) × Tested f xs w × (f w ≡ true)
+
+        abbrev Low : List W → Type 0
+        Low xs = (latched f xs ≡ false) × ((w : W) → Listed w xs → f w ≡ false)
+
+        pub low-or-rise : (xs : List W) → Low xs ⊎ Rise xs
+        low-or-rise [] = inl (refl,λ x h. absurd h)
+        low-or-rise (x ∷ xs) = elim (low-or-rise xs) [
+            inr seen ↦ inr (seen.0, inr seen.1, seen.2)
+          | inl quiet ↦ elim (bits (f x) false) [
+                inr on ↦ inr (x, inl (refl, quiet.0), positive (f x) on)
+              | inl off ↦ inl (ap (λ a. a || f x) quiet.0 ∙ off, λ w h. elim h [
+                    inl here ↦ ap f here ∙ off
+                  | inr later ↦ quiet.1 w later ]) ] ]
+
+    keep-listed : (xs : List W) (n : ℕ) (w : W) →
+        Listed w (drop n xs) → Listed w xs
+    keep-listed [] zero w h = h
+    keep-listed [] (suc n) w h = h
+    keep-listed (x ∷ xs) zero w h = h
+    keep-listed (x ∷ xs) (suc n) w h = inr (keep-listed xs n w h)
+
+    where-from : (xs : List W) (b : Bool) (tail : List W) (w : W) →
+        In w (take xs b tail) → Listed w xs ⊎ In w tail
+    where-from xs false tail w h = inr h
+    where-from [] true tail w h = inr h
+    where-from (x ∷ xs) true tail w (inl here) = inl (inl here)
+    where-from (x ∷ xs) true tail w (inr later) = inr later
+
+    mod _ (f g : W → Bool) where
+        inspect : (xs : List W) (b : Bool) (tail : List W) →
+            (level f xs b ≡ level g xs b) ⊎
+            ((x : W) × (In x (take xs b tail) ⊎ Tested f xs x) × (f x ≢ g x))
+        inspect xs false tail = elim (changed-sticky f g xs) [
+            inl agree ↦ inl agree
+          | inr p ↦ inr (p.0, inr p.1, p.2) ]
+        inspect [] true tail = inl refl
+        inspect (x ∷ xs) true tail = elim (bits (f x) (g x)) [
+            inl agree ↦ inl agree
+          | inr bad ↦ inr (x, inl (inl refl), bad) ]
+
+mod _ {W D : Type 0} (drive : D → List W) where
+    -- Each ordinary pre-edge reading contributes one word, including
+    -- repeated words. Sticky readings and empty prefixes contribute none.
+    abbrev pub direct : List (Site D) → List W
+    direct [] = []
+    direct (s ∷ ss) = take (drop s.1 (drive s.0)) s.2 (direct ss)
+
+    pub from-segment : (ss : List (Site D)) (x : W) → In x (direct ss) →
+        (i : D) × Listed x (drive i)
+    from-segment [] x h = absurd h
+    from-segment (s ∷ ss) x h =
+        elim (where-from (drop s.1 (drive s.0)) s.2 (direct ss) x h) [
+            inl p ↦ (s.0, keep-listed (drive s.0) s.1 x p)
+          | inr q ↦ from-segment ss x q ]
+
+    mod _ {C : Type 0} (f : W → Bool) (alarm : C → W → Bool)
+          (legal : W → Type 0) where
+        abbrev pub Seen : List (Site D) → W → Type 0
+        Seen ss = Sampled f drive (λ x. In x (direct ss))
+
+        abbrev pub Exposed : C → List (Site D) → Type 0
+        Exposed c ss = (x : W) × Seen ss x × (f x ≢ alarm c x)
+
+        -- A disagreement may come from an unobserved earlier low prefix.
+        -- This yields the stronger test in which every sticky level is free.
+        search : (c : C) (ss : List (Site D)) → Fits drive f alarm legal c ss ⊎ Exposed c ss
+        search c [] = inl tt
+        search c (s ∷ ss) =
+            let xs = drop s.1 (drive s.0) in
+            elim (inspect f (alarm c) xs s.2 (direct ss)) [
+                inr p ↦ inr (p.0, elim p.1 [
+                    inl seen ↦ inl seen
+                  | inr hit ↦ inr (s.0, widen f (drive s.0) s.1 p.0 hit) ], p.2)
+              | inl ok ↦ elim (search c ss) [
+                    inl rest ↦ inl (ok, rest)
+                  | inr p ↦ inr (p.0, elim p.1 [
+                        inl previous ↦ inl (keep xs s.2 (direct ss) p.0 previous)
+                      | inr tested ↦ inr tested ], p.2) ] ]
+
+        pub isolate : (ss : List (Site D)) → Sufficient drive f alarm legal ss →
+            (c : C) → Wrong drive f alarm legal c → Exposed c ss
+        isolate ss exact c bad = elim (search c ss) [
+            inl ok ↦ absurd (bad.2 (exact c ok bad.0 bad.1))
+          | inr p ↦ p ]
+
+        pub sites-complete : (ss : List (Site D)) → Sufficient drive f alarm legal ss →
+            Complete alarm f legal drive (direct ss)
+        sites-complete ss exact c equal = elim (search c ss) [
+            inl ok ↦ exact c ok
+          | inr p ↦ absurd (p.2 ((suite-iff f drive (λ x. In x (direct ss)) (alarm c)).0 equal p.0 p.1)) ]
+
+        -- A raw hit may occur long after the first rise. Recover an actual
+        -- positive on a quiet prefix by following it to its reset segment.
+        pub rise : (ss : List (Site D)) → Sufficient drive f alarm legal ss →
+            (c : C) → Wrong drive f alarm legal c → ((x : W) → alarm c x ≡ false) →
+            (i : D) × Rise f (drive i)
+        rise ss exact c wrong off =
+            let p = isolate ss exact c wrong in
+            let yes-hit = positive (f p.0) (λ eq. p.2 (eq ∙ sym (off p.0))) in
+            elim p.1 [
+                inr t ↦ (t.0, (p.0, t.1, yes-hit))
+              | inl raw ↦ let source = from-segment ss p.0 raw in
+                    elim (low-or-rise f (drive source.0)) [
+                        inr r ↦ (source.0,r)
+                      | inl low ↦ absurd (true≢false (sym yes-hit ∙ low.1 p.0 source.1)) ] ]
+
+        mod _ (ss : List (Site D)) (exact : Sufficient drive f alarm legal ss) where
+            -- The lower bound counts actual paid occurrences. Free sticky
+            -- readings may be sparse, repeated, or missing altogether.
+            pub site-cost : {G : Type 0} (lang : List W → Type 0)
+                (prefix : (x : W) (xs : List W) → lang (x ∷ xs) → lang xs)
+                (live : (x : W) → Visible f lang x → legal x)
+                (ok : (i : D) → lang (drive i))
+                (valid : (x : W) → In x (direct ss) → legal x)
+                (dec : (x y : W) → Dec (x ≡ y))
+                (pool : List W) → Unique pool → (group : G → W → Type 0) →
+                ((i : G) → Rival alarm f legal (group i)) →
+                ((i : G) (x : W) → group i x → Visible f lang x → ⊥) →
+                ((i : G) (x : W) → legal x → group i x → In x pool) →
+                (n : ℕ) →
+                ((b : W → Bool) → ((i : G) → (x : W) × In x pool × (b x ≡ true) × group i x) →
+                    n ≤ charge b pool) →
+                n ≤ length (direct ss)
+            site-cost lang prefix live ok valid dec pool unique group rivals hidden present n bound =
+                raw-lower alarm f legal drive (direct ss) lang prefix live ok valid dec
+                    pool unique group rivals hidden present n bound (sites-complete ss exact)
+
+            -- 'mark e x b' identifies an eligible ordinary occurrence
+            -- of word x in the walk, with prior latch b. After high a
+            -- relevant word is eligible only if its alarm was read.
+            -- A post-rise word outside all groups needs no such charge.
+            mod _ {L E : Type 0} (hit : L → E → Bool) (goals : List L) (es : List E)
+                  (group : L → W → Type 0) (mark : E → W → Bool → Type 0)
+                  (paid : (x : W) → In x (direct ss) →
+                      (e : E) × Listed e es × (b : Bool) × mark e x b)
+                  (front : (i : D) (x : W) → Tested f (drive i) x →
+                      (e : E) × Listed e es × mark e x false) where
+                -- Check the label rule on an individual move. No global
+                -- coverage claim or successful search is a hypothesis.
+                abbrev pub Obligation : L → Type 0
+                Obligation l =
+                    (Rival alarm f legal (group l) ×
+                        ((e : E) (x : W) (b : Bool) → mark e x b → group l x → hit l e ≡ true)) ⊎
+                    ((c : C) × Wrong drive f alarm legal c × ((x : W) → alarm c x ≡ false) ×
+                        ((e : E) (x : W) → mark e x false → f x ≡ true → hit l e ≡ true))
+
+                locate : (l : L) (e : E) (ys : List E) →
+                    Listed e ys → hit l e ≡ true → Occurs (hit l) ys
+                locate l e [] mem on = absurd mem
+                locate l e (y ∷ ys) (inl here) on = inl (sym (ap (hit l) here) ∙ on)
+                locate l e (y ∷ ys) (inr rest) on = inr (locate l e ys rest on)
+
+                point : (x : W) → Seen ss x →
+                    (e : E) × Listed e es × (b : Bool) × mark e x b
+                point x (inl raw) = paid x raw
+                point x (inr t) = let a = front t.0 x t.1 in (a.0, a.1, false, a.2)
+
+                pub site-coverage : ((x : W) → Seen ss x → legal x) →
+                    ((l : L) → Listed l goals → Obligation l) → Covers hit goals es
+                site-coverage valid witness l member = elim (witness l member) [
+                    inl g ↦ let p = isolate ss exact g.0.0 g.0.1 in
+                        let a = point p.0 p.1 in
+                        let inside = g.0.2 p.0 (valid p.0 p.1) p.2 in
+                        locate l a.0 es a.1 (g.1 a.0 p.0 a.2 a.3 inside)
+                  | inr r ↦ let p = rise ss exact r.0 r.1 r.2 in
+                        let a = front p.0 p.1.0 p.1.1 in
+                        locate l a.0 es a.1 (r.3 a.0 p.1.0 a.2 p.1.2) ]
+
+                pub site-clocks : {S : Type 0}
+                    (arc : S → E → S → Type 0) (reads : E → ℕ)
+                    (price : L → ℕ) (h : S → ℕ) (weight : ℕ) →
+                    Priced arc hit reads goals price h weight →
+                    (rows : List (Node S L × ℕ)) (strong : Node S L → ℕ) →
+                    Support (estimate goals price h weight) rows strong →
+                    Checked (Advance arc hit reads) (Finished goals)
+                        (estimate goals price h weight) rows strong →
+                    (start : S) (cap : ℕ) → Walk arc start es →
+                    ((x : W) → Seen ss x → legal x) →
+                    ((l : L) → Listed l goals → Obligation l) →
+                    total reads es ≤ length (direct ss) → length (direct ss) ≤ cap →
+                    suc (strong (start, (λ k. true), cap)) ≤ suc (length es)
+                site-clocks arc reads price h weight local rows strong support checks start cap
+                        path valid witness costs budget =
+                    sparse-campaign arc hit reads goals price h weight local rows strong support checks
+                        start cap es path (site-coverage valid witness) (le_trans costs budget)
