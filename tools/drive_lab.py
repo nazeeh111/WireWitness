@@ -17,7 +17,7 @@ from deps import ROOT
 sys.path[:0] = [str(ROOT), str(ROOT / "src")]
 from integration.axis_scan.trial.study import AXIS, materials
 from wirewitness.common import canonical, digest
-from wirewitness.engine import manifest
+from wirewitness.engine import manifest, read_files
 from wirewitness.spec import require
 from wirewitness.trial_viewer import case, render
 
@@ -167,7 +167,15 @@ def fresh(slug, folder):
 
 
 def load(folder):
-    return {k: (folder / k).read_bytes() for k in (*FILES, "manifest.json")}
+    # The CLI includes its own offline page. Check the entire original
+    # directory before exporting an archive that omits its enclosing view.
+    binding = json.loads((folder / "manifest.json").read_bytes())["binding"]
+    files = read_files(folder, binding)
+    page = files.pop("report.html", None)
+    require(set(files) == set(FILES), "Unexpected trial files")
+    if page is not None:
+        require(page == render([case(files, binding)]), "Changed offline trial view")
+    return {**files, "manifest.json": canonical(manifest(binding, files))}
 
 
 def replay(item, folder, data):
