@@ -1,5 +1,6 @@
 """Shortest identifying drive by direct elimination of rival truth tables."""
 
+from functools import cached_property
 from heapq import heappop, heappush
 from itertools import product
 
@@ -7,8 +8,6 @@ from itertools import product
 def rivals(words, reference, width, family):
     """A bit position indexes a legal word in increasing order."""
     if family == "boolean":
-        if len(words) > 16:
-            raise ValueError("Truth-table reference limited to 16 legal words")
         return [f for f in range(1 << len(words)) if f != reference]
     if width > 8 or family != "cube":
         raise ValueError("Conjunction reference limited to eight pins")
@@ -45,12 +44,21 @@ class Machine:
         self.ones = sorted(w for w, y in labels.items() if y)
         self.index = {w: j for j, w in enumerate(self.words)}
         self.ref = sum(labels[w] << i for w, i in self.index.items())
-        self.rivals = rivals(self.words, self.ref, width, family)
-        self.search = self.rivals
+        self.width = width
+        self.family = family
+        if family == "boolean" and len(self.words) > 16:
+            raise ValueError("Truth-table reference limited to 16 legal words")
         if family == "boolean" and len(self.words) > 10:
             # Solve a necessary subfamily for a lower bound. Check every
             # candidate returned by search against the full family below.
             self.search = [self.ref ^ (1 << j) for j in range(len(labels))]
+        else:
+            self.search = self.rivals
+
+    @cached_property
+    def rivals(self):
+        # In the relaxed search, enumerating all tables belongs to replay.
+        return rivals(self.words, self.ref, self.width, self.family)
 
     def tape(self, route):
         if not route or route[0] != (None, False, False):
