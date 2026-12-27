@@ -1,0 +1,127 @@
+-- Three raw sample vectors in VCD order, plus the recorded report and
+-- the single changed word. The host maps pre-edge VCD observations to these terms.
+from std.Bool use Bool, true, false, So, false≢true
+from std.List use List, [], ◌∷◌
+from std.Nat use ℕ, zero, suc, ◌+◌
+from std.Path use refl, sym, ◌∙◌, ◌≡◌
+from flagscan use Level, star, bit, Row, State, Event, flags, Reading, back
+from arrivals use Lane, Witness, construct, Feasible, due, due-exact
+
+abbrev twice : ℕ → ℕ
+twice x = x + x
+
+abbrev n7 : ℕ
+n7 = suc (twice (suc (twice (suc zero))))
+abbrev n31 : ℕ
+n31 = suc (twice (suc (twice (suc (twice (suc (twice (suc zero))))))))
+abbrev n127 : ℕ
+n127 = suc (twice (suc (twice (suc (twice (suc (twice (suc (twice (suc (twice (suc zero))))))))))))
+
+abbrev hi : Level
+hi = bit true
+
+abbrev Triple : Type 0
+Triple = Level × Level × Level
+abbrev Word : Type 0
+Word = Level × Level × Level × Level
+abbrev Frame : Type 0
+Frame = ℕ × Triple × Triple
+
+abbrev a : Frame
+a = @DIRECT@
+abbrev m : Frame
+m = @MIDDLE@
+abbrev z : Frame
+z = @LATE@
+abbrev recorded : Word
+recorded = @GOOD@
+abbrev flipped : Word
+flipped = @BAD@
+
+-- Keep physical lanes 0, 2 and 1 at respective sample offsets 0, 31 and 127.
+abbrev collect : Frame → Frame → Frame → List Lane
+collect u v w = (w.1.1, w.2.1) ∷ (v.1.0, v.2.0) ∷ (u.1.2, u.2.2) ∷ []
+abbrev rows : List Lane
+rows = collect a m z
+abbrev received : Word → Row
+received w = record { allowed = λ _. false; valid = w.0; known = w.1; alarm = w.2; sticky = w.3 }
+
+pub indexed : (a.0 ≡ n7 + n7) × (m.0 ≡ a.0 + n31) × (z.0 ≡ a.0 + n127) ×
+    (flipped ≡ (recorded.0, hi, recorded.2, recorded.3))
+indexed = (refl, refl, refl, refl)
+
+-- Supplying a concrete source value still permits no delivery.
+pub hidden : (x : Bool) → Witness x rows false
+hidden x = construct x rows false refl
+
+abbrev free : State
+free _ = true
+abbrev Fit : List Lane → Word → Bool → Type 0
+Fit rs w b = (e : Event) × Reading w.3 b × Feasible rs e ×
+    Reading w.0 (flags e).0 × Reading w.1 (flags e).1 × Reading w.2 (flags e).2 × So true
+
+abbrev Blocked : List Lane → Word → Type 0
+Blocked rs w = (b : Bool) → Fit rs w b → ⊥
+
+admit-row : (rs : List Lane) (w : Word) → So (back (due rs (received w)) free true) → Fit rs w true
+admit-row rs w = (due-exact rs (received w) free true).0
+
+block-row : (rs : List Lane) (w : Word) → back (due rs (received w)) free false ≡ false →
+    back (due rs (received w)) free true ≡ false → Blocked rs w
+block-row rs w f t false p = false≢true (sym f ∙ (due-exact rs (received w) free false).1 p)
+block-row rs w f t true p = false≢true (sym t ∙ (due-exact rs (received w) free true).1 p)
+
+pub original : Fit rows recorded true
+original = admit-row rows recorded refl
+
+pub altered : Blocked rows flipped
+altered = block-row rows flipped refl refl
+
+-- Erase three flag observations, retaining only the changed Known bit.
+pub known-alone : Blocked rows (star, flipped.1, star, star)
+known-alone = block-row rows (star, flipped.1, star, star) refl refl
+
+-- Relax just one mark at a time. The unmarked direct payload reads 1.
+-- It cannot explain a clear report. Either later X payload can.
+abbrev soften : Frame → Frame
+soften u = (u.0, (star, star, star), u.2)
+
+pub direct-alone : Blocked (collect (soften a) m z) flipped
+direct-alone = block-row (collect (soften a) m z) flipped refl refl
+
+pub middle-alone : Fit (collect a (soften m) z) flipped true
+middle-alone = admit-row (collect a (soften m) z) flipped refl
+
+pub late-alone : Fit (collect a m (soften z)) flipped true
+late-alone = admit-row (collect a m (soften z)) flipped refl
+
+-- Loosening the direct mark *can* account for Known on its own.
+pub direct-known : Fit (collect (soften a) m z) (star, flipped.1, star, star) true
+direct-known = admit-row (collect (soften a) m z) (star, flipped.1, star, star) refl
+
+-- A single checked statement with the source vectors as arguments.
+abbrev Case : Frame → Frame → Frame → Word → Word → Type 0
+Case u v w good bad =
+    ((u.0 ≡ n7 + n7) × (v.0 ≡ u.0 + n31) × (w.0 ≡ u.0 + n127) ×
+        (bad ≡ (good.0, hi, good.2, good.3))) ×
+    ((x : Bool) → Witness x (collect u v w) false) ×
+    Fit (collect u v w) good true × Blocked (collect u v w) bad ×
+    Blocked (collect u v w) (star, bad.1, star, star) ×
+    Blocked (collect (soften u) v w) bad ×
+    Fit (collect (soften u) v w) (star, bad.1, star, star) true ×
+    Fit (collect u (soften v) w) bad true × Fit (collect u v (soften w)) bad true
+
+pub certificate : Case a m z recorded flipped
+certificate = (indexed, hidden, original, altered, known-alone, direct-alone,
+    direct-known, middle-alone, late-alone)
+
+
+-- Put every sampled vector and both report words directly into the
+-- statement so the query hash commits to these literal arguments.
+
+pub literal : Case
+    @DIRECT@
+    @MIDDLE@
+    @LATE@
+    @GOOD@ @BAD@
+literal = certificate
