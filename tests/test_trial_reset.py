@@ -51,11 +51,36 @@ class DiagnosticTests(unittest.TestCase):
         check, hardware = variants(GUARDED)
         self.assertIn("!== 1'b1", check)
         self.assertNotIn("$error", hardware)
+        self.assertIn("initial begin", hardware)
+        self.assertEqual(check.count("\n"), GUARDED.count("\n"))
         self.assertEqual(len(hardware), len(GUARDED))
         self.assertEqual(hardware.index("assign pin"), GUARDED.index("assign pin"))
         for extra in ("x = 0;", "force a = 1;", "if (d) $stop;", "#10;", "/*", "end"):
             mixed = GUARDED.replace("$finish;", f"$finish; {extra}")
             self.assertEqual(variants(mixed), (mixed, mixed))
+
+    @unittest.skipUnless(YOSYS, "requires Yosys")
+    def test_diagnostic_is_one_generate_item(self):
+        header, rest = GUARDED.split("initial begin")
+        guard = "initial begin" + rest.split("assign pin")[0]
+        child = """module child #(parameter INV=0)(input d, output pin);
+assign pin=INV ? !d : d;
+endmodule
+"""
+        # The disabled initial is a generate body. Deleting it would
+        # disable the defparam and silently change the pin's polarity.
+        src = (
+            header + guard + "child u(d,pin);\nif (W==1)\n" + guard
+            + "defparam u.INV=1;\nendmodule\n" + child
+        )
+        w = project(src, observed=("d",)).window
+        self.assertEqual(w.event, -w.observed[0].ref)
+        # A check-only generate-if must not consume this original else.
+        for more in ("", guard.removeprefix("initial begin\n").removesuffix("end\n")):
+            multi = guard.removesuffix("end\n") + more + "end\n"
+            src = header + guard + "if (W==1)\n" + multi + "else assign pin=d;\nendmodule\n"
+            w = project(src, observed=("d",)).window
+            self.assertEqual(w.event, w.observed[0].ref)
 
     @unittest.skipUnless(YOSYS, "requires Yosys")
     def test_unknown_active_and_dynamic_guards(self):
@@ -147,11 +172,33 @@ endmodule
                     with self.assertRaises(Error):
                         trial_reset.Mask(regs, {**doc, **bad})
 
+    def test_aliased_vector_connectors(self):
+        for bounds in ("[1:0]", "[0:1]", "[0:-1]"):
+            with self.subTest(bounds=bounds):
+                src = (
+                    f"module dut(input clk,rst, input {bounds} d, output {bounds} y); "
+                    "assign y=d; endmodule\n"
+                )
+                args = {"observed": ("d", "y"), "event": "d[0] && !y[0]"}
+                with self.assertRaisesRegex(Error, "duplicates a probe"):
+                    project(src, **args)
+                with self.assertRaisesRegex(Error, "duplicates a probe"):
+                    project(src, observed=("d", "d[0]"), event="d[0]", ports=True)
+                p = project(src, ports=True, **args)
+                test = Trial(p, keep_pins=True)
+                self.assertEqual(test.report()["legal_words"], [0, 5, 10, 15])
+                self.assertEqual(test.report()["alarm_words"], [])
+                self.assertEqual(test.files(), Trial(p, record=test.record).files())
+                test.validate(90)
+                self.assertEqual(test.source.eda["observer_equivalence"]["pin_bits"], 4)
+
     def test_alias_connector(self):
         source = "module dut(input clk,rst,d,output wire y); assign y=d; endmodule\n"
         args = {"observed": ("d", "y"), "event": "d && !y"}
         with self.assertRaisesRegex(Error, "duplicates a probe"):
             project(source, **args)
+        with self.assertRaisesRegex(Error, "duplicates a probe"):
+            project(source, ports=True, observed=("d", "d[0]"), event="d")
         p = project(source, ports=True, **args)
         test = Trial(p, keep_pins=True)
         self.assertEqual(test.report()["pins_lsb"], ["d", "y"])

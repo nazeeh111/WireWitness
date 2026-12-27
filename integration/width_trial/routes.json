@@ -29,6 +29,38 @@
         "script": "d5313e15733ceff96dcd370c28017e020c33bb89bc8fb8727a39b5fe61027d9e",
         "top": "adapter"
       },
+      "fixed": {
+        "flops": 89,
+        "lut4": 138,
+        "observer": {
+          "SB_DFFESR": 1,
+          "SB_LUT4": 4
+        },
+        "pins": 87,
+        "ram": 0,
+        "routes": [
+          {
+            "global_buffers": 2,
+            "logic_cells": 162,
+            "mhz": 190.585,
+            "seed": 1
+          },
+          {
+            "global_buffers": 2,
+            "logic_cells": 162,
+            "mhz": 181.785,
+            "seed": 7
+          },
+          {
+            "global_buffers": 2,
+            "logic_cells": 162,
+            "mhz": 166.168,
+            "seed": 29
+          }
+        ],
+        "script": "0001601698afaeb69a1c86e334b833828903a8237501ed276610d2bd2df45726",
+        "top": "ww_attached"
+      },
       "hashes": {
         "adapter.sv": "156664d6bf449ccea9756cab78bd8560c1b319b090bc7b12c70789c595ff45e0",
         "attached.sv": "cf445567bd452de6075049dbd83a6abb7b33e7712a4de988a9ee2ed14af8e3e6",
@@ -62,6 +94,23 @@
         ],
         "script": "6fb4c81ab32ad954b86d24a96c65ec4a8500e864e5cf3d328ebf9fb50e558c5a",
         "top": "ww_attached"
+      },
+      "lut_cones": {
+        "baseline": {
+          "data_only": 120,
+          "monitor_only": 0,
+          "other_only": 3
+        },
+        "fixed": {
+          "data_only": 120,
+          "monitor_only": 4,
+          "other_only": 2
+        },
+        "installed": {
+          "data_only": 120,
+          "monitor_only": 3,
+          "other_only": 4
+        }
       }
     },
     "8x64": {
@@ -92,6 +141,38 @@
         ],
         "script": "a3a7bb24d6adb8f29eb9d01de35583d56434e1cb97894b5838204d4b7fc81fdf",
         "top": "adapter"
+      },
+      "fixed": {
+        "flops": 92,
+        "lut4": 116,
+        "observer": {
+          "SB_DFFESR": 1,
+          "SB_LUT4": 4
+        },
+        "pins": 94,
+        "ram": 0,
+        "routes": [
+          {
+            "global_buffers": 2,
+            "logic_cells": 137,
+            "mhz": 163.452,
+            "seed": 1
+          },
+          {
+            "global_buffers": 2,
+            "logic_cells": 137,
+            "mhz": 175.716,
+            "seed": 7
+          },
+          {
+            "global_buffers": 2,
+            "logic_cells": 137,
+            "mhz": 170.882,
+            "seed": 29
+          }
+        ],
+        "script": "0001601698afaeb69a1c86e334b833828903a8237501ed276610d2bd2df45726",
+        "top": "ww_attached"
       },
       "hashes": {
         "adapter.sv": "156664d6bf449ccea9756cab78bd8560c1b319b090bc7b12c70789c595ff45e0",
@@ -126,10 +207,27 @@
         ],
         "script": "6fb4c81ab32ad954b86d24a96c65ec4a8500e864e5cf3d328ebf9fb50e558c5a",
         "top": "ww_attached"
+      },
+      "lut_cones": {
+        "baseline": {
+          "data_only": 80,
+          "monitor_only": 0,
+          "other_only": 11
+        },
+        "fixed": {
+          "data_only": 80,
+          "monitor_only": 4,
+          "other_only": 10
+        },
+        "installed": {
+          "data_only": 72,
+          "monitor_only": 3,
+          "other_only": 11
+        }
       }
     }
   },
-  "driver": "da791a8628ee0b0be37587bfa95d5dbefda5ab2aea570c9e192a941b5ec0c973",
+  "driver": "9ca92c29a72af76bc17df93a6568bacebd67fd2e43d6a27cc3d00a836739b449",
   "nextpnr": "\"nextpnr-ice40\" -- Next Generation Place and Route (Version nextpnr-0.11.1-79-g22c5adf4)",
   "part": "hx8k-ct256",
   "target_mhz": 48,

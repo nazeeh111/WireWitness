@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from .expression import parse
-from .rtl import guarded_read
+from .rtl import guarded_read, port_positions
 from .spec import require
 
 
@@ -84,18 +84,22 @@ class Window:
 
     def taps(self, signals, depth, *, port_aliases=False):
         bits = self.circuit.expand(signals)
-        ports_only = port_aliases and all(k in self.circuit.ports for k in signals)
+        # Trial replay can supply either whole buses or expanded names.
+        # Use the same physical positions as the hardware wrapper.
+        ports = port_positions(self.circuit) if port_aliases else {}
+        ports_only = port_aliases and all(label in ports for label, _ in bits)
         labels, wires = set(), set()
         for label, w in bits:
             require(w != self.circuit.rst and w != self.circuit.clk, f"{label} is a control input")
             # Different bits can legitimately both be tied to zero or one.
             # Expanding a vector and naming one of its bits again is a duplicate
             # even when synthesis has replaced that bit by a constant.
+            position = ports.get(label, label)
             require(
-                label not in labels and (ports_only or w not in wires),
+                position not in labels and (ports_only or w not in wires),
                 f"{label} duplicates a probe bit in the same bundle",
             )
-            labels.add(label)
+            labels.add(position)
             if type(w) is int:
                 wires.add(w)
         return [
