@@ -8,7 +8,7 @@ KIT = build/community
 export PYTHONDONTWRITEBYTECODE := 1
 export PYTHONPATH := $(CURDIR)/src
 
-.PHONY: help pipeline-proof erasure-proof allocation-study allocation-proof allocation-placed allocation-compare ram-study ram-proof serv-study serv-proof pulse-study pulse-proof pulse-compare access-proof access-study memory-study memory-proof wide-axi window-proof window-study horizon-study horizon-proof tape-proof recurrence filters filter-proof restart-proof scan-study scan-proof flag-proof scan-check source bootstrap kernel community community-deps replay-checker replay-test replay-proof replay-rejections conformance check-logic quote adaptive-proof tracking-proof channel-proof axis-proof cell-proof channels peripherals channel-map lut-proof check-tour doctor test test-all test-ui test-live test-portable stress-observer demo studio tour bench integrated scaling scope arbiter fifo wheel release
+.PHONY: help trial-study pipeline-proof erasure-proof allocation-study allocation-proof allocation-placed allocation-compare ram-study ram-proof serv-study serv-proof pulse-study pulse-proof pulse-compare access-proof access-study memory-study memory-proof wide-axi window-proof window-study horizon-study horizon-proof tape-proof recurrence filters filter-proof restart-proof scan-study scan-proof flag-proof scan-check source bootstrap kernel community community-deps replay-checker replay-test replay-proof replay-rejections conformance check-logic quote adaptive-proof tracking-proof channel-proof axis-proof cell-proof channels peripherals channel-map lut-proof check-tour doctor test test-all test-ui test-live test-portable stress-observer demo studio tour bench integrated scaling scope arbiter fifo wheel release
 
 help:
 	@printf '%s\n' \
@@ -22,6 +22,7 @@ help:
 	  'make replay-proof  Check the pure replay spec and literal mailbox bytes with both kernels' \
 	  'make replay-rejections  Require named proof failures for 26 changes to the checker' \
 	  'make conformance    Run all 13824 two-gate monitors against Icarus' \
+	  'make trial-study    Replay trigger tests, compare references and route both AXI adapters' \
 	  'make check-logic   Run both AnTT core checkers against the project theorems' \
 	  'make quote         Re-check a concrete six-question transcript in AnTT' \
 	  'make adaptive-proof Prove the router reading policy and its optimal cost in AnTT' \
@@ -116,6 +117,18 @@ replay-rejections:
 	$(PYTHON) tests/frames/changes.py --out build/replay-changes.json
 	cmp docs/evidence/replay-changes.json build/replay-changes.json
 
+trial-study:
+	$(PYTHON) -B tools/drive_lab.py --build
+	$(PYTHON) -B tools/drive_lab.py --replay
+	$(PYTHON) -B benchmarks/trial/run.py --native --compare --receipts build/trial-native.json
+	cmp benchmarks/trial/native.json build/trial-native.json
+	$(PYTHON) -B benchmarks/trial/audit.py
+	$(PYTHON) -B integration/axis_scan/trial/study.py --out build/traffic-study
+	$(PYTHON) -B integration/axis_scan/trial/quote.py --out build/axis-quote --study build/traffic-study
+	$(PYTHON) -B integration/width_trial/measure.py --out build/width
+	$(PYTHON) -B integration/width_trial/route.py --study build/width --out build/placement
+	$(PYTHON) -B integration/width_trial/audit.py --study build/width --placement build/placement
+
 conformance:
 	$(PYTHON) tests/frames/conformance.py --icarus --out build/conformance.json
 	cmp docs/evidence/conformance.json build/conformance.json
@@ -204,6 +217,7 @@ tour:
 	$(PYTHON) tools/deep_lab.py --render
 	$(PYTHON) tools/state_lab.py --render
 	$(PYTHON) tools/trigger_lab.py --render
+	$(PYTHON) -B tools/drive_lab.py --render
 	$(PYTHON) tools/identity.py
 
 check-tour:

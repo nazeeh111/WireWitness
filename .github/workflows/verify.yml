@@ -99,7 +99,7 @@ jobs:
               else:
                   print(line)
           PY
-      - name: Reject marking a positive anywhere as a first rise or a masked edge as a direct read
+      - name: Verify site theorem mutation controls
         run: |
           set -euo pipefail
           export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
@@ -118,29 +118,8 @@ jobs:
           trap report EXIT
           : > build/action.log
           exec > >(tee -a build/action.log) 2>&1
-          export ANTT_CACHE_DIR="$GITHUB_WORKSPACE/build/readback/sites/artifacts"
-          cd build/readback/sites
-          python3 -B - <<'PY'
-          from pathlib import Path
-          import subprocess
-          path=Path('src/Lib.antt')
-          original=path.read_text()
-          for old,new,expected in [
-           ('take _ false tail = tail','take _ false tail = []','keep'),
-           ('step true p q eq = inl refl','step true p q eq = inr (refl, true≢false)','step'),
-           ('mark e x false → f x ≡ true → hit l e ≡ true','mark e x true → f x ≡ true → hit l e ≡ true','site-coverage'),
-           ('(le_trans costs budget)','(le_trans budget costs)','site-clocks')]:
-              assert original.count(old)==1
-              path.write_text(original.replace(old,new))
-              p=subprocess.run(['antt','check','--arena-nodes','4194304','-j','1','src'],capture_output=True,text=True,timeout=110)
-              log=p.stdout+p.stderr
-              hits=[line for line in log.splitlines() if 'TypeMismatch' in line and expected in line]
-              print(expected, p.returncode, hits[:1],flush=True)
-              if not p.returncode or not hits:print(log[:480])
-              assert p.returncode and hits
-          path.write_text(original)
-          PY
-      - name: Replay actual reset traces and independent AXI instance
+          python3 -B tests/check_site_rejections.py
+      - name: Regenerate all trials and check the saved hardware and measurements
         run: |
           set -euo pipefail
           export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
@@ -159,9 +138,5 @@ jobs:
           trap report EXIT
           : > build/action.log
           exec > >(tee -a build/action.log) 2>&1
-          python3 -B tests/test_trial.py -v
-          python3 -B integration/axis_scan/trial/study.py --out build/traffic-study
-          python3 -B integration/axis_scan/trial/quote.py --out build/axis-quote --study build/traffic-study
-          python3 -B integration/width_trial/measure.py --out build/width
-          python3 -B integration/width_trial/route.py --study build/width --out build/placement
-          python3 -B integration/width_trial/audit.py --study build/width --placement build/placement
+          make trial-study
+          make test-ui
