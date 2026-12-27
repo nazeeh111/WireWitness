@@ -65,11 +65,20 @@ def simulate(sources, result, target, *, change=False):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--out", type=Path, default=ROOT / "build/arbiter", help="fresh output directory")
-    p.add_argument("--cache", type=Path, default=ROOT / "build/verilog-axis", help="pinned RTL cache")
+    p.add_argument(
+        "--cache", type=Path, help="optionally fetch or verify upstream RTL in this directory"
+    )
     args = p.parse_args()
     out = args.out.resolve()
     cfg = json.loads((HERE / "project.json").read_bytes())
-    sources = [fetch(args.cache / k, BASE + k, DIGESTS[k]).resolve() for k in cfg["sources"]]
+    sources = []
+    for name in cfg["sources"]:
+        source = HERE / name
+        if args.cache:
+            source = fetch(args.cache / name, BASE + name, DIGESTS[name])
+        if source.is_symlink() or not source.is_file() or sha(source) != DIGESTS[name]:
+            raise SystemExit(f"Missing or changed arbiter input {name}")
+        sources.append(source.resolve())
     out.mkdir(exist_ok=False, parents=True)
     for src in sources:
         shutil.copyfile(src, out / src.name)

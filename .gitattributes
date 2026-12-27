@@ -1,3 +1,5 @@
-# The registered upstream SPI input and its notice are byte-for-byte copies.
+# Preserve the original bytes of upstream inputs and notices.
 integration/spi/SPI_Master.v -text whitespace=-trailing-space
 integration/spi/LICENSE -text
+integration/arbiter/arbiter.v -text
+integration/arbiter/priority_encoder.v -text

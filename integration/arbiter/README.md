@@ -1,6 +1,6 @@
 # Decode a missing grant on an upstream round-robin arbiter
 
-[Alex Forencich's arbiter](https://github.com/alexforencich/verilog-axis/blob/48ff7a7e2ef782cf778d47910cf85835c64b1bce/rtl/arbiter.v) and [priority encoder](https://github.com/alexforencich/verilog-axis/blob/48ff7a7e2ef782cf778d47910cf85835c64b1bce/rtl/priority_encoder.v) are fetched at one pinned revision under their permissive source notices. No source patches are applied. The [project](project.json) selects four ports, round-robin arbitration, low-index priority and blocking until acknowledgement.
+[Alex Forencich's arbiter](https://github.com/alexforencich/verilog-axis/blob/48ff7a7e2ef782cf778d47910cf85835c64b1bce/rtl/arbiter.v) and [priority encoder](https://github.com/alexforencich/verilog-axis/blob/48ff7a7e2ef782cf778d47910cf85835c64b1bce/rtl/priority_encoder.v) are included unchanged at one pinned revision with both MIT notices. The [project](project.json) selects four ports, round-robin arbitration, low-index priority and blocking until acknowledgement.
 
 Suppose you need a trigger whenever port zero has a grant but has not acknowledged it. You already observe the encoded index, valid bit and acknowledgement for port zero. Must you also tap the direct one-hot grant line?
 
@@ -8,7 +8,7 @@ Suppose you need a trigger whenever port zero has a grant but has not acknowledg
 make arbiter
 ```
 
-The [driver](run.py) verifies both source digests, runs three native builds, replays each and simulates the resulting source attachment. Use `python3 integration/arbiter/run.py --out build/another-run` for a fresh run. The [recorded results](results.json) separate observation prices from standalone iCE40 synthesis counts.
+The [driver](run.py) verifies the digests of [arbiter.v](arbiter.v) and [priority_encoder.v](priority_encoder.v), runs three native builds, replays each and simulates the resulting source attachment. The default path works offline once the tools are installed. Add `--cache build/verilog-axis` to the Python command to fetch or verify the same revision independently. Use `python3 integration/arbiter/run.py --out build/another-run` for a fresh run. The [recorded results](results.json) separate observation prices from standalone iCE40 synthesis counts.
 
 | Entry | Additional price | What happens |
 | --- | ---: | --- |
