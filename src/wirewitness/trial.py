@@ -8,7 +8,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 
-from . import proof, reach
+from . import proof, reach, trial_readings
 from .common import Budget, ProcessFailure, canonical, execute, tool
 from .engine import (
     Project,
@@ -22,7 +22,7 @@ from .hardware import probe_map
 from .plant import Plant, live_registers, pack_words
 from .rtl import Circuit
 from .spec import integer, load_project, require
-from .trial_claims import claims
+from .trial_claims import claims, witnesses
 from .trial_model import Campaign
 from .trial_rtl import fault_monitor, testbench
 from .trial_search import plan
@@ -116,7 +116,8 @@ class Trial:
         if record is not None:
             require(
                 isinstance(record, dict)
-                and set(record) == {"format", "family", "projected", "origin", "plant", "plan"}
+                and set(record)
+                == {"format", "family", "projected", "origin", "plant", "plan", "readings"}
                 and record["format"] == FORMAT
                 and type(record["projected"]) is bool
                 and isinstance(record["origin"], dict)
@@ -137,7 +138,12 @@ class Trial:
         else:
             route = record["plan"]
         self.steps, self.lower = _read_plan(c, route)
+        readings = (
+            trial_readings.propose(c, self.steps, budget) if record is None else record["readings"]
+        )
+        self.examples = trial_readings.apply(c, self.steps, readings)
         self.record = {
+            "readings": readings,
             "format": FORMAT,
             "family": family,
             "projected": projected,
@@ -149,13 +155,15 @@ class Trial:
             *r.problems,
             *self.plant.problems,
             *claims(c, self.plant, columns, self.steps, route, self.lower),
+            witnesses(c, self.steps, self.examples),
         ]
         self.trees = None
         self.rival = c.goals[c.missing[0] if c.missing else 0]
         self.raw = [i for i, x in enumerate(self.steps, 1) if x and x["raw"]]
         self.read = [i for i, x in enumerate(self.steps, 1) if x and x["read"]]
+        require(len(self.raw) >= len(route["raw_cover"]), "Readings contradict the minimum raw price")
         self.bench = testbench(self.project, self.plant.inputs, pins, self.steps)
-        self.bad = fault_monitor(len(pins), self.rival, [w for w in c.table if c.table[w]])
+        self.bad = fault_monitor(len(pins), self.rival, [w for w in c.table if c.table[w]], c.family)
         budget.remaining()
 
     def certify(self, trees=None, timeout=120):
@@ -201,6 +209,9 @@ class Trial:
             "clock_optimal": self.lower == len(self.steps),
             "raw_edges": self.raw,
             "sticky_edges": self.read,
+            "readings": self.examples,
+            "read_lower_on_drive": sum(x["packed"] for x in self.examples),
+            "read_optimal_on_drive": all(x["packed"] for x in self.examples),
             "steps": self.steps,
             "proof": "rattle" if self.trees else "unchecked",
         }
@@ -337,6 +348,14 @@ def run(args):
     for field, what in (("raw_edges", "Read alarm before"), ("sticky_edges", "Read sticky after")):
         if r[field]:
             print(f"  {what} edges  " + ", ".join(map(str, r[field])))
+    if r["read_optimal_on_drive"]:
+        print(
+            f"  This drive needs at least {len(r['readings'])} readings. The test attains that bound."
+        )
+    else:
+        print(
+            f"  Every chosen reading is essential. On this drive the minimum lies between {r['read_lower_on_drive']} and {len(r['readings'])}."
+        )
     print("  Evidence replayed by both native Rattle programs.")
     if not args.no_eda:
         print("  Icarus passed the monitor and caught the generated alternative.")

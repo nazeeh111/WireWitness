@@ -1,0 +1,206 @@
+-- A raw sample observes the pre-edge combinational alarm, even when a
+-- previous hit has already forced every subsequent sticky level high.
+-- Charge one unit per actual sample. Boolean covers pay once per word.
+from std.Bool use Bool, true, false, false≢true, true≢false
+from std.List use List, [], ◌∷◌, length
+from std.Logic use ◌⊎◌, inl, inr, ◌↔◌, ◌≢◌
+from std.Nat use ℕ, suc, ◌≤◌, le_refl, le_step, le_trans, zero-le, suc-le-suc
+from std.Path use refl, sym, ap, subst, ◌≡◌, ◌∙◌
+from firsthit use Visible, Tested, Pass, suite-iff, single-entry, fault
+from cube use In, Rows, eval, add-law, remove-law, Minimal, Below, relax
+
+abbrev add-bit : Bool → ℕ → ℕ
+add-bit true n = suc n
+add-bit false n = n
+
+step : (b : Bool) (n m : ℕ) → n ≤ suc m → add-bit b n ≤ suc (add-bit b m)
+step false n m bounded = bounded
+step true n m bounded = suc-le-suc bounded
+
+head-step : (b : Bool) (n : ℕ) → suc n ≤ suc (add-bit b n)
+head-step false n = le_refl (suc n)
+head-step true n = le_step (le_refl (suc n))
+
+mod _ {W : Type 0} where
+    abbrev pub Unique : List W → Type 0
+    Unique [] = Unit {0}
+    Unique (x ∷ xs) = (In x xs → ⊥) × Unique xs
+
+    abbrev pub charge : (W → Bool) → List W → ℕ
+    charge b [] = 0
+    charge b (x ∷ xs) = add-bit (b x) (charge b xs)
+
+    empty : (xs : List W) → charge (λ _. false) xs ≡ 0
+    empty [] = refl
+    empty (x ∷ xs) = empty xs
+
+    mod _ (dec : (x y : W) → Dec (x ≡ y)) where
+        abbrev set : (b : W → Bool) (x y : W) → Dec (x ≡ y) → Bool
+        set b x y (yes _) = true
+        set b x y (no _) = b y
+
+        abbrev put : (W → Bool) → W → W → Bool
+        put b x y = set b x y (dec x y)
+
+        abbrev pub bought : List W → W → Bool
+        bought [] = λ _. false
+        bought (x ∷ raw) = put (bought raw) x
+
+        active : (raw : List W) (y : W) → In y raw → bought raw y ≡ true
+        active [] y p = absurd p
+        active (x ∷ raw) y p = proof (dec x y) (active raw y)
+          where
+            proof : (d : Dec (x ≡ y)) → (In y raw → bought raw y ≡ true) → set (bought raw) x y d ≡ true
+            proof (yes _) tail = refl
+            proof (no neq) tail = elim p [
+                inl here ↦ absurd (neq (sym here))
+              | inr rest ↦ tail rest ]
+
+        absent : (b : W → Bool) (x : W) (xs : List W) → (In x xs → ⊥) →
+            charge (put b x) xs ≡ charge b xs
+        absent b x [] miss = refl
+        absent b x (y ∷ ys) miss = proof (dec x y) (absent b x ys (λ found. miss (inr found)))
+          where
+            proof : (d : Dec (x ≡ y)) → charge (put b x) ys ≡ charge b ys →
+                add-bit (set b x y d) (charge (put b x) ys) ≡
+                charge b (y ∷ ys)
+            proof (yes eq) tail = absurd (miss (inl eq))
+            proof (no _) tail = ap (add-bit (b y)) tail
+
+        increment : (b : W → Bool) (x : W) (xs : List W) → Unique xs →
+            charge (put b x) xs ≤ suc (charge b xs)
+        increment b x [] distinct = zero-le
+        increment b x (y ∷ ys) distinct = proof (dec x y) (increment b x ys distinct.1)
+          where
+            proof : (d : Dec (x ≡ y)) → charge (put b x) ys ≤ suc (charge b ys) →
+                add-bit (set b x y d) (charge (put b x) ys) ≤
+                suc (charge b (y ∷ ys))
+            proof (yes eq) tail =
+                let same = absent b x ys (λ h. distinct.0 (subst (λ t. In t ys) eq h)) in
+                subst (λ n. suc n ≤ suc (charge b (y ∷ ys))) (sym same)
+                    (head-step (b y) (charge b ys))
+            proof (no _) tail = step (b y) _ _ tail
+
+        pub paid-at-most : (pool raw : List W) → Unique pool → charge (bought raw) pool ≤ length raw
+        paid-at-most pool [] distinct = subst (λ n. n ≤ 0) (sym (empty pool)) zero-le
+        paid-at-most pool (x ∷ raw) distinct =
+            le_trans (increment (bought raw) x pool distinct)
+                (suc-le-suc (paid-at-most pool raw distinct))
+
+-- Every quiet-prefix sample is a visible word of the legal language.
+mod _ {W : Type 0} (f : W → Bool) (lang : List W → Type 0)
+      (prefix : (x : W) (xs : List W) → lang (x ∷ xs) → lang xs) where
+    pub visible-prefix : (xs : List W) → lang xs → (w : W) → Tested f xs w → Visible f lang w
+    visible-prefix [] ok w seen = absurd seen
+    visible-prefix (a ∷ xs) ok w (inl head) =
+        (xs, subst (λ x. lang (x ∷ xs)) (sym head.0) ok, head.1)
+    visible-prefix (a ∷ xs) ok w (inr tail) = visible-prefix xs (prefix a xs ok) w tail
+
+bits : (a b : Bool) → (a ≡ b) ⊎ (a ≢ b)
+bits false false = inl refl
+bits false true = inr false≢true
+bits true false = inr true≢false
+bits true true = inl refl
+
+mod _ {W : Type 0} (f g : W → Bool) where
+    pub compare : (xs : List W) →
+        ((x : W) → In x xs → f x ≡ g x) ⊎ ((x : W) × In x xs × (f x ≢ g x))
+    compare [] = inl (λ x p. absurd p)
+    compare (a ∷ xs) = elim (bits (f a) (g a)) [
+        inr fail ↦ inr (a, inl refl, fail)
+      | inl agree ↦ elim (compare xs) [
+            inr fail ↦ inr (fail.0, inr fail.1, fail.2)
+          | inl ok ↦ inl (λ x p. elim p [
+                inl here ↦ ap f here ∙ agree ∙ ap g (sym here)
+              | inr later ↦ ok x later ]) ] ]
+
+-- A group is mandatory if one permitted competitor can fail somewhere
+-- legal and every legal disagreement lies inside this group.
+mod _ {W C : Type 0} (alarm : C → W → Bool) (f : W → Bool) (legal : W → Type 0) where
+    abbrev pub Rival : (W → Type 0) → Type 0
+    Rival group = (c : C) × ((x : W) × legal x × (f x ≢ alarm c x)) ×
+        ((x : W) → legal x → f x ≢ alarm c x → group x)
+
+    mod _ {D : Type 0} (drive : D → List W) (raw : List W) where
+        abbrev pub Complete : Type 0
+        Complete = (c : C) → Pass f drive (λ x. In x raw) (alarm c) →
+            (x : W) → legal x → f x ≡ alarm c x
+
+        mod _ (lang : List W → Type 0)
+            (prefix : (x : W) (xs : List W) → lang (x ∷ xs) → lang xs)
+            (live : (x : W) → Visible f lang x → legal x)
+            (ok : (i : D) → lang (drive i))
+            (direct : (x : W) → In x raw → legal x) where
+            pub hidden-hit : Complete → (group : W → Type 0) → Rival group →
+                ((x : W) → group x → Visible f lang x → ⊥) →
+                (x : W) × In x raw × group x
+            hidden-hit complete group r blind = elim (compare f (alarm r.0) raw) [
+                inr bad ↦ (bad.0, bad.1, r.2 bad.0 (direct bad.0 bad.1) bad.2)
+              | inl same ↦
+                  let visible : (x : W) → Visible f lang x → f x ≡ alarm r.0 x =
+                      λ x seen. elim (bits (f x) (alarm r.0 x)) [
+                           inl agree ↦ agree
+                         | inr bad ↦ absurd (blind x (r.2 x (live x seen) bad) seen) ] in
+                  let pass = (suite-iff f drive (λ x. In x raw) (alarm r.0)).1 (λ x seen.
+                      elim seen [
+                          inl h ↦ same x h
+                        | inr p ↦ visible x (visible-prefix f lang prefix (drive p.0) (ok p.0) x p.1) ]) in
+                  absurd (r.1.2 (complete r.0 pass r.1.0 r.1.1)) ]
+
+            -- A raw schedule may repeat a word or sample unrelated words.
+            -- Its projection onto the finite pool has no greater price.
+            pub raw-lower : {G : Type 0} (dec : (x y : W) → Dec (x ≡ y))
+                (pool : List W) → Unique pool → (hit : G → W → Type 0) →
+                ((g : G) → Rival (hit g)) →
+                ((g : G) (x : W) → hit g x → Visible f lang x → ⊥) →
+                ((g : G) (x : W) → legal x → hit g x → In x pool) →
+                (n : ℕ) →
+                ((b : W → Bool) → ((g : G) → (x : W) × In x pool × (b x ≡ true) × hit g x) →
+                    n ≤ charge b pool) →
+                Complete → n ≤ length raw
+            raw-lower dec pool unique hit rivals blind present n bound complete =
+                le_trans (bound (bought dec raw) (λ g.
+                    let x = hidden-hit complete (hit g) (rivals g) (blind g) in
+                    (x.0, present g x.0 (direct x.0 x.1) x.2, active dec raw x.0 x.1, x.2)))
+                    (paid-at-most dec pool raw unique)
+-- The hidden groups used by the compiler. For all Boolean functions a
+-- single table entry suffices. A cube may require several words at once.
+mod _ {W : Type 0} (f : W → Bool) (legal : W → Type 0) where
+    pub boolean-rival : (dec : (x y : W) → Dec (x ≡ y)) (x : W) → legal x →
+        Rival (λ (g : W → Bool). g) f legal (λ y. x ≡ y)
+    boolean-rival dec x ok =
+        let law = single-entry dec f x in
+        (fault dec f x, (x, ok, law.0), λ y allowed diff. elim (dec x y) [
+            yes eq ↦ eq
+          | no bad ↦ absurd (diff (law.1 y bad)) ])
+
+    mod _ {L : Type 0} (atom : L → W → Bool) where
+        pub positive-rival : (target : List L) → ((x : W) → legal x → f x ≡ eval atom target x) →
+            (l : L) (x : W) → legal x → f x ≡ true → atom l x ≡ false →
+            Rival (eval atom) f legal (λ y. (f y ≡ true) × (atom l y ≡ false))
+        positive-rival target exact l x ok on off =
+            let law = add-law atom f legal target exact l in
+            (l ∷ target, (x, ok, (law x ok).1 (on, off)), λ y valid. (law y valid).0)
+
+        pub negative-rival : (domain : Rows legal) (literals : List L) →
+            ((l : L) → In l literals) → (x : W) → Minimal atom f legal x →
+            Rival (eval atom) f legal
+                (λ y. (f y ≡ false) × Below atom f legal y x × Below atom f legal x y)
+        negative-rival domain literals all x small =
+            let law = remove-law atom f legal domain literals all x in
+            (relax atom f legal domain literals all x,
+             (x, small.0, (law x small.0).1 (small.1, λ l fixed ok. ok)),
+             λ y ok diff. let t = (law y ok).0 diff in
+                (t.0, t.1, small.2 y ok t.0 t.1))
+mod _ {W : Type 0} (dec : (x y : W) → Dec (x ≡ y)) where
+    full : (b : W → Bool) (xs : List W) → ((x : W) → In x xs → b x ≡ true) →
+        charge b xs ≡ length xs
+    full b [] all = refl
+    full b (x ∷ xs) all = ap (λ v. add-bit v (charge b xs)) (all x (inl refl)) ∙
+        ap suc (full b xs (λ w h. all w (inr h)))
+
+    pub distinct-cost : (pool raw : List W) → Unique pool →
+        ((x : W) → In x pool → In x raw) → length pool ≤ length raw
+    distinct-cost pool raw unique hit =
+        let paid = full (bought dec raw) pool (λ x h. active dec raw x (hit x h)) in
+        subst (λ n. n ≤ length raw) paid (paid-at-most dec pool raw unique)

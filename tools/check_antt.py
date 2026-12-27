@@ -100,6 +100,45 @@ JOBS = [
         ),
     ),
     (
+        "rawbound",
+        "theory/rawbound/Lib.antt",
+        (),
+        (
+            "paid-at-most",
+            "visible-prefix",
+            "hidden-hit",
+            "raw-lower",
+            "boolean-rival",
+            "positive-rival",
+            "negative-rival",
+            "distinct-cost",
+        ),
+    ),
+    (
+        "readcount",
+        "theory/readcount/Lib.antt",
+        (),
+        (
+            "tag-safe",
+            "unique-tag",
+            "four-raw",
+            "nine-necessary",
+            "quoted-exact",
+            "read-minimum",
+        ),
+    ),
+    (
+        "disjoint",
+        "theory/disjoint/Lib.antt",
+        (),
+        (
+            "detect",
+            "essential",
+            "reading-bound",
+            "every-prefix",
+        ),
+    ),
+    (
         "observability",
         "theory/src/Lib.antt",
         (),
@@ -1439,6 +1478,16 @@ def check(args, folder):
         chain = {
             "cube": ("firsthit",),
             "sparse": ("firsthit",),
+            "rawbound": (
+                "firsthit",
+                "cube",
+            ),
+            "readcount": (
+                "firsthit",
+                "cube",
+                "rawbound",
+            ),
+            "disjoint": ("firsthit",),
             "sticky": ("access",),
             "allocation": ("access", "sticky"),
             "plans": ("access", "sticky", "allocation"),

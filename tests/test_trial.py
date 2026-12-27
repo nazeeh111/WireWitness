@@ -11,12 +11,12 @@ from unittest.mock import patch
 
 from trial_cases import stress_cases, two_state_cases
 
-from wirewitness import proof, replay
+from wirewitness import proof, replay, trial_readings
 from wirewitness.common import Budget, Error, Limit, canonical
 from wirewitness.engine import Project, write_files
 from wirewitness.spec import load_project, nets
 from wirewitness.trial import Trial, _read_plan
-from wirewitness.trial_claims import clock_bound, minimum_raw, passes
+from wirewitness.trial_claims import clock_bound, minimum_raw, passes, witnesses
 from wirewitness.trial_model import Campaign, differences
 from wirewitness.trial_search import drive, plan
 
@@ -116,6 +116,21 @@ class ModelTests(unittest.TestCase):
         steps[-1]["raw"] = False
         self.assertFalse(closes(passes(c, steps)))
 
+    def test_one_site_cannot_pay_twice(self):
+        # Two singleton witnesses at two low readings. Repeated coverage
+        # at the unselected suffix invalidates a claimed packing.
+        c = Campaign(1, [0], [(0, i, 0, 0, i) for i in (0, 1)], "boolean")
+        steps = c.play([[-1, 0], [0, 0], [-1, 0], [1, 0], [-1, 0], [0, 0], [1, 0]])
+        examples = trial_readings.apply(c, steps, [[3, [0]], [7, [1]]])
+        self.assertTrue(closes(witnesses(c, steps, examples)))
+        self.assertEqual(sum(x["packed"] for x in examples), 1)
+        self.assertTrue(closes(passes(c, steps)))
+        with self.assertRaisesRegex(Error, "deletion witness"):
+            trial_readings.apply(c, steps, [[3, [0]], [7, [0]]])
+        for x in examples:
+            x["packed"] = True
+        self.assertFalse(closes(witnesses(c, steps, examples)))
+
     def test_only_one_reset_image_and_combinational_events(self):
         with self.assertRaisesRegex(Error, "one reset image"):
             Campaign(1, [0, 1], [], "boolean")
@@ -187,6 +202,16 @@ class ModelTests(unittest.TestCase):
                         self.assertFalse(closes(minimum_raw(c, cost[0] + 1)))
                     if c.family == "boolean" or c.width <= 7:
                         self.assertTrue(closes(passes(c, steps)))
+                    chosen = trial_readings.propose(c, steps, Budget(60))
+                    explained = trial_readings.apply(c, steps, chosen)
+                    self.assertTrue(closes(witnesses(c, steps, explained)))
+                    self.assertTrue(closes(passes(c, steps)))
+                    for x in explained:
+                        self.assertEqual(
+                            trial_readings.different(steps, x["flips"])
+                            & trial_readings.selected(steps),
+                            {2 * (x["edge"] - 1) + int(x["signal"] == "sticky")},
+                        )
                     alt, _ = plan(c, Budget(60), 0)
                     slower, lower = _read_plan(c, alt)
                     self.assertLessEqual(lower, bound)
@@ -241,6 +266,10 @@ class RTLTests(unittest.TestCase):
                 (len(r["raw_edges"]), r["clock_lower"], r["clocks"]), (paid, clocks, clocks)
             )
             self.assertEqual(r["minimum_raw"], 1)
+            self.assertEqual(r["read_lower_on_drive"], 3)
+            self.assertTrue(r["read_optimal_on_drive"])
+            self.assertEqual(len(r["readings"]), 3)
+            self.assertEqual(len(r["sticky_edges"]), 3 - paid)
             self.assertEqual(r["status"] == "over_budget", allowance == 0)
             trial.validate(120)
 

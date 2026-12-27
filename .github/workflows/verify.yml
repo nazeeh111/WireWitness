@@ -28,7 +28,7 @@ jobs:
           github-token: ${{ github.token }}
       - name: Prove and compile the kernel with pinned community dependencies
         run: ulimit -v 8388608 && make community JOBS=2
-      - name: Check both first-hit and conjunction libraries through both AnTT kernels
+      - name: Check both AnTT kernels on necessity and global sample costs
         run: |
           set -euo pipefail
           export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
@@ -51,25 +51,47 @@ jobs:
           import sys
           sys.path.insert(0,'tools')
           import check_antt
-          check_antt.JOBS=[job for job in check_antt.JOBS if job[0] in ("firsthit","cube","sparse")]
+          check_antt.JOBS=[job for job in check_antt.JOBS if job[0] in ("rawbound","disjoint","readcount")]
           assert len(check_antt.JOBS)==3
           sys.argv=['check_antt','--out','build/test-cost.json']
           check_antt.main()
           PY
+      - name: Record the theorems result for independent reproduction
+        run: |
+          set -euo pipefail
+          export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
+          export PYTHONPATH="$GITHUB_WORKSPACE/src"
+          report() {
+            rc=$?
+            if [ "$rc" -ne 0 ];then
+              python3 -B - <<'ERROR_NOTE'
+          from pathlib import Path
+          txt=Path("build/action.log").read_text(errors="replace")[-3050:]
+          print("::error::"+txt.replace("%","%25").replace("\n","%0A").replace("\r","%0D"))
+          ERROR_NOTE
+            fi
+            exit "$rc"
+          }
+          trap report EXIT
+          : > build/action.log
+          exec > >(tee -a build/action.log) 2>&1
           python3 -B - <<'PY'
           import json,zlib,base64,hashlib
           from pathlib import Path
-          result=json.loads(Path('build/test-cost.json').read_bytes())
-          assert len(result["libraries"]["firsthit"]["claims"])==28
-          assert len(result["libraries"]["cube"]["claims"])==17
-          assert sum(v['declarations'] for v in result["libraries"].values())==184
-          assert len(result["libraries"]["sparse"]["claims"])==12
-          data=(json.dumps(result,sort_keys=True,indent=2)+"\n").encode()
+          src=Path('build/test-cost.json')
+          if src.is_dir():
+              data=json.dumps({p.name:p.read_text() for p in sorted(src.iterdir()) if p.name!='report.html'}, separators=(',',':')).encode()
+          else:
+              data=src.read_bytes()
           compressed=base64.b64encode(zlib.compress(data,level=9)).decode()
-          assert len(compressed)<=30000
-          print("::notice title=source::wirewitness-json "+hashlib.sha256(data).hexdigest()+" "+str(len(compressed)))
-          for start in range(0,len(compressed),3700):
-              print(f"::notice title=measured-{start}::wirewitness-chunk {start} "+compressed[start:start+3700])
+          print("::notice title=theorems::ww-trial theorems "+hashlib.sha256(data).hexdigest()+" "+str(len(compressed)))
+          for start in range(0,len(compressed),3650):
+              head=f'theorems-{start}'
+              line=f'ww-trial-chunk theorems {start} '+compressed[start:start+3650]
+              if start<3650*9:
+                  print(f"::notice title={head}::{line}")
+              else:
+                  print(line)
           PY
       - name: Try 2048 transducers, 2996 cube tables, sparse exceptions and negative controls
         run: |
@@ -91,7 +113,27 @@ jobs:
           : > build/action.log
           exec > >(tee -a build/action.log) 2>&1
           python3 -B tests/test_trial.py -v
-      - name: Test both fault families using Rattle, Yosys and the emitted Icarus harnesses
+      - name: Exhaust the three AXI environments and compare all six paired replays
+        run: |
+          set -euo pipefail
+          export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
+          export PYTHONPATH="$GITHUB_WORKSPACE/src"
+          report() {
+            rc=$?
+            if [ "$rc" -ne 0 ];then
+              python3 -B - <<'ERROR_NOTE'
+          from pathlib import Path
+          txt=Path("build/action.log").read_text(errors="replace")[-3050:]
+          print("::error::"+txt.replace("%","%25").replace("\n","%0A").replace("\r","%0D"))
+          ERROR_NOTE
+            fi
+            exit "$rc"
+          }
+          trap report EXIT
+          : > build/action.log
+          exec > >(tee -a build/action.log) 2>&1
+          python3 -B integration/axis_scan/trial/study.py --out build/traffic-study
+      - name: Record the axis result for independent reproduction
         run: |
           set -euo pipefail
           export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
@@ -111,50 +153,285 @@ jobs:
           : > build/action.log
           exec > >(tee -a build/action.log) 2>&1
           python3 -B - <<'PY'
-          import subprocess,json,hashlib,time
+          import json,zlib,base64,hashlib
           from pathlib import Path
-          items=[
-          ('axis','integration/axis_scan/project.json', [(1,7),(4,21)]),
-          ('reserve','examples/trial/reserve/project.json', [(1,9),(3,11)]),
-          ('coverage','examples/trial/coverage/project.json',[(2,5),(7,10)]),
-          ('mailbox','src/wirewitness/examples/mailbox.json',[(0,5),(0,9)]),
-          ('phase','src/wirewitness/examples/phase.json',[(0,6),(0,9)]),
-          ('arbiter','integration/arbiter/project.json',[(0,6),(0,11)])]
-          src=Path("integration/stream_fifo")
-          cfg=json.loads((src/"project.json").read_text())
-          cfg.update(observed=['i_wr','o_full'])
-          cfg.pop('candidates')
-          f=Path('build/fifo')
-          f.mkdir()
-          for k in cfg["sources"]:
-           (f/k).write_bytes((src/k).read_bytes())
-          (f/'project.json').write_text(json.dumps(cfg))
-          items.append(('fifo',str(f/'project.json'),[(0,11),(0,12)]))
-          for case,path,costs in items:
-           reports=[]
-           for family,score in zip(('cube','boolean'),costs):
-            cmd=['./ww','trial',path,'--timeout','420','--json']
-            if case=='mailbox':cmd+=['--history','0']
-            out=Path('build')/(case+'-'+family)
-            t=time.monotonic()
-            print('Build',case,family,flush=True)
-            report=subprocess.check_output([*cmd,'--family',family,'-o',out],timeout=580)
-            r=json.loads(report)
-            assert report==subprocess.check_output([*cmd,'--replay',out],timeout=580)
-            assert (r['minimum_raw'],r['clocks'])==score and r['clock_optimal']
-            closed=out/'closed.ww'
-            proof=json.loads((out/'proof.json').read_bytes())
-            verdict=json.loads(subprocess.check_output(['./ww','replay',closed,'--json']))
-            assert verdict['replay_sha256']==proof['replay_sha256']
-            assert proof['transcript_sha256']==hashlib.sha256(closed.read_bytes()).hexdigest()
-            reports.append([family,len(proof['questions']),closed.stat().st_size,score,len(r['sticky_edges']),round(time.monotonic()-t,3)])
-           print(f'::notice title=case-{case}::'+json.dumps(reports))
+          src=Path('build/traffic-study/results.json')
+          if src.is_dir():
+              data=json.dumps({p.name:p.read_text() for p in sorted(src.iterdir()) if p.name!='report.html'}, separators=(',',':')).encode()
+          else:
+              data=src.read_bytes()
+          compressed=base64.b64encode(zlib.compress(data,level=9)).decode()
+          print("::notice title=axis::ww-trial axis "+hashlib.sha256(data).hexdigest()+" "+str(len(compressed)))
+          for start in range(0,len(compressed),3650):
+              head=f'axis-{start}'
+              line=f'ww-trial-chunk axis {start} '+compressed[start:start+3650]
+              if start<3650*9:
+                  print(f"::notice title={head}::{line}")
+              else:
+                  print(line)
           PY
-          ./ww trial examples/trial/reserve/project.json --family cube --raw-budget 2 -o build/save --json | jq -e '.clocks==5 and .clock_optimal and (.raw_edges|length)==2 and .minimum_raw==1'
-          ./ww trial examples/trial/reserve/project.json --replay build/save
-          ./ww trial integration/axis_scan/project.json --family boolean --raw-budget 0 -o build/limited --json | jq -e '.status=="over_budget" and .minimum_raw==4'
-          ./ww trial integration/axis_scan/project.json --replay build/limited
-          ./ww build src/wirewitness/examples/mailbox.json --history 0 --full-model -o build/origin
-          ./ww trial src/wirewitness/examples/mailbox.json --history 0 --family cube --from-build build/origin -o build/retrofit
-          cmp build/retrofit/monitor.sv build/origin/monitor.sv
-          ./ww trial src/wirewitness/examples/mailbox.json --history 0 --replay build/retrofit
+      - name: Record the quiet-cube result for independent reproduction
+        run: |
+          set -euo pipefail
+          export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
+          export PYTHONPATH="$GITHUB_WORKSPACE/src"
+          report() {
+            rc=$?
+            if [ "$rc" -ne 0 ];then
+              python3 -B - <<'ERROR_NOTE'
+          from pathlib import Path
+          txt=Path("build/action.log").read_text(errors="replace")[-3050:]
+          print("::error::"+txt.replace("%","%25").replace("\n","%0A").replace("\r","%0D"))
+          ERROR_NOTE
+            fi
+            exit "$rc"
+          }
+          trap report EXIT
+          : > build/action.log
+          exec > >(tee -a build/action.log) 2>&1
+          python3 -B - <<'PY'
+          import json,zlib,base64,hashlib
+          from pathlib import Path
+          src=Path('build/traffic-study/quiet-cube')
+          if src.is_dir():
+              data=json.dumps({p.name:p.read_text() for p in sorted(src.iterdir()) if p.name!='report.html'}, separators=(',',':')).encode()
+          else:
+              data=src.read_bytes()
+          compressed=base64.b64encode(zlib.compress(data,level=9)).decode()
+          print("::notice title=quiet-cube::ww-trial quiet-cube "+hashlib.sha256(data).hexdigest()+" "+str(len(compressed)))
+          for start in range(0,len(compressed),3650):
+              head=f'quiet-cube-{start}'
+              line=f'ww-trial-chunk quiet-cube {start} '+compressed[start:start+3650]
+              if start<3650*9:
+                  print(f"::notice title={head}::{line}")
+              else:
+                  print(line)
+          PY
+      - name: Record the free-boolean result for independent reproduction
+        run: |
+          set -euo pipefail
+          export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
+          export PYTHONPATH="$GITHUB_WORKSPACE/src"
+          report() {
+            rc=$?
+            if [ "$rc" -ne 0 ];then
+              python3 -B - <<'ERROR_NOTE'
+          from pathlib import Path
+          txt=Path("build/action.log").read_text(errors="replace")[-3050:]
+          print("::error::"+txt.replace("%","%25").replace("\n","%0A").replace("\r","%0D"))
+          ERROR_NOTE
+            fi
+            exit "$rc"
+          }
+          trap report EXIT
+          : > build/action.log
+          exec > >(tee -a build/action.log) 2>&1
+          python3 -B - <<'PY'
+          import json,zlib,base64,hashlib
+          from pathlib import Path
+          src=Path('build/traffic-study/free-boolean')
+          if src.is_dir():
+              data=json.dumps({p.name:p.read_text() for p in sorted(src.iterdir()) if p.name!='report.html'}, separators=(',',':')).encode()
+          else:
+              data=src.read_bytes()
+          compressed=base64.b64encode(zlib.compress(data,level=9)).decode()
+          print("::notice title=free-boolean::ww-trial free-boolean "+hashlib.sha256(data).hexdigest()+" "+str(len(compressed)))
+          for start in range(0,len(compressed),3650):
+              head=f'free-boolean-{start}'
+              line=f'ww-trial-chunk free-boolean {start} '+compressed[start:start+3650]
+              if start<3650*9:
+                  print(f"::notice title={head}::{line}")
+              else:
+                  print(line)
+          PY
+      - name: Record the quiet-boolean result for independent reproduction
+        run: |
+          set -euo pipefail
+          export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
+          export PYTHONPATH="$GITHUB_WORKSPACE/src"
+          report() {
+            rc=$?
+            if [ "$rc" -ne 0 ];then
+              python3 -B - <<'ERROR_NOTE'
+          from pathlib import Path
+          txt=Path("build/action.log").read_text(errors="replace")[-3050:]
+          print("::error::"+txt.replace("%","%25").replace("\n","%0A").replace("\r","%0D"))
+          ERROR_NOTE
+            fi
+            exit "$rc"
+          }
+          trap report EXIT
+          : > build/action.log
+          exec > >(tee -a build/action.log) 2>&1
+          python3 -B - <<'PY'
+          import json,zlib,base64,hashlib
+          from pathlib import Path
+          src=Path('build/traffic-study/quiet-boolean')
+          if src.is_dir():
+              data=json.dumps({p.name:p.read_text() for p in sorted(src.iterdir()) if p.name!='report.html'}, separators=(',',':')).encode()
+          else:
+              data=src.read_bytes()
+          compressed=base64.b64encode(zlib.compress(data,level=9)).decode()
+          print("::notice title=quiet-boolean::ww-trial quiet-boolean "+hashlib.sha256(data).hexdigest()+" "+str(len(compressed)))
+          for start in range(0,len(compressed),3650):
+              head=f'quiet-boolean-{start}'
+              line=f'ww-trial-chunk quiet-boolean {start} '+compressed[start:start+3650]
+              if start<3650*9:
+                  print(f"::notice title={head}::{line}")
+              else:
+                  print(line)
+          PY
+      - name: Spend a second raw reading to shorten the experiment
+        run: |
+          set -euo pipefail
+          export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
+          export PYTHONPATH="$GITHUB_WORKSPACE/src"
+          report() {
+            rc=$?
+            if [ "$rc" -ne 0 ];then
+              python3 -B - <<'ERROR_NOTE'
+          from pathlib import Path
+          txt=Path("build/action.log").read_text(errors="replace")[-3050:]
+          print("::error::"+txt.replace("%","%25").replace("\n","%0A").replace("\r","%0D"))
+          ERROR_NOTE
+            fi
+            exit "$rc"
+          }
+          trap report EXIT
+          : > build/action.log
+          exec > >(tee -a build/action.log) 2>&1
+          ./ww trial examples/trial/reserve/project.json --family cube -o build/long --json | jq -e '.clock_optimal and .clocks==9 and .read_optimal_on_drive'
+          ./ww trial examples/trial/reserve/project.json --family cube --raw-budget 2 -o build/short --json | jq -e '.clock_optimal and .clocks==5 and .read_optimal_on_drive and (.readings|length)==3'
+          ./ww trial examples/trial/reserve/project.json --replay build/short
+          ./ww trial examples/trial/reserve/project.json --replay build/long
+      - name: Record the short result for independent reproduction
+        run: |
+          set -euo pipefail
+          export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
+          export PYTHONPATH="$GITHUB_WORKSPACE/src"
+          report() {
+            rc=$?
+            if [ "$rc" -ne 0 ];then
+              python3 -B - <<'ERROR_NOTE'
+          from pathlib import Path
+          txt=Path("build/action.log").read_text(errors="replace")[-3050:]
+          print("::error::"+txt.replace("%","%25").replace("\n","%0A").replace("\r","%0D"))
+          ERROR_NOTE
+            fi
+            exit "$rc"
+          }
+          trap report EXIT
+          : > build/action.log
+          exec > >(tee -a build/action.log) 2>&1
+          python3 -B - <<'PY'
+          import json,zlib,base64,hashlib
+          from pathlib import Path
+          src=Path('build/short')
+          if src.is_dir():
+              data=json.dumps({p.name:p.read_text() for p in sorted(src.iterdir()) if p.name!='report.html'}, separators=(',',':')).encode()
+          else:
+              data=src.read_bytes()
+          compressed=base64.b64encode(zlib.compress(data,level=9)).decode()
+          print("::notice title=short::ww-trial short "+hashlib.sha256(data).hexdigest()+" "+str(len(compressed)))
+          for start in range(0,len(compressed),3650):
+              head=f'short-{start}'
+              line=f'ww-trial-chunk short {start} '+compressed[start:start+3650]
+              if start<3650*9:
+                  print(f"::notice title={head}::{line}")
+              else:
+                  print(line)
+          PY
+      - name: Record the long result for independent reproduction
+        run: |
+          set -euo pipefail
+          export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
+          export PYTHONPATH="$GITHUB_WORKSPACE/src"
+          report() {
+            rc=$?
+            if [ "$rc" -ne 0 ];then
+              python3 -B - <<'ERROR_NOTE'
+          from pathlib import Path
+          txt=Path("build/action.log").read_text(errors="replace")[-3050:]
+          print("::error::"+txt.replace("%","%25").replace("\n","%0A").replace("\r","%0D"))
+          ERROR_NOTE
+            fi
+            exit "$rc"
+          }
+          trap report EXIT
+          : > build/action.log
+          exec > >(tee -a build/action.log) 2>&1
+          python3 -B - <<'PY'
+          import json,zlib,base64,hashlib
+          from pathlib import Path
+          src=Path('build/long')
+          if src.is_dir():
+              data=json.dumps({p.name:p.read_text() for p in sorted(src.iterdir()) if p.name!='report.html'}, separators=(',',':')).encode()
+          else:
+              data=src.read_bytes()
+          compressed=base64.b64encode(zlib.compress(data,level=9)).decode()
+          print("::notice title=long::ww-trial long "+hashlib.sha256(data).hexdigest()+" "+str(len(compressed)))
+          for start in range(0,len(compressed),3650):
+              head=f'long-{start}'
+              line=f'ww-trial-chunk long {start} '+compressed[start:start+3650]
+              if start<3650*9:
+                  print(f"::notice title={head}::{line}")
+              else:
+                  print(line)
+          PY
+      - name: Compare seven circuits and two fault classes to independent optima
+        run: |
+          set -euo pipefail
+          export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
+          export PYTHONPATH="$GITHUB_WORKSPACE/src"
+          report() {
+            rc=$?
+            if [ "$rc" -ne 0 ];then
+              python3 -B - <<'ERROR_NOTE'
+          from pathlib import Path
+          txt=Path("build/action.log").read_text(errors="replace")[-3050:]
+          print("::error::"+txt.replace("%","%25").replace("\n","%0A").replace("\r","%0D"))
+          ERROR_NOTE
+            fi
+            exit "$rc"
+          }
+          trap report EXIT
+          : > build/action.log
+          exec > >(tee -a build/action.log) 2>&1
+          python3 -B benchmarks/trial/run.py --compare --native --measure build/trial-timing.json --repeat 3
+      - name: Record the timing result for independent reproduction
+        run: |
+          set -euo pipefail
+          export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
+          export PYTHONPATH="$GITHUB_WORKSPACE/src"
+          report() {
+            rc=$?
+            if [ "$rc" -ne 0 ];then
+              python3 -B - <<'ERROR_NOTE'
+          from pathlib import Path
+          txt=Path("build/action.log").read_text(errors="replace")[-3050:]
+          print("::error::"+txt.replace("%","%25").replace("\n","%0A").replace("\r","%0D"))
+          ERROR_NOTE
+            fi
+            exit "$rc"
+          }
+          trap report EXIT
+          : > build/action.log
+          exec > >(tee -a build/action.log) 2>&1
+          python3 -B - <<'PY'
+          import json,zlib,base64,hashlib
+          from pathlib import Path
+          src=Path('build/trial-timing.json')
+          if src.is_dir():
+              data=json.dumps({p.name:p.read_text() for p in sorted(src.iterdir()) if p.name!='report.html'}, separators=(',',':')).encode()
+          else:
+              data=src.read_bytes()
+          compressed=base64.b64encode(zlib.compress(data,level=9)).decode()
+          print("::notice title=timing::ww-trial timing "+hashlib.sha256(data).hexdigest()+" "+str(len(compressed)))
+          for start in range(0,len(compressed),3650):
+              head=f'timing-{start}'
+              line=f'ww-trial-chunk timing {start} '+compressed[start:start+3650]
+              if start<3650*9:
+                  print(f"::notice title={head}::{line}")
+              else:
+                  print(line)
+          PY

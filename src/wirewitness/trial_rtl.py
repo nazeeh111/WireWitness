@@ -3,6 +3,7 @@
 from .hardware import shape
 from .rtl import port_labels
 from .spec import require
+from .trial_readings import cube
 
 
 def _bits(value, width):
@@ -95,11 +96,18 @@ def testbench(project, inputs, pins, steps):
     return "\n".join(code)
 
 
-def fault_monitor(width, disagreement_words, positive_words):
+def fault_monitor(width, disagreement_words, positive_words, family="boolean"):
     """Toggle the alarm exactly on the specified words. Retain clear and sticky."""
     positives = set(positive_words) ^ set(disagreement_words)
-    terms = [f"probe == {_bits(w, width)}" for w in sorted(positives)]
-    logic = " || ".join(terms) or "1'b0"
+    if positives and (family == "cube" or width == 0):
+        fixed, value = cube(width, positives)
+        terms = [
+            ("" if value >> i & 1 else "!") + f"probe[{i}]" for i in range(width) if fixed >> i & 1
+        ]
+        logic = " && ".join(terms) or "1'b1"
+    else:
+        terms = [f"probe == {_bits(w, width)}" for w in sorted(positives)]
+        logic = " || ".join(terms) or "1'b0"
     return f"""module ww_monitor (
     input wire clk, clear,
     input wire [{max(1, width) - 1}:0] probe,

@@ -1,0 +1,927 @@
+{
+  "arbiter": {
+    "boolean": {
+      "direct_only": {
+        "clocks": 11,
+        "commands": [
+          null,
+          255,
+          254,
+          255,
+          253,
+          254,
+          251,
+          254,
+          247,
+          14,
+          14
+        ],
+        "raw": 10,
+        "raw_edges": [
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11
+        ],
+        "settled": 8185
+      },
+      "indistinguishable_by_sticky": 0,
+      "mixed": {
+        "clocks": 11,
+        "commands": [
+          null,
+          255,
+          255,
+          253,
+          254,
+          251,
+          254,
+          247,
+          14,
+          254,
+          254
+        ],
+        "raw": 0,
+        "raw_edges": [],
+        "settled": 8393
+      },
+      "rivals": 1023,
+      "search_rivals": 1023
+    },
+    "commands_lsb": [
+      "acknowledge[0]",
+      "acknowledge[1]",
+      "acknowledge[2]",
+      "acknowledge[3]",
+      "request[0]",
+      "request[1]",
+      "request[2]",
+      "request[3]"
+    ],
+    "cube": {
+      "direct_only": {
+        "clocks": 6,
+        "commands": [
+          null,
+          254,
+          254,
+          255,
+          254,
+          254
+        ],
+        "raw": 5,
+        "raw_edges": [
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "settled": 2526
+      },
+      "indistinguishable_by_sticky": 0,
+      "mixed": {
+        "clocks": 6,
+        "commands": [
+          null,
+          254,
+          255,
+          254,
+          126,
+          254
+        ],
+        "raw": 0,
+        "raw_edges": [],
+        "settled": 2072
+      },
+      "rivals": 42,
+      "search_rivals": 42
+    },
+    "graph_sha256": "afb2181bb330d337c5b4f650c782af245519d332961f365e5ef1d0e097d4014b",
+    "pins_lsb": [
+      "acknowledge[0]",
+      "grant_encoded[0]",
+      "grant_encoded[1]",
+      "grant_valid"
+    ],
+    "positive": [
+      8
+    ],
+    "project_sha256": "d30e23d07996c1b2ca0196e066cca2acecf22ab518b71a26f27d16eef8ae8bae",
+    "rtl_sha256": {
+      "arbiter.v": "d54d337db4812f927b2e9b5788dfa39f9bd578ad01b7846c5fa7f2610b0923fa",
+      "priority_encoder.v": "df28220d95b47df349a72803a9751aad331eb8e1435416e8686d00572a974dd5"
+    },
+    "states": 8,
+    "transitions": 2048,
+    "words": [
+      0,
+      1,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15
+    ]
+  },
+  "axis_scan": {
+    "boolean": {
+      "direct_only": {
+        "clocks": 21,
+        "commands": [
+          null,
+          3,
+          3,
+          2,
+          2,
+          0,
+          3,
+          2,
+          1,
+          3,
+          0,
+          1,
+          1,
+          0,
+          2,
+          null,
+          2,
+          null,
+          1,
+          null,
+          0
+        ],
+        "raw": 16,
+        "raw_edges": [
+          2,
+          3,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          17,
+          19,
+          21
+        ],
+        "settled": 262141
+      },
+      "indistinguishable_by_sticky": 15,
+      "mixed": {
+        "clocks": 21,
+        "commands": [
+          null,
+          3,
+          3,
+          3,
+          0,
+          1,
+          1,
+          0,
+          2,
+          2,
+          3,
+          2,
+          2,
+          0,
+          1,
+          null,
+          2,
+          null,
+          1,
+          null,
+          0
+        ],
+        "raw": 4,
+        "raw_edges": [
+          11,
+          13,
+          14,
+          15
+        ],
+        "settled": 142626
+      },
+      "rivals": 65535,
+      "search_rivals": 16
+    },
+    "commands_lsb": [
+      "m_axis_tready",
+      "s_axis_tvalid"
+    ],
+    "cube": {
+      "direct_only": {
+        "clocks": 7,
+        "commands": [
+          null,
+          0,
+          2,
+          3,
+          0,
+          2,
+          2
+        ],
+        "raw": 5,
+        "raw_edges": [
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "settled": 9256
+      },
+      "indistinguishable_by_sticky": 1,
+      "mixed": {
+        "clocks": 7,
+        "commands": [
+          null,
+          3,
+          2,
+          3,
+          0,
+          2,
+          2
+        ],
+        "raw": 1,
+        "raw_edges": [
+          7
+        ],
+        "settled": 4706
+      },
+      "rivals": 81,
+      "search_rivals": 81
+    },
+    "graph_sha256": "bb07baf91fb73d8ec697581f039e7edf1213713f0598245065a7ebbad82ae494",
+    "pins_lsb": [
+      "m_axis_tready",
+      "m_axis_tvalid",
+      "s_axis_tready",
+      "s_axis_tvalid"
+    ],
+    "positive": [
+      14
+    ],
+    "project_sha256": "addb1672c5d9293f89a90fb240971c10b1a345e466f5c8e90ad235776554dc61",
+    "rtl_sha256": {
+      "axis_register.v": "599fde2d6c2d806643bbffb7c444297e69a71871f962d4b741ec1914342e0d39"
+    },
+    "states": 4,
+    "transitions": 16,
+    "words": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15
+    ]
+  },
+  "coverage": {
+    "boolean": {
+      "direct_only": {
+        "clocks": 10,
+        "commands": [
+          null,
+          6,
+          7,
+          0,
+          3,
+          4,
+          1,
+          5,
+          6,
+          2
+        ],
+        "raw": 9,
+        "raw_edges": [
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10
+        ],
+        "settled": 1023
+      },
+      "indistinguishable_by_sticky": 127,
+      "mixed": {
+        "clocks": 10,
+        "commands": [
+          null,
+          6,
+          7,
+          0,
+          3,
+          4,
+          1,
+          5,
+          6,
+          2
+        ],
+        "raw": 7,
+        "raw_edges": [
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10
+        ],
+        "settled": 513
+      },
+      "rivals": 511,
+      "search_rivals": 511
+    },
+    "commands_lsb": [
+      "command[0]",
+      "command[1]",
+      "command[2]"
+    ],
+    "cube": {
+      "direct_only": {
+        "clocks": 5,
+        "commands": [
+          null,
+          6,
+          7,
+          1,
+          2
+        ],
+        "raw": 3,
+        "raw_edges": [
+          2,
+          4,
+          5
+        ],
+        "settled": 111
+      },
+      "indistinguishable_by_sticky": 18,
+      "mixed": {
+        "clocks": 5,
+        "commands": [
+          null,
+          6,
+          7,
+          1,
+          2
+        ],
+        "raw": 2,
+        "raw_edges": [
+          4,
+          5
+        ],
+        "settled": 57
+      },
+      "rivals": 58,
+      "search_rivals": 58
+    },
+    "graph_sha256": "eb7228d29ec040ef4ae84c75374fc109ac262ee0627839aeecd160be6a76e3c4",
+    "pins_lsb": [
+      "word[0]",
+      "word[1]",
+      "word[2]",
+      "word[3]",
+      "word[4]",
+      "word[5]",
+      "word[6]"
+    ],
+    "positive": [
+      0,
+      15,
+      17,
+      18,
+      19,
+      36,
+      40,
+      44
+    ],
+    "project_sha256": "b4bb735fb55e798609345dd3a70f793fa64751e3adf437fd808ca1ea15c90cc9",
+    "rtl_sha256": {
+      "coverage.sv": "150b782f47bbc768bd6149c0f7556de3db4908efcceb9eb05a5a180dc16f7d23"
+    },
+    "states": 2,
+    "transitions": 16,
+    "words": [
+      0,
+      15,
+      17,
+      18,
+      19,
+      36,
+      40,
+      44,
+      64
+    ]
+  },
+  "mailbox": {
+    "boolean": {
+      "direct_only": {
+        "clocks": 9,
+        "commands": [
+          null,
+          3,
+          3,
+          0,
+          1,
+          2,
+          2,
+          0,
+          1
+        ],
+        "raw": 8,
+        "raw_edges": [
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9
+        ],
+        "settled": 511
+      },
+      "indistinguishable_by_sticky": 0,
+      "mixed": {
+        "clocks": 9,
+        "commands": [
+          null,
+          3,
+          3,
+          0,
+          2,
+          2,
+          0,
+          1,
+          1
+        ],
+        "raw": 0,
+        "raw_edges": [],
+        "settled": 554
+      },
+      "rivals": 255,
+      "search_rivals": 255
+    },
+    "commands_lsb": [
+      "put",
+      "take"
+    ],
+    "cube": {
+      "direct_only": {
+        "clocks": 5,
+        "commands": [
+          null,
+          1,
+          3,
+          1,
+          0
+        ],
+        "raw": 4,
+        "raw_edges": [
+          2,
+          3,
+          4,
+          5
+        ],
+        "settled": 176
+      },
+      "indistinguishable_by_sticky": 0,
+      "mixed": {
+        "clocks": 5,
+        "commands": [
+          null,
+          1,
+          3,
+          0,
+          1
+        ],
+        "raw": 0,
+        "raw_edges": [],
+        "settled": 124
+      },
+      "rivals": 27,
+      "search_rivals": 27
+    },
+    "graph_sha256": "2689de9a2cba3b50454eff1d1e7626b61bc0f3da47b7ecc496bd8608f219a935",
+    "pins_lsb": [
+      "full",
+      "put",
+      "take"
+    ],
+    "positive": [
+      3
+    ],
+    "project_sha256": "c30885bbd2a8f2456c26d7764f0ac46c23d12671424aadb3c0a27a340887096e",
+    "rtl_sha256": {
+      "mailbox.sv": "a08d8ef09d1f22a9d5a0287054bab818c2c32155ffe927fbeb29fa4b641ea226"
+    },
+    "states": 2,
+    "transitions": 8,
+    "words": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+    ]
+  },
+  "phase": {
+    "boolean": {
+      "direct_only": {
+        "clocks": 9,
+        "commands": [
+          null,
+          3,
+          2,
+          1,
+          2,
+          1,
+          0,
+          3,
+          0
+        ],
+        "raw": 8,
+        "raw_edges": [
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9
+        ],
+        "settled": 1021
+      },
+      "indistinguishable_by_sticky": 0,
+      "mixed": {
+        "clocks": 9,
+        "commands": [
+          null,
+          3,
+          3,
+          3,
+          1,
+          1,
+          1,
+          1,
+          3
+        ],
+        "raw": 0,
+        "raw_edges": [],
+        "settled": 538
+      },
+      "rivals": 255,
+      "search_rivals": 255
+    },
+    "commands_lsb": [
+      "advance",
+      "request"
+    ],
+    "cube": {
+      "direct_only": {
+        "clocks": 6,
+        "commands": [
+          null,
+          3,
+          3,
+          3,
+          0,
+          3
+        ],
+        "raw": 5,
+        "raw_edges": [
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "settled": 533
+      },
+      "indistinguishable_by_sticky": 0,
+      "mixed": {
+        "clocks": 6,
+        "commands": [
+          null,
+          3,
+          3,
+          3,
+          0,
+          3
+        ],
+        "raw": 0,
+        "raw_edges": [],
+        "settled": 147
+      },
+      "rivals": 33,
+      "search_rivals": 33
+    },
+    "graph_sha256": "1478a4aef4251311a07cc1d79597b923d5f1a83c71c16ed5d8c08bcc939b489a",
+    "pins_lsb": [
+      "early[0]",
+      "early[1]",
+      "early[2]",
+      "request"
+    ],
+    "positive": [
+      8
+    ],
+    "project_sha256": "203325a688e3a284e74c5fea6620ca05c442145bb7625d95c661b7b136271ba9",
+    "rtl_sha256": {
+      "phase.sv": "f0fac708601ca1bc21a9c01e5d63bcf0f1ee8034f43525947f6b9a2ef12ca7dc"
+    },
+    "states": 4,
+    "transitions": 16,
+    "words": [
+      0,
+      1,
+      2,
+      4,
+      8,
+      9,
+      10,
+      12
+    ]
+  },
+  "reserve": {
+    "boolean": {
+      "direct_only": {
+        "clocks": 11,
+        "commands": [
+          null,
+          2,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          0,
+          1
+        ],
+        "raw": 5,
+        "raw_edges": [
+          2,
+          8,
+          9,
+          10,
+          11
+        ],
+        "settled": 218
+      },
+      "indistinguishable_by_sticky": 7,
+      "mixed": {
+        "clocks": 11,
+        "commands": [
+          null,
+          2,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          0,
+          1
+        ],
+        "raw": 3,
+        "raw_edges": [
+          9,
+          10,
+          11
+        ],
+        "settled": 103
+      },
+      "rivals": 31,
+      "search_rivals": 31
+    },
+    "commands_lsb": [
+      "command[0]",
+      "command[1]"
+    ],
+    "cube": {
+      "direct_only": {
+        "clocks": 5,
+        "commands": [
+          null,
+          2,
+          3,
+          0,
+          1
+        ],
+        "raw": 3,
+        "raw_edges": [
+          2,
+          4,
+          5
+        ],
+        "settled": 110
+      },
+      "indistinguishable_by_sticky": 3,
+      "mixed": {
+        "clocks": 9,
+        "commands": [
+          null,
+          2,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3
+        ],
+        "raw": 1,
+        "raw_edges": [
+          9
+        ],
+        "settled": 45
+      },
+      "rivals": 14,
+      "search_rivals": 14
+    },
+    "graph_sha256": "452b4cb5e780d6473b2f05cceabbe2c9f927d039d73311ac980fc7db49d93a00",
+    "pins_lsb": [
+      "word[0]",
+      "word[1]",
+      "word[2]"
+    ],
+    "positive": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "project_sha256": "d985a6ffdd69aac44b1db0f97bbbf162039ef030f53d463a7e37ccdafc8f8a8c",
+    "rtl_sha256": {
+      "reserve.sv": "a94fd8be67f9392d4f57300b0551494196447bf21928e409c61273e5c6f7d394"
+    },
+    "states": 7,
+    "transitions": 28,
+    "words": [
+      0,
+      1,
+      2,
+      3,
+      4
+    ]
+  },
+  "stream_fifo": {
+    "boolean": {
+      "direct_only": {
+        "clocks": 12,
+        "commands": [
+          null,
+          3,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          0,
+          3,
+          1
+        ],
+        "raw": 4,
+        "raw_edges": [
+          9,
+          10,
+          11,
+          12
+        ],
+        "settled": 136
+      },
+      "indistinguishable_by_sticky": 0,
+      "mixed": {
+        "clocks": 12,
+        "commands": [
+          null,
+          1,
+          3,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          0,
+          3
+        ],
+        "raw": 0,
+        "raw_edges": [],
+        "settled": 44
+      },
+      "rivals": 15,
+      "search_rivals": 15
+    },
+    "commands_lsb": [
+      "i_rd",
+      "i_wr"
+    ],
+    "cube": {
+      "direct_only": {
+        "clocks": 11,
+        "commands": [
+          null,
+          3,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          0,
+          3
+        ],
+        "raw": 3,
+        "raw_edges": [
+          9,
+          10,
+          11
+        ],
+        "settled": 101
+      },
+      "indistinguishable_by_sticky": 0,
+      "mixed": {
+        "clocks": 11,
+        "commands": [
+          null,
+          3,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          0,
+          3
+        ],
+        "raw": 0,
+        "raw_edges": [],
+        "settled": 30
+      },
+      "rivals": 9,
+      "search_rivals": 9
+    },
+    "graph_sha256": "bf9cebf950c55e5455e1157cd2c1fc87cba23ff98b3a6814a3c463c098cfe25b",
+    "pins_lsb": [
+      "i_wr",
+      "o_full"
+    ],
+    "positive": [
+      3
+    ],
+    "project_sha256": "bb7392b149f9c8eec4d37f4d6e12daaa77e08f1f726b996a763184ad7cba792b",
+    "rtl_sha256": {
+      "sfifo.v": "76a653781f1ecca1c1da92c4e5105ecd5d0f832b13cbfd31300ec88d9947e0c1"
+    },
+    "states": 9,
+    "transitions": 36,
+    "words": [
+      0,
+      1,
+      2,
+      3
+    ]
+  }
+}

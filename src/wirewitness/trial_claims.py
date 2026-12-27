@@ -8,43 +8,97 @@ from .horizon_claims import less
 from .logic import Graph
 from .obligations import Network
 from .reach import Transition
+from .trial_readings import cube, selected
 
 
-def passes(c, steps):
-    """Ask for a passing classifier disagreeing on *any* legal input word.
-
-    Replays the actual selected readings, even the sticky levels between
-    segments. It does not rely on the searcher's coverage calculation.
-    """
-    words = sorted(c.table)
+def _inputs(c, name, flips=None):
+    """Free bits range over the entire class. Fixed bits describe one rival."""
+    high = None if flips is None else {w for w, y in c.table.items() if y ^ (w in flips)}
     if c.family == "boolean":
-        n = Network({f"f:{w}": 2 for w in words})
-        bit = {w: n.wire[f"f:{w}"] for w in words}
-    else:
-        literals = [(i, b) for i in range(c.width) for b in (0, 1)]
-        n = Network({"never": 2, **{f"pin:{i}={b}": 2 for i, b in literals}})
-        bit = {
-            w: n.all(
-                [n.inv(n.wire["never"])]
-                + [n.inv(n.wire[f"pin:{i}={b}"]) for i, b in literals if (w >> i) & 1 != b]
-            )
-            for w in words
+        # A negative row can refute a low before splitting any positives.
+        return {
+            f"{name}f:{w}": 2 if high is None else int(w in high)
+            for w in sorted(c.table, key=lambda w: (c.table[w], w))
         }
+    term = cube(c.width, high) if high is not None else None
+    fixed, value = term or (0, 0)
+    return {
+        name + "never": 2 if high is None else int(not high),
+        **{
+            f"{name}pin:{i}={b}": 2 if high is None else int(fixed >> i & 1 and value >> i & 1 == b)
+            for i in range(c.width)
+            for b in (0, 1)
+        },
+    }
+
+
+def _truth(c, n, name):
+    if c.family == "boolean":
+        return {w: n.wire[f"{name}f:{w}"] for w in c.table}
+    return {
+        w: n.all(
+            [n.inv(n.wire[name + "never"])]
+            + [n.inv(n.wire[f"{name}pin:{i}={1 - (w >> i & 1)}"]) for i in range(c.width)]
+        )
+        for w in c.table
+    }
+
+
+def _mismatches(n, bit, steps):
     sticky = 0
-    matches = []
-    for step in steps:
+    for i, step in enumerate(steps):
         if step is None:
             sticky = 0
             continue
         alarm = bit[step["word"]]
-        if step["raw"]:
-            matches.append(alarm if step["alarm"] else n.inv(alarm))
         sticky = n.nand(n.inv(sticky), n.inv(alarm))
-        if step["read"]:
-            matches.append(sticky if step["sticky"] else n.inv(sticky))
-    same = n.all(bit[w] if c.table[w] else n.inv(bit[w]) for w in words)
+        for site, x, y in ((2 * i, alarm, step["alarm"]), (2 * i + 1, sticky, step["sticky"])):
+            yield site, n.inv(x) if y else x
+
+
+def passes(c, steps):
+    """Require every passing classifier to agree on *all* legal pin words."""
+    n = Network(_inputs(c, ""))
+    bit = _truth(c, n, "")
+    sites = selected(steps)
+    match = n.all(n.inv(diff) for site, diff in _mismatches(n, bit, steps) if site in sites)
+    same = n.all(bit[w] if c.table[w] else n.inv(bit[w]) for w in c.table)
     return n.problem(
-        f"No wrong {c.family} alarm passes the selected readings", n.land(n.all(matches), n.inv(same))
+        f"No wrong {c.family} alarm passes the selected readings", n.land(match, n.inv(same))
+    )
+
+
+def witnesses(c, steps, examples):
+    """Check the alternatives, isolated errors and all-site packing, including unselected sites."""
+    names = {tuple(group): f"r{j}:" for j, group in enumerate(c.goals)}
+    for x in examples:
+        names.setdefault(tuple(x["flips"]), f"r{len(names)}:")
+    n = Network(
+        {k: v for group, prefix in names.items() for k, v in _inputs(c, prefix, set(group)).items()}
+    )
+    tables = {}
+    checks = []
+    for group, prefix in names.items():
+        bits = tables[group] = _truth(c, n, prefix)
+        flips = set(group)
+        checks.extend(bits[w] if y ^ (w in flips) else n.inv(bits[w]) for w, y in c.table.items())
+    sites = selected(steps)
+    paid = {}
+    for x in examples:
+        only = 2 * (x["edge"] - 1) + int(x["signal"] == "sticky")
+        for site, delta in _mismatches(n, tables[tuple(x["flips"])], steps):
+            if site in sites:
+                checks.append(delta if only == site else n.inv(delta))
+            if x["packed"]:
+                # At most one charged alternative differs at any possible reading.
+                if site in paid:
+                    checks.append(n.nand(paid[site], delta))
+                    delta = n.nand(n.inv(paid[site]), n.inv(delta))
+                paid[site] = delta
+    bound = sum(x["packed"] for x in examples)
+    return n.problem(
+        f"Every reading has a rival and {bound} have disjoint responses on this drive",
+        n.inv(n.all(checks)),
     )
 
 
