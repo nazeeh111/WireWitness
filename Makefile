@@ -8,7 +8,7 @@ KIT = build/community
 export PYTHONDONTWRITEBYTECODE := 1
 export PYTHONPATH := $(CURDIR)/src
 
-.PHONY: help pipeline-proof erasure-proof allocation-study allocation-proof allocation-placed allocation-compare ram-study ram-proof serv-study serv-proof pulse-study pulse-proof pulse-compare access-proof access-study memory-study memory-proof wide-axi window-proof window-study horizon-study horizon-proof tape-proof recurrence filters filter-proof restart-proof scan-study scan-proof flag-proof scan-check source bootstrap kernel community community-deps check-logic quote adaptive-proof tracking-proof channel-proof axis-proof cell-proof channels peripherals channel-map lut-proof check-tour doctor test test-all test-ui test-live test-portable stress-observer demo studio tour bench integrated scaling scope arbiter fifo wheel release
+.PHONY: help pipeline-proof erasure-proof allocation-study allocation-proof allocation-placed allocation-compare ram-study ram-proof serv-study serv-proof pulse-study pulse-proof pulse-compare access-proof access-study memory-study memory-proof wide-axi window-proof window-study horizon-study horizon-proof tape-proof recurrence filters filter-proof restart-proof scan-study scan-proof flag-proof scan-check source bootstrap kernel community community-deps replay-checker replay-test replay-proof replay-rejections check-logic quote adaptive-proof tracking-proof channel-proof axis-proof cell-proof channels peripherals channel-map lut-proof check-tour doctor test test-all test-ui test-live test-portable stress-observer demo studio tour bench integrated scaling scope arbiter fifo wheel release
 
 help:
 	@printf '%s\n' \
@@ -16,7 +16,11 @@ help:
 	  'make source        Fetch pinned upstream sources into build/rattle' \
 	  'make bootstrap     Bootstrap the upstream compiler from those sources' \
 	  'make kernel        Build and prove using the upstream Bazel rules' \
-	  'make community     Explicitly trust the pinned Linux compiler and library proof caches' \
+	  'make community     Build both checkers with the pinned Linux compiler and library caches' \
+	  'make replay-checker  Build just the silent Rattle process with the same caches' \
+	  'make replay-test   Exercise replay frames, read errors and the mailbox hardware' \
+	  'make replay-proof  Check the pure replay spec and literal mailbox bytes with both kernels' \
+	  'make replay-rejections  Require named proof failures for 26 changes to the checker' \
 	  'make check-logic   Run both AnTT core checkers against the project theorems' \
 	  'make quote         Re-check a concrete six-question transcript in AnTT' \
 	  'make adaptive-proof Prove the router reading policy and its optimal cost in AnTT' \
@@ -90,6 +94,26 @@ $(KIT)/READY:
 
 community: community-deps
 	$(PYTHON) tools/build_kernel.py --jobs $(JOBS) --output build/wirewitness-kernel
+	$(MAKE) replay-checker
+
+replay-checker: community-deps
+	$(PYTHON) tools/build_kernel.py --replay --jobs $(JOBS) --output build/wirewitness-replay
+
+replay-test:
+	$(PYTHON) tests/frames/replay.py --binary build/wirewitness-replay
+	$(PYTHON) tests/frames/stream.py --binary build/wirewitness-replay
+	$(WW) replay docs/evidence/mailbox/closed.ww --json
+	$(WW) build src/wirewitness/examples/mailbox.json --history 0 --full-model -o build/replay-mailbox
+	$(WW) verify src/wirewitness/examples/mailbox.json build/replay-mailbox --history 0 --full-model
+	$(PYTHON) tests/frames/mailbox.py --binary build/wirewitness-replay --rtl --bundle build/replay-mailbox
+
+replay-proof:
+	$(PYTHON) tools/check_replay.py --out build/replay-logic.json
+	$(PYTHON) tools/check_replay.py --mailbox --out build/mailbox-stream.json
+
+replay-rejections:
+	$(PYTHON) tests/frames/changes.py --out build/replay-changes.json
+	cmp docs/evidence/replay-changes.json build/replay-changes.json
 
 check-logic:
 	$(PYTHON) tools/check_phase.py

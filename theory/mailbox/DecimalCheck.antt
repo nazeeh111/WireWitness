@@ -1,0 +1,37 @@
+-- Check the literal byte list against an independently supplied batch.
+-- Reflection avoids one generated proof term per input byte.
+abbrev pub decimal? : List ℕ → ℕ → Bool → List ℕ → Bool
+decimal? [] v active [] = not active
+decimal? [] v active (w ∷ ws) = false
+decimal? (b ∷ bs) v active [] = false
+decimal? (b ∷ bs) v active (w ∷ ws) =
+    ((eqb b 32 || eqb b 10) && active && eqb v w && decimal? bs 0 false ws)
+    || (leb 48 b && leb b 57 && decimal? bs (v * 10 + (b - 48)) true (w ∷ ws))
+
+cases-or : (x y : Bool) → x || y ≡ true → (x ≡ true) ⊎ (y ≡ true)
+cases-or true y ok = inl refl
+cases-or false y ok = inr ok
+
+pub decimal?-sound : (bytes : List ℕ) (v : ℕ) (active : Bool) (words : List ℕ) →
+    decimal? bytes v active words ≡ true → Decimal bytes v active words
+decimal?-sound [] v active [] ok = (grind_qf, refl)
+decimal?-sound [] v active (w ∷ ws) ok = absurd cc
+decimal?-sound (b ∷ bs) v active [] ok = absurd cc
+decimal?-sound (b ∷ bs) v active (w ∷ ws) ok =
+    elim (cases-or _ _ ok) [
+      | inl next ↦
+        let tail = (and-eq-true_iff _ _).0 next in
+        let head = (and-eq-true_iff _ _).0 tail.0 in
+        let mark = (and-eq-true_iff _ _).0 head.0 in
+        let sep : Separator b = elim (cases-or _ _ mark.0) [
+          | inl l ↦ inl ((eqb-eq-true_iff b 32).0 l)
+          | inr r ↦ inr ((eqb-eq-true_iff b 10).0 r)
+        ] in
+        inl (sep, mark.1, (ws, (λ i. sym ((eqb-eq-true_iff v w).0 head.1) i ∷ ws),
+              decimal?-sound bs 0 false ws tail.1))
+      | inr digit ↦
+        let tail = (and-eq-true_iff _ _).0 digit in
+        let range = (and-eq-true_iff _ _).0 tail.0 in
+        inr ((leb-eq-true_iff 48 b).0 range.0, (leb-eq-true_iff b 57).0 range.1,
+             decimal?-sound bs (v * 10 + (b - 48)) true (w ∷ ws) tail.1)
+    ]

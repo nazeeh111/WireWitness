@@ -19,9 +19,11 @@ See src/wirewitness/static/plex-mono-license.txt
 Both were obtained from https://github.com/fontsource/font-files at
 f2c88fb3456fd56ffb62c2c189e8360c44ac58b8.
 
-The Linux distribution includes a checker compiled with Rattle and linked
-with its libraries. It includes upstream license and attribution files
-under licenses/, including rattle/NOTICE and rattle/library/third_party/.
+The Linux distribution includes two checkers compiled with Rattle and linked
+with its libraries. The descriptor read loop and its proofs in replay/ adapt
+the Rattle cat example under the Apache License, Version 2.0. Upstream
+license and attribution files accompany both checkers under licenses/,
+including rattle/NOTICE and rattle/library/third_party/.
 
 Rattle
 Copyright 2026 Anthropic PBC

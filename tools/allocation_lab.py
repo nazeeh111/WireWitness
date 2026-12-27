@@ -43,10 +43,8 @@ def sources():
                 *(f"near-miss-{s}.vcd" for s in CAPTURES),
             ]
         },
-        **{
-            "WIREWITNESS-" + name + ".txt": (ROOT / name).read_bytes()
-            for name in ("NOTICE", "LICENSE")
-        },
+        "WIREWITNESS-LICENSE.txt": (ROOT / "LICENSE").read_bytes(),
+        "WIREWITNESS-NOTICE.txt": (ROOT / "docs/evidence/NOTICE").read_bytes(),
     }
 
 

@@ -1,0 +1,70 @@
+-- Small reflected side conditions keep long gate lists auditable.
+abbrev live? : List Rail → Bool
+live? [] = true
+live? (r ∷ rs) = ltb (tag r.0 r.1) 3 && live? rs
+
+live?-sound : (rs : List Rail) → live? rs ≡ true → Live rs
+live?-sound [] ok = refl
+live?-sound (r ∷ rs) ok =
+    let both = (and-eq-true_iff _ _).0 ok in
+    ((ltb-eq-true_iff _ _).0 both.0, live?-sound rs both.1)
+
+abbrev wired? : ℕ → List Gate → Bool
+wired? n [] = true
+wired? n (g ∷ gs) = ltb g.0 n && ltb g.1 n && wired? (suc n) gs
+
+wired?-sound : (n : ℕ) (gs : List Gate) → wired? n gs ≡ true → Wired n gs
+wired?-sound n [] ok = refl
+wired?-sound n (g ∷ gs) ok =
+    let both = (and-eq-true_iff _ _).0 ok in
+    let first = (and-eq-true_iff _ _).0 both.0 in
+    ((ltb-eq-true_iff _ _).0 first.0, (ltb-eq-true_iff _ _).0 first.1,
+        wired?-sound (suc n) gs both.1)
+
+verify-boolean : (rs : List Rail) (gs : List Gate) (root : ℕ) (t : Cover) →
+    0 < length rs → live? rs ≡ true → wired? (length rs) gs ≡ true →
+    root < length rs + length gs → InRange (length rs) 512 t →
+    closed t gs rs root ≡ true → Verdict (boolean rs gs root t)
+verify-boolean rs gs root t positive pins graph bound splits-fit pass =
+    let good = live?-sound rs pins in
+    let wired = wired?-sound (length rs) gs graph in
+    let all = sound t gs rs root pass in
+    ((positive, good, wired, bound, splits-fit), pass, all, populated rs good,
+        λ bs h. read-defined gs bs root (length rs) (width-of rs bs h) wired bound (all bs h))
+
+mail-paid : funded mail-prices mail-ledger 2
+mail-paid =
+    (omega, (omega, refl, (omega, refl, (omega, refl, (omega, refl, refl)))),
+     (omega, (omega, refl, (omega, refl, (omega, refl, (omega, refl, refl)))), refl))
+
+mail-pairs : Witnessed 14 mail-source 1 18 [ 2, 5 ] mail-groups mail-prices mail-ledger mail-trials
+mail-pairs =
+    (((refl, refl, refl), (refl, refl, refl), refl, refl, refl, refl, refl,
+       (refl, (refl, (refl, (refl, refl))))),
+     (((refl, refl, refl), (refl, refl, refl), refl, refl, refl, refl, refl,
+       (refl, (refl, (refl, (refl, refl))))), refl))
+
+mail-joint : Verdict (typed (joint 0 2 mail-offer mail-output))
+mail-joint = (mail-paid, mail-pairs, refl,
+    prefix-optimal-sound 14 [] mail-source 1 18 [ 2, 5 ] mail-groups mail-prices
+        mail-ledger mail-trials 2 mail-plan mail-detector 10 mail-cover mail-paid mail-pairs refl refl)
+
+pub mail-direct : Verdicts mail-batch
+mail-direct =
+    (verify-boolean (mail-first true) (mail-source ++ [ (1,18) ]) 19 done
+        omega refl refl omega refl refl,
+     (verify-boolean (mail-first false) (mail-source ++ [ (1,17) ]) 19 done
+        omega refl refl omega refl refl,
+      (verify-boolean (mail-both false false) (mail-pair 84 100) 131 done
+        omega refl refl omega refl refl,
+       (verify-boolean (mail-both true true) (mail-pair 85 99) 131 done
+        omega refl refl omega refl refl,
+        (mail-joint,
+         (verify-boolean [ pin false, pin true, any, any, any ] mail-last 14 mail-last-tree
+            omega refl refl omega
+            (omega, omega, refl, (omega, omega, (omega, omega, refl, refl), refl)) refl,
+          refl))))))
+
+pub mail-accepted : ByteAccepted mail-bytes
+mail-accepted = (batch-words mail-batch, mail-decoded,
+    (mail-batch, refl, omega, mail-shapes, mail-direct))

@@ -55,7 +55,7 @@ def project_files(name, spec):
         path.name: path.read_bytes(),
         "project.json": (json.dumps(cfg, indent=2) + "\n").encode(),
         "LICENSE": (ROOT / "LICENSE").read_bytes(),
-        "NOTICE": (ROOT / "NOTICE").read_bytes(),
+        "NOTICE": (ROOT / "docs/evidence/NOTICE").read_bytes(),
     }
     if name == "serv":
         files["SERV-LICENSE"] = (path.parent / "LICENSE").read_bytes()
@@ -105,7 +105,7 @@ def check(build=None, *, eda=True, extract=None, refresh=False):
         items = parse_json(saved)["cases"]
         require(len(items) == len(CASES), "Missing public example")
         if refresh:
-            # Re-render the interface and notices without replacing evidence.
+            # Keep every original source and notice when updating the interface.
             # A changed source or configuration requires an actual new build.
             for item, (name, *_) in zip(items, CASES, strict=True):
                 base = name.partition("-")[0]
@@ -116,7 +116,7 @@ def check(build=None, *, eda=True, extract=None, refresh=False):
                 with zipfile.ZipFile(io.BytesIO(raw)) as z:
                     require(sorted(z.namelist()) == sorted(files), "Project layout changed")
                     for k, v in files.items():
-                        require(k == "NOTICE" or z.read(k) == v, f"{k} changed. Rebuild the examples.")
+                        require(z.read(k) == v, f"{k} changed. Rebuild the examples.")
                 data = zip_files(files)
                 project_zip.update(
                     data=base64.b64encode(data).decode(), bytes=len(data), sha256=digest(data)

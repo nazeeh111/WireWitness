@@ -2,6 +2,8 @@
 
 Each batch starts with `771` and a question count. [The parser](../kernel/src/main.rt) also accepts discovery requests. The [quotation tool](../tools/quote.py) accepts only replayable questions in canonical form. Preserve order when comparing the response with `proof.json`.
 
+Output descriptions below refer to `wirewitness-kernel`. The [silent companion](../replay/README.md) takes the same **closed** frames only. Its unsigned decimal numbers each need exactly one trailing space or LF. Leading zeroes are allowed. A zero process status accepts the observed input, one rejects it and two indicates a read error. Use `ww replay file.ww` for the standalone check and `ww verify` for project binding.
+
 ## Model-bound price frame
 
 This extends the 771 batch. Existing Boolean frames and nonzero-width

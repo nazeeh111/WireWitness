@@ -1,0 +1,53 @@
+{
+  "antt": "d0c5009a2caf3a12c0257a93821281ee17e197efe77560d6b2658cbfbcccb6fe",
+  "antt-core": "7709d3742e266f46716e9cf932f2281bdfcc743c7c82d41d82c4ab55b2328a17",
+  "axioms": [],
+  "content": {
+    "lines": 1248,
+    "sha256": "067612f99a3a824fbbbb810b853cfd75f008da1a24f47406becaf7f11a7c9af6"
+  },
+  "declarations": 321,
+  "extensions": [
+    "nat"
+  ],
+  "imports": {},
+  "inputs": {
+    "docs/evidence/mailbox/closed.ww": "90ef8104d79815ea68f6ca8086e28706fac798084e50d3e5afba964d6a957b0c",
+    "kernel/specs/Lib.antt": "e4f75233480dcb44862b324b639ba90e892b3267edebcf3f3eedb061840d9d2c",
+    "replay/specs/Account.antt": "245589b02b0f3153f123a34692e5f7328afe97db808cee22340196abb0e400c1",
+    "replay/specs/Basis.antt": "811a4aed99ec7309f0c226918b766801a4d727150cf3aa036f703b167c7f778f",
+    "replay/specs/Batch.antt": "b3d3a2e36a7a288f40f3bfa734e2ff7251f70cd8ba762ccc54ee75faf4033d26",
+    "replay/specs/Decimal.antt": "8dd7abe50ae03bda17593f097b3b3af6439c1d05700d866818dc4d6a7cbb9297",
+    "replay/specs/Detector.antt": "07a7d2d307fff6b971227267a81062a47dc8b4e9fdc5a47def29a18236a14449",
+    "replay/specs/Ports.antt": "169d8ee6e61940ec43b59843f82a8f2101b5d6af899780ff9b47f025e69a6971",
+    "replay/specs/Subject.antt": "50c7176308afd032af20fc6d20a64da5318397dcfc8d14e84ba47f10bae39caa",
+    "theory/mailbox/Choice.antt": "e633833ac46380d065a9f34895df34c72477acb9152d391e3343e0cf72b3a3df",
+    "theory/mailbox/DecimalCheck.antt": "e937006dea24e1db8669d6132cc48d73fd213f6bd4baed83477a055d2abde992",
+    "theory/mailbox/Mailbox.antt": "5004ca1a438a588bcc6cef2b7308f4edd91970b6246a790da6c5890f2a14d4f4",
+    "theory/mailbox/Rejections.antt": "04c5cfcae2ac5d67a1f44ee9a926de9331d92ee27248666bb3b7c039a48acee2",
+    "theory/mailbox/Verify.antt": "c824504e41a6ac591f02c5ad473d2fa44dffbf5184b35ec91ba44c51b6cd91a8",
+    "tools/replay_sources.py": "b464e88b12e90b851531a6a112a0359629fd00a245b85083b2caf166c70993eb"
+  },
+  "kernels": [
+    "new",
+    "proved"
+  ],
+  "source": "03c43d05996aa2b0fb4c0ab566e9d12d25a4943306679d5c8a5871e989d855c7",
+  "statements": {
+    "decimal?-sound": "86fa0a85f8027404e66d2e5ae44a949c93faa7ce67f191a22d27c07c47e6831d",
+    "mail-accepted": "86ef26afdf75c30e1cbcb2fef1fd52bb277cb2b1602f9a7c88ce586f7ba4c49e",
+    "mail-decoded": "5c0e90ecfde8ae6e99d9d89ae7fb8f69a9b3a15089c9bd6cace22256f7f850ff",
+    "mail-direct": "8031efadcd1b770b601604e3a5f1c2ba5cf15b59bf971b098a2e0275ab564b81",
+    "mail-dropped": "6f2ad644ac5dd93a204412998b10805e3f0373fd6be1da37498c1a8ecd20e2d3",
+    "mail-optimal": "949063e40ab6bde859bad04db58dc9c6bb302f959049522ea7df383b09919bf9",
+    "mail-optimum": "e216e257acb9e39fa824d44a82b3a070799ffb8dc6500f590b74ace94f1a373f",
+    "mail-shapes": "f8fd4b128473a8ca3f61c803d1a09ca70e53a0167100a2329c37050d597c1a68",
+    "mail-trigger": "f6637ac796efafbd8eaa9f5a888ac1d502fbd6421ee6670fcd2dc8f87e531785",
+    "mail-unique": "1139c9da5277e5c12e3807cb9b32bffb672d188f9033b57511641e29e816bb69",
+    "mail-verdicts": "e209a4c69c908c00e082392cdd0aef21495f8969c43558ac771f4b54e2a73135",
+    "mail-wrong-price": "a874c3bd825aae365fd2ff2be8a84ad5849cbc7967db4036f566a1d0c437ebfa",
+    "mail-wrong-root": "ecc427989da470273589623d840317fc978364c8799880d85da55dd145084da9",
+    "mail-wrong-witness": "581cf10e02a1ba73d6680ebeee9a162e4fc92f2bbbe6d0a6b37dda5cc22634e1"
+  },
+  "upstream": "3237c1496bb7566637d2bacf51c67d8c984d4e56"
+}

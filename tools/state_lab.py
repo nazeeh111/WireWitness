@@ -93,7 +93,8 @@ def waveform(example):
 def sources():
     return {
         **{f"project/{name}": (AXI / name).read_bytes() for name in PROJECT},
-        **{name: (ROOT / name).read_bytes() for name in ("LICENSE", "NOTICE")},
+        "LICENSE": (ROOT / "LICENSE").read_bytes(),
+        "NOTICE": (ROOT / "docs/evidence/NOTICE").read_bytes(),
         "six.json": (AXI / "six.json").read_bytes(),
         "six.vcd": waveform(read(AXI / "six.json")),
     }

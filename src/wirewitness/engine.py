@@ -376,13 +376,17 @@ def verify_artifacts(result, data, timeout, *, measurements=False, viewer=False)
         canonical(archive.get("questions")) == canonical([p.summary() for p in result.problems]),
         "Proof obligations differ from the original design",
     )
-    kernel_id = archive.get("kernel_sha256")
-    require(
-        isinstance(kernel_id, str)
-        and len(kernel_id) == 64
-        and all(c in "0123456789abcdef" for c in kernel_id),
-        "Invalid kernel digest",
-    )
+    for program in ("kernel", "replay"):
+        field = program + "_sha256"
+        if program == "replay" and field not in archive:
+            continue
+        identity = archive.get(field)
+        require(
+            isinstance(identity, str)
+            and len(identity) == 64
+            and all(c in "0123456789abcdef" for c in identity),
+            f"Invalid {program} digest",
+        )
     result.certify(trees=archive["trees"], timeout=timeout)
     expected = result.files()
     # Earlier exports duplicated bus bits in the VCD. Accept only an exact
@@ -393,10 +397,16 @@ def verify_artifacts(result, data, timeout, *, measurements=False, viewer=False)
         for name in ("witnesses.vcd", "samples.vcd", "compatible.vcd")
     ):
         expected = result.files(legacy_vcd=True)
-    # The producer may have built the same checker independently. Only
-    # substitute this metadata field when comparing regenerated questions.
+    # Checker identities are producer metadata. Always run the installed
+    # companion when available. Never drop a replay check recorded by a producer.
     record = parse_json(expected["proof.json"].decode())
-    expected["proof.json"] = canonical({**record, "kernel_sha256": kernel_id})
+    if "replay_sha256" in archive:
+        require("replay_sha256" in record, "This bundle also requires wirewitness-replay")
+        record["replay_sha256"] = archive["replay_sha256"]
+    else:
+        record.pop("replay_sha256", None)
+    record["kernel_sha256"] = archive["kernel_sha256"]
+    expected["proof.json"] = canonical(record)
     if measurements:
         saved = parse_json(data["report.json"].decode())
         require(isinstance(saved, dict), "Malformed report")
@@ -417,6 +427,7 @@ def verify_artifacts(result, data, timeout, *, measurements=False, viewer=False)
             "0.6.0",
             "0.7.0.dev0",
             "0.7.0",
+            "0.8.0",
         ):
             regenerated["version"] = saved["version"]
         expected["report.json"] = canonical(

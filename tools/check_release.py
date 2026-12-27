@@ -55,12 +55,21 @@ def check(path: Path, notices=None, *, checker_only=False):
             raise SystemExit("Missing files " + ", ".join(sorted(expected)[:5]))
         if checker_only:
             env = {**os.environ, "WIREWITNESS_KERNEL": str(root / "wirewitness-kernel")}
-            subprocess.run(
+            env.pop("WIREWITNESS_REPLAY", None)
+            report = subprocess.run(
                 [sys.executable, Path(__file__).resolve().parents[1] / "ww", "doctor"],
                 env=env,
                 timeout=240,
                 check=True,
+                text=True,
+                stdout=subprocess.PIPE,
             )
+            if (
+                str(root / "wirewitness-replay") not in report.stdout
+                or "Confined replay passed" not in report.stdout
+            ):
+                raise SystemExit("Doctor did not use the wheel companion's replay checker")
+            print(report.stdout, flush=True)
         else:
             smoke(root, root.parent / "user workspace")
 
@@ -69,12 +78,14 @@ def smoke(root, work):
     """Use only the extracted CLI and checker from a fresh, unrelated working directory."""
     work.mkdir()
     env = os.environ.copy()
-    for key in ("PYTHONPATH", "PYTHONHOME", "WIREWITNESS_KERNEL"):
+    for key in ("PYTHONPATH", "PYTHONHOME", "WIREWITNESS_KERNEL", "WIREWITNESS_REPLAY"):
         env.pop(key, None)
     env["PYTHONNOUSERSITE"] = env["PYTHONDONTWRITEBYTECODE"] = "1"
     env["PATH"] = str(root / "build") + os.pathsep + env["PATH"]
     kernel = root / "build/wirewitness-kernel"
     kernel_hash = digest(kernel.read_bytes())
+    companion = root / "build/wirewitness-replay"
+    replay_hash = digest(companion.read_bytes())
 
     def run(*args):
         return subprocess.run(
@@ -84,8 +95,11 @@ def smoke(root, work):
     def proof(bundle):
         folder = work / bundle
         receipt = json.loads((folder / "proof.json").read_bytes())
-        if receipt["kernel_sha256"] != kernel_hash or receipt["transcript_sha256"] != digest(
-            (folder / "closed.ww").read_bytes()
+        transcript = folder / "closed.ww"
+        if (
+            receipt["kernel_sha256"] != kernel_hash
+            or receipt["replay_sha256"] != replay_hash
+            or receipt["transcript_sha256"] != digest(transcript.read_bytes())
         ):
             raise SystemExit(f"Unexpected checker or transcript in {bundle}")
 
@@ -112,8 +126,18 @@ def smoke(root, work):
         raise SystemExit("The extracted CLI version differs from the archive")
     doctor = run("doctor")
     print(doctor, flush=True)
-    if str(kernel) not in doctor:
-        raise SystemExit("Doctor did not find the packaged checker")
+    if str(kernel) not in doctor or str(companion) not in doctor or replay_hash not in doctor:
+        raise SystemExit("Doctor did not find and run both packaged checkers")
+    example = root / "docs/evidence/mailbox/closed.ww"
+    if json.loads(run("replay", example, "--json")) != {
+        "format": "wirewitness.replay/1",
+        "status": "accepted",
+        "scope": "transcript",
+        "transcript_sha256": digest(example.read_bytes()),
+        "bytes": example.stat().st_size,
+        "replay_sha256": replay_hash,
+    }:
+        raise SystemExit("Standalone replay did not bind the shipped mailbox bytes and checker")
     run("init", "project")
     run("build", "project/project.json", "-o", "result", "--timeout", "300")
     proof("result")

@@ -25,6 +25,7 @@ from check_filter_quote import LIBRARIES as FILTER_IMPORTS
 from check_flag_quote import IMPORTS as FLAG_IMPORTS
 from check_flag_quote import source as flag_source
 from check_pipeline_quote import LIBRARIES as PIPELINE_LIBRARIES
+from check_replay import mailbox, subject
 from check_scan_quote import CASES as SCAN_CASES
 from check_scan_quote import source as scan_source
 from check_scheduled_quote import CLAIMS as SCHEDULED_CLAIMS
@@ -34,9 +35,11 @@ from check_serv_quote import CLAIMS as SERV_CLAIMS
 from check_serv_quote import LIBRARIES as SERV_LIBRARIES
 from check_tape import source as packed_source
 from check_track import source as continuous_source
-from deps import REVISION, ROOT
+from deps import COMPILER_SHA, REVISION, ROOT
 from quote import document
 from release import checked_build
+from replay_sources import assemble, hashes
+from replay_sources import sources as replay_sources
 from scan_bundle import source as bundled_scan_source
 
 EVIDENCE = ROOT / "docs/evidence"
@@ -204,6 +207,12 @@ def pipeline_receipts(kernel, *, losses=False):
 
 
 def check(compared=None):
+    # The published project ZIPs include the original v0.8.0 notice. A
+    # release credit update must not silently rewrite a measured input.
+    ensure(
+        sha(EVIDENCE / "NOTICE") == "0a506a2415887e1726ed4bad13769996ef04c67fc8da69878e322e7ea7de0c35",
+        "Changed attribution record for the archived projects",
+    )
     recorded = read(EVIDENCE / "rattle.json")
     tree = {
         p.relative_to(ROOT).as_posix(): (p.read_bytes(), 0)
@@ -214,6 +223,18 @@ def check(compared=None):
     ensure(
         recorded["upstream"] == REVISION and recorded["sources"] == expected,
         "Outdated Rattle source digests",
+    )
+    replay = read(EVIDENCE / "replay.json")
+    changes = read(EVIDENCE / "replay-changes.json")
+    components = replay_sources()
+    ensure(
+        replay["profile"] == "replay"
+        and replay["upstream"] == changes["upstream"] == REVISION
+        and replay["compiler"] == changes["compiler"] == COMPILER_SHA
+        and replay["sources"] == hashes(components)
+        and replay["units"] == changes["units"] == hashes(assemble(components))
+        and [s["kind"] for s in replay["steps"][-2:]] == ["theorem", "verdict"],
+        "Outdated confined replay sources, proof units or compiler",
     )
     theory = read(EVIDENCE / "antt.json")
     ensure(
@@ -275,6 +296,18 @@ def check(compared=None):
         "Changed Boolean or unknown-value gate tables",
     )
     receipts = {"quoted": quoted, "adaptive": adaptive, "cells": cells}
+    for key, build in (("replay-logic", subject), ("mailbox-stream", mailbox)):
+        source_text, goals, inputs = build()
+        receipt = read(EVIDENCE / f"{key}.json")
+        ensure(
+            receipt["inputs"] == inputs
+            and receipt["source"] == hash_bytes(source_text.encode())
+            and receipt["upstream"] == REVISION
+            and set(receipt["statements"]) == set(goals)
+            and receipt["extensions"] == ["nat"],
+            f"Stale byte replay quotation {key}",
+        )
+        receipts[key] = receipt
     for example, key in (("stream_fifo", "tracking"), ("pipeline", "pipeline")):
         stream = read(EVIDENCE / example / "antt.json")
         table = EVIDENCE / example / "bundle/track.json"
@@ -550,6 +583,12 @@ def check(compared=None):
     if compared:
         checked_build(
             tree, (compared / "wirewitness-kernel").read_bytes(), read(compared / "native/build.json")
+        )
+        checked_build(
+            {k: (b, 0) for k, b in components.items()},
+            (compared / "wirewitness-replay").read_bytes(),
+            read(compared / "stream/build.json"),
+            replay=True,
         )
         for name, reference in {"antt": theory, **receipts}.items():
             actual = read(compared / (name + ".json"))

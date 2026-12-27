@@ -1,0 +1,143 @@
+{
+  "compiler": "f33002fbf311d44a0c1d4df229dbcbed5bdb06e401a992fb12f615fdc35747e0",
+  "mutations": {
+    "assembly": {
+      "function": "verify_input",
+      "phase": "theorem",
+      "sha256": "5965b0414d8cc8ff1c46f62b6784011610a3295e56c5a58db4c468e68c1069b9"
+    },
+    "boolean": {
+      "function": "replay_checked",
+      "phase": "theorem",
+      "sha256": "907ae09d31dc9386ecb30be1415b792e091481ea30df19eeb4f15b2f3c2d93d7"
+    },
+    "bound": {
+      "function": "closed_bound",
+      "phase": "theorem",
+      "sha256": "46e63bf26787802278c283b0382835114fe433f0940e263cb5384b50afec3684"
+    },
+    "bytes": {
+      "function": "receive",
+      "phase": "theorem",
+      "sha256": "54a9c2d57a53ad057c6cc56165cc25e02cf8045bc660a5b220258b9e3456f879"
+    },
+    "count": {
+      "function": "closed_items",
+      "phase": "theorem",
+      "sha256": "ae468227146582a936750d6b51f23f8183757f2d567db2b9b28edb9eeac206e7"
+    },
+    "cut": {
+      "function": "typed_replay",
+      "phase": "theorem",
+      "sha256": "3a3e1dd1818bf2a598d5b75a95a436422d94209f10a490be7a6e448d1e84b884"
+    },
+    "delimiter": {
+      "function": "decimal",
+      "phase": "theorem",
+      "sha256": "9bd26c14beea48ac5bc28cfcd1e190367cb4a95448d88328ab2440b0942d30e3"
+    },
+    "descriptor": {
+      "function": "receive",
+      "phase": "theorem",
+      "sha256": "58b3034d922d2d553a0e3b0647bfc64203d2e93a25b3f93e523c549db5c50c5e"
+    },
+    "discovery": {
+      "function": "closed_item",
+      "phase": "theorem",
+      "sha256": "56f209d7fa05bda27f877dc062fc8b77f07a435c9edfce6a5cd7fb68735c75f0"
+    },
+    "final": {
+      "function": "decimal",
+      "phase": "theorem",
+      "sha256": "bf7d8246368e2df763c24c1c49065cc1d2339b91c974f79a94b389d221b60487"
+    },
+    "gap": {
+      "function": "closed_gap",
+      "phase": "theorem",
+      "sha256": "ad97604a4ae1c4d871e4eb0c7216e756fb9da7cd1b4e1a6ad528e2f42b7be992"
+    },
+    "groups": {
+      "function": "read_groups",
+      "phase": "theorem",
+      "sha256": "50e56b3d2653642f4cd7a43c9107e39c05f9ba3798e49b4f9f412e7b0a20ec6f"
+    },
+    "invoice": {
+      "function": "closed_invoice",
+      "phase": "theorem",
+      "sha256": "3ecd8232de8cf3357fd0f253d7fcf84efa1efab8fc9060ba099f68c3346442d4"
+    },
+    "matrix": {
+      "function": "matrix_rows",
+      "phase": "theorem",
+      "sha256": "d569ac1dd33065f143b94a42b5e4c82e291e0601324795214f38a2ab0bdce481"
+    },
+    "offer": {
+      "function": "closed_offer",
+      "phase": "theorem",
+      "sha256": "e24b4da8b4b1292c5891df942dca23b6814470ad788ec900b264ddcc780faaa4"
+    },
+    "ports": {
+      "function": "read_ports",
+      "phase": "theorem",
+      "sha256": "055df0bdb09417c2ad397ba3255227819d4988d24f45b2f587439541a5785b6e"
+    },
+    "prices": {
+      "function": "read_prices",
+      "phase": "theorem",
+      "sha256": "ebbecce6b16e9aa4f4cf30bb18a921f223977a765033942f7f711cc44bec0485"
+    },
+    "projection": {
+      "function": "read_picks",
+      "phase": "theorem",
+      "sha256": "47ab1c503d2dd4007f42e843a8b3a418c24742e03dd9d9b59018db23989c49ce"
+    },
+    "radix": {
+      "function": "decimal",
+      "phase": "theorem",
+      "sha256": "44d01e7b233d0bf04e7863fe0d3dc2db34110b64aaa8ffbfa7c4e6e914f73b39"
+    },
+    "read-error": {
+      "function": "receive",
+      "phase": "theorem",
+      "sha256": "5091dcadde5d3c062385087c104817f34c53357bf4f0a8054ea8fc64fcf3fb75"
+    },
+    "root": {
+      "function": "read_detector",
+      "phase": "theorem",
+      "sha256": "ed517ce1a28535440a60b544b73ff9e59a8244bb41066bd216f69317fd90b8fb"
+    },
+    "split": {
+      "function": "read_detector",
+      "phase": "theorem",
+      "sha256": "58eabb5835d3ccbaa9087d9a1bd524e1dfb48005828a59788e67188483f97b43"
+    },
+    "status": {
+      "function": "verdict",
+      "phase": "theorem",
+      "sha256": "4939fa8b1a7418e2545565f2685e250a42016f88583ee6bc9eac1d20220d00a2"
+    },
+    "suffix": {
+      "function": "closed_words",
+      "phase": "theorem",
+      "sha256": "0c3d62e564d7bf91182375225eefeed3bf5e8b8d01414fa0415ee160750da9cc"
+    },
+    "tag": {
+      "function": "typed_replay",
+      "phase": "theorem",
+      "sha256": "66ed59b5ac3ced99752f29b36ea0f98bbf74709570d5f3ca843c1bee8efd5ea3"
+    },
+    "trials": {
+      "function": "read_account",
+      "phase": "theorem",
+      "sha256": "982f95e2ed61a8ef7c65dfdba8405f6877d43f5729dbceffc5bd2e2d56d0eb36"
+    }
+  },
+  "units": {
+    "proofs/Channels.antt": "b6c9c9b9d5fe9c9177e4d0eff0e67a1300d236e2924dbe5c8eaef873db0ea619",
+    "proofs/Invariants.antt": "c3f2587b696e91727fae62c9b3a9651991b718f060a4a9ddd57615571932df56",
+    "proofs/Lib.antt": "5b9b531854be5e01dfe994fed69677af06ad193701e80e6910eec7d4d54fccde",
+    "specs/Lib.antt": "7a379df4a48c81f09d71b6edec8bef099caced52d4ffda4c6a9fc3b9242376ff",
+    "src/main.rt": "67d0a6de5c78416c8dff5bcfd73ac6999bdb3553aa112cc12116ba711c5af44c"
+  },
+  "upstream": "3237c1496bb7566637d2bacf51c67d8c984d4e56"
+}

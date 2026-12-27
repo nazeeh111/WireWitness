@@ -23,7 +23,8 @@ def sources():
         "project.json": (DEEP / "project.json").read_bytes(),
         "README.md": (DEEP / "replay.md").read_bytes(),
         **{k: (HERE / k).read_bytes() for k in ("prim_filter.sv", "LICENSE", "NOTICE")},
-        **{"WIREWITNESS-" + k + ".txt": (ROOT / k).read_bytes() for k in ("LICENSE", "NOTICE")},
+        "WIREWITNESS-LICENSE.txt": (ROOT / "LICENSE").read_bytes(),
+        "WIREWITNESS-NOTICE.txt": (ROOT / "docs/evidence/NOTICE").read_bytes(),
     }
 
 

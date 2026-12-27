@@ -1,5 +1,6 @@
 """Reject incomplete distributions before executing an extracted program."""
 
+import copy
 import gzip
 import json
 import sys
@@ -11,6 +12,7 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 import check_release
 import release
+import replay_sources
 
 
 class ReleaseTests(unittest.TestCase):
@@ -23,6 +25,31 @@ class ReleaseTests(unittest.TestCase):
             s for s in (root / "CITATION.cff").read_text().splitlines() if s.startswith("version:")
         ]
         self.assertEqual(versions, [f"version: {release.VERSION}"])
+
+    def test_each_replay_unit_and_input_are_bound_to_the_binary(self):
+        files = replay_sources.sources()
+        tree = {name: (b, 0o644) for name, b in files.items()}
+        receipt = json.loads((release.ROOT / "docs/evidence/replay.json").read_bytes())
+        # Synthetic payload isolates the release checks from the native platform.
+        sample = b"release check fixture"
+        receipt["steps"][-1]["sha256"] = release.digest(sample)
+        release.checked_build(tree, sample, receipt, replay=True)
+        for key in ("units", "sources"):
+            for name in receipt[key]:
+                changed = copy.deepcopy(receipt)
+                changed[key][name] = "0" * 64
+                with self.subTest(name=name), self.assertRaises(SystemExit):
+                    release.checked_build(tree, sample, changed, replay=True)
+        with self.assertRaises(SystemExit):
+            release.checked_build(tree, sample + b".", receipt, replay=True)
+        with self.assertRaises(SystemExit):
+            release.checked_build(tree, sample, receipt)
+        rewritten = copy.deepcopy(receipt)
+        name = "replay/src/main.rt"
+        data = files[name].replace(b"io::read(0", b"io::read(2")
+        rewritten["sources"][name] = release.digest(data)
+        with self.assertRaisesRegex(SystemExit, "Assembled replay program"):
+            release.checked_build({**tree, name: (data, 0o644)}, sample, rewritten, replay=True)
 
     def test_notice_inventory_and_contents(self):
         name = "LICENSE"

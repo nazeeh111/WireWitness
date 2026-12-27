@@ -13,6 +13,7 @@ import sys
 import tarfile
 from pathlib import Path
 
+import replay_sources
 from deps import COMPILER_SHA, REVISION, ROOT
 
 sys.path.insert(0, str(ROOT / "src"))
@@ -48,13 +49,29 @@ def notice_files(folder):
     return files
 
 
-def checked_build(tree, binary, receipt):
+def checked_build(tree, binary, receipt, *, replay=False):
     """Tie the shipped ELF to the recorded compiler run and exact source inputs."""
     sources = {
         name: digest(data)
         for name, (data, _) in tree.items()
         if name.startswith("kernel/") and name.endswith((".rt", ".antt"))
     }
+    if replay:
+        components = {
+            path: data
+            for path, (data, _) in tree.items()
+            if path in sources
+            or path == "tools/replay_sources.py"
+            or (path.startswith("replay/") and path.endswith((".rt", ".antt")))
+        }
+        if set(components) != set(replay_sources.SOURCES) or receipt.get("profile") != "replay":
+            raise SystemExit("Incomplete set of replay sources or wrong Rattle profile")
+        sources = replay_sources.hashes(components)
+        if sources != receipt.get("sources"):
+            raise SystemExit("Changed replay proof input")
+        units = replay_sources.assemble(components)
+        if receipt.get("units") != replay_sources.hashes(units):
+            raise SystemExit("Assembled replay program differs from its proof inputs")
     steps = receipt.get("steps", [])
     if (
         not sources
@@ -109,18 +126,24 @@ def files(root=ROOT, notices=None):
     ):
         if name not in result:
             raise SystemExit(f"Build from the versioned checkout. Missing {name}")
-    binary = root / "build/wirewitness-kernel"
-    include(binary, "build/wirewitness-kernel", 0o755)
-    header = result["build/wirewitness-kernel"][0]
-    if not (header[:6] == b"\x7fELF\x02\x01" and header[18:20] == b"\x3e\x00"):
-        raise SystemExit("Expected a Linux x86-64 checker")
-    receipt = root / "build/native/build.json"
-    if not receipt.exists():
-        receipt = root / "docs/evidence/rattle.json"
-    build = json.loads(receipt.read_bytes())
-    checked_build(result, header, build)
-    for step in build["steps"]:
-        step.pop("seconds", None)
+
+    def include_checker(name, folder, fallback):
+        path = "build/wirewitness-" + name
+        include(root / path, path, 0o755)
+        header = result[path][0]
+        if not (header[:6] == b"\x7fELF\x02\x01" and header[18:20] == b"\x3e\x00"):
+            raise SystemExit(f"Expected a Linux x86-64 executable for {name}")
+        receipt = root / "build" / folder / "build.json"
+        if not receipt.exists():
+            receipt = root / "docs/evidence" / fallback
+        build = json.loads(receipt.read_bytes())
+        checked_build(result, header, build, replay=name == "replay")
+        for step in build["steps"]:
+            step.pop("seconds", None)
+        return build
+
+    build = include_checker("kernel", "native", "rattle.json")
+    replay = include_checker("replay", "stream", "replay.json")
     if notices is None:
         notices = root / "build/community/notices"
         if not (notices / "rattle/LICENSE").exists():
@@ -133,7 +156,8 @@ def files(root=ROOT, notices=None):
             raise SystemExit(f"Duplicate redistribution notice {key}")
         result[key] = (data, 0o644)
     manifest = {
-        "format": "wirewitness.release/1",
+        "format": "wirewitness.release/2",
+        "replay_build": replay,
         "name": PACKAGE,
         "version": VERSION,
         "source_commit": commit,
@@ -148,23 +172,37 @@ def files(root=ROOT, notices=None):
 def checker_files(contents):
     """Derive the wheel companion from the checked full distribution.
 
-    Its identity depends only on the checker, proof sources and notices.
+    Its identity depends only on the two programs, proof and build sources and notices.
     Repacking the Python host leaves all of these bytes untouched.
     """
-    build = json.loads(contents["RELEASE.json"][0])["checker_build"]
-    program, mode = contents["build/wirewitness-kernel"]
-    checked_build(contents, program, build)
+    manifest = json.loads(contents["RELEASE.json"][0])
+    required = {
+        "LICENSE",
+        "NOTICE",
+        "licenses/rattle/LICENSE",
+        "tools/deps.py",
+        "tools/logic.json",
+        "tools/build_kernel.py",
+        "tools/replay_sources.py",
+    }
     result = {
         key: pair
         for key, pair in contents.items()
-        if key in ("LICENSE", "NOTICE") or key.startswith(("licenses/", "kernel/"))
+        if key in required or key.startswith(("licenses/", "kernel/", "replay/"))
     }
-    if not {"LICENSE", "NOTICE", "licenses/rattle/LICENSE"} <= result.keys() or mode != 0o755:
-        raise SystemExit("Checker distribution has incomplete notices")
-    result["wirewitness-kernel"] = program, mode
+    if not required <= result.keys():
+        raise SystemExit("Checker distribution has incomplete notices or sources")
+    for name, field in (("kernel", "checker_build"), ("replay", "replay_build")):
+        key = f"wirewitness-{name}"
+        program, mode = contents["build/" + key]
+        checked_build(result, program, manifest[field], replay=name == "replay")
+        if mode != 0o755:
+            raise SystemExit(f"Expected an executable for {key}")
+        result[key] = program, mode
     info = {
-        "format": "wirewitness.checker/1",
-        "checker_build": build,
+        "format": "wirewitness.checker/2",
+        "checker_build": manifest["checker_build"],
+        "replay_build": manifest["replay_build"],
         "sha256": {k: digest(data) for k, (data, _) in result.items()},
     }
     result["CHECKER.json"] = (json.dumps(info, sort_keys=True, indent=2) + "\n").encode(), 0o644
@@ -192,7 +230,7 @@ def main():
     p.add_argument(
         "--checker-only",
         action="store_true",
-        help="package the native checker, its sources and notices for use with the wheel",
+        help="package both checkers, their build inputs and notices for use with the wheel",
     )
     p.add_argument("--notices", type=Path)
     args = p.parse_args()

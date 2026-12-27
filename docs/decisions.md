@@ -2,6 +2,16 @@
 
 This is an index of decisions that affect interpretation of evidence. For commands, start at [installation](install.md) and [replay](verification.md). Each receipt describes one run. Build locally to check it again.
 
+## 2026-12-27 · Bind success to the read log
+
+Keep search in the original process. Feed the final replay to a [confined Rattle program](../replay/README.md) with no output protocol. Its proof needs the bytes of each descriptor read. The pinned [stream contracts](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/library/std/specs/System/Io/Streams.antt) for reading a string constrain the text without equating it to the bytes delivered by the kernel. Use lower-level `io::read` and track the returned prefix through end of input. Keep `funded`, `Witnessed` and `covered` in the joint conclusion so a caller can identify the very collisions used to pay for the monitor.
+
+The [mailbox example](../theory/mailbox/Mailbox.antt) independently names six questions. A changed clear witness preserves the price and detector yet invalidates the certificate. AnTT proves the changed bytes inconsistent with acceptance. Both that [negative control](../theory/mailbox/Rejections.antt) and the [executable test](../tests/frames/mailbox.py) exercise the connection.
+
+## 2026-12-27 · Keep archived experiments reproducible
+
+The public project ZIPs carry the [notice](evidence/NOTICE) shipped with the original fixtures. Changing today's release credits must leave the measured project bytes and proof inputs intact. The arbiter integration now includes both source files with their MIT notices and checks their pinned digests offline. The first post-0.8 documentation CI run failed at the arbiter step. The unchanged retry passed. The cause of that first failure is unresolved.
+
 ## 2026-12-27 · Count conflicting launches before rejecting a trace
 
 The first implementation skipped all trials if two marked taps disagreed. In the [OpenTitan control](flag-audit.md#when-the-taps-themselves-disagree), a reversal at 7 causes a conflict at 38. The word at 134 rules out changing the later tap. Preserve the original conflict, withhold flag predictions and test possible changes against the entire recording. Include reset padding, skipped launches and pending reports. A single changed mark can resolve several contradictions for one launch.

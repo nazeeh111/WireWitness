@@ -48,9 +48,15 @@ These theorems abstract over a type of runs. The host supplies its finite interp
 
 ### Checking the exported evidence
 
-Discovery and replay use distinct inputs. After discovering a proof, the current host sends the **exact bytes of `closed.ww`** back through the same native executable before issuing a receipt. It requires a successful exit, the same complete proof output and the same checker digest. Both invocations share one timeout. When the first input already is the final replay frame, one invocation suffices. This also covers batches that mix a supplied proof prefix with discovery.
+Discovery and replay use distinct inputs. After discovering a proof, the current host sends the **exact bytes of `closed.ww`** back through the same native executable before issuing a receipt. It requires a successful exit, the same complete proof output and the same checker digest. The discovery kernel runs once when the first input is already closed. All checker invocations share one timeout. This also covers batches that mix a supplied proof prefix with discovery.
 
 A [negative control](../tests/test_native_transport.py) replaces the discovered tree for `x && !x` with a well-shaped terminal-only response. The proof needs a split on `x`. The actual kernel rejects the corrupted frame. This protects against issuance of a tree damaged during output. It does not prove the OS, runtime, byte parser or a malicious substitute executable correct. The historical benchmark timings predate this additional replay unless otherwise indicated.
+
+### A confined check of the observed bytes
+
+The paired distribution runs a [second Rattle program](../replay/README.md) on the final `closed.ww`. It accepts only replay. [`Report.ok` and `Report.named`](../replay/specs/Process.antt) relate a successful return to the bytes of the completed reads on descriptor zero. [`stream-sound`](../replay/specs/Batch.antt) gives all the verdicts for any independent, well-shaped reading of those bytes. This covers mixed batches, prices, witnesses and the detector in a joint claim. A one-sided soundness theorem allows rejection or resource exhaustion.
+
+Check a transcript directly with `./ww replay docs/evidence/mailbox/closed.ww --json`. This needs the silent executable and no EDA tools. `ww doctor` identifies the installed pair. A standalone legacy kernel keeps its former guarantee. A bundle recording both programs requires a local replay checker as well. [Transport tests](../tests/test_replay.py) exercise the exact inputs, timeouts, replacement, unexpected output and older receipts.
 
 ### Exact consumption of Boolean proof words
 
@@ -424,7 +430,7 @@ python3 tools/quote.py docs/evidence/mailbox/closed.ww 0 1 2 3 4 5 --out build/q
 python3 tools/check_quote.py build/quoted --transcript docs/evidence/mailbox/closed.ww
 ```
 
-The last two commands require the pinned upstream checkout and the two AnTT tools. [quote.py](../tools/quote.py) imports no compiler modules. It writes the mathematical checker definitions plus concrete gates, rails, tree terms and charges to `build/quoted/src/Lib.antt`. Read the theorem statements alongside [the frame](evidence/mailbox/closed.ww). The two sample proofs, two pair proofs, joint optimum and independent detector miter can be checked without executing WireWitness. The [receipt](evidence/mailbox/antt.json) covers six concrete claims, including `question4` for the selected plan, price and detector. Both kernels checked this source with 164 admitted declarations, the `nat` extension and no reported axioms. Large questions can exceed reduction or elaboration limits. Quotation has explicit size caps and accepts selected zero-based question numbers.
+The last two commands require the pinned upstream checkout and the two AnTT tools. [quote.py](../tools/quote.py) imports no compiler modules. It writes the mathematical checker definitions plus concrete gates, rails, tree terms and charges to `build/quoted/src/Lib.antt`. Read the theorem statements alongside [the frame](evidence/mailbox/closed.ww). The two sample proofs, two pair proofs, joint optimum and independent detector miter can be checked without executing WireWitness. The [receipt](evidence/mailbox/antt.json) covers six concrete claims, including `question4` for the selected plan, price and detector. Both kernels checked this source with 186 admitted declarations, the `nat` extension and no reported axioms. Large questions can exceed reduction or elaboration limits. Quotation has explicit size caps and accepts selected zero-based question numbers.
 
 For a quick native audit, feed `closed.ww` to `wirewitness-kernel`. Require exit status zero and the final `CLOSED` line. The kernel echoes the checked trees. This checks precisely the supplied mathematical questions. Use full project replay to test their correspondence to the source and exported artifacts.
 
@@ -447,9 +453,9 @@ The [exporter](../tools/check_tape.py) takes one Boolean question from a closed 
 | Boundary | Status |
 | --- | --- |
 | Generic observability facts and checker lemmas | Machine checked in AnTT. [The receipt](evidence/antt.json) lists the statements checked with both kernels. No axioms were reported for these statements. The checker specs use the native `nat` extension. |
-| Executable Boolean, price and detector procedures | Rattle checked the procedure contracts. The ordinary Boolean replay binds the exact word prefix and suffix. The full mixed-batch protocol, text I/O, host binding and result printing still require independent review. |
+| Executable Boolean, price and detector procedures | Rattle checked the procedure contracts. The confined replay program binds a successful exit to the complete observed mixed batch. Discovery, the host's choice and delivery of bytes, file identity and printed reports remain separate. |
 | Search | Z3, weighted cover, local fingerprints, cube growth, parity fitting and projection propose advice. Their optimality or completeness is never the sole basis of a positive claim. |
-| Execution environment | The resolved local checker and any `WIREWITNESS_RUNNER` launcher are trusted. `WIREWITNESS_KERNEL` can override PATH or the checkout. A substituted launcher can produce arbitrary responses. A digest inside an untrusted bundle does not authenticate those processes. |
+| Execution environment | The resolved local checker and any `WIREWITNESS_RUNNER` launcher are trusted. `WIREWITNESS_KERNEL` and `WIREWITNESS_REPLAY` can override the selected programs. A substituted launcher can produce arbitrary responses. A digest inside an untrusted bundle does not authenticate those processes. |
 | Translation | Trusted Python and Yosys. This includes the expression grammar, cell semantics, unrolling, graph simplification, correspondence of pairs and prices, question construction and certificate framing. |
 | Compiler | Trust the pinned Rattle and AnTT toolchains, their documented assumptions and the dependency caches actually used. See the upstream [threat model](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/docs/THREAT_MODEL.md) and [backend refinement](https://github.com/anthropics/rattle/tree/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/compiler/backend/refinement). |
 | Hardware | HDL emission, Yosys equivalence checks, Icarus simulations, FPGA mapping and routing use separate tools. No theorem here establishes physical placement, metastability behavior, timing closure, or correct operation on a board. |

@@ -36,6 +36,12 @@ jobs:
       - run: python3 -B benchmarks/allocation/paired.py --audit benchmarks/allocation/paired.json
       - run: python3 -B tests/test_allocation_oracle.py ExactOracle -v
       - run: python3 -B tests/test_flag_quote.py -v
+      - name: Check transcript fixtures and paired process handling
+        run: |
+          python3 -B tests/frames/replay.py --prepare-only
+          python3 -B tests/frames/stream.py --prepare-only
+          python3 -B tests/frames/mailbox.py
+          python3 -B -m unittest discover -s tests -p test_replay.py -v
       - run: python3 -B benchmarks/residual/audit.py
       - run: python3 -B benchmarks/residual/legal.py --audit
       - run: python3 -B benchmarks/residual/pulse.py --audit
@@ -90,7 +96,7 @@ jobs:
         with:
           version: "2026-10-25"
           github-token: ${{ github.token }}
-      - name: Prove and compile the kernel with pinned community dependencies
+      - name: Prove and compile both Rattle programs with pinned community dependencies
         run: make community JOBS=2
       - name: Enable the pinned AnTT tools
         run: echo "$GITHUB_WORKSPACE/build/community" >> "$GITHUB_PATH"
@@ -104,6 +110,12 @@ jobs:
           runtime = json.loads(Path("build/frames.json").read_bytes())
           assert runtime["tests"] == recorded["tests"] and not runtime["runner"]
           PY
+      - name: Check confined input, status and regenerated mailbox hardware
+        run: make replay-test
+      - name: Recheck byte decoding and concrete mailbox results with both kernels
+        run: make replay-proof
+      - name: Require specific theorem failures for 26 changed implementations
+        run: make replay-rejections
       - name: Recheck all general statements with both AnTT kernels
         run: |
           make check-logic
@@ -282,3 +294,5 @@ jobs:
         run: |
           make release
           python3 tools/check_release.py "dist/wirewitness-$(./ww --version)-linux-x86_64.tar.gz"
+          python3 tools/release.py --checker-only
+          python3 tools/check_release.py --checker-only dist/wirewitness-kernel-linux-x86_64.tar.gz

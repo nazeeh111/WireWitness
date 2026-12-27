@@ -1,0 +1,89 @@
+{
+  "cached_library": true,
+  "cached_logic": true,
+  "compiler": "f33002fbf311d44a0c1d4df229dbcbed5bdb06e401a992fb12f615fdc35747e0",
+  "profile": "replay",
+  "sources": {
+    "kernel/proofs/Invariants.antt": "be2152e857a984ecfdf1803b3d894dc778414896c00a819e8888ed65a2f54240",
+    "kernel/proofs/Lib.antt": "882d6ee4a445be690b9e60667b9c62da7342587c1ac0202aa381e336652653be",
+    "kernel/specs/Lib.antt": "e4f75233480dcb44862b324b639ba90e892b3267edebcf3f3eedb061840d9d2c",
+    "kernel/src/main.rt": "fd5fb5a978bba2ff5dae3d3b831164caafbb8d5796a77f6b4fe6e36769788abf",
+    "replay/proofs/Channels.antt": "b6c9c9b9d5fe9c9177e4d0eff0e67a1300d236e2924dbe5c8eaef873db0ea619",
+    "replay/proofs/Invariants.antt": "07d9779fb801e6a85245d7930adc34f3632a0d12397caa710dd8553ebe4e9f96",
+    "replay/proofs/Lib.antt": "0d0512ac89c85cd1742bbe877dfdc932939b27f86efa90e5f8e52c93471239ce",
+    "replay/specs/Account.antt": "245589b02b0f3153f123a34692e5f7328afe97db808cee22340196abb0e400c1",
+    "replay/specs/Basis.antt": "811a4aed99ec7309f0c226918b766801a4d727150cf3aa036f703b167c7f778f",
+    "replay/specs/Batch.antt": "b3d3a2e36a7a288f40f3bfa734e2ff7251f70cd8ba762ccc54ee75faf4033d26",
+    "replay/specs/Decimal.antt": "8dd7abe50ae03bda17593f097b3b3af6439c1d05700d866818dc4d6a7cbb9297",
+    "replay/specs/Detector.antt": "07a7d2d307fff6b971227267a81062a47dc8b4e9fdc5a47def29a18236a14449",
+    "replay/specs/Ports.antt": "169d8ee6e61940ec43b59843f82a8f2101b5d6af899780ff9b47f025e69a6971",
+    "replay/specs/Process.antt": "34cf059d6c52fab3739231555df418bbc6c64c503e54934e80dbb8295119ebf3",
+    "replay/specs/Subject.antt": "50c7176308afd032af20fc6d20a64da5318397dcfc8d14e84ba47f10bae39caa",
+    "replay/src/main.rt": "ae41bd23f9da06ca4675a0a759d704cbf2d10b8aa53ead391d6dbc21881dcc1f",
+    "tools/replay_sources.py": "b464e88b12e90b851531a6a112a0359629fd00a245b85083b2caf166c70993eb"
+  },
+  "steps": [
+    {
+      "crate": "core",
+      "kind": "interface",
+      "seconds": 0.624,
+      "sha256": "92d491b809f5edd1659909b0862469c425d34cd38e239e80346180b1e60fb72f"
+    },
+    {
+      "crate": "os",
+      "kind": "interface",
+      "seconds": 0.031,
+      "sha256": "50ae54aba8a810ade5125b4b85cd0ac09496671e5d79880443ea09d1f66bd8df"
+    },
+    {
+      "crate": "access",
+      "kind": "interface",
+      "seconds": 0.017,
+      "sha256": "1584ca1c6de7de1bccef0cd4bfd41cda4051c36f8ea0ebb06565c4a0717cd6fb"
+    },
+    {
+      "crate": "global",
+      "kind": "interface",
+      "seconds": 0.025,
+      "sha256": "a5251724ccdd1a58098d25a646e088dbe7c414be1c87106e2b4edc10ae83404c"
+    },
+    {
+      "crate": "heap",
+      "kind": "interface",
+      "seconds": 0.022,
+      "sha256": "b76e0a3f2737b2da54e5cb2a00e4273663532aa46b627bc363b20930ab7e688e"
+    },
+    {
+      "crate": "alloc",
+      "kind": "interface",
+      "seconds": 0.056,
+      "sha256": "122208a6946567c6c336074bb0f53074a051e9141d88cbbf887ab2505fb882be"
+    },
+    {
+      "crate": "std",
+      "kind": "interface",
+      "seconds": 0.564,
+      "sha256": "dfafd1846edf5a681edb5b5b4666ed3dd6dc5cb6e3bacf9b1bbd2df2f352d246"
+    },
+    {
+      "crate": "witness",
+      "kind": "theorem",
+      "seconds": 10.45,
+      "sha256": "be9b3a3d7569890145325bb4954d9d5116af5c135abac2348be77d954569f189"
+    },
+    {
+      "crate": "witness",
+      "kind": "verdict",
+      "seconds": 3.549,
+      "sha256": "941930ad4cda6f77cdabc5804b4fc66955fddf234ffede0b121c1b5f220d52ce"
+    }
+  ],
+  "units": {
+    "proofs/Channels.antt": "b6c9c9b9d5fe9c9177e4d0eff0e67a1300d236e2924dbe5c8eaef873db0ea619",
+    "proofs/Invariants.antt": "c3f2587b696e91727fae62c9b3a9651991b718f060a4a9ddd57615571932df56",
+    "proofs/Lib.antt": "5b9b531854be5e01dfe994fed69677af06ad193701e80e6910eec7d4d54fccde",
+    "specs/Lib.antt": "7a379df4a48c81f09d71b6edec8bef099caced52d4ffda4c6a9fc3b9242376ff",
+    "src/main.rt": "67d0a6de5c78416c8dff5bcfd73ac6999bdb3553aa112cc12116ba711c5af44c"
+  },
+  "upstream": "3237c1496bb7566637d2bacf51c67d8c984d4e56"
+}

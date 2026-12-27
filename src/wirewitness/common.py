@@ -63,7 +63,7 @@ def tool(name: str) -> str:
     return path
 
 
-def execute(args, *, cwd=None, data=None, timeout=90, log: Path | None = None) -> str:
+def execute(args, *, cwd=None, data=None, timeout=90, log: Path | None = None, silent=False) -> str:
     env = None
     if cwd:
         name = Path(args[0]).name
@@ -88,6 +88,8 @@ def execute(args, *, cwd=None, data=None, timeout=90, log: Path | None = None) -
         raise Limit(f"{Path(args[0]).name} exceeded {timeout:g} seconds. No verdict.") from exc
     except OSError as exc:
         raise Error(f"Could not start {args[0]}. {exc}") from exc
+    if silent and (process.stdout or process.stderr):
+        raise Error(f"Unexpected output from {Path(args[-1]).name}. No verdict.")
     stdout = process.stdout.decode(errors="replace")
     stderr = process.stderr.decode(errors="replace")
     if log:
