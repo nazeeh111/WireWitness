@@ -637,8 +637,15 @@ def run(args):
                 label = (
                     choice["name"] if field == "report" else f"{field} lane {bit} ({choice['name']})"
                 )
+                when = (
+                    f"report {choice['report']}"
+                    if choice["report"] is not None
+                    else "reset value"
+                    if choice["source"] is None
+                    else "no report in this capture"
+                )
                 print(
-                    f"    Sample {choice['sample']}  ·  {label}  {choice['before']} → {choice['after']}  ·  report {choice['report']}"
+                    f"    Sample {choice['sample']}  ·  {label}  {choice['before']} → {choice['after']}  ·  {when}"
                 )
             if flips["count"] > len(flips["examples"]):
                 print("  Showing the first 12. Save with -o for every position in timeline.csv.")

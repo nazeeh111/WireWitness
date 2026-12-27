@@ -76,7 +76,7 @@ Use `--json` and inspect `flag_audit.status`. The command can succeed when it ha
 | `match` | Every recorded flag word was complete and uniquely predicted from the inputs and preceding reports. This includes warmup. |
 | `compatible` | At least one history fits. A report was partial or some prediction admitted multiple words. |
 | `mismatch` | No history fits through `first_mismatch.sample`. Compare `observed` with `expected` and inspect `source` when the report was due. |
-| `inconsistent_inputs` | The tap readings themselves conflict. Resolve that conflict before checking reports. |
+| `inconsistent_inputs` | The taps conflict with one another or their reset values. There is no prediction for the original recording. Single-bit trials still have to fit the flags. |
 
 X and Z in the recording are unavailable observations of two-state levels. The event verdict uses only definitely present binary readings. The report check tries both possibilities for an unknown presence mark. If delivery is chosen, a recorded payload still constrains the value. A high mark with a missing payload can therefore require Known without determining Alarm. Unknown flag bits are wildcards.
 
@@ -91,6 +91,14 @@ Add `--single-flips` to the report check. Each alternative reverses one recorded
 Inspect `flag_audit.single_flips`. A `checked` result gives the complete `count` for this model, totals by field and up to 12 examples in sample order. Zero means no single allowed reversal can explain the whole trace. `not_needed` leaves the count null when the original capture fits. No VCD or event verdict changes. Each alternative is a separate hypothetical acquisition.
 
 In `timeline.csv` the hexadecimal masks `flip_report`, `flip_present` and `flip_probe` locate **all** alternatives. Bit zero is the least significant bit. For example, sample 45 has `flip_present=0x4`, identifying physical lane 2. Sample 141 has `flip_report=0x4` for Known and `flip_present=0x2` for physical lane 1. Each set bit would work on its own. Empty fields mean no search ran.
+
+### When the taps themselves disagree
+
+A single bad acquisition can break several pairwise comparisons of the **same** launch. Group the readings by launch before counting conflicts. If two different launches contradict their taps, no one acquisition can repair both. When there is just one conflicting launch, test its probe and presence bits against all the remaining readings, including the flags.
+
+In a [test using the recorded VCD](../tests/test_flag_audit.py), reversing probe lane 0 at sample 7 first conflicts with a later copy at 38. Report 134 leaves two one-bit explanations, both at sample 7. Either the payload or its presence bit could be wrong. If the same kind of disagreement occurs between samples 776 and 807, report 903 falls outside the capture. Either site could be wrong, giving four explanations. The [native run](https://github.com/nazeeh111/WireWitness/actions/runs/52047301280) also tests readings from reset and launches skipped during warmup.
+
+In a probe or presence example `source` is null for reset padding. `report` is null when the launch has no deadline inside the trace. In a flag example `report` always identifies the recorded word, including during warmup. `source` is null for a warmup flag.
 
 [Compare the three algorithms](../benchmarks/scan/flips.md) or [inspect the two-pass proof](verification.md#explaining-the-discrepancy-with-one-recorded-bit).
 

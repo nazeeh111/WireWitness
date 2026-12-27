@@ -31,7 +31,13 @@ The [probe planner](docs/allocation.md) finds four minimum-price choices. The mo
 
 The [pipeline compiler](docs/pipeline.md) finds existing copies in the RTL and prices groups of taps, including overlapping groups. With one flagged loss per event, the example needs a probe budget of **18 at 15 data states** or **7 at 16 states**. Try the [127-clock JPEG and CORDIC study](integration/transport/README.md) for larger designs.
 
-[**Move the limit by one state**](https://nazeeh111.github.io/WireWitness/deep.html) on a 128-stage OpenTitan filter. With a 127-clock deadline and one missing copy per event, a later tap saves **31 flip-flops**. The [installed comparison](integration/erasures/deep/README.md) includes a reset that silently breaks delivery, three Yosys induction checks and unconstrained iCE40 estimates. Download the two installations and replay them locally. WireWitness 0.7.0 also offers [a qualified monitor with one shared RAM](integration/erasures/qualified/word.md). It keeps three taps and cuts the full design from 490 to 270 logic cells in the iCE40 study.
+[**Move the limit by one state**](https://nazeeh111.github.io/WireWitness/deep.html) on a 128-stage OpenTitan filter. With a 127-clock deadline and one missing copy per event, a later tap saves **31 flip-flops**. The [installed comparison](integration/erasures/deep/README.md) includes a reset that silently breaks delivery, three Yosys induction checks and unconstrained iCE40 estimates. Download the two installations and replay them locally. WireWitness also offers [a qualified monitor with one shared RAM](integration/erasures/qualified/word.md). It keeps three taps and cuts the full design from 490 to 270 logic cells in the iCE40 study.
+
+## Can I trust this trigger?
+
+[**Inspect report 141**](https://nazeeh111.github.io/WireWitness/scan.html#flags). A 900-edge OpenTitan capture says the input was known to be low. All three opportunities to observe it were marked missing. We deliberately flipped one flag. **Could a different bit explain the very same recording?**
+
+Select each of the three explanations. Either of two presence marks could be wrong, as could Known. The direct mark cannot explain it alone. There was a 1 behind that mark, so accepting it would also require Alarm. Download `flag-lab.zip` under **Evidence** to [replay the two recordings](docs/flag-audit.md) or run `ww scan --single-flips` on a qualified capture. The search preserves the original recording and checks every proposed reversal against the full history.
 
 ## Compile your first monitor
 

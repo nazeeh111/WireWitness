@@ -627,7 +627,7 @@ def parser():
             c.add_argument(
                 "--single-flips",
                 action="store_true",
-                help="find each one-bit change that could explain a --report-bus mismatch",
+                help="find every single binary acquisition change that fits the taps and --report-bus",
             )
             for kind in ("track", "horizon", "allocation", "qualification"):
                 source.add_argument(f"--from-{kind}", type=Path, help=f"recheck the plant from {kind}")

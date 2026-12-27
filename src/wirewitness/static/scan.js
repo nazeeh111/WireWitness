@@ -160,7 +160,7 @@ function singleFlips(panel,changes) {
     const field=c.field==="report"?["Prior sticky","Alarm","Known","Valid"][c.bit]:
       (c.field==="present"?"Present":"Data")+" · lane "+c.bit;
     const b=button(id,null,()=>{
-      target=c.source ?? c.report;
+      target=c.source ?? c.report ?? c.sample;
       through=end();
       paired=false;chosen=null;inspection=c;
       show(c.sample);
@@ -168,8 +168,9 @@ function singleFlips(panel,changes) {
       focus(id);
     },"Inspect "+field+" at sample "+c.sample+", "+c.before+" to "+c.after);
     pressed(b,inspection===c);
-    b.title=c.name+" · sample "+c.sample+" · report "+c.report;
-    b.append(tag("span",field),tag("code",c.before+" → "+c.after),tag("small","Sample "+c.sample+" · report "+c.report));
+    const when=c.report!=null?"report "+c.report:c.source==null?"reset value":"no report in trace";
+    b.title=c.name+" · sample "+c.sample+" · "+when;
+    b.append(tag("span",field),tag("code",c.before+" → "+c.after),tag("small","Sample "+c.sample+" · "+when));
     list.append(b);
   }
   panel.append(list);
@@ -254,6 +255,11 @@ function arrivals() {
   path.replaceChildren();
   path.hidden=paired || !audit || !item.lanes;
   if(path.hidden) return;
+  if(inspection?.field && inspection.field!=="report" && inspection.source==null) {
+    path.append(tag("strong","Reset value · lane "+inspection.bit+" at "+inspection.sample),
+      tag("p","This copy came from the pipeline's reset state, before launch 0. No report is due for it."));
+    return;
+  }
   const due=target+audit.delay, launch=target;
   const title=tag("div",null,"routeTitle");
   title.append(tag("strong","Launch "+launch));
@@ -262,10 +268,19 @@ function arrivals() {
   path.append(title);
   const line=tag("div",null,"laneList");
   const points=item.lanes.map((lane,i)=>({...lane,i})).sort((a,b)=>a.age-b.age);
-  for(const {pin,age,i,marks} of points) {
+  let excluded="";
+  for(const {pin,age,i,marks,payloads} of points) {
     const at=launch+age, mark=marks[at], bit=item.rows[at]?.word[pin];
     const id="lane"+i;
-    const value=mark==null?"Outside trace":at>through?"After cutoff":mark==="0"?"Missing":mark==="?"?"Mark unknown":bit==="?"?"Data unknown":"Read "+bit;
+    const raw=payloads?.[at];
+    const dropped=raw==null?"Missing":"Missing · raw "+raw;
+    const value=mark==null?"Outside trace":at>through?"After cutoff":mark==="0"?dropped:mark==="?"?"Mark unknown":bit==="?"?"Data unknown":"Read "+bit;
+    if(!waiting && due<=through && mark==="0" && (raw==="0" || raw==="1")) {
+      const alarm=item.rows[due].flags[2];
+      if(alarm!=="?" && alarm!==raw && !excluded)
+        excluded="Why not lane "+i+"? Its low mark hides a recorded "+raw+" at "+at+
+          ". Raising that mark alone would require Alarm "+raw+" at "+due+". The recording says "+alarm+".";
+    }
     const b=button(id,null,()=>{
       if(at>through) setLimit(at);
       else {show(at);plot()}
@@ -293,6 +308,7 @@ function arrivals() {
     line.append(b);
   }
   path.append(line);
+  if(excluded && audit.single_flips?.status==="checked") path.append(tag("p",excluded,"laneNote"));
 }
 function plot() {
   arrivals();
@@ -501,7 +517,8 @@ function flagAudit(audit) {
       buttons.append(button("launchEdge","Launch "+issue.source,()=>setTarget(issue.source,true)));
   } else if(audit.status==="inconsistent_inputs") {
     box.append(tag("h3","Check the taps first"),
-      tag("p","Input readings conflict at sample "+audit.input_conflict+". Reporter flags were not compared."));
+      tag("p","Input readings conflict at sample "+audit.input_conflict+". "+
+        (audit.single_flips?.status==="checked"?"Each proposed change must also fit the full flag history.":"Reporter flags were not compared.")));
   } else {
     box.append(tag("h3",audit.status==="match"?"All "+audit.exact+" flag words match":"A compatible flag history exists"),
       tag("p",audit.exact+" exact · "+audit.partial+" partial. Blue labels show the recorded flags. "+

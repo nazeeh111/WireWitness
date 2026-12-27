@@ -193,15 +193,18 @@ class Audit:
     def check(self, sweep, times, budget):
         require(len(times) == len(self.allowed) == len(self.recorded), "Missing reported edge")
         self.forecast = bytearray(len(times))
-        if sweep.conflict is not None:
+        conflict = sweep.conflict is not None
+        if conflict:
             self.summary = {
                 **self.subject,
                 "status": "inconsistent_inputs",
                 "input_conflict": sweep.conflict,
-                **({"single_flips": {"status": "check_inputs", "count": None}} if self.flips else {}),
             }
-            return []
-        prefix = bytearray()
+            if not self.flips:
+                return []
+        # Keep a support at each cut, including the end of the scanned prefix.
+        # One contradictory group can become feasible under a single lane edit.
+        prefix = bytearray([1])
         prior = 1  # only sticky false after measured reset
         exact = partial = 0
         failure = None
@@ -210,15 +213,18 @@ class Audit:
             if not i % 4096:
                 budget.remaining()
             mask, value = divmod(recorded, 16)
-            if self.flips:
-                prefix.append(prior)
             source = i - self.delay if i >= self.first_due else None
             events = self._events(i)
-            require(events, "No qualified input completion")
+            require(events or conflict, "No qualified input completion")
             forecast, after = step(events, prior, mask, value)
-            self.forecast[i] = forecast
+            if self.flips:
+                prefix.append(after)
+            if not conflict:
+                self.forecast[i] = forecast
             rows.add((events, prior, mask, value, forecast, after))
             if not after:
+                if conflict:
+                    break
                 failure = {
                     "sample": i,
                     "time": times[i],
@@ -233,17 +239,18 @@ class Audit:
             else:
                 partial += 1
             prior = after
-        self.summary = {
-            **self.subject,
-            "status": "mismatch" if failure else "compatible" if partial else "match",
-            "exact": exact,
-            "partial": partial,
-            "first_mismatch": failure,
-        }
+        if not conflict:
+            self.summary = {
+                **self.subject,
+                "status": "mismatch" if failure else "compatible" if partial else "match",
+                "exact": exact,
+                "partial": partial,
+                "first_mismatch": failure,
+            }
         extra = []
         if self.flips:
-            if failure:
-                extra = self.flips.search(self, times, prefix, rows, budget)
+            if failure or conflict:
+                extra = self.flips.search(self, sweep, times, prefix, rows, budget)
             self.summary["single_flips"] = self.flips.summary(self, times)
         readings = {
             bytes(

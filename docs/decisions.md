@@ -2,6 +2,10 @@
 
 This is an index of decisions that affect interpretation of evidence. For commands, start at [installation](install.md) and [replay](verification.md). Each receipt describes one run. Build locally to check it again.
 
+## 2026-12-27 · Count conflicting launches before rejecting a trace
+
+The first implementation skipped all trials if two marked taps disagreed. In the [OpenTitan control](flag-audit.md#when-the-taps-themselves-disagree), a reversal at 7 causes a conflict at 38. The word at 134 rules out changing the later tap. Preserve the original conflict, withhold flag predictions and test possible changes against the entire recording. Include reset padding, skipped launches and pending reports. A single changed mark can resolve several contradictions for one launch.
+
 ## 2026-12-27 · Keep the suffix when explaining a wrong bit
 
 A changed alarm can explain the first mismatch but break a later Sticky reading. Reuse the entering sticky states and the backward constraint of every later report. Reuse both sides of the affected lane group in the same way. Expose every compatible single acquisition, leave the original verdict untouched and distinguish an empty set from a recording that already fits. On the [900-edge recording](flag-audit.md), restoring Known is only one of three explanations. The [measured comparison](../benchmarks/scan/flips.md) also preserves the short cases where a direct reference wins.

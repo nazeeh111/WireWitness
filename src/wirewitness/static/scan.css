@@ -44,6 +44,7 @@ button[aria-pressed=true]{color:var(--gold);border-color:var(--gold)}
 .laneList button small{font-size:12px;font-weight:400}
 .laneList .deadline{color:#adc6ff}
 .laneList .deadline code{letter-spacing:.15em}
+#arrivals p{font-size:13px;line-height:1.45;margin:9px 0 0;color:var(--dim)}
 #flagAudit>div:last-child{display:flex;gap:6px;flex-wrap:wrap}
 #flagAudit button.switchAudit{background:#d6e3ff;color:#182137;border-color:#d6e3ff}
 #flagAudit button.switchAudit:hover{background:#f4f7ff}

@@ -256,6 +256,31 @@ test("The audit distinguishes an exact report from a possible completion",{skip}
   assert.equal(el("#flagAudit").querySelector("#launchEdge"),null);
 });
 
+test("A reset or pending conflict has no observed reporter row",{skip},async()=>{
+  const item=structuredClone(lab.cases[4]);
+  item.pair=null;
+  Object.assign(item.report,{status:"inconsistent",first_conflict:0});
+  Object.assign(item.report.flag_audit,{
+    status:"inconsistent_inputs",input_conflict:0,
+    single_flips:{status:"checked",count:2,examples:[
+      {field:"probe",name:"early",source:null,report:null,sample:0,bit:1,before:1,after:0},
+      {field:"probe",name:"late",source:776,report:null,sample:807,bit:2,before:0,after:1}
+    ]}
+  });
+  const {el,click}=await view([item],{width:320});
+  assert.match(el("#flagAudit").textContent,/full flag history/);
+  assert.doesNotMatch(el("#compare").textContent,/null|undefined/);
+  click("#flip0");
+  assert.equal(el("#target").value,"0");
+  assert.match(el("#arrivals").textContent,/Reset value.*before launch 0/);
+  assert.ok(el("#t0"));
+  click("#flip1");
+  assert.equal(el("#target").value,"776");
+  assert.match(el("#arrivals").textContent,/Due 903.*outside trace/);
+  assert.ok(el("#t807"));
+  assert.equal(el("#chart").querySelectorAll("td.inspected").length,1);
+});
+
 test("Follow a lost launch to its altered deadline in the real OpenTitan capture",{skip},async()=>{
   const bundle=lab.downloads["flag-lab.zip"];
   const data=Buffer.from(bundle.data,"base64");
@@ -273,6 +298,12 @@ test("Follow a lost launch to its altered deadline in the real OpenTitan capture
     assert.equal(el("#target").value,"14");
     assert.match(el("#flagAudit").textContent,/1101.*1001/);
     assert.match(el("#compare").textContent,/3 one-bit explanations/);
+    assert.match(el("#lane0").textContent,/Missing · raw 1/);
+    assert.match(el("#lane2").textContent,/Missing · raw \?/);
+    assert.match(el("#arrivals .laneNote").textContent,/lane 0.*at 14.*Alarm 1 at 141.*says 0/);
+    through(45);
+    assert.equal(el("#arrivals").querySelector(".laneNote"),null);
+    assert.match(el("#lane1").textContent,/After cutoff/);
     assert.equal(el("#compare").querySelectorAll(".flipList button").length,3);
     for(const [j,at,label] of [[0,45,"Present · lane 2"],[1,141,"Known"],[2,141,"Present · lane 1"]]) {
       const id="#flip"+j;

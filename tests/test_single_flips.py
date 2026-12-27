@@ -13,6 +13,7 @@ from check_flag_quote import sample
 
 from wirewitness.common import Budget
 from wirewitness.flag_audit import Audit
+from wirewitness.pipeline_scan import AlignedSweep
 
 
 def recorded_rows():
@@ -70,10 +71,11 @@ def parallel(rows, ages, delay, history):
     return {pos for i, pos in enumerate(hypotheses, 1) if not (bad >> i & 1)}
 
 
-def brute_force(rows, ages, delay, history):
+def brute_force(rows, ages, delay, history, reset=None):
     """Try complete source and mark histories. Count constrained Hamming mismatches."""
     n = len(rows)
     lanes = len(ages)
+    reset = (0,) * max(ages) if reset is None else reset
     changes = set()
     for source in product("01", repeat=n):
         for marks in product("01", repeat=n * lanes):
@@ -89,7 +91,7 @@ def brute_force(rows, ages, delay, history):
                     if mark == "1":
                         if u >= 0:
                             delivered[u] = True
-                        value = source[u] if u >= 0 else "0"
+                        value = source[u] if u >= 0 else str(reset[-u - 1])
                         if payload[j] in "01" and payload[j] != value:
                             different.append((t, "probe", j))
                 event = t - delay
@@ -110,7 +112,7 @@ def brute_force(rows, ages, delay, history):
     return changes
 
 
-def actual(rows, ages, delay, history):
+def actual(rows, ages, delay, history, reset=None):
     pins = [{"net": f"p{j}", "index": j, "age": a} for j, a in enumerate(ages)]
     model = SimpleNamespace(
         rtl=SimpleNamespace(delay=delay, fill=delay + history),
@@ -123,8 +125,17 @@ def actual(rows, ages, delay, history):
         audit.start(flags)
         for j, pin in enumerate(pins):
             audit.lane(pin["net"], mark[j], payload[j])
-    audit.check(SimpleNamespace(conflict=None), list(range(len(rows))), Budget(60))
-    if audit.summary["status"] != "mismatch":
+    sweep = SimpleNamespace(conflict=None)
+    if reset is not None:
+        line = SimpleNamespace(depth=len(reset), ages=ages, reset=reset)
+        patterns = []
+        for marks, data, _ in rows:
+            known = sum(1 << j for j, m in enumerate(marks) if m == "1" and data[j] in "01")
+            word = sum(1 << j for j, v in enumerate(data) if v == "1")
+            patterns.append((known, word & known))
+        sweep = AlignedSweep(line, patterns, "reset", Budget(60))
+    audit.check(sweep, list(range(len(rows))), Budget(60))
+    if audit.summary["status"] in ("match", "compatible"):
         return None
     options = {
         (t, field, j)
@@ -142,8 +153,18 @@ def actual(rows, ages, delay, history):
             raise AssertionError("Preview includes an impossible edit")
         pos = {"present": 0, "probe": 1, "report": 2}[field]
         old = int(rows[t][pos][3 - j if field == "report" else j])
-        due = t if field == "report" else t - ages[j] + delay
-        if (example["before"], example["after"], example["report"]) != (old, 1 - old, due):
+        source = t - (delay if field == "report" else ages[j])
+        due = t if field == "report" else source + delay
+        if field != "report" and (source < history or due >= len(rows)):
+            due = None
+        if source < 0 or (field == "report" and source < history):
+            source = None
+        if (example["before"], example["after"], example["report"], example["source"]) != (
+            old,
+            1 - old,
+            due,
+            source,
+        ):
             raise AssertionError("Preview changed the wrong sample or bit")
     return options
 
@@ -218,6 +239,31 @@ class FlipReference(unittest.TestCase):
         self.assertEqual(actual(rows, (0,), 1, 1), {(0, "report", 3)})
         self.assertEqual(actual(rows, (0,), 5, 0), {(0, "report", 3)})
         self.assertEqual(actual([rows[0]] * 2, (0,), 5, 0), set())
+
+    def test_contradictory_taps_and_later_sticky(self):
+        rows = [("01", "x0", "0000"), ("10", "1x", "11xx")]
+        early = {(0, "present", 1), (0, "probe", 1)}
+        late = {(1, "present", 0), (1, "probe", 0)}
+        for flag, options in (("", early | late), ("1001", early), ("1000", late), ("1110", set())):
+            trial = rows + ([("00", "xx", flag)] if flag else [])
+            args = (trial, (1, 0), 1, 0, (0,))
+            self.assertEqual(brute_force(*args), options)
+            self.assertEqual(actual(*args), options)
+
+    def test_resets_skipped_launches_and_pending_deadlines(self):
+        rng = Random(5913)
+        for ages, delay, history in (((1, 0), 1, 0), ((0, 2), 2, 1), ((2, 0, 1), 3, 0)):
+            for _ in range(36):
+                reset = tuple(rng.randrange(2) for _ in range(max(ages)))
+                rows = short_capture(rng, ages, delay, history, 0, partial=True)
+                i, j = rng.randrange(len(rows)), rng.randrange(len(ages))
+                marks, data, report = rows[i]
+                # Force a recorded value even at a previously erased site.
+                mark = marks[:j] + "1" + marks[j + 1 :]
+                payload = data[:j] + str(int(data[j] != "1")) + data[j + 1 :]
+                rows[i] = (mark, payload, report)
+                args = rows, ages, delay, history, reset
+                self.assertEqual(actual(*args), brute_force(*args), args)
 
     def test_every_partial_word_at_one_deadline(self):
         for mark, data, *flags in product("01xz", repeat=6):

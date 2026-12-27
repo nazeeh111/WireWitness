@@ -403,6 +403,47 @@ class Reports(unittest.TestCase):
                 {45: ("0x0", "0x4", "0x0"), 141: ("0x4", "0x2", "0x0")},
             )
             self.assertEqual(bad.read_bytes(), data.replace(old, new))
+            # One wrong payload, then disagreement at another tap. Check
+            # reset padding, skipped launches, a due row and the pending tail.
+            for before, after, first, launches in (
+                (b"#16626\nb101 #", b"#16626\nb111 #", 0, [(0, 1, None, None)]),
+                (b"#16626\nb101 #", b"#16626\nb100 #", 31, [(0, 0, 0, None)]),
+                (b"#16647\nb100 #", b"#16647\nb101 #", 38, [(7, 0, 7, 134)]),
+                (
+                    b"#18954\nb1111 %\nb110 #",
+                    b"#18954\nb1111 %\nb111 #",
+                    807,
+                    [(776, 0, 776, None), (807, 2, 776, None)],
+                ),
+            ):
+                self.assertEqual(data.count(before), 1)
+                raw = data.replace(before, after)
+                scan = Scan(
+                    p,
+                    raw,
+                    made["settings"],
+                    qualification=q,
+                    single_flips=True,
+                    report_bus="capture.flags",
+                    anchor="reset",
+                    timeout=300,
+                )
+                scan.certify(timeout=300)
+                result = scan.report()
+                self.assertEqual(result["status"], "inconsistent")
+                self.assertEqual(result["first_conflict"], first)
+                issue = result["flag_audit"]
+                self.assertEqual(issue["status"], "inconsistent_inputs")
+                self.assertNotIn("first_mismatch", issue)
+                self.assertEqual(issue["single_flips"]["count"], 2 * len(launches))
+                self.assertEqual(
+                    [
+                        (x["sample"], x["bit"], x["source"], x["report"], x["field"])
+                        for x in issue["single_flips"]["examples"]
+                    ],
+                    [(*site, kind) for site in launches for kind in ("present", "probe")],
+                )
+                self.assertTrue(all(not scan.audit.timeline(j)[1] for j in range(900)))
             self.assertEqual(source.read_bytes(), data)
 
 
