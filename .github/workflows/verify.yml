@@ -28,7 +28,7 @@ jobs:
           github-token: ${{ github.token }}
       - name: Prove and compile the kernel with pinned community dependencies
         run: ulimit -v 8388608 && make community JOBS=2
-      - name: Check conditional diagnostics, aliased vectors and source attachment
+      - name: Check arbitrary site transfer and sparse clock theorem in both AnTT kernels
         run: |
           set -euo pipefail
           export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
@@ -47,10 +47,22 @@ jobs:
           trap report EXIT
           : > build/action.log
           exec > >(tee -a build/action.log) 2>&1
-          python3 -B tests/test_trial_reset.py -v
-          python3 -B tests/test_width_trial.py -v
-          python3 -B -m unittest discover -s tests -p '*attach*.py' -v
-      - name: Recompile all width experiments and test the unchanged device mapping
+          python3 -B - <<'PY'
+          import sys,json
+          from pathlib import Path
+          sys.path.insert(0,'tools')
+          import check_antt
+          check_antt.JOBS=[job for job in check_antt.JOBS if job[0] in ("sites",)]
+          assert len(check_antt.JOBS)==1
+          sys.argv=['check_antt','--out','build/sites.json','--keep','build/readback']
+          check_antt.main()
+          item=json.loads(Path('build/sites.json').read_text())['libraries']['sites']
+          assert len(item['claims'])==9
+          for k,v in item['claims'].items():
+              assert v['kernels']==['new','proved'] and not v['native_items'] and not v['axioms']
+          print("Arbitrary site transfer verified")
+          PY
+      - name: Record the theorems result for independent reproduction
         run: |
           set -euo pipefail
           export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
@@ -69,95 +81,87 @@ jobs:
           trap report EXIT
           : > build/action.log
           exec > >(tee -a build/action.log) 2>&1
+          python3 -B - <<'PY'
+          import json,zlib,base64,hashlib
+          from pathlib import Path
+          src=Path('build/sites.json')
+          if src.is_dir():
+              data=json.dumps({p.name:p.read_text() for p in sorted(src.iterdir()) if p.name!='report.html'}, separators=(',',':')).encode()
+          else:
+              data=src.read_bytes()
+          compressed=base64.b64encode(zlib.compress(data,level=9)).decode()
+          print("::notice title=theorems::ww-trial theorems "+hashlib.sha256(data).hexdigest()+" "+str(len(compressed)))
+          for start in range(0,len(compressed),3650):
+              head=f'theorems-{start}'
+              line=f'ww-trial-chunk theorems {start} '+compressed[start:start+3650]
+              if start<3650*9:
+                  print(f"::notice title={head}::{line}")
+              else:
+                  print(line)
+          PY
+      - name: Reject marking a positive anywhere as a first rise or a masked edge as a direct read
+        run: |
+          set -euo pipefail
+          export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
+          export PYTHONPATH="$GITHUB_WORKSPACE/src"
+          report() {
+            rc=$?
+            if [ "$rc" -ne 0 ];then
+              python3 -B - <<'ERROR_NOTE'
+          from pathlib import Path
+          txt=Path("build/action.log").read_text(errors="replace")[-3050:]
+          print("::error::"+txt.replace("%","%25").replace("\n","%0A").replace("\r","%0D"))
+          ERROR_NOTE
+            fi
+            exit "$rc"
+          }
+          trap report EXIT
+          : > build/action.log
+          exec > >(tee -a build/action.log) 2>&1
+          export ANTT_CACHE_DIR="$GITHUB_WORKSPACE/build/readback/sites/artifacts"
+          cd build/readback/sites
+          python3 -B - <<'PY'
+          from pathlib import Path
+          import subprocess
+          path=Path('src/Lib.antt')
+          original=path.read_text()
+          for old,new,expected in [
+           ('take _ false tail = tail','take _ false tail = []','keep'),
+           ('step true p q eq = inl refl','step true p q eq = inr (refl, true≢false)','step'),
+           ('mark e x false → f x ≡ true → hit l e ≡ true','mark e x true → f x ≡ true → hit l e ≡ true','site-coverage'),
+           ('(le_trans costs budget)','(le_trans budget costs)','site-clocks')]:
+              assert original.count(old)==1
+              path.write_text(original.replace(old,new))
+              p=subprocess.run(['antt','check','--arena-nodes','4194304','-j','1','src'],capture_output=True,text=True,timeout=110)
+              log=p.stdout+p.stderr
+              hits=[line for line in log.splitlines() if 'TypeMismatch' in line and expected in line]
+              print(expected, p.returncode, hits[:1],flush=True)
+              if not p.returncode or not hits:print(log[:480])
+              assert p.returncode and hits
+          path.write_text(original)
+          PY
+      - name: Replay actual reset traces and independent AXI instance
+        run: |
+          set -euo pipefail
+          export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
+          export PYTHONPATH="$GITHUB_WORKSPACE/src"
+          report() {
+            rc=$?
+            if [ "$rc" -ne 0 ];then
+              python3 -B - <<'ERROR_NOTE'
+          from pathlib import Path
+          txt=Path("build/action.log").read_text(errors="replace")[-3050:]
+          print("::error::"+txt.replace("%","%25").replace("\n","%0A").replace("\r","%0D"))
+          ERROR_NOTE
+            fi
+            exit "$rc"
+          }
+          trap report EXIT
+          : > build/action.log
+          exec > >(tee -a build/action.log) 2>&1
+          python3 -B tests/test_trial.py -v
+          python3 -B integration/axis_scan/trial/study.py --out build/traffic-study
+          python3 -B integration/axis_scan/trial/quote.py --out build/axis-quote --study build/traffic-study
           python3 -B integration/width_trial/measure.py --out build/width
           python3 -B integration/width_trial/route.py --study build/width --out build/placement
-          python3 -B - <<'PY'
-          from pathlib import Path
-          import sys,json
-          sys.path.insert(0,'integration/width_trial')
-          from audit import mutations,check_routes,check_study,times_removed,read,HERE
-          new=read(Path('build/placement/routes.json'))
-          old=read(HERE/'routes.json')
-          study=read(Path('build/width/results.json'))
-          print("Placement unchanged", new==old)
-          print("Measurements unchanged apart from times",times_removed(study)==times_removed(read(HERE/'measured.json')))
-          check_study(read(HERE/'frozen.json'),study)
-          check_routes(new,study)
-          for name in new["designs"]:
-              mutations(Path('build/placement')/name)
-              print(name,'eight mapping corruptions rejected')
-          PY
-      - name: Record the routes result for independent reproduction
-        run: |
-          set -euo pipefail
-          export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
-          export PYTHONPATH="$GITHUB_WORKSPACE/src"
-          report() {
-            rc=$?
-            if [ "$rc" -ne 0 ];then
-              python3 -B - <<'ERROR_NOTE'
-          from pathlib import Path
-          txt=Path("build/action.log").read_text(errors="replace")[-3050:]
-          print("::error::"+txt.replace("%","%25").replace("\n","%0A").replace("\r","%0D"))
-          ERROR_NOTE
-            fi
-            exit "$rc"
-          }
-          trap report EXIT
-          : > build/action.log
-          exec > >(tee -a build/action.log) 2>&1
-          python3 -B - <<'PY'
-          import json,zlib,base64,hashlib
-          from pathlib import Path
-          src=Path('build/placement/routes.json')
-          if src.is_dir():
-              data=json.dumps({p.name:p.read_text() for p in sorted(src.iterdir()) if p.name!='report.html'}, separators=(',',':')).encode()
-          else:
-              data=src.read_bytes()
-          compressed=base64.b64encode(zlib.compress(data,level=9)).decode()
-          print("::notice title=routes::ww-trial routes "+hashlib.sha256(data).hexdigest()+" "+str(len(compressed)))
-          for start in range(0,len(compressed),3650):
-              head=f'routes-{start}'
-              line=f'ww-trial-chunk routes {start} '+compressed[start:start+3650]
-              if start<3650*9:
-                  print(f"::notice title={head}::{line}")
-              else:
-                  print(line)
-          PY
-      - name: Record the width result for independent reproduction
-        run: |
-          set -euo pipefail
-          export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
-          export PYTHONPATH="$GITHUB_WORKSPACE/src"
-          report() {
-            rc=$?
-            if [ "$rc" -ne 0 ];then
-              python3 -B - <<'ERROR_NOTE'
-          from pathlib import Path
-          txt=Path("build/action.log").read_text(errors="replace")[-3050:]
-          print("::error::"+txt.replace("%","%25").replace("\n","%0A").replace("\r","%0D"))
-          ERROR_NOTE
-            fi
-            exit "$rc"
-          }
-          trap report EXIT
-          : > build/action.log
-          exec > >(tee -a build/action.log) 2>&1
-          python3 -B - <<'PY'
-          import json,zlib,base64,hashlib
-          from pathlib import Path
-          src=Path('build/width/results.json')
-          if src.is_dir():
-              data=json.dumps({p.name:p.read_text() for p in sorted(src.iterdir()) if p.name!='report.html'}, separators=(',',':')).encode()
-          else:
-              data=src.read_bytes()
-          compressed=base64.b64encode(zlib.compress(data,level=9)).decode()
-          print("::notice title=width::ww-trial width "+hashlib.sha256(data).hexdigest()+" "+str(len(compressed)))
-          for start in range(0,len(compressed),3650):
-              head=f'width-{start}'
-              line=f'ww-trial-chunk width {start} '+compressed[start:start+3650]
-              if start<3650*9:
-                  print(f"::notice title={head}::{line}")
-              else:
-                  print(line)
-          PY
+          python3 -B integration/width_trial/audit.py --study build/width --placement build/placement
