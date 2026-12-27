@@ -1,0 +1,106 @@
+-- The leading word counts occurrences, including repeated wires. A group
+-- with no taps is encoded by a single zero and still costs one group.
+abbrev pub port-words : List ℕ → List ℕ → List ℕ
+port-words ps suffix = length ps ∷ (ps ++ suffix)
+
+abbrev pub group-words : Groups → List ℕ → List ℕ
+group-words empty suffix = suffix
+group-words (group ps gs) suffix = port-words ps (group-words gs suffix)
+
+abbrev pub PortBounds : ℕ → List ℕ → Type 0
+PortBounds limit [] = true ≡ true
+PortBounds limit (i ∷ ps) = (i < limit) × PortBounds limit ps
+
+abbrev pub PortsFit : ℕ → List ℕ → Type 0
+PortsFit limit ps = (length ps ≤ 32768) × PortBounds limit ps
+
+abbrev pub GroupsFit : ℕ → Groups → Type 0
+GroupsFit limit empty = true ≡ true
+GroupsFit limit (group ps gs) = PortsFit limit ps × GroupsFit limit gs
+
+abbrev pub PortsRead : List ℕ → List ℕ → ℕ → List ℕ → Type 0
+PortsRead old tail limit ps =
+    PortsFit limit ps × (reverse old ≡ port-words ps (reverse tail))
+
+abbrev pub GroupsRead : List ℕ → List ℕ → ℕ → ℕ → Groups → Type 0
+GroupsRead old tail limit count gs =
+    (group-count gs ≡ count) × GroupsFit limit gs ×
+    (reverse old ≡ group-words gs (reverse tail))
+
+-- Count the remaining wires as well as the ones already consumed. This
+-- ties the size limit and the split with the suffix to the original word.
+abbrev pub PortPrefix : List ℕ → List ℕ → ℕ → ℕ → List ℕ → Type 0
+PortPrefix old tail limit left ps =
+    (length ps + left ≤ 32768) × PortBounds limit ps ×
+    (reverse old ≡ (length ps + left) ∷ (ps ++ reverse tail))
+
+pub port-start : (old tail : List ℕ) (limit n : ℕ) →
+    reverse old ≡ n ∷ reverse tail → n ≤ 32768 → PortPrefix old tail limit n []
+port-start old tail limit n read cap =
+    let count : n ≡ 0 + n = omega in
+    (omega, refl, read ∙ (λ t. count t ∷ reverse tail))
+
+port-bound-snoc : (limit : ℕ) (ps : List ℕ) (i : ℕ) →
+    PortBounds limit ps → i < limit → PortBounds limit (ps ++ [ i ])
+port-bound-snoc limit [] i ok small = (small, refl)
+port-bound-snoc limit (p ∷ ps) i ok small =
+    (ok.0, port-bound-snoc limit ps i ok.1 small)
+
+port-push : (ps : List ℕ) (i : ℕ) (rest : List ℕ) →
+    (ps ++ [ i ]) ++ rest ≡ ps ++ (i ∷ rest)
+port-push [] i rest = refl
+port-push (p ∷ ps) i rest = λ t. p ∷ port-push ps i rest t
+
+pub port-step : (old mid tail : List ℕ) (limit left : ℕ) (ps : List ℕ) (i : ℕ) →
+    PortPrefix old mid limit left ps → 0 < left → reverse mid ≡ i ∷ reverse tail →
+    i < limit → PortPrefix old tail limit (left - 1) (ps ++ [ i ])
+port-step old mid tail limit left ps i prior live read small =
+    let count : length ps + left ≡ length (ps ++ [ i ]) + (left - 1) =
+        omega (length-append ps [ i ]) in
+    let rest = ap (λ (xs : List ℕ). ps ++ xs) read ∙ sym (port-push ps i (reverse tail)) in
+    (omega (prior.0, count), port-bound-snoc limit ps i prior.1 small,
+     prior.2 ∙ (λ t. count t ∷ rest t))
+
+pub port-finish : (old tail : List ℕ) (limit left : ℕ) (ps : List ℕ) →
+    PortPrefix old tail limit left ps → left ≡ 0 → PortsRead old tail limit ps
+port-finish old tail limit left ps prior none-left =
+    let count : length ps + left ≡ length ps = omega in
+    ((omega prior.0, prior.1), prior.2 ∙ (λ t. count t ∷ (ps ++ reverse tail)))
+
+pub groups-empty : (xs : List ℕ) (limit : ℕ) → GroupsRead xs xs limit 0 empty
+groups-empty xs limit = (refl, refl, refl)
+
+pub groups-cons : (old mid tail : List ℕ) (limit count : ℕ) (ps : List ℕ) (gs : Groups) →
+    0 < count → PortsRead old mid limit ps → GroupsRead mid tail limit (count - 1) gs →
+    GroupsRead old tail limit count (group ps gs)
+groups-cons old mid tail limit count ps gs live first rest =
+    (omega rest.0, (first.0, rest.1), first.1 ∙ ap (port-words ps) rest.2)
+
+-- Uniqueness is independent of bounds. The number of groups must come
+-- from the surrounding header because it is not part of group-words.
+port-body-unique : (ps qs xs ys : List ℕ) →
+    length ps ≡ length qs → ps ++ xs ≡ qs ++ ys → (ps ≡ qs) × (xs ≡ ys)
+port-body-unique [] [] xs ys len eq = (refl, eq)
+port-body-unique [] (q ∷ qs) xs ys len eq = absurd omega
+port-body-unique (p ∷ ps) [] xs ys len eq = absurd omega
+port-body-unique (p ∷ ps) (q ∷ qs) xs ys len eq =
+    let step = cons-eq-cons.0 eq in
+    let more = port-body-unique ps qs xs ys (omega len) step.1 in
+    ((λ t. step.0 t ∷ more.0 t), more.1)
+
+pub ports-unique : (ps qs xs ys : List ℕ) →
+    port-words ps xs ≡ port-words qs ys → (ps ≡ qs) × (xs ≡ ys)
+ports-unique ps qs xs ys eq =
+    let step = cons-eq-cons.0 eq in
+    port-body-unique ps qs xs ys step.0 step.1
+
+pub groups-unique : (gs hs : Groups) (xs ys : List ℕ) →
+    group-count gs ≡ group-count hs → group-words gs xs ≡ group-words hs ys →
+    (gs ≡ hs) × (xs ≡ ys)
+groups-unique empty empty xs ys size eq = (refl, eq)
+groups-unique empty (group qs hs) xs ys size eq = absurd omega
+groups-unique (group ps gs) empty xs ys size eq = absurd omega
+groups-unique (group ps gs) (group qs hs) xs ys size eq =
+    let head = ports-unique ps qs (group-words gs xs) (group-words hs ys) eq in
+    let more = groups-unique gs hs xs ys (omega size) head.1 in
+    ((λ t. group (head.0 t) (more.0 t)), more.1)

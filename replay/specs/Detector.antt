@@ -1,0 +1,91 @@
+-- The plan enumerates every group in its declared order, including
+-- empty groups. Every selected port occurrence takes a detector input.
+abbrev pub picked-width : Groups → List Bool → ℕ
+picked-width empty plan = 0
+picked-width (group ports gs) [] = 0
+picked-width (group ports gs) (b ∷ plan) =
+    picked-width gs plan + cond b (length ports) 0
+
+abbrev pub PicksRead : List ℕ → List ℕ → Groups → List Bool → ℕ → Type 0
+PicksRead old tail gs plan extra =
+    (length plan ≡ group-count gs) × (extra ≡ picked-width gs plan) ×
+    (reverse old ≡ bit-words plan (reverse tail))
+
+pub read-pick : (old mid tail : List ℕ) (ports : List ℕ) (gs : Groups)
+    (b : Bool) (plan : List Bool) (extra : ℕ) →
+    reverse old ≡ matrix-digit b ∷ reverse mid →
+    PicksRead mid tail gs plan extra →
+    PicksRead old tail (group ports gs) (b ∷ plan) (extra + cond b (length ports) 0)
+read-pick old mid tail ports gs b plan extra head more =
+    (ap suc more.0, omega more.1, head ∙ (λ i. matrix-digit b ∷ more.2 i))
+
+-- The two input spaces differ. Only the detector sees the projection.
+-- Split indices address the source inputs and any precomputed gates.
+abbrev pub detector-words : List Bool → List Gate → ℕ → Cover → List ℕ → List ℕ
+detector-words plan det root t rest =
+    bit-words plan (length det ∷ gate-words det (root ∷ 0 ∷ preorder t rest))
+
+abbrev pub DetectorFit : Groups → ℕ → ℕ → List Bool → List Gate → ℕ → Cover → Type 0
+DetectorFit groups base slots plan det root t =
+    (length plan ≡ group-count groups) ×
+    Wired (base + picked-width groups plan) det ×
+    (root < base + picked-width groups plan + length det) × InRange slots 512 t
+
+abbrev pub DetectorRead : List ℕ → List ℕ → Groups → ℕ → ℕ →
+    List Bool → List Gate → ℕ → Cover → Type 0
+DetectorRead old tail groups base slots plan det root t =
+    DetectorFit groups base slots plan det root t ×
+    (reverse old ≡ detector-words plan det root t (reverse tail))
+
+pub bind-detector : (old a b c d mid tail : List ℕ) (groups : Groups)
+    (base slots extra ng : ℕ) (plan : List Bool) (det : List Gate)
+    (root : ℕ) (t : Cover) →
+    PicksRead old a groups plan extra → reverse a ≡ ng ∷ reverse b →
+    GatesRead b c (base + extra) ng det → reverse c ≡ root ∷ reverse d →
+    root < base + extra + ng → reverse d ≡ 0 ∷ reverse mid →
+    Consumed mid tail t → InRange slots 512 t →
+    DetectorRead old tail groups base slots plan det root t
+bind-detector old a b c d mid tail groups base slots extra ng plan det root t
+    choices count gates output bound mode parsed bounded =
+    let rest = output ∙ (λ i. root ∷ (mode ∙ (λ j. 0 ∷ parsed j)) i) in
+    let body = gates.2 ∙ ap (gate-words det) rest in
+    let payload-ok = count ∙ (λ i. sym gates.0 i ∷ body i) in
+    ((choices.0, rw (← choices.1) gates.1, omega (choices.1, gates.0), bounded),
+     choices.2 ∙ ap (bit-words plan) payload-ok)
+
+pub detector-unique : (p q : List Bool) (ds es : List Gate) (root other : ℕ)
+    (a b : Cover) (xs ys : List ℕ) →
+    length p ≡ length q → detector-words p ds root a xs ≡ detector-words q es other b ys →
+    (p ≡ q) × (ds ≡ es) × (root ≡ other) × (a ≡ b) × (xs ≡ ys)
+detector-unique p q ds es root other a b xs ys len tape =
+    let x = gate-words ds (root ∷ 0 ∷ preorder a xs) in
+    let y = gate-words es (other ∷ 0 ∷ preorder b ys) in
+    let same = bits-unique p q (length ds ∷ x) (length es ∷ y) len tape in
+    let counts = cons-eq-cons.0 same.1 in
+    let gates = gates-unique ds es (root ∷ 0 ∷ preorder a xs)
+        (other ∷ 0 ∷ preorder b ys) counts.0 counts.1 in
+    let outputs = cons-eq-cons.0 gates.1 in
+    let proof = prefix-unique a b xs ys (cons-eq-cons.0 outputs.1).1 in
+    (same.0, gates.0, outputs.0, proof.0, proof.1)
+
+-- Relate the arity used by the executable reader to the actual input
+-- vector of monitor for any values on the source wires.
+read-width : (bs : List Bool) (ports : List ℕ) → length (reads bs ports) ≡ length ports
+read-width bs [] = refl
+read-width bs (x ∷ xs) = ap suc (read-width bs xs)
+
+bought-width : (bs : List Bool) (gs : Groups) (plan : List Bool) →
+    length (flatten (bought bs gs plan)) ≡ picked-width gs plan
+bought-width bs empty plan = refl
+bought-width bs (group ports gs) [] = refl
+bought-width bs (group ports gs) (false ∷ plan) = omega (bought-width bs gs plan)
+bought-width bs (group ports gs) (true ∷ plan) =
+    omega (length-append (reads bs ports) (flatten (bought bs gs plan)),
+           read-width bs ports, bought-width bs gs plan)
+
+pub detector-arity : (bs : List Bool) (free : List ℕ) (groups : Groups) (plan : List Bool) →
+    length (false ∷ true ∷ flatten (observe bs free groups plan)) ≡
+        (2 + length free) + picked-width groups plan
+detector-arity bs free groups plan =
+    omega (length-append (reads bs free) (flatten (bought bs groups plan)),
+           read-width bs free, bought-width bs groups plan)

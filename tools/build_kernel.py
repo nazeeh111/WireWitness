@@ -101,6 +101,75 @@ def repeated(flag, items):
     return [v for item in items for v in (flag, item)]
 
 
+def theorem_flags(work, kernel, base, logic, library):
+    """Use the same checked logic and interfaces for builds and rejection tests."""
+    flags = base + ["--checked-logic", logic / "checked_logic"]
+    flags += repeated("--interface", (work / (name + ".rti") for name in ("core", "std")))
+    flags += repeated("--contracts", (library / (name + ".contracts") for name in LIBS))
+    for option, folder in (("--antt", "proofs"), ("--spec", "specs")):
+        for f in sorted((kernel / folder).rglob("*.antt")):
+            flags.extend([option, f"{f.relative_to(kernel / folder).as_posix()}={f}"])
+    # Bazel's --untracked mode. We record inputs separately in build.json.
+    return [*flags, "--untracked", kernel / "src" / "main.rt"]
+
+
+def test_replay(command):
+    stream = b"771 2\n0 0 515 2 0 0 1 0 1\n1 0 0 0 0 0\n"
+    for frame, expected in (
+        (stream, 0),
+        (b"", 1),
+        (stream[:-1], 1),
+        (stream + b"0\n", 1),
+        (stream.replace(b"515", b"514"), 1),
+        (stream.replace(b"771", b"18446744073709551616"), 1),
+        (b"771 1\n1 0 0 0 1 1\n", 1),
+    ):
+        check = subprocess.run(command, input=frame, capture_output=True, timeout=120, check=False)
+        if check.returncode != expected or check.stdout or check.stderr:
+            raise SystemExit(f"The replay checker failed its self-test for {frame!r}")
+
+
+def test_kernel(command):
+    check = subprocess.run(
+        command,
+        input=(
+            b"771 5\n1 2 3 0 0 0 1 2 2 3 1 20\n0 2 1 3 1 0 0 0 3 4 1 3 1\n"
+            b"0 0 1 1 7 3 0 1 2 0 1 2 0 0 7 7 1 0 1 1 0 1 0\n"
+            b"0 0 0 3 0 1 2 1 0 0 1 1 0 1 0\n"
+            b"0 0 513 1 1 7 3 0 1 2 0 1 2 0 0 7 7 1 0 1 1 0 1 0 1 0 2 0 1 2 0 0\n"
+        ),
+        check=True,
+        capture_output=True,
+        timeout=120,
+    )
+    if check.stdout.split() != [b"1", *([b"0"] * 6), b"1", b"2", b"0", b"0", b"CLOSED"]:
+        raise SystemExit("The generated checker failed its positive self-test")
+    limited = subprocess.run(
+        command,
+        input=b"771 1\n1 2 3 0 0 0 1 2 2 3 1 1\n",
+        check=False,
+        capture_output=True,
+        timeout=120,
+    )
+    if limited.returncode != 1 or limited.stdout.split() != [b"FUEL"]:
+        raise SystemExit("The checker failed to distinguish exhausted search from rejection")
+    for reject in (
+        b"771 1\n1 0 0 0 0 2 0 0 0\n",
+        b"771 1\n1 0 0 0 2 100\n",
+        b"771 1 1 2 0 0 0 0\n",
+        b"771 1 0 2 1 4 1 0 0 0 4 4 1 3 1\n",
+        # Rebalanced arithmetic cannot rescue an omitted separator.
+        b"771 1\n0 0 1 1 7 3 0 1 2 0 1 2 7 0 7 7 0 0 1 1 0 1 0\n",
+        # The price is certified but this detector uses the constant true.
+        b"771 1\n0 0 513 1 1 7 3 0 1 2 0 1 2 0 0 7 7 1 0 1 1 0 1 0 1 0 1 0 1 2 0 0\n",
+        # Revealing the target invalidates an all-observations collision.
+        b"771 1\n0 0 0 3 0 1 2 1 2 0 1 1 0 1 0\n",
+    ):
+        check = subprocess.run(command, input=reject, check=False, capture_output=True, timeout=120)
+        if check.returncode != 1 or b"CLOSED" in check.stdout:
+            raise SystemExit("The generated checker failed a negative self-test")
+
+
 def build(args):
     source = args.upstream.resolve()
     check_source(source)
@@ -135,6 +204,17 @@ def build(args):
         "cached_library": not args.library,
         "steps": [],
     }
+
+    if args.replay:
+        from replay_sources import assemble, hashes, write_units
+        from replay_sources import sources as replay_inputs
+
+        inputs = replay_inputs()
+        units = assemble(inputs)
+        sources = hashes(inputs)
+        stats.update(profile="replay", sources=sources, units=hashes(units))
+        kernel = work / "units"
+        write_units(units, kernel)
 
     def step(kind, name, dest, options):
         cmd = [
@@ -186,15 +266,10 @@ def build(args):
             ],
         )
 
-    flags = base + ["--checked-logic", logic / "checked_logic"] + interfaces(("core", "std"))
-    flags += repeated("--contracts", (library / (n + ".contracts") for n in LIBS))
-    for option, folder in (("--antt", "proofs"), ("--spec", "specs")):
-        for f in sorted((kernel / folder).rglob("*.antt")):
-            flags.extend([option, f"{f.relative_to(kernel / folder).as_posix()}={f}"])
     theorem = work / "witness.theorem"
-    # This is Bazel's --untracked mode. Direct inputs are recorded above.
-    step("theorem", "witness", theorem, [*flags, "--untracked", kernel / "src" / "main.rt"])
-    binary = work / "wirewitness-kernel"
+    options = theorem_flags(work, kernel, base, logic, library)
+    step("theorem", "witness", theorem, options)
+    binary = work / ("wirewitness-replay" if args.replay else "wirewitness-kernel")
     step(
         "verdict",
         "witness",
@@ -210,46 +285,12 @@ def build(args):
     for path, h in sources.items():
         if sha(ROOT / path) != h:
             raise SystemExit("Kernel sources changed during the proof")
-    check = subprocess.run(
-        [*prefix, binary],
-        input=(
-            b"771 5\n1 2 3 0 0 0 1 2 2 3 1 20\n0 2 1 3 1 0 0 0 3 4 1 3 1\n"
-            b"0 0 1 1 7 3 0 1 2 0 1 2 0 0 7 7 1 0 1 1 0 1 0\n"
-            b"0 0 0 3 0 1 2 1 0 0 1 1 0 1 0\n"
-            b"0 0 513 1 1 7 3 0 1 2 0 1 2 0 0 7 7 1 0 1 1 0 1 0 1 0 2 0 1 2 0 0\n"
-        ),
-        check=True,
-        capture_output=True,
-        timeout=120,
-    )
-    if check.stdout.split() != [b"1", *([b"0"] * 6), b"1", b"2", b"0", b"0", b"CLOSED"]:
-        raise SystemExit("The generated checker failed its positive self-test")
-    limited = subprocess.run(
-        [*prefix, binary],
-        input=b"771 1\n1 2 3 0 0 0 1 2 2 3 1 1\n",
-        check=False,
-        capture_output=True,
-        timeout=120,
-    )
-    if limited.returncode != 1 or limited.stdout.split() != [b"FUEL"]:
-        raise SystemExit("The checker failed to distinguish exhausted search from rejection")
-    for reject in (
-        b"771 1\n1 0 0 0 0 2 0 0 0\n",
-        b"771 1\n1 0 0 0 2 100\n",
-        b"771 1 1 2 0 0 0 0\n",
-        b"771 1 0 2 1 4 1 0 0 0 4 4 1 3 1\n",
-        # Rebalanced arithmetic cannot rescue an omitted separator.
-        b"771 1\n0 0 1 1 7 3 0 1 2 0 1 2 7 0 7 7 0 0 1 1 0 1 0\n",
-        # The price is certified but this detector uses the constant true.
-        b"771 1\n0 0 513 1 1 7 3 0 1 2 0 1 2 0 0 7 7 1 0 1 1 0 1 0 1 0 1 0 1 2 0 0\n",
-        # Revealing the target invalidates an all-observations collision.
-        b"771 1\n0 0 0 3 0 1 2 1 2 0 1 1 0 1 0\n",
-    ):
-        check = subprocess.run(
-            [*prefix, binary], input=reject, check=False, capture_output=True, timeout=120
-        )
-        if check.returncode != 1 or b"CLOSED" in check.stdout:
-            raise SystemExit("The generated checker failed a negative self-test")
+    if args.replay:
+        if any(sha(kernel / path) != h for path, h in stats["units"].items()):
+            raise SystemExit("Assembled replay sources changed during the proof")
+        test_replay([*prefix, binary])
+    else:
+        test_kernel([*prefix, binary])
     if args.output:
         args.output.parent.mkdir(parents=True, exist_ok=True)
         with binary.open("rb") as src, args.output.open("xb") as dst:
@@ -262,7 +303,8 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--upstream", type=Path, default=BUILD / "rattle")
     p.add_argument("--kit", type=Path, default=BUILD / "community")
-    p.add_argument("--work", type=Path, default=BUILD / "native", help="fresh directory")
+    p.add_argument("--replay", action="store_true", help="build the silent replay process")
+    p.add_argument("--work", type=Path, help="fresh directory")
     p.add_argument("--output", type=Path, help="optionally install to a fresh path")
     p.add_argument(
         "--logic", type=Path, help="own trusted, freshly checked logic subtree instead of SDK"
@@ -276,6 +318,8 @@ def main():
         "--prepare-only", action="store_true", help="check source closure without a compiler"
     )
     args = p.parse_args()
+    if not args.work:
+        args.work = BUILD / ("stream" if args.replay else "native")
     if args.jobs < 1:
         p.error("Use at least one thread")
     build(args)
