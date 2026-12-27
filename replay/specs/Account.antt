@@ -1,0 +1,114 @@
+-- Debits arrive last-to-first and cells arrive right-to-left. The suffix
+-- arguments keep the account and every following question on the same tape.
+abbrev pub price-words : Row → List ℕ → List ℕ
+price-words end rest = rest
+price-words (slot p b r) rest = price-words r (p ∷ matrix-digit b ∷ rest)
+
+-- A model-bound terminal row has no marks. Legacy price-only questions
+-- use n = 0, allow arbitrary terminal marks and carry no witness bits.
+abbrev pub TerminalMarks : ℕ → Row → Type 0
+TerminalMarks n end = true ≡ true
+TerminalMarks n (slot p b r) = (b ≡ true → n ≡ 0) × TerminalMarks n r
+
+abbrev pub PricesRead : List ℕ → List ℕ → ℕ → ℕ → Row → Type 0
+PricesRead old tail w n r = (width r ≡ w) × TerminalMarks n r ×
+    (reverse old ≡ price-words r (reverse tail))
+
+pub price-base : (old : List ℕ) (n : ℕ) → PricesRead old old 0 n end
+price-base old n = (refl, refl, refl)
+
+pub price-step : (old a b tail : List ℕ) (w n : ℕ) (r : Row) (p : ℕ) (m : Bool) →
+    0 < w → PricesRead old a (w - 1) n r →
+    reverse a ≡ p ∷ reverse b → reverse b ≡ matrix-digit m ∷ reverse tail →
+    (m ≡ true → n ≡ 0) → PricesRead old tail w n (slot p m r)
+price-step old a b tail w n r p m live prior amount mark ok =
+    (omega prior.0, (ok, prior.1), prior.2 ∙ ap (price-words r) (amount ∙ (λ i. p ∷ mark i)))
+
+pub prices-unique : (r s : Row) (xs ys : List ℕ) →
+    width r ≡ width s → price-words r xs ≡ price-words s ys → (r ≡ s) × (xs ≡ ys)
+prices-unique end end xs ys len eq = (refl, eq)
+prices-unique end (slot q d s) xs ys len eq = absurd omega
+prices-unique (slot p b r) end xs ys len eq = absurd omega
+prices-unique (slot p b r) (slot q d s) xs ys len eq =
+    let prior = prices-unique r s (p ∷ matrix-digit b ∷ xs) (q ∷ matrix-digit d ∷ ys)
+        (omega len) eq in
+    let fee = cons-eq-cons.0 prior.1 in
+    let mark = cons-eq-cons.0 fee.1 in
+    let same = matrix-digit-injective b d mark.0 in
+    ((λ i. slot (fee.0 i) (same i) (prior.0 i)), mark.1)
+
+abbrev pub account-words : Row → Ledger → Trials → List ℕ → List ℕ
+account-words r settled ts rest = price-words r rest
+account-words r (debit d after more) finished rest = rest
+account-words r (debit d after more) (trial x y ts) rest =
+    account-words after more ts (d ∷ price-words r (bit-words x (bit-words y rest)))
+
+abbrev pub AccountFit : ℕ → ℕ → Row → Ledger → Trials → Type 0
+AccountFit n w r settled finished = (width r ≡ w) × TerminalMarks n r
+AccountFit n w r settled (trial x y ts) = ⊥
+AccountFit n w r (debit d after more) finished = ⊥
+AccountFit n w r (debit d after more) (trial x y ts) =
+    (width r ≡ w) × (length x ≡ n) × (length y ≡ n) × AccountFit n w after more ts
+
+abbrev pub AccountRead : List ℕ → List ℕ → ℕ → ℕ → ℕ → Row → Ledger → Trials → Type 0
+AccountRead old tail n w count r l ts = (height l ≡ count) × AccountFit n w r l ts ×
+    (reverse old ≡ account-words r l ts (reverse tail))
+
+pub account-base : (old tail : List ℕ) (n w : ℕ) (r : Row) →
+    PricesRead old tail w n r → AccountRead old tail n w 0 r settled finished
+account-base old tail n w r step = (refl, (step.0, step.1), step.2)
+
+pub account-step : (old a b c e tail : List ℕ) (n w count : ℕ)
+    (after : Row) (more : Ledger) (ts : Trials) (d : ℕ) (r : Row) (x y : List Bool) →
+    0 < count → AccountRead old a n w (count - 1) after more ts → reverse a ≡ d ∷ reverse b →
+    PricesRead b c w 0 r → BitsRead c e n x → BitsRead e tail n y →
+    AccountRead old tail n w count r (debit d after more) (trial x y ts)
+account-step old a b c e tail n w count after more ts d r x y live prior amount row bad clear =
+    let bits = bad.1 ∙ ap (bit-words x) clear.1 in
+    let seen = row.2 ∙ ap (price-words r) bits in
+    (omega prior.0, (row.0, bad.0, clear.0, prior.1),
+     prior.2 ∙ ap (account-words after more ts) (amount ∙ (λ i. d ∷ seen i)))
+
+pub account-width : (n w : ℕ) (r : Row) (l : Ledger) (ts : Trials) →
+    AccountFit n w r l ts → width r ≡ w
+account-width n w r settled finished h = h.0
+account-width n w r settled (trial x y ts) h = absurd h
+account-width n w r (debit d after more) finished h = absurd h
+account-width n w r (debit d after more) (trial x y ts) h = h.0
+
+pub account-height : (n w : ℕ) (r : Row) (l : Ledger) (ts : Trials) →
+    AccountFit n w r l ts → trial-count ts ≡ height l
+account-height n w r settled finished h = refl
+account-height n w r settled (trial x y ts) h = absurd h
+account-height n w r (debit d after more) finished h = absurd h
+account-height n w r (debit d after more) (trial x y ts) h =
+    ap suc (account-height n w after more ts h.3)
+
+-- A common arity fixes both witness lengths. A common width fixes all
+-- prices, including the terminal marks. No suffix can be reinterpreted.
+pub account-unique : (n w : ℕ) (r : Row) (l : Ledger) (ts : Trials)
+    (s : Row) (k : Ledger) (us : Trials) (xs ys : List ℕ) →
+    AccountFit n w r l ts → AccountFit n w s k us → height l ≡ height k →
+    account-words r l ts xs ≡ account-words s k us ys →
+    (r ≡ s) × (l ≡ k) × (ts ≡ us) × (xs ≡ ys)
+account-unique n w r settled finished s settled finished xs ys u v count tape =
+    let row = prices-unique r s xs ys (u.0 ∙ sym v.0) tape in
+    (row.0, refl, refl, row.1)
+account-unique n w r settled (trial x y ts) s k us xs ys u v count tape = absurd u
+account-unique n w r settled finished s settled (trial z t us) xs ys u v count tape = absurd v
+account-unique n w r settled finished s (debit e b m) us xs ys u v count tape = absurd omega
+account-unique n w r (debit d a l) ts s settled us xs ys u v count tape = absurd omega
+account-unique n w r (debit d a l) finished s (debit e b m) us xs ys u v count tape = absurd u
+account-unique n w r (debit d a l) (trial x y ts) s (debit e b m) finished xs ys u v count tape =
+    absurd v
+account-unique n w r (debit d a l) (trial x y ts) s (debit e b m) (trial z t us) xs ys u v count tape =
+    let left = bit-words x (bit-words y xs) in
+    let right = bit-words z (bit-words t ys) in
+    let prior = account-unique n w a l ts b m us (d ∷ price-words r left)
+        (e ∷ price-words s right) u.3 v.3 (omega count) tape in
+    let amount = cons-eq-cons.0 prior.3 in
+    let row = prices-unique r s left right (u.0 ∙ sym v.0) amount.1 in
+    let bad = bits-unique x z (bit-words y xs) (bit-words t ys) (u.1 ∙ sym v.1) row.1 in
+    let clear = bits-unique y t xs ys (u.2 ∙ sym v.2) bad.1 in
+    (row.0, (λ i. debit (amount.0 i) (prior.0 i) (prior.1 i)),
+     (λ i. trial (bad.0 i) (clear.0 i) (prior.2 i)), clear.1)

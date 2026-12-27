@@ -1,0 +1,52 @@
+from Rattle.witness.crate.given use receive-given
+from Rattle.witness.specs use Gathered
+from Rattle.witness.crate.given use closed_items-given
+from Rattle.witness.specs use ClosedItems
+from Rattle.witness.crate.given use read_ports-given
+from Rattle.witness.specs use PortPrefix
+from Rattle.witness.crate.given use decimal-given
+from Rattle.witness.specs use Scanned
+
+abbrev pub decimal {𝓁} : decimal-given {𝓁, _}
+decimal = record {
+  loop-b = λ now. Scanned now.args.bytes.now now.done now.b-iterator now.value now.live;
+}
+
+abbrev pub read_ports {𝓁} : read_ports-given {𝓁, _}
+read_ports = record {
+  loop-left = λ now.
+      (now.words.new ≡ now.args.words.new) ×
+      PortPrefix now.args.words.old now.words.old now.args.limit now.left now.ports;
+  loop-left-measure = λ now. now.left;
+}
+
+abbrev pub read_groups-size : MutValue (List ℕ) → ℕ → ℕ → ℕ
+read_groups-size words limit count = count
+
+abbrev pub read_prices-size : MutValue (List ℕ) → ℕ → ℕ → ℕ
+read_prices-size words w n = w
+
+abbrev pub read_account-size : MutValue (List ℕ) → ℕ → ℕ → ℕ → ℕ
+read_account-size words w count n = count
+
+abbrev pub read_picks-size : MutValue (List ℕ) → RefValue Groups → ℕ
+read_picks-size words groups = group-count groups.now
+
+abbrev pub closed_items {𝓁} : closed_items-given {𝓁, _}
+closed_items = record {
+  loop-left = λ now.
+      (now.words.new ≡ now.args.words.new) ×
+      (ClosedItems now.words.old now.words.new now.left →
+       ClosedItems now.args.words.old now.args.words.new now.args.count);
+  loop-left-measure = λ now. now.left;
+}
+
+-- Copyright 2026 Anthropic PBC
+-- SPDX-License-Identifier: Apache-2.0
+-- Modified by WireWitness contributors. The read loop and its proofs adapt
+-- Rattle's cat example to a silent, single-descriptor certificate checker.
+
+abbrev pub receive {𝓁} : receive-given {𝓁, _}
+receive = record {
+  loop-buffer = λ now. Gathered now.io.now now.input × (length now.buffer ≡ 8192);
+}
