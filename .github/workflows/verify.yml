@@ -79,7 +79,7 @@ jobs:
           echo "::notice title=result::Icarus checked all settings and both changes after regeneration"
       - if: failure() && hashFiles('build/mailbox.log') != ''
         run: |
-            python3 -B - <<'PY'
+          python3 -B - <<'PY'
           from pathlib import Path
           data=Path("build/mailbox.log").read_text()[-3300:]
           print("::error::"+data.replace("%","%25").replace("\n","%0A").replace("\r","%0D"))
