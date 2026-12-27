@@ -1,0 +1,352 @@
+"""Compile a post-reset conformance test for a zero-age trigger."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from . import proof, reach
+from .common import Budget, ProcessFailure, canonical, execute, tool
+from .engine import (
+    Project,
+    read_files,
+    read_record,
+    verify_artifacts,
+    verify_bundle,
+    write_files,
+)
+from .hardware import probe_map
+from .plant import Plant, live_registers, pack_words
+from .spec import integer, load_project, require
+from .trial_claims import claims
+from .trial_model import Campaign
+from .trial_rtl import fault_monitor, testbench
+from .trial_search import plan
+
+FORMAT = "wirewitness.trial/1"
+
+
+def _source(project, origin, projected, budget):
+    """For new monitors, close just the registers that can affect the experiment."""
+    w = project.window
+    if projected and w.spec.start == "reachable":
+        registers = live_registers(w)
+        info = None if origin is None else origin.get(reach.FIELD)
+        require(origin is None or isinstance(info, dict), "Missing control-state evidence")
+        w.domain = reach.Domain(w, info, budget, registers=registers)
+        w.legal = w.graph.land(w.legal, w.domain.member)
+    if origin is None:
+        return project.search(budget, full_model=True)
+    return project.reconstruct(origin)
+
+
+def _table(project, pins, record, budget):
+    # Rebuild with exactly the implemented pin order. The menu may include
+    # expensive payload buses which have no fan-in to the chosen alarm.
+    cfg = dict(project.cfg, start="reachable", observed=pins, candidates=[])
+    obs = Project(cfg, project.sources, design=project.design)
+    require(record is None or "independent" not in record, "Every physical input bit is needed")
+    plant = Plant(obs, record=record, budget=budget if record is None else None)
+    by_label = {t.label: i for i, t in enumerate(plant.w.all_taps)}
+    require(set(by_label) == set(pins) and len(by_label) == len(pins), "Changed physical pin labels")
+    columns = [by_label[name] for name in pins]
+    words = pack_words(plant.moves, columns)
+    rows = [[s, w, y, t, u] for (s, _, y, t, u), w in zip(plant.moves, words, strict=True)]
+    return plant, columns, rows
+
+
+def _read_plan(c, rec):
+    require(
+        isinstance(rec, dict)
+        and set(rec) == {"prices", "credit", "weight", "path", "raw_cover", "allowance"},
+        "Invalid trial schedule",
+    )
+    bought = rec["raw_cover"]
+    require(
+        isinstance(bought, list)
+        and len(bought) <= len(c.raw_words)
+        and all(type(w) is int and w in c.raw_words for w in bought)
+        and bought == sorted(set(bought)),
+        "Invalid direct-read cover",
+    )
+    require(
+        all(not set(bought).isdisjoint(c.goals[i]) for i in c.missing), "Incomplete direct-read cover"
+    )
+    value = rec["allowance"]
+    requested = 0 if value is None else integer(value, "raw allowance", 0, 256)
+    cap = max(len(bought), requested)
+    steps = c.play(rec["path"])
+    paid = sum(x["raw"] for x in steps if x)
+    require(len(bought) <= paid <= cap, "Drive conflicts with the direct-read budget")
+    lower = c.clocks(rec["prices"], rec["credit"], rec["weight"], cap)
+    require(lower <= len(steps), "Drive shorter than its own lower bound")
+    return steps, lower
+
+
+class Trial:
+    def __init__(
+        self,
+        project,
+        *,
+        record=None,
+        origin=None,
+        family="boolean",
+        allowance=None,
+        limit=100000,
+        timeout=120,
+    ):
+        self.project = project.fresh()
+        spec = self.project.spec
+        require(
+            spec.reset is not None and spec.start != "reset" and spec.last == 0,
+            "A trial needs a reset, start=any or reachable and zero history and delay",
+        )
+        budget = Budget(timeout)
+        projected = origin is None
+        plant_record = None
+        if record is not None:
+            require(
+                isinstance(record, dict)
+                and set(record) == {"format", "family", "projected", "origin", "plant", "plan"}
+                and record["format"] == FORMAT
+                and type(record["projected"]) is bool
+                and isinstance(record["origin"], dict)
+                and isinstance(record["plant"], dict),
+                "Malformed trigger trial",
+            )
+            projected = record["projected"]
+            origin = record["origin"]
+            plant_record = record["plant"]
+            family = record["family"]
+        self.source = r = _source(self.project, origin, projected, budget)
+        require(r.detector and r.memory is None, "A trial needs an exact, unencoded detector")
+        self.pins = pins = [q["net"] for q in probe_map(r.w, r.detector)]
+        self.plant, columns, rows = _table(self.project, pins, plant_record, budget)
+        self.c = c = Campaign(len(pins), self.plant.initial, rows, family)
+        if record is None:
+            route, _ = plan(c, budget, limit, allowance)
+        else:
+            route = record["plan"]
+        self.steps, self.lower = _read_plan(c, route)
+        self.record = {
+            "format": FORMAT,
+            "family": family,
+            "projected": projected,
+            "origin": r.record,
+            "plant": self.plant.record,
+            "plan": route,
+        }
+        self.problems = [
+            *r.problems,
+            *self.plant.problems,
+            *claims(c, self.plant, columns, self.steps, route, self.lower),
+        ]
+        self.trees = None
+        self.rival = c.goals[c.missing[0] if c.missing else 0]
+        self.raw = [i for i, x in enumerate(self.steps, 1) if x and x["raw"]]
+        self.read = [i for i, x in enumerate(self.steps, 1) if x and x["read"]]
+        self.bench = testbench(self.project, self.plant.inputs, pins, self.steps)
+        self.bad = fault_monitor(len(pins), self.rival, [w for w in c.table if c.table[w]])
+        budget.remaining()
+
+    def certify(self, trees=None, timeout=120):
+        checked = proof.check(self.problems, trees, timeout=timeout)
+        require(checked.replay_hash, "A trial requires the confined Rattle replay program")
+        self.trees = checked
+
+    def report(self):
+        c = self.c
+        schedule = self.record["plan"]
+        minimum = len(schedule["raw_cover"])
+        allowance = schedule["allowance"]
+        over = allowance is not None and minimum > allowance
+        return {
+            "format": FORMAT,
+            "top": self.project.spec.top,
+            "event": self.project.spec.event,
+            "status": "over_budget" if over else "complete",
+            "monitor_price": self.source.cost,
+            "monitor_status": self.source.status,
+            "alarm_family": c.family,
+            "assume": list(self.project.spec.assume),
+            "reset": self.project.cfg["reset"],
+            "inputs_lsb": [k.removeprefix("in:0:") for k in self.plant.inputs],
+            "pins_lsb": self.pins,
+            "states": len(self.plant.states),
+            "live_bits": len(self.plant.registers),
+            "design_bits": len(self.project.circuit.ff),
+            "moves": len(c.moves),
+            "legal_words": sorted(c.table),
+            "alarm_words": sorted(w for w, y in c.table.items() if y),
+            "post_rise_only": c.blind,
+            "sticky_sufficient": not c.missing,
+            "difference_groups": c.goals,
+            "hidden_groups": c.missing,
+            "alternative_flips": self.rival,
+            "minimum_raw": minimum,
+            "requested_raw": allowance,
+            "clock_bound_at_raw": max(allowance or 0, minimum),
+            "clock_lower": self.lower,
+            "clocks": len(self.steps),
+            "clock_optimal": self.lower == len(self.steps),
+            "raw_edges": self.raw,
+            "sticky_edges": self.read,
+            "steps": self.steps,
+            "proof": "rattle" if self.trees else "unchecked",
+        }
+
+    def files(self):
+        hw = self.source.hardware()
+        return {
+            **{k: hw[k].encode() for k in ("monitor.sv", "instrumented.sv", "attached.sv") if k in hw},
+            "trial.sv": self.bench.encode(),
+            "alternative.sv": self.bad.encode(),
+            "trial.json": canonical(self.record),
+            "report.json": canonical(self.report()),
+            **proof.artifacts(self.problems, self.trees),
+        }
+
+    def validate(self, timeout):
+        self.source.validate(timeout)
+        with TemporaryDirectory(prefix="ww-trial-") as tmp:
+            work = Path(tmp)
+            files = self.files()
+            for f in ("monitor.sv", "alternative.sv", "instrumented.sv", "trial.sv"):
+                (work / f).write_bytes(files[f])
+            success = f"WIREWITNESS TRIAL PASS steps={len(self.steps)} reads={len(self.raw) + len(self.read)}"
+            for dut, extra in (
+                ("monitor.sv", ["-DWW_REFERENCE"]),
+                ("monitor.sv", []),
+                ("alternative.sv", []),
+            ):
+                execute(
+                    [
+                        tool("iverilog"),
+                        "-g2012",
+                        "-s",
+                        "ww_trial",
+                        "-o",
+                        "trial.vvp",
+                        *extra,
+                        "instrumented.sv",
+                        dut,
+                        "trial.sv",
+                    ],
+                    cwd=work,
+                    timeout=timeout,
+                )
+                try:
+                    log = execute([tool("vvp"), "trial.vvp"], cwd=work, timeout=timeout)
+                except ProcessFailure as exc:
+                    if (
+                        dut == "alternative.sv"
+                        and exc.code == 1
+                        and "WIREWITNESS TRIAL MISMATCH" in str(exc)
+                    ):
+                        continue
+                    raise
+                require(
+                    dut == "monitor.sv" and success in log.splitlines(),
+                    "Unexpected conformance simulation result",
+                )
+
+    @classmethod
+    def replay(cls, project, path, timeout):
+        files = read_files(path, project.binding)
+        result = cls(project, record=read_record(files, "trial.json"), timeout=timeout)
+        require("replay_sha256" in read_record(files, "proof.json"), "Missing trial replay checker")
+        verify_artifacts(result, files, timeout)
+        return result
+
+
+def run(args):
+    cfg, sources = load_project(args.project)
+    if args.history is not None:
+        cfg["history"] = args.history
+    project = Project(cfg, sources, seconds=args.timeout)
+    if args.replay:
+        require(
+            all(x is None for x in (args.family, args.raw_budget, args.drive_limit, args.from_build)),
+            "Replay takes the detector, fault family, raw budget and drive from the saved trial",
+        )
+        result = Trial.replay(project, args.replay, args.timeout)
+    else:
+        source = None
+        if args.from_build:
+            source = verify_bundle(project, args.from_build, eda=False, timeout=args.timeout).record
+        result = Trial(
+            project,
+            origin=source,
+            family=args.family or "boolean",
+            allowance=args.raw_budget,
+            limit=100000 if args.drive_limit is None else args.drive_limit,
+            timeout=args.timeout,
+        )
+        result.certify(timeout=args.timeout)
+    if not args.no_eda:
+        result.validate(args.timeout)
+    if args.out:
+        write_files(args.out, project.binding, result.files())
+    r = result.report()
+    if args.json:
+        print(json.dumps(r, sort_keys=True))
+        return
+    print(f"{r['top']}  ·  {r['event']}  ·  {r['alarm_family']} alternatives")
+    print(
+        f"  Monitor  {r['monitor_status']}, probe price {r['monitor_price']}. "
+        f"{len(r['legal_words'])} legal input words after reset."
+    )
+    if r["assume"]:
+        print("  Conditional on " + " and ".join(r["assume"]))
+    if r["sticky_sufficient"]:
+        print("  Sticky alone can expose every incorrect alarm in this family.")
+    else:
+        print("  Sticky alone cannot distinguish alternative.sv, even with unlimited clocks.")
+        print(f"  Minimum direct alarm readings  {r['minimum_raw']}")
+    if r["status"] == "over_budget":
+        print(f"  Above the raw budget of {r['requested_raw']}. Showing the least additional access.")
+    length = "minimum" if r["clock_optimal"] else f"feasible, lower bound {r['clock_lower']}"
+    print(
+        f"  {r['clocks']} clocks including reset ({length} at up to {r['clock_bound_at_raw']} raw readings)"
+    )
+    for field, what in (("raw_edges", "Read alarm before"), ("sticky_edges", "Read sticky after")):
+        if r[field]:
+            print(f"  {what} edges  " + ", ".join(map(str, r[field])))
+    print("  Evidence replayed by both native Rattle programs.")
+    if not args.no_eda:
+        print("  Icarus passed the monitor and caught the generated alternative.")
+    print("  Testbench  " + str((args.out or args.replay) / "trial.sv"))
+
+
+def add_parser(sub):
+    p = sub.add_parser(
+        "trial", help="compile a reset drive to test a combinational alarm through sticky"
+    )
+    p.set_defaults(run=run)
+    p.add_argument("project", type=Path)
+    target = p.add_mutually_exclusive_group(required=True)
+    target.add_argument("-o", "--out", type=Path, help="fresh testbench and evidence directory")
+    target.add_argument("--replay", type=Path, help="reconstruct a saved drive without search")
+    p.add_argument("--from-build", type=Path, help="use a checked zero-age ww build monitor")
+    p.add_argument(
+        "--family",
+        choices=("boolean", "cube"),
+        help="all Boolean functions (default) or signed conjunctions on legal pin words",
+    )
+    p.add_argument(
+        "--raw-budget",
+        type=int,
+        metavar="N",
+        help="permit up to N direct alarm samples to save clocks (default minimizes direct reads)",
+    )
+    p.add_argument(
+        "--drive-limit",
+        type=int,
+        metavar="N",
+        help="cap stored search states and fall back to a feasible test (default 100000)",
+    )
+    p.add_argument("--history", type=int, choices=(0,), help="explicitly set history to zero")
+    p.add_argument("--no-eda", action="store_true", help="skip independent simulation and Yosys SAT")
+    p.add_argument("--timeout", type=int, default=120, help="seconds per analysis or external tool")
+    p.add_argument("--json", action="store_true", help="show the report including every test step")
