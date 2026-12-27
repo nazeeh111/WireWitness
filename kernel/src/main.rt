@@ -1051,31 +1051,368 @@ fn start_batch(mut words: Vec<usize>) -> Option<(usize, Vec<usize>)>
     Some((count, words))
 }
 
-#[unconfined]
-fn batch(text: &str) -> Option<()> {
-    let mut forward = Vec::new();
-    for token in text.split_ascii_whitespace() {
-        let word = token.parse::<usize>().ok()?;
-        forward.push(word);
+// Check the actual ASCII bytes sent by the host. Separators are
+// a single space or LF following each unsigned decimal word.
+#[total]
+fn decimal(bytes: &[u8]) -> Option<Vec<usize>>
+    ensures { (words : List ℕ) → result ≡ Some words → specs.Decoded bytes.now words }
+{
+    let mut done = Vec::new();
+    let mut value = 0usize;
+    let mut live = false;
+    for &b in bytes {
+        let n = b as usize;
+        if n == 32 || n == 10 {
+            if !live { return None; }
+            done.push(value);
+            value = 0;
+            live = false;
+        } else {
+            if n < 48 || n > 57 { return None; }
+            value = value.checked_mul(10)?.checked_add(n - 48)?;
+            live = true;
+        }
     }
-    let (cases, mut words) = start_batch(forward)?;
+    if live { return None; }
+    Some(done)
+}
 
-    for _ in 0..cases {
-        one(&mut words)?;
+// Keep each port occurrence, including duplicates, in the original order.
+#[total]
+fn read_ports(words: &mut Vec<usize>, limit: usize) -> Option<Vec<usize>>
+    ensures {
+        (xs : List ℕ) → result ≡ Some xs → specs.PortsRead words.old words.new limit xs
     }
-    if !words.is_empty() {
+{
+    let mut left = proof_word(words)?;
+    if left > 32768 { return None; }
+    let mut ports = Vec::new();
+    while left > 0 {
+        let wire = proof_word(words)?;
+        if wire >= limit { return None; }
+        ports.push(wire);
+        left -= 1;
+    }
+    Some(ports)
+}
+
+// The caller has already checked the 512-group limit.
+#[total]
+fn read_groups(words: &mut Vec<usize>, limit: usize, count: usize) -> Option<Groups>
+    ensures {
+        (gs : specs.Groups) → result ≡ Some gs →
+            specs.GroupsRead words.old words.new limit count gs
+    }
+{
+    if count == 0 { return Some(Groups::Empty); }
+    let ports = read_ports(words, limit)?;
+    let rest = read_groups(words, limit, count - 1)?;
+    Some(Groups::Group(ports, Box::new(rest)))
+}
+
+// Cells arrive in reverse action order. Only a model's terminal row
+// disallows marked cells. The dispatcher bounds width and count at 512.
+#[total]
+fn read_prices(words: &mut Vec<usize>, width: usize, n: usize) -> Option<Row>
+    ensures {
+        (r : specs.Row) → result ≡ Some r →
+            specs.PricesRead words.old words.new width n r
+    }
+{
+    if width == 0 { return Some(Row::End); }
+    let rest = read_prices(words, width - 1, n)?;
+    let price = proof_word(words)?;
+    let marked = proof_bit(words)?;
+    if marked && n != 0 { return None; }
+    Some(Row::Slot(price, marked, Box::new(rest)))
+}
+
+// Cost-only accounts have n == 0. Their pairs of empty trial vectors
+// consume no words. A model-bound account carries n bits in each vector.
+#[total]
+fn read_account(words: &mut Vec<usize>, width: usize, count: usize, n: usize)
+    -> Option<(Row, Ledger, Trials)>
+    ensures {
+        (p : specs.Row × specs.Ledger × specs.Trials) → result ≡ Some p →
+            specs.AccountRead words.old words.new n width count p.0 p.1 p.2
+    }
+{
+    if count == 0 {
+        let last = read_prices(words, width, n)?;
+        return Some((last, Ledger::Settled, Trials::Finished));
+    }
+    let (after, ledger, trials) = read_account(words, width, count - 1, n)?;
+    let amount = proof_word(words)?;
+    let before = read_prices(words, width, 0)?;
+    let x = input_bits(words, n)?;
+    let y = input_bits(words, n)?;
+    Some((before, Ledger::Debit(amount, after, Box::new(ledger)),
+          Trials::Trial(x, y, Box::new(trials))))
+}
+
+// Plan bits use the original group order. Count every occurrence in
+// selected groups without allocating a copy of the projected vector.
+#[total]
+fn read_picks(words: &mut Vec<usize>, groups: &Groups) -> Option<(Plan, usize)>
+    ensures {
+        (p : List Bool × ℕ) → result ≡ Some p →
+            specs.PicksRead words.old words.new groups.now p.0 p.1
+    }
+{
+    match groups {
+        Groups::Empty => Some((Plan::Stop, 0)),
+        Groups::Group(ports, more) => {
+            let take = proof_bit(words)?;
+            let (plan, mut extra) = read_picks(words, more)?;
+            if take {
+                extra = extra.checked_add(ports.len())?;
+            }
+            Some((Plan::Pick(take, Box::new(plan)), extra))
+        }
+    }
+}
+
+// The detector root is relative to its own projected inputs. The
+// source proof has an independent split bound, including the cut.
+#[total]
+fn read_detector(words: &mut Vec<usize>, groups: &Groups, base: usize, slots: usize)
+    -> Option<(Plan, Vec<Gate>, usize, Cover)>
+    ensures {
+        (p : List Bool × List specs.Gate × ℕ × specs.Cover) → result ≡ Some p →
+            specs.DetectorRead words.old words.new groups.now base slots p.0 p.1 p.2 p.3
+    }
+{
+    let (plan, extra) = read_picks(words, groups)?;
+    let arity = base.checked_add(extra)?;
+    let ng = proof_word(words)?;
+    let bound = arity.checked_add(ng)?;
+    let detector = read_gates(words, arity, ng)?;
+    let root = proof_word(words)?;
+    if root >= bound { return None; }
+    if proof_word(words)? != 0 { return None; }
+    let proof = tree(words, slots, 512)?;
+    Some((plan, detector, root, proof))
+}
+
+// A complete model has independent source and detector wire spaces.
+// The cut changes which source wires are available for splitting only.
+type SourceGraph = (usize, Vec<Gate>, Vec<Gate>, usize, usize, Vec<usize>);
+type Offer = (SourceGraph, Groups, Row, Ledger, Trials);
+
+#[total]
+fn read_basis(words: &mut Vec<usize>, cut: usize) -> Option<SourceGraph>
+    ensures {
+        (m : specs.Basis) → result ≡ Some m → specs.BasisRead words.old words.new cut m
+    }
+{
+    let n = proof_word(words)?;
+    let ng = proof_word(words)?;
+    if n < 2 || cut > ng { return None; }
+    let size = n.checked_add(ng)?;
+    let slots = n.checked_add(cut)?;
+    let before = read_gates(words, n, cut)?;
+    let after = read_gates(words, slots, ng - cut)?;
+    let legal = proof_word(words)?;
+    let event = proof_word(words)?;
+    if legal >= size || event >= size { return None; }
+    let free = read_ports(words, size)?;
+    Some((n, before, after, legal, event, free))
+}
+
+#[total]
+fn read_terms(words: &mut Vec<usize>, cut: usize, width: usize, count: usize)
+    -> Option<Offer>
+    ensures {
+        (q : specs.Terms) → result ≡ Some q →
+            specs.TermsRead words.old words.new cut width count q
+    }
+{
+    if width > 512 || count > 512 { return None; }
+    let m = read_basis(words, cut)?;
+    let ng = m.1.len().checked_add(m.2.len())?;
+    let size = m.0.checked_add(ng)?;
+    let groups = read_groups(words, size, width)?;
+    let (row, ledger, trials) = read_account(words, width, count, m.0)?;
+    Some((m, groups, row, ledger, trials))
+}
+
+// A stand-alone ledger only bounds plans hitting every charged row.
+#[total]
+fn closed_invoice(words: &mut Vec<usize>, width: usize) -> Option<()>
+    ensures {
+        result ≡ Some tt → specs.Packet (0 ∷ width ∷ reverse words.old) words.new
+    }
+{
+    let count = proof_word(words)?;
+    let claim = proof_word(words)?;
+    if width == 0 || width > 512 || count == 0 || count > 512 { return None; }
+    let (row, ledger, _) = read_account(words, width, count, 0)?;
+    if !minimum(&row, &ledger, claim) { return None; }
+    Some(())
+}
+
+#[total]
+fn closed_gap(words: &mut Vec<usize>) -> Option<()>
+    ensures { result ≡ Some tt → specs.Typed (0 ∷ reverse words.old) words.new }
+{
+    let m = read_basis(words, 0)?;
+    let x = input_bits(words, m.0)?;
+    let y = input_bits(words, m.0)?;
+    if !collision(m.0, &m.2, m.3, m.4, &m.5, &Groups::Empty, &Row::End, &x, &y) {
         return None;
     }
     Some(())
 }
 
-#[unconfined]
-fn main() -> u8 {
-    use std::io::{self, Read};
-    let mut text = String::new();
-    if io::stdin().read_to_string(&mut text).is_ok() && batch(&text).is_some() {
-        println!("CLOSED");
-        return 0;
+#[total]
+fn closed_bound(words: &mut Vec<usize>, width: usize) -> Option<()>
+    ensures { result ≡ Some tt → specs.Typed (width ∷ reverse words.old) words.new }
+{
+    if width == 0 || width > 512 { return None; }
+    let count = proof_word(words)?;
+    if count == 0 { return None; }
+    let claim = proof_word(words)?;
+    let (m, groups, row, ledger, trials) = read_terms(words, 0, width, count)?;
+    if !bound(m.0, &m.2, m.3, m.4, &m.5, &groups, &row, &ledger, &trials, claim) {
+        return None;
     }
-    1
+    Some(())
+}
+
+// The ordinary joint format is precisely the empty-prefix case.
+#[total]
+fn closed_offer(words: &mut Vec<usize>, cut: usize) -> Option<()>
+    ensures { result ≡ Some tt → specs.Award words.old words.new cut }
+{
+    let width = proof_word(words)?;
+    let count = proof_word(words)?;
+    let claim = proof_word(words)?;
+    if (count == 0) != (claim == 0) || (width == 0 && count != 0) { return None; }
+    let (m, groups, row, ledger, trials) = read_terms(words, cut, width, count)?;
+    if m.0 > 65536 { return None; }
+    let base = m.5.len().checked_add(2)?;
+    let slots = m.0.checked_add(cut)?;
+    let (plan, detector, root, proof) = read_detector(words, &groups, base, slots)?;
+    if !prefix_optimal(m.0, &m.1, &m.2, m.3, m.4, &m.5, &groups, &row, &ledger, &trials,
+                       claim, &plan, &detector, root, &proof) {
+        return None;
+    }
+    Some(())
+}
+
+#[total]
+fn typed_replay(words: &mut Vec<usize>) -> Option<()>
+    ensures { result ≡ Some tt → specs.Typed (reverse words.old) words.new }
+{
+    let code = proof_word(words)?;
+    if code == 515 {
+        matrix(words)?;
+        return Some(());
+    }
+    if code == 514 {
+        let cut = proof_word(words)?;
+        if cut == 0 { return None; }
+        return closed_offer(words, cut);
+    }
+    if code == 513 { return closed_offer(words, 0); }
+    if code == 0 { return closed_gap(words); }
+    closed_bound(words, code)
+}
+
+#[total]
+fn after_zero(words: &mut Vec<usize>) -> Option<()>
+    ensures { result ≡ Some tt → specs.AfterZero words.old words.new }
+{
+    let width = proof_word(words)?;
+    if width == 0 {
+        typed_replay(words)?;
+        return Some(());
+    }
+    closed_invoice(words, width)
+}
+
+#[total]
+fn closed_item(words: &mut Vec<usize>) -> Option<()>
+    ensures { result ≡ Some tt → specs.ClosedItem words.old words.new }
+{
+    match request(words)? {
+        Request::Answer(_) => Some(()),
+        Request::Payment => after_zero(words),
+        Request::Search(_, _, _, _) => None,
+    }
+}
+
+#[total]
+fn closed_items(words: &mut Vec<usize>, count: usize) -> Option<()>
+    ensures { result ≡ Some tt → specs.ClosedItems words.old words.new count }
+{
+    let mut left = count;
+    while left > 0 {
+        closed_item(words)?;
+        left -= 1;
+    }
+    Some(())
+}
+
+#[total]
+fn closed_words(forward: Vec<usize>) -> Option<()>
+    ensures { result ≡ Some tt → specs.ClosedBatch forward }
+{
+    let (count, mut words) = start_batch(forward)?;
+    closed_items(&mut words, count)?;
+    if !words.is_empty() { return None; }
+    Some(())
+}
+
+// Both calls must use the same vector of decoded words.
+#[total]
+fn verify_input(input: &[u8]) -> Option<()>
+    ensures { result ≡ Some tt → specs.ByteAccepted input.now }
+{
+    let words = decimal(input)?;
+    closed_words(words)
+}
+
+#[total]
+fn verdict(input: &[u8]) -> u8
+    ensures { specs.Returned input.now result }
+{
+    match verify_input(input) {
+        Some(()) => 0,
+        None => 1,
+    }
+}
+
+// Append to a separate replay entry point that defines total verdict(input).
+// WireWitness contributors. Adapted from the pinned Rattle cat example.
+// Copyright 2026 Anthropic PBC. SPDX-License-Identifier: Apache-2.0
+use std::io;
+
+#[never_panics]
+fn receive() -> u8
+    requires io { [] ≡ io.old }
+    always io { specs.Own specs.ReadOnly io.log }
+    ensures io { specs.ExitEvidence io.new result }
+{
+    let mut buffer = [0u8; 8192];
+    let mut input = Vec::new();
+    loop {
+        let count = match io::read(0, &mut buffer) {
+            Ok(n) => n,
+            Err(_) => return 2,
+        };
+        if count == 0 {
+            return verdict(input.as_slice());
+        }
+        let chunk = buffer.split_at(count).0;
+        input.extend_from_bytes(chunk);
+    }
+}
+
+#[never_panics]
+fn main() -> u8
+    always io { specs.Own specs.ReadOnly io.log }
+    ensures io { specs.Report (specs.all_calls io.log) result }
+{
+    receive()
 }
