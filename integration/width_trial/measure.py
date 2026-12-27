@@ -45,7 +45,8 @@ def evaluate(ww, path, family, frozen):
     command = [sys.executable, "-B", ww, "trial", path, "--timeout", "300", "--json"]
     start = time.monotonic_ns()
     try:
-        p = call([*command, "--family", family, "-o", folder], path.parent)
+        flags = [] if frozen else ["--keep-pins"]
+        p = call([*command, *flags, "--family", family, "-o", folder], path.parent)
     except subprocess.TimeoutExpired:
         return {"outcome": "timeout", "seconds": WALL}
     result = {"exit": p.returncode, "compile_ns": time.monotonic_ns() - start}
@@ -53,7 +54,11 @@ def evaluate(ww, path, family, frozen):
         message = p.stderr.strip().splitlines()[-1]
         if len(message) > 300 or "/" in message:
             raise ValueError("Inspect unexpected diagnostic before publishing")
-        return {**result, "outcome": "rejected", "diagnostic": message}
+        return {
+            **result,
+            "outcome": "limit" if p.returncode == 3 else "rejected",
+            "diagnostic": message,
+        }
     if frozen:
         raise ValueError("The frozen baseline changed. Inspect the full result.")
     r = json.loads(p.stdout)
@@ -75,6 +80,7 @@ def evaluate(ww, path, family, frozen):
     return {
         **result,
         "outcome": "checked",
+        "normalization": r.get("normalization"),
         "report": {
             k: r[k]
             for k in (
@@ -84,6 +90,9 @@ def evaluate(ww, path, family, frozen):
                 "read_lower",
                 "minimum_raw",
                 "read_lower_on_drive",
+                "read_optimal",
+                "clock_optimal",
+                "separated_flips",
                 "raw_edges",
                 "sticky_edges",
                 "legal_words",
@@ -98,6 +107,8 @@ def evaluate(ww, path, family, frozen):
             )
         },
         "questions": len(receipt["questions"]),
+        "kernel": receipt["kernel_sha256"],
+        "replay": receipt["replay_sha256"],
         "transcript_bytes": len(tape),
         "transcript_sha256": sha(tape),
         "monitor_sha256": sha((folder / "monitor.sv").read_bytes()),
@@ -128,6 +139,10 @@ def run(out, compiler):
         },
         "cases": {},
     }
+    if not frozen:
+        results["harness"] = {
+            k: sha((HERE / k).read_bytes()) for k in ("measure.py", "sim.sv", "verify.py")
+        }
     for a, b in WIDTHS:
         path = inputs(out / f"{a}x{b}", a, b)
         for family in ("cube", "boolean"):
