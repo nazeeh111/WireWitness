@@ -1,0 +1,58 @@
+from Prim.Native.Nat use ◌*◌
+from std.List use append_assoc, append-nil
+from std.Logic use ◌⊎◌, inl, inr
+
+-- A successful closed.ww replay consumes a nonempty decimal numeral
+-- before each single space or LF, including the final separator.
+-- Accept leading zeroes. A plus sign and other whitespace are outside
+-- this smaller replay grammar. Live means a digit has been read.
+abbrev pub Separator : ℕ → Type 0
+Separator b = (b ≡ 32) ⊎ (b ≡ 10)
+
+abbrev pub Decimal : List ℕ → ℕ → Bool → List ℕ → Type 0
+Decimal [] value live result = (live ≡ false) × (result ≡ [])
+Decimal (b ∷ bs) value live result =
+    (Separator b × (live ≡ true) ×
+      ((rest : List ℕ) × (result ≡ value ∷ rest) × Decimal bs 0 false rest)) ⊎
+    ((48 ≤ b) × (b ≤ 57) × Decimal bs (value * 10 + (b - 48)) true result)
+
+abbrev pub Decoded : List ℕ → List ℕ → Type 0
+Decoded bs words = Decimal bs 0 false words
+
+abbrev pub Scanned : List ℕ → List ℕ → List ℕ → ℕ → Bool → Type 0
+Scanned raw prior bs value live =
+    (more : List ℕ) → Decimal bs value live more → Decoded raw (prior ++ more)
+
+pub scan-start : (raw : List ℕ) → Scanned raw [] raw 0 false
+scan-start raw more proof = proof
+
+pub scan-digit : (raw prior bs : List ℕ) (value b : ℕ) (live : Bool) →
+    Scanned raw prior (b ∷ bs) value live → 48 ≤ b → b ≤ 57 →
+    Scanned raw prior bs (value * 10 + (b - 48)) true
+scan-digit raw prior bs value b live prefix low high more p = prefix more (inr (low, high, p))
+
+pub scan-end : (raw prior bs : List ℕ) (value b : ℕ) (live : Bool) →
+    Scanned raw prior (b ∷ bs) value live → live ≡ true → Separator b →
+    Scanned raw (prior ++ (value ∷ [])) bs 0 false
+scan-end raw prior bs value b live prefix active sep more p =
+    subst (Decoded raw) (sym (append_assoc prior (value ∷ []) more))
+        (prefix (value ∷ more) (inl (sep, active, (more, refl, p))))
+
+pub scan-finish : (raw prior : List ℕ) (value : ℕ) (live : Bool) →
+    Scanned raw prior [] value live → live ≡ false → Decoded raw prior
+scan-finish raw prior value live prefix final =
+    subst (Decoded raw) (append-nil prior) (prefix [] (final, refl))
+
+-- No second decoding of the very same bytes can change a word or
+-- choose different question boundaries.
+pub decimal-unique : (bs : List ℕ) (value : ℕ) (live : Bool) (xs ys : List ℕ) →
+    Decimal bs value live xs → Decimal bs value live ys → xs ≡ ys
+decimal-unique [] value live xs ys p q = p.1 ∙ sym q.1
+decimal-unique (b ∷ bs) value live xs ys (inl p) (inl q) =
+    p.2.1 ∙ (λ i. value ∷ decimal-unique bs 0 false p.2.0 q.2.0 p.2.2 q.2.2 i) ∙ sym q.2.1
+decimal-unique (b ∷ bs) value live xs ys (inl (inl sep, same, read)) (inr (lo, hi, seen)) = absurd omega
+decimal-unique (b ∷ bs) value live xs ys (inl (inr sep, same, read)) (inr (lo, hi, seen)) = absurd omega
+decimal-unique (b ∷ bs) value live xs ys (inr (lo, hi, seen)) (inl (inl sep, same, read)) = absurd omega
+decimal-unique (b ∷ bs) value live xs ys (inr (lo, hi, seen)) (inl (inr sep, same, read)) = absurd omega
+decimal-unique (b ∷ bs) value live xs ys (inr p) (inr q) =
+    decimal-unique bs (value * 10 + (b - 48)) true xs ys p.2 q.2
