@@ -143,7 +143,10 @@ dt{color:var(--muted)}
 dd{color:var(--ink);font-family:var(--mono);font-size:14px;text-align:right;overflow-wrap:anywhere;min-width:0}
 .snippet,pre{background:var(--screen);border-radius:6px;padding:15px 17px;margin:16px 0;overflow-wrap:anywhere;white-space:pre-wrap}
 .snippet{color:var(--coral);max-height:12em;overflow:auto}
-.actions{flex-wrap:wrap;gap:16px;font-size:14px}
+.actions{flex-wrap:wrap;gap:10px;font-size:14px}
+#experiment-download{color:var(--mint)}
+.instructions{font-size:14px;color:var(--muted)}
+.instructions a{white-space:nowrap}
 details{border-top:1px solid var(--edge)}
 summary{padding:17px 0;font-weight:550;font-size:16px}
 summary:hover{color:var(--mint)}

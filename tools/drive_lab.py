@@ -83,9 +83,9 @@ def project_files(slug):
         + "\n\n"
         + CASES[slug][1]
         + "\n\nUse WireWitness from https://github.com/nazeeh111/WireWitness with both "
-        "native programs and the pinned EDA tools. Run from this directory.\n\n"
-        "    ww trial project.json --replay evidence\n"
-        "    ww replay evidence/closed.ww\n\n"
+        "native programs and the pinned EDA tools. Run from this directory. When using a source checkout, replace wirewitness with the path to its ww executable.\n\n"
+        "    wirewitness trial project.json --replay evidence\n"
+        "    wirewitness replay evidence/closed.ww\n\n"
         "Run the reference and the wrong implementation separately in evidence/.\n\n"
         "    cd evidence\n"
         "    iverilog -g2012 -s ww_trial -o ../good.vvp instrumented.sv monitor.sv trial.sv\n"
@@ -95,7 +95,13 @@ def project_files(slug):
         "Expect the reference to pass and the alternative to fail. The ZIP always "
         "holds the original test. A separately downloaded fault.sv is for the selected "
         "reading and can replace alternative.sv on the compile command. Leave evidence "
-        "unchanged for replay.\n"
+        "unchanged for replay.\n\n"
+        "To run a browser edit, return to the project directory. Save experiment.sv "
+        "next to project.json and use a fresh working directory for trial.vcd.\n\n"
+        "    iverilog -g2012 -s ww_trial -o experiment.vvp evidence/instrumented.sv experiment.sv\n"
+        "    vvp experiment.vvp +waves\n\n"
+        "The edited experiment is outside the certificate. A match means this "
+        "particular fault survived the selected readings.\n"
     ).encode()
     return files
 
@@ -188,19 +194,70 @@ def replay(item, folder, data):
             (out / k).write_bytes(content)
     run([ROOT / "ww", "trial", "project.json", "--replay", out, "--timeout", "300"], folder)
     run([ROOT / "ww", "replay", out / "closed.ww"], folder)
-    bench = data["trial.sv"].decode()
-    for x in item["r"]["readings"]:
+    simulate(item, folder, out)
+
+
+def waveform(path, report, omitted):
+    """Read Icarus samples before and after each active edge of a passing fault."""
+    from wirewitness.capture import changes, header
+
+    tokens = iter(path.read_text().split())
+    signals, widths = header(tokens)
+    keys = {k.removeprefix("ww_trial."): v.key for k, v in signals.items()}
+    frames = iter(changes(tokens, widths, set(keys.values())))
+    values = {}
+    t, updates = next(frames)
+
+    def until(limit):
+        nonlocal t, updates
+        while t <= limit:
+            values.update({k: vs[-1] for k, vs in updates.items()})
+            t, updates = next(frames, (limit + 1000000, {}))
+
+    def value(name):
+        return int(values[keys[name]], 2)
+
+    sticky = 0
+    for i, row in enumerate(report["steps"]):
+        # trial.sv declares 1 ns / 1 ps and advances every 10 ns.
+        until(10000 * i + 4000)
+        expect = row["alarm"] if row else 0
+        observed = expect ^ int(bool(row and row["word"] in omitted["flips"]))
+        require(
+            value("ww_sample_number") == i + 1 and value("ww_expected_alarm") == expect,
+            "Wrong reference marker in exported waveform",
+        )
+        require(value("ww_alarm") == observed, "Wrong pre-edge alarm in exported waveform")
+        if row:
+            require(value("ww_probe_word") == int(row["word"] or "0", 2), "Unexpected probe word")
+        for field, signal in (("raw", "alarm"), ("read", "sticky")):
+            enabled = bool(row and row[field]) and (i + 1, signal) != (
+                omitted["edge"],
+                omitted["signal"],
+            )
+            require(value("ww_sample_" + signal) == enabled, "Changed reading mask")
+        until(10000 * i + 6000)
+        sticky = sticky | observed if row else 0
+        require(
+            value("ww_sticky") == sticky
+            and value("ww_expected_sticky") == (row["sticky"] if row else 0),
+            "Wrong post-edge sticky level in exported waveform",
+        )
+
+
+def simulate(item, folder, out):
+    trials = json.loads(
+        subprocess.check_output(
+            ["node", ROOT / "tools/drive_samples.mjs"],
+            input=canonical({"r": item["r"], "bench": item["bench"]}),
+            timeout=60,
+        )
+    )
+    for x, (edited, full) in zip(item["r"]["readings"], trials, strict=True):
         edge, pin = x["edge"], x["signal"]
-        (folder / "fault.sv").write_text(x["monitor"])
-        # Switch exactly one scheduled enable to zero. Keep every other
-        # input and expectation identical to the original Icarus harness.
-        (tick,) = [s for s in bench.splitlines() if s.startswith(f"        ww_tick({edge}, ")]
-        bits = tick.removesuffix(");").split(", ")
-        require(bits[-2 if pin == "alarm" else -1] == "1'b1", "Reading missing in trial.sv")
-        bits[-2 if pin == "alarm" else -1] = "1'b0"
-        edited = bench.replace(tick, ", ".join(bits) + ");")
-        for code, text in enumerate((edited, bench)):
-            (folder / "drive.sv").write_text(text)
+        for code, text in enumerate((edited, full)):
+            require(text.endswith(x["monitor"]), "Browser exported a different fault")
+            (folder / "experiment.sv").write_text(text)
             run(
                 [
                     "iverilog",
@@ -210,16 +267,16 @@ def replay(item, folder, data):
                     "-o",
                     "drive.vvp",
                     out / "instrumented.sv",
-                    "fault.sv",
-                    "drive.sv",
+                    "experiment.sv",
                 ],
                 folder,
             )
-            p = subprocess.run(
-                ["vvp", "drive.vvp"], cwd=folder, capture_output=True, timeout=20, check=False
-            )
-            message = f"TRIAL MISMATCH edge={edge} pin={pin} " if code else "TRIAL PASS "
+            args = ["vvp", "drive.vvp"] + ([] if code else ["+waves"])
+            p = subprocess.run(args, cwd=folder, capture_output=True, timeout=60, check=False)
+            message = f"TRIAL MISMATCH edge={edge} pin={pin} " if code else "EXPERIMENT MATCH "
             require(p.returncode == code and message.encode() in p.stdout, f"Bad fault {edge} {pin}")
+            if not code:
+                waveform(folder / "trial.vcd", item["r"], x)
 
 
 def main():

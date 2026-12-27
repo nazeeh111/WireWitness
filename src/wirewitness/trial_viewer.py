@@ -61,6 +61,7 @@ def case(files, binding, *, project=None, title=None, intro=None, slug="trial"):
         "title": title or r["top"],
         "intro": intro,
         "slug": slug,
+        "bench": data[("evidence/" if project is not None else "") + "trial.sv"].decode(),
         "bundle": encoded(zip_files(data)),
         "questions": len(receipt["questions"]),
         "transcript": receipt["transcript_sha256"],

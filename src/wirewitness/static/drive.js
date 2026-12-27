@@ -91,7 +91,53 @@ const Drive = (() => {
     });
     return line;
   }
-  return {counter,rival,path};
+  // Export one illustrative fault and this subset of the fixed drive.
+  // Only disable existing read enables. The original archive never changes.
+  function experiment(item, index, chosen) {
+    const {r,bench}=item;
+    const use = new Set([...chosen].map(j=>{
+      const x=r.readings[j];
+      return x.signal+"/"+x.edge;
+    }));
+    let count=0, reads=0;
+    const altered=bench.replace(/^([ \t]*ww_tick\((\d+), [^;\n]*, )1'b([01]), 1'b([01])\);$/gm,
+      (_,prefix,edge,raw,sticky)=>{
+        if(++count!==Number(edge))throw new Error("Unexpected trial order");
+        const a=Number(use.has("alarm/"+edge));
+        const b=Number(use.has("sticky/"+edge));
+        if(a>Number(raw)||b>Number(sticky))throw new Error("Unscheduled observation");
+        reads+=a+b;
+        return prefix+"1'b"+a+", 1'b"+b+");";
+      });
+    if(count!==r.clocks||reads!==chosen.size)throw new Error("Inconsistent trial");
+    const selected=r.readings[index];
+    const verdict=chosen.has(index)?"mismatch at edge "+selected.edge:"matching selected readings";
+    const banner="// Exploratory test of a known faulty monitor. Expect "+verdict+".\n"+
+      "// This file is outside the certificate. Use +waves to write trial.vcd.\n";
+    const code=altered.replace("module ww_trial;",[
+        "module ww_trial;",
+        "    integer ww_sample_number;",
+        "    wire ["+(Math.max(1,r.pins_lsb.length)-1)+":0] ww_probe_word = ww_unit.ww_taps;",
+        "    reg ww_sample_alarm, ww_sample_sticky;",
+        "    reg ww_expected_alarm, ww_expected_sticky;",
+        "    initial if ($test$plusargs(\"waves\")) begin",
+        "        $dumpfile(\"trial.vcd\");",
+        "        $dumpvars(1, ww_trial);",
+        "    end"
+      ].join("\n"))
+      .replace("            #4;",[
+        "            ww_sample_number = ww_edge;",
+        "            ww_sample_alarm = ww_raw; ww_sample_sticky = ww_read;",
+        "            ww_expected_alarm = ww_hit; ww_expected_sticky = ww_hold;",
+        "            #4;"
+      ].join("\n"))
+      .replace(/WIREWITNESS TRIAL PASS steps=\d+ reads=\d+/,
+        "WIREWITNESS EXPERIMENT MATCH steps="+count+" reads="+reads);
+    if(!code.includes("EXPERIMENT MATCH")||!code.includes("ww_expected_alarm = ww_hit"))
+      throw new Error("Unexpected simulation template");
+    return banner+code+"\n"+selected.monitor;
+  }
+  return {counter,rival,path,experiment};
 })();
 
 (() => {
@@ -304,8 +350,8 @@ const Drive = (() => {
     set("demo","This replacement changes "+(x.flips.length===1?"one legal word":num(x.flips.length)+" legal words")+
       ". Only the "+site(x)+" catches it in the original test.");
     set("formula",x.monitor.split("\n").find(s=>s.includes("assign alarm")).trim());
-    set("simulate","Place the downloaded fault.sv beside trial.sv in "+(lab?"evidence/":"the extracted folder")+
-      ". Run these commands there. Expect an Icarus mismatch on "+x.signal+" at edge "+x.edge+".");
+    set("prediction",on?"Expect a mismatch at edge "+x.edge+".":"The fault passes your current readings.");
+    set("simulate","Save experiment.sv beside the evidence/ directory. It contains the displayed fault and your current reading choices. These commands use Icarus to write trial.vcd in the working directory. Use a fresh folder.");
   }
 
   function update() {plot();edgeInfo();outcome();}
@@ -363,10 +409,10 @@ const Drive = (() => {
     set("hash",item.transcript);
     set("zip-label",lab?"Lab ZIP":"Test ZIP");
     set("bundle-text",lab?
-      "Extract the ZIP for this experiment. With WireWitness and the pinned EDA tools installed, run these commands from the extracted folder.":
-      "Extract the evidence ZIP into a fresh evidence/ directory. Use the original project and the same history override, if any.");
-    set("commands","ww trial project.json --replay evidence\nww replay evidence/closed.ww");
-    set("simulation","iverilog -g2012 -s ww_trial -o fault.vvp instrumented.sv fault.sv trial.sv\nvvp fault.vvp");
+      "Extract the ZIP. Run these commands with the installed wheel, both native programs and the pinned EDA tools. For a source checkout, substitute the path to its ww executable.":
+      "Extract the test ZIP into a fresh evidence/ directory. Use your original project path and any history override. With a source checkout, replace wirewitness with the path to ww.");
+    set("commands","wirewitness trial project.json --replay evidence\nwirewitness replay evidence/closed.ww");
+    set("simulation","iverilog -g2012 -s ww_trial -o experiment.vvp evidence/instrumented.sv experiment.sv\nvvp experiment.vvp +waves");
   }
 
   function load(i) {
@@ -411,6 +457,7 @@ const Drive = (() => {
   activate("right",()=>move(cursor+1));
   activate("prev-page",()=>scroll(-1));
   activate("next-page",()=>scroll(1));
+  activate("experiment-download",()=>download("experiment.sv",Drive.experiment(item,focused,chosen),"text/plain;charset=utf-8"));
   activate("fault-download",()=>download("fault.sv",current().monitor,"text/plain;charset=utf-8"));
   activate("save",()=>download("wirewitness-"+item.slug+".zip",Uint8Array.from(atob(item.bundle),c=>c.charCodeAt(0)),"application/zip"));
   for(const a of document.querySelectorAll('a[href="#proof"]'))a.addEventListener("click",()=>{get("proof").open=true;});
