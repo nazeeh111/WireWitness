@@ -1051,31 +1051,120 @@ fn start_batch(mut words: Vec<usize>) -> Option<(usize, Vec<usize>)>
     Some((count, words))
 }
 
-#[unconfined]
-fn batch(text: &str) -> Option<()> {
-    let mut forward = Vec::new();
-    for token in text.split_ascii_whitespace() {
-        let word = token.parse::<usize>().ok()?;
-        forward.push(word);
+// Check the actual ASCII bytes sent by the host. Separators are
+// a single space or LF following each unsigned decimal word.
+#[total]
+fn decimal(bytes: &[u8]) -> Option<Vec<usize>>
+    ensures { (words: List ℕ) → result ≡ Some words → specs.Decoded bytes.now words }
+{
+    let mut done = Vec::new();
+    let mut value = 0usize;
+    let mut live = false;
+    for &b in bytes {
+        let n = b as usize;
+        if n == 32 || n == 10 {
+            if !live { return None; }
+            done.push(value);
+            value = 0;
+            live = false;
+        } else {
+            if n < 48 || n > 57 { return None; }
+            value = value.checked_mul(10)?.checked_add(n - 48)?;
+            live = true;
+        }
     }
-    let (cases, mut words) = start_batch(forward)?;
+    if live { return None; }
+    Some(done)
+}
 
-    for _ in 0..cases {
-        one(&mut words)?;
+// Confined, replay-only path. Every answer has a supplied proof tree.
+// A zero instead of an input count must introduce a binary matrix.
+#[total]
+fn closed_item(words: &mut Vec<usize>) -> Option<()>
+    ensures { result ≡ Some tt → specs.ClosedItem words.old words.new }
+{
+    match request(words)? {
+        Request::Answer(_) => Some(()),
+        Request::Payment => {
+            if proof_word(words)? != 0 { return None; }
+            if proof_word(words)? != 515 { return None; }
+            matrix(words)
+        }
+        Request::Search(_, _, _, _) => None,
     }
-    if !words.is_empty() {
-        return None;
+}
+
+#[total]
+fn closed_items(words: &mut Vec<usize>, count: usize) -> Option<()>
+    ensures { result ≡ Some tt → specs.ClosedItems words.old words.new count }
+{
+    let mut left = count;
+    while left > 0 {
+        closed_item(words)?;
+        left -= 1;
     }
     Some(())
 }
 
-#[unconfined]
-fn main() -> u8 {
-    use std::io::{self, Read};
-    let mut text = String::new();
-    if io::stdin().read_to_string(&mut text).is_ok() && batch(&text).is_some() {
-        println!("CLOSED");
-        return 0;
+#[total]
+fn closed_words(forward: Vec<usize>) -> Option<()>
+    ensures { result ≡ Some tt → specs.ClosedBatch forward }
+{
+    let (count, mut words) = start_batch(forward)?;
+    closed_items(&mut words, count)?;
+    if !words.is_empty() { return None; }
+    Some(())
+}
+
+// Both calls must use the same vector of decoded words.
+#[total]
+fn verify_input(input: &[u8]) -> Option<()>
+    ensures { result ≡ Some tt → specs.ByteAccepted input.now }
+{
+    let words = decimal(input)?;
+    closed_words(words)
+}
+
+#[total]
+fn verdict(input: &[u8]) -> u8
+    ensures { specs.Returned input.now result }
+{
+    match verify_input(input) {
+        Some(()) => 0,
+        None => 1,
     }
-    1
+}
+
+// Append to a separate replay entry point that defines total verdict(input).
+// WireWitness contributors. Adapted from the pinned Rattle cat example.
+// Copyright 2026 Anthropic PBC. SPDX-License-Identifier: Apache-2.0
+use std::io;
+
+#[never_panics]
+fn receive() -> u8
+    requires io { [] ≡ io.old }
+    always io { specs.Own specs.ReadOnly io.log }
+    ensures io { specs.ExitEvidence io.new result }
+{
+    let mut buffer = [0u8; 8192];
+    let mut input = Vec::new();
+    loop {
+        let count = match io::read(0, &mut buffer) {
+            Ok(n) => n,
+            Err(_) => return 2,
+        };
+        if count == 0 {
+            return verdict(input.as_slice());
+        }
+        let chunk = buffer.split_at(count).0;
+        input.extend_from_bytes(chunk);
+    }
+}
+
+#[never_panics]
+fn main() -> u8
+    always io { specs.Own specs.ReadOnly io.log }
+    ensures io { specs.Report (specs.all_calls io.log) result }
+{
+    receive()
 }

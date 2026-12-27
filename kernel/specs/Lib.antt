@@ -1,3 +1,9 @@
+from Prim.Native.Nat use ◌*◌
+from std.List use append_assoc, append-nil
+pub from Rattle.std.specs.System.Io use Own, all_calls
+from Rattle.std.specs.System.Io use Exchange, Reads, bytes_read, bytes_in, bytes_out
+from RattleIntegers.Integer use pos, negsuc
+from std.Logic use ◌⊎◌, inl, inr
 from Prim.Native.Nat use ◌<◌
 from std.Bool use cond
 from std.Path use subst
@@ -1146,3 +1152,273 @@ singleton-matrix forward old prefix body tail count reply n gs root rs start rea
     let named = (cons-eq-cons.0 (cons-eq-cons.0 (sym tag ∙ middle)).1).1 in
     let valid = matrix-sound body tail n gs root rs [] ok widths named in
     (head.0, sym (reverse-reverse tail) ∙ ap reverse valid.0, valid.1)
+
+
+-- A successful closed.ww replay consumes a nonempty decimal numeral
+-- before each single space or LF, including the final separator.
+-- Accept leading zeroes. A plus sign and other whitespace are outside
+-- this smaller replay grammar. Live means a digit has been read.
+abbrev pub Separator : ℕ → Type 0
+Separator b = (b ≡ 32) ⊎ (b ≡ 10)
+
+abbrev pub Decimal : List ℕ → ℕ → Bool → List ℕ → Type 0
+Decimal [] value live result = (live ≡ false) × (result ≡ [])
+Decimal (b ∷ bs) value live result =
+    (Separator b × (live ≡ true) ×
+      ((rest : List ℕ) × (result ≡ value ∷ rest) × Decimal bs 0 false rest)) ⊎
+    ((48 ≤ b) × (b ≤ 57) × Decimal bs (value * 10 + (b - 48)) true result)
+
+abbrev pub Decoded : List ℕ → List ℕ → Type 0
+Decoded bs words = Decimal bs 0 false words
+
+abbrev pub Scanned : List ℕ → List ℕ → List ℕ → ℕ → Bool → Type 0
+Scanned raw prior bs value live =
+    (more : List ℕ) → Decimal bs value live more → Decoded raw (prior ++ more)
+
+pub scan-start : (raw : List ℕ) → Scanned raw [] raw 0 false
+scan-start raw more proof = proof
+
+pub scan-digit : (raw prior bs : List ℕ) (value b : ℕ) (live : Bool) →
+    Scanned raw prior (b ∷ bs) value live → 48 ≤ b → b ≤ 57 →
+    Scanned raw prior bs (value * 10 + (b - 48)) true
+scan-digit raw prior bs value b live prefix low high more p = prefix more (inr (low, high, p))
+
+pub scan-end : (raw prior bs : List ℕ) (value b : ℕ) (live : Bool) →
+    Scanned raw prior (b ∷ bs) value live → live ≡ true → Separator b →
+    Scanned raw (prior ++ (value ∷ [])) bs 0 false
+scan-end raw prior bs value b live prefix active sep more p =
+    subst (Decoded raw) (sym (append_assoc prior (value ∷ []) more))
+        (prefix (value ∷ more) (inl (sep, active, (more, refl, p))))
+
+pub scan-finish : (raw prior : List ℕ) (value : ℕ) (live : Bool) →
+    Scanned raw prior [] value live → live ≡ false → Decoded raw prior
+scan-finish raw prior value live prefix final =
+    subst (Decoded raw) (append-nil prior) (prefix [] (final, refl))
+
+-- No second decoding of the very same bytes can change a word or
+-- choose different question boundaries.
+pub decimal-unique : (bs : List ℕ) (value : ℕ) (live : Bool) (xs ys : List ℕ) →
+    Decimal bs value live xs → Decimal bs value live ys → xs ≡ ys
+decimal-unique [] value live xs ys p q = p.1 ∙ sym q.1
+decimal-unique (b ∷ bs) value live xs ys (inl p) (inl q) =
+    p.2.1 ∙ (λ i. value ∷ decimal-unique bs 0 false p.2.0 q.2.0 p.2.2 q.2.2 i) ∙ sym q.2.1
+decimal-unique (b ∷ bs) value live xs ys (inl (inl sep, same, read)) (inr (lo, hi, seen)) = absurd omega
+decimal-unique (b ∷ bs) value live xs ys (inl (inr sep, same, read)) (inr (lo, hi, seen)) = absurd omega
+decimal-unique (b ∷ bs) value live xs ys (inr (lo, hi, seen)) (inl (inl sep, same, read)) = absurd omega
+decimal-unique (b ∷ bs) value live xs ys (inr (lo, hi, seen)) (inl (inr sep, same, read)) = absurd omega
+decimal-unique (b ∷ bs) value live xs ys (inr p) (inr q) =
+    decimal-unique bs (value * 10 + (b - 48)) true xs ys p.2 q.2
+
+-- The two replay forms accepted by the confined batch entry point. Every
+-- word of each packet is specified in forward order, including the proof
+-- tree or the complete row table. No discovery or cost frames are admitted.
+pub data ReplayItem : Type 0 where
+    boolean : List Rail → List Gate → ℕ → Cover → ReplayItem
+    binary : ℕ → List Gate → ℕ → List (List Bool) → ReplayItem
+
+abbrev pub item-words : ReplayItem → List ℕ → List ℕ
+item-words (boolean rs gs root t) rest = payload rs gs root t rest
+item-words (binary n gs root rows) rest = 0 ∷ 0 ∷ 515 ∷ matrix-words n gs root rows rest
+
+abbrev pub item-list : List ReplayItem → List ℕ → List ℕ
+item-list [] rest = rest
+item-list (x ∷ xs) rest = item-words x (item-list xs rest)
+
+-- A requested interpretation needs only the shape facts that make parsing
+-- unambiguous. All wiring, pin, definedness and semantic checks follow.
+abbrev pub Shape : ReplayItem → Type 0
+Shape (boolean rs gs root t) = 0 < length rs
+Shape (binary n gs root rows) = Uniform n rows
+
+abbrev pub Verdict : ReplayItem → Type 0
+Verdict (boolean rs gs root t) =
+    WellFormed rs gs root t × (closed t gs rs root ≡ true) × Falsity rs gs root ×
+    ((bs : List Bool) × R rs bs) × ((bs : List Bool) → R rs bs → ReadsFalse gs bs root)
+Verdict (binary n gs root rows) = MatrixFalse n gs root rows
+
+abbrev pub Shapes : List ReplayItem → Type 0
+Shapes [] = true ≡ true
+Shapes (x ∷ xs) = Shape x × Shapes xs
+
+abbrev pub Verdicts : List ReplayItem → Type 0
+Verdicts [] = true ≡ true
+Verdicts (x ∷ xs) = Verdict x × Verdicts xs
+
+abbrev pub ClosedItem : List ℕ → List ℕ → Type 0
+ClosedItem old tail =
+    (x : ReplayItem) × (reverse old ≡ item-words x (reverse tail)) × Shape x × Verdict x
+
+abbrev pub ClosedItems : List ℕ → List ℕ → ℕ → Type 0
+ClosedItems old tail k = (xs : List ReplayItem) × (length xs ≡ k) ×
+    (reverse old ≡ item-list xs (reverse tail)) × Shapes xs × Verdicts xs
+
+abbrev pub batch-words : List ReplayItem → List ℕ
+batch-words xs = 771 ∷ length xs ∷ item-list xs []
+
+abbrev pub ClosedBatch : List ℕ → Type 0
+ClosedBatch forward = (xs : List ReplayItem) × (forward ≡ batch-words xs) ×
+    (0 < length xs) × Shapes xs × Verdicts xs
+
+pub close-boolean : (old tail : List ℕ) (t : Cover) →
+    Accepted old tail t → ClosedItem old tail
+close-boolean old tail t ok =
+    let rs = ok.0 in
+    let gs = ok.1 in
+    let root = ok.2 in
+    let well = ok.3 in
+    let pass = sound t gs rs root ok.5 in
+    (boolean rs gs root t, ok.4, well.0,
+        (well, ok.5, pass, populated rs well.1, λ bs h.
+          read-defined gs bs root (length rs) (width-of rs bs h) well.2 well.3 (pass bs h)))
+
+pub close-matrix : (old a b body tail : List ℕ) →
+    reverse old ≡ 0 ∷ reverse a → reverse a ≡ 0 ∷ reverse b →
+    reverse b ≡ 515 ∷ reverse body → MatrixRead body tail → ClosedItem old tail
+close-matrix old a b body tail first second third ok =
+    let p = matrix-quote body tail ok in
+    let tag = first ∙ (λ i. 0 ∷ (second ∙ (λ j. 0 ∷ third j)) i) in
+    (binary p.0 p.1 p.2 p.3, tag ∙ (λ i. 0 ∷ 0 ∷ 515 ∷ p.5 i), p.4, p.6)
+
+pub close-empty : (xs : List ℕ) → ClosedItems xs xs 0
+close-empty xs = ([], refl, refl, refl, refl)
+
+pub close-cons : (old mid tail : List ℕ) (left : ℕ) →
+    0 < left → ClosedItem old mid → ClosedItems mid tail (left - 1) →
+    ClosedItems old tail left
+close-cons old mid tail zero live a b = absurd omega
+close-cons old mid tail (suc k) live a b =
+    (a.0 ∷ b.0, omega b.1, a.1 ∙ ap (item-words a.0) b.2,
+     (a.2, b.3), (a.3, b.4))
+
+pub close-batch : (forward old tail : List ℕ) (count : ℕ) →
+    0 < count → forward ≡ 771 ∷ count ∷ reverse old →
+    ClosedItems old tail count → length tail ≡ 0 → ClosedBatch forward
+close-batch forward old tail count live head checked no-left =
+    let no-tail = (length-eq-zero_iff tail).0 no-left in
+    let entire = checked.2 ∙ ap (item-list checked.0) (ap reverse no-tail) in
+    (checked.0, head ∙ (λ i. 771 ∷ sym checked.1 i ∷ entire i), omega checked.1,
+     checked.3, checked.4)
+
+-- A second reading, chosen independently of the successful run, gives
+-- exactly the same questions and suffix. Matrix row boundaries must have
+-- their declared width. Ordinary questions have positive input count.
+pub rows-unique : (n : ℕ) (rs ss : List (List Bool)) (xs ys : List ℕ) →
+    Uniform n rs → Uniform n ss → length rs ≡ length ss →
+    row-words rs xs ≡ row-words ss ys → (rs ≡ ss) × (xs ≡ ys)
+rows-unique n [] [] xs ys u v count tape = (refl, tape)
+rows-unique n [] (b ∷ ss) xs ys u v count tape = absurd omega
+rows-unique n (a ∷ rs) [] xs ys u v count tape = absurd omega
+rows-unique n (a ∷ rs) (b ∷ ss) xs ys u v count tape =
+    let head = bits-unique a b (row-words rs xs) (row-words ss ys) (u.0 ∙ sym v.0) tape in
+    let more = rows-unique n rs ss xs ys u.1 v.1 (omega count) head.1 in
+    ((λ i. head.0 i ∷ more.0 i), more.1)
+
+pub item-unique : (x y : ReplayItem) (xs ys : List ℕ) →
+    Shape x → Shape y → item-words x xs ≡ item-words y ys →
+    (x ≡ y) × (xs ≡ ys)
+item-unique (boolean rs gs i a) (boolean ts hs j b) xs ys u v tape =
+    let p = payload-unique rs ts gs hs i j a b xs ys tape in
+    ((λ k. boolean (p.0 k) (p.1 k) (p.2 k) (p.3 k)), p.4)
+item-unique (boolean rs gs i a) (binary n hs j ss) xs ys u v tape =
+    absurd (omega (cons-eq-cons.0 tape).0)
+item-unique (binary n gs i rs) (boolean ts hs j b) xs ys u v tape =
+    absurd (omega (cons-eq-cons.0 tape).0)
+item-unique (binary n gs i rs) (binary m hs j ss) xs ys u v tape =
+    let head = cons-eq-cons.0 (cons-eq-cons.0 (cons-eq-cons.0 (cons-eq-cons.0 tape).1).1).1 in
+    let counts = cons-eq-cons.0 head.1 in
+    let gates = gates-unique gs hs (i ∷ length rs ∷ row-words rs xs)
+        (j ∷ length ss ∷ row-words ss ys) counts.0 counts.1 in
+    let roots = cons-eq-cons.0 gates.1 in
+    let lens = cons-eq-cons.0 roots.1 in
+    let rows = rows-unique n rs ss xs ys u (rw head.0 v) lens.0 lens.1 in
+    ((λ k. binary (head.0 k) (gates.0 k) (roots.0 k) (rows.0 k)), rows.1)
+
+pub items-unique : (xs ys : List ReplayItem) (a b : List ℕ) →
+    Shapes xs → Shapes ys → length xs ≡ length ys →
+    item-list xs a ≡ item-list ys b → (xs ≡ ys) × (a ≡ b)
+items-unique [] [] a b u v count tape = (refl, tape)
+items-unique [] (y ∷ ys) a b u v count tape = absurd omega
+items-unique (x ∷ xs) [] a b u v count tape = absurd omega
+items-unique (x ∷ xs) (y ∷ ys) a b u v count tape =
+    let first = item-unique x y (item-list xs a) (item-list ys b) u.0 v.0 tape in
+    let more = items-unique xs ys a b u.1 v.1 (omega count) first.1 in
+    ((λ i. first.0 i ∷ more.0 i), more.1)
+
+pub batch-sound : (forward : List ℕ) (xs : List ReplayItem) →
+    ClosedBatch forward → Shapes xs → forward ≡ batch-words xs →
+    (0 < length xs) × Verdicts xs
+batch-sound forward xs ok shape input =
+    let body = cons-eq-cons.0 (cons-eq-cons.0 (sym ok.1 ∙ input)).1 in
+    let same = items-unique ok.0 xs [] [] ok.3 shape body.0 body.1 in
+    (omega (body.0, ok.2), subst Verdicts same.0 ok.4)
+
+-- Place between Decoded / ClosedBatch and Process.antt.
+abbrev pub ByteAccepted : List ℕ → Type 0
+ByteAccepted input = (words : List ℕ) × Decoded input words × ClosedBatch words
+
+pub bytes-bound : (input words : List ℕ) →
+    Decoded input words → ClosedBatch words → ByteAccepted input
+bytes-bound input words decoded checked = (words, decoded, checked)
+
+-- An independently supplied decoding of these bytes is covered as well.
+pub bytes-sound : (input words : List ℕ) →
+    ByteAccepted input → Decoded input words → ClosedBatch words
+bytes-sound input words (actual, decoded, checked) other =
+    subst ClosedBatch (decimal-unique input 0 false actual words decoded other) checked
+
+-- Append to the companion crate's specs/Lib.antt, after ByteAccepted.
+-- WireWitness contributors. Adapted from Anthropic PBC's Rattle examples.
+-- SPDX-License-Identifier: Apache-2.0
+
+-- The wrapper's pure verdict(input) returns this status. No equivalence
+-- with successful validation is required in the reverse direction.
+abbrev pub Returned : List ℕ → ℕ → Type 0
+Returned input status = ((status ≡ 0) ⊎ (status ≡ 1)) × (status ≡ 0 → ByteAccepted input)
+
+-- Prior reads must all have returned a strictly positive byte count.
+pub data Gathered : List Exchange → List ℕ → Type 0 where
+  begin : Gathered [] []
+  appendRead : (before after : List Exchange) (input : List ℕ) (size n : ℕ)
+    → Gathered before input → (it : Reads 0 size before after)
+    → it.call.result ≡ pos n → 0 < n
+    → Gathered after (input ++ bytes_read it.call)
+
+-- This predicate is required after every returned I/O call, including a
+-- failing read or the final zero-count read. No write fits the predicate.
+abbrev pub ReadOnly : List Exchange → Type 0
+ReadOnly calls =
+  (before : List Exchange) × (bytes : List ℕ) × (size : ℕ)
+    × Gathered before bytes × Reads 0 size before calls
+
+pub record AtEnd (calls : List Exchange) (input : List ℕ) : Type 0 where
+  pub before : List Exchange
+  pub collected : Gathered before input
+  pub size : ℕ
+  pub lastRead : Reads 0 size before calls
+  pub eof : lastRead.call.result ≡ pos 0
+
+pub record ReadError (calls : List Exchange) : Type 0 where
+  pub before : List Exchange
+  pub partial : List ℕ
+  pub gathered : Gathered before partial
+  pub size : ℕ
+  pub attempt : Reads 0 size before calls
+  pub failed : (k : ℕ) × (attempt.call.result ≡ negsuc k)
+
+pub data ExitEvidence (calls : List Exchange) (status : ℕ) : Type 0 where
+  ended : (xs : List ℕ) → AtEnd calls xs → Returned xs status → ExitEvidence calls status
+  failedRead : status ≡ 2 → ReadError calls → ExitEvidence calls status
+
+-- The public conclusion speaks directly about the observed stream.
+pub record Report (calls : List Exchange) (status : ℕ) : Type 0 where
+  pub reason : ExitEvidence calls status
+  pub silent : bytes_out 1 calls ≡ []
+  pub ok : status ≡ 0 → ByteAccepted (bytes_in 0 calls)
+  pub stopped : status ≡ 2 → ReadError calls
+
+-- Place after Returned in Process.antt. Include these two lemmas and
+-- bytes-bound in the default tactic together with the receiver proofs.
+pub accepted-code : (input : List ℕ) → ByteAccepted input → Returned input 0
+accepted-code input proof = (inl refl, λ _. proof)
+pub rejected-code : (input : List ℕ) → Returned input 1
+rejected-code input = (inr refl, λ bad. absurd omega)
