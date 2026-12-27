@@ -49,7 +49,9 @@ Select each of the three explanations. Either of two presence marks could be wro
 
 For a browser-only tour, [open the studio](https://nazeeh111.github.io/WireWitness/) or run `python3 ww studio --offline studio.html`. The file contains six recorded projects, their RTL, waveforms and downloadable evidence. New compilations run locally.
 
-For checked results, [install](docs/install.md) Python 3.10+, Yosys, Z3, Icarus Verilog and the native checker. The [Linux x86-64 archive](https://github.com/nazeeh111/WireWitness/releases/latest) includes the checker. The Python host has no third-party runtime dependencies. Run these commands in the archive or checkout root with fresh output paths.
+For checked results, [install](docs/install.md) Python 3.10+, Yosys, Z3, Icarus Verilog and the native checker. Use the OSS CAD Suite release named in that guide, and put its `bin` directory on `PATH`. Ubuntu's Yosys 0.33 package can finish `./ww inspect lab/project.json` and still stop `./ww build lab/project.json --explore -o trial` with `Original module or effective parameters changed`. The [Linux x86-64 archive](https://github.com/nazeeh111/WireWitness/releases/latest) includes the checker. The Python host has no third-party runtime dependencies.
+
+A source clone can already run `python3 ww studio --offline studio.html`. `./ww doctor` exits with status 1 while the native checker is missing. The commands below need that checker. After the EDA tools are on `PATH`, the same mailbox project can be built unchecked with `--explore`. Run these commands in the archive or checkout root with fresh output paths.
 
 ```sh
 ./ww doctor
