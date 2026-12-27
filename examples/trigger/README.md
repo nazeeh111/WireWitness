@@ -26,7 +26,7 @@ This is a fixed example. The observed pin belongs to the monitor. Its inputs sti
 
 ## Regenerate the reference
 
-With [WireWitness](https://github.com/nazeeh111/WireWitness/blob/main/docs/install.md) 0.9 or newer on Linux, the first command checks the archived 771 bytes. The next commands reconstruct the hardware and its evidence from the bundled project.
+With [WireWitness](https://github.com/nazeeh111/WireWitness/blob/main/docs/install.md) 0.9 or newer on Linux, the first command checks all 2,013 bytes of the archived transcript. Its first two numbers give the format tag (`771`) and question count (`6`). The next commands reconstruct the hardware and its evidence from the bundled project.
 
 ```sh
 wirewitness replay closed.ww --json

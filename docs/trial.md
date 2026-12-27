@@ -72,7 +72,7 @@ These claims concern worst-case conformance with the target in the stated family
 
 | Evidence | Result |
 | --- | --- |
-| [Native Rattle program](../replay/README.md) | A successful confined replay binds the observed 771 bytes to the question list and all its verdicts. |
+| [Native Rattle program](../replay/README.md) | Confined replay binds all 2,013 bytes of the mailbox transcript to its six questions and their verdicts. The opening number `771` is the format tag. |
 | [Two AnTT kernels](https://github.com/nazeeh111/WireWitness/actions/runs/52077703008) | [44 selected statements](evidence/mailbox-stream.json), 461 declarations, native `nat` enabled, no reported axioms. These include [literal transcript acceptance](../theory/mailbox/Verify.antt), [unique minimum purchase](../theory/mailbox/Choice.antt), the exported monitor, equivalent operand order, seven wrong edits and both conformance lower bounds. |
 | [Original DUT plus monitor](https://github.com/nazeeh111/WireWitness/actions/runs/52074701928) | Icarus simulated all 4,194,304 one-step assignments, including arbitrary prior register state, clear and all input payloads. The test saw 262,144 alarms and caught a wrong tap and a bad sticky clear. |
 | [Family simulation](https://github.com/nazeeh111/WireWitness/actions/runs/52079333491) | [All 13,824 programs](evidence/conformance.json) matched a separate truth-table calculation across 442,368 isolated rows and 276,480 connected edges. The test renames modules to run 256 at once. Connected trials exercise four initial occupancy/sticky combinations and a fixed sequence of payloads. |
