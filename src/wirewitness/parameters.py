@@ -2,7 +2,7 @@
 
 A validation-only copy promotes each condition to a constant generate
 guard. A true, unknown or nonconstant condition must fail. The hardware
-copy blanks only those whole diagnostic blocks, retaining line numbers,
+copy empties each diagnostic process in place, retaining line numbers,
 generate numbering and the ordinary conservative lowering of X values.
 No optimized netlist from this preflight is used as the DUT.
 """
@@ -33,18 +33,26 @@ def variants(text):
             expr = part[1]
             # An undecidable condition is also an error. The branch is
             # elaborated with the same -noopt that rejected the task.
-            guards.append(
-                f"if ((!({expr})) !== 1'b1) begin\n"
-                '    initial begin $error("Invalid parameter"); $finish; end\n'
-                "end\n"
-            )
+            guards.append(f"((!({expr})) !== 1'b1)")
             cursor = part.end()
         end = _END.match(text, cursor)
         if not guards or end is None:
             continue
         both = text[pos : start.start()]
-        check.extend([both, *guards])
-        hardware.extend([both, re.sub(r"[^\n]", " ", text[start.start() : end.end()])])
+        # A generate-if can take this initial as its entire body. Keep one
+        # self-contained item in both copies. Otherwise the following item
+        # might be swallowed or an outer else rebound to our inner if.
+        check.extend(
+            [
+                both,
+                f"if ({' || '.join(guards)}) begin ",
+                'initial begin $error("Invalid parameter"); $finish; end end else begin end',
+                "\n" * text.count("\n", start.start(), end.end()),
+            ]
+        )
+        hardware.extend(
+            [both, start[0], re.sub(r"[^\n]", " ", text[start.end() : end.start()]), end[0]]
+        )
         pos = end.end()
     return "".join(check) + text[pos:], "".join(hardware) + text[pos:]
 
@@ -53,25 +61,25 @@ def preflight(wd, files, hierarchy, yosys, budget, failure):
     """Run both elaboration checks before dropping any diagnostic."""
     if "Can't resolve task name " not in str(failure) or "$error" not in str(failure):
         raise failure
-    checks = []
+    checks = {}
     pending = {}
     for name in files:
         text = (wd / name).read_text()
         guard, hardware = variants(text)
-        if text == hardware:
-            checks.append(name)
-        else:
-            target = "check-" + name
-            checks.append(target)
-            (wd / target).write_text(guard)
+        if text != hardware:
+            checks[name] = guard
             pending[name] = hardware
     if not pending:
         raise failure
     # First require the unedited source to elaborate with its original
     # parameter diagnostics. Then validate the constant guards separately.
-    for i, (opts, sources) in enumerate((("", files), ("-noopt", checks))):
+    for i, opts in enumerate(("", "-noopt")):
+        if i:
+            # Use the same filenames and line numbers as the original.
+            for name, text in checks.items():
+                (wd / name).write_text(text, encoding="utf-8")
         script = f"guard{i}.ys"
-        (wd / script).write_text(f"read_verilog -sv -defer {opts} {' '.join(sources)}\n{hierarchy}\n")
+        (wd / script).write_text(f"read_verilog -sv -defer {opts} {' '.join(files)}\n{hierarchy}\n")
         try:
             execute([*yosys, script], cwd=wd, timeout=budget.remaining())
         except ProcessFailure as exc:

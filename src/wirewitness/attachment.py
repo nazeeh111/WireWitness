@@ -8,27 +8,13 @@ from tempfile import TemporaryDirectory
 
 from .common import execute, tool
 from .hardware import clear_signal, instance, port_decls, wrapper_outputs
-from .rtl import port_labels
+from .rtl import port_positions
 from .spec import require
-
-
-def _ports(circuit):
-    """Return source spelling and bit *position*. A scalar needs no subscript."""
-    lookup = {}
-    for name, port in circuit.ports.items():
-        scalar = len(port["bits"]) == 1
-        for index, label in enumerate(port_labels(name, port)):
-            lookup[label] = (name if scalar else label, name, index)
-        if scalar:
-            lookup[name] = (name, name, 0)
-            if port_labels(name, port) == [name]:
-                lookup[name + "[0]"] = (name, name, 0)
-    return lookup
 
 
 def unavailable_pins(circuit, pins):
     """List unresolved names. Never guess that an internal alias is an external tap."""
-    lookup = _ports(circuit)
+    lookup = port_positions(circuit)
     absent = []
     for index, pin in enumerate(pins):
         require(pin["index"] == index, "Out-of-order observer pins")
@@ -56,7 +42,7 @@ def source_attachment(circuit, pins, *, guard=False, masked=False, qualified=Fal
     if unavailable_pins(circuit, pins):
         return None
     s = circuit.spec
-    lookup = _ports(circuit)
+    lookup = port_positions(circuit)
     signals = [lookup[p["net"]][0] for p in pins]
     probe = "{" + ", ".join(reversed(signals)) + "}" if signals else "1'b0"
     # A concatenation covering an entire signed bus can collapse back

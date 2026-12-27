@@ -248,6 +248,21 @@ def port_labels(name, net):
     return [f"{name}[{i}]" for i in indices]
 
 
+def port_positions(circuit):
+    """Return source spelling and bit *position*. A scalar needs no subscript."""
+    lookup = {}
+    for name, port in circuit.ports.items():
+        scalar = len(port["bits"]) == 1
+        labels = port_labels(name, port)
+        for index, label in enumerate(labels):
+            lookup[label] = (name if scalar else label, name, index)
+        if scalar:
+            lookup[name] = (name, name, 0)
+            if labels == [name]:
+                lookup[name + "[0]"] = (name, name, 0)
+    return lookup
+
+
 class _Unknown(Error):
     """An unresolved literal, possibly on a contradictory path through muxes."""
 
