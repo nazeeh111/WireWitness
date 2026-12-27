@@ -1,0 +1,413 @@
+from firsthit use Sampled, Pass, suite-iff
+-- Finite conformance for conjunctions. A word is one legally observable
+-- input vector, and a literal is any named Boolean predicate on a word.
+-- The available list may include both polarities and a constant false.
+-- An empty conjunction supplies true. No independent-pin assumption.
+from std.Bool use Bool, true, false, not, cond, true≢false, false≢true, and-eq-true_iff, ◌&&◌, ◌||◌
+from std.List use List, [], ◌∷◌
+from std.Logic use ◌⊎◌, inl, inr, ◌↔◌, ◌≢◌
+from std.Path use ap, sym, subst, refl, ◌≡◌, ◌∙◌
+
+bit : (b : Bool) → (b ≡ true) ⊎ (b ≡ false)
+bit true = inl refl
+bit false = inr refl
+
+low : (b : Bool) → (b ≡ true → ⊥) → b ≡ false
+low false deny = refl
+low true deny = absurd (deny refl)
+
+high : (b : Bool) → (b ≡ false → ⊥) → b ≡ true
+high false deny = absurd (deny refl)
+high true deny = refl
+
+same-bit : (u v : Bool) → (u ≡ v) ⊎ (u ≢ v)
+same-bit false false = inl refl
+same-bit false true = inr false≢true
+same-bit true false = inr true≢false
+same-bit true true = inl refl
+
+implies : (u v : Bool) → ((not u || v) ≡ true) ↔ (u ≡ true → v ≡ true)
+implies false v = (λ _ bad. absurd (false≢true bad), λ _. refl)
+implies true v = (λ ok _. ok, λ ok. ok refl)
+
+mod _ {A : Type 0} where
+    abbrev pub In : A → List A → Type 0
+    In x [] = ⊥
+    In x (a ∷ xs) = (x ≡ a) ⊎ In x xs
+
+    -- Each row has a witness and the table omits no allowed row.
+    pub record Rows (allowed : A → Type 0) : Type 0 where
+        pub values : List A
+        pub valid : (x : A) → In x values → allowed x
+        pub total : (x : A) → allowed x → In x values
+
+    abbrev meet : (A → Bool) → List A → Bool
+    meet p [] = true
+    meet p (x ∷ xs) = p x && meet p xs
+
+    intro : (p : A → Bool) (xs : List A) →
+        ((x : A) → In x xs → p x ≡ true) → meet p xs ≡ true
+    intro p [] all = refl
+    intro p (x ∷ xs) all = (and-eq-true_iff _ _).1
+        (all x (inl refl), intro p xs (λ y here. all y (inr here)))
+
+    extract : (p : A → Bool) (xs : List A) → meet p xs ≡ true →
+        (x : A) → In x xs → p x ≡ true
+    extract p [] all x here = absurd here
+    extract p (a ∷ xs) all x (inl first) = ap p first ∙ ((and-eq-true_iff _ _).0 all).0
+    extract p (a ∷ xs) all x (inr more) = extract p xs ((and-eq-true_iff _ _).0 all).1 x more
+
+    -- Finite counterexample search returns an actual point of disagreement.
+    compare-on : (f g : A → Bool) (xs : List A) →
+        ((x : A) → In x xs → f x ≡ g x) ⊎ ((x : A) × In x xs × (f x ≢ g x))
+    compare-on f g [] = inl (λ x h. absurd h)
+    compare-on f g (a ∷ xs) = elim (same-bit (f a) (g a)) [
+        | inr diff ↦ inr (a, inl refl, diff)
+        | inl eq ↦ elim (compare-on f g xs) [
+            | inr miss ↦ inr (miss.0, inr miss.1, miss.2)
+            | inl ok ↦ inl (λ x here. elim here [
+                | inl first ↦ ap f first ∙ eq ∙ ap g (sym first)
+                | inr rest ↦ ok x rest ]) ] ]
+
+    abbrev select : (A → Bool) → List A → List A
+    select p [] = []
+    select p (a ∷ xs) =
+        let more = select p xs in cond (p a) (a ∷ more) more
+
+    -- Filtering is used only to construct a witness conjunction.
+    filtered : (p q : A → Bool) (xs : List A) →
+        meet q (select p xs) ≡ meet (λ a. not (p a) || q a) xs
+    filtered p q [] = refl
+    filtered p q (a ∷ xs) =
+        let tail = filtered p q xs in
+        let head : (b : Bool) →
+            meet q (cond b (a ∷ select p xs) (select p xs)) ≡
+            ((not b || q a) && meet (λ x. not (p x) || q x) xs) =
+            λ b. elim (bit b) [
+              | inl first ↦ rw first (ap (q a &&◌) tail)
+              | inr next ↦ rw next tail ] in
+        head (p a)
+
+mod _ {W L : Type 0} (atom : L → W → Bool) where
+    abbrev pub eval : List L → W → Bool
+    eval ls x = meet (λ l. atom l x) ls
+
+    mod _ (f : W → Bool) (legal : W → Type 0) where
+        -- F contains every literal satisfied by all legal positives.
+        abbrev pub Fixed : L → Type 0
+        Fixed l = (x : W) → legal x → f x ≡ true → atom l x ≡ true
+
+        -- The violation mask of x is included in the violation mask of y.
+        abbrev pub Below : W → W → Type 0
+        Below x y = (l : L) → Fixed l → atom l y ≡ true → atom l x ≡ true
+
+        pub mask-inclusion : (x y : W) →
+            Below x y ↔ ((l : L) → Fixed l → atom l x ≡ false → atom l y ≡ false)
+        mask-inclusion x y =
+            (λ sub l forced bad. low _ (λ on. true≢false (sym (sub l forced on) ∙ bad)),
+             λ subset l forced ok. high _ (λ off. true≢false (sym ok ∙ subset l forced off)))
+
+        pub retained : (c : List L) →
+            ((w : W) → legal w → f w ≡ true → eval c w ≡ true) →
+            (l : L) → In l c → Fixed l
+        retained c accepted l used w allowed ok =
+            extract (λ a. atom a w) c (accepted w allowed ok) l used
+
+        pub transfer : (c : List L) → ((l : L) → In l c → Fixed l) →
+            (x y : W) → Below x y → eval c y ≡ true → eval c x ≡ true
+        transfer c fixed x y sub ok =
+            intro (λ l. atom l x) c (λ l here. sub l (fixed l here)
+                (extract (λ a. atom a y) c ok l here))
+
+        pub nonempty-mask : (goal : List L) → ((w : W) → legal w → f w ≡ eval goal w) →
+            (x : W) → legal x → f x ≡ false → (l : L) × Fixed l × (atom l x ≡ false)
+        nonempty-mask goal exact x allowed bad =
+            let fixed = retained goal (λ w ok positive. sym (exact w ok) ∙ positive) in
+            elim (compare-on (λ l. atom l x) (λ _. true) goal) [
+                | inl all ↦ absurd (false≢true (sym bad ∙ exact x allowed ∙ intro (λ l. atom l x) goal all))
+                | inr miss ↦ (miss.0, fixed miss.0 miss.1, low _ miss.2)
+            ]
+
+        mod _ (domain : Rows legal) (literals : List L) (exhaust : (l : L) → In l literals) where
+            abbrev fixed-bit : L → Bool
+            fixed-bit l = meet (λ x. not (f x) || atom l x) domain.values
+
+            fixed-law : (l : L) → (fixed-bit l ≡ true) ↔ Fixed l
+            fixed-law l =
+                (λ on x ok. (implies _ _).0
+                    (extract (λ w. not (f w) || atom l w) domain.values on x (domain.total x ok)),
+                 λ fixed. intro (λ w. not (f w) || atom l w) domain.values
+                    (λ x here. (implies _ _).1 (fixed x (domain.valid x here))))
+
+            -- Remove exactly the fixed literals violated by x. This cube
+            -- accepts x and all positives. Its other accepted words have
+            -- a subset of x's violations.
+            abbrev keep : W → L → Bool
+            keep x l = fixed-bit l && atom l x
+
+            abbrev pub relax : W → List L
+            relax x = select (keep x) literals
+
+            pub relax-law : (x y : W) → (eval (relax x) y ≡ true) ↔ Below y x
+            relax-law x y =
+                let test = λ (l : L). not (keep x l) || atom l y in
+                let check = filtered (keep x) (λ l. atom l y) literals in
+                (λ pass l fixed holds. (implies _ _).0
+                    (extract test literals (sym check ∙ pass) l (exhaust l))
+                    ((and-eq-true_iff _ _).1 ((fixed-law l).1 fixed, holds)),
+                 λ sub. check ∙ intro test literals (λ l _. (implies _ _).1 (λ both.
+                    let facts = (and-eq-true_iff _ _).0 both in
+                    sub l ((fixed-law l).0 facts.0) facts.1)))
+
+            pub compare-masks : (x y : W) → Below x y ⊎ (Below x y → ⊥)
+            compare-masks x y = elim (bit (eval (relax y) x)) [
+                | inl pass ↦ inl ((relax-law y x).0 pass)
+                | inr fail ↦ inr (λ sub. true≢false (sym ((relax-law y x).1 sub) ∙ fail))
+            ]
+
+-- Construct an inclusion-minimal legal negative mask below any negative.
+-- A pass through the rows keeps a current best. A rejected predecessor
+-- cannot become smaller than a later choice, by transitivity.
+mod _ {W L : Type 0} (atom : L → W → Bool) (f : W → Bool) (legal : W → Type 0) where
+    abbrev pub Minimal : W → Type 0
+    Minimal x = legal x × (f x ≡ false) ×
+        ((w : W) → legal w → f w ≡ false → Below atom f legal w x → Below atom f legal x w)
+
+    chain : (a b c : W) → Below atom f legal a b → Below atom f legal b c → Below atom f legal a c
+    chain a b c lower upper l fixed ok = lower l fixed (upper l fixed ok)
+
+    abbrev Smaller : W → W → Type 0
+    Smaller a b = (f a ≡ false) × Below atom f legal a b
+
+    mod _ (decide : (a b : W) → Below atom f legal a b ⊎ (Below atom f legal a b → ⊥)) where
+        improve : (a b : W) → Smaller a b ⊎ (Smaller a b → ⊥)
+        improve a b = elim (bit (f a)) [
+            | inl on ↦ inr (λ bad. true≢false (sym on ∙ bad.0))
+            | inr off ↦ elim (decide a b) [
+                | inl sub ↦ inl (off, sub)
+                | inr skip ↦ inr (λ bad. skip bad.1) ] ]
+
+        descend : (xs : List W) → ((w : W) → In w xs → legal w) →
+            (x : W) → legal x → f x ≡ false →
+            (y : W) × legal y × (f y ≡ false) × Below atom f legal y x ×
+            ((w : W) → In w xs → Smaller w y → Below atom f legal y w)
+        descend [] valid x ok off = (x, ok, off, λ l fixed h. h, λ w here. absurd here)
+        descend (a ∷ xs) valid x ok off =
+            let tail = descend xs (λ w here. valid w (inr here)) in
+            elim (improve a x) [
+                | inl take ↦
+                    let r = tail a (valid a (inl refl)) take.0 in
+                    (r.0, r.1, r.2, chain r.0 a x r.3 take.1, λ w here sub. elim here [
+                        | inl first ↦ subst (Below atom f legal r.0) (sym first) r.3
+                        | inr more ↦ r.4 w more sub ])
+                | inr skip ↦
+                    let r = tail x ok off in
+                    (r.0, r.1, r.2, r.3, λ w here sub. elim here [
+                        | inl first ↦ absurd (skip (subst (λ v. Smaller v x) first
+                            (sub.0, chain w r.0 x sub.1 r.3)))
+                        | inr more ↦ r.4 w more sub ])
+            ]
+
+        pub minimum : (domain : Rows legal) → (x : W) → legal x → f x ≡ false →
+            (y : W) × Minimal y × Below atom f legal y x
+        minimum domain x ok off =
+            let r = descend domain.values domain.valid x ok off in
+            (r.0, (r.1, r.2, λ w allowed h sub. r.4 w (domain.total w allowed) (h, sub)), r.3)
+
+-- The two witness constructors give the exact disagreements of an
+-- alternative classifier. A positive can be lost by adding one literal.
+-- A minimal negative class can be gained by dropping its violated literals.
+added-bit : (b v : Bool) → (b ≢ (v && b)) ↔ ((b ≡ true) × (v ≡ false))
+added-bit b true = (λ bad. absurd (bad refl), λ h. absurd (true≢false h.1))
+added-bit true false = (λ _. (refl, refl), λ _. true≢false)
+added-bit false false = (λ bad. absurd (bad refl), λ h. absurd (false≢true h.0))
+
+gained-bit : (b v : Bool) → (b ≡ true → v ≡ true) →
+    (b ≢ v) ↔ ((b ≡ false) × (v ≡ true))
+gained-bit b v stays =
+    (λ diff. let off = low b (λ on. diff (on ∙ sym (stays on))) in
+        (off, high v (λ missed. diff (off ∙ sym missed))),
+     λ h eq. false≢true (sym h.0 ∙ eq ∙ h.1))
+
+mod _ {W L : Type 0} (atom : L → W → Bool) (f : W → Bool) (legal : W → Type 0) where
+    pub add-law : (target : List L) → ((w : W) → legal w → f w ≡ eval atom target w) →
+        (l : L) (w : W) → legal w →
+        (f w ≢ eval atom (l ∷ target) w) ↔ ((f w ≡ true) × (atom l w ≡ false))
+    add-law target exact l w ok =
+        let same = ap (λ b. atom l w && b) (exact w ok) in
+        let both = added-bit (f w) (atom l w) in
+        (λ diff. both.0 (λ bad. diff (bad ∙ same)), λ h eq. both.1 h (eq ∙ sym same))
+
+    mod _ (domain : Rows legal) (literals : List L) (exhaust : (l : L) → In l literals) where
+        pub remove-law : (x w : W) → legal w →
+            (f w ≢ eval atom (relax atom f legal domain literals exhaust x) w) ↔
+            ((f w ≡ false) × Below atom f legal w x)
+        remove-law x w allowed =
+            let law = relax-law atom f legal domain literals exhaust x w in
+            let raw = eval atom (relax atom f legal domain literals exhaust x) w in
+            let gained = gained-bit (f w) raw
+                (λ on. law.1 (λ l fixed _. fixed w allowed on)) in
+            (λ diff. ((gained.0 diff).0, law.0 (gained.0 diff).1),
+             λ h. gained.1 (h.0, law.1 h.1))
+
+    mod _ (tested : W → Type 0) where
+        abbrev pub Complete : Type 0
+        Complete = (c : List L) → ((w : W) → tested w → f w ≡ eval atom c w) →
+            (w : W) → legal w → f w ≡ eval atom c w
+
+        abbrev pub PositiveCover : Type 0
+        PositiveCover = (l : L) (x : W) → legal x → f x ≡ true → atom l x ≡ false →
+            (y : W) × tested y × (f y ≡ true) × (atom l y ≡ false)
+
+        abbrev pub NegativeCover : Type 0
+        NegativeCover = (x : W) → Minimal atom f legal x →
+            (y : W) × tested y × (f y ≡ false) × Below atom f legal y x × Below atom f legal x y
+
+        abbrev pub Obligations : Type 0
+        Obligations = PositiveCover × NegativeCover
+
+        pub kept : Obligations → (c : List L) → ((w : W) → tested w → f w ≡ eval atom c w) →
+            (l : L) → In l c → Fixed atom f legal l
+        kept goals c pass l used x ok yes-pos =
+            high _ (λ bad.
+                let y = goals.0 l x ok yes-pos bad in
+                let all = sym (pass y.0 y.1) ∙ y.2 in
+                let value = extract (λ a. atom a y.0) c all l used in
+                true≢false (sym value ∙ y.3))
+
+        pub sufficient : (domain : Rows legal) (literals : List L) →
+            ((l : L) → In l literals) → Obligations → Complete
+        sufficient domain literals exhaust goals c pass x ok =
+            let fixed = kept goals c pass in
+            elim (bit (f x)) [
+                | inl on ↦ on ∙ sym (intro (λ l. atom l x) c (λ l used. fixed l used x ok on))
+                | inr off ↦
+                    let order = compare-masks atom f legal domain literals exhaust in
+                    let small = minimum atom f legal order domain x ok off in
+                    let y = goals.1 small.0 small.1 in
+                    let sub = chain atom f legal y.0 small.0 x y.3 small.2 in
+                    off ∙ sym (low _ (λ active.
+                        let also = transfer atom f legal c fixed y.0 x sub active in
+                        true≢false (sym also ∙ sym (pass y.0 y.1) ∙ y.2)))
+            ]
+
+        -- A complete finite test collection gives a concrete test witnessing
+        -- every possible counterexample, including the canonical ones above.
+        exposes : (samples : Rows tested) → Complete → (c : List L) →
+            (x : W) → legal x → f x ≢ eval atom c x →
+            (y : W) × tested y × (f y ≢ eval atom c y)
+        exposes samples complete c x ok fail =
+            elim (compare-on f (eval atom c) samples.values) [
+                | inl pass ↦ absurd (fail (complete c (λ y t. pass y (samples.total y t)) x ok))
+                | inr miss ↦ (miss.0, samples.valid miss.0 miss.1, miss.2)
+            ]
+
+        pub necessary : (domain : Rows legal) (literals : List L) →
+            ((l : L) → In l literals) →
+            (target : List L) → ((w : W) → legal w → f w ≡ eval atom target w) →
+            Rows tested → ((w : W) → tested w → legal w) → Complete → Obligations
+        necessary domain literals exhaust target exact samples sound complete =
+            let find = exposes samples complete in
+            (λ l x ok on bad.
+                let add = add-law target exact l in
+                let y = find (l ∷ target) x ok ((add x ok).1 (on, bad)) in
+                let refutes = (add y.0 (sound y.0 y.1)).0 y.2 in
+                (y.0, y.1, refutes.0, refutes.1),
+             λ x minimal.
+                let law = remove-law domain literals exhaust x in
+                let diff = (law x minimal.0).1 (minimal.1, λ l fixed ok. ok) in
+                let y = find (relax atom f legal domain literals exhaust x) x minimal.0 diff in
+                let row = sound y.0 y.1 in
+                let active = (law y.0 row).0 y.2 in
+                (y.0, y.1, active.0, active.1, minimal.2 y.0 row active.0 active.1))
+
+        pub characterization : (domain : Rows legal) (literals : List L) →
+            ((l : L) → In l literals) →
+            (target : List L) → ((w : W) → legal w → f w ≡ eval atom target w) →
+            Rows tested → ((w : W) → tested w → legal w) →
+            Complete ↔ Obligations
+        characterization domain literals exhaust target exact samples sound =
+            (necessary domain literals exhaust target exact samples sound,
+             sufficient domain literals exhaust)
+
+-- The pin case includes a false constant even for a zero-bit bus.
+pub data Signed (I : Type 0) : Type 0 where
+    never : Signed I
+    pin : I → Bool → Signed I
+
+abbrev polarity : Bool → Bool → Bool
+polarity true b = b
+polarity false b = not b
+
+fails : (b : Bool) → polarity (not b) b ≡ false
+fails false = refl
+fails true = refl
+
+fails-only : (a b : Bool) → polarity (not a) b ≡ false → b ≡ a
+fails-only false b h = h
+fails-only true false h = absurd (true≢false h)
+fails-only true true h = refl
+
+mod _ {W I : Type 0} (wire : W → I → Bool) where
+    abbrev pub signed : Signed I → W → Bool
+    signed never x = false
+    signed (pin i level) x = polarity level (wire x i)
+
+    mod _ (f : W → Bool) (legal tested : W → Type 0) where
+        -- On the positive rows, the observed values at every pin must
+        -- cover all values possible at that pin. Different pins may use
+        -- different samples. At least one positive is needed if any exists.
+        abbrev pub PinCoverage : Type 0
+        PinCoverage = (x : W) → legal x → f x ≡ true →
+            ((y : W) × tested y × (f y ≡ true)) ×
+            ((i : I) → (y : W) × tested y × (f y ≡ true) × (wire y i ≡ wire x i))
+
+        cover-pin : PinCoverage → PositiveCover signed f legal tested
+        cover-pin every never x allowed on miss =
+            let y = (every x allowed on).0 in (y.0, y.1, y.2, refl)
+        cover-pin every (pin i b) x allowed on miss =
+            let y = (every x allowed on).1 i in (y.0, y.1, y.2, ap (polarity b) y.3 ∙ miss)
+
+        pub signed-positives : PositiveCover signed f legal tested ↔ PinCoverage
+        signed-positives =
+            (λ hit x allowed on.
+                let y = hit never x allowed on refl in
+                ((y.0, y.1, y.2), λ i.
+                    let z = hit (pin i (not (wire x i))) x allowed on (fails (wire x i)) in
+                    (z.0, z.1, z.2, fails-only (wire x i) (wire z.0 i) z.3)),
+             cover-pin)
+
+    -- With no legal positive, two comparable masks give identical pin
+    -- values. Every distinct legal word then needs its own observation.
+    pub no-positive : (f : W → Bool) (legal : W → Type 0) →
+        ((w : W) → legal w → f w ≡ false) →
+        (x y : W) → Below signed f legal x y → (i : I) → wire x i ≡ wire y i
+    no-positive f legal all x y below i =
+        let l = pin i (not (wire x i)) in
+        let fixed : Fixed signed f legal l = λ w ok on. absurd (true≢false (sym on ∙ all w ok)) in
+        let off = (mask-inclusion signed f legal x y).0 below l fixed (fails (wire x i)) in
+        sym (fails-only (wire x i) (wire y i) off)
+
+-- Compose the literal and mask obligations with actual sticky endpoints.
+-- The optional raw set represents directly sampled combinational alarms.
+
+mod _ {W L D : Type 0} (atom : L → W → Bool) (f : W → Bool) (legal : W → Type 0)
+      (drive : D → List W) (raw : W → Type 0) where
+    abbrev pub Conclusive : Type 0
+    Conclusive = (c : List L) → Pass f drive raw (eval atom c) →
+        (w : W) → legal w → f w ≡ eval atom c w
+
+    pub endpoint-reduction : Conclusive ↔ Complete atom f legal (Sampled f drive raw)
+    endpoint-reduction =
+        (λ complete c pass. complete c ((suite-iff f drive raw (eval atom c)).1 pass),
+         λ complete c pass. complete c ((suite-iff f drive raw (eval atom c)).0 pass))
+
+    pub sticky-characterization : Rows legal → (literals : List L) →
+        ((l : L) → In l literals) →
+        (target : List L) → ((w : W) → legal w → f w ≡ eval atom target w) →
+        Rows (Sampled f drive raw) → ((w : W) → Sampled f drive raw w → legal w) →
+        Conclusive ↔ Obligations atom f legal (Sampled f drive raw)
+    sticky-characterization domain literals exhaust target exact samples sound =
+        let theorem = characterization atom f legal (Sampled f drive raw)
+            domain literals exhaust target exact samples sound in
+        (λ ok. theorem.0 (endpoint-reduction.0 ok), λ hit. endpoint-reduction.1 (theorem.1 hit))
