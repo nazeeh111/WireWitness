@@ -13,7 +13,7 @@ The measured EDA environment was [OSS CAD Suite 2026-10-25](https://github.com/Y
 
 Run `./ww` directly from this checkout. The host uses the Python standard library. A wheel or `python3 -m pip install .` gives the `wirewitness` command. The wheel contains the host, offline studio, fonts and examples. Install the native checker separately.
 
-[Download WireWitness 0.7.0](https://github.com/nazeeh111/WireWitness/releases/tag/v0.7.0). The [clean installation check](https://github.com/nazeeh111/WireWitness/actions/runs/52026385628) used the public downloads without a repository checkout, replayed both filter traces and rebuilt the checker byte for byte. The Linux archive includes the native checker. The wheel and a plain source checkout require the [separate checker](#wheel-and-standalone-checker) or a local build.
+[Choose a release](https://github.com/nazeeh111/WireWitness/releases). The examples below use WireWitness 0.8.0. For a previous release, set `version` to its number and use the matching documentation. The Linux archive includes the native checker. The wheel and a plain source checkout require the [separate checker](#wheel-and-standalone-checker) or a local build.
 
 ## Linux download with native checker
 
@@ -23,7 +23,7 @@ Start in an empty directory. This example verifies the download against the publ
 
 ```sh
 set -eu
-version=0.7.0
+version=0.8.0
 base=https://github.com/nazeeh111/WireWitness/releases/download/v$version
 pkg=wirewitness-$version-linux-x86_64
 curl -fLO "$base/$pkg.tar.gz"
@@ -48,7 +48,7 @@ On the same Linux platform you can also install the Python host in an environmen
 
 ```sh
 set -eu
-version=0.7.0
+version=0.8.0
 base=https://github.com/nazeeh111/WireWitness/releases/download/v$version
 wheel=wirewitness-$version-py3-none-any.whl
 checker=wirewitness-kernel-linux-x86_64
@@ -65,6 +65,8 @@ python3 -m venv .venv
 ```
 
 ### Upgrades
+
+**From 0.7.0** · The native checker is unchanged. Use `ww scan --single-flips` with `--report-bus` to [test a recorded trigger](flag-audit.md). Preserve the old export and omit `--single-flips` when replaying a 0.7.0 scan. The option is bound to the evidence, so use a fresh output path to add the search. The [0.7.0 clean-install run](https://github.com/nazeeh111/WireWitness/actions/runs/52026385628) records the earlier download and rebuild.
 
 **From 0.6.0** · The 0.7.0 host adds [monitors that report missing results](qualify.md), [shared delay memory](../integration/erasures/qualified/word.md) and [VCD checks for recorded flags](flag-audit.md). The native checker is unchanged. Existing bounded-loss monitors still require delivery. To get the new Known output, keep the allocation, run `ww qualify` into a fresh directory and connect its presence pins and outputs. Replay older exports in place.
 
@@ -115,6 +117,7 @@ Use fresh output directories in the release archive or source checkout. The firs
 | Shared channels | `make channels` exercises AXI and PicoRV32 in Icarus | `make channel-proof` and `make axis-proof` |
 | FIFO | `make recurrence` compares three monitors with the bare design | `make tracking-proof` and `make tape-proof` |
 | OpenTitan filters | `make filters` checks both resets and the original RTL | `make restart-proof` |
+| Recorded triggers | `python3 -B tools/check_scan.py` replays two 900-edge traces and simulates four histories | `make flag-proof` checks [both AnTT statements](verification.md#checking-the-900-edge-opentitan-trace) and 17 negative controls |
 | Waveform diagnosis | [Inspect the missing beat](scan.md) | `make scan-proof` or [quote a short capture](scan.md#prove-a-short-capture-in-antt) |
 
 For the local web server, `make test-live` checks origin rejection, compiles RTL and exercises both capture operations. The [arbiter exercise](../integration/arbiter/README.md) compares original and wrapped third-party RTL.
