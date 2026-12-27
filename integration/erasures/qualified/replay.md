@@ -5,7 +5,7 @@ This directory contains the OpenTitan filter, its WireWitness qualification unde
 intentionally changes one recorded Known bit. It is a negative control.
 No hardware fault was injected.
 
-Use WireWitness 0.7.0 with OSS CAD Suite 2026-10-25. Run these commands from
+Use WireWitness 0.8.0 with OSS CAD Suite 2026-10-25. Run these commands from
 the unpacked directory. For a wheel installation, replace `ww` with
 `wirewitness`. For a checkout or the Linux archive, use the full path to
 its `ww` launcher. Keep the old directories intact.
@@ -16,7 +16,7 @@ for capture in marked changed
 do
   ww scan project.json "$capture.vcd" --from-qualification evidence \
     --tap-bus capture.probe --present-bus capture.present \
-    --report-bus capture.flags --clock capture.clk --reset-net capture.rst_n \
+    --report-bus capture.flags --single-flips --clock capture.clk --reset-net capture.rst_n \
     --skip 1 --anchor reset --at 14 --replay "$capture"
 done
 ```
@@ -27,6 +27,12 @@ words agree. In the altered copy, sample 141 reads `1101` instead of `1001`
 in valid, known, alarm, prior-sticky order. The one-word mismatch is the
 expected result of a successful replay. A successful command alone does
 not imply a match. Look at `flag_audit.status` in the JSON output.
+
+In the altered trace, three alternative changes are consistent with all 900 words.
+One is to restore Known at 141. The others are to mark lane 2 at 45 or lane 1 at
+141 as present. Each of those payloads is X and can be completed to a zero.
+The direct payload at 14 is one, so changing its mark cannot explain a clear.
+The alternatives are independent hypotheses. No VCD value is edited by the scan.
 
 Replace `--replay "$capture"` with `-o "view-$capture"` in the loop to make new
 interactive HTML reports. A viewer is optional in the replay directories.

@@ -272,6 +272,20 @@ test("Follow a lost launch to its altered deadline in the real OpenTitan capture
     const {el,click,choose,at,through,saved}=await view(lab.cases,{hash:"#flags",width,downloads:lab.downloads});
     assert.equal(el("#target").value,"14");
     assert.match(el("#flagAudit").textContent,/1101.*1001/);
+    assert.match(el("#compare").textContent,/3 one-bit explanations/);
+    assert.equal(el("#compare").querySelectorAll(".flipList button").length,3);
+    for(const [j,at,label] of [[0,45,"Present · lane 2"],[1,141,"Known"],[2,141,"Present · lane 1"]]) {
+      const id="#flip"+j;
+      assert.ok(el(id).textContent.includes(label));
+      click(id);
+      assert.equal(el(id).getAttribute("aria-pressed"),"true");
+      assert.equal(el("#target").value,"14");
+      assert.equal(el("#answer").textContent,"Still ambiguous");
+      assert.ok(el("#t"+at));
+      assert.equal(el("#chart").querySelectorAll("td.inspected").length,1);
+      assert.equal(el("#chart td.inspected").textContent,j===1?"1":"?");
+      assert.equal(el("#deadline code").textContent,"1101");
+    }
     assert.equal(el("#answer").textContent,"Still ambiguous");
     assert.equal(el("#arrivals").hidden,false);
     const indices=()=>Array.from(el("#chart").querySelectorAll(".signal .indexBit"),x=>x.textContent);
@@ -296,6 +310,7 @@ test("Follow a lost launch to its altered deadline in the real OpenTitan capture
     assert.equal(el("#chart td.conflict").parentElement.querySelector("th").textContent,"Known");
     click("#switchAudit");
     assert.match(el("#flagAudit").textContent,/900 flag words match/);
+    assert.equal(el("#compare").querySelector(".flipList"),null);
     assert.equal(el("#deadline code").textContent,"1001");
     assert.equal(el("#answer").textContent,"Still ambiguous");
     click("#switchAudit");

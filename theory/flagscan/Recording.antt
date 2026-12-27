@@ -279,3 +279,123 @@ literal = sound @RESET@
     @BAD@
     (refl, (refl, refl), (refl, refl), (refl, refl), (refl, refl),
      (refl, refl, refl, refl), (refl, refl, refl, refl), (refl, refl), (refl, refl))
+
+-- Three single-observation repairs of the second recording.
+-- Raising a mark never changes either observed payload rail.
+abbrev raise : ℕ → Lane → Lane
+raise k l = (bit_or l.0 (2 ^ k), l.1, l.2)
+abbrev middle : Taps → Taps
+middle x = (x.0, x.1, raise 45 x.2)
+abbrev late : Taps → Taps
+late x = (x.0, raise 141 x.1, x.2)
+
+-- Completion chooses zero whenever the raw rails are both low.
+-- Preserve every binary payload, including those on unmarked samples.
+abbrev fill : Lane → Lane
+fill l = (l.0, bit_not 900 l.2, l.2)
+abbrev finish : Taps → Taps
+finish x = (fill x.0, fill x.1, fill x.2)
+
+abbrev pin : ℕ → Lane → ℕ → Type 0
+pin k l w = (bit_and l.1 l.2 ≡ 0) ×
+    (bit_and l.0 l.2 ≡ bit_and l.0 (w * 2 ^ k))
+
+abbrev pub Reading : ℕ → Lane → ℕ → ℕ → Type 0
+Reading k l w t =
+    let b = unpack l t in
+    let c = unpack (fill l) t in
+    (c.0 ≡ b.0) × (c.1 ≡ not c.2) × (b.1 ≡ true → c.1 ≡ true) × (c.2 ≡ b.2) ×
+    (b.0 ≡ true → c.2 ≡ (leb k t && test_bit w (t - k)))
+
+pub pin-at : (k : ℕ) (l : Lane) (w : ℕ) → pin k l w →
+    (t : ℕ) → t < 900 → Reading k l w t
+pin-at k l w h t inside =
+    let high = test_bit l.2 t in
+    let binary = test_bit-bit_not 900 l.2 t ∙
+        (λ r. (ltb-eq-true_iff t 900).1 inside r && not high) in
+    let apart = sym (test_bit-bit_and l.1 l.2 t) ∙
+        ap (λ n. test_bit n t) h.0 ∙ zero-test_bit t in
+    (refl, binary, (λ z. binary ∙ ap not (sym (λ r. z r && high) ∙ apart)), refl,
+     λ m. sym (λ r. m r && high) ∙ sym (test_bit-bit_and l.0 l.2 t) ∙
+        ap (λ n. test_bit n t) h.1 ∙ test_bit-bit_and l.0 (w * 2 ^ k) t ∙
+        (λ r. m r && test_bit-mul-two-pow k w t r))
+
+-- The same free launch word w is used by all three taps and all reports.
+abbrev replay : Taps → Flags → ℕ → Type 0
+replay x f w =
+    let y = finish x in
+    pin 0 x.0 w × pin 127 x.1 w × pin 31 x.2 w ×
+    ((packed y).2 ≡ bit_and (packed y).0 w) ×
+    padded 127 y.1 × padded 31 y.2 × consistent (packed y) × exact-flags y f
+
+abbrev pub Run : Taps → Flags → ℕ → Type 0
+Run x f w =
+    let y = finish x in
+    Prehistory 127 y.1 × Prehistory 31 y.2 ×
+    ((j : ℕ) → j < 900 → Three (source y j) ×
+        ((source y j).2 ≡ ((source y j).0 && test_bit w j))) ×
+    ((t : ℕ) → t < 900 → Reading 0 x.0 w t × Reading 127 x.1 w t ×
+        Reading 31 x.2 w t × Row y f t)
+
+pub realize : (x : Taps) (f : Flags) (w : ℕ) → replay x f w → Run x f w
+realize x f w h =
+    let y = finish x in
+    (prehistory 127 y.1 h.4, prehistory 31 y.2 h.5,
+     (λ j _.
+        let link = aligned y j in
+        (event-at y h.6 j, sym (λ r. (link r).2) ∙ ap (λ n. test_bit n j) h.3 ∙
+            test_bit-bit_and (packed y).0 w j ∙ (λ r. (link r).0 && test_bit w j))),
+     λ t inside. (pin-at 0 x.0 w h.0 t inside, pin-at 127 x.1 w h.1 t inside,
+        pin-at 31 x.2 w h.2 t inside, row-at y f h.7 t inside))
+
+abbrev added : ℕ → ℕ → ℕ
+added k w = bit_or w (2 ^ k)
+pub add-at : (k w t : ℕ) → test_bit (added k w) t ≡ (test_bit w t || eqb t k)
+add-at k w t = test_bit-bit_or w (2 ^ k) t ∙ (λ r. test_bit w t || test_bit-two-pow k t r)
+
+abbrev pub Hole : ℕ → Lane → Type 0
+Hole k l =
+    (unpack l k ≡ (false, false, false)) × (unpack (fill (raise k l)) k ≡ (true, true, false)) ×
+    ((t : ℕ) → test_bit (raise k l).0 t ≡ (test_bit l.0 t || eqb t k))
+
+abbrev pub Repairs : ℕ → Taps → Flags → Flags → Type 0
+Repairs rst x f g =
+    Capture rst x f g × (test_bit f.1 141 ≡ false) × (test_bit g.1 141 ≡ true) ×
+    Hole 45 x.2 × Hole 141 x.1 ×
+    ((w : ℕ) × (w % 2 ^ 900 ≡ w) × (test_bit w 14 ≡ false) ×
+        ((t : ℕ) → test_bit (added 14 w) t ≡ (test_bit w t || eqb t 14)) ×
+        Run x f w × Run x f (added 14 w) × Run (middle x) g w × Run (late x) g w)
+
+abbrev small : Taps → ℕ
+small x = (packed x).2
+
+solutions : {rst : ℕ} {x : Taps} {f g : Flags} → Capture rst x f g →
+    ((test_bit f.1 141 ≡ false) × (test_bit g.1 141 ≡ true) ×
+     (unpack x.2 45 ≡ (false, false, false)) ×
+     (unpack (fill (raise 45 x.2)) 45 ≡ (true, true, false)) ×
+     (unpack x.1 141 ≡ (false, false, false)) ×
+     (unpack (fill (raise 141 x.1)) 141 ≡ (true, true, false)) ×
+     (small x % 2 ^ 900 ≡ small x) × (test_bit (small x) 14 ≡ false)) →
+    replay x f (small x) → replay x f (added 14 (small x)) →
+    replay (middle x) g (small x) → replay (late x) g (small x) → Repairs rst x f g
+solutions {rst} {x} {f} {g} captured sites a b c d =
+    let w = small x in
+    (captured, sites.0, sites.1,
+     (sites.2, sites.3, add-at 45 x.2.0), (sites.4, sites.5, add-at 141 x.1.0),
+     (w, sites.6, sites.7, add-at 14 w, realize x f w a, realize x f (added 14 w) b,
+      realize (middle x) g w c, realize (late x) g w d))
+
+pub repairs : Repairs @RESET@
+    @LANES@
+    @GOOD@
+    @BAD@
+unfolding test_bit
+repairs = solutions literal (refl, refl, refl, refl, refl, refl, refl, refl)
+    ((refl, refl), (refl, refl), (refl, refl), refl, (refl, refl), (refl, refl),
+     (refl, refl), (refl, refl, refl, refl))
+    ((refl, refl), (refl, refl), (refl, refl), refl, (refl, refl), (refl, refl),
+     (refl, refl), (refl, refl, refl, refl))
+    ((refl, refl), (refl, refl), (refl, refl), refl, (refl, refl), (refl, refl),
+     (refl, refl), (refl, refl, refl, refl))
+    ((refl, refl), (refl, refl), (refl, refl), refl, (refl, refl), (refl, refl),
+     (refl, refl), (refl, refl, refl, refl))

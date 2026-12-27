@@ -67,7 +67,7 @@ def recording(text):
         "extra-difference": (good, changed(bad, 141, 4, 0, "0")),
     }
     original = packed(good, bad)
-    literal = text[text.index("pub literal :") :]
+    literal = text[text.index("pub literal :") : text.index("-- Three single-observation repairs")]
     checks = []
     for name, (left, right) in mutations.items():
         altered = literal

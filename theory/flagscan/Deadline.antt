@@ -7,6 +7,10 @@ from std.Path use refl, sym, ◌∙◌, ◌≡◌
 from flagscan use Level, star, bit, Row, State, Event, flags, Reading, back
 from arrivals use Lane, Witness, construct, Feasible, due, due-exact
 
+from std.Logic use ◌⊎◌, inl, inr, ◌≢◌
+from std.Path use ap, subst
+from flagscan use matches
+
 abbrev twice : ℕ → ℕ
 twice x = x + x
 
@@ -125,3 +129,85 @@ pub literal : Case
     @LATE@
     @GOOD@ @BAD@
 literal = certificate
+
+-- An alternative reading at any input or flag may be partial. Compare
+-- only six coordinates. No condition is placed on the other coordinates.
+compare-bit : (l : Level) (b : Bool) → (l ≡ bit b) ⊎ (l ≢ bit b)
+compare-bit star false = inr (λ p. false≢true (sym (ap (λ t. matches t true) p)))
+compare-bit star true = inr (λ p. false≢true (sym (ap (λ t. matches t false) p)))
+compare-bit (bit true) false = inr (λ p. false≢true (sym (ap (λ t. matches t true) p)))
+compare-bit (bit false) true = inr (λ p. false≢true (sym (ap (λ t. matches t false) p)))
+compare-bit (bit true) true = inl refl
+compare-bit (bit false) false = inl refl
+
+-- With the later marks low, Known cannot be high when the direct
+-- reading is also absent. If the direct payload is high, no setting
+-- of its mark permits both Known high and Alarm low.
+abbrev three : Level → Level → Level → Level → List Lane
+three x y f p = (bit false, x) ∷ (bit false, y) ∷ (f, p) ∷ []
+
+no-delivery : (x y p : Level) →
+    Blocked (three x y (bit false) p) (star, bit true, star, star)
+no-delivery x y p = block-row (three x y (bit false) p) (star, bit true, star, star) refl refl
+
+no-clear : (x y f : Level) →
+    Blocked (three x y f (bit true)) (star, bit true, bit false, star)
+no-clear x y star = block-row (three x y star (bit true)) (star, bit true, bit false, star) refl refl
+no-clear x y (bit false) = block-row (three x y (bit false) (bit true)) (star, bit true, bit false, star) refl refl
+no-clear x y (bit true) = block-row (three x y (bit true) (bit true)) (star, bit true, bit false, star) refl refl
+
+-- Fields are in descending VCD order. An edit outside the three
+-- candidates requires at least two changes, even with arbitrary sticky.
+abbrev pub Candidate : Frame → Frame → Word → Frame → Frame → Word → Type 0
+Candidate v0 w0 r0 v w r = (v.1.0 ≢ v0.1.0) ⊎ ((w.1.1 ≢ w0.1.1) ⊎ (r.1 ≢ r0.1))
+
+abbrev pub Double : Frame → Word → Frame → Word → Type 0
+Double u0 r0 u r = (u.1.2 ≢ u0.1.2) × ((u.2.2 ≢ u0.2.2) ⊎ (r.2 ≢ r0.2))
+
+outside : (u v w : Frame) (r : Word) (b : Bool) →
+    Fit (collect u v w) r b → v.1.0 ≡ bit false → w.1.1 ≡ bit false →
+    r.1 ≡ bit true → Double a flipped u r
+outside u v w r b h vm wm k =
+    let known = subst (λ t. Reading t (flags h.0).1) k h.4 in
+    let x = w.2.1 in
+    let y = v.2.0 in
+    let f = u.1.2 in
+    let p = u.2.2 in
+    let actual = subst (λ t. Feasible t h.0)
+        (λ i. (wm i, x) ∷ (vm i, y) ∷ (f, p) ∷ []) h.2 in
+    let not-low : f ≢ bit false = λ eq.
+        no-delivery x y p b (h.0, tt,
+            subst (λ t. Feasible (three x y t p) h.0) eq actual, tt, known, tt, refl) in
+    (not-low, elim (compare-bit p true)
+        [ inr changed ↦ inl changed
+        | inl high ↦ inr (λ low. no-clear x y f b (h.0, tt,
+            subst (λ t. Feasible (three x y f t) h.0) high actual, tt, known,
+            subst (λ t. Reading t (flags h.0).2) low h.5, refl)) ])
+
+abbrev pub Forcing : Frame → Frame → Frame → Word → Type 0
+Forcing u0 v0 w0 r0 = (u v w : Frame) (r : Word) (b : Bool) →
+    Fit (collect u v w) r b → Candidate v0 w0 r0 v w r ⊎ Double u0 r0 u r
+
+pub forced : Forcing a m z flipped
+forced u v w r b h = elim (compare-bit v.1.0 false)
+    [ inr mid ↦ inl (inl mid)
+    | inl vm ↦ elim (compare-bit w.1.1 false)
+        [ inr end ↦ inl (inr (inl end))
+        | inl wm ↦ elim (compare-bit r.1 true)
+            [ inr changed ↦ inl (inr (inr changed))
+            | inl k ↦ inr (outside u v w r b h vm wm k) ] ] ]
+
+-- Every single-coordinate edit has this weaker property. Only the
+-- direct mark, direct payload and recorded Alarm need to satisfy it.
+pub necessary : (u v w : Frame) (r : Word) (b : Bool) →
+    (Double a flipped u r → ⊥) → Fit (collect u v w) r b → Candidate m z flipped v w r
+necessary u v w r b one h = elim (forced u v w r b h)
+    [ inl candidate ↦ candidate | inr two ↦ absurd (one two) ]
+
+-- Commit the four raw vectors directly in the new statement too.
+pub exclusion-literal : Forcing
+    @DIRECT@
+    @MIDDLE@
+    @LATE@
+    @BAD@
+exclusion-literal = forced

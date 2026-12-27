@@ -82,6 +82,7 @@ def recordings(page, qualification=None):
             options = {
                 "qualification": q,
                 "report_bus": "capture.flags",
+                "single_flips": True,
                 "target": 14,
                 "anchor": "reset",
                 "timeout": 600,
@@ -201,7 +202,14 @@ def check(records):
         and a["pair"] == b["pair"]
         and ok["status"] == "match"
         and ok["exact"] == len(a["rows"]) == 900
+        and ok["single_flips"] == {"status": "not_needed", "count": None}
         and bad["status"] == "mismatch"
+        and bad["single_flips"]["count"] == 3
+        and [
+            (x["sample"], x["field"], x["bit"], x["before"], x["after"])
+            for x in bad["single_flips"]["examples"]
+        ]
+        == [(45, "present", 2, 0, 1), (141, "report", 2, 1, 0), (141, "present", 1, 0, 1)]
         and bad["first_mismatch"]
         == {
             "sample": 141,

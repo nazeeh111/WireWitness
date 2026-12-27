@@ -55,6 +55,9 @@ LOCAL = [
     "direct-known",
     "certificate",
     "literal",
+    "forced",
+    "necessary",
+    "exclusion-literal",
 ]
 
 
@@ -72,6 +75,10 @@ RECORDING = [
     "prehistory",
     "sound",
     "literal",
+    "pin-at",
+    "realize",
+    "add-at",
+    "repairs",
 ]
 
 
@@ -177,7 +184,8 @@ def source(*, whole=False):
     text = (THEORY / ("Recording.antt" if whole else "Deadline.antt")).read_text()
     for key, term in terms.items():
         token = "@" + key + "@"
-        require(text.count(token) == 2, "Expected term and literal statement")
+        occurrences = 2 if not whole and key == "GOOD" else 3
+        require(text.count(token) == occurrences, "Missing or extra sampled term")
         text = text.replace(token, term)
     return text, RECORDING if whole else LOCAL, inputs
 
