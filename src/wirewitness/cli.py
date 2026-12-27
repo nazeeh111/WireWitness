@@ -624,6 +624,11 @@ def parser():
                 metavar="PATH",
                 help="audit {valid,known,alarm,sticky} after a sampled reset with --from-qualification",
             )
+            c.add_argument(
+                "--single-flips",
+                action="store_true",
+                help="find each one-bit change that could explain a --report-bus mismatch",
+            )
             for kind in ("track", "horizon", "allocation", "qualification"):
                 source.add_argument(f"--from-{kind}", type=Path, help=f"recheck the plant from {kind}")
         if name in ("diagnose", "resolve", "scan"):

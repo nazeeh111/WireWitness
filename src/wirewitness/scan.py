@@ -27,10 +27,18 @@ PROJECTED = "wirewitness.scan/2"
 MAX_SAMPLES = 250000
 
 
-def binding(project, data, settings, anchor, target, qualification=None, report_bus=None):
+def binding(
+    project, data, settings, anchor, target, qualification=None, report_bus=None, single_flips=False
+):
+    require(
+        type(single_flips) is bool and (not single_flips or report_bus is not None),
+        "Use --single-flips with --report-bus",
+    )
     extra = {}
+    if single_flips:
+        extra["single_flips"] = digest(canonical("wirewitness.single-flips/1"))
     if qualification is not None:
-        extra = {"qualification": digest(canonical(qualification.record))}
+        extra["qualification"] = digest(canonical(qualification.record))
         if report_bus is not None:
             extra["report_bus"] = digest(canonical(report_bus))
     return {
@@ -118,6 +126,7 @@ class Scan:
         allocation=None,
         qualification=None,
         report_bus=None,
+        single_flips=False,
         record=None,
         independent=False,
         pipeline=False,
@@ -160,8 +169,14 @@ class Scan:
                 set(settings.get("present", {})) == {p["net"] for p in qualification.pins},
                 "Use the physical data and presence pins of the qualification",
             )
-        self.audit = Audit(qualification, report_bus) if report_bus is not None else None
-        self.binding = binding(self.project, data, settings, anchor, target, qualification, report_bus)
+        self.audit = (
+            Audit(qualification, report_bus, single_flips=single_flips)
+            if report_bus is not None
+            else None
+        )
+        self.binding = binding(
+            self.project, data, settings, anchor, target, qualification, report_bus, single_flips
+        )
         w, s = self.project.window, self.project.spec
         require(
             s.start == "reachable" and s.last == 0,
@@ -393,6 +408,11 @@ class Scan:
                 "observed_word",
                 *(["delivery"] if self.delivery else []),
                 *(["reported_flags", "possible_flags"] if self.audit else []),
+                *(
+                    ["flip_report", "flip_present", "flip_probe"]
+                    if self.audit and self.audit.flips
+                    else []
+                ),
             ]
         )
         s = self.sweep
@@ -447,9 +467,11 @@ class Scan:
         timeout=240,
         qualification=None,
         report_bus=None,
+        single_flips=False,
     ):
         files = read_files(
-            path, binding(project, data, settings, anchor, target, qualification, report_bus)
+            path,
+            binding(project, data, settings, anchor, target, qualification, report_bus, single_flips),
         )
         result = cls(
             project,
@@ -460,6 +482,7 @@ class Scan:
             record=read_record(files, "scan.json"),
             qualification=qualification,
             report_bus=report_bus,
+            single_flips=single_flips,
             timeout=timeout,
         )
         verify_artifacts(result, files, timeout, viewer=True)
@@ -479,6 +502,7 @@ def run(args):
         args.report_bus is None or (args.from_qualification and args.anchor == "reset"),
         "Use --report-bus with --from-qualification and --anchor reset",
     )
+    require(not args.single_flips or args.report_bus, "Use --single-flips with --report-bus")
     qualified = None
     require(
         (args.plan is not None) == (args.from_allocation is not None and args.tap_bus is not None),
@@ -541,6 +565,7 @@ def run(args):
         "timeout": args.timeout,
         "qualification": qualified,
         "report_bus": args.report_bus,
+        "single_flips": args.single_flips,
     }
     if args.replay:
         result = Scan.replay(project, data, settings, args.replay, **options)
@@ -605,6 +630,19 @@ def run(args):
                 )
         elif "exact" in audit:
             print(f"  {audit['exact']} exact matches  ·  {audit['partial']} partial comparisons")
+        if (flips := audit.get("single_flips", {})).get("status") == "checked":
+            print(f"  Single-bit changes consistent with the entire trace  ·  {flips['count']}")
+            for choice in flips["examples"]:
+                field, bit = choice["field"], choice["bit"]
+                label = (
+                    choice["name"] if field == "report" else f"{field} lane {bit} ({choice['name']})"
+                )
+                print(
+                    f"    Sample {choice['sample']}  ·  {label}  {choice['before']} → {choice['after']}  ·  report {choice['report']}"
+                )
+            if flips["count"] > len(flips["examples"]):
+                print("  Showing the first 12. Save with -o for every position in timeline.csv.")
+            print("  These are alternative explanations. No observations were changed.")
     if report["first_conflict"] is not None:
         print(
             f"  Inconsistent at sample {report['first_conflict']}. No complete execution matches the trace."
