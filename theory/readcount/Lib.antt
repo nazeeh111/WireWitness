@@ -1,0 +1,351 @@
+-- Exact read-count lower bounds for the same finite graph as axis-test-bound.
+-- Charge one bit for a raw alarm, or one bit for a settled sticky level.
+from std.Bool use Bool, false, true, cond, false≢true, true≢false, ◌||◌, or-true
+from std.List use List, [], ◌∷◌, length, drop, get_or
+from std.Logic use ◌⊎◌, inl, inr, ◌≢◌
+from std.Nat use ℕ, zero, suc, ◌≤◌, beq, dec_le, le_of_eq, le_trans, le_antisymm
+from std.Path use refl, sym, subst, ap, ◌≡◌, ◌∙◌
+from firsthit use label, step, event, rows, Row, pins, Listed, latched, single-entry, fault
+from firsthit use trial, trace, nine-sufficient
+from cube use In
+from rawbound use Unique, distinct-cost, compare
+
+pub nat-eq : (x y : ℕ) → Dec (x ≡ y)
+nat-eq x y = elim (dec_le x y) [
+    no above ↦ no (λ eq. above (le_of_eq eq))
+  | yes lower ↦ elim (dec_le y x) [
+        no below ↦ no (λ eq. below (le_of_eq (sym eq)))
+      | yes upper ↦ yes (le_antisymm lower upper) ] ]
+
+abbrev faulty : ℕ → ℕ → Bool
+faulty i = fault nat-eq event i
+
+abbrev hidden : ℕ → Bool
+hidden w = label w 2 || label w 3 || label w 10 || label w 11
+
+abbrev keep : ℕ → Bool
+keep w = label w 0 || label w 1 || label w 8 || label w 9 || event w
+
+abbrev marked : ℕ → Bool
+marked w = keep w || hidden w
+
+-- A sticky level can only detect one of the four faults at the
+-- entrance to a run, or the missing true event. A new clear starts afresh.
+abbrev token : List ℕ → ℕ
+token [] = 14
+token (w ∷ ws) = cond (keep w) w (token ws)
+
+abbrev pub Prefix : ℕ → List ℕ → Type 0
+Prefix q [] = q ≡ 0
+Prefix q (w ∷ xs) = (s : ℕ) × Prefix s xs × step s w q × (w ≢ 16)
+
+mod _ {X : Type 0} (p : X → Type 0) where
+    abbrev Each : List X → Type 0
+    Each [] = Unit {0}
+    Each (x ∷ xs) = p x × Each xs
+
+    index : (xs : List X) → Each xs → (x : X) → Listed x xs → p x
+    index [] checked x miss = absurd miss
+    index (a ∷ xs) checked x (inl eq) = subst p (sym eq) checked.0
+    index (a ∷ xs) checked x (inr rest) = index xs checked.1 x rest
+
+-- Classify the concrete rows once, by reduction in AnTT.
+abbrev Shape : Row → Type 0
+Shape r = (r.1 ≡ 16) ⊎ ((label r.2 0 ≡ false) × (
+    ((keep r.1 ≡ false) × (label r.0 3 ≡ true)) ⊎
+    ((keep r.1 ≡ true) × (hidden r.1 ≡ false) × (event r.1 ≡ true)) ⊎
+    ((label r.2 3 ≡ false) × (
+        ((keep r.1 ≡ true) × (hidden r.1 ≡ false) × (label r.0 0 ≡ true)) ⊎
+        ((keep r.1 ≡ false) × (hidden r.1 ≡ false))))))
+
+shape : Each Shape rows
+unfolding beq
+shape =
+    (inr (refl,inr (inr (refl,inl (refl,refl,refl)))), (inr (refl,inr (inr (refl,inl (refl,refl,refl)))),
+    (inr (refl,inr (inr (refl,inl (refl,refl,refl)))), (inr (refl,inr (inr (refl,inl (refl,refl,refl)))),
+    (inr (refl,inr (inr (refl,inr (refl,refl)))), (inr (refl,inr (inr (refl,inr (refl,refl)))),
+    (inr (refl,inr (inr (refl,inr (refl,refl)))), (inr (refl,inr (inr (refl,inr (refl,refl)))),
+    (inr (refl,inr (inr (refl,inr (refl,refl)))), (inr (refl,inr (inr (refl,inr (refl,refl)))),
+    (inr (refl,inr (inl (refl,refl,refl))), (inr (refl,inr (inr (refl,inr (refl,refl)))),
+    (inr (refl,inl (refl,refl)), (inr (refl,inl (refl,refl)),
+    (inr (refl,inl (refl,refl)), (inr (refl,inl (refl,refl)),
+    (inl refl, (inl refl,
+    (inl refl, (inl refl,
+    (inl refl, tt)))))))))))))))))))))
+
+abbrev Safe : ℕ → List ℕ → Type 0
+Safe q xs =
+    ((label q 0 ≡ true) → xs ≡ []) ×
+    ((label q 3 ≡ true) → latched event xs ≡ true) ×
+    (hidden (token xs) ≡ false) ×
+    ((i : ℕ) → marked i ≡ true → i ≢ token xs → latched event xs ≡ latched (faulty i) xs)
+
+skip : (w : ℕ) (xs : List ℕ) → keep w ≡ false → token (w ∷ xs) ≡ token xs
+skip w xs off = ap (λ b. cond b w (token xs)) off
+
+save : (w : ℕ) (xs : List ℕ) → keep w ≡ true → token (w ∷ xs) ≡ w
+save w xs on = ap (λ b. cond b w (token xs)) on
+
+deny : {b : Bool} → b ≡ false → b ≡ true → ⊥
+deny off on = false≢true (sym off ∙ on)
+
+on-edge : (x y : Bool) → x ≡ true → (x || y) ≡ true
+on-edge x y on = ap (λ b. b || y) on
+
+hit-edge : (x y : Bool) → y ≡ true → (x || y) ≡ true
+hit-edge x y on = ap (x ||◌) on ∙ or-true x
+
+move : (s w t : ℕ) (xs : List ℕ) → Safe s xs → Shape (s,w,t) → w ≢ 16 → Safe t (w ∷ xs)
+move s w t xs past (inl clear) ok = absurd (ok clear)
+move s w t xs past (inr (dst,inl (lost,full))) ok =
+    let high = past.1 full in
+    let same = skip w xs lost in
+    let stays = on-edge (latched event xs) (event w) high in
+    (λ boot. absurd (deny dst boot), λ _. stays, ap hidden same ∙ past.2,
+     λ i flag miss. let eq = past.3 i flag (λ e. miss (e ∙ sym same)) in
+        stays ∙ sym (on-edge (latched (faulty i) xs) (faulty i w) (sym eq ∙ high)))
+move s w t xs past (inr (dst,inr (inl (on,off,hit)))) ok =
+    let here = save w xs on in
+    let raised = hit-edge (latched event xs) (event w) hit in
+    (λ boot. absurd (deny dst boot), λ _. raised, ap hidden here ∙ off,
+     λ i flag miss. let eq = (single-entry nat-eq event i).1 w (λ e. miss (e ∙ sym here)) in
+        raised ∙ sym (hit-edge (latched (faulty i) xs) (faulty i w) (sym eq ∙ hit)))
+move s w t xs past (inr (dst,inr (inr (low,inl (on,off,boot))))) ok =
+    let here = save w xs on in
+    let start = past.0 boot in
+    (λ b. absurd (deny dst b), λ full. absurd (deny low full), ap hidden here ∙ off,
+     λ i flag miss. ap (λ ys. latched event (w ∷ ys)) start ∙
+        (single-entry nat-eq event i).1 w (λ e. miss (e ∙ sym here)) ∙
+        sym (ap (λ ys. latched (faulty i) (w ∷ ys)) start))
+move s w t xs past (inr (dst,inr (inr (low,inr (off,quiet))))) ok =
+    let same = skip w xs off in
+    (λ boot. absurd (deny dst boot), λ full. absurd (deny low full), ap hidden same ∙ past.2,
+     λ i flag miss. let eq = past.3 i flag (λ e. miss (e ∙ sym same)) in
+        let diff : i ≢ w = λ e. deny (ap (λ a. a || hidden w) off ∙ quiet) (sym (ap marked e) ∙ flag) in
+        let bit = (single-entry nat-eq event i).1 w diff in
+        (λ j. eq j || bit j))
+
+pub tag-safe : (q : ℕ) (xs : List ℕ) → Prefix q xs → Safe q xs
+unfolding beq
+tag-safe q [] eq =
+    (λ _. refl, λ b. absurd (deny (ap (λ t. label t 3) eq) b), refl, λ i flag miss. refl)
+tag-safe q (w ∷ xs) h =
+    move h.0 w q xs (tag-safe h.0 xs h.1)
+        (index Shape rows shape (h.0,w,q) h.2) h.3
+-- Any one pre-edge raw bit can expose at most one marked fault.
+-- Any sticky level can expose at most the fault named by its segment token.
+pub data Read : Type 0 where
+    direct : ℕ → Read
+    sticky : List ℕ → Read
+
+abbrev pub legal : Read → Type 0
+legal (direct w) = Unit {0}
+legal (sticky xs) = (q : ℕ) × Prefix q xs
+
+abbrev pub answer : (ℕ → Bool) → Read → Bool
+answer g (direct w) = g w
+answer g (sticky xs) = latched g xs
+
+abbrev tag : Read → ℕ
+tag (direct w) = w
+tag (sticky xs) = token xs
+
+pub unique-tag : (i : ℕ) → marked i ≡ true → (r : Read) → legal r →
+    answer event r ≢ answer (faulty i) r → i ≡ tag r
+unique-tag i mark (direct w) ok diff = elim (nat-eq i w) [
+    yes eq ↦ eq
+  | no bad ↦ absurd (diff ((single-entry nat-eq event i).1 w bad)) ]
+unique-tag i mark (sticky xs) ok diff = elim (nat-eq i (token xs)) [
+    yes eq ↦ eq
+  | no bad ↦ absurd (diff ((tag-safe ok.0 xs ok.1).3 i mark bad)) ]
+
+abbrev tokens : List Read → List ℕ
+tokens [] = []
+tokens (r ∷ rs) = tag r ∷ tokens rs
+
+abbrev pub direct-words : List Read → List ℕ
+direct-words [] = []
+direct-words (direct w ∷ rs) = w ∷ direct-words rs
+direct-words (sticky xs ∷ rs) = direct-words rs
+
+tokens-size : (rs : List Read) → length (tokens rs) ≡ length rs
+tokens-size [] = refl
+tokens-size (r ∷ rs) = ap suc (tokens-size rs)
+
+seen : (rs : List Read) (r : Read) → In r rs → In (tag r) (tokens rs)
+seen [] r miss = absurd miss
+seen (s ∷ rs) r (inl eq) = inl (ap tag eq)
+seen (s ∷ rs) r (inr tail) = inr (seen rs r tail)
+
+only-direct : (rs : List Read) (r : Read) → In r rs → legal r → hidden (tag r) ≡ true →
+    In (tag r) (direct-words rs)
+only-direct [] r miss ok high = absurd miss
+only-direct (s ∷ rs) r (inl eq) ok high = head s (subst legal eq ok)
+    (sym (ap (λ t. hidden (tag t)) eq) ∙ high) (ap tag eq)
+  where
+    head : (read : Read) → legal read → hidden (tag read) ≡ true → tag r ≡ tag read →
+        In (tag r) (direct-words (read ∷ rs))
+    head (direct w) valid h same = inl same
+    head (sticky xs) valid h same = absurd (deny (tag-safe valid.0 xs valid.1).2 h)
+only-direct (direct w ∷ rs) r (inr tail) ok high = inr (only-direct rs r tail ok high)
+only-direct (sticky xs ∷ rs) r (inr tail) ok high = only-direct rs r tail ok high
+
+abbrev pub Exact : List Read → Type 0
+Exact rs = (g : ℕ → Bool) → ((r : Read) → In r rs → answer event r ≡ answer g r) →
+    (x : ℕ) → Listed x pins → event x ≡ g x
+
+mod _ (rs : List Read) (ok : (r : Read) → In r rs → legal r) (enough : Exact rs) where
+    detects : (i : ℕ) → marked i ≡ true → Listed i pins → (r : Read) × In r rs × (i ≡ tag r)
+    detects i mark allowed = elim (compare (answer event) (answer (faulty i)) rs) [
+        inl fits ↦ absurd ((single-entry nat-eq event i).0 (enough (faulty i) fits i allowed))
+      | inr out ↦ (out.0, out.1, unique-tag i mark out.0 (ok out.0 out.1) out.2) ]
+
+    direct-witness : (i : ℕ) → marked i ≡ true → Listed i pins → hidden i ≡ true →
+        In i (direct-words rs)
+    direct-witness i mark allowed trapped =
+        let r = detects i mark allowed in
+        subst (λ x. In x (direct-words rs)) (sym r.2)
+            (only-direct rs r.0 r.1 (ok r.0 r.1) (sym (ap hidden r.2) ∙ trapped))
+
+    witness : (i : ℕ) → marked i ≡ true → Listed i pins → In i (tokens rs)
+    witness i mark allowed =
+        let r = detects i mark allowed in
+        subst (λ x. In x (tokens rs)) (sym r.2) (seen rs r.0 r.1)
+
+abbrev member : ℕ → List ℕ → Bool
+member i [] = false
+member i (a ∷ xs) = label i a || member i xs
+
+self : (x : ℕ) → label x x ≡ true
+unfolding beq
+self zero = refl
+self (suc x) = self x
+
+fresh : (i : ℕ) (xs : List ℕ) → member i xs ≡ false → In i xs → ⊥
+fresh i [] eq miss = miss
+fresh i (a ∷ xs) eq (inl here) =
+    deny eq (on-edge (label i a) (member i xs) (ap (label i) (sym here) ∙ self i))
+fresh i (a ∷ xs) eq (inr more) = fresh i xs (tail (label i a) eq) more
+  where
+    tail : (b : Bool) → (b || member i xs) ≡ false → member i xs ≡ false
+    tail true bad = absurd (true≢false bad)
+    tail false ok = ok
+
+abbrev four : List ℕ
+four = [ 2,3,10,11 ]
+
+abbrev nine : List ℕ
+nine = [ 2,3,10,11,0,1,8,9,14 ]
+
+separate-four : Unique four
+unfolding beq
+separate-four = (fresh 2 [ 3,10,11 ] refl, (fresh 3 [ 10,11 ] refl, (fresh 10 [ 11 ] refl,
+    (fresh 11 [] refl, tt))))
+
+separate-nine : Unique nine
+unfolding beq
+separate-nine = (fresh 2 [ 3,10,11,0,1,8,9,14 ] refl, (fresh 3 [ 10,11,0,1,8,9,14 ] refl, (fresh 10 [ 11,0,1,8,9,14 ] refl,
+    (fresh 11 [ 0,1,8,9,14 ] refl, (fresh 0 [ 1,8,9,14 ] refl, (fresh 1 [ 8,9,14 ] refl,
+    (fresh 8 [ 9,14 ] refl, (fresh 9 [ 14 ] refl, (fresh 14 [] refl,
+    tt)))))))))
+
+lookup : (keys seen : List ℕ) → Each (λ x. In x seen) keys →
+    (x : ℕ) → In x keys → In x seen
+lookup [] seen facts x miss = absurd miss
+lookup (a ∷ xs) seen facts x (inl eq) = subst (λ v. In v seen) (sym eq) facts.0
+lookup (a ∷ xs) seen facts x (inr tail) = lookup xs seen facts.1 x tail
+
+pub four-raw : (rs : List Read) → ((r : Read) → In r rs → legal r) → Exact rs →
+    4 ≤ length (direct-words rs)
+unfolding beq
+four-raw rs ok enough =
+    let located : Each (λ x. In x (direct-words rs)) four =
+        (direct-witness rs ok enough 2 refl (inr (inr (inl refl))) refl,
+        (direct-witness rs ok enough 3 refl (inr (inr (inr (inl refl)))) refl,
+        (direct-witness rs ok enough 10 refl (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inl refl))))))))))) refl,
+        (direct-witness rs ok enough 11 refl (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inl refl)))))))))))) refl, tt)))) in
+    distinct-cost nat-eq four (direct-words rs) separate-four
+        (lookup four (direct-words rs) located)
+
+pub nine-necessary : (rs : List Read) → ((r : Read) → In r rs → legal r) → Exact rs →
+    9 ≤ length rs
+unfolding beq
+nine-necessary rs ok enough =
+    let located : Each (λ x. In x (tokens rs)) nine =
+        (witness rs ok enough 2 refl (inr (inr (inl refl))),
+        (witness rs ok enough 3 refl (inr (inr (inr (inl refl)))),
+        (witness rs ok enough 10 refl (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inl refl))))))))))),
+        (witness rs ok enough 11 refl (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inl refl)))))))))))),
+        (witness rs ok enough 0 refl (inl refl),
+        (witness rs ok enough 1 refl (inr (inl refl)),
+        (witness rs ok enough 8 refl (inr (inr (inr (inr (inr (inr (inr (inr (inl refl))))))))),
+        (witness rs ok enough 9 refl (inr (inr (inr (inr (inr (inr (inr (inr (inr (inl refl)))))))))),
+        (witness rs ok enough 14 refl (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inl refl))))))))))))))), tt))))))))) in
+    le_trans (distinct-cost nat-eq nine (tokens rs) separate-nine
+        (lookup nine (tokens rs) located)) (le_of_eq (tokens-size rs))
+
+-- Use the exact chronological raw positions and post-clear prefixes
+-- of the existing walk. Segment lists in firsthit are newest first.
+abbrev low : List ℕ
+low = drop 6 (trial (false,false))
+
+abbrev pub readings : List Read
+readings = [ sticky low, sticky (drop 5 (trial (false,false))),
+    direct (get_or trace 10 16), direct (get_or trace 12 16),
+    direct (get_or trace 13 16), direct (get_or trace 14 16),
+    sticky (trial (false,true)), sticky (trial (true,false)), sticky (trial (true,true)) ]
+
+active : (w : ℕ) → label w 16 ≡ false → w ≢ 16
+unfolding beq
+active w off eq = deny off (ap (λ x. label x 16) eq)
+
+before : Prefix 2 low
+unfolding beq
+before =
+    (1,(1,(1,(2,(2,(2,(1,(0,refl,
+        (inl refl), active 0 refl),
+        (inr (inr (inr (inr (inr (inr (inl refl))))))), active 12 refl),
+        (inr (inr (inr (inr (inr (inr (inr (inr (inl refl))))))))), active 6 refl),
+        (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inl refl)))))))))))), active 15 refl),
+        (inr (inr (inr (inr (inr (inr (inr (inr (inr (inl refl)))))))))), active 7 refl),
+        (inr (inr (inr (inr (inl refl))))), active 4 refl),
+        (inr (inr (inr (inr (inr (inl refl)))))), active 5 refl),
+        (inr (inr (inr (inr (inr (inr (inr (inl refl)))))))), active 13 refl)
+
+valid : Each legal readings
+unfolding beq
+valid = ((2,before),
+    ((3,(2,before,(inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inl refl))))))))))),active 14 refl)),
+    (tt,(tt,(tt,(tt,
+    ((1,(0,refl,(inr (inl refl)),active 1 refl)),
+    ((1,(0,refl,(inr (inr (inl refl))),active 8 refl)),
+    ((1,(0,refl,(inr (inr (inr (inl refl)))),active 9 refl)),tt)))))))))
+
+gather : (p : Read → Type 0) (rs : List Read) →
+    ((r : Read) → In r rs → p r) → Each p rs
+gather p [] all = tt
+gather p (r ∷ rs) all =
+    (all r (inl refl), gather p rs (λ x h. all x (inr h)))
+
+pub quoted-exact : Exact readings
+unfolding beq
+quoted-exact g equal =
+    let h = gather (λ r. answer event r ≡ answer g r) readings equal in
+    nine-sufficient g
+        (sym h.0, sym h.1.0, sym h.1.1.0, sym h.1.1.1.0, sym h.1.1.1.1.0,
+         sym h.1.1.1.1.1.0, sym h.1.1.1.1.1.1.0, sym h.1.1.1.1.1.1.1.0,
+         sym h.1.1.1.1.1.1.1.1.0)
+
+valid-reads : (rs : List Read) → Each legal rs → (r : Read) → In r rs → legal r
+valid-reads [] ok r h = absurd h
+valid-reads (x ∷ xs) ok r (inl eq) = subst legal (sym eq) ok.0
+valid-reads (x ∷ xs) ok r (inr more) = valid-reads xs ok.1 r more
+
+pub read-minimum :
+    ((r : Read) → In r readings → legal r) × Exact readings ×
+    (length (direct-words readings) ≡ 4) × (length readings ≡ 9) ×
+    ((rs : List Read) → ((r : Read) → In r rs → legal r) → Exact rs →
+        (length (direct-words readings) ≤ length (direct-words rs)) × (length readings ≤ length rs))
+read-minimum =
+    (valid-reads readings valid, quoted-exact, refl, refl,
+     λ rs ok exact. (four-raw rs ok exact, nine-necessary rs ok exact))

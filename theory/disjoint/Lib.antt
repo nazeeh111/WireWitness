@@ -1,0 +1,123 @@
+-- One reading is either a raw combinational alarm before an edge or
+-- a settled sticky level after it. A site (d,n,b) uses reset segment d
+-- with n trailing words omitted. Histories have newest word first.
+-- All observation positions are allowed. Empty prefixes are constants.
+-- This models no raw alarm on a reset edge. A reset clears sticky.
+-- Type C may be all candidate tables or a restricted family.
+from std.Bool use Bool, false, true, not, cond
+from std.List use List, [], ◌∷◌, length, drop
+from std.Logic use inl, inr, ◌⊎◌, ◌≢◌
+from std.Nat use ℕ, zero, suc, ◌≤◌, add-le-add, le_of_eq, le_trans, zero-le
+from std.Path use refl, ap, subst, ◌≡◌
+from firsthit use Listed, Occurs, total, fee, collect, latched
+
+abbrev pub Site : Type 0 → Type 0
+Site D = D × ℕ × Bool
+
+abbrev pub level : {W : Type 0} → (W → Bool) → List W → Bool → Bool
+level f xs false = latched f xs
+level f [] true = false
+level f (x ∷ xs) true = f x
+
+abbrev pub reading : {W D : Type 0} → (D → List W) → (W → Bool) → Site D → Bool
+reading drive f s = level f (drop s.1 (drive s.0)) s.2
+
+abbrev change : Bool → Bool → Bool
+change false b = b
+change true b = not b
+
+compare : (x y : Bool) → (x ≡ y) ⊎ (change x y ≡ true)
+compare false false = inl refl
+compare false true = inr refl
+compare true false = inr refl
+compare true true = inl refl
+
+mod _ {X : Type 0} where
+    size : (xs : List X) → length xs ≡ total (λ _. 1) xs
+    size [] = refl
+    size (x ∷ xs) = ap suc (size xs)
+
+    pay : (p : X → ℕ) → ((x : X) → p x ≤ 1) →
+        (xs : List X) → total p xs ≤ length xs
+    pay p bound [] = zero-le
+    pay p bound (x ∷ xs) = add-le-add (pay p bound xs) (bound x)
+
+    locate : (b : X → Bool) (xs : List X) → Occurs b xs →
+        (x : X) × Listed x xs × (b x ≡ true)
+    locate b [] h = absurd h
+    locate b (x ∷ xs) (inl here) = (x,inl refl,here)
+    locate b (x ∷ xs) (inr there) =
+        let r = locate b xs there in (r.0,inr r.1,r.2)
+
+mod _ {W D C : Type 0} (drive : D → List W) (f : W → Bool)
+      (alarm : C → W → Bool) (legal : W → Type 0) where
+    abbrev pub Diff : C → Site D → Bool
+    Diff c s = change (reading drive f s) (reading drive (alarm c) s)
+
+    abbrev pub Wrong : C → Type 0
+    Wrong c = (x : W) × legal x × (f x ≢ alarm c x)
+
+    abbrev pub Fits : C → List (Site D) → Type 0
+    Fits c [] = Unit {0}
+    Fits c (s ∷ ss) = (reading drive f s ≡ reading drive (alarm c) s) × Fits c ss
+
+    abbrev pub Sufficient : List (Site D) → Type 0
+    Sufficient ss = (c : C) → Fits c ss → (x : W) → legal x → f x ≡ alarm c x
+
+    inspect : (c : C) (ss : List (Site D)) → Fits c ss ⊎ Occurs (Diff c) ss
+    inspect c [] = inl tt
+    inspect c (s ∷ ss) = elim (compare (reading drive f s) (reading drive (alarm c) s)) [
+        inr bad ↦ inr (inl bad)
+      | inl ok ↦ elim (inspect c ss) [
+            inl fits ↦ inl (ok,fits)
+          | inr seen ↦ inr (inr seen) ] ]
+
+    pub detect : (c : C) → Wrong c → (ss : List (Site D)) → Sufficient ss → Occurs (Diff c) ss
+    detect c wrong ss exact = elim (inspect c ss) [
+        inl fits ↦ absurd (wrong.2 (exact c fits wrong.0 wrong.1))
+      | inr seen ↦ seen ]
+
+    -- If c can disagree only at one chosen site, every sufficient
+    -- subtest must keep that site, even allowing reordering and repetition.
+    pub essential : (c : C) → Wrong c → (s : Site D) (ss : List (Site D)) →
+        ((t : Site D) → Listed t ss → Diff c t ≡ true → t ≡ s) →
+        (kept : List (Site D)) → ((t : Site D) → Listed t kept → Listed t ss) →
+        Sufficient kept → Listed s kept
+    essential c wrong s ss only kept subset exact =
+        let r = locate (Diff c) kept (detect c wrong kept exact) in
+        subst (λ t. Listed t kept) (only r.0 (subset r.0 r.1) r.2) r.1
+
+    -- Count rival occurrences. Repeated observations still cost one
+    -- each. The separation condition quantifies over the entire drive.
+    abbrev pub Disjoint : List C → Type 0
+    Disjoint cs = (s : Site D) → fee Diff (λ _. 1) cs s ≤ 1
+
+    pub reading-bound : (cs : List C) → ((c : C) → Listed c cs → Wrong c) →
+        Disjoint cs → (ss : List (Site D)) → Sufficient ss → length cs ≤ length ss
+    reading-bound cs wrong separate ss exact =
+        le_trans (le_of_eq (size cs))
+            (le_trans (collect Diff (λ _. 1) cs ss (λ c h. detect c (wrong c h) ss exact))
+                (pay (fee Diff (λ _. 1) cs) separate ss))
+
+-- A finite certificate checks each raw and sticky response on each
+-- prefix of each drive segment. Dropping past the last value yields [].
+mod _ {W C : Type 0} (f : W → Bool) (alarm : C → W → Bool) (cs : List C) where
+    abbrev pub count : List W → Bool → ℕ
+    count xs b = total (λ c. cond (change (level f xs b) (level (alarm c) xs b)) 1 0) cs
+
+    abbrev pair : List W → Type 0
+    pair xs = (count xs false ≤ 1) × (count xs true ≤ 1)
+
+    abbrev pub Prefixes : List W → Type 0
+    Prefixes [] = pair []
+    Prefixes (x ∷ xs) = pair (x ∷ xs) × Prefixes xs
+
+    choose : (xs : List W) → pair xs → (b : Bool) → count xs b ≤ 1
+    choose xs h false = h.0
+    choose xs h true = h.1
+
+    pub every-prefix : (xs : List W) → Prefixes xs → (n : ℕ) (b : Bool) → count (drop n xs) b ≤ 1
+    every-prefix [] h zero b = choose [] h b
+    every-prefix [] h (suc n) b = choose [] h b
+    every-prefix (x ∷ xs) h zero b = choose (x ∷ xs) h.0 b
+    every-prefix (x ∷ xs) h (suc n) b = every-prefix xs h.1 n b
