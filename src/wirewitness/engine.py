@@ -54,15 +54,18 @@ class Netlist:
 
 
 class Project(Netlist):
-    def __init__(self, cfg, sources, *, design=None, seconds=90):
+    def __init__(self, cfg, sources, *, design=None, seconds=90, port_aliases=False):
         super().__init__(cfg, sources, design=design, seconds=seconds)
         self.circuit = Circuit(self.design, self.spec)
-        self.window = Window(self.circuit, origin=self.origin)
+        self.port_aliases = port_aliases
+        self.window = Window(self.circuit, origin=self.origin, port_aliases=port_aliases)
 
     def fresh(self):
         """Rebuild just the lazy graph. Source elaboration can be safely reused."""
         self.check_origin(self.origin)
-        return Project(deepcopy(self.cfg), self.sources, design=self.design)
+        return Project(
+            deepcopy(self.cfg), self.sources, design=self.design, port_aliases=self.port_aliases
+        )
 
     def search(self, budget, shrink=True, *, full_model=False, min_data=False, counter=False):
         w = self.window
@@ -174,13 +177,14 @@ class Result:
             files["source_tb.sv"] = tb
         return files
 
-    def validate(self, timeout=120):
+    def validate(self, timeout=120, *, fixed_observations=False):
         self.eda = check_eda(
             self.hardware(),
             self.project.sources,
             timeout,
             circuit=self.project.circuit,
             observer=self.record,
+            fixed_observations=fixed_observations,
             pins=probe_map(self.w, self.detector) if self.detector else None,
         )
         return self.eda

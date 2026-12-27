@@ -1,0 +1,71 @@
+{
+  "cases": {
+    "16x8/boolean": {
+      "compile_ns": 235361068,
+      "diagnostic": "input0.sv:105: ERROR:Can't resolve task name `$error'.",
+      "exit": 2,
+      "outcome": "rejected"
+    },
+    "16x8/cube": {
+      "compile_ns": 235482440,
+      "diagnostic": "input0.sv:105: ERROR:Can't resolve task name `$error'.",
+      "exit": 2,
+      "outcome": "rejected"
+    },
+    "64x8/boolean": {
+      "compile_ns": 232592072,
+      "diagnostic": "input0.sv:105: ERROR:Can't resolve task name `$error'.",
+      "exit": 2,
+      "outcome": "rejected"
+    },
+    "64x8/cube": {
+      "compile_ns": 235122052,
+      "diagnostic": "input0.sv:105: ERROR:Can't resolve task name `$error'.",
+      "exit": 2,
+      "outcome": "rejected"
+    },
+    "8x16/boolean": {
+      "compile_ns": 235118758,
+      "diagnostic": "input0.sv:105: ERROR:Can't resolve task name `$error'.",
+      "exit": 2,
+      "outcome": "rejected"
+    },
+    "8x16/cube": {
+      "compile_ns": 234955566,
+      "diagnostic": "input0.sv:105: ERROR:Can't resolve task name `$error'.",
+      "exit": 2,
+      "outcome": "rejected"
+    },
+    "8x64/boolean": {
+      "compile_ns": 233545256,
+      "diagnostic": "input0.sv:105: ERROR:Can't resolve task name `$error'.",
+      "exit": 2,
+      "outcome": "rejected"
+    },
+    "8x64/cube": {
+      "compile_ns": 233594410,
+      "diagnostic": "input0.sv:105: ERROR:Can't resolve task name `$error'.",
+      "exit": 2,
+      "outcome": "rejected"
+    },
+    "8x8/boolean": {
+      "compile_ns": 235890133,
+      "diagnostic": "input0.sv:105: ERROR:Can't resolve task name `$error'.",
+      "exit": 2,
+      "outcome": "rejected"
+    },
+    "8x8/cube": {
+      "compile_ns": 419370006,
+      "diagnostic": "input0.sv:105: ERROR:Can't resolve task name `$error'.",
+      "exit": 2,
+      "outcome": "rejected"
+    }
+  },
+  "compiler": "045c1fbfa614b3d3b162c450d1b9161b76a7307c",
+  "inputs": {
+    "PROTOCOL.md": "90bca27d264a9bd724f7ed7b09f00bc0200f46ed047805b39ccdbd9cdf625bc1",
+    "adapter.sv": "156664d6bf449ccea9756cab78bd8560c1b319b090bc7b12c70789c595ff45e0",
+    "axis_adapter.v": "42e8a1289d4aa2dfd90785c983d3f5790c9c4a2cb957cfd42ea1d39435032c67",
+    "project.json": "3e9bfa12a3a44286ee5e42a59f823a4245259a0985c4c82271d7d9b9029ff3b3"
+  }
+}

@@ -151,6 +151,23 @@ JOBS = [
         ("tag-check", "tag-certificate"),
     ),
     (
+        "quotient",
+        "theory/quotient/Lib.antt",
+        (),
+        (
+            "equivalent",
+            "canonical",
+            "forward",
+            "restore",
+            "transfer",
+            "stable-mask",
+            "mask-equal",
+            "bit-laws",
+            "shared-fixed",
+            "dormant-only",
+        ),
+    ),
+    (
         "observability",
         "theory/src/Lib.antt",
         (),

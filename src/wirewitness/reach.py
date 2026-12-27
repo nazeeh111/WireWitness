@@ -47,11 +47,13 @@ def contains(g, refs, states):
 class Transition:
     """Use a separate graph for the reset image and for a normal edge."""
 
-    def __init__(self, w, registers, reset):
+    def __init__(self, w, registers, reset, *, mask=None):
         c = Circuit(w.circuit.design, replace(w.spec, start="reset" if reset else "any"))
         self.graph = g = c.graph
         self.before = [] if reset else [guarded_read(c, q, 0) for q in registers]
         self.after = [guarded_read(c, q, 0 if reset else 1) for q in registers]
+        if mask is not None:
+            self.after = mask.project(g, self.after)
         self.allow = TRUE if reset else g.all(e.predicate(c, 0) for e in w.constraints)
         self.reset = reset
 
@@ -120,12 +122,12 @@ class Transition:
 
 
 class Domain:
-    def __init__(self, w, record, budget, *, registers=None):
+    def __init__(self, w, record, budget, *, registers=None, mask=None):
         self.registers = registers = sorted(w.circuit.ff if registers is None else registers)
         if len(registers) > MAX_BITS:
             raise Limit(f"Reachability supports at most {MAX_BITS} register bits. No verdict.")
-        reset = Transition(w, registers, True)
-        step = Transition(w, registers, False)
+        reset = Transition(w, registers, True, mask=mask)
+        step = Transition(w, registers, False, mask=mask)
         self.reset_independent = not any(k.startswith("q:") for k in reset.graph.names.values())
         if record is None:
             require(budget is not None, "No reset-closure certificate")
@@ -160,10 +162,18 @@ class Domain:
         self.problems.append(reset.closure(self.states))
         self.problems.extend(step.closure(self.states, i) for i in range(len(rows)))
         refs = [guarded_read(w.circuit, q, 0) for q in registers]
+        # Only trials can pass a mask. The normalized state is a
+        # representative, not necessarily an actual flop assignment.
+        if mask is not None:
+            self.problems.append(mask.question(w, registers))
+            refs = mask.project(w.graph, refs)
+        self.mask = mask
         self.member = contains(w.graph, refs, self.states)
 
     def path(self, model):
         state = sum(int(model[f"q:{q}"]) << i for i, q in enumerate(self.registers))
+        if self.mask is not None and (state >> self.mask.enable & 1) != self.mask.active:
+            state &= ~sum(1 << i for i in self.mask.payload)
         require(state in self.states, "Execution starts outside the reachable set")
         i = self.states.index(state)
         path = []

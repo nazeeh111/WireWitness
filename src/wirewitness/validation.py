@@ -251,7 +251,7 @@ def _reachable(graph):
     return {i: node for i, node in enumerate(graph["nodes"], 2) if i in live}
 
 
-def _word_miter(circuit, record, guard, taps, *, reference=False):
+def _word_miter(circuit, record, guard, taps, *, reference=False, fixed_observations=False):
     """Build a second reference straight from the proof record.
 
     Compare against the two original guard images before they are merged
@@ -268,6 +268,14 @@ def _word_miter(circuit, record, guard, taps, *, reference=False):
             if isinstance(term, str):
                 name, age = term.rsplit("@", 1)
                 oldest[name] = max(int(age), oldest.get(name, 0))
+    if fixed_observations:
+        # A replacement trigger may read declared pins unused by the
+        # reference. Derive their positions from the original project.
+        spec = circuit.spec
+        require(not guard and not spec.last and not spec.candidates, "Expected fixed current pins")
+        bus = {label: 0 for label, _ in circuit.expand(spec.observed)}
+        require(oldest.items() <= bus.items(), "Detector uses an unlisted pin")
+        oldest = bus
     pins = sorted(oldest)
     expected = [circuit.wires(name)[0] for name in pins] or ["0"]
     require(
@@ -323,11 +331,16 @@ def _word_miter(circuit, record, guard, taps, *, reference=False):
     return "\n".join([*code, "endmodule", ""]), len(pins)
 
 
-def check_observer(job, circuit, rtl, record, timeout, taps):
+def check_observer(job, circuit, rtl, record, timeout, taps, *, fixed_observations=False):
     """Check all probe histories at the decision edge with no DUT assumptions."""
     require(rtl in ("monitor.sv", "guard.sv", "reference.sv"), "Unexpected observer file")
     text, pins = _word_miter(
-        circuit, record, rtl == "guard.sv", taps["bits"], reference=rtl == "reference.sv"
+        circuit,
+        record,
+        rtl == "guard.sv",
+        taps["bits"],
+        reference=rtl == "reference.sv",
+        fixed_observations=fixed_observations,
     )
     (job / "word.sv").write_text(text)
     count = circuit.spec.last + 1
@@ -343,7 +356,9 @@ def check_observer(job, circuit, rtl, record, timeout, taps):
     return {"pin_bits": pins, "samples": count, "word_bits": pins * count}
 
 
-def check_eda(files, sources, timeout=120, *, circuit=None, observer=None, pins=None):
+def check_eda(
+    files, sources, timeout=120, *, circuit=None, observer=None, pins=None, fixed_observations=False
+):
     """Re-run, never merely parse the producer's logs or execute bundle scripts."""
     result = {}
     with TemporaryDirectory(prefix="ww-audit-") as directory:
@@ -402,7 +417,7 @@ def check_eda(files, sources, timeout=120, *, circuit=None, observer=None, pins=
                 result["state_relation"] = "all_binary_transitions"
             else:
                 result["observer_equivalence"] = check_observer(
-                    job, circuit, rtl, observer, timeout, taps
+                    job, circuit, rtl, observer, timeout, taps, fixed_observations=fixed_observations
                 )
             if "attached.sv" in files:
                 require(pins is not None, "Missing pin map for source attachment")
