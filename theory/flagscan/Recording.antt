@@ -1,0 +1,281 @@
+from Prim.Native.Nat use ℕ, zero, suc, bit_and, bit_or, bit_xor, ◌^◌, ◌*◌, ◌%◌, ◌/◌, ◌-◌, ◌+◌, ◌<◌
+from std.Bool use Bool, true, false, not, beq, ◌&&◌, ◌||◌
+from std.Path use refl, ap, sym, ◌∙◌, ◌≡◌
+from native.Bits use test_bit, bit_not, zero-test_bit, test_bit-bit_or, test_bit-bit_and, test_bit-bit_xor
+from native.Bits use test_bit-two-pow, test_bit-two-pow-sub-one, test_bit-bit_not
+from native.Bits use test_bit-div-two-pow, test_bit-mul-two-pow, test_bit-mul-two, test_bit-mod-two-pow
+from native.Bool use ltb, leb, eqb, ltb-eq-true_iff, leb-eq-true_iff
+from native.Nat use suc-sub-suc, sub-zero, le_of_suc-le, zero-lt-suc
+from std.Bool use true≢false
+from std.Logic use inl, inr, ◌⊎◌
+from native.Nat use le_trans, lt_of_not-le
+from native.Decide use dec_le
+
+-- Physical lane order 0, 1, 2. Ages are 0, 127, 31 clocks respectively.
+-- Bit i refers to active sample i. The sole exception is the reset trace,
+-- whose bit 0 is one sampled edge before active sample 0.
+abbrev pub Lane : Type 0
+Lane = ℕ × ℕ × ℕ
+abbrev pub Taps : Type 0
+Taps = Lane × Lane × Lane
+abbrev pub Flags : Type 0
+Flags = ℕ × ℕ × ℕ × ℕ
+abbrev pub Bits : Type 0
+Bits = Bool × Bool × Bool
+
+-- The two raw payload rails indicate exactly zero and exactly one.
+-- Both may be low at an unmarked sample. Simultaneous highs are invalid.
+abbrev pub Raw : Lane → Type 0
+Raw l = (bit_and l.1 l.2 ≡ 0) × (bit_and l.0 (bit_or l.1 l.2) ≡ l.0)
+abbrev unpack : Lane → ℕ → Bits
+unpack l i = (test_bit l.0 i, test_bit l.1 i, test_bit l.2 i)
+abbrev pub Honest : Bits → Type 0
+Honest b = ((b.1 && b.2) ≡ false) × ((b.0 && (b.1 || b.2)) ≡ b.0)
+
+pub raw-at : (l : Lane) → Raw l → (i : ℕ) → Honest (unpack l i)
+raw-at l h i =
+    (sym (test_bit-bit_and l.1 l.2 i) ∙ ap (λ x. test_bit x i) h.0 ∙ zero-test_bit i,
+     (λ j. test_bit l.0 i && sym (test_bit-bit_or l.1 l.2 i) j) ∙
+        sym (test_bit-bit_and l.0 (bit_or l.1 l.2) i) ∙ ap (λ x. test_bit x i) h.1)
+
+-- Select, align and fuse packed columns.
+abbrev select : Lane → Lane
+select l = (l.0, bit_and l.0 l.1, bit_and l.0 l.2)
+abbrev shift : ℕ → Lane → Lane
+shift k l = (l.0 / 2 ^ k, l.1 / 2 ^ k, l.2 / 2 ^ k)
+abbrev fuse : Lane → Lane → Lane
+fuse x y = (bit_or x.0 y.0, bit_or x.1 y.1, bit_or x.2 y.2)
+abbrev pub packed : Taps → Lane
+packed x = fuse (select x.0) (fuse (shift 127 (select x.1)) (shift 31 (select x.2)))
+
+-- Independently read real sample positions for source launch j.
+abbrev arrival : Lane → ℕ → Bits
+arrival l i =
+    let b = unpack l i in (b.0, b.0 && b.1, b.0 && b.2)
+abbrev join : Bits → Bits → Bits
+join x y = (x.0 || y.0, x.1 || y.1, x.2 || y.2)
+abbrev pub source : Taps → ℕ → Bits
+source x j = join (arrival x.0 j) (join (arrival x.1 (127 + j)) (arrival x.2 (31 + j)))
+
+selected : (l : Lane) (i : ℕ) → unpack (select l) i ≡ arrival l i
+selected l i = λ r. (test_bit l.0 i, test_bit-bit_and l.0 l.1 i r, test_bit-bit_and l.0 l.2 i r)
+
+pub shifted : (k : ℕ) (l : Lane) (j : ℕ) → unpack (shift k (select l)) j ≡ arrival l (k + j)
+shifted k l j =
+    let p = select l in
+    (λ r. (test_bit-div-two-pow k p.0 j r, test_bit-div-two-pow k p.1 j r,
+           test_bit-div-two-pow k p.2 j r)) ∙ selected l (k + j)
+
+fused : (x y : Lane) (j : ℕ) → unpack (fuse x y) j ≡ join (unpack x j) (unpack y j)
+fused x y j = λ r. (test_bit-bit_or x.0 y.0 j r, test_bit-bit_or x.1 y.1 j r,
+                   test_bit-bit_or x.2 y.2 j r)
+
+pub aligned : (x : Taps) (j : ℕ) → unpack (packed x) j ≡ source x j
+aligned x j =
+    let b = shift 127 (select x.1) in
+    let c = shift 31 (select x.2) in
+    let both = fused b c j ∙ (λ r. join (shifted 127 x.1 j r) (shifted 31 x.2 j r)) in
+    fused (select x.0) (fuse b c) j ∙ (λ r. join (selected x.0 j r) (both r))
+
+-- A source may have no reading, any number of clear readings, or any
+-- number of high readings. A mix of clear and high is ruled out.
+abbrev pub Three : Bits → Type 0
+Three b = (b ≡ (false, false, false)) ⊎
+    ((b ≡ (true, true, false)) ⊎ (b ≡ (true, false, true)))
+classify : (b : Bits) → b.0 ≡ (b.1 || b.2) → (b.1 && b.2) ≡ false → Three b
+classify (v, false, false) p q = inl (λ r. (p r, false, false))
+classify (v, false, true) p q = inr (inr (λ r. (p r, false, true)))
+classify (v, true, false) p q = inr (inl (λ r. (p r, true, false)))
+classify (v, true, true) p q = absurd (true≢false q)
+
+abbrev consistent : Lane → Type 0
+consistent l = (l.0 ≡ bit_or l.1 l.2) × (bit_and l.1 l.2 ≡ 0)
+pub event-at : (x : Taps) → consistent (packed x) → (j : ℕ) → Three (source x j)
+event-at x h j =
+    let z = packed x in
+    let a = aligned x j in
+    let c = ap (λ n. test_bit n j) h.0 ∙ test_bit-bit_or z.1 z.2 j in
+    let d = sym (test_bit-bit_and z.1 z.2 j) ∙ ap (λ n. test_bit n j) h.1 ∙ zero-test_bit j in
+    classify (source x j)
+        (sym (λ r. (a r).0) ∙ c ∙ (λ r. (a r).1 || (a r).2))
+        (sym (λ r. (a r).1 && (a r).2) ∙ d)
+
+-- Due at 134 through 899, after 127 cycles of latency and seven skipped
+-- launches. No word on the flag bus is used to infer a source event.
+abbrev band : ℕ
+band = bit_not 900 (2 ^ (127 + 7) - 1)
+abbrev ready : ℕ → Bool
+ready t = not (ltb t (127 + 7))
+abbrev postpone : ℕ → ℕ
+postpone n = bit_and band (n * 2 ^ 127)
+
+pub band-at : (t : ℕ) → t < 900 → test_bit band t ≡ ready t
+band-at t inside =
+    test_bit-bit_not 900 (2 ^ (127 + 7) - 1) t ∙
+    (λ r. (ltb-eq-true_iff t 900).1 inside r && not (test_bit-two-pow-sub-one (127 + 7) t r))
+
+drop-guard : (t : ℕ) (b : Bool) → (ready t && (leb 127 t && b)) ≡ (ready t && b)
+drop-guard t b = elim (dec_le 134 t)
+    [ yes h ↦
+        let shift-ok = le_trans ((leb-eq-true_iff 127 134).0 refl) h in
+        (λ r. ready t && ((leb-eq-true_iff 127 t).1 shift-ok r && b))
+    | no early ↦
+        let p = (ltb-eq-true_iff t 134).1 (lt_of_not-le early) in
+        (λ r. not (p r) && (leb 127 t && b)) ∙ sym (λ r. not (p r) && b) ]
+
+pub postponed : (n t : ℕ) → t < 900 →
+    test_bit (postpone n) t ≡ (ready t && test_bit n (t - 127))
+postponed n t inside =
+    test_bit-bit_and band (n * 2 ^ 127) t ∙
+    (λ r. band-at t inside r && test_bit-mul-two-pow 127 n t r) ∙
+    drop-guard t (test_bit n (t - 127))
+
+-- The prior sticky bit depends only on strictly earlier alarms. Check
+-- the column recurrence, then prove by induction that it has this meaning.
+abbrev pub earlier : (ℕ → Bool) → ℕ → Bool
+earlier a zero = false
+earlier a (suc i) = earlier a i || a i
+
+abbrev feedback : ℕ → ℕ → ℕ
+feedback s a = ((bit_or s a) * 2) % 2 ^ 900
+
+next-bit : (n i : ℕ) → test_bit (n * 2) (suc i) ≡ test_bit n i
+next-bit n i =
+    test_bit-mul-two n (suc i) ∙
+    (λ r. (leb-eq-true_iff 1 (suc i)).1 (zero-lt-suc i) r &&
+        test_bit n ((suc-sub-suc i 0 ∙ sub-zero i) r))
+
+clip : (n i : ℕ) → i < 900 → test_bit (n % 2 ^ 900) i ≡ test_bit n i
+clip n i h = test_bit-mod-two-pow 900 n i ∙
+    (λ r. (ltb-eq-true_iff i 900).1 h r && test_bit n i)
+
+pub sticky-at : (s a : ℕ) → s ≡ feedback s a →
+    (t : ℕ) → t < 900 → test_bit s t ≡ earlier (test_bit a) t
+sticky-at s a h zero inside =
+    let x = bit_or s a in
+    ap (λ n. test_bit n 0) h ∙ clip (x * 2) 0 inside ∙ test_bit-mul-two x 0
+sticky-at s a h (suc i) inside =
+    let x = bit_or s a in
+    ap (λ n. test_bit n (suc i)) h ∙ clip (x * 2) (suc i) inside ∙ next-bit x i ∙
+        test_bit-bit_or s a i ∙
+        (λ r. sticky-at s a h i (le_of_suc-le inside) r || test_bit a i)
+
+abbrev epoch : ℕ
+epoch = (2 ^ 900 - 1) * 2
+pub reset-at : (rst : ℕ) → rst ≡ epoch →
+    (test_bit rst 0 ≡ false) × ((t : ℕ) → t < 900 → test_bit rst (suc t) ≡ true)
+reset-at rst p =
+    (ap (λ n. test_bit n 0) p ∙ test_bit-mul-two (2 ^ 900 - 1) 0,
+     λ t h. ap (λ n. test_bit n (suc t)) p ∙ next-bit (2 ^ 900 - 1) t ∙
+        test_bit-two-pow-sub-one 900 t ∙ (ltb-eq-true_iff t 900).1 h)
+
+-- A mismatch in Known at exactly one bit, with all other wires unchanged.
+abbrev delta : Flags → Flags → Type 0
+delta f g = (g.0 ≡ f.0) × (bit_xor g.1 f.1 ≡ 2 ^ 141) × (g.2 ≡ f.2) × (g.3 ≡ f.3)
+abbrev pub Difference : Flags → Flags → ℕ → Type 0
+Difference f g t =
+    (test_bit g.0 t ≡ test_bit f.0 t) ×
+    (not (beq (test_bit g.1 t) (test_bit f.1 t)) ≡ eqb t 141) ×
+    (test_bit g.2 t ≡ test_bit f.2 t) × (test_bit g.3 t ≡ test_bit f.3 t)
+
+pub changed-at : (f g : Flags) → delta f g → (t : ℕ) → Difference f g t
+changed-at f g h t =
+    let at : ℕ → Bool = λ n. test_bit n t in
+    (ap at h.0, sym (test_bit-bit_xor g.1 f.1 t) ∙ ap at h.1 ∙ test_bit-two-pow 141 t,
+     ap at h.2, ap at h.3)
+
+-- Source-only expectation at a single pre-edge sample. Alarm depends
+-- strictly on this launch, while Sticky folds all earlier expected alarms.
+abbrev pub pulse : Taps → ℕ → Bits
+pulse x t =
+    let b = source x (t - 127) in
+    (ready t, ready t && b.0, ready t && b.2)
+abbrev pub Row : Taps → Flags → ℕ → Type 0
+Row x f t =
+    (test_bit f.0 t ≡ (pulse x t).0) × (test_bit f.1 t ≡ (pulse x t).1) ×
+    (test_bit f.2 t ≡ (pulse x t).2) ×
+    (test_bit f.3 t ≡ earlier (λ j. (pulse x j).2) t)
+
+abbrev exact-flags : Taps → Flags → Type 0
+exact-flags x f =
+    (f.0 ≡ band) × (f.1 ≡ postpone (packed x).0) ×
+    (f.2 ≡ postpone (packed x).2) × (f.3 ≡ feedback f.3 f.2)
+
+alarm-at : (x : Taps) (f : Flags) → exact-flags x f →
+    (t : ℕ) → t < 900 → test_bit f.2 t ≡ (pulse x t).2
+alarm-at x f h t inside =
+    ap (λ a. test_bit a t) h.2 ∙ postponed (packed x).2 t inside ∙
+        (λ r. ready t && (aligned x (t - 127) r).2)
+
+prefix : (x : Taps) (f : Flags) → exact-flags x f →
+    (t : ℕ) → t < 900 →
+    earlier (test_bit f.2) t ≡ earlier (λ j. (pulse x j).2) t
+prefix x f h zero inside = refl
+prefix x f h (suc i) inside =
+    let prior = le_of_suc-le inside in
+    λ r. prefix x f h i prior r || alarm-at x f h i prior r
+
+pub row-at : (x : Taps) (f : Flags) → exact-flags x f →
+    (t : ℕ) → t < 900 → Row x f t
+row-at x f h t inside =
+    (ap (λ v. test_bit v t) h.0 ∙ band-at t inside,
+     ap (λ k. test_bit k t) h.1 ∙ postponed (packed x).0 t inside ∙
+        (λ r. ready t && (aligned x (t - 127) r).0),
+     alarm-at x f h t inside,
+     sticky-at f.3 f.2 h.3 t inside ∙ prefix x f h t inside)
+
+-- Samples preceding a tap's age do not come from active launches.
+-- The reset-to-zero expectation applies only where the mark is high.
+abbrev padded : ℕ → Lane → Type 0
+padded k l =
+    let prior = l.0 % 2 ^ k in
+    (bit_and prior l.1 ≡ prior) × (bit_and prior l.2 ≡ 0)
+
+abbrev pub Prehistory : ℕ → Lane → Type 0
+Prehistory k l = (i : ℕ) → i < k → test_bit l.0 i ≡ true →
+    (test_bit l.1 i ≡ true) × (test_bit l.2 i ≡ false)
+
+pub prehistory : (k : ℕ) (l : Lane) → padded k l → Prehistory k l
+prehistory k l h i early marked =
+    let prior = l.0 % 2 ^ k in
+    let present = test_bit-mod-two-pow k l.0 i ∙
+        (λ r. (ltb-eq-true_iff i k).1 early r && marked r) in
+    (sym (λ r. present r && test_bit l.1 i) ∙ sym (test_bit-bit_and prior l.1 i) ∙
+        ap (λ n. test_bit n i) h.0 ∙ present,
+     sym (λ r. present r && test_bit l.2 i) ∙ sym (test_bit-bit_and prior l.2 i) ∙
+        ap (λ n. test_bit n i) h.1 ∙ zero-test_bit i)
+
+-- Every input to Columns is a physical column, never an inferred event,
+-- an aligned launch mask, a packed verdict or an expected report history.
+abbrev pub Columns : ℕ → Taps → Flags → Flags → Type 0
+Columns rst x f g =
+    (rst ≡ epoch) × Raw x.0 × Raw x.1 × Raw x.2 × consistent (packed x) ×
+    exact-flags x f × delta f g × padded 127 x.1 × padded 31 x.2
+
+abbrev pub Capture : ℕ → Taps → Flags → Flags → Type 0
+Capture rst x f g =
+    (test_bit rst 0 ≡ false) × Prehistory 127 x.1 × Prehistory 31 x.2 ×
+    ((j : ℕ) → j < 900 → Three (source x j)) ×
+    ((t : ℕ) → t < 900 →
+        (test_bit rst (suc t) ≡ true) × Honest (unpack x.0 t) ×
+        Honest (unpack x.1 t) × Honest (unpack x.2 t) × Row x f t × Difference f g t)
+
+pub sound : (rst : ℕ) (x : Taps) (f g : Flags) → Columns rst x f g → Capture rst x f g
+sound rst x f g h =
+    let reset = reset-at rst h.0 in
+    (reset.0, prehistory 127 x.1 h.7, prehistory 31 x.2 h.8,
+     (λ j _. event-at x h.4 j), λ t inside.
+        (reset.1 t inside, raw-at x.0 h.1 t, raw-at x.1 h.2 t, raw-at x.2 h.3 t,
+         row-at x f h.5 t inside, changed-at f g h.6 t))
+
+-- Every sampled input is visible in the type of the checked declaration.
+pub literal : Capture @RESET@
+    @LANES@
+    @GOOD@
+    @BAD@
+literal = sound @RESET@
+    @LANES@
+    @GOOD@
+    @BAD@
+    (refl, (refl, refl), (refl, refl), (refl, refl), (refl, refl),
+     (refl, refl, refl, refl), (refl, refl, refl, refl), (refl, refl), (refl, refl))

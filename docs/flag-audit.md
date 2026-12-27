@@ -13,6 +13,20 @@ The event is a high `filter_i` input on a 128-stage OpenTitan filter. The record
 
 The first trace is a negative control. We changed just the Known bit for one sampled interval in a copy of an Icarus VCD. Both scans use the same [installed design](../integration/erasures/qualified/word.md). A mismatch in a new capture could also indicate a wiring, reset or sampling error.
 
+## Why the three marks tell different stories
+
+The hypothesis here is that a single mark was misrecorded. Keep every recorded payload unchanged. The words in the table are in VCD order, bit 2 first. Each row uses a different physical lane.
+
+| Sample | Presence | Payload | Lane for launch 14 | If this mark could be high |
+| ---: | :---: | :---: | ---: | --- |
+| 14 | `110` | `001` | 0 | A high mark would deliver 1. That could explain Known but would also require Alarm. |
+| 45 | `010` | `x0x` | 2 | The unobserved payload can be 0. This permits a known clear. |
+| 141 | `100` | `1xx` | 1 | A 0 at the final opportunity also permits a known clear. |
+
+The low mark at 14 normally makes that payload irrelevant. If you instead hypothesize that the mark was high, the stored 1 must be respected. Only the two later marks can explain the full altered flag word in this local test. Rechecking the flags alone cannot determine which mark, if any, was recorded incorrectly.
+
+[Read the two concrete AnTT checks](verification.md#checking-the-900-edge-opentitan-trace). One proves the local contradiction and the three counterfactuals without a native extension. The other checks reset, warmup, alignment and all four flags across both recordings using the native `nat` extension. Use a checkout containing `make flag-proof` for these additional checks. The 0.7.0 downloads contain the original VCDs and native scan evidence.
+
 ## Replay both captures
 
 Download **flag-lab.zip** under **Evidence**. It contains both VCDs, the original RTL and notices, the monitor, and the scan evidence. Use [WireWitness with the pinned EDA suite](install.md). Run the following inside the unpacked directory. For a wheel installation, replace `ww` with `wirewitness`. For a checkout or the Linux archive, use the full path to its `ww` launcher.

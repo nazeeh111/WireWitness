@@ -8,7 +8,7 @@ KIT = build/community
 export PYTHONDONTWRITEBYTECODE := 1
 export PYTHONPATH := $(CURDIR)/src
 
-.PHONY: help pipeline-proof erasure-proof allocation-study allocation-proof allocation-placed allocation-compare ram-study ram-proof serv-study serv-proof pulse-study pulse-proof pulse-compare access-proof access-study memory-study memory-proof wide-axi window-proof window-study horizon-study horizon-proof tape-proof recurrence filters filter-proof restart-proof scan-study scan-proof scan-check source bootstrap kernel community community-deps check-logic quote adaptive-proof tracking-proof channel-proof axis-proof cell-proof channels peripherals channel-map lut-proof check-tour doctor test test-all test-ui test-live test-portable stress-observer demo studio tour bench integrated scaling scope arbiter fifo wheel release
+.PHONY: help pipeline-proof erasure-proof allocation-study allocation-proof allocation-placed allocation-compare ram-study ram-proof serv-study serv-proof pulse-study pulse-proof pulse-compare access-proof access-study memory-study memory-proof wide-axi window-proof window-study horizon-study horizon-proof tape-proof recurrence filters filter-proof restart-proof scan-study scan-proof flag-proof scan-check source bootstrap kernel community community-deps check-logic quote adaptive-proof tracking-proof channel-proof axis-proof cell-proof channels peripherals channel-map lut-proof check-tour doctor test test-all test-ui test-live test-portable stress-observer demo studio tour bench integrated scaling scope arbiter fifo wheel release
 
 help:
 	@printf '%s\n' \
@@ -33,6 +33,7 @@ help:
 	  'make test-live     Exercise a real local HTTP studio from inspection to replay evidence' \
 	  'make tour          Rebuild all six recorded experiments for the offline studio' \
 	  'make scan-proof    Recheck four whole AXI timelines and reading advice with both AnTT kernels' \
+	  'make flag-proof    Check one lost launch and all 900 flag words against two VCDs' \
 	  'make allocation-study  Rebuild, route and check the OpenTitan probe and memory curve' \
 	  'make erasure-proof     Check sparse tables and prices with missing observations' \
 	  'make pipeline-proof    Prove priced pipeline menus and an impossible deadline' \
@@ -327,6 +328,11 @@ SCAN_SRC = integration/axis_scan
 scan-proof:
 	$(PYTHON) tools/check_scan_quote.py --out build/axis-scan.json
 	$(PYTHON) tools/check_scan_quote.py docs/evidence/axis_scan/refill --out build/scan-export.json
+
+flag-proof:
+	$(PYTHON) tools/check_flag_quote.py --out build/flag-local.json
+	$(PYTHON) tools/check_flag_quote.py --all-edges --out build/flag-all.json
+	$(PYTHON) tests/check_flag_rejections.py
 
 scan-study:
 	$(PYTHON) benchmarks/scan/audit.py

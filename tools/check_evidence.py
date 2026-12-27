@@ -22,6 +22,8 @@ from check_channel import source as channel_source
 from check_erasure_quote import LIBRARIES as ERASURE_LIBRARIES
 from check_filter_quote import CLAIMS as FILTER_CLAIMS
 from check_filter_quote import LIBRARIES as FILTER_IMPORTS
+from check_flag_quote import IMPORTS as FLAG_IMPORTS
+from check_flag_quote import source as flag_source
 from check_pipeline_quote import LIBRARIES as PIPELINE_LIBRARIES
 from check_scan_quote import CASES as SCAN_CASES
 from check_scan_quote import source as scan_source
@@ -521,6 +523,21 @@ def check(compared=None):
         "Changed SERV RAM implementation or statement set",
     )
     receipts["serv/quoted"] = serv
+    for whole, key in ((False, "flag-local"), (True, "flag-all")):
+        text, goals, inputs = flag_source(whole=whole)
+        proof = read(EVIDENCE / (key + ".json"))
+        imports = {} if whole else {p: sha(ROOT / p) for p in FLAG_IMPORTS.values()}
+        ensure(
+            proof["inputs"] == inputs
+            and proof["imports"] == imports
+            and proof["source"] == hash_bytes(text.encode())
+            and proof["upstream"] == REVISION
+            and proof["extensions"] == (["nat"] if whole else [])
+            and proof["content"]["lines"] > 0
+            and set(proof["statements"]) == set(goals),
+            f"Stale filter recording or quotation in {key}",
+        )
+        receipts[key] = proof
     receipts.update(scheduled_receipts(recorded["steps"][-1]["sha256"]))
     receipts.update(pipeline_receipts(recorded["steps"][-1]["sha256"]))
     receipts.update(pipeline_receipts(recorded["steps"][-1]["sha256"], losses=True))

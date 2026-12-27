@@ -105,6 +105,8 @@ A collision forces every exact observer to distinguish that pair of legal execut
 
 **Research preview.** The model is single-clock and two-state. `build` checks a stated window. `track` can cover every legal finite run from reset. A search limit leaves the question open. RTL elaboration, readers and the host construction of proof questions remain trusted. Yosys SAT, ABC PDR, simulation and placement are separate checks. No physical board results are claimed.
 
+[Check a captured trigger in AnTT](docs/verification.md#checking-the-900-edge-opentitan-trace). The two proofs start with the sampled physical vectors and explain why the changed Known bit alone contradicts the taps. The full recording check covers 900 edges and 766 deadlines. It uses the native `nat` extension. The single-deadline proof uses no native extension.
+
 [Proof sources and assumptions](docs/verification.md) · [Architecture](docs/architecture.md) · [Related work](docs/research.md) · [Engineering record](docs/decisions.md) · [Earlier tracker pricing correction](docs/projects.md#probe-pricing-correction-in-030)
 
 ## Reproduce and contribute

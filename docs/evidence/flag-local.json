@@ -1,0 +1,60 @@
+{
+  "antt": "d0c5009a2caf3a12c0257a93821281ee17e197efe77560d6b2658cbfbcccb6fe",
+  "antt-core": "7709d3742e266f46716e9cf932f2281bdfcc743c7c82d41d82c4ab55b2328a17",
+  "axioms": [],
+  "content": {
+    "lines": 374,
+    "sha256": "67ca0553d3b1b312fa06a632a0e1e89371d04507d58093749542461727b2e209"
+  },
+  "declarations": 34,
+  "extensions": [],
+  "imports": {
+    "theory/access/Lib.antt": "ae9c997ca5ec578aca5077bb7d7668cb3a775bd78b5d8515a5a4a289723ccc05",
+    "theory/allocation/Lib.antt": "7c5db9495bbb022cac77b8910a589a549d49e2686f978b35f4ee8d051272f70a",
+    "theory/arrivals/Lib.antt": "cdf1d4d10dc8963ffa307019b97b585c9e4c9475f1c9d5672ab69755126c7b3b",
+    "theory/channel/Lib.antt": "42d5757397398fef068779efe3ddae53a485df6e708e92df25d68ae028893246",
+    "theory/erasures/Lib.antt": "8c5eef496a31f11d1b062e628c3158231fd77a1c2236184ba462a0b000ac8a4c",
+    "theory/flagscan/Lib.antt": "af6b181a65019516b59f499f9421bb7e6b77c149dd88e18d9752b43a62c9299d",
+    "theory/lags/Lib.antt": "8c521fd5bd7961ddecdb9bcd9de226913242ccf18f9ba61b1600dcec37c3e7a1",
+    "theory/masked/Lib.antt": "5d6cec174d7ac964c7c8a14b244b0c44e3e9dff7225aa5e3e979de5a86cb4e20",
+    "theory/qualified/Lib.antt": "40cb476383f23a9ec14df86d944b34ba83bbfb1c045ad128d523e3dc60ffe25f",
+    "theory/residual/Lib.antt": "e96714e5c939e97a8578f5d57e4613bd51b9367be368adcfadef8711a35e75cf",
+    "theory/scheduled/Lib.antt": "fbbe4390a5f63cea193e488f7961212ade2639de37354615f3105dfde72b784a",
+    "theory/src/Lib.antt": "f704a9997f980b4172c52142f7b52dd103c5adc01055f49d82b9e517ea200042",
+    "theory/stepped/Lib.antt": "dea19d299956add5f3464ec5c2a1cb1b284783599ea4704a56fef4553c75f01f",
+    "theory/sticky/Lib.antt": "c7392f3d59c260dc532909f6baae289ffd7d27e6e23a4deaddc63e0690011e30",
+    "theory/ternary/Lib.antt": "3088359e185a520e788ff976903f99508149d06c4ac50d0956a10bde7e0ab4e4"
+  },
+  "inputs": {
+    "archive": "8cb376d67cb08a91af8bd12048c9bb2a0fc9d4856ecd56554a7e9b852a6af655",
+    "changed": {
+      "capture": "9381f5e92cb9f7c57bda15a465dc25fa373e7892a9922ccec64e90114b9b6e73",
+      "timeline": "d74633474ff2688f260b79e8d2cc07211539e51a87feb0420a47fe001f4d0dce"
+    },
+    "marked": {
+      "capture": "9bbe9139db75de9d35cbbe42f9ef368c7570b39b61f5d4fd64bd1f5908f247a6",
+      "timeline": "d7a7523fff53519b450140963f3863a608efac9025db52e6aad2d749fddd74cf"
+    },
+    "monitor": "d0bf9ff0ce2ed6aa1f4483b079025eb11496888482d9890ffc41f8fb7237543f",
+    "qualification": "595c8bf8f6bde5998a1c273a91f084de09e6c0224106e21b98c9516a1a03e835"
+  },
+  "kernels": [
+    "new",
+    "proved"
+  ],
+  "source": "e3fc7138052ed36a9b8573b8fa4d59a7657784d35bde58c1dc8f1c9e9e8ee578",
+  "statements": {
+    "altered": "12a812648ff6b1fe1b3fa06de4efe7f9439c3f2bcac87ae2cb3614df6cfbe688",
+    "certificate": "98e28b0072c3e137edf22a3808a27f827be71d00d61720075a0c9442359ba992",
+    "direct-alone": "00da70b207630b46e17cacb49aca59d7a56ea507c45579168d519c878444bbf5",
+    "direct-known": "45448660c5b00077d370e9b5e7a2fad4f95aec5ee2c20afb6b58b97ea91876ee",
+    "hidden": "8c496d7f7d7edb339a89ac604fa467198f61230e558c00bdaf0ba99ebd1a0a41",
+    "indexed": "f28812ab9b1c15c661f23a7b2bef78d1de83c13aca214fe34d1653e508144619",
+    "known-alone": "c7304bc4d3bf1f0927c630aa6a2cced5197e72389fc5000ed6134ea7fdb41c4a",
+    "late-alone": "5c3122a15597eb62db74e6811c651aac36bb415cd7371e9b73b029bd25743dd2",
+    "literal": "f29f70ef8f2ef8cef104c9954c52e864a4fd4f9663d4715c7e0ae2ea880ba2bd",
+    "middle-alone": "757e21e2e46e3e2e708bd917f162f4133d35a54580ad186b4c5f66c37dae5603",
+    "original": "265dde595bb96cd73856b3dc2ac8f7b8439f7800bf97529cbf5775270f31bb93"
+  },
+  "upstream": "3237c1496bb7566637d2bacf51c67d8c984d4e56"
+}

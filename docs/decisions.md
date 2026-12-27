@@ -2,6 +2,10 @@
 
 This is an index of decisions that affect interpretation of evidence. For commands, start at [installation](install.md) and [replay](verification.md). Each receipt describes one run. Build locally to check it again.
 
+## 2026-12-27 · Preserve the part of the trace discarded by alignment
+
+Right shifts align delayed taps with their source launches. They also discard the first 127 and 31 readings in the OpenTitan trace. A check of deadline outputs alone accepted a marked high in that discarded region, despite a zero reset. The [full quotation](verification.md#checking-the-900-edge-opentitan-trace) now checks the marked prehistory before shifting. It allows either value on unmarked payloads. Require the generated source, input and dependency hashes as well as the statement hash. Changing the definition of `Capture` changed the obligation without changing the literal statement’s reference to that name.
+
 ## 2026-12-26 · Diagnose the reporter separately from the event
 
 A recorded Known bit could be the very signal that is wrong. Using it to infer an event would let a broken monitor manufacture a clear result. Keep two computations. Infer event verdicts from the marked taps alone. Then check whether any completion of the captured readings and flag words fits the deadline and prior sticky equations. A low payload with an uncertain mark can exclude an alarm in a single-lane comparison while leaving the event itself ambiguous.

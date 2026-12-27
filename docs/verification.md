@@ -324,6 +324,34 @@ The [flag audit](flag-audit.md) compares the recorded bus with the equations of 
 
 The native [matrix checks](../src/wirewitness/flag_audit.py) evaluate the proposed support updates, forecasts and forward transitions. The reverse pass reuses the same questions for each singleton prior. `preimage` proves the backward step. The host chooses and groups rows, applies the steps in order and stops at the first empty preimage. Searching for the shortest conflicting suffix fixes tap evidence and the schedule. It does not minimize the number of bits or input readings. The readers, timing, scheduling and translation of Boolean equations to NAND questions remain trusted. The [tests](../tests/test_flag_audit.py) include changed native answers, a rehashed false result, explicit finite histories and a one-bit mutation of the installed monitor's VCD.
 
+### Checking the 900-edge OpenTitan trace
+
+The [flag lab](flag-audit.md) contains the last epoch of the installed [three-tap design](../integration/erasures/qualified/word.md). Two quotations start from the sampled VCD vectors in the download. The host does not supply a verdict mask as a premise. Both kernels [accepted the two sets of statements](https://github.com/nazeeh111/WireWitness/actions/runs/52033742872). AnTT is checking propositions about the supplied binary and missing observations. The RTL parser, pin map, extraction of pre-edge vectors, elapsed physical time and truthfulness of a mark remain outside both proofs.
+
+**One deadline, without a native extension.** In the [local statement](../theory/flagscan/Deadline.antt), each frame in the proposition contains a time, the three physical presence bits and the three physical payloads. `collect` projects lanes 0, 2 and 1 at ages 0, 31 and 127. The [eleven claims](evidence/flag-local.json) give completion witnesses for either source value with no reading, a fit for `1001` given prior sticky high, and a contradiction for `1101` with either prior sticky. Even retaining only the changed Known bit refutes the report. This local argument makes no assertion about the preceding sticky history.
+
+**All edges, with the native `nat` extension.** The [recording statement](../theory/flagscan/Recording.antt) takes a 901-bit sampled reset column, three physical triples and two sets of four report columns. The first reset bit corresponds to the skipped edge. Bit zero in each other column is the first active sample. Each lane triple contains presence, observed zero and observed one. An unavailable payload sets neither data bit. Marks and report bits must be binary in these fixtures.
+
+The pointwise proofs justify four operations on packed columns.
+
+1. Drop the prehistory from each lane by shifting it right by its age. Separately check that every marked reading in the dropped portion was zero. At launch j, `aligned` recovers the readings at j, j + 127 and j + 31. `event-at` excludes contradictory marked copies.
+2. Delay the joined delivery and high columns by 127. Mask the first 134 clocks and bits beyond the capture. `band-at` and `postponed` recover the deadline comparison at each actual sample.
+3. Check `sticky = ((sticky OR alarm) << 1) mod 2^900`. Induction recovers the OR of **strictly earlier** expected alarms. This also fixes the initial value at zero.
+4. Compare the two sets of flag columns. `changed-at` gives equality of Valid, Alarm and Sticky everywhere. Known differs if and only if the sample is 141.
+
+`sound` combines these facts. `literal` instantiates the input columns in the checked proposition. The [thirteen claims](evidence/flag-all.json) cover this epoch through sample 899. They do not assert hardware equivalence on future runs. The [separate proof of the clocked construction](#sharing-a-synchronous-word-delay) has different assumptions.
+
+**A useful failed test.** The [initial proof](https://github.com/nazeeh111/WireWitness/actions/runs/52032142539) discarded prehistory and would accept a marked one on the long lane at sample 0. The strengthened `Capture` type requires agreement with reset on both delayed lanes. The local name of `Capture` and the sampled literal arguments stayed the same, so the hash of the statement referring to that name was unchanged. The proof source and dependency content hashes changed. Compare the complete receipt. A query hash alone cannot identify the definitions behind a theorem.
+
+With the pinned tools and a fresh build directory, run
+
+```sh
+make flag-proof
+python3 -B tools/check_scan.py
+```
+
+The first command checks both quotations and requires [14 false claims](../tests/check_flag_rejections.py) to fail with type mismatches. It writes `build/flag-local.json` and `build/flag-all.json`. To read the generated propositions, use `python3 tools/check_flag_quote.py --emit build/one` and `python3 tools/check_flag_quote.py --all-edges --emit build/full`. Inspect `certificate/src/Lib.antt` in each output. Emitting a project alone does no proof checking. The second command above separately replays the native evidence and simulates both displayed histories. The [reader comparison](../tests/test_flag_quote.py) checks every input, reset and flag position against the compiler's VCD tokenizer.
+
 ## Whole-capture diagnosis
 
 [`ww scan`](scan.md) uses the same closed control relation as `ww track`. Starting states are either the exact reset image or the entire reachable domain. Each VCD sample supplies a mask and the values at its known positions. Missing bits impose no restriction. A history must fit every sample in the selected prefix, with adjacent state labels equal. A legal finite history needs no outgoing transition after its last edge.
