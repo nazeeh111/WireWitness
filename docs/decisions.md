@@ -2,6 +2,12 @@
 
 This is an index of decisions that affect interpretation of evidence. For commands, start at [installation](install.md) and [replay](verification.md). Each receipt describes one run. Build locally to check it again.
 
+## 2026-12-27 · Cross-check total cost with reachable prefix sets
+
+The [width oracle](../integration/width_trial/oracle.py) enumerates reachable sets of words since reset. Without a clock limit, reset lets us pair any two attainable readings by running their drives in sequence. A finite cover across every legal alarm table checks the reported direct and total minima independently. This exponential construction is for small domains. It handles a three-word example where a pairwise packing gives a loose bound.
+
+Review also found that an input naming both a tied one-bit signal and its indexed spelling could build a trial that failed to replay. Distinguish physical connector positions, canonicalize alternate spellings of the same position for duplicate detection and reject the redundant input consistently.
+
 ## 2026-12-27 · Check both native builds without changing their receipts
 
 [The first full run](https://github.com/nazeeh111/WireWitness/actions/runs/52174406954) failed when it compared fresh lab ZIPs from the unrestricted compiler with published ZIPs from the address-limited compiler. The [two-mode preflight](https://github.com/nazeeh111/WireWitness/actions/runs/52175501931) established both executable pairs. Only the two producer digests and their enclosing manifests accounted for all five ZIP differences. Verify the recorded identities against the release records and the fresh ones against the actual executables. Check each manifest, retain the original bytes, then compare the remaining files and all proof content. This affects study reproduction only. Project replay still rechecks every recorded obligation.

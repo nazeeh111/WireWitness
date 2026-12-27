@@ -124,6 +124,7 @@ trial-study:
 	$(PYTHON) -B benchmarks/trial/audit.py --receipts build/trial-native.json
 	$(PYTHON) -B integration/axis_scan/trial/study.py --out build/traffic-study
 	$(PYTHON) -B integration/axis_scan/trial/quote.py --out build/axis-quote --study build/traffic-study
+	$(PYTHON) -B integration/width_trial/oracle.py
 	$(PYTHON) -B integration/width_trial/measure.py --out build/width
 	$(PYTHON) -B integration/width_trial/route.py --study build/width --out build/placement
 	$(PYTHON) -B integration/width_trial/audit.py --study build/width --placement build/placement

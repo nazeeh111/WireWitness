@@ -1,0 +1,644 @@
+{
+  "16x8/boolean": {
+    "clock_lower": 14,
+    "discovered": 12899,
+    "legal_words": [
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15
+    ],
+    "minimum_direct": [],
+    "minimum_total": [
+      {
+        "signal": "alarm",
+        "words": [
+          14
+        ]
+      },
+      {
+        "signal": "sticky",
+        "words": [
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          10,
+          11,
+          12,
+          13,
+          15
+        ]
+      }
+    ],
+    "moves": 34,
+    "prefix_sets": 1011,
+    "rivals": 4095,
+    "singleton_flips": [
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15
+    ],
+    "states": 11,
+    "survive_sticky": 0
+  },
+  "16x8/cube": {
+    "clock_lower": 9,
+    "discovered": 259,
+    "legal_words": [
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15
+    ],
+    "minimum_direct": [],
+    "minimum_total": [
+      {
+        "signal": "alarm",
+        "words": [
+          14
+        ]
+      },
+      {
+        "signal": "sticky",
+        "words": [
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          10,
+          11,
+          12,
+          13,
+          15
+        ]
+      }
+    ],
+    "moves": 34,
+    "prefix_sets": 1011,
+    "rivals": 54,
+    "singleton_flips": [
+      6,
+      10,
+      12,
+      14,
+      15
+    ],
+    "states": 11,
+    "survive_sticky": 0
+  },
+  "64x8/boolean": {
+    "clock_lower": 32,
+    "discovered": 39017,
+    "legal_words": [
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15
+    ],
+    "minimum_direct": [],
+    "minimum_total": [
+      {
+        "signal": "alarm",
+        "words": [
+          14
+        ]
+      },
+      {
+        "signal": "sticky",
+        "words": [
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          10,
+          11,
+          12,
+          13,
+          15
+        ]
+      }
+    ],
+    "moves": 94,
+    "prefix_sets": 1047,
+    "rivals": 4095,
+    "singleton_flips": [
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15
+    ],
+    "states": 29,
+    "survive_sticky": 0
+  },
+  "64x8/cube": {
+    "clock_lower": 21,
+    "discovered": 831,
+    "legal_words": [
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15
+    ],
+    "minimum_direct": [],
+    "minimum_total": [
+      {
+        "signal": "alarm",
+        "words": [
+          14
+        ]
+      },
+      {
+        "signal": "sticky",
+        "words": [
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          10,
+          11,
+          12,
+          13,
+          15
+        ]
+      }
+    ],
+    "moves": 94,
+    "prefix_sets": 1047,
+    "rivals": 54,
+    "singleton_flips": [
+      6,
+      10,
+      12,
+      14,
+      15
+    ],
+    "states": 29,
+    "survive_sticky": 0
+  },
+  "8x16/boolean": {
+    "clock_lower": 14,
+    "discovered": 14148,
+    "legal_words": [
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15
+    ],
+    "minimum_direct": [
+      {
+        "signal": "alarm",
+        "words": [
+          2
+        ]
+      },
+      {
+        "signal": "alarm",
+        "words": [
+          3
+        ]
+      },
+      {
+        "signal": "alarm",
+        "words": [
+          10
+        ]
+      },
+      {
+        "signal": "alarm",
+        "words": [
+          11
+        ]
+      }
+    ],
+    "minimum_total": [
+      {
+        "signal": "alarm",
+        "words": [
+          14
+        ]
+      },
+      {
+        "signal": "alarm",
+        "words": [
+          2
+        ]
+      },
+      {
+        "signal": "alarm",
+        "words": [
+          3
+        ]
+      },
+      {
+        "signal": "sticky",
+        "words": [
+          4,
+          5,
+          6,
+          7,
+          12,
+          13,
+          15
+        ]
+      },
+      {
+        "signal": "alarm",
+        "words": [
+          10
+        ]
+      },
+      {
+        "signal": "alarm",
+        "words": [
+          11
+        ]
+      }
+    ],
+    "moves": 46,
+    "prefix_sets": 1227,
+    "rivals": 4095,
+    "singleton_flips": [
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15
+    ],
+    "states": 14,
+    "survive_sticky": 15
+  },
+  "8x16/cube": {
+    "clock_lower": 7,
+    "discovered": 200,
+    "legal_words": [
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15
+    ],
+    "minimum_direct": [
+      {
+        "signal": "alarm",
+        "words": [
+          10
+        ]
+      }
+    ],
+    "minimum_total": [
+      {
+        "signal": "alarm",
+        "words": [
+          14
+        ]
+      },
+      {
+        "signal": "sticky",
+        "words": [
+          4,
+          5,
+          6,
+          7,
+          12,
+          13,
+          15
+        ]
+      },
+      {
+        "signal": "alarm",
+        "words": [
+          10
+        ]
+      }
+    ],
+    "moves": 46,
+    "prefix_sets": 1227,
+    "rivals": 54,
+    "singleton_flips": [
+      6,
+      10,
+      12,
+      14,
+      15
+    ],
+    "states": 14,
+    "survive_sticky": 1
+  },
+  "8x64/boolean": {
+    "clock_lower": 14,
+    "discovered": 21197,
+    "legal_words": [
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15
+    ],
+    "minimum_direct": [
+      {
+        "signal": "alarm",
+        "words": [
+          2
+        ]
+      },
+      {
+        "signal": "alarm",
+        "words": [
+          3
+        ]
+      },
+      {
+        "signal": "alarm",
+        "words": [
+          10
+        ]
+      },
+      {
+        "signal": "alarm",
+        "words": [
+          11
+        ]
+      }
+    ],
+    "minimum_total": [
+      {
+        "signal": "alarm",
+        "words": [
+          14
+        ]
+      },
+      {
+        "signal": "alarm",
+        "words": [
+          2
+        ]
+      },
+      {
+        "signal": "alarm",
+        "words": [
+          3
+        ]
+      },
+      {
+        "signal": "sticky",
+        "words": [
+          4,
+          5,
+          6,
+          7,
+          12,
+          13,
+          15
+        ]
+      },
+      {
+        "signal": "alarm",
+        "words": [
+          10
+        ]
+      },
+      {
+        "signal": "alarm",
+        "words": [
+          11
+        ]
+      }
+    ],
+    "moves": 82,
+    "prefix_sets": 1227,
+    "rivals": 4095,
+    "singleton_flips": [
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15
+    ],
+    "states": 20,
+    "survive_sticky": 15
+  },
+  "8x64/cube": {
+    "clock_lower": 7,
+    "discovered": 234,
+    "legal_words": [
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15
+    ],
+    "minimum_direct": [
+      {
+        "signal": "alarm",
+        "words": [
+          10
+        ]
+      }
+    ],
+    "minimum_total": [
+      {
+        "signal": "alarm",
+        "words": [
+          14
+        ]
+      },
+      {
+        "signal": "sticky",
+        "words": [
+          4,
+          5,
+          6,
+          7,
+          12,
+          13,
+          15
+        ]
+      },
+      {
+        "signal": "alarm",
+        "words": [
+          10
+        ]
+      }
+    ],
+    "moves": 82,
+    "prefix_sets": 1227,
+    "rivals": 54,
+    "singleton_flips": [
+      6,
+      10,
+      12,
+      14,
+      15
+    ],
+    "states": 20,
+    "survive_sticky": 1
+  },
+  "8x8/boolean": {
+    "clock_lower": 5,
+    "discovered": 36,
+    "legal_words": [
+      0,
+      5,
+      10,
+      15
+    ],
+    "minimum_direct": [],
+    "minimum_total": [
+      {
+        "signal": "sticky",
+        "words": [
+          0,
+          5,
+          10,
+          15
+        ]
+      }
+    ],
+    "moves": 11,
+    "prefix_sets": 12,
+    "rivals": 15,
+    "singleton_flips": [
+      0,
+      5,
+      10,
+      15
+    ],
+    "states": 4,
+    "survive_sticky": 0
+  },
+  "8x8/cube": {
+    "clock_lower": 5,
+    "discovered": 36,
+    "legal_words": [
+      0,
+      5,
+      10,
+      15
+    ],
+    "minimum_direct": [],
+    "minimum_total": [
+      {
+        "signal": "sticky",
+        "words": [
+          0,
+          5,
+          10,
+          15
+        ]
+      }
+    ],
+    "moves": 11,
+    "prefix_sets": 12,
+    "rivals": 9,
+    "singleton_flips": [
+      0,
+      5,
+      10,
+      15
+    ],
+    "states": 4,
+    "survive_sticky": 0
+  }
+}
