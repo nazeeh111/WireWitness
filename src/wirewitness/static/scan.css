@@ -133,13 +133,17 @@ td.mark{outline:2px solid var(--gold);outline-offset:-3px}
 td.mark .value{font-weight:400;color:var(--gold)}
 td.frozen{cursor:default}
 td.blank{background:#19191c;color:var(--dim)}
-.signal .name{display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.signal .name{display:flex;min-width:0;white-space:nowrap;overflow:hidden}
+.signal .stem{min-width:0;text-overflow:ellipsis;overflow:hidden}
+.signal .indexBit{flex:none;color:var(--ink)}
+.signal .label{display:block;min-width:0}
+@media(min-width:1121px){col.pin{width:202px}}
 .signal.paired th,.signal.paired td{height:32px}
 .paired .trace{inset-block:5px}
 .paired .trace.failure{color:var(--coral)}
 .paired .trace.clear{border-style:dashed none}
 .paired .trace.clear.transition{border-left:2px solid}
-.paired .label{display:flex;align-items:center;gap:8px}
+.signal.paired .label{display:flex;align-items:center;gap:8px}
 .paired .name{flex:1}
 .paired .label .bit{font-size:12px}
 .paired.first td,.paired.first th{border-top:1px solid var(--line)}
@@ -237,7 +241,7 @@ footer{padding:12px 0 24px;border-top:1px solid var(--line)}
   col.pin{width:116px}
   th:first-child{padding-inline:8px}
   table,.ticks button,.ticks .index,.value,.paired .label .bit{font-size:11px}
-  .paired .label{gap:4px}
+  .signal.paired .label{gap:4px}
   .seek{display:grid;grid-template-columns:1fr auto;gap:4px}
   #through{grid-row:2;grid-column:1/-1}
   #jump{font-size:12px;min-height:32px;padding-inline:8px}

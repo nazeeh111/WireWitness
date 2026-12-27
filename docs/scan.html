@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; font-src data:; style-src 'unsafe-inline'; script-src 'sha256-qgN4L+RM60Q16/2Hi19p3ANxJT3eyK4XXhhimx80WP8='; img-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; font-src data:; style-src 'unsafe-inline'; script-src 'sha256-UqaY+IBMi9RAhptFdqsIaldnUA09MC60pnfhCCXIEsc='; img-src data:; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="description" content="Scrub a partial FPGA capture. See when a missing bit stops mattering and compare two legal histories of the same samples.">
 <title>WireWitness · When did we know?</title>
@@ -141,13 +141,17 @@ td.mark{outline:2px solid var(--gold);outline-offset:-3px}
 td.mark .value{font-weight:400;color:var(--gold)}
 td.frozen{cursor:default}
 td.blank{background:#19191c;color:var(--dim)}
-.signal .name{display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.signal .name{display:flex;min-width:0;white-space:nowrap;overflow:hidden}
+.signal .stem{min-width:0;text-overflow:ellipsis;overflow:hidden}
+.signal .indexBit{flex:none;color:var(--ink)}
+.signal .label{display:block;min-width:0}
+@media(min-width:1121px){col.pin{width:202px}}
 .signal.paired th,.signal.paired td{height:32px}
 .paired .trace{inset-block:5px}
 .paired .trace.failure{color:var(--coral)}
 .paired .trace.clear{border-style:dashed none}
 .paired .trace.clear.transition{border-left:2px solid}
-.paired .label{display:flex;align-items:center;gap:8px}
+.signal.paired .label{display:flex;align-items:center;gap:8px}
 .paired .name{flex:1}
 .paired .label .bit{font-size:12px}
 .paired.first td,.paired.first th{border-top:1px solid var(--line)}
@@ -245,7 +249,7 @@ footer{padding:12px 0 24px;border-top:1px solid var(--line)}
   col.pin{width:116px}
   th:first-child{padding-inline:8px}
   table,.ticks button,.ticks .index,.value,.paired .label .bit{font-size:11px}
-  .paired .label{gap:4px}
+  .signal.paired .label{gap:4px}
   .seek{display:grid;grid-template-columns:1fr auto;gap:4px}
   #through{grid-row:2;grid-column:1/-1}
   #jump{font-size:12px;min-height:32px;padding-inline:8px}
@@ -846,7 +850,12 @@ function plot() {
     for(const side of paired?["failure","clear"]:[""]) {
       const label=tag("span",null,"label");
       label.title=name;
-      label.append(tag("span",name,"name"));
+      const signal=tag("span",null,"name");
+      // Keep the index readable when neighboring signals share a long prefix.
+      const parts=name.match(/^(.+?)(\[-?\d+\])$/);
+      if(parts) signal.append(tag("span",parts[1],"stem"),tag("span",parts[2],"indexBit"));
+      else signal.append(tag("span",name,"stem"));
+      label.append(signal);
       if(side) label.append(tag("span",glyph[side],"bit "+side));
       const at=i=>paired?item.pair[side][i]?.[k]:item.rows[i]?.word[k];
       const cls=paired?"signal paired "+side+(side==="failure"?" first":""):"signal";

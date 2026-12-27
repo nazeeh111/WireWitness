@@ -7,7 +7,7 @@
 
 **WireWitness compiles FPGA debug monitors from RTL, a Boolean event and a budget.** Find the cheapest signals that settle the question, trade probes for memory or delay, and export synthesizable SystemVerilog. When the observations cannot decide, compare two legal executions that look identical but require opposite answers.
 
-[**Try the probe planner**](https://nazeeh111.github.io/WireWitness/allocation.html) · [**Follow a missed pulse**](https://nazeeh111.github.io/WireWitness/loss.html) · [**Get the Linux archive**](docs/install.md#linux-download-with-native-checker) · [Bring your RTL](docs/projects.md) · [Proof guide](docs/verification.md) · [Benchmarks](benchmarks/README.md)
+[**Try the probe planner**](https://nazeeh111.github.io/WireWitness/allocation.html) · [**Check a recorded trigger**](https://nazeeh111.github.io/WireWitness/scan.html#flags) · [**Get the Linux archive**](docs/install.md#linux-download-with-native-checker) · [Bring your RTL](docs/projects.md) · [Proof guide](docs/verification.md) · [Benchmarks](benchmarks/README.md)
 
 [![A missing input at sample 1 allows either 1011 or 1111. A single wire reads that bit again at sample 3.](docs/media/allocation.svg)](https://nazeeh111.github.io/WireWitness/allocation.html)
 

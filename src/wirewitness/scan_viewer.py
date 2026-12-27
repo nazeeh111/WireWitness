@@ -15,6 +15,7 @@ def earlier_view(saved, rebuilt):
         saved,
         rebuilt,
         {
+            "52e1e0d464691eeeb211609c6859b0d0d6a81b4dc3c492bae36336df5440b411",  # 0.7.0
             "ca4ac6d9f2be229b4d97db8a7286e140cbc4239b19165a7a3bad7337e482e810",
             "f6268b83d0436cc26cd50e812562d3a27ec6476027f444a968b1bd9ad06f7bd1",
             "b2fa34a8dcd51a86411f987fcd0896dc2d3108118aaed4d3672687b03fd1c0d4",

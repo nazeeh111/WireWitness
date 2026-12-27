@@ -274,6 +274,9 @@ test("Follow a lost launch to its altered deadline in the real OpenTitan capture
     assert.match(el("#flagAudit").textContent,/1101.*1001/);
     assert.equal(el("#answer").textContent,"Still ambiguous");
     assert.equal(el("#arrivals").hidden,false);
+    const indices=()=>Array.from(el("#chart").querySelectorAll(".signal .indexBit"),x=>x.textContent);
+    assert.deepEqual(indices(),["[126]","[127]","[30]"]);
+    assert.equal(el("#chart .signal .indexBit").parentElement.textContent,"stored_vector_q[126]");
     assert.equal(el("#chart").querySelectorAll(".ticks button").length,width===320?5:8);
     for(const [i,t] of [[0,14],[2,45],[1,141]]) {
       assert.match(el("#lane"+i).textContent,/Missing/);
@@ -300,6 +303,7 @@ test("Follow a lost launch to its altered deadline in the real OpenTitan capture
     click("#histories");
     assert.ok(el("#arrivals").hidden);
     assert.equal(el("#answer").textContent,"Both fit the taps");
+    assert.deepEqual(indices(),["[126]","[126]","[127]","[127]","[30]","[30]"]);
     assert.match(el("#reason").textContent,/observed tap values through sample 899.*flag check is separate/);
     click("#recorded");
     at(13);through(13);

@@ -304,7 +304,12 @@ function plot() {
     for(const side of paired?["failure","clear"]:[""]) {
       const label=tag("span",null,"label");
       label.title=name;
-      label.append(tag("span",name,"name"));
+      const signal=tag("span",null,"name");
+      // Keep the index readable when neighboring signals share a long prefix.
+      const parts=name.match(/^(.+?)(\[-?\d+\])$/);
+      if(parts) signal.append(tag("span",parts[1],"stem"),tag("span",parts[2],"indexBit"));
+      else signal.append(tag("span",name,"stem"));
+      label.append(signal);
       if(side) label.append(tag("span",glyph[side],"bit "+side));
       const at=i=>paired?item.pair[side][i]?.[k]:item.rows[i]?.word[k];
       const cls=paired?"signal paired "+side+(side==="failure"?" first":""):"signal";

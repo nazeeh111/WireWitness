@@ -13,7 +13,7 @@ The measured EDA environment was [OSS CAD Suite 2026-10-25](https://github.com/Y
 
 Run `./ww` directly from this checkout. The host uses the Python standard library. A wheel or `python3 -m pip install .` gives the `wirewitness` command. The wheel contains the host, offline studio, fonts and examples. Install the native checker separately.
 
-The commands below target WireWitness 0.7.0. Check [published downloads](https://github.com/nazeeh111/WireWitness/releases) before starting. If the latest available version is [0.6.0](https://github.com/nazeeh111/WireWitness/releases/tag/v0.6.0), set `version=0.6.0` in the download commands or run this checkout with the same standalone checker for `qualify` and the flag audit. The Linux archive includes the native checker. The wheel and a plain source checkout require the [separate checker](#wheel-and-standalone-checker) or a local build.
+[Download WireWitness 0.7.0](https://github.com/nazeeh111/WireWitness/releases/tag/v0.7.0). The [clean installation check](https://github.com/nazeeh111/WireWitness/actions/runs/52026385628) used the public downloads without a repository checkout, replayed both filter traces and rebuilt the checker byte for byte. The Linux archive includes the native checker. The wheel and a plain source checkout require the [separate checker](#wheel-and-standalone-checker) or a local build.
 
 ## Linux download with native checker
 
