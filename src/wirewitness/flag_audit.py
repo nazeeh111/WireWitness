@@ -106,7 +106,7 @@ def choices(forecast):
 class Audit:
     """One reset-anchored recording. Keep both possible sticky values until a flag excludes one."""
 
-    def __init__(self, qualification, bus):
+    def __init__(self, qualification, bus, *, single_flips=False):
         require(
             isinstance(bus, str) and bus and len(bus) <= 2048 and bus.isprintable(),
             "Invalid report bus",
@@ -129,6 +129,11 @@ class Audit:
         self.readings = set()
         self.forecast = bytearray()
         self.summary = None
+        self.flips = None
+        if single_flips:
+            from .flag_flips import Flips
+
+            self.flips = Flips(self.ages)
 
     def start(self, levels):
         """VCD vector levels are already in descending significance."""
@@ -140,6 +145,8 @@ class Audit:
         self.allowed.append(1)
 
     def lane(self, label, flag, data):
+        if self.flips:
+            self.flips.observe(label, flag, data)
         u = len(self.allowed) - 1 - self.ages[label]
         if u < 0:
             return
@@ -150,7 +157,8 @@ class Audit:
 
     def timeline(self, i):
         mask, value = divmod(self.recorded[i], 16)
-        return spell(mask, value), " ".join(choices(self.forecast[i]))
+        fields = spell(mask, value), " ".join(choices(self.forecast[i]))
+        return (*fields, *self.flips.timeline(i)) if self.flips else fields
 
     def _events(self, i):
         # One bit for warm-up followed by missing, clear and failed.
@@ -190,23 +198,10 @@ class Audit:
                 **self.subject,
                 "status": "inconsistent_inputs",
                 "input_conflict": sweep.conflict,
+                **({"single_flips": {"status": "check_inputs", "count": None}} if self.flips else {}),
             }
             return []
-        readings = {
-            bytes(
-                [
-                    0,
-                    1,
-                    *_bits(old, 3),
-                    int(m in "01"),
-                    int(m == "1"),
-                    int(v in "01"),
-                    int(v == "1"),
-                    *_bits(new, 3),
-                ]
-            )
-            for old, m, v, new in self.readings
-        }
+        prefix = bytearray()
         prior = 1  # only sticky false after measured reset
         exact = partial = 0
         failure = None
@@ -215,6 +210,8 @@ class Audit:
             if not i % 4096:
                 budget.remaining()
             mask, value = divmod(recorded, 16)
+            if self.flips:
+                prefix.append(prior)
             source = i - self.delay if i >= self.first_due else None
             events = self._events(i)
             require(events, "No qualified input completion")
@@ -243,6 +240,26 @@ class Audit:
             "partial": partial,
             "first_mismatch": failure,
         }
+        extra = []
+        if self.flips:
+            if failure:
+                extra = self.flips.search(self, times, prefix, rows, budget)
+            self.summary["single_flips"] = self.flips.summary(self, times)
+        readings = {
+            bytes(
+                [
+                    0,
+                    1,
+                    *_bits(old, 3),
+                    int(m in "01"),
+                    int(m == "1"),
+                    int(v in "01"),
+                    int(v == "1"),
+                    *_bits(new, 3),
+                ]
+            )
+            for old, m, v, new in self.readings
+        }
         frames = {
             bytes(
                 [
@@ -258,4 +275,4 @@ class Audit:
             )
             for e, p, m, v, f, s in rows
         }
-        return [*([_reading(readings)] if readings else []), _transition(frames)]
+        return [*([_reading(readings)] if readings else []), _transition(frames), *extra]
