@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import sys
 from copy import deepcopy
 from pathlib import Path
 from statistics import median
@@ -17,7 +18,8 @@ def read(path):
 def times_removed(data):
     d = deepcopy(data)
     for result in d["cases"].values():
-        check(result.pop("compile_ns") > 0, "No wall time")
+        wall = result.pop("compile_ns")
+        check(type(wall) is int and wall > 0, "No wall time")
     return d
 
 
@@ -168,9 +170,11 @@ def main():
     check_study(read(HERE / "frozen.json"), current)
     check_routes(routes, current)
     if args.study:
-        check(
-            times_removed(current) == times_removed(read(args.study / "results.json")),
-            "Reports, simulations or transcript hashes changed",
+        sys.path.insert(0, str(HERE.parents[1] / "tools"))
+        from trial_receipts import compare_cases, producers
+
+        compare_cases(
+            times_removed(current), times_removed(read(args.study / "results.json")), producers()
         )
     if args.placement:
         check(routes == read(args.placement / "routes.json"), "Different mapping or timing")

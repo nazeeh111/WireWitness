@@ -27,9 +27,10 @@ From the checkout root, run the first command with Python 3.10+ and Icarus Veril
 ```sh
 python3 -B benchmarks/trial/run.py --compare
 python3 -B benchmarks/trial/run.py --compare --native --receipts build/trial-native.json
-cmp build/trial-native.json benchmarks/trial/native.json
-python3 -B benchmarks/trial/audit.py
+python3 -B benchmarks/trial/audit.py --receipts build/trial-native.json
 ```
+
+The comparison checks the two [producer identities](../../tools/trial_receipts.py) separately. The archive names the distributed Rattle binaries. The new run must name the actual installed binaries. This permits [both build modes](../../docs/install.md#reproducing-the-release-binaries) while still requiring identical transcript digests, test steps, proof counts, prices and hardware digests.
 
 To keep a new independent result, replace `--compare` with `--out build/trial-reference.json` and use a fresh path.
 

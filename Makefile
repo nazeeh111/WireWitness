@@ -121,8 +121,7 @@ trial-study:
 	$(PYTHON) -B tools/drive_lab.py --build
 	$(PYTHON) -B tools/drive_lab.py --replay
 	$(PYTHON) -B benchmarks/trial/run.py --native --compare --receipts build/trial-native.json
-	cmp benchmarks/trial/native.json build/trial-native.json
-	$(PYTHON) -B benchmarks/trial/audit.py
+	$(PYTHON) -B benchmarks/trial/audit.py --receipts build/trial-native.json
 	$(PYTHON) -B integration/axis_scan/trial/study.py --out build/traffic-study
 	$(PYTHON) -B integration/axis_scan/trial/quote.py --out build/axis-quote --study build/traffic-study
 	$(PYTHON) -B integration/width_trial/measure.py --out build/width

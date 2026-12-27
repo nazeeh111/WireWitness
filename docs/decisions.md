@@ -2,6 +2,10 @@
 
 This is an index of decisions that affect interpretation of evidence. For commands, start at [installation](install.md) and [replay](verification.md). Each receipt describes one run. Build locally to check it again.
 
+## 2026-12-27 · Check both native builds without changing their receipts
+
+[The first full run](https://github.com/nazeeh111/WireWitness/actions/runs/52174406954) failed when it compared fresh lab ZIPs from the unrestricted compiler with published ZIPs from the address-limited compiler. The [two-mode preflight](https://github.com/nazeeh111/WireWitness/actions/runs/52175501931) established both executable pairs. Only the two producer digests and their enclosing manifests accounted for all five ZIP differences. Verify the recorded identities against the release records and the fresh ones against the actual executables. Check each manifest, retain the original bytes, then compare the remaining files and all proof content. This affects study reproduction only. Project replay still rechecks every recorded obligation.
+
 ## 2026-12-27 · Charge each test at its actual observation phase
 
 [Trigger trials](drive.md) distinguish a raw alarm before the edge and a settled sticky reading after it. One can be indispensable even if the other is observed on every clock. Minimize direct access first, price clocks at that allowance and show the independent total-reading bound. Removing a selected reading must admit its own wrong implementation. A deletion witness alone cannot establish a minimum. [The site proof](../theory/sites/Lib.antt) turns arbitrary sufficient readings into coverage for the lower bounds. The particular graph, alignment of words to moves, charge accounting, host translation and electrical assumptions remain explicit.

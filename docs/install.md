@@ -193,6 +193,18 @@ WIREWITNESS_REPLAY="$PWD/build/second-replay/wirewitness-replay" ./ww doctor
 
 A failed step leaves its inputs and diagnostic files in place. Choose another fresh destination after fixing the cause. An interrupted dependency download fails the digest check. Inspect the affected archive and move it aside before retrying.
 
+### Reproducing the release binaries
+
+The compiler can emit different executable bytes depending on whether it has room for its optimization tables. The published Linux pair uses an 8 GiB address-space ceiling during compilation. To reproduce that mode, run this instead of the earlier `make community` in a fresh checkout under Bash on x86-64 Linux.
+
+```sh
+(ulimit -v 8388608 && make community JOBS=2)
+export PATH="$PWD/build/community:$PATH"
+./ww doctor
+```
+
+For `make trial-study`, use an empty set of output paths and the [pinned EDA tools](#installation-and-first-run). The comparison checks both sets of identities, the archived ones against the release build records and the new ones against the installed pair. The lab checks the manifest of each ZIP separately, then requires identical project bindings, HDL, reports, proof trees and transcript bytes. No producer record is rewritten. An installation from a different build still has to replay the archived proofs.
+
 ## Run a checked project
 
 ```sh
