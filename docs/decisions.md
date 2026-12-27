@@ -2,6 +2,10 @@
 
 This is an index of decisions that affect interpretation of evidence. For commands, start at [installation](install.md) and [replay](verification.md). Each receipt describes one run. Build locally to check it again.
 
+## 2026-12-27 · Observe a rise through the real mailbox
+
+[Five isolated vectors](../theory/mailbox/Minimal.antt) determine the trigger within a two-gate family. Driving the actual DUT in the order clear, fill, hold, replace, block realizes the cases with no forced registers. Reading sticky just after edges 4 and 5 preserves their force. A final high alone cannot exclude an earlier false alarm. [AnTT](../theory/mailbox/Lower.antt) gives lower bounds on both edges and sampled levels. The [finite comparison](evidence/conformance.json) checks all 13,824 programs in Icarus. Keep behavioral and literal uniqueness separate because six programs agree on every input.
+
 ## 2026-12-27 · Bind success to the read log
 
 Keep search in the original process. Feed the final replay to a [confined Rattle program](../replay/README.md) with no output protocol. Its proof needs the bytes of each descriptor read. The pinned [stream contracts](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/library/std/specs/System/Io/Streams.antt) for reading a string constrain the text without equating it to the bytes delivered by the kernel. Use lower-level `io::read` and track the returned prefix through end of input. Keep `funded`, `Witnessed` and `covered` in the joint conclusion so a caller can identify the very collisions used to pay for the monitor.

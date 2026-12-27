@@ -503,6 +503,10 @@ def parser():
 
     command("doctor", lambda _: doctor(), "check local tool availability")
     reader = command("replay", replay_file, "check a closed.ww transcript without RTL or EDA tools")
+    reader.description = (
+        "Check the transcript only. Use WIREWITNESS_REPLAY to select the checker. "
+        "Otherwise try the kernel's sibling, PATH and the checkout's build directory."
+    )
     reader.add_argument("file", type=Path, help="path to closed.ww")
     reader.add_argument("--timeout", type=int, default=90)
     reader.add_argument("--json", action="store_true")

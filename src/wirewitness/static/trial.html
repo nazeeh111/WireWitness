@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="@policy@">
+<meta name="description" content="Test an FPGA trigger through its sticky bit. Choose two readings in a five-clock mailbox experiment and see which incorrect implementations survive.">
+<title>One pin, five clocks · WireWitness</title>
+<style>@css@</style>
+</head>
+<body>
+<a class="skip" href="#readings">Skip to readings</a>
+<header>
+  <div class="page bar">
+    <a class="brand" href="https://nazeeh111.github.io/WireWitness/" aria-label="WireWitness studio" rel="noreferrer">
+      <svg viewBox="0 0 56 36" width="38" height="26" fill="none" stroke-linejoin="round" stroke-width="4" aria-hidden="true">
+        <path d="M2 3H10V32H22V3H34V32H46V3H54" stroke="currentColor"/>
+        <path d="M2 14H10V32H22V14H34V21H46V14H54" stroke="var(--mint)"/>
+      </svg>WireWitness
+    </a>
+    <span class="subject">Mailbox</span>
+    <a href="#proof">Proof</a>
+    <button id="save" title="Download the original test and both implementations">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M8 1v9m-4-4 4 4 4-4M2 10v4h12v-4"/></svg><span>Lab ZIP</span>
+    </button>
+  </div>
+</header>
+<main id="main" class="page">
+  <div class="intro">
+    <div>
+      <h1>One pin, five clocks</h1>
+      <p>The mailbox should flag a blocked write. A final high bit could also mean the trigger fired too early.</p>
+    </div>
+    <button id="restore" class="quiet"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M2 2v5h5M2.3 7a5.8 5.8 0 1 1 1 4.2"/></svg>Reset trial</button>
+  </div>
+  <section id="bench" aria-label="Mailbox experiment">
+    <div class="timeline">
+      <div class="toolbar">
+        <h2>Mailbox drive</h2>
+        <button id="edit" aria-pressed="false">Edit inputs</button>
+      </div>
+      <div id="plot">
+        <div class="line headings">
+          <span>Edge</span>
+          <div id="edges" class="cells"></div>
+        </div>
+        <div id="waves"></div>
+        <div class="line samples">
+          <div class="label">Read sticky</div>
+          <div id="readings" class="cells" role="group" aria-label="Sample sticky after each clock edge"></div>
+        </div>
+      </div>
+      <p class="hint" id="hint">Select a circle to read the sticky bit after that edge.</p>
+    </div>
+    <aside class="result" aria-labelledby="verdict" aria-live="polite">
+      <div>
+        <h2 id="verdict"></h2>
+        <div class="number"><strong id="fits"></strong><span>of 13,824</span></div>
+        <p id="detail"></p>
+      </div>
+      <div class="next">
+        <p id="why"></p>
+        <button id="action"></button>
+      </div>
+    </aside>
+  </section>
+  <section class="compare" aria-labelledby="case">
+    <div class="casebar">
+      <h2 id="case"></h2>
+      <div id="picker">
+        <button id="previous" aria-label="Previous comparison">←</button>
+        <span id="counter"></span>
+        <button id="next" aria-label="Next comparison">→</button>
+      </div>
+    </div>
+    <p id="cause"></p>
+    <div class="codepair">
+      <div>
+        <h3><span class="sample ref"></span>Reference</h3>
+        <pre id="left"></pre>
+      </div>
+      <div>
+        <h3><span class="sample other"></span><span id="altTitle">Alternative</span></h3>
+        <pre id="right"></pre>
+      </div>
+    </div>
+    <div class="actions">
+      <button id="download">Save alternative.sv</button>
+      <button id="load">Compare a local .sv</button>
+      <input type="file" id="file" accept=".sv,.v" hidden>
+      <button class="quiet" id="leave" hidden>Back to examples</button>
+      <span id="fileStatus" role="status"></span>
+    </div>
+  </section>
+  <section id="proof" aria-labelledby="proofTitle">
+    <h2 id="proofTitle">What two readings establish</h2>
+    <div class="explain">
+      <div>
+        <h3>Read low, then high</h3>
+        <p>Clear the trigger, fill the slot, hold it full, replace its contents, then try writing without a read. A rise from 0 after edge 4 to 1 after edge 5 forces a real alarm on the last edge. Working backward, the earlier low rules out every premature alarm.</p>
+        <p>One reading can always be mimicked by a faulty trigger. Five distinct fault cases require five edges, even with every output visible.</p>
+      </div>
+      <div>
+        <h3>A fixed family of circuits</h3>
+        <p>The result covers the 13,824 two-gate programs in this lab under settled binary inputs, correct wiring and synchronous clear. Six different files give the correct behavior on every finite history. A passing trace alone cannot establish that arbitrary RTL belongs to this family.</p>
+        <p>The browser enumerates the modeled circuits locally. AnTT checked the original bytes and the five-edge result separately. The ZIP contains the original trial, independent of your edits.</p>
+      </div>
+    </div>
+    <nav aria-label="Proof and sources">
+      <a href="https://github.com/nazeeh111/WireWitness/blob/main/docs/trial.md" rel="noreferrer">How to reproduce ↗</a>
+      <a href="https://github.com/nazeeh111/WireWitness/tree/main/theory/mailbox" rel="noreferrer">AnTT proofs ↗</a>
+      <a href="https://github.com/nazeeh111/WireWitness/blob/main/docs/evidence/conformance.json" rel="noreferrer">Icarus results ↗</a>
+      <a href="https://github.com/nazeeh111/WireWitness/tree/main/replay" rel="noreferrer">Rattle replay ↗</a>
+    </nav>
+  </section>
+  <footer>WireWitness · The example and all comparisons run offline. Files stay on this device.</footer>
+</main>
+<noscript>This experiment requires JavaScript. The proof and sources are linked below the trial.</noscript>
+<script type="application/json" id="experiment">@payload@</script>
+<script>@app@</script>
+<!--
+@licenses@
+-->
+</body>
+</html>

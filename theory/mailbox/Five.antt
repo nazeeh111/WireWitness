@@ -1,0 +1,102 @@
+-- A fragment-specific conformance test. Every AND of signed literals is
+-- true on a rectangular subcube. If it holds on the drop vector and x,
+-- it holds on all three one-coordinate replacements below.
+abbrev Cube : (SvBus → Bool) → Type 0
+Cube f = (x : SvBus) → f (true, true, false) ≡ true → f x ≡ true →
+    (f (x.0, true, false) ≡ true) × (f (true, x.1, false) ≡ true) ×
+    (f (true, true, x.2) ≡ true)
+
+cube-pin : (i : SvOperand) → Cube (λ p. sv-read p i)
+cube-pin (inl p0) x a b = (b, a, a)
+cube-pin (inl p1) x a b = (a, b, a)
+cube-pin (inl p2) x a b = (a, a, b)
+cube-pin (inr p0) x a b = (b, a, a)
+cube-pin (inr p1) x a b = (a, b, a)
+cube-pin (inr p2) x a b = (a, a, b)
+
+cube-and : (f g : SvBus → Bool) → Cube f → Cube g → Cube (λ p. f p && g p)
+cube-and f g first second x a b =
+    let left = (and-eq-true_iff _ _).0 a in
+    let right = (and-eq-true_iff _ _).0 b in
+    let u = first x left.0 right.0 in
+    let v = second x left.1 right.1 in
+    ((and-eq-true_iff _ _).1 (u.0, v.0),
+     (and-eq-true_iff _ _).1 (u.1, v.1),
+     (and-eq-true_iff _ _).1 (u.2, v.2))
+
+cube-link : (f : SvBus → Bool) → Cube f → (k : SvLink) → Cube (λ p. sv-feedback p (f p) k)
+cube-link f a (inl i) = cube-pin (inl i)
+cube-link f a (inr _) = a
+
+cube-pick : (f g : SvBus → Bool) → Cube f → Cube g → (b : Bool) → Cube (λ p. cond b (g p) (f p))
+cube-pick f g a b true = b
+cube-pick f g a b false = a
+
+pub sv-cube : (c : SvCode) → Cube (sv-gates c)
+sv-cube c =
+    let first = λ (p : SvBus). sv-read p c.1 && sv-read p c.2 in
+    let pair = cube-and (λ p. sv-read p c.1) (λ p. sv-read p c.2) (cube-pin c.1) (cube-pin c.2) in
+    let link = λ (p : SvBus). sv-feedback p (first p) c.4 in
+    let second = λ (p : SvBus). sv-read p c.3 && link p in
+    let final = cube-and (λ p. sv-read p c.3) link (cube-pin c.3) (cube-link first pair c.4) in
+    cube-pick first second pair final c.5
+
+cannot-rise : (b : Bool) → (b ≡ true → ⊥) → b ≡ false
+cannot-rise true exclude = absurd (exclude refl)
+cannot-rise false exclude = refl
+
+abbrev IsDrop : (SvBus → Bool) → Type 0
+IsDrop f = (f (true, true, false) ≡ true) ×
+    (f (false, true, false) ≡ false) × (f (true, false, false) ≡ false) ×
+    (f (true, true, true) ≡ false)
+
+show-low : (put take : Bool) → (put && false && not take) ≡ false
+show-low false take = refl
+show-low true take = refl
+
+cube-only : (f : SvBus → Bool) → Cube f → IsDrop f → (full put take : Bool) →
+    f (full, put, take) ≡ (put && full && not take)
+cube-only f box t false put take =
+    let low = cannot-rise _ (λ up. true≢false (sym (box (false,put,take) t.0 up).0 ∙ t.1)) in
+    low ∙ (sym (show-low put take))
+cube-only f box t true false take =
+    cannot-rise _ (λ up. true≢false (sym (box (true,false,take) t.0 up).1 ∙ t.2))
+cube-only f box t true true false = t.0
+cube-only f box t true true true = t.3
+
+-- Four functional samples and one clear sample. Only the actual drop
+-- requires a set. A single clear checks reset independently of the gates.
+abbrev pub PassesFive : SvCode → Type 0
+PassesFive c =
+    (sv-clock c sv-drop false ≡ (true,true,false,true)) ×
+    ((sv-clock c (sv-test false false true false) false).1 ≡ false) ×
+    ((sv-clock c sv-idle false).1 ≡ false) ×
+    ((sv-clock c (sv-test false true true true) false).1 ≡ false) ×
+    ((sv-clock c (sv-test true false false false) true).3 ≡ false)
+
+pub sv-five-step : (c : SvCode) → PassesFive c → (x : SvSample) (old : Bool) →
+    sv-clock c x old ≡ sv-reference x old
+sv-five-step c test x old =
+    let valid : c.0 ≡ true = ap read-valid test.0 in
+    let alarm = ap read-alarm test.0 in
+    let clear : c.6 ≡ false = test.4 in
+    let stores : c.7 ≡ true = sym (ap (λ b. cond b c.7 false) alarm) ∙ ap read-sticky test.0 in
+    let reveal = λ (p : SvBus). sym (ap (λ b. b && sv-gates c p) valid) in
+    let rows : IsDrop (sv-gates c) =
+        (reveal (true,true,false) ∙ alarm,
+         reveal (false,true,false) ∙ test.1,
+         reveal (true,false,false) ∙ test.2,
+         reveal (true,true,true) ∙ test.3) in
+    let p = x.probes in
+    let formula = cube-only (sv-gates c) (sv-cube c) rows p.0 p.1 p.2 in
+    let agreed = (sv-correspondence sv-original sv-binding x).1 in
+    let state = formula ∙ sym (sv-formula p.0 p.1 p.2) ∙ agreed in
+    (λ i. let ready = not x.clearing && valid i in
+        let hit = ready && state i in
+        (ready, hit, old, cond x.clearing (clear i) (cond hit (stores i) old))) ∙
+     latch-rule x.clearing old (sv-event x)
+
+pub sv-five-suffice : (c : SvCode) → PassesFive c → (old : Bool) (xs : List SvSample) →
+    sv-trace (sv-clock c) old xs ≡ sv-trace sv-reference old xs
+sv-five-suffice c test old xs =
+    λ i. sv-trace (λ x prior. sv-five-step c test x prior i) old xs

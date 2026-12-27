@@ -1,0 +1,128 @@
+{
+  "behaviors": 108,
+  "clear_put_take": [
+    "100",
+    "010",
+    "000",
+    "011",
+    "010"
+  ],
+  "complete_subsets_by_size": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    256
+  ],
+  "controls": {
+    "clear": {
+      "sha256": "b27292b42888181d26654fdc2e5be2e27bab1cefbd090ecbbece5f1bb74fed81",
+      "sticky": "11"
+    },
+    "commuted": {
+      "sha256": "87c90015fe8cb8856ab9861658feb9f65389bab20d86cde1a8b23978f7506f43",
+      "sticky": "01"
+    },
+    "empty": {
+      "sha256": "434b5ccf15fb193f62eff834942dd7cb7ad672fc6193e7df77be2219f60ea184",
+      "sticky": "11"
+    },
+    "latch": {
+      "sha256": "128b8151bf15baae36defec31c1140e8fad18864db7f30f1b4af4e1615a4840c",
+      "sticky": "00"
+    },
+    "link": {
+      "sha256": "3e341fe8749810d358ec4fda27c643a96f0a7f8c38f65f91188d1858a6bdd1cc",
+      "sticky": "11"
+    },
+    "original": {
+      "sha256": "35179bd1a312a8d218b46734d38d863c5f7c235c6da8dd9130c096b764f77fab",
+      "sticky": "01"
+    },
+    "pin": {
+      "sha256": "e058da933ae63d9adb55480997291a6ec0e635e86bbf3108fefda9f03b4519f6",
+      "sticky": "00"
+    },
+    "polarity": {
+      "sha256": "9e653d5f2ce5bb7c4c8801899205049d3c050dbff0775803bbcd5490c84145af",
+      "sticky": "11"
+    },
+    "root": {
+      "sha256": "368b07011f12290c69ee585a0479eb3bdb2565802efb6650a45a0ad01f90c66b",
+      "sticky": "11"
+    },
+    "valid": {
+      "sha256": "756ef952d1904d43e5ad8ea38863c8cde12446e6e3d37651ae57a7dfa070c03d",
+      "sticky": "00"
+    }
+  },
+  "equivalent": [
+    "35179bd1a312a8d218b46734d38d863c5f7c235c6da8dd9130c096b764f77fab",
+    "399b1dff4a5dfdd5bb0fb1f6754732dcd5c2b007c7f02c8463fff317a0122e84",
+    "87c90015fe8cb8856ab9861658feb9f65389bab20d86cde1a8b23978f7506f43",
+    "88225b7e714749d320cf763c251bfbd850a95e24fcc5e039adc046c2bf9b1008",
+    "bbbc62c2b9dd68931a89589a73ce6c731b264ae6b000af74813520ae725934fd",
+    "df71e147e3f16c138af7a09e873d75ac632e09fbd145a2eaf7913910bff26196"
+  ],
+  "failure_patterns": 61,
+  "format": "wirewitness.mailbox-conformance/1",
+  "icarus": {
+    "connected_edges": 276480,
+    "isolated_rows": 442368,
+    "programs": 13824
+  },
+  "isolated_suite": [
+    "11000",
+    "01000",
+    "10000",
+    "11100",
+    "00011"
+  ],
+  "ordered_program_digests_sha256": "10c0ded8ed7754f6ed018750c67f10a592598d2802b507ecc24a339c068a5341",
+  "programs": 13824,
+  "reset_first": {
+    "complete": [
+      {
+        "put_take": [
+          "10",
+          "00",
+          "11",
+          "10"
+        ],
+        "read_after": [
+          4,
+          5
+        ]
+      },
+      {
+        "put_take": [
+          "10",
+          "11",
+          "00",
+          "10"
+        ],
+        "read_after": [
+          4,
+          5
+        ]
+      }
+    ],
+    "one_level": 1593,
+    "two_levels": 2996
+  },
+  "response_sha256": "bf467b2a66dbcda868071d88abb84f2fc51b45a8aaa93f1fe4136980f064b610",
+  "source_sha256": {
+    "docs/evidence/mailbox/monitor.sv": "35179bd1a312a8d218b46734d38d863c5f7c235c6da8dd9130c096b764f77fab",
+    "src/wirewitness/examples/mailbox.sv": "a08d8ef09d1f22a9d5a0287054bab818c2c32155ffe927fbeb29fa4b641ea226",
+    "tests/frames/conformance.py": "2f9a42fa0f407241565ef7603c45e4b743b0018655a5f41504d89d5b0211557a",
+    "tests/frames/five.sv": "b60216ed4689d90d304f0e1648fa8e7202b7886cca2e2015c7b7b15df7a5aeac",
+    "tools/mailbox_monitor.py": "bdec224e60d64589dfa7bb74152874200c5a71bccf689c0151e138b8a0437564"
+  },
+  "sticky_after_4_and_5": {
+    "00": 6906,
+    "01": 6,
+    "10": 6,
+    "11": 6906
+  }
+}

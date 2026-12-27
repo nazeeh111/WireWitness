@@ -1,0 +1,117 @@
+-- An explicit two-state mailbox. State is full, ack and data. Each drive
+-- supplies synchronous clear, put, take and the incoming payload byte.
+abbrev pub MbByte : Type 0
+MbByte = Bool × Bool × Bool × Bool × Bool × Bool × Bool × Bool
+
+abbrev pub MbState : Type 0
+MbState = Bool × Bool × MbByte
+
+abbrev pub MbCommand : Type 0
+MbCommand = Bool × Bool × Bool × MbByte
+
+abbrev mb-zero : MbByte
+mb-zero = (false,false,false,false,false,false,false,false)
+
+abbrev pub mb-next : MbState → MbCommand → MbState
+mb-next q d =
+    let space = not q.0 || d.2 in
+    let accepted = d.1 && space in
+    cond d.0 (false, false, mb-zero)
+        (cond accepted true (cond d.2 false q.0), accepted, cond accepted d.3 q.2)
+
+abbrev mb-sample : MbState → MbCommand → SvSample
+mb-sample q d = record {
+    clearing = d.0;
+    probes = (q.0, d.1, d.2);
+    ack = q.1;
+    bus = q.2;
+}
+
+-- The NAND event named by the accepted batch is the mailbox drop equation.
+mb-logic : (put full take : Bool) →
+    (put && full && not take) ≡ (put && not (not full || take))
+mb-logic false full take = refl
+mb-logic true false take = refl
+mb-logic true true take = refl
+
+pub mb-event : (q : MbState) (d : MbCommand) →
+    sv-event (mb-sample q d) ≡ (d.1 && not (not q.0 || d.2))
+mb-event q d =
+    let b = q.2 in
+    mail-dropped d.1 q.0 d.2 q.1 b.0 b.1 b.2 b.3 b.4 b.5 b.6 b.7 ∙ mb-logic d.1 q.0 d.2
+
+abbrev pub mb-drive : MbState → List MbCommand → List SvSample
+mb-drive q [] = []
+mb-drive q (d ∷ ds) = mb-sample q d ∷ mb-drive (mb-next q d) ds
+
+-- Empty the slot. Fill it, hold it full, replace it, then block a write.
+-- No internal state or probe is forced. The three payloads are arbitrary.
+abbrev pub mb-trial : MbByte → MbByte → MbByte → List MbCommand
+mb-trial a b z =
+    [ (true,false,false,mb-zero), (false,true,false,a), (false,false,false,mb-zero),
+      (false,true,true,b), (false,true,false,z) ]
+
+abbrev pub mb-wave : MbState → MbByte → MbByte → MbByte → List SvSample
+mb-wave q a b z = mb-drive q (mb-trial a b z)
+
+abbrev pub mb-expected : Bool → List SvResponse
+mb-expected old =
+    [ (false,false,old,false), (true,false,false,false), (true,false,false,false),
+      (true,false,false,false), (true,true,false,true) ]
+
+pub mb-reference : (q : MbState) (a b z : MbByte) (old : Bool) →
+    sv-trace sv-reference old (mb-wave q a b z) ≡ mb-expected old
+mb-reference q a b z old = refl
+
+pub mb-export : (c : SvCode) → sv-print c ≡ sv-bytes →
+    (q : MbState) (a b z : MbByte) (old : Bool) →
+    sv-trace (sv-clock c) old (mb-wave q a b z) ≡ mb-expected old
+mb-export c bytes q a b z old =
+    sv-all-edges c bytes old (mb-wave q a b z) ∙ mb-reference q a b z old
+
+-- Read only the post-edge sticky level, once after edge four and once
+-- after edge five. An empty prefix would retain the initial register.
+abbrev pub latest : Bool → List SvResponse → Bool
+latest old [] = old
+latest old (edge ∷ es) = latest edge.3 es
+
+abbrev pub LastRise : Bool → List SvResponse → Type 0
+LastRise old ys = (latest old (take 4 ys) ≡ false) × (latest old ys ≡ true)
+
+-- The 0 to 1 transition determines both the alarm and the on-alarm
+-- assignment. With this assignment known, every earlier low rules out
+-- an alarm and determines the register before that edge.
+rose : (hit on old : Bool) → old ≡ false → cond hit on old ≡ true →
+    (hit ≡ true) × (on ≡ true)
+rose true on old lo hi = (refl, hi)
+rose false on old lo hi = absurd (true≢false (sym hi ∙ lo))
+
+held-low : (hit on old : Bool) → on ≡ true → cond hit on old ≡ false →
+    (hit ≡ false) × (old ≡ false)
+held-low true on old store lo = absurd (true≢false (sym store ∙ lo))
+held-low false on old store lo = (refl, lo)
+
+pub mb-backward : (c : SvCode) (q : MbState) (a b z : MbByte) (old : Bool) →
+    LastRise old (sv-trace (sv-clock c) old (mb-wave q a b z)) → PassesFive c
+mb-backward c q a b z old observed =
+    let fill = (sv-clock c (sv-test false false true false) false).1 in
+    let idle = (sv-clock c sv-idle false).1 in
+    let replace = (sv-clock c (sv-test false true true true) false).1 in
+    let blocked = (sv-clock c sv-drop false).1 in
+    let two = cond fill c.7 c.6 in
+    let three = cond idle c.7 two in
+    let four = cond replace c.7 three in
+    let last = rose blocked c.7 four observed.0 observed.1 in
+    let enabled = ((and-eq-true_iff c.0 (sv-gates c sv-drop.probes)).0 last.0).0 in
+    let r4 = held-low replace c.7 three last.1 observed.0 in
+    let r3 = held-low idle c.7 two last.1 r4.1 in
+    let r2 = held-low fill c.7 c.6 last.1 r3.1 in
+    ((λ i. (enabled i, last.0 i, false, cond (last.0 i) (last.1 i) false)),
+     r2.0, r3.0, r4.0, r2.1)
+
+pub mb-two-readings : (c : SvCode) (q : MbState) (a b z : MbByte) (old : Bool) →
+    LastRise old (sv-trace (sv-clock c) old (mb-wave q a b z)) →
+    (initial : Bool) (xs : List SvSample) →
+    sv-trace (sv-clock c) initial xs ≡ sv-trace sv-reference initial xs
+mb-two-readings c q a b z old recorded =
+    sv-five-suffice c (mb-backward c q a b z old recorded)

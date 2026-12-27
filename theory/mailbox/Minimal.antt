@@ -1,0 +1,107 @@
+-- A complete suite of isolated edge tests distinguishes any wrong
+-- grammar member from the mailbox. Each test sees the entire response.
+abbrev pub SvTests : Type 0
+SvTests = List (SvSample × Bool)
+
+abbrev pub SvChecked : SvCode → SvTests → Type 0
+SvChecked c [] = true ≡ true
+SvChecked c ((x,old) ∷ xs) =
+    (sv-clock c x old ≡ sv-reference x old) × SvChecked c xs
+
+abbrev pub SvComplete : SvTests → Type 0
+SvComplete xs = (c : SvCode) → SvChecked c xs →
+    (x : SvSample) (old : Bool) → sv-clock c x old ≡ sv-reference x old
+
+abbrev pub sv-suite : SvTests
+sv-suite = [ (sv-drop, false), (sv-test false false true false, false), (sv-idle, false),
+    (sv-test false true true true, false), (sv-test true false false false, true) ]
+
+pub sv-five-complete : (length sv-suite ≡ 5) × SvComplete sv-suite
+sv-five-complete = (refl, λ c ok. sv-five-step c
+    (ok.0, ap read-alarm ok.1.0, ap read-alarm ok.1.1.0,
+     ap read-alarm ok.1.1.1.0, ap read-sticky ok.1.1.1.1.0))
+
+-- Each of five syntactically legal mutants can disagree only in one
+-- category. No sample can belong to two categories, for any old sticky bit.
+pub data Need : Type 0 where
+    reset-case drop-case empty-case idle-case take-case : Need
+
+abbrev category : Bool → Bool → Bool → Bool → Need
+category clear full put take =
+    cond clear reset-case (cond put (cond full (cond take take-case drop-case) empty-case) idle-case)
+
+abbrev site : SvSample × Bool → Need
+site t = category t.0.clearing t.0.probes.0 t.0.probes.1 t.0.probes.2
+
+abbrev mutant : Need → SvCode
+mutant reset-case = (true, inr p2, inl p0, inl p1, inr tt, true, true, true)
+mutant drop-case  = (true, inr p1, inl p0, inl p1, inr tt, true, false, true)
+mutant empty-case = (true, inr p2, inl p1, inl p1, inr tt, true, false, true)
+mutant idle-case  = (true, inr p2, inl p0, inl p1, inr tt, false, false, true)
+mutant take-case  = (true, inr p2, inl p0, inl p1, inl p0, true, false, true)
+
+fault : (k : Need) → ((x : SvSample) (old : Bool) →
+    sv-clock (mutant k) x old ≡ sv-reference x old) → ⊥
+fault reset-case ok = true≢false (ap read-sticky (ok (sv-test true false false false) true))
+fault drop-case ok = true≢false (sym (ap read-alarm (ok sv-drop false)))
+fault empty-case ok = true≢false (ap read-alarm (ok (sv-test false false true false) false))
+fault idle-case ok = true≢false (ap read-alarm (ok sv-idle false))
+fault take-case ok = true≢false (ap read-alarm (ok (sv-test false true true true) false))
+
+separate : (k : Need) (clear full put take old : Bool) →
+    let x = sv-test clear full put take in
+    (sv-clock (mutant k) x old ≡ sv-clock sv-original x old) ⊎
+    (category clear full put take ≡ k)
+separate reset-case true f p t s = inr refl
+separate reset-case false f p t s = inl refl
+separate drop-case true f p t s = inl refl
+separate drop-case false f false t s = inl refl
+separate drop-case false f true true s = inl refl
+separate drop-case false false true false s = inl refl
+separate drop-case false true true false s = inr refl
+separate empty-case true f p t s = inl refl
+separate empty-case false f false t s = inl refl
+separate empty-case false f true true s = inl refl
+separate empty-case false false true false s = inr refl
+separate empty-case false true true false s = inl refl
+separate idle-case true f p t s = inl refl
+separate idle-case false f false t s = inr refl
+separate idle-case false f true t s = inl refl
+separate take-case true f p t s = inl refl
+separate take-case false f false t s = inl refl
+separate take-case false f true false s = inl refl
+separate take-case false false true true s = inl refl
+separate take-case false true true true s = inr refl
+
+abbrev at-test : SvTests → ℕ → Need
+at-test xs i = site (get_or xs i (sv-drop, false))
+
+abbrev Present : Need → SvTests → Type 0
+Present k xs = (i : ℕ) × (i < length xs) × (at-test xs i ≡ k)
+
+find-site : (k : Need) (xs : SvTests) → SvChecked (mutant k) xs ⊎ Present k xs
+find-site k [] = inl refl
+find-site k ((x,old) ∷ xs) =
+    let p = x.probes in
+    elim (separate k x.clearing p.0 p.1 p.2 old) [
+       | inr here ↦ inr (0, omega, here)
+       | inl same ↦ elim (find-site k xs) [
+          | inl rest ↦ inl (same ∙ sv-step sv-original sv-binding x old, rest)
+          | inr found ↦ inr (suc found.0, omega found.1, found.2)
+       ]
+    ]
+
+required-site : (xs : SvTests) → SvComplete xs → (k : Need) → Present k xs
+required-site xs complete k = elim (find-site k xs) [
+    | inl passed ↦ absurd (fault k (complete (mutant k) passed))
+    | inr found ↦ found
+]
+
+-- Injection of five distinct categories into actual in-range row indices.
+pub sv-five-needed : (xs : SvTests) → SvComplete xs →
+    (pick : Need → ℕ) × ((k : Need) → pick k < length xs) ×
+    ((k j : Need) → pick k ≡ pick j → k ≡ j)
+sv-five-needed xs complete =
+    let which = required-site xs complete in
+    (λ k. (which k).0, λ k. (which k).1,
+     λ k j same. sym (which k).2 ∙ ap (at-test xs) same ∙ (which j).2)

@@ -7,7 +7,7 @@
 
 **WireWitness compiles FPGA debug monitors from RTL, a Boolean event and a budget.** Find the cheapest signals that settle the question, trade probes for memory or delay, and export synthesizable SystemVerilog. When the observations cannot decide, compare two legal executions that look identical but require opposite answers.
 
-[**Try the probe planner**](https://nazeeh111.github.io/WireWitness/allocation.html) · [**Check a recorded trigger**](https://nazeeh111.github.io/WireWitness/scan.html#flags) · [**Get the Linux archive**](docs/install.md#linux-download-with-native-checker) · [Bring your RTL](docs/projects.md) · [Proof guide](docs/verification.md) · [Benchmarks](benchmarks/README.md)
+[**Try the probe planner**](https://nazeeh111.github.io/WireWitness/allocation.html) · [**Test a trigger with one pin**](https://nazeeh111.github.io/WireWitness/trial.html) · [**Get the Linux archive**](docs/install.md#linux-download-with-native-checker) · [Bring your RTL](docs/projects.md) · [Proof guide](docs/verification.md) · [Benchmarks](benchmarks/README.md)
 
 [![A missing input at sample 1 allows either 1011 or 1111. A single wire reads that bit again at sample 3.](docs/media/allocation.svg)](https://nazeeh111.github.io/WireWitness/allocation.html)
 
@@ -21,9 +21,15 @@ An OpenTitan filter needs five consecutive highs. Your trace lost one input read
 2. Select **Recover the missing bit with Age 2**. An existing history register exposes sample 1 again at sample 3. The bit was high. When the input falls at sample 4, the answer is certain.
 3. Give the monitor **one data bit**. See why it now needs two extra wires. Inspect the histories a cheaper monitor would confuse, then download the RTL, both recordings and the evidence.
 
-[Learn the workflow](LEARN.md) · [Download 0.8.0](https://github.com/nazeeh111/WireWitness/releases/tag/v0.8.0) · [Clean installation and proof replay](https://github.com/nazeeh111/WireWitness/actions/runs/52060656681)
+[Learn the workflow](LEARN.md) · [Latest release](https://github.com/nazeeh111/WireWitness/releases/latest) · [Check the proof bytes](replay/README.md) · [Install or build](docs/install.md)
 
 The [probe planner](docs/allocation.md) finds four minimum-price choices. The monitor assumes intact inputs. The missing reading is in the recording. [Native Rattle](kernel/src/main.rt) checks the evidence for the reported price intervals. [AnTT proofs](docs/verification.md#pricing-probes-against-data-memory) establish the underlying arguments and check five small scheduled monitors down to their decoded case tables. Both tools come from [Anthropic's Rattle project](https://github.com/anthropics/rattle).
+
+## Can two readings test the trigger?
+
+[**Run the five-clock experiment**](https://nazeeh111.github.io/WireWitness/trial.html). A full mailbox should reject the final write. Its trigger ends high. An incorrect trigger that fires one cycle early gives you exactly the same bit.
+
+Select **Read after edge 4**. A low followed by a high takes the count from 6,912 possible programs to **six**. All six behave correctly for every finite binary history. [AnTT proves](docs/trial.md) that one sticky reading can never suffice and five clocks are necessary, within the specified 13,824-program family. [Icarus checked every member](docs/evidence/conformance.json). Download the included testbench to try the two monitors yourself.
 
 ## How can one working probe every clock still miss the pulse?
 
@@ -96,6 +102,8 @@ These [place-and-route estimates](benchmarks/residual/hand.md) use the same even
 | See why a missing beat became certain four clocks later | [Replay a VCD](https://nazeeh111.github.io/WireWitness/scan.html) · [`ww scan`](docs/scan.md) |
 | Tolerate flagged losses and audit the recorded bus | [Pulse lab](https://nazeeh111.github.io/WireWitness/loss.html) · [`ww allocate --pipeline`](docs/pipeline.md) |
 | Check a recorded trigger against its inputs | [Find the flipped Known bit](https://nazeeh111.github.io/WireWitness/scan.html#flags) · [Audit a VCD](docs/flag-audit.md) |
+| Test a mailbox trigger with two sticky readings | [Five clocks](https://nazeeh111.github.io/WireWitness/trial.html) · [Proof and scope](docs/trial.md) |
+| Check a transcript without Yosys or Z3 | [`ww replay closed.ww`](replay/README.md) |
 | Find the next reading to retrieve from this same run | [`ww diagnose` and `ww resolve`](docs/readings.md) |
 | Decide what can still be reported with too few probes | [Possible and certain outputs](docs/guards.md) |
 | Trade history and latency against probe cost | [Explore every deadline](https://nazeeh111.github.io/WireWitness/horizon.html) · [`ww horizon`](docs/horizon.md) |
@@ -107,9 +115,11 @@ These [place-and-route estimates](benchmarks/residual/hand.md) use the same even
 
 ## What a check means
 
+The paired Linux distribution includes a [confined Rattle checker](replay/README.md). A successful return is tied to the complete bytes it read, including every price, witness, observation list and detector in a joint claim. [Both AnTT kernels](docs/evidence/mailbox-stream.json) independently checked the archived mailbox transcript, the literal monitor under a small grammar and the five-edge test. Check just the bytes with `./ww replay result/closed.ww --json`. Use `./ww verify` to bind them to a project.
+
 A collision forces every exact observer to distinguish that pair of legal executions. One pair can eliminate a whole family of proposed probe sets. With [`--full-model`](docs/verification.md#one-theorem-for-the-detector-and-its-price), a joint check can tie the circuit, detector, observations and minimum price to one problem. A claim about probe price alone says nothing about minimum mapped area.
 
-**Research preview.** The model is single-clock and two-state. `build` checks a stated window. `track` can cover every legal finite run from reset. A search limit leaves the question open. RTL elaboration, readers and the host construction of proof questions remain trusted. Yosys SAT, ABC PDR, simulation and placement are separate checks. No physical board results are claimed.
+**Research preview.** The model is single-clock and two-state. `build` checks a stated window. `track` can cover every legal finite run from reset. A search limit leaves the question open. RTL elaboration, capture readers, signal naming and the host construction of proof questions remain trusted. Yosys SAT, ABC PDR, simulation and placement are separate checks. No physical board results are claimed.
 
 [Check a captured trigger in AnTT](docs/verification.md#checking-the-900-edge-opentitan-trace). One edited Known bit contradicts the taps. [Three different single-bit changes](docs/flag-audit.md#find-every-single-bit-explanation) could explain the resulting trace. A local proof excludes other positions without native extensions. A second proof uses native `nat` to construct histories for all three across 900 edges and 766 deadlines. Run `make flag-proof` to check both.
 

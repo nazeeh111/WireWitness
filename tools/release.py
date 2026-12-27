@@ -8,13 +8,14 @@ import gzip
 import hashlib
 import io
 import json
+import re
 import subprocess
 import sys
 import tarfile
 from pathlib import Path
 
 import replay_sources
-from deps import COMPILER_SHA, REVISION, ROOT
+from deps import COMPILER_SHA, LIBS, REVISION, ROOT, sha
 
 sys.path.insert(0, str(ROOT / "src"))
 from wirewitness import __version__ as VERSION
@@ -49,8 +50,43 @@ def notice_files(folder):
     return files
 
 
-def checked_build(tree, binary, receipt, *, replay=False):
+def check_steps(receipt, *, work=None):
+    """Validate the complete ordered build record, including stripped release receipts."""
+    expected = [("interface", name) for name in LIBS] + [
+        ("theorem", "witness"),
+        ("verdict", "witness"),
+    ]
+    if not isinstance(receipt, dict):
+        raise SystemExit("Expected a Rattle build record")
+    steps = receipt.get("steps")
+    if (
+        receipt.get("compiler") != COMPILER_SHA
+        or receipt.get("upstream") != REVISION
+        or type(receipt.get("cached_logic")) is not bool
+        or type(receipt.get("cached_library")) is not bool
+        or not isinstance(steps, list)
+        or len(steps) != len(expected)
+    ):
+        raise SystemExit("Incomplete Rattle build or different toolchain")
+    for step, (kind, crate) in zip(steps, expected, strict=True):
+        if (
+            not isinstance(step, dict)
+            or (step.get("kind"), step.get("crate")) != (kind, crate)
+            or not isinstance(step.get("sha256"), str)
+            or not re.fullmatch(r"[0-9a-f]{64}", step["sha256"])
+        ):
+            raise SystemExit(f"Invalid Rattle build step for {kind} {crate}")
+        # The intermediate files are present in a fresh compiler run.
+        # Only the final executable is distributed in release archives.
+        if work is not None and kind != "verdict":
+            path = work / (f"{crate}.rti" if kind == "interface" else "witness.theorem")
+            if path.is_symlink() or not path.is_file() or sha(path) != step["sha256"]:
+                raise SystemExit(f"Missing or changed Rattle build output {path.name}")
+
+
+def checked_build(tree, binary, receipt, *, replay=False, work=None):
     """Tie the shipped ELF to the recorded compiler run and exact source inputs."""
+    check_steps(receipt, work=work)
     sources = {
         name: digest(data)
         for name, (data, _) in tree.items()
@@ -72,16 +108,10 @@ def checked_build(tree, binary, receipt, *, replay=False):
         units = replay_sources.assemble(components)
         if receipt.get("units") != replay_sources.hashes(units):
             raise SystemExit("Assembled replay program differs from its proof inputs")
-    steps = receipt.get("steps", [])
     if (
         not sources
         or receipt.get("sources") != sources
-        or receipt.get("upstream") != REVISION
-        or receipt.get("compiler") != COMPILER_SHA
-        or len(steps) < 2
-        or [s.get("kind") for s in steps[-2:]] != ["theorem", "verdict"]
-        or any(s.get("crate") != "witness" for s in steps[-2:])
-        or steps[-1].get("sha256") != digest(binary)
+        or receipt["steps"][-1]["sha256"] != digest(binary)
     ):
         raise SystemExit("Checker or proof inputs differ from the recorded Rattle build")
 
@@ -120,6 +150,7 @@ def files(root=ROOT, notices=None):
         "docs/allocation.html",
         "docs/loss.html",
         "docs/deep.html",
+        "docs/trial.html",
         "kernel/src/main.rt",
         "LICENSE",
         "NOTICE",
@@ -134,10 +165,11 @@ def files(root=ROOT, notices=None):
         if not (header[:6] == b"\x7fELF\x02\x01" and header[18:20] == b"\x3e\x00"):
             raise SystemExit(f"Expected a Linux x86-64 executable for {name}")
         receipt = root / "build" / folder / "build.json"
-        if not receipt.exists():
+        work = receipt.parent if receipt.exists() else None
+        if work is None:
             receipt = root / "docs/evidence" / fallback
         build = json.loads(receipt.read_bytes())
-        checked_build(result, header, build, replay=name == "replay")
+        checked_build(result, header, build, replay=name == "replay", work=work)
         for step in build["steps"]:
             step.pop("seconds", None)
         return build

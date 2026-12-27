@@ -1,0 +1,33 @@
+-- Byte identity and functional agreement answer different questions.
+-- Exchanging the two first-gate operands preserves the full trace of
+-- every program in this grammar, including all clear and sticky actions.
+abbrev pub swap-sv : SvCode → SvCode
+swap-sv c = (c.0, c.2, c.1, c.3, c.4, c.5, c.6, c.7)
+
+pub sv-commute : (c : SvCode) (x : SvSample) (old : Bool) →
+    sv-clock (swap-sv c) x old ≡ sv-clock c x old
+sv-commute c x old =
+    let p = x.probes in
+    let commutes = and_comm (sv-read p c.2) (sv-read p c.1) in
+    λ i. let first = commutes i in
+        let second = sv-read p c.3 && sv-feedback p first c.4 in
+        sv-latch c x.clearing old (cond c.5 second first)
+
+-- Swap the byte ranges [473,482) and [485,493) around the AND operator.
+abbrev pub sv-reordered : List ℕ
+sv-reordered = take 473 sv-bytes ++ take 8 (drop 485 sv-bytes) ++
+    take 3 (drop 482 sv-bytes) ++ take 9 (drop 473 sv-bytes) ++ drop 493 sv-bytes
+
+pub sv-reordered-code : sv-print (swap-sv sv-original) ≡ sv-reordered
+sv-reordered-code = refl
+
+pub sv-changed : sv-reordered ≡ sv-bytes → ⊥
+sv-changed eq = absurd (omega (ap (λ xs. get_or xs 473 0) eq))
+
+pub sv-equivalent : (c : SvCode) → sv-print c ≡ sv-reordered → (old : Bool) (xs : List SvSample) →
+    sv-trace (sv-clock c) old xs ≡ sv-trace sv-reference old xs
+sv-equivalent c bytes old xs =
+    let matched = sv-unique c (swap-sv sv-original) (bytes ∙ sym sv-reordered-code) in
+    let clock = λ (x : SvSample) (s : Bool).
+        ap (λ g. sv-clock g x s) matched ∙ sv-commute sv-original x s ∙ sv-step sv-original sv-binding x s in
+    λ i. sv-trace (λ x s. clock x s i) old xs

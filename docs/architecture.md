@@ -37,11 +37,15 @@ flowchart TD
     I --> J
     I --> Q["Adaptive same-run queries"]
     Q --> J
-    J --> K["Rattle checker with AnTT contracts"]
+    J --> K["Rattle discovery and replay"]
+    K -->|closed.ww| B1["Confined replay on the exact bytes"]
+    B1 -->|status 0| B2["Receipt with both executable hashes"]
     F --> L["SystemVerilog"]
     H --> L
     L --> M["Yosys SAT + Icarus replay"]
 ```
+
+The diagram shows the paired Linux distribution. [Read the process guarantee](../replay/README.md) before using a receipt. A legacy kernel can still check older evidence. A [separate quotation](trial.md) checks the exact bytes of one exported monitor in a restricted grammar and proves what can be learned from its sticky bit.
 
 ## One circuit, two clocks to keep straight
 

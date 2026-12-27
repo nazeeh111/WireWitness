@@ -123,10 +123,12 @@ def _replay(project, path, route, timeout):
     files = read_files(path, project.binding)
     result = project.reconstruct(read_record(files, "experiment.json"))
     verify_artifacts(result, files, timeout, measurements=True, viewer=True)
-    result.validate(timeout)
-    result.synth(route, timeout)
+    # The artifact check already compared the report and allowed a known
+    # producer version. Recompute exactly the two fields it left to us.
+    saved = read_record(files, "report.json")
+    measured = {"eda": result.validate(timeout), "mapping": result.synth(route, timeout)}
     require(
-        files["report.json"] == canonical(result.report()),
+        all(canonical(saved[key]) == canonical(value) for key, value in measured.items()),
         f"EDA checks or iCE40 measurements changed for {path.name}",
     )
     return result

@@ -143,18 +143,23 @@ class ComparisonTests(unittest.TestCase):
         with self.assertRaisesRegex(Error, "fresh"):
             variants.build(self.project, self.out, timeout=TIME)
 
-    def test_rehashed_area_claim(self):
-        out = self.root / "forged"
+    def historical_comparison(self, name, extra_luts=0):
+        out = self.root / name
         shutil.copytree(self.out, out)
-        # Forge the standalone report, viewer, cross-link and comparison together.
+        # Restore the pre-companion producer and rebuild the viewer and
+        # cross-links. Any forged measurement must still fail fresh mapping.
         child = out / "plan-001"
         data = read_files(child, self.project.binding)
         summary = json.loads(data["report.json"])
-        summary["mapping"]["lut4"] += 100
+        summary["version"] = "0.8.0"
+        receipt = json.loads(data["proof.json"])
+        receipt.pop("replay_sha256", None)
+        data["proof.json"] = canonical(receipt)
+        summary["mapping"]["lut4"] += extra_luts
         data["report.json"] = canonical(summary)
         data["report.html"] = offline(self.project.cfg, data)
-        for name in ("report.json", "report.html"):
-            (child / name).write_bytes(data[name])
+        for file in ("proof.json", "report.json", "report.html"):
+            (child / file).write_bytes(data[file])
         document = canonical(manifest(self.project.binding, data))
         (child / "manifest.json").write_bytes(document)
         index = out / "index"
@@ -166,6 +171,14 @@ class ComparisonTests(unittest.TestCase):
         files["report.json"] = canonical(report)
         (index / "report.json").write_bytes(files["report.json"])
         (index / "manifest.json").write_bytes(canonical(manifest(self.project.binding, files)))
+        return out, report
+
+    def test_earlier_producer_with_identical_mapping(self):
+        out, report = self.historical_comparison("previous")
+        self.assertEqual(variants.replay(self.project, out, timeout=TIME), report)
+
+    def test_rehashed_area_claim(self):
+        out, _ = self.historical_comparison("forged", extra_luts=100)
         with self.assertRaisesRegex(Error, "iCE40 measurements"):
             variants.replay(self.project, out, timeout=TIME)
 

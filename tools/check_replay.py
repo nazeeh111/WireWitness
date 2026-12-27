@@ -14,6 +14,7 @@ from pathlib import Path
 
 from allocation_quote import verify
 from deps import ROOT
+from mailbox_monitor import extend_mailbox
 from replay_sources import PURE, hashes, specification
 
 CLAIMS = (
@@ -112,12 +113,16 @@ def mailbox():
     literal = "\nabbrev pub mail-bytes : List ℕ\nmail-bytes =\n    " + " ++\n    ".join(chunks) + "\n"
     text = shared + files[names[0]].decode() + literal
     text += "".join("\n" + files[path].decode() for path in names[1:])
-    return text, MAILBOX_CLAIMS, hashes(files)
+    return extend_mailbox((text, MAILBOX_CLAIMS, hashes(files)))
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--mailbox", action="store_true", help="prove the archived 2,013-byte example")
+    parser.add_argument(
+        "--mailbox",
+        action="store_true",
+        help="prove the literal mailbox frame, monitor and minimum conformance test",
+    )
     parser.add_argument("--upstream", type=Path, default=ROOT / "build/rattle")
     parser.add_argument("--antt", default="antt")
     parser.add_argument("--core", default="antt-core")

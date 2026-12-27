@@ -12,7 +12,8 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "tools"))
+if not sys.path or sys.path[0] != str(ROOT / "tools"):
+    sys.path.insert(0, str(ROOT / "tools"))
 import build_kernel
 from deps import BUILD, COMPILER_SHA, REVISION, check_source, sha
 from replay_sources import assemble, hashes, sources, write_units

@@ -155,6 +155,12 @@ Proof-producing equivalence checking through circuit simplifications has precede
 
 The [benchmark comparisons](../benchmarks/README.md) isolate different parts of this process. Subset enumeration can win on small menus. Local equalities can make a previously unclosed detector check tractable. Changing the cover optimizer while keeping the two-copy oracle fixed tests the optimizer, leaving common translation errors undetected. The papers and tools above establish context. Performance claims require matched experiments.
 
+## From certificate checking to a sparse hardware test
+
+[Verified executable checkers such as cake_lpr](https://cakeml.org/tacas21.pdf) make the input format and the checking procedure part of the proof. The [confined replay process](../replay/README.md) ties a Rattle process return to every typed question in its observed byte stream. The contribution here is the application to a mixed instrumentation protocol, including the collision witnesses, price argument, exact detector and the independent interpretation of that batch.
+
+[Checking sequences](https://dl.ifip.org/db/conf/pts/testcom2008/SimaoP08.pdf), [reset costs](https://bura.brunel.ac.uk/bitstream/2438/4074/1/Fulltext.pdf) and [distinguishing a target by labeled examples](https://www.sciencedirect.com/science/article/pii/S0022000085710033) all predate this project. The [five-edge experiment](trial.md) asks how much of the response an engineer needs to record when a sticky bit already summarizes earlier samples. A single observed rise, with both endpoint levels measured, forces the enable, set, clear and conjunction behavior of every passing program in the modeled family. A larger grammar may admit an implementation that passes this sequence and fails later.
+
 ## Two experiments worth running next
 
 - **Physical tradeoffs.** The [shared-channel study](channels.md) exposes a cost for computing predicates near the source. The [first measurements](../integration/channel/MAPPING.md) constrain the endpoints of raw and encoded channels. The next comparison should place the trigger itself and vary the partition within a congested complete design. A single-bit predicate may still have expensive fan-in.

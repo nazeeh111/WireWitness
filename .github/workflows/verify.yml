@@ -72,6 +72,7 @@ jobs:
           python3 -B tools/check_horizon.py --render
           python3 tools/channel_lab.py --render
           python3 tools/state_lab.py --render
+          python3 tools/trigger_lab.py --render
           python3 tools/allocation_lab.py --render
           python3 tools/loss_lab.py --render
           python3 tools/deep_lab.py --render
@@ -114,6 +115,8 @@ jobs:
         run: make replay-test
       - name: Recheck byte decoding and concrete mailbox results with both kernels
         run: make replay-proof
+      - name: Exercise all 13824 monitor variants and the downloadable five-clock experiment
+        run: make conformance
       - name: Require specific theorem failures for 26 changed implementations
         run: make replay-rejections
       - name: Recheck all general statements with both AnTT kernels

@@ -129,6 +129,22 @@ class Transport(unittest.TestCase):
         with self.assertRaises(Limit):
             replay.transcript(MAILBOX, self.kernel, 60, MAILBOX.stat().st_size - 1)
 
+    def test_standalone_path_lookup_does_not_pair_unrelated_installations(self):
+        other = self.reader.parent / "separate bin"
+        other.mkdir()
+        reader = self.reader.rename(other / replay.NAME)
+        with (
+            patch.dict(os.environ, PATH=str(other)),
+            patch("subprocess.run", side_effect=[self.process(1), self.process()]) as calls,
+            redirect_stdout(io.StringIO()),
+        ):
+            self.assertIsNone(proof.check([self.problem]).replay_hash)
+            calls.assert_not_called()
+            self.assertEqual(cli.main(["replay", str(MAILBOX)]), 0)
+            self.assertEqual(calls.call_args.args[0], [str(reader)])
+            with patch.dict(os.environ, WIREWITNESS_REPLAY=str(self.reader)), self.assertRaises(Error):
+                replay.transcript(MAILBOX, self.kernel, 60, 4096)
+
     def test_receipt_metadata_never_replaces_the_actual_replay(self):
         class Experiment:
             problems = (self.problem,)

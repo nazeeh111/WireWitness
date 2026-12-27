@@ -51,7 +51,7 @@ The [mailbox](../theory/mailbox/Mailbox.antt) names all six questions by hand. T
 | 1850 | `0` to `1` | A clear execution becomes identical to its failing mate. |
 | 1902 | `1` to `0` | Detector root `10` becomes `00`. The false constant misses every dropped write. |
 
-[The Linux run](https://github.com/nazeeh111/WireWitness/actions/runs/52074701928) proved the [14 literal statements](../docs/evidence/mailbox-stream.json) with both AnTT kernels and exercised the same four inputs in the executable. [Independent enumeration](../tests/frames/mailbox.py) found ten exact plans among sixteen and 512 detector errors among 4,096 assignments for the changed root. [Icarus](../tests/frames/mailbox.sv) checked 4,194,304 one-step combinations of DUT state, old sticky, clear, data and control inputs. The testbench seeds registers directly to cover arbitrary entry.
+[The original run](https://github.com/nazeeh111/WireWitness/actions/runs/52074701928) proved 14 literal statements with both AnTT kernels and exercised the same four inputs in the executable. [The expanded run](https://github.com/nazeeh111/WireWitness/actions/runs/52077703008) retains all 14 and adds 30 statements tying the actual monitor to a [five-clock conformance test](../docs/trial.md). [Independent enumeration](../tests/frames/mailbox.py) found ten exact plans among sixteen and 512 detector errors among 4,096 assignments for the changed root. [Icarus](../tests/frames/mailbox.sv) checked 4,194,304 one-step combinations of DUT state, old sticky, clear, data and control inputs. The testbench seeds registers directly to cover arbitrary entry.
 
 ## Reproduce and inspect
 

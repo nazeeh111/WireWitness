@@ -5,7 +5,8 @@
 | Explore the examples or inspect an export | A current browser. Open [demo.html](demo.html), [the pulse lab](loss.html) or [the long-delay planner](deep.html). New compilations run locally. |
 | Inspect a netlist | Python 3.10+ and Yosys |
 | Explore a plan | Add Z3. Default validation also needs Icarus Verilog and `vvp`. |
-| Issue or replay a checked result | Add the native Rattle checker. Replay uses Yosys to reimport the trusted project. |
+| Check a saved `closed.ww` only | Use `wirewitness-replay` on Linux. The `ww replay` command also needs Python 3.10+. |
+| Issue or replay a checked project | Add both native Rattle executables. Replay uses Yosys to reimport the trusted project. |
 | Map or route a monitor | Yosys `synth_ice40` for mapping. Add `nextpnr-ice40` for routing. |
 | Recheck proof sources | The pinned AnTT libraries, `antt` and `antt-core` on x86-64 Linux |
 
@@ -13,17 +14,17 @@ The measured EDA environment was [OSS CAD Suite 2026-10-25](https://github.com/Y
 
 Run `./ww` directly from this checkout. The host uses the Python standard library. A wheel or `python3 -m pip install .` gives the `wirewitness` command. The wheel contains the host, offline studio, fonts and examples. Install the native checker separately.
 
-[Download WireWitness 0.8.0](https://github.com/nazeeh111/WireWitness/releases/tag/v0.8.0). The [clean Linux installation](https://github.com/nazeeh111/WireWitness/actions/runs/52060656681) used the public downloads without a checkout, reproduced both flag and probe conflicts and rebuilt the Rattle checker byte for byte. The Linux archive includes the native checker. The wheel and a plain source checkout require the [separate checker](#wheel-and-standalone-checker) or a local build.
+[Download the latest release](https://github.com/nazeeh111/WireWitness/releases/latest). These instructions target the 0.9.0 distribution. The Linux archive includes both native executables. The wheel and a plain source checkout require the [checker package](#wheel-and-standalone-checker) or a local build. For earlier releases use the instructions at the corresponding tag.
 
 ## Linux download with native checker
 
-The [Linux release](https://github.com/nazeeh111/WireWitness/releases/latest) includes a compact source archive with the checked x86-64 Linux program, redistribution notices and build receipt. Use an AVX2-capable Linux host with Python 3.10+ and the EDA tools above. The archive omits the bootstrap kit and proof caches. The separate wheel contains the Python host only. GitHub's automatic source snapshots omit the native executable.
+The [Linux release](https://github.com/nazeeh111/WireWitness/releases/latest) includes a compact source archive with the two checked x86-64 Linux programs, redistribution notices and build receipts. Use an [x86-64-v3 Linux host](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/docs/THREAT_MODEL.md) with Python 3.10+ and the EDA tools above. The archive omits the bootstrap kit and proof caches. The separate wheel contains the Python host only. GitHub's automatic source snapshots omit the native executable.
 
 Start in an empty directory. This example verifies the download against the published checksum, selects the included checker explicitly and replays a generated mailbox trigger. It needs `curl`, `sha256sum` and `tar`.
 
 ```sh
 set -eu
-version=0.8.0
+version=0.9.0
 base=https://github.com/nazeeh111/WireWitness/releases/download/v$version
 pkg=wirewitness-$version-linux-x86_64
 curl -fLO "$base/$pkg.tar.gz"
@@ -32,6 +33,8 @@ awk -v file="$pkg.tar.gz" '$2 == file' SHA256SUMS | sha256sum --check -
 tar -xzf "$pkg.tar.gz"
 cd "$pkg"
 export WIREWITNESS_KERNEL="$PWD/build/wirewitness-kernel"
+export WIREWITNESS_REPLAY="$PWD/build/wirewitness-replay"
+./ww replay docs/evidence/mailbox/closed.ww --json
 ./ww doctor
 ./ww init lab
 ./ww build lab/project.json --full-model --synth -o trigger
@@ -48,7 +51,7 @@ On the same Linux platform you can also install the Python host in an environmen
 
 ```sh
 set -eu
-version=0.8.0
+version=0.9.0
 base=https://github.com/nazeeh111/WireWitness/releases/download/v$version
 wheel=wirewitness-$version-py3-none-any.whl
 checker=wirewitness-kernel-linux-x86_64
@@ -59,12 +62,15 @@ for name in "$wheel" "$checker.tar.gz"; do
 done
 tar -xzf "$checker.tar.gz"
 export WIREWITNESS_KERNEL="$PWD/$checker/wirewitness-kernel"
+export WIREWITNESS_REPLAY="$PWD/$checker/wirewitness-replay"
 python3 -m venv .venv
 .venv/bin/python -m pip install --no-index --no-deps "$wheel"
 .venv/bin/wirewitness doctor
 ```
 
 ### Upgrades
+
+**From 0.8.0** · Upgrade the host and keep both native executables together. The original kernel still handles discovery. A separate [confined program](../replay/README.md) checks each final transcript. A new `replay_sha256` in `proof.json` identifies this second executable. A bundle recording both checkers needs both on replay. The [0.8.0 installation check](https://github.com/nazeeh111/WireWitness/actions/runs/52060656681) remains available for the legacy distribution. Do not overwrite an earlier evidence directory.
 
 **From 0.7.0** · The native checker is unchanged. Use `ww scan --single-flips` with `--report-bus` to [test a recorded trigger](flag-audit.md). Preserve the old export and omit `--single-flips` when replaying a 0.7.0 scan. The option is bound to the evidence, so use a fresh output path to add the search. The [0.7.0 clean-install run](https://github.com/nazeeh111/WireWitness/actions/runs/52026385628) records the earlier download and rebuild.
 
@@ -154,15 +160,18 @@ export PATH="$PWD/build/community:$PATH"
 ./ww doctor
 make check-logic
 make quote
+make replay-proof
 ```
 
 `make community` downloads the upstream sources plus about 620 MiB of archives, and needs several GiB of working space. It only writes under `build/`. [deps.py](../tools/deps.py) verifies the downloads before selecting regular files. [build_kernel.py](../tools/build_kernel.py) checks the locked x86 model, reproduces the logic source hashes, builds seven library interfaces and runs Rattle `theorem` and `verdict` for WireWitness. Both positive and negative test frames must behave as expected before installation.
 
-For a repeat build, keep the existing checker available and name a fresh directory.
+The direct driver builds both checkers. The upstream Bazel target builds the original kernel. For repeat builds, keep the installed pair available and use fresh paths.
 
 ```sh
 python3 tools/build_kernel.py --work build/second
-WIREWITNESS_KERNEL="$PWD/build/second/wirewitness-kernel" ./ww doctor
+python3 tools/build_kernel.py --replay --work build/second-replay
+WIREWITNESS_KERNEL="$PWD/build/second/wirewitness-kernel" \
+WIREWITNESS_REPLAY="$PWD/build/second-replay/wirewitness-replay" ./ww doctor
 ```
 
 A failed step leaves its inputs and diagnostic files in place. Choose another fresh destination after fixing the cause. An interrupted dependency download fails the digest check. Inspect the affected archive and move it aside before retrying.
@@ -182,8 +191,9 @@ The studio prints a loopback URL and serves one browser session at a time for an
 ## Platforms and diagnostics
 
 - `WIREWITNESS_KERNEL` selects a specific executable. Otherwise put `wirewitness-kernel` on `PATH` or use `build/wirewitness-kernel` in a checkout.
+- `WIREWITNESS_REPLAY` selects a trusted replay executable. With no override, project checks pair the kernel with `wirewitness-replay` beside it. A missing sibling permits legacy checks on legacy projects. A broken sibling or explicit selection gives an error. Standalone `ww replay` can also use `PATH` or the checkout's build directory. It checks the [771 transcript](frame.md) without reimporting the project.
 - `WIREWITNESS_RUNNER` is a path to a trusted local launcher. It receives the checker path as its only argument and must preserve stdin, stdout and exit status. The checker target remains Linux x86-64. See [the validation environment](verification.md#validation-environment).
-- `./ww doctor` checks versions and runs a native split-tree self-test. A missing checker makes `doctor` exit with status 1.
+- `./ww doctor` shows both paths and runs native self-tests. Look for `Confined replay passed`. A missing checker makes `doctor` exit with status 1.
 - `--no-eda` skips simulation and the hardware SAT check. Import and wrapper generation still use Yosys. `--explore` skips proof discovery. The two switches are independent.
 - The CLI uses exit 0 for a completed analysis, including a proved hidden or over-budget result. Use `--json` and inspect `status` and `proof`. Exit 2 signals a rejected input, missing tool or failed check. Exit 3 signals an explicit resource limit. Ctrl+C returns 130.
 

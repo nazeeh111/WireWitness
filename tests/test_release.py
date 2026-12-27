@@ -10,6 +10,7 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+import check_evidence
 import check_release
 import release
 import replay_sources
@@ -50,6 +51,50 @@ class ReleaseTests(unittest.TestCase):
         rewritten["sources"][name] = release.digest(data)
         with self.assertRaisesRegex(SystemExit, "Assembled replay program"):
             release.checked_build({**tree, name: (data, 0o644)}, sample, rewritten, replay=True)
+
+    def test_build_steps_require_ordered_interfaces_and_both_proof_digests(self):
+        for name in ("rattle", "replay"):
+            receipt = check_evidence.read(check_evidence.EVIDENCE / (name + ".json"))
+            steps = receipt["steps"]
+            release.check_steps(receipt)
+            with self.assertRaises(SystemExit):
+                release.check_steps({**receipt, "cached_logic": "false"})
+            for invalid in (
+                steps[-2:],
+                [steps[1], steps[0], *steps[2:]],
+                [*steps[:-2], {"kind": "theorem", "crate": "witness"}, steps[-1]],
+                [*steps[:-1], {**steps[-1], "sha256": "wrong"}],
+                [*steps[:-1], {**steps[-1], "sha256": "z" * 64}],
+            ):
+                with self.subTest(name=name, step=invalid[-1]), self.assertRaises(SystemExit):
+                    release.check_steps({**receipt, "steps": invalid})
+
+    def test_fresh_intermediate_must_match_its_digest(self):
+        receipt = check_evidence.read(check_evidence.EVIDENCE / "replay.json")
+        with TemporaryDirectory() as folder:
+            work = Path(folder)
+            for step in receipt["steps"][:-1]:
+                name = step["crate"] + (".rti" if step["kind"] == "interface" else ".theorem")
+                (work / name).write_bytes(name.encode())
+                step["sha256"] = release.digest(name.encode())
+            release.check_steps(receipt, work=work)
+            (work / "witness.theorem").write_bytes(b"changed")
+            with self.assertRaisesRegex(SystemExit, "witness.theorem"):
+                release.check_steps(receipt, work=work)
+
+    def test_replay_mutations_match_the_actual_program_edits(self):
+        units = replay_sources.assemble(replay_sources.sources())
+        receipt = check_evidence.read(check_evidence.EVIDENCE / "replay-changes.json")
+        check_evidence.check_mutations(receipt, units)
+        edits = receipt["mutations"]
+        for changed in (
+            {},
+            {**edits, "extra": edits["descriptor"]},
+            {**edits, "descriptor": {**edits["descriptor"], "phase": "verdict"}},
+            {**edits, "descriptor": {**edits["descriptor"], "sha256": edits["status"]["sha256"]}},
+        ):
+            with self.assertRaisesRegex(SystemExit, "mutation inventory"):
+                check_evidence.check_mutations({**receipt, "mutations": changed}, units)
 
     def test_notice_inventory_and_contents(self):
         name = "LICENSE"

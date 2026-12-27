@@ -1,0 +1,116 @@
+-- Two-state values. A sample is taken just before a rising clock edge.
+-- The three physical wires at indices 0, 1 and 2 are full, put and take.
+-- All other source bits may change arbitrarily from edge to edge.
+abbrev pub SvBus : Type 0
+SvBus = Bool × Bool × Bool
+
+pub record SvSample : Type 0 where
+    pub clearing : Bool
+    pub probes : SvBus
+    pub ack : Bool
+    pub bus : Bool × Bool × Bool × Bool × Bool × Bool × Bool × Bool
+
+abbrev sv-tap : SvBus → SvPin → Bool
+sv-tap p p0 = p.0
+sv-tap p p1 = p.1
+sv-tap p p2 = p.2
+
+abbrev sv-read : SvBus → SvOperand → Bool
+sv-read p (inl i) = sv-tap p i
+sv-read p (inr i) = not (sv-tap p i)
+
+abbrev sv-feedback : SvBus → Bool → SvLink → Bool
+sv-feedback p first (inl i) = sv-tap p i
+sv-feedback p first (inr _) = first
+
+abbrev pub sv-gates : SvCode → SvBus → Bool
+sv-gates c p =
+    let first = sv-read p c.1 && sv-read p c.2 in
+    let second = sv-read p c.3 && sv-feedback p first c.4 in
+    cond c.5 second first
+
+-- Each sample reports the pre-edge valid, alarm and sticky bits, then
+-- the sticky bit immediately after the nonblocking update.
+abbrev pub SvResponse : Type 0
+SvResponse = Bool × Bool × Bool × Bool
+
+abbrev sv-latch : SvCode → Bool → Bool → Bool → SvResponse
+sv-latch c clear old hit =
+    let valid = not clear && c.0 in
+    let alarm = valid && hit in
+    (valid, alarm, old, cond clear c.6 (cond alarm c.7 old))
+
+abbrev pub sv-clock : SvCode → SvSample → Bool → SvResponse
+sv-clock c x old = sv-latch c x.clearing old (sv-gates c x.probes)
+
+-- Evaluate the two actual NAND graphs that occur in the decoded 771 item.
+abbrev pub sv-event : SvSample → Bool
+sv-event x =
+    let b = x.bus in
+    let p = x.probes in
+    value mail-source [ false, true, p.1, p.0, p.2, x.ack,
+        b.0, b.1, b.2, b.3, b.4, b.5, b.6, b.7 ] 18
+
+abbrev pub sv-prediction : SvSample → Bool
+sv-prediction x =
+    let p = x.probes in
+    monitor mail-detector 10 [ [ p.1, x.ack ], [ p.0 ], [ p.2 ] ]
+
+abbrev pub sv-reference : SvSample → Bool → SvResponse
+sv-reference x old =
+    let valid = not x.clearing in
+    (valid, valid && sv-event x, old, valid && (sv-event x || old))
+
+sv-formula : (full put take : Bool) →
+    sv-gates sv-original (full, put, take) ≡ (put && full && not take)
+sv-formula full false take = refl
+sv-formula false true false = refl
+sv-formula false true true = refl
+sv-formula true true false = refl
+sv-formula true true true = refl
+
+pub sv-correspondence : (c : SvCode) → sv-print c ≡ sv-bytes → (x : SvSample) →
+    (sv-gates c x.probes ≡ sv-prediction x) × (sv-gates c x.probes ≡ sv-event x)
+sv-correspondence c bytes x =
+    let b = x.bus in
+    let p = x.probes in
+    let named = sv-unique c sv-original (bytes ∙ sym sv-binding) in
+    let logic = ap (λ g. sv-gates g p) named ∙ sv-formula p.0 p.1 p.2 in
+    (logic ∙ sym (mail-trigger p.1 p.0 p.2 x.ack),
+     logic ∙ sym (mail-dropped p.1 p.0 p.2 x.ack b.0 b.1 b.2 b.3 b.4 b.5 b.6 b.7))
+
+latch-rule : (clear old hit : Bool) →
+    sv-latch sv-original clear old hit ≡
+    (not clear, not clear && hit, old, not clear && (hit || old))
+latch-rule true old hit = refl
+latch-rule false old true = refl
+latch-rule false old false = refl
+
+pub sv-step : (c : SvCode) → sv-print c ≡ sv-bytes → (x : SvSample) (old : Bool) →
+    sv-clock c x old ≡ sv-reference x old
+sv-step c bytes x old =
+    let named = sv-unique c sv-original (bytes ∙ sym sv-binding) in
+    let same = (sv-correspondence c bytes x).1 in
+    (λ i. sv-latch (named i) x.clearing old (same i)) ∙ latch-rule x.clearing old (sv-event x)
+
+-- The history starts with its oldest sample. There is no bound on length.
+abbrev pub sv-trace : (SvSample → Bool → SvResponse) → Bool → List SvSample → List SvResponse
+sv-trace tick old [] = []
+sv-trace tick old (x ∷ xs) =
+    let edge = tick x old in edge ∷ sv-trace tick edge.3 xs
+
+pub sv-all-edges : (c : SvCode) → sv-print c ≡ sv-bytes → (old : Bool) (xs : List SvSample) →
+    sv-trace (sv-clock c) old xs ≡ sv-trace sv-reference old xs
+sv-all-edges c bytes old xs =
+    λ i. sv-trace (λ x prior. sv-step c bytes x prior i) old xs
+
+-- A synchronous clear disarms the current edge. The next edge sees a
+-- cleared sticky register regardless of its state before this clear.
+pub sv-rearm : (c : SvCode) → sv-print c ≡ sv-bytes → (old : Bool)
+    (x : SvSample) (xs : List SvSample) → x.clearing ≡ true →
+    sv-trace (sv-clock c) old (x ∷ xs) ≡
+    (false, false, old, false) ∷ sv-trace sv-reference false xs
+sv-rearm c bytes old x xs clear = sv-all-edges c bytes old (x ∷ xs) ∙
+    (λ i. let valid = not (clear i) in
+        let next = valid && (sv-event x || old) in
+        (valid, valid && sv-event x, old, next) ∷ sv-trace sv-reference next xs)

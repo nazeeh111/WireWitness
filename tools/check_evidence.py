@@ -12,6 +12,7 @@ import argparse
 import hashlib
 import json
 from pathlib import Path
+from runpy import run_path
 
 from check_access_quote import subjects as bank_subjects
 from check_adaptive import source
@@ -37,7 +38,7 @@ from check_tape import source as packed_source
 from check_track import source as continuous_source
 from deps import COMPILER_SHA, REVISION, ROOT
 from quote import document
-from release import checked_build
+from release import check_steps, checked_build
 from replay_sources import assemble, hashes
 from replay_sources import sources as replay_sources
 from scan_bundle import source as bundled_scan_source
@@ -56,6 +57,35 @@ def ensure(condition, issue):
 
 def hash_bytes(data):
     return hashlib.sha256(data).hexdigest()
+
+
+def check_mutations(receipt, units):
+    """Reconstruct the entire edit inventory. Running the compiler is a separate CI step."""
+    # Use only this checkout's definitions, never a file from the compared build.
+    script = ROOT / "tests/frames/changes.py"
+    ensure(script.is_file() and script.resolve() == script, "Missing or linked replay test source")
+    controls = run_path(str(script))
+    source = units[controls["TARGET"]].decode()
+    expected = {
+        name: {
+            "function": case[0],
+            "phase": "theorem",
+            "sha256": hash_bytes(controls["altered"](source, name).encode()),
+        }
+        for name, case in controls["CASES"].items()
+    }
+    ensure(
+        expected
+        and len({row["sha256"] for row in expected.values()}) == len(expected)
+        and receipt
+        == {
+            "compiler": COMPILER_SHA,
+            "upstream": REVISION,
+            "units": hashes(units),
+            "mutations": expected,
+        },
+        "Wrong replay mutation inventory, inputs or rejection phase",
+    )
 
 
 def archived_examples(current):
@@ -214,6 +244,7 @@ def check(compared=None):
         "Changed attribution record for the archived projects",
     )
     recorded = read(EVIDENCE / "rattle.json")
+    check_steps(recorded)
     tree = {
         p.relative_to(ROOT).as_posix(): (p.read_bytes(), 0)
         for p in (ROOT / "kernel").rglob("*")
@@ -221,20 +252,29 @@ def check(compared=None):
     }
     expected = {name: hash_bytes(data) for name, (data, _) in tree.items()}
     ensure(
-        recorded["upstream"] == REVISION and recorded["sources"] == expected,
+        recorded["sources"] == expected,
         "Outdated Rattle source digests",
     )
     replay = read(EVIDENCE / "replay.json")
-    changes = read(EVIDENCE / "replay-changes.json")
+    check_steps(replay)
     components = replay_sources()
+    units = assemble(components)
     ensure(
         replay["profile"] == "replay"
-        and replay["upstream"] == changes["upstream"] == REVISION
-        and replay["compiler"] == changes["compiler"] == COMPILER_SHA
         and replay["sources"] == hashes(components)
-        and replay["units"] == changes["units"] == hashes(assemble(components))
-        and [s["kind"] for s in replay["steps"][-2:]] == ["theorem", "verdict"],
-        "Outdated confined replay sources, proof units or compiler",
+        and replay["units"] == hashes(units),
+        "Outdated confined replay sources or proof units",
+    )
+    check_mutations(read(EVIDENCE / "replay-changes.json"), units)
+    family = read(EVIDENCE / "conformance.json")
+    script = ROOT / "tests/frames/conformance.py"
+    ensure(script.is_file() and script.resolve() == script, "Missing or linked conformance reference")
+    host = run_path(str(script))["audit"]()
+    ensure(
+        host == {**family, "icarus": None}
+        and family["icarus"]
+        == {"programs": 13824, "isolated_rows": 442368, "connected_edges": 276480},
+        "Mailbox conformance counts, fixtures or response digests differ",
     )
     theory = read(EVIDENCE / "antt.json")
     ensure(
@@ -581,14 +621,21 @@ def check(compared=None):
         )
     print("Recorded examples, proof sources and quotation digests match.")
     if compared:
+        ensure(
+            read(compared / "conformance.json") == family, "Fresh Icarus conformance results differ"
+        )
         checked_build(
-            tree, (compared / "wirewitness-kernel").read_bytes(), read(compared / "native/build.json")
+            tree,
+            (compared / "wirewitness-kernel").read_bytes(),
+            read(compared / "native/build.json"),
+            work=compared / "native",
         )
         checked_build(
             {k: (b, 0) for k, b in components.items()},
             (compared / "wirewitness-replay").read_bytes(),
             read(compared / "stream/build.json"),
             replay=True,
+            work=compared / "stream",
         )
         for name, reference in {"antt": theory, **receipts}.items():
             actual = read(compared / (name + ".json"))

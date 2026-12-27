@@ -27,7 +27,7 @@ Issues = "https://github.com/nazeeh111/WireWitness/issues"
 Releases = "https://github.com/nazeeh111/WireWitness/releases"
 
 [tool.uv.build-backend]
-source-include = ["kernel/**", "theory/**", "tools/**", "MODULE.bazel", ".bazelversion", ".bazelrc"]
+source-include = ["kernel/**", "replay/**", "theory/**", "tools/**", "MODULE.bazel", ".bazelversion", ".bazelrc"]
 
 [tool.ruff]
 line-length = 103

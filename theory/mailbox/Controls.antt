@@ -1,0 +1,75 @@
+-- A counterexample must parse as a member of the grammar. Every parsing
+-- of those bytes must disagree at the stated rising edge.
+abbrev pub SvMismatch : List ℕ → SvSample → Bool → Type 0
+SvMismatch raw x old =
+    ((c : SvCode) × (sv-print c ≡ raw)) ×
+    ((c : SvCode) → sv-print c ≡ raw → sv-clock c x old ≡ sv-reference x old → ⊥)
+
+mismatch : (raw : List ℕ) (x : SvSample) (old : Bool) (c : SvCode) →
+    sv-print c ≡ raw → (sv-clock c x old ≡ sv-reference x old → ⊥) → SvMismatch raw x old
+mismatch raw x old c exact wrong =
+    ((c, exact), λ d other ok. wrong
+        (ap (λ e. sv-clock e x old) (sv-unique c d (exact ∙ sym other)) ∙ ok))
+
+abbrev sv-test : Bool → Bool → Bool → Bool → SvSample
+sv-test clear full put take = record {
+    clearing = clear;
+    probes = (full, put, take);
+    ack = false;
+    bus = (false, false, false, false, false, false, false, false);
+}
+
+abbrev sv-drop : SvSample
+sv-drop = sv-test false true true false
+
+abbrev sv-idle : SvSample
+sv-idle = sv-test false true false false
+
+abbrev read-valid : SvResponse → Bool
+read-valid edge = edge.0
+abbrev read-alarm : SvResponse → Bool
+read-alarm edge = edge.1
+abbrev read-sticky : SvResponse → Bool
+read-sticky edge = edge.3
+
+-- Offsets are zero-based. Reading put instead of take masks a real drop.
+pub sv-wrong-pin : SvMismatch (set sv-bytes 480 49) sv-drop false
+sv-wrong-pin = mismatch _ sv-drop false
+    (true, inr p1, inl p0, inl p1, inr tt, true, false, true)
+    refl (λ eq. true≢false (sym (ap read-alarm eq)))
+
+-- Delete the unary complement before probe[2].
+pub sv-wrong-polarity : SvMismatch (take 473 sv-bytes ++ drop 474 sv-bytes) sv-drop false
+sv-wrong-polarity = mismatch _ sv-drop false
+    (true, inl p2, inl p0, inl p1, inr tt, true, false, true)
+    refl (λ eq. true≢false (sym (ap read-alarm eq)))
+
+-- Replace the gate_5 input of gate_6 with probe[0]. Simultaneous put
+-- and take on a full slot replaces the item without dropping a write.
+pub sv-wrong-link : SvMismatch
+    (take 524 sv-bytes ++ [ 112,114,111,98,101,91,48,93 ] ++ drop 530 sv-bytes)
+    (sv-test false true true true) false
+sv-wrong-link = mismatch _ (sv-test false true true true) false
+    (true, inr p2, inl p0, inl p1, inl p0, true, false, true)
+    refl (λ eq. true≢false (ap read-alarm eq))
+
+-- A direct tap of the earlier gate reports a drop without a write.
+pub sv-wrong-root : SvMismatch (set sv-bytes 565 53) sv-idle false
+sv-wrong-root = mismatch _ sv-idle false
+    (true, inr p2, inl p0, inl p1, inr tt, false, false, true)
+    refl (λ eq. true≢false (ap read-alarm eq))
+
+pub sv-no-valid : SvMismatch (set sv-bytes 452 48) sv-drop false
+sv-no-valid = mismatch _ sv-drop false
+    (false, inr p2, inl p0, inl p1, inr tt, true, false, true)
+    refl (λ eq. true≢false (sym (ap read-valid eq)))
+
+pub sv-no-clear : SvMismatch (set sv-bytes 632 49) (sv-test true false false false) true
+sv-no-clear = mismatch _ (sv-test true false false false) true
+    (true, inr p2, inl p0, inl p1, inr tt, true, true, true)
+    refl (λ eq. true≢false (ap read-sticky eq))
+
+pub sv-no-latch : SvMismatch (set sv-bytes 672 48) sv-drop false
+sv-no-latch = mismatch _ sv-drop false
+    (true, inr p2, inl p0, inl p1, inr tt, true, false, false)
+    refl (λ eq. true≢false (sym (ap read-sticky eq)))

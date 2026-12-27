@@ -3,16 +3,17 @@
   "antt-core": "7709d3742e266f46716e9cf932f2281bdfcc743c7c82d41d82c4ab55b2328a17",
   "axioms": [],
   "content": {
-    "lines": 1248,
-    "sha256": "067612f99a3a824fbbbb810b853cfd75f008da1a24f47406becaf7f11a7c9af6"
+    "lines": 5276,
+    "sha256": "abfdc02cee0edc6b5f12c231135e82342bb74fd4113b6c130f9d843513bec446"
   },
-  "declarations": 321,
+  "declarations": 461,
   "extensions": [
     "nat"
   ],
   "imports": {},
   "inputs": {
     "docs/evidence/mailbox/closed.ww": "90ef8104d79815ea68f6ca8086e28706fac798084e50d3e5afba964d6a957b0c",
+    "docs/evidence/mailbox/monitor.sv": "35179bd1a312a8d218b46734d38d863c5f7c235c6da8dd9130c096b764f77fab",
     "kernel/specs/Lib.antt": "e4f75233480dcb44862b324b639ba90e892b3267edebcf3f3eedb061840d9d2c",
     "replay/specs/Account.antt": "245589b02b0f3153f123a34692e5f7328afe97db808cee22340196abb0e400c1",
     "replay/specs/Basis.antt": "811a4aed99ec7309f0c226918b766801a4d727150cf3aa036f703b167c7f778f",
@@ -22,9 +23,17 @@
     "replay/specs/Ports.antt": "169d8ee6e61940ec43b59843f82a8f2101b5d6af899780ff9b47f025e69a6971",
     "replay/specs/Subject.antt": "50c7176308afd032af20fc6d20a64da5318397dcfc8d14e84ba47f10bae39caa",
     "theory/mailbox/Choice.antt": "e633833ac46380d065a9f34895df34c72477acb9152d391e3343e0cf72b3a3df",
+    "theory/mailbox/Clock.antt": "347b3b638ee4c304fae2bfa9bbf2debbf4372e923a4381d290a6a68e02c702a2",
+    "theory/mailbox/Controls.antt": "22a3a518d62d45f983be27d9b70114102f249116db5f71d0cd2883626364a164",
     "theory/mailbox/DecimalCheck.antt": "e937006dea24e1db8669d6132cc48d73fd213f6bd4baed83477a055d2abde992",
+    "theory/mailbox/Drive.antt": "b634ba56b8dfb196e6c0e9ede2ce92f28be31296412d06170b7f1a66802058e5",
+    "theory/mailbox/Equivalent.antt": "ba3c7045bcbdfe9bd67fe56bb830fa8d7644c80b09c6a60172434302a0d53081",
+    "theory/mailbox/Five.antt": "01f53d52bf35bc626bf4c8ac9dcaf0b59e6fb856fa3b280360dfcbb653e89895",
+    "theory/mailbox/Lower.antt": "e434dbf79905d9eb6460903a7a15622d9146efba874c1e392f74f61c06ae3d0f",
     "theory/mailbox/Mailbox.antt": "5004ca1a438a588bcc6cef2b7308f4edd91970b6246a790da6c5890f2a14d4f4",
+    "theory/mailbox/Minimal.antt": "b75b7b7980c4e010b7e9f7221edde8f8b53dfbfb7034abfe2ae0f5569e876d94",
     "theory/mailbox/Rejections.antt": "04c5cfcae2ac5d67a1f44ee9a926de9331d92ee27248666bb3b7c039a48acee2",
+    "theory/mailbox/Syntax.antt": "34f540dee461ebda615b5af219208cdc9dcb9fc9e1c086fe29da0f66c9850597",
     "theory/mailbox/Verify.antt": "c824504e41a6ac591f02c5ad473d2fa44dffbf5184b35ec91ba44c51b6cd91a8",
     "tools/replay_sources.py": "b464e88b12e90b851531a6a112a0359629fd00a245b85083b2caf166c70993eb"
   },
@@ -32,7 +41,7 @@
     "new",
     "proved"
   ],
-  "source": "03c43d05996aa2b0fb4c0ab566e9d12d25a4943306679d5c8a5871e989d855c7",
+  "source": "bce3d6ab5520588758dc7a03552a4705083a133b5a161feb34e8c1e0edb44056",
   "statements": {
     "decimal?-sound": "86fa0a85f8027404e66d2e5ae44a949c93faa7ce67f191a22d27c07c47e6831d",
     "mail-accepted": "86ef26afdf75c30e1cbcb2fef1fd52bb277cb2b1602f9a7c88ce586f7ba4c49e",
@@ -47,7 +56,37 @@
     "mail-verdicts": "e209a4c69c908c00e082392cdd0aef21495f8969c43558ac771f4b54e2a73135",
     "mail-wrong-price": "a874c3bd825aae365fd2ff2be8a84ad5849cbc7967db4036f566a1d0c437ebfa",
     "mail-wrong-root": "ecc427989da470273589623d840317fc978364c8799880d85da55dd145084da9",
-    "mail-wrong-witness": "581cf10e02a1ba73d6680ebeee9a162e4fc92f2bbbe6d0a6b37dda5cc22634e1"
+    "mail-wrong-witness": "581cf10e02a1ba73d6680ebeee9a162e4fc92f2bbbe6d0a6b37dda5cc22634e1",
+    "mb-backward": "6a961e2086806d325ce3419d51de483458e1689f54cac180d1973d8d784ada71",
+    "mb-complete": "5596c0ef0625195fe7c96b437fd9299ed862b23214942decdc18e9abd396d001",
+    "mb-event": "9edf89f765ed9af38226e4d9a6cef3d4c6d5a3e5d00295d9421973b9f3b34342",
+    "mb-export": "e858b6d5b6eb68487846b6f44bd73c0e9b35e0ee8f5287f8345046f2ca8101d8",
+    "mb-five-necessary": "8ae50911ce7af3639b4c17591e744015cbf223085c5e8344f87d511001dc7b74",
+    "mb-one-insufficient": "dfb8416230feee857355cb0944cb385fc8d29ac65b6745b30c05bae3f6680494",
+    "mb-reference": "4d5243354ffe0df81b4d3db539c663159d6c3a927badee1848198de80c1484be",
+    "mb-two-readings": "58c34b8be2b2bec66fa935f7dda95658e9f4e3a87b4bf9a1f9b5c2869029403a",
+    "sv-all-edges": "bbc9ac3e16ef840219d3385f75b5ef473884d20679bc25ba795262cfcb224055",
+    "sv-binding": "afdc42e13764bbeae2de2661b71dbe453047202aac83bdbcf3dda5caeefe706c",
+    "sv-changed": "efb835836a44ab5ba60f2617ed2eae4be4c86de3526d6486f74aa8198be4b3cf",
+    "sv-commute": "4654bc17b64c4af5bd4fffcce4aec4c8c2ef9b677600fbfa095a6bbb0a6e225e",
+    "sv-correspondence": "acc018186d2e7f423a9bf416647461aee53572c041d59e34080a19f4a2951001",
+    "sv-cube": "50d311ee597a110d5a624a4a78c6b7a376dee8f9993e51629ccdca64538faa6b",
+    "sv-equivalent": "61ebb48d68358e73b2b774506e491080e231a47de66f626b5e16dec2ccc34032",
+    "sv-five-complete": "856c658007a067c8408fcf22a402e7bf6fbd232ef32c1e98d5219176ae331829",
+    "sv-five-needed": "f4f8f867168e95b3b9d8b0f5845d087649754b29d079a28ed9175e7e43fff7b8",
+    "sv-five-step": "cd081ca462b517dc8aa88b1e51bff894f48cbbca168b3d84ecba47e4250ea99d",
+    "sv-five-suffice": "0ae318424d52974f60c7ac1afb07d75df1d2d4481137dd207a50bb90e07f957c",
+    "sv-no-clear": "d4316ab7c52ed862d7816b5842891743fc98ea6d0910af85c96963c5f0e17ee0",
+    "sv-no-latch": "529f98fd31ebd3f225a62d4c881baf842c6a30a3c863aa6a207b2551d6dd30e7",
+    "sv-no-valid": "abe8550e585535d850651aa2db09f5c963ebb89b5c6af45dae7e737f61918df6",
+    "sv-rearm": "750ddbbe22fc65e31d311636bf219b2914d1736d60182d8e0c57359b9a2ceb80",
+    "sv-reordered-code": "468460fed08350c8a5734d6c21aa91876982a0db9e42f5beb426646b2804776c",
+    "sv-step": "669c60871d748b495e00293b2c0fe51aeb5ae758463c5be7ec2a0e033cd56b94",
+    "sv-unique": "22fd54ab098d8fca18cf892c7c57d605151c2b741ac9b7301775bff2fd4b3b4a",
+    "sv-wrong-link": "a7b209ab0779806dcee0b5c33d19eb50f5924e6d378bc75f62648eca63312be9",
+    "sv-wrong-pin": "aa20339d6d709f00764b79e997ac5225e49d27fcd8721b6e364f52072bf89f13",
+    "sv-wrong-polarity": "9d9971147fe9b0145b0fcc0a60ba98a89cb1e3f42aed073d8e79e711a1ba1ed1",
+    "sv-wrong-root": "b29ce10cb846f68db553b1135a3f567548ace70431a9fa21cce74dc5599e3544"
   },
   "upstream": "3237c1496bb7566637d2bacf51c67d8c984d4e56"
 }

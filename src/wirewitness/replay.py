@@ -59,6 +59,10 @@ def check(file: Path, data: bytes, budget: Budget) -> str:
 def transcript(path: Path, kernel: Path | None, timeout: int, max_bytes: int) -> dict:
     """Check a raw transcript independently of the experiment that produced it."""
     file = executable(kernel)
+    if file is None and kernel is not None:
+        # A standalone replay can use a separate installation. Project
+        # certification always requires explicit selection or a sibling.
+        file = executable()
     if file is None:
         raise Error("Install wirewitness-replay or set WIREWITNESS_REPLAY to its trusted path")
     if not path.is_file():
