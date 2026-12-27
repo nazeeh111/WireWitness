@@ -155,7 +155,7 @@ def check_readings(machine, report):
             used.update(changed)
             packed += 1
     lower = len(report["separated_flips"])
-    all_drives(machine, report["separated_flips"])
+    visits = all_drives(machine, report["separated_flips"])
     require(
         0 < lower <= len(asked)
         and lower == report["read_lower"]
@@ -169,6 +169,7 @@ def check_readings(machine, report):
         and report["read_optimal_on_drive"] == (packed == len(asked)),
         "Wrong reading bound",
     )
+    return visits
 
 
 def check_report(case, family, m, ref, report):
@@ -198,7 +199,7 @@ def check_report(case, family, m, ref, report):
             report[key] == [i for i, x in enumerate(steps, 1) if x and x[kind]], "Changed sample index"
         )
     check_steps(m, steps, ref)
-    check_readings(m, report)
+    return check_readings(m, report)
 
 
 def native(case, family, m, ref, path, work):
@@ -230,9 +231,18 @@ def native(case, family, m, ref, path, work):
         and verdict["transcript_sha256"] == sha((folder / "closed.ww").read_bytes()),
         "Missing or changed transcript check",
     )
-    check_report(case, family, m, ref, r)
+    visits = check_report(case, family, m, ref, r)
     require(r["read_optimal"], "Open total-read gap on a reference case")
-    return len(r["sticky_edges"])
+    return {
+        "report": r,
+        "questions": len(proof["questions"]),
+        "states_over_rival_pairs": visits,
+        "closed_bytes": (folder / "closed.ww").stat().st_size,
+        "monitor_sha256": sha((folder / "monitor.sv").read_bytes()),
+        "kernel": proof["kernel_sha256"],
+        "replay": proof["replay_sha256"],
+        "closed_sha256": proof["transcript_sha256"],
+    }
 
 
 def maxrss(children=False):
@@ -340,7 +350,8 @@ def save(path, data):
 
 
 def run(args):
-    tables, samples = {}, {}
+    tables, samples, receipts = {}, {}, {}
+    require(not args.receipts or args.native, "--receipts needs --native")
     with TemporaryDirectory(prefix="trial-study-") as name:
         work = Path(name)
         for case in SOURCES:
@@ -369,7 +380,9 @@ def run(args):
                 }
                 detail = ""
                 if args.native:
-                    reads = native(case, family, m, ref, path, work)
+                    receipt = native(case, family, m, ref, path, work)
+                    receipts[f"{case}/{family}"] = receipt
+                    reads = len(receipt["report"]["sticky_edges"])
                     detail = f", CLI passed with {reads} sticky reads"
                 print(
                     f"{case:12} {family:7} raw/clocks {ref['raw']}/{ref['clocks']}, "
@@ -384,6 +397,8 @@ def run(args):
         require(encode(tables) == encode(json.loads(REFERENCE.read_bytes())), "Reference changed")
     if args.out:
         save(args.out, tables)
+    if args.receipts:
+        save(args.receipts, {"reference_sha256": sha(encode(tables)), "cases": receipts})
     if args.measure:
         save(
             args.measure,
@@ -408,6 +423,7 @@ if __name__ == "__main__":
     mode.add_argument("--compare", action="store_true", help="compare with the archived reference")
     parser.add_argument("--native", action="store_true", help="also build and replay each ww trial")
     parser.add_argument("--measure", type=Path, help="fresh file for host search measurements")
+    parser.add_argument("--receipts", type=Path, help="fresh file for reports and native identities")
     parser.add_argument("--repeat", type=int, choices=range(1, 11), default=3)
     parser.add_argument("--worker", choices=["reference", "planner", "priced"], help=argparse.SUPPRESS)
     args = parser.parse_args()

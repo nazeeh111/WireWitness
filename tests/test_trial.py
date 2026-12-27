@@ -189,6 +189,49 @@ class ModelTests(unittest.TestCase):
         with self.assertRaisesRegex(Error, "separated rivals"):
             trial_separation.check(c, dict(doc, groups=[0, 0]))
 
+    def test_compact_marks_against_decoded_sets(self):
+        def decode(k, tag):
+            if tag == k + 2:
+                return None
+            if tag == k + 1:
+                return set(range(1, k + 1))
+            return {tag} if tag else set()
+
+        tested = accepted = conservative = 0
+        for k in (1, 2, 3):
+            for w, hit in itertools.product(range(4), (0, 1)):
+                rows = [(0, 4, 1, 1, 4)]
+                rows.extend((0, i, 1, 0, i) for i in range(4) if i != w)
+                rows.append((1, w, hit, 2, w))
+                c = Campaign(3, [0], rows, "boolean")
+                for a, b in itertools.product(range(k + 3), repeat=2):
+                    cert = {"groups": list(range(k)), "marks": [0, a, b]}
+                    before, after = decode(k, a), decode(k, b)
+                    fired = {w + 1} if w < k else set()
+                    safe = (
+                        hit
+                        or before is None
+                        or (
+                            after is not None
+                            and before | fired <= after
+                            and all(i == j for i in before for j in fired)
+                        )
+                    )
+                    tested += 1
+                    try:
+                        trial_separation.check(c, cert)
+                    except Error:
+                        self.assertFalse(closes(separation(c, cert)))
+                        if safe:
+                            # Mixed and singleton denote the same set when k=1.
+                            self.assertEqual(k, 1)
+                            conservative += 1
+                    else:
+                        accepted += 1
+                        self.assertTrue(safe)
+                        self.assertTrue(closes(separation(c, cert)))
+        self.assertEqual((tested, accepted, conservative), (616, 440, 5))
+
     def test_not_every_lower_bound_is_tight(self):
         # After reset choose one word, then a second word which repeats.
         # Every pair of single-entry faults shares a sticky reading. No
