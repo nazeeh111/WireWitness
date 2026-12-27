@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from . import proposal
+from . import proposal, trial_separation
 from .common import Limit
 from .horizon_claims import less
 from .logic import Graph
@@ -118,6 +118,43 @@ def witnesses(c, steps, examples):
         f"Every reading has a rival and {bound} have disjoint responses on this drive",
         n.inv(n.all(checks)),
     )
+
+
+def separation(c, certificate):
+    """One alarm or sticky site can expose at most one of these rivals."""
+    mark, owner, mixed, outside = trial_separation.labels(c, certificate)
+    width = outside.bit_length()
+    ids = certificate["groups"]
+    seeds = {f"mark:{s}:{k}": (v >> k) & 1 for s, v in mark.items() for k in range(width)}
+    for j in ids:
+        seeds.update(_inputs(c, f"r{j}:", set(c.goals[j])))
+    n = _Network(seeds)
+    codes = {s: [n.wire[f"mark:{s}:{k}"] for k in range(width)] for s in mark}
+
+    def at(s, value):
+        return Transition.matches(n, codes[s], value)
+
+    def any_of(*bits):
+        return n.inv(n.all(n.inv(b) for b in bits))
+
+    checks = [n.inv(at(c.start // 2, outside))]
+    # Verify the truth tables of all charged rivals against a single owner
+    # per legal word. The same condition handles the first reference hit.
+    for index, j in enumerate(ids, 1):
+        bits = _truth(c, n, f"r{j}:")
+        checks.extend(
+            bits[w] if y ^ (owner[w] == index) else n.inv(bits[w]) for w, y in c.table.items()
+        )
+    for s, w, hit, t, _ in c.moves:
+        if hit:
+            continue
+        same = n.all(n.inv(n.xor(a, b)) for a, b in zip(codes[s], codes[t], strict=True))
+        keep = [n.inv(at(t, outside)), any_of(at(s, 0), at(t, mixed), same)]
+        if j := owner[w]:
+            keep.append(any_of(at(t, j), at(t, mixed)))
+            keep.append(any_of(at(s, 0), at(s, j)))
+        checks.append(any_of(at(s, outside), n.all(keep)))
+    return n.problem(f"At least {len(ids)} readings across all drive lengths", n.inv(n.all(checks)))
 
 
 def silence(c, p, columns):

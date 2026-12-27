@@ -1,0 +1,165 @@
+-- A pair of rival occurrences can never both disagree at one reading.
+-- Marks overapproximate individual rivals that fired on some quiet path
+-- to a vertex. Two such paths need not be compatible. The domain
+-- live contains reset states and is closed under reference-low moves.
+-- Outside it, a raw reading is still subject to the pair check.
+from std.Bool use Bool, false, true, cond, not, false≢true, true≢false, ◌||◌
+from std.List use List, [], ◌∷◌, length, drop
+from std.Logic use inl, inr, ◌⊎◌
+from std.Nat use ℕ, zero, suc, ◌≤◌, ◌+◌, le_refl, zero-le
+from std.Path use refl, ap, subst, sym, ◌≡◌, ◌∙◌
+from firsthit use Listed, latched, total
+from disjoint use Site, level, reading, Wrong, Sufficient, Disjoint, reading-bound
+
+abbrev pub Match : Bool → Bool → Bool → Type 0
+Match r a b = (a ≡ r) ⊎ (b ≡ r)
+
+abbrev pub Flow : Type 0 → Type 0 → Bool → Bool → Type 0
+Flow m n a b = ((m ⊎ (a ≡ true)) → n) × (m → b ≡ true → ⊥)
+
+abbrev pub Check : Bool → Bool → Bool →
+    Type 0 → Type 0 → Type 0 → Type 0 → Type 0 → Type 0 → Type 0
+Check r a b u v m n p q = Match r a b ×
+    (u → r ≡ false → v × Flow m p a b × Flow n q b a)
+
+abbrev pub Safe : Bool → Bool → Bool → Type 0 → Type 0 → Type 0 → Type 0
+Safe r a b u m n = Match r a b ×
+    (r ≡ false → u × (a ≡ true → m) × (b ≡ true → n))
+
+high : (a b : Bool) → b ≡ true → (a || b) ≡ true
+high false b hit = hit
+high true b hit = refl
+
+low : (a b : Bool) → a ≡ false → b ≡ false → (a || b) ≡ false
+low a b x y = ap (λ t. t || b) x ∙ y
+
+mixed : (x y a b : Bool) → x ≡ false → b ≡ false →
+    (y ≡ true → a ≡ true → ⊥) → Match false (x || a) (y || b)
+mixed x false a b prev now avoid = inr now
+mixed x true false b prev now avoid = inl (low x false prev refl)
+mixed x true true b prev now avoid = absurd (avoid refl refl)
+
+quiet : (x y a b : Bool) → Match false x y → Match false a b →
+    (x ≡ true → b ≡ true → ⊥) → (y ≡ true → a ≡ true → ⊥) →
+    Match false (x || a) (y || b)
+quiet x y a b (inl l) (inl r) ab ba = inl (low x a l r)
+quiet x y a b (inr l) (inr r) ab ba = inr (low y b l r)
+quiet x y a b (inl l) (inr r) ab ba = mixed x y a b l r ba
+quiet x y a b (inr l) (inl r) ab ba = elim (mixed y x b a l r ab) [
+    inl hit ↦ inr hit | inr hit ↦ inl hit ]
+
+carry : {m p : Type 0} (x a b : Bool) → (x ≡ true → m) → Flow m p a b →
+    (x || a) ≡ true → p
+carry false a b old next hit = next.0 (inr hit)
+carry true a b old next hit = next.0 (inl (old refl))
+
+advance : {u v m n p q : Type 0} (old x y r a b : Bool) →
+    Safe old x y u m n → Check r a b u v m n p q →
+    Safe (old || r) (x || a) (y || b) v p q
+advance true x y r a b prior step =
+    (elim prior.0 [ inl same ↦ inl (ap (λ t. t || a) same)
+                  | inr same ↦ inr (ap (λ t. t || b) same) ],
+     λ h. absurd (true≢false h))
+advance false x y true a b prior step =
+    (elim step.0 [ inl same ↦ inl (high x a same)
+                 | inr same ↦ inr (high y b same) ],
+     λ h. absurd (true≢false h))
+advance false x y false a b prior step =
+    let marks = prior.1 refl in
+    let flow = step.1 marks.0 refl in
+    (quiet x y a b prior.0 step.0
+        (λ h. flow.1.1 (marks.1 h)) (λ h. flow.2.1 (marks.2 h)),
+     λ _. (flow.0, carry x a b marks.1 flow.1, carry y b a marks.2 flow.2))
+
+-- A reverse history from any reset state, ending at t. Overapproximate
+-- starts freely. An arc is an ordinary move, never a reset.
+mod _ {S W : Type 0} (arc : S → W → S → Type 0) (live : S → Type 0) where
+    abbrev pub Trace : S → List W → Type 0
+    Trace t [] = live t
+    Trace t (w ∷ xs) = (s : S) × arc s w t × Trace s xs
+
+    prefix : (t : S) (xs : List W) → Trace t xs → (n : ℕ) →
+        (s : S) × Trace s (drop n xs)
+    prefix t xs path zero = (t,path)
+    prefix t [] path (suc n) = (t,path)
+    prefix t (x ∷ xs) path (suc n) = prefix path.0 xs path.2 n
+
+    mod _ (f g h : W → Bool) (left right : S → Type 0) where
+        abbrev pub Local : Type 0
+        Local = (s : S) (w : W) (t : S) → arc s w t →
+            Check (f w) (g w) (h w) (live s) (live t) (left s) (right s) (left t) (right t)
+
+        pub pair-walk : Local → (t : S) (xs : List W) → Trace t xs →
+            Safe (latched f xs) (latched g xs) (latched h xs) (live t) (left t) (right t)
+        pair-walk cert t [] path =
+            (inl refl, λ _. (path, λ bad. absurd (false≢true bad), λ bad. absurd (false≢true bad)))
+        pair-walk cert t (w ∷ xs) path =
+            advance (latched f xs) (latched g xs) (latched h xs) (f w) (g w) (h w)
+                (pair-walk cert path.0 xs path.2) (cert path.0 w t path.1)
+
+        at-end : Local → (t : S) (xs : List W) → Trace t xs → (b : Bool) →
+            Match (level f xs b) (level g xs b) (level h xs b)
+        at-end cert t xs path false = (pair-walk cert t xs path).0
+        at-end cert t [] path true = inl refl
+        at-end cert t (w ∷ xs) path true = (cert path.0 w t path.1).0
+
+-- Enumerate unordered pairs of list positions. A repeated rival is
+-- checked against itself, so an observable repeat cannot pad a bound.
+abbrev pub Pairs : {C : Type 0} → (C → C → Type 0) → List C → Type 0
+Pairs r [] = Unit {0}
+Pairs r (x ∷ xs) = ((y : _) → Listed y xs → r x y) × Pairs r xs
+
+abbrev flag : Bool → Bool → Bool
+flag false b = b
+flag true b = not b
+
+free : (r a : Bool) → a ≡ r → cond {A = ℕ} (flag r a) 1 0 ≡ 0
+free false a eq = ap (λ t. cond {A = ℕ} t 1 0) eq
+free true a eq = ap (λ t. cond {A = ℕ} (not t) 1 0) eq
+
+cost : (r a : Bool) (n : ℕ) → n ≤ 1 → ((a ≡ r → ⊥) → n ≡ 0) →
+    n + cond (flag r a) 1 0 ≤ 1
+cost false false n small clear = small
+cost true true n small clear = small
+cost false true n small clear = subst (λ k. suc k ≤ 1) (sym (clear true≢false)) (le_refl 1)
+cost true false n small clear = subst (λ k. suc k ≤ 1) (sym (clear false≢true)) (le_refl 1)
+
+mod _ {C : Type 0} (r : Bool) (v : C → Bool) where
+    abbrev amount : List C → ℕ
+    amount = total (λ c. cond (flag r (v c)) 1 0)
+
+    empty : (cs : List C) → ((c : C) → Listed c cs → v c ≡ r) → amount cs ≡ 0
+    empty [] ok = refl
+    empty (x ∷ xs) ok =
+        ap (λ t. amount xs + t) (free r (v x) (ok x (inl refl))) ∙
+        empty xs (λ c h. ok c (inr h))
+
+    mod _ (rel : C → C → Type 0)
+          (agree : (x y : C) → rel x y → Match r (v x) (v y)) where
+        single : (cs : List C) → Pairs rel cs → amount cs ≤ 1
+        single [] ok = zero-le
+        single (x ∷ xs) ok = cost r (v x) (amount xs) (single xs ok.1)
+            (λ diff. empty xs (λ y h. elim (agree x y (ok.0 y h)) [
+                inl same ↦ absurd (diff same) | inr same ↦ same ]))
+
+mod _ {S W C : Type 0} (arc : S → W → S → Type 0) (live : S → Type 0) (f : W → Bool)
+      (alarm : C → W → Bool) (marks : C → S → Type 0) where
+    abbrev pub Certificate : List C → Type 0
+    Certificate = Pairs (λ x y. Local arc live f (alarm x) (alarm y) (marks x) (marks y))
+
+    mod _ (cs : List C) (checked : Certificate cs) (legal : W → Type 0)
+          {D : Type 0} (drive : D → List W)
+          (paths : (d : D) → (t : S) × Trace arc live t (drive d)) where
+        pub all-sites : Disjoint drive f alarm legal cs
+        all-sites site =
+            let path = paths site.0 in
+            let pre = prefix arc live path.0 (drive site.0) path.1 site.1 in
+            single (reading drive f site) (λ c. reading drive (alarm c) site)
+                (λ x y. Local arc live f (alarm x) (alarm y) (marks x) (marks y))
+                (λ x y cert. at-end arc live f (alarm x) (alarm y) (marks x) (marks y)
+                    cert pre.0 (drop site.1 (drive site.0)) pre.1 site.2)
+                cs checked
+
+        pub global-bound : ((c : C) → Listed c cs → Wrong drive f alarm legal c) →
+            (ss : List (Site D)) → Sufficient drive f alarm legal ss → length cs ≤ length ss
+        global-bound wrong = reading-bound drive f alarm legal cs wrong all-sites

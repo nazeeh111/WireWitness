@@ -54,7 +54,7 @@ def case(files, binding, *, project=None, title=None, intro=None, slug="trial"):
             step["drive"] = bits(step["drive"], inputs)
     for k in ("legal_words", "alarm_words", "post_rise_only"):
         r[k] = list(map(bits, r[k]))
-    for k in ("difference_groups", "hidden_groups", "alternative_flips"):
+    for k in ("difference_groups", "hidden_groups", "alternative_flips", "separated_flips"):
         del r[k]
     return {
         "r": r,
