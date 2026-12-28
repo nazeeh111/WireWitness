@@ -134,14 +134,28 @@ aside{min-width:0;border-left:1px solid var(--edge);display:flex;flex-direction:
 .levels{font-size:13px;gap:12px;flex-wrap:wrap}
 .levels span{display:inline-flex;align-items:center;gap:6px}
 .levels b{font:16px/1.3 var(--mono)}
-#cover{display:grid;grid-template-columns:1fr 1fr;gap:6%;padding:24px 0;border-bottom:1px solid var(--edge)}
-#cover>div{min-width:0}
-#cover p{margin-top:10px;color:var(--text);overflow-wrap:anywhere}
+#prices,#cover{display:grid;grid-template-columns:1fr 1fr;gap:6%;padding:24px 0;border-bottom:1px solid var(--edge)}
+#prices>div,#cover>div{min-width:0}
+#price-hint,#cover p{margin-top:10px;color:var(--text);overflow-wrap:anywhere}
 #cover-choices{display:flex;flex-wrap:wrap;gap:8px}
 #cover-choices button{font:15px/1.4 var(--mono);min-height:44px;padding:8px 12px;overflow-wrap:anywhere;max-width:100%}
 #cover-choices button[aria-pressed=true]{background:#263c38;color:var(--mint);border-color:var(--mint)}
 #cover-choices button::before{content:"+"}
 #cover-choices button[aria-pressed=true]::before{content:"✓"}
+#price-math{margin-top:22px;font:16px/1.5 var(--mono);color:var(--ink)}
+#price-result{font-weight:620;margin-top:8px;color:var(--amber)}
+#price-result.complete{color:var(--mint)}
+.price-head,#price-rows button{display:grid;grid-template-columns:minmax(82px,1fr) minmax(0,1.9fr) minmax(49px,.75fr);gap:6px;width:100%;align-items:center;padding:6px 9px;text-align:left}
+.price-head,.price-note{color:var(--muted);font-size:13px}
+.price-head span:last-child,#price-rows button span:last-child{text-align:right}
+#price-rows button{min-height:44px;font:14px/1.45 var(--mono);margin:4px 0;color:var(--muted)}
+#price-rows button b{font-weight:400;overflow-wrap:anywhere}
+#price-rows button span:first-child{font:14px/1.3 "Public Sans",system-ui,sans-serif}
+#price-rows button span:first-child:before{content:"+ ";font-family:var(--mono)}
+#price-rows button[aria-pressed=true]{background:#203330;border-color:#425f58;color:var(--mint)}
+#price-rows button[aria-pressed=true] span:first-child:before{content:"✓ "}
+#price-rows button:hover{border-color:var(--probe)}
+.price-note{margin-top:10px}
 #cover #cover-result{color:var(--amber)}
 #cover #cover-result.complete{color:var(--mint)}
 #scope-notes{display:grid;grid-template-columns:1fr 1fr;gap:6%;padding:34px 0}
@@ -191,7 +205,7 @@ footer{gap:18px;flex-wrap:wrap;border-top:1px solid var(--edge);padding:25px 0 3
   #edge-info{grid-template-columns:1fr 1fr 1fr 1fr;gap:16px 5px}
   .locator{grid-column:1/-1;flex-direction:row-reverse;justify-content:space-between;padding:0}
   .measure{border:none;padding:0}
-  #cover{grid-template-columns:1fr;gap:14px}
+  #prices,#cover{grid-template-columns:1fr;gap:14px}
   #scope-notes{gap:26px;grid-template-columns:1fr;padding:25px 0}
   .intro{display:block;margin:24px 0 17px}
   .intro p{font-size:15px}
@@ -251,6 +265,6 @@ footer{gap:18px;flex-wrap:wrap;border-top:1px solid var(--edge);padding:25px 0 3
   .marker{forced-color-adjust:none}
   .signal path{stroke:CanvasText}
   .signal .fill{display:none}
-  #cover-choices button[aria-pressed=true]{outline:2px solid Highlight;outline-offset:-5px}
+  #price-rows button[aria-pressed=true],#cover-choices button[aria-pressed=true]{outline:2px solid Highlight;outline-offset:-5px}
   #edges button.here{outline:1px solid Highlight}
 }

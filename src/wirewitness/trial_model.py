@@ -129,7 +129,7 @@ class Campaign:
         self.nodes = sorted(reached)
         require(set(out) <= {v // 2 for v in reached}, "The table contains unreachable moves")
 
-    def clocks(self, prices, h, weight, raw):
+    def clocks(self, prices, h, weight, raw, *, scale=1):
         """Check a local inequality on every legal step, including resets."""
         require(
             isinstance(prices, list)
@@ -138,6 +138,8 @@ class Campaign:
             and len(h) == len(self.nodes),
             "Wrong clock certificate sizes",
         )
+        integer(scale, "clock scale", 1, 128)
+        require(scale == 1 or weight in (0, 1), "Invalid direct debit for scaled clock prices")
         for v in prices + h + [weight]:
             integer(v, "clock credit", 0, MAX_CLOCKS)
         value = dict(zip(self.nodes, h, strict=True))
@@ -145,12 +147,12 @@ class Campaign:
             for edge in self.arcs[s]:
                 fee = sum(prices[j] for j in edge.hits)
                 require(
-                    fee + value[edge.target] <= 1 + value[s] + weight * edge.raw,
+                    fee + value[edge.target] <= scale + value[s] + weight * edge.raw,
                     "Invalid clock potential on a legal step",
                 )
-        result = 1 + sum(prices) - value[self.start] - weight * raw
-        require(result >= 1, "Inconsistent clock price and starting credit")
-        return result
+        units = sum(prices) - value[self.start] - weight * raw
+        require(units >= 0, "Inconsistent clock price and starting credit")
+        return 1 + (units + scale - 1) // scale
 
     def corrections(self, base, rows, cap):
         """Rebuild the finite neighborhood of every strengthened lower bound."""

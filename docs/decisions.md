@@ -2,6 +2,12 @@
 
 This is an index of decisions that affect interpretation of evidence. For commands, start at [installation](install.md) and [replay](verification.md). Each receipt describes one run. Build locally to check it again.
 
+## 2026-12-28 · Keep full evidence when changing the planner
+
+The [capacity study](../benchmarks/trial/capacity.md) preserves the results of [the earlier prefix method](../benchmarks/trial/prefix.md). A weighted single-word argument closes the eight open setup windows. It can be strictly weaker on a quiet cycle. Use it alongside packing and prefix covers. Above eight Boolean groups, try a constructive drive that meets both prices before exploring subsets. Replay consumes only the submitted evidence.
+
+Independent review exposed two availability failures. Shared gates can make a collection of reset cones larger than their original circuit. A scaled clock proof can also outgrow an integer proof. Keep the original option available during discovery and never silently change the declared proof on replay. The [127-word regression](https://github.com/nazeeh111/WireWitness/actions/runs/52336205311) checks the narrower adders with explicit carry checks. The same run imports the published 0.10.0 archive, reopens both an ordinary build and a trial, and rejects rehashed changes. The allocation of points and edited waveforms in the browser is explanatory. The completed transcript binds the original questions.
+
 ## 2026-12-28 · Preserve both failed and successful first-use evidence
 
 The [registration](../integration/line_trial/PROTOCOL.md) fixes Project F inputs, events and rules. [All four original attempts](../integration/line_trial/first-contact.json) reached the native search limit. Checking just the original dormant-state question reproduced that failure. [Per-output proofs](trial-proof.md#checking-each-output) retain the same inputs and claims, cost more NAND gates and close each case with small trees. Keep the single question for existing trial files and use the same 100,000-node budget for each question.

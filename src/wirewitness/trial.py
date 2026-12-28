@@ -8,7 +8,16 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 
-from . import proof, reach, trial_cover, trial_readings, trial_reset, trial_separation, trial_viewer
+from . import (
+    proof,
+    reach,
+    trial_capacity,
+    trial_cover,
+    trial_readings,
+    trial_reset,
+    trial_separation,
+    trial_viewer,
+)
 from .common import Budget, ProcessFailure, canonical, execute, tool
 from .engine import (
     Project,
@@ -23,7 +32,15 @@ from .plant import Plant, live_registers, pack_words
 from .rtl import Circuit
 from .spec import integer, load_project, require
 from .synthesis import Detector
-from .trial_claims import claims, cover_bound, separation, witnesses
+from .trial_claims import (
+    QuestionLimit,
+    capacity_bound,
+    claims,
+    clock_question,
+    cover_bound,
+    separation,
+    witnesses,
+)
 from .trial_model import Campaign
 from .trial_rtl import fault_monitor, testbench
 from .trial_search import plan
@@ -83,7 +100,7 @@ def _table(project, pins, record, budget):
 def _read_plan(c, rec):
     require(
         isinstance(rec, dict)
-        and set(rec)
+        and set(rec) - {"scale"}
         == {"prices", "credit", "weight", "path", "raw_cover", "allowance", "corrections"},
         "Invalid trial schedule",
     )
@@ -104,10 +121,82 @@ def _read_plan(c, rec):
     steps = c.play(rec["path"])
     paid = sum(x["raw"] for x in steps if x)
     require(len(bought) <= paid <= cap, "Drive conflicts with the direct-read budget")
-    lower = c.clocks(rec["prices"], rec["credit"], rec["weight"], cap)
+    scale = 1
+    if "scale" in rec:
+        scale = integer(rec["scale"], "clock scale", 2, 128)
+        require(rec["corrections"] == [], "Scaled clock proofs cannot mix correction rows")
+    lower = c.clocks(rec["prices"], rec["credit"], rec["weight"], cap, scale=scale)
+    require(scale == 1 or lower >= 2, "Scaled proof must exclude at least the initial reset alone")
     _, lower = c.corrections(lower, rec["corrections"], cap)
     require(lower <= len(steps), "Drive shorter than its own lower bound")
     return steps, lower
+
+
+def _read_bound(c, packing, achieved, record, budget, candidate=None):
+    """Preserve old transcripts. Discovery is never run on a replay."""
+    lower = trial_separation.check(c, packing)
+    methods = (
+        ("prefix_cover", trial_cover, cover_bound),
+        ("read_capacity", trial_capacity, capacity_bound),
+    )
+    if record is not None:
+        require(sum(key in record for key, _, _ in methods) <= 1, "Conflicting reading certificates")
+    for key, method, question in methods:
+        if record is None:
+            if lower >= achieved:
+                break
+            if candidate is not None:
+                if method is not trial_capacity:
+                    continue
+                data = candidate
+            else:
+                data = method.propose(c, lower, budget)
+            if data is None:
+                continue
+        else:
+            if key not in record:
+                continue
+            data = record[key]
+        checked = method.check(c, data)
+        require(lower < checked.lower <= achieved, "Inconsistent reading bound")
+        try:
+            return checked.lower, {key: data}, question(c, checked)
+        except QuestionLimit:
+            if record is not None:
+                raise
+    require(lower <= achieved, "Readings contradict the global lower bound")
+    return lower, {}, None
+
+
+def _discover(c, packing, budget, limit, allowance):
+    integer(limit, "drive search limit", 0, 500000)
+    if allowance is not None:
+        integer(allowance, "raw allowance", 0, 256)
+    # Keep the small explainable menu for up to eight errors. On larger
+    # alphabets first try matching both prices with a constructive drive.
+    if len(c.goals) > 8:
+        proposed = trial_capacity.attain(c, len(packing["groups"]), budget, allowance)
+        if proposed is not None:
+            route, lower, data = proposed
+            try:
+                return route, clock_question(c, route, lower), data
+            except QuestionLimit:
+                pass
+    return plan(c, budget, limit, allowance)[0], None, None
+
+
+def _clock(c, route, lower, length, capacity):
+    # A stronger price can need a larger circuit than the original.
+    # Only discovery may try a different question. A saved one is binding.
+    if capacity is not None and lower < length:
+        candidate, bound = trial_capacity.scale_clock(c, route, lower, capacity)
+        if bound > lower:
+            require(bound <= length, "Drive contradicts scaled price")
+            try:
+                return candidate, bound, clock_question(c, candidate, bound)
+            except QuestionLimit:
+                pass
+    return route, lower, clock_question(c, route, lower)
 
 
 class Trial:
@@ -135,7 +224,7 @@ class Trial:
         if record is not None:
             require(
                 isinstance(record, dict)
-                and set(record) - {"keep_pins", "prefix_cover"}
+                and set(record) - {"keep_pins", "prefix_cover", "read_capacity"}
                 == {
                     "format",
                     "family",
@@ -171,32 +260,28 @@ class Trial:
         self.plant, columns, rows = _table(self.project, pins, plant_record, budget)
         self.c = c = Campaign(len(pins), self.plant.initial, rows, family)
         if record is None:
-            route, _ = plan(c, budget, limit, allowance)
+            packing = trial_separation.choose(c)
+            route, clock, candidate = _discover(c, packing, budget, limit, allowance)
         else:
-            route = record["plan"]
+            packing = record["separation"]
+            route, clock, candidate = record["plan"], None, None
         self.steps, self.lower = _read_plan(c, route)
         readings = (
             trial_readings.propose(c, self.steps, budget) if record is None else record["readings"]
         )
         self.examples = trial_readings.apply(c, self.steps, readings)
-        packing = trial_separation.choose(c) if record is None else record["separation"]
-        self.read_lower = trial_separation.check(c, packing)
-        # Preserve previous trial files exactly. Replay takes the supplied
-        # proof and never invokes the strengthening search.
-        extra = {}
-        cover = None
-        if record is not None:
-            if "prefix_cover" in record:
-                extra["prefix_cover"] = record["prefix_cover"]
-        elif self.read_lower < len(self.examples):
-            proposal = trial_cover.propose(c, self.read_lower, budget)
-            if proposal is not None:
-                extra["prefix_cover"] = proposal
-        if extra:
-            cover = trial_cover.check(c, extra["prefix_cover"])
-            require(cover.lower > self.read_lower, "Redundant prefix cover")
-            self.read_lower = cover.lower
-        require(self.read_lower <= len(self.examples), "Readings contradict the global lower bound")
+        self.read_lower, extra, refinement = _read_bound(
+            c, packing, len(self.examples), record, budget, candidate
+        )
+        if clock is None:
+            route, self.lower, clock = _clock(
+                c,
+                route,
+                self.lower,
+                len(self.steps),
+                extra.get("read_capacity") if record is None else None,
+            )
+        self.read_method = next(iter(extra), None)
         self.record = {
             **extra,
             **({"keep_pins": True} if keep_pins else {}),
@@ -218,14 +303,14 @@ class Trial:
                 columns,
                 self.steps,
                 route,
-                self.lower,
                 budget if record is None else None,
             ),
+            clock,
             witnesses(c, self.steps, self.examples),
             separation(c, packing),
         ]
-        if cover is not None:
-            self.problems.append(cover_bound(c, cover))
+        if refinement is not None:
+            self.problems.append(refinement)
         self.trees = None
         self.rival = c.goals[c.missing[0] if c.missing else 0]
         self.raw = [i for i, x in enumerate(self.steps, 1) if x and x["raw"]]
@@ -280,13 +365,18 @@ class Trial:
             "clock_bound_at_raw": max(allowance or 0, minimum),
             "clock_lower": self.lower,
             "corrected_states": len(schedule["corrections"]),
+            **(
+                {"clock_scale": schedule["scale"], "clock_direct_debit": schedule["weight"]}
+                if "scale" in schedule
+                else {}
+            ),
             "clocks": len(self.steps),
             "clock_optimal": self.lower == len(self.steps),
             "raw_edges": self.raw,
             "sticky_edges": self.read,
             "readings": self.examples,
             "separated_flips": [c.goals[j] for j in self.record["separation"]["groups"]],
-            **({"read_bound_method": "prefix_cover"} if "prefix_cover" in self.record else {}),
+            **({"read_bound_method": self.read_method} if self.read_method else {}),
             "read_lower": self.read_lower,
             "read_optimal": self.read_lower == len(self.examples),
             "read_lower_on_drive": max(self.read_lower, sum(x["packed"] for x in self.examples)),

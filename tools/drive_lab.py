@@ -68,6 +68,11 @@ CASES = {
         "Two setup slots can reach any pair of banks. After that every request is denied. Try the reading puzzle below the waveform. Can two reads rule out every wrong alarm?",
         (6, 0, 3),
     ),
+    "wide-boolean": (
+        "Eleven banks · Boolean · 18 clocks",
+        "Two setup slots, eleven banks and one denial code. Try catching every error with six readings. The point totals below the waveform show why one more is essential.",
+        (18, 0, 7),
+    ),
 }
 
 
@@ -77,10 +82,12 @@ def project_files(slug):
         files["project.json"] = files.pop("quiet.json")
         del files["hold.json"]
     else:
-        folder = {"free-boolean": AXIS, "window-boolean": RESERVE.parent / "boot_window"}.get(
-            slug, RESERVE
-        )
-        project = (folder / "project.json").read_bytes()
+        folder = {
+            "free-boolean": AXIS,
+            "window-boolean": RESERVE.parent / "boot_window",
+            "wide-boolean": RESERVE.parent / "boot_window",
+        }.get(slug, RESERVE)
+        project = (folder / ("wide.json" if slug == "wide-boolean" else "project.json")).read_bytes()
         files = {k: (folder / k).read_bytes() for k in json.loads(project)["sources"]}
         files["project.json"] = project
     files.update(lab_notices())
@@ -163,7 +170,11 @@ def run(args, folder):
 
 def fresh(slug, folder):
     family = "boolean" if slug.endswith("-boolean") else "cube"
-    options = {"short": ["--raw-budget", "2"], "window-boolean": ["--keep-pins"]}.get(slug, [])
+    options = {
+        "short": ["--raw-budget", "2"],
+        "window-boolean": ["--keep-pins"],
+        "wide-boolean": ["--keep-pins"],
+    }.get(slug, [])
     run(
         [
             ROOT / "ww",

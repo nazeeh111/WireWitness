@@ -46,6 +46,13 @@ COVER = [
 ]
 
 
+CAPACITY = [
+    ("Lib.antt", "history", "credit s + bill w ≤ credit t", "credit t ≤ credit s + bill w"),
+    ("Lib.antt", "scaled-clocks", "q * b + cap + credit s < total", "q * b + cap + credit s ≤ total"),
+    ("Lib.antt", "three", "(false,1,false), (false,0,false)", "(false,1,false), (false,1,false)"),
+]
+
+
 COMPONENTS = [
     ("Copy.antt", "witness", "smaller = [ (0,1), (2,1) ]", "smaller = [ (0,1), (2,0) ]"),
     (
@@ -107,3 +114,4 @@ if __name__ == "__main__":
         check(Path(name), "sites", [("Lib.antt", *case) for case in CASES])
         check(Path(name), "envelope", COVER)
         check(Path(name), "components", COMPONENTS)
+        check(Path(name), "capacity", CAPACITY)

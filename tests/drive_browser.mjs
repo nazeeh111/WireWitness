@@ -48,7 +48,7 @@ async function exercise(frame, source, widths) {
     click("site-2");
     expect(text("verdict")==="1 fault fits","Undo failed");
     const menu=get("experiment-pick");
-    expect(menu.options.length===6,"Changed case list");
+    expect(menu.options.length===7,"Changed case list");
     const sizes=[];
     for(let i=0;i<menu.options.length;i++) {
       menu.selectedIndex=i;
@@ -72,6 +72,16 @@ async function exercise(frame, source, widths) {
       expect(text("cursor").startsWith("Edge "+count),"Edge navigation failed");
       sizes.push(visited.size);
     }
+    expect(text("price-result")==="13 of 13 points · all priced errors ruled out","Bad total");
+    get("price-1").focus();
+    click("price-1");
+    expect(text("price-result")==="11 of 13 points · 2 points short","Denial price lost");
+    expect(doc.activeElement===get("price-1") && text("result")==="Ambiguous","Price focus lost");
+    click("resolve");
+    expect(text("result")==="Conclusive" && text("price-result").startsWith("13 of 13"),"Lost synchronization");
+    menu.selectedIndex=5;
+    menu.dispatchEvent(new Event("change"));
+    expect(get("prices").hidden,"Stale word prices");
     const tiles=get("cover-choices").querySelectorAll("button");
     expect(tiles.length===4 && text("cover-result")==="2 reads · Uncovered 00","Controller exercise");
     tiles[0].click();
@@ -117,7 +127,7 @@ document.currentScript.remove();
   assert.ok(!answer.error,answer.error);
   assert.deepEqual(answer.result.map(x=>x.width),widths);
   for(const row of answer.result){
-    assert.deepEqual(row.clocks,[7,17,21,9,5,6]);
+    assert.deepEqual(row.clocks,[7,17,21,9,5,6,18]);
     console.log("Viewport",row.width,"reachable edges",row.clocks.join("/"));
   }
 } finally {
