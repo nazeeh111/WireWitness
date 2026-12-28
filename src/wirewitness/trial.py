@@ -290,7 +290,9 @@ class Trial:
         }
 
     def render(self, files):
-        return trial_viewer.render([trial_viewer.case(files, self.project.binding)])
+        return trial_viewer.render(
+            [trial_viewer.case(files, self.project.binding, clock=self.project.spec.clock)]
+        )
 
     def save(self, out):
         require(self.trees, "A trial needs both native programs")

@@ -3,6 +3,7 @@
     "64x8": {
       "baseline": {
         "flops": 88,
+        "graph": "855bbe5393ed1dcf9b3b95193312d2d31ad48ce461a3f6831b0f16ff2eb15e53",
         "lut4": 134,
         "pins": 84,
         "ram": 0,
@@ -31,6 +32,7 @@
       },
       "fixed": {
         "flops": 89,
+        "graph": "d51b63ab7e451f74f9b3fe9e67ba396b03cc9fcb23ffda809a2dc652da206f42",
         "lut4": 138,
         "observer": {
           "SB_DFFESR": 1,
@@ -69,6 +71,7 @@
       },
       "installed": {
         "flops": 89,
+        "graph": "00ee63033b269a0d620557ea692f45f197f9f065c1b0e6be422006c09e6bffde",
         "lut4": 138,
         "pins": 87,
         "ram": 0,
@@ -116,6 +119,7 @@
     "8x64": {
       "baseline": {
         "flops": 91,
+        "graph": "8e7f236a6094a55fac759fca0fca29d24fd809f89d720b14e3f616a1dcc4e4d1",
         "lut4": 112,
         "pins": 91,
         "ram": 0,
@@ -144,6 +148,7 @@
       },
       "fixed": {
         "flops": 92,
+        "graph": "3a56455fdbff18d4b4d65f75db45f2eb6ce00e8f4a2cc10c65708b1073282469",
         "lut4": 116,
         "observer": {
           "SB_DFFESR": 1,
@@ -182,6 +187,7 @@
       },
       "installed": {
         "flops": 92,
+        "graph": "e36f665a3779878142921c6323e7782444ecd2d03a5538eb4a1b666eac5f15fc",
         "lut4": 108,
         "pins": 94,
         "ram": 0,
@@ -227,7 +233,7 @@
       }
     }
   },
-  "driver": "9ca92c29a72af76bc17df93a6568bacebd67fd2e43d6a27cc3d00a836739b449",
+  "driver": "e850c09fd595a84052b27a03bd4032910eda41fc4868df6ba79a8d151c60daa0",
   "nextpnr": "\"nextpnr-ice40\" -- Next Generation Place and Route (Version nextpnr-0.11.1-79-g22c5adf4)",
   "part": "hx8k-ct256",
   "target_mhz": 48,

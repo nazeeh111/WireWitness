@@ -27,6 +27,26 @@ class DoctorTests(unittest.TestCase):
             self.assertGreater(result["ff"], 0)
             self.assertEqual(list(Path(name).iterdir()), [])
 
+    def test_kernel_without_confined_reader_is_incomplete(self):
+        tools = unittest.mock.Mock(returncode=0, stdout="tool version", stderr="")
+
+        class Legacy(list):
+            replay_hash = None
+
+        answers = Legacy([[1, 0, 0, 0], [0], [0], [1, 2, 0, 0], [1, 3, 0, 0], [0]])
+        out = io.StringIO()
+        with (
+            patch("wirewitness.cli.shutil.which", return_value="/example/tool"),
+            patch("wirewitness.cli.subprocess.run", return_value=tools),
+            patch("wirewitness.cli.proof.executable", return_value=Path("/example/kernel")),
+            patch("wirewitness.cli.replay.executable", return_value=None),
+            patch("wirewitness.cli.proof.check", return_value=answers),
+            redirect_stdout(out),
+        ):
+            self.assertEqual(doctor(), 1)
+        self.assertIn("Install wirewitness-replay", out.getvalue())
+        self.assertNotIn("Confined replay passed", out.getvalue())
+
     def test_local_wrapper_does_not_use_callers_home_or_workspace(self):
         with tempfile.TemporaryDirectory(prefix="ww user files ") as name:
             root = Path(name)

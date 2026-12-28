@@ -10,11 +10,11 @@ An OpenTitan filter needs five consecutive highs. The trace lost one input readi
 
    The planner loads the OpenTitan `prim_filter` capture titled "One sample short". The default plan is `s5`: public pins only, three data bits, and no added probes. The VCD lost the input at sample 1. The monitor itself saw every bit.
 
-2. Compare the two recordings side by side.
+2. Inspect the public-pin recording first.
 
-   Stay on the public-pin plan. Move the sample control to sample 1. The input reading is unknown. Step through to the end of the capture. The banner still says the result is ambiguous at sample 15. Both `1011` and `1111` fit the first four inputs, so a two-clock pulse and a four-clock pulse both remain possible.
+   Move the sample control to sample 1. The input reading is unknown. Step to the end. The banner still reports ambiguity at sample 15. Both `1011` and `1111` fit the first four inputs. One pulse lasted two clocks and the other lasted four.
 
-   The planner shows one capture at a time. The two recordings in this lesson are the public-pin capture (`s5`) and the Age 2 capture (`s3`). Under **What rules out a cheaper solution?**, histories A and B sit side by side. Their public pins can agree while the event still differs.
+   The planner shows one recording at a time. In **What rules out a cheaper solution?**, the two histories A and B sit side by side. Their public pins can agree while the event still differs.
 
 3. Select **Recover the missing bit with Age 2**.
 

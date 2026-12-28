@@ -2,6 +2,12 @@
 
 This is an index of decisions that affect interpretation of evidence. For commands, start at [installation](install.md) and [replay](verification.md). Each receipt describes one run. Build locally to check it again.
 
+## 2026-12-28 · Compare a simulation to the original sampling plan
+
+A shortened browser test can pass and still record the wrong alarm on a disabled read. [The VCD reader](drive.md#check-the-saved-vcd-against-the-original-test) reports that omission separately from a mismatch on an enabled read. Sampling phases come from the exported harness. The original report is an independent input. Neither simulator success nor a VCD match issues a proof.
+
+Review also found that ordinary JSON decoding could discard a conflicting duplicate field in a study record. The comparison tools now use the strict project parser before checking the two producer identities. Each placement arm and seed gets a fresh nextpnr output. The [reproduction run](https://github.com/nazeeh111/WireWitness/actions/runs/52193461253) verified all three mapped graphs in each direction, retained the six graph digests and reproduced the same 18 routing results. Changing the bus index, substituting a report or removing the joint graph must fail the audit.
+
 ## 2026-12-27 · Cross-check total cost with reachable prefix sets
 
 The [width oracle](../integration/width_trial/oracle.py) enumerates reachable sets of words since reset. Without a clock limit, reset lets us pair any two attainable readings by running their drives in sequence. A finite cover across every legal alarm table checks the reported direct and total minima independently. This exponential construction is for small domains. It handles a three-word example where a pairwise packing gives a loose bound.

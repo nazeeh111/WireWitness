@@ -28,7 +28,7 @@ jobs:
           github-token: ${{ github.token }}
       - name: Prove and compile the kernel with pinned community dependencies
         run: ulimit -v 8388608 && make community JOBS=2
-      - name: Check rejection controls and rederive all eighteen placement reports
+      - name: Rebuild the AXI download proof and challenge byte and semantic obligations
         run: |
           set -euo pipefail
           export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
@@ -47,61 +47,22 @@ jobs:
           trap report EXIT
           : > build/action.log
           exec > >(tee -a build/action.log) 2>&1
-          python3 -B tests/test_trial_receipts.py
-          python3 -B integration/width_trial/measure.py --out build/width
-          python3 -B integration/width_trial/route.py --study build/width --out build/placement
           python3 -B - <<'PY'
-          from copy import deepcopy
+          import json,sys,tempfile
           from pathlib import Path
-          import sys,json
-          sys.path.insert(0,'integration/width_trial')
-          from audit import check_study,check_routes,check_table,check_placement,read, HERE, times_removed
-          old=read(HERE/'routes.json')
-          out=Path('build/placement')
-          new=read(out/'routes.json')
-          earlier=deepcopy(new)
-          earlier['driver']=old['driver']
-          for r in earlier["designs"].values():
-              for kind in ('baseline','fixed','installed'):
-                  assert len(r[kind].pop("graph"))==64
-          assert old==earlier
-          study=read(Path('build/width/results.json'))
-          assert times_removed(study)==times_removed(read(HERE/'measured.json'))
-          check_study(read(HERE/'frozen.json'),study)
-          check_routes(new,study)
-          check_table(new)
-          for name,row in new["designs"].items():
-              check_placement(out/name,row)
-              print(name,'All ten structural controls rejected')
-              for f in ('net.json','baseline.json','fixed-net.json','attached.sv','link.ys','placed-fixed-1.json'):
-                  path=out/name/f
-                  renamed=path.with_suffix('.held')
-                  assert not renamed.exists()
-                  path.rename(renamed)
-                  try:
-                      check_placement(out/name,row)
-                  except FileNotFoundError:
-                      pass
-                  else:
-                      raise ValueError('Accepted missing '+f)
-                  finally:
-                      renamed.rename(path)
-              report=out/name/'placed-installed-29.json'
-              data=report.read_bytes()
-              bad=json.loads(data)
-              clock,=bad['fmax'].values()
-              clock['achieved']+=5
-              report.write_text(json.dumps(bad))
-              try:
-                  check_placement(out/name,row)
-              except ValueError as e:
-                  assert 'routing results changed' in str(e)
-              else:
-                  raise ValueError("Accepted a changed placement timing report")
-              finally:
-                  report.write_bytes(data)
+          sys.path.insert(0,'tests')
+          import check_issued_rejections as challenges
+          with tempfile.TemporaryDirectory(prefix='ww-issued-') as d:
+              result=challenges.check(Path(d))
+          entry=result['libraries']['issued']
+          assert len(entry['claims'])==12
+          assert not entry['extensions']
+          for c in entry['claims'].values():
+              assert c['kernels']==['new','proved'] and not c['native_items'] and not c['axioms']
+          Path('build/issued.json').write_text(json.dumps(result,sort_keys=True,indent=2)+'\n')
+          print("The 21 command download, 12 statements and 5 required rejections verified.")
           PY
-      - name: Record the routes result for independent reproduction
+      - name: Record the theorems result for independent reproduction
         run: |
           set -euo pipefail
           export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
@@ -123,16 +84,16 @@ jobs:
           python3 -B - <<'PY'
           import json,zlib,base64,hashlib
           from pathlib import Path
-          src=Path('build/placement/routes.json')
+          src=Path('build/issued.json')
           if src.is_dir():
               data=json.dumps({p.name:p.read_text() for p in sorted(src.iterdir()) if p.name!='report.html'}, separators=(',',':')).encode()
           else:
               data=src.read_bytes()
           compressed=base64.b64encode(zlib.compress(data,level=9)).decode()
-          print("::notice title=routes::ww-trial routes "+hashlib.sha256(data).hexdigest()+" "+str(len(compressed)))
+          print("::notice title=theorems::ww-trial theorems "+hashlib.sha256(data).hexdigest()+" "+str(len(compressed)))
           for start in range(0,len(compressed),3650):
-              head=f'routes-{start}'
-              line=f'ww-trial-chunk routes {start} '+compressed[start:start+3650]
+              head=f'theorems-{start}'
+              line=f'ww-trial-chunk theorems {start} '+compressed[start:start+3650]
               if start<3650*9:
                   print(f"::notice title={head}::{line}")
               else:

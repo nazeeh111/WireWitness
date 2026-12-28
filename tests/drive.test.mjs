@@ -110,6 +110,23 @@ async function load(config,width) {
   return {document,get,saved,click:id=>get(id).click(),text:id=>get(id).textContent};
 }
 
+
+test("Distinguish the installed probe budget from direct sample access",{skip},async()=>{
+  const custom=JSON.parse(JSON.stringify(items[0]));
+  custom.r.monitor_status="over_budget";
+  custom.r.monitor_price=2;
+  const p=await load({items:[custom],lab:false});
+  assert.equal(p.get("above").hidden,false);
+  assert.match(p.text("above"),/probe budget/);
+  assert.match(p.text("above"),/price 2/);
+  assert.doesNotMatch(p.text("above"),/direct readings/);
+  custom.r.status="over_budget";
+  custom.r.requested_raw=0;
+  const q=await load({items:[custom],lab:false});
+  assert.match(q.text("above"),/probe budget/);
+  assert.match(q.text("above"),/0 direct readings/);
+});
+
 test("Catch the edge 7 error, compare pin levels, export a real fault, undo and restore",{skip},async()=>{
   const {text,get,click,saved}=await load();
   assert.equal(text("verdict"),"1 fault fits");

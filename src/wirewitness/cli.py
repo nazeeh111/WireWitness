@@ -63,6 +63,9 @@ def doctor():
     print(f"  {'Rattle kernel':<19} {kernel or 'missing'}")
     companion = replay.executable(kernel)
     print(f"  {'Rattle replay':<19} {companion or 'absent (legacy kernel only)'}")
+    if not companion:
+        ok = False
+        print("  Install wirewitness-replay beside the kernel or set WIREWITNESS_REPLAY.")
     if kernel:
         from .matrix import Matrix
         from .model_claim import ModelClaim
@@ -488,7 +491,17 @@ def guard(args):
 
 
 def parser():
-    from . import allocation_cli, channel, horizon, qualify, scan, tracking, trial, variants
+    from . import (
+        allocation_cli,
+        channel,
+        horizon,
+        qualify,
+        scan,
+        tracking,
+        trial,
+        trial_wave,
+        variants,
+    )
 
     cli = argparse.ArgumentParser(
         prog="wirewitness", description="Compile an FPGA trigger or explain why no trigger can work."
@@ -678,6 +691,7 @@ def parser():
     channel.add_parser(sub)
     tracking.add_parser(sub)
     trial.add_parser(sub)
+    trial_wave.add_parser(sub)
     horizon.add_parser(sub)
     allocation_cli.add_parser(sub)
     qualify.add_parser(sub)

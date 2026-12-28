@@ -215,10 +215,15 @@
     index = change ? (index + change + choices.length) % choices.length : 0;
     shown = local || choices[index];
     const witness = Trial.run(Trial.logic(shown),sim.edges);
-    advise(sim, Trial.count(sim,mask));
+    if (!change) advise(sim, Trial.count(sim,mask));
     timeline(sim,witness);
     compare(sim,witness,choices);
-    if (active && $(active) && $(active) !== document.activeElement) $(active).focus({preventScroll:true});
+    text("comparisonStatus",change ? "Comparison " + (index+1) + " of " + choices.length + ". " +
+      $("case").textContent + ". " + $("cause").textContent : "");
+    // A local result can hide the picker or download button. Leaving hides its own button.
+    const target = active ? $(active) : null;
+    if (target?.closest("[hidden]")) $("load").focus();
+    else if (target && target !== document.activeElement) target.focus({preventScroll:true});
   }
 
   $("edit").onclick = () => { editing = !editing; refresh(); };

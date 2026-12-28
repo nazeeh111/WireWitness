@@ -23,7 +23,7 @@ def printable(files):
     )
 
 
-def case(files, binding, *, project=None, title=None, intro=None, slug="trial"):
+def case(files, binding, *, project=None, title=None, intro=None, slug="trial", clock="clk"):
     """Embed a replayable directory without the enclosing HTML or local paths."""
     require(printable(files), "Trial too large for interactive display")
     data = {k: v for k, v in files.items() if k not in ("manifest.json", "report.html")}
@@ -61,6 +61,7 @@ def case(files, binding, *, project=None, title=None, intro=None, slug="trial"):
         "title": title or r["top"],
         "intro": intro,
         "slug": slug,
+        "clock": clock,
         "bench": data[("evidence/" if project is not None else "") + "trial.sv"].decode(),
         "bundle": encoded(zip_files(data)),
         "questions": len(receipt["questions"]),
