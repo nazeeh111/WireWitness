@@ -83,8 +83,10 @@ def project_files(slug):
         project = (folder / "project.json").read_bytes()
         files = {k: (folder / k).read_bytes() for k in json.loads(project)["sources"]}
         files["project.json"] = project
-    for k in ("LICENSE", "NOTICE"):
-        files[k] = (ROOT / k).read_bytes()
+    files["LICENSE"] = (ROOT / "LICENSE").read_bytes()
+    # The ZIPs contain no source-only fixtures. Keep the published
+    # attributions with their original project files and proofs.
+    files["NOTICE"] = (ROOT / "NOTICE").read_bytes().partition(b"\nSource-only RTL fixtures\n")[0]
     files["README.md"] = (
         "# "
         + CASES[slug][0]
