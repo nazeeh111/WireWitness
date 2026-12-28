@@ -79,6 +79,64 @@ async function exercise(frame, source, widths) {
     expect(doc.activeElement===get("price-1") && text("result")==="Ambiguous","Price focus lost");
     click("resolve");
     expect(text("result")==="Conclusive" && text("price-result").startsWith("13 of 13"),"Lost synchronization");
+    if(width===1440) {
+      // Force layout and dispatch resize at the new width. Headless Chrome's
+      // virtual clock can finish before the next compositor frame.
+      const resize=target=>{
+        frame.width=target;
+        const widthNow=doc.documentElement.clientWidth;
+        expect(widthNow<=target && widthNow>=target-25,"Resize not applied");
+        frame.contentWindow.dispatchEvent(new Event("resize"));
+      };
+      const key=value=>doc.activeElement.dispatchEvent(new doc.defaultView.KeyboardEvent(
+        "keydown",{key:value,bubbles:true,cancelable:true}
+      ));
+      const desktopSlots=get("edges").childElementCount;
+      get("site-1").focus();
+      resize(320);
+      expect(get("edges").childElementCount<desktopSlots && doc.activeElement===get("site-1"),
+        "Lost active marker on resize");
+      expect(text("cursor")==="Edge 4" && text("result")==="Conclusive","Resize changed the test");
+      get("edge-4").focus();
+      key("End");
+      expect(doc.activeElement===get("edge-18") && text("cursor")==="Edge 18","End failed");
+      key("Home");
+      key("ArrowRight");
+      expect(doc.activeElement===get("edge-2") && text("cursor")==="Edge 2","Step out of reset");
+      get("left").focus();
+      click("left");
+      expect(doc.activeElement===get("edge-1") && text("cursor")==="Edge 1 · reset","Step back to reset");
+      key("End");
+      key("ArrowLeft");
+      get("right").focus();
+      click("right");
+      expect(doc.activeElement===get("edge-18"),"Last clock lost focus");
+      key("Home");
+      get("next-page").focus();
+      for(let j=0;j<18 && !get("next-page").disabled;j++)click("next-page");
+      expect(doc.activeElement.id.startsWith("edge-"),"Disabled page button lost focus");
+      key("End");
+      resize(1440);
+      expect(doc.activeElement===get("edge-18"),"Lost active clock on resize");
+      // Tab can focus an unselected marker, outside a narrower clock window.
+      get("site-3").focus();
+      resize(390);
+      expect(doc.activeElement===get("site-3") && text("cursor")==="Edge 10","Lost distant marker");
+      expect(text("fraction")==="7 / 7 reads" && text("result")==="Conclusive","Price changed");
+      resize(width);
+      geometry();
+
+      // A page change can hide the entire paging group on a short trace.
+      menu.selectedIndex=0;
+      menu.dispatchEvent(new Event("change"));
+      get("edge-1").focus();
+      resize(320);
+      expect(doc.activeElement===get("edge-1") && !get("pan").hidden,"Distant clock lost focus");
+      get("next-page").focus();
+      resize(width);
+      expect(get("pan").hidden && doc.activeElement===get("edge-1"),"Hidden pager kept focus");
+
+    }
     menu.selectedIndex=5;
     menu.dispatchEvent(new Event("change"));
     expect(get("prices").hidden,"Stale word prices");
