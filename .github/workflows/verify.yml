@@ -65,7 +65,7 @@ jobs:
           grep -F "Lost active marker on resize" build/negative.log
           echo '::notice title=negative::Unmodified release candidate failed at the live marker resize, as expected.'
           cp build/after.html docs/drive.html
-          make test-browser
+          for pass in 1 2 3; do make test-browser; done
           echo '::notice title=browser::Verified dynamic resize, keyboard paging, stable focus and all 83 clock edges at each of five widths'
           python3 -B tools/drive_lab.py --render
           cmp docs/drive.html build/after.html

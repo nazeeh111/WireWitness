@@ -608,21 +608,21 @@ const Drive = (() => {
   const initial=Math.max(0,items.findIndex(item=>item.slug===link));
   if(initial)controls.selectedIndex=initial;
   load(initial);
-  if(typeof ResizeObserver!=="undefined"){
-    new ResizeObserver(()=>{
-      if(capacity()===span)return;
-      // A tab stop can be several clocks away from the inspection cursor.
-      // Keep both in view when possible. A resize never changes the readings.
-      const active=document.activeElement;
-      const cell=active?.closest("#edges [data-edge], #sites [data-edge]");
-      const edge=cell?Number(cell.getAttribute("data-edge"))-1:cursor;
-      center();
-      if(Math.abs(cursor-edge)>=span)cursor=edge;
-      start=Math.max(edge-span+1,Math.min(start,edge));
-      plot();
-      edgeInfo();
-      if(cell)get(active.id).focus({preventScroll:true});
-      else if(get("pan").contains(active) && (active.disabled || get("pan").hidden))focusCursor();
-    }).observe(get("edges"));
+  function resizePlot() {
+    if(capacity()===span)return;
+    // A tab stop can be several clocks away from the inspection cursor.
+    // Keep both in view when possible. A resize never changes the readings.
+    const active=document.activeElement;
+    const cell=active?.closest("#edges [data-edge], #sites [data-edge]");
+    const edge=cell?Number(cell.getAttribute("data-edge"))-1:cursor;
+    center();
+    if(Math.abs(cursor-edge)>=span)cursor=edge;
+    start=Math.max(edge-span+1,Math.min(start,edge));
+    plot();
+    edgeInfo();
+    if(cell)get(active.id).focus({preventScroll:true});
+    else if(get("pan").contains(active) && (active.disabled || get("pan").hidden))focusCursor();
   }
+  if(typeof window!=="undefined")window.addEventListener("resize",resizePlot);
+  if(typeof ResizeObserver!=="undefined")new ResizeObserver(resizePlot).observe(get("edges"));
 })();
