@@ -87,6 +87,28 @@ endmodule
             self.assertEqual(w.event, w.observed[0].ref)
 
     @unittest.skipUnless(YOSYS, "requires Yosys")
+    def test_tied_scalar_is_one_position_on_issue_and_replay(self):
+        source = """module dut(input clk, rst, d, output wire a, b);
+assign a=1'b0;
+assign b=1'b0;
+endmodule
+"""
+        internal = """module dut(input clk, rst, d, output wire q);
+wire zero=1'b0;
+assign q=d ^ zero;
+endmodule
+"""
+        for ports in (False, True):
+            with self.subTest(ports=ports):
+                project(source, observed=("d", "a", "b"), event="d", ports=ports)
+                for rtl, net in ((source, "a"), (internal, "zero")):
+                    with self.assertRaisesRegex(Error, "duplicates a probe"):
+                        project(rtl, observed=("d", net, net + "[0]"), event="d", ports=ports)
+                single = source.replace("output wire a, b", "output wire [3:3] a, b")
+                with self.assertRaisesRegex(Error, "duplicates a probe"):
+                    project(single, observed=("d", "a", "a[3]"), event="d", ports=ports)
+
+    @unittest.skipUnless(YOSYS, "requires Yosys")
     def test_unknown_active_and_dynamic_guards(self):
         p = project(GUARDED, width=2)
         self.assertEqual(p.window.event, p.window.observed[0].ref)

@@ -47,6 +47,8 @@ flowchart TD
 
 The diagram shows the paired Linux distribution. [Read the process guarantee](../replay/README.md) before using a receipt. A legacy kernel can still check older evidence. A [separate quotation](trial.md) checks the exact bytes of one exported monitor in a restricted grammar and proves what can be learned from its sticky bit.
 
+A third question starts once the monitor exists. Does the available test access suffice to distinguish it from a wrong implementation? [The trial compiler](drive.md) keeps the detector's actual pins, closes their reachable control graph, and plans a drive with sampled resets. The same transition and proof infrastructure checks the drive and its cost. The alarm precedes the edge and the sticky reading follows the update.
+
 ## One circuit, two clocks to keep straight
 
 In the [mailbox](../src/wirewitness/examples/mailbox.sv), a write fails if the slot is full and nobody takes its contents. The question concerns the sample at index H. The observer responds at H + D. For D = 1 the trigger needs the request from one sample ago and the current acknowledgement. It never uses the value that will be assigned by the current edge.

@@ -145,6 +145,62 @@ def smoke(root, work):
     if result["cost"] != 2 or result["proof"] != "rattle" or not result["eda"]["monitor_replay"]:
         raise SystemExit("Unexpected installed smoke test result")
 
+    # Run unedited RTL shipped in the archive, outside the checkout.
+    def trial(example, output, expected, *flags):
+        common = ["trial", root / example, "--timeout", "300", "--json"]
+        record = json.loads(run(*common, *flags, "-o", output))
+        proof(output)
+        replayed = json.loads(run(*common, "--replay", output))
+        tape = work / output / "closed.ww"
+        replay = json.loads(run("replay", tape, "--json"))
+        actual = (
+            record["minimum_raw"],
+            len(record["raw_edges"]),
+            len(record["sticky_edges"]),
+            record["clocks"],
+        )
+        if (
+            actual != expected
+            or record != replayed
+            or not record["clock_optimal"]
+            or not record["read_optimal"]
+            or record["proof"] != "rattle"
+            or not record["eda"]["alternative_rejected"]
+            or replay["transcript_sha256"] != digest(tape.read_bytes())
+            or replay["replay_sha256"] != replay_hash
+            or b'id="experiment">' not in (work / output / "report.html").read_bytes()
+        ):
+            raise SystemExit(f"Unexpected packaged trial {output} at {actual}")
+        return record
+
+    reserve = "examples/trial/reserve/project.json"
+    short = trial(reserve, "five", (1, 2, 1, 5), "--family", "cube", "--raw-budget", "2")
+    long = trial(reserve, "nine", (1, 1, 2, 9), "--family", "cube", "--raw-budget", "0")
+    if long["status"] != "over_budget" or short["status"] == "over_budget":
+        raise SystemExit("The trial did not report insufficient direct access")
+    adapter = trial(
+        "integration/width_trial/project.json",
+        "adapter",
+        (4, 4, 2, 14),
+        "--family",
+        "boolean",
+        "--keep-pins",
+    )
+    if not adapter["normalization"] or len(adapter["pins_lsb"]) != 4:
+        raise SystemExit("No verified dormant projection on the packaged width converter")
+    # No mixing issued experiments and a different project during replay.
+    crossed = subprocess.run(
+        [root / "ww", "trial", root / reserve, "--replay", "adapter", "--no-eda"],
+        cwd=work,
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if crossed.returncode != 2 or "Yosys netlist changed" not in crossed.stderr:
+        raise SystemExit("Replayed the width converter test against the wrong circuit")
+    print("Replayed both trial budgets and the four-pin width converter", flush=True)
+
     sweep = json.loads(run("sweep", "project/project.json", "--through", "2", "--json"))
     if [(r["delay"], r["cost"], r["proof"]) for r in sweep] != [
         (0, 2, "rattle"),

@@ -93,7 +93,7 @@ For all drives, charge several rivals such that one alarm word can contradict at
 | Mixed | Different histories may have seen different rivals |
 | Outside | The state cannot be reached while the reference remains low |
 
-A quiet edge must propagate all previous possibilities and any new charged mistake. If it introduces a mistake, the source can allow only that same rival or none. A mixed mark at a merge does not imply two rivals have fired on one history. [The tag proof](../theory/tag/Lib.antt) and [packing proof](../theory/packing/Lib.antt) turn these checks into a bound for any finite drive. The selected packing need not be maximum. Even the largest such packing can be weaker than the true minimum, as [this three-word example](drive.md#what-an-optimum-means) shows.
+A quiet edge must propagate all previous possibilities and any new charged mistake. If it introduces a mistake, the source can allow only that same rival or none. A mixed mark at a merge does not imply two rivals have fired on one history. [The tag proof](../theory/tag/Lib.antt) and [packing proof](../theory/packing/Lib.antt) turn these checks into a bound for any finite drive. The [independent width oracle](../integration/width_trial/README.md#count-readings-without-the-compiler) checks the same objective by enumerating reachable word sets and solving a cover over all rival tables. The selected packing need not be maximum. Even the largest such packing can be weaker than the true minimum, as [this three-word example](drive.md#what-an-optimum-means) shows.
 
 ## What replay checks
 

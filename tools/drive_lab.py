@@ -13,6 +13,7 @@ from tempfile import TemporaryDirectory
 from zipfile import ZIP_STORED, ZipFile
 
 from deps import ROOT
+from trial_receipts import compare_lab, producers
 
 sys.path[:0] = [str(ROOT), str(ROOT / "src")]
 from integration.axis_scan.trial.study import AXIS, materials
@@ -289,7 +290,10 @@ def main():
         "--replay", action="store_true", help="replay evidence and simulate every fault"
     )
     args = parser.parse_args()
-    if not (args.build or args.from_trials):
+    compare = args.build and not args.render
+    if compare:
+        identities = producers()
+    if compare or not (args.build or args.from_trials):
         blob = PAGE.read_bytes().split(b'id="experiment">', 1)[1].split(b"</script>", 1)[0]
         archived = json.loads(blob)["items"]
         require([x["slug"] for x in archived] == list(CASES), "Changed experiment menu")
@@ -309,6 +313,13 @@ def main():
                     data = decode(archived[i]["bundle"], project)
                 item = inspect(slug, data, project)
                 replay(item, folder, data)
+                if compare:
+                    saved = decode(archived[i]["bundle"], project)
+                    published = inspect(slug, saved, project)
+                    compare_lab(saved, data, identities)
+                    print(slug, "fresh ZIP", digest(b64decode(item["bundle"])))
+                    # Re-render the published view from the checked archive.
+                    item = published
         else:
             data = (
                 load(args.from_trials / slug)

@@ -59,6 +59,18 @@ The [hardware bench](sim.sv) instantiates unmodified vendor RTL beside the flatt
 
 These are external checks. A finite simulation does not establish unrestricted preservation of arbitrary source RTL. The internal circuit evidence starts at the lowered two-state representation. The [proof boundary](../../docs/trial-proof.md) includes the front end, hardware export and sampling interface.
 
+### Count readings without the compiler
+
+[The independent oracle](oracle.py) transcribes the converter's handshake logic and the source rules by hand. It checks the three input hashes and derives its results **before** reading any compiler output. It imports no compiler code, solver or generated transition table.
+
+A sticky reading after reset depends on which words have occurred. The order matters for reaching that set. It has no further effect on the OR. Starting empty, follow each control edge and add its word to the set. Stop when no new control state and word set pair can be reached. The wideners each have 1,227 nonempty word sets. The 64→8 converter has 1,047.
+
+Enumerate every allowed truth table and record which wrong tables a reading exposes. To minimize direct access, grant **every attainable sticky reading** for free and cover the remaining rivals with alarm readings. To minimize total readings, cover all rivals using both kinds of reading at unit cost. These are exact finite set covers. Every chosen reading can be realized separately, then the experiments concatenated using reset. The two solutions in [oracle.json](oracle.json) need not use the same direct budget. For example, the unrestricted two-reading solution on 64→8 uses a direct read. The compiler reaches two with sticky alone.
+
+For the clock bound, the oracle separately considers rivals differing on just one word. In all ten cases the blind single-word rivals already force the minimum direct cost. With no direct budget left for other words, the remaining single-word rivals must be caught while sticky is low or at the first rise. A breadth-first search through control states, latch levels and already covered words gives a lower bound including resets. The compiled test attains it and [the separate simulator](verify.py) checks **all** rivals. The largest search discovered 39,017 states before stopping.
+
+This reference requires a small word domain. It can enumerate exponentially many prefix sets and truth tables. It also trusts the manual control transcription. The original-RTL checks above provide a separate comparison.
+
 ## Is a smaller installed design evidence of a free trigger?
 
 No. [The paired experiment](route.py) maps three versions per design. The baseline includes the source bookkeeping outputs. Joint synthesis compiles the original wrapper and exported monitor together. For the fixed case we map the monitor separately and join it to the baseline primitive graph. The structural check compares primitive types, parameters, port connections and net renamings. Only clock, reset and the four connector bits may be shared. Placement remains free in **all** three versions.
@@ -78,15 +90,16 @@ These are nextpnr estimates on iCE40 HX8K CT256 with a 48 MHz target, unconstrai
 
 ## Reproduce
 
-The first command checks the saved tables and input digests with Python alone. The remaining commands need [the native programs and EDA tools](../../docs/install.md). Use fresh directories. Reproduction of routed counts and timing requires the pinned Linux tools.
+The first two commands check the saved tables, input digests and independent cost oracle with Python alone. The remaining commands need [the native programs and EDA tools](../../docs/install.md). Use fresh directories. Reproduction of routed counts and timing requires the pinned Linux tools.
 
 ```sh
 python3 -B integration/width_trial/audit.py
+python3 -B integration/width_trial/oracle.py
 python3 -B integration/width_trial/measure.py --out build/width
 python3 -B integration/width_trial/route.py --study build/width --out build/placement
 python3 -B integration/width_trial/audit.py --study build/width --placement build/placement
 ```
 
-Open `build/width/8x64/cube/report.html` and compare `build/width/64x8/boolean/report.html`. [The study script](measure.py) records compilation wall time including CLI startup, native checks and default EDA validation. It excludes subsequent replay and the independent hardware comparison. The audit ignores wall time on reproduction and compares all other fields. It also corrupts each of two freshly mapped installations in eight ways, including a short between components.
+Open `build/width/8x64/cube/report.html` and compare `build/width/64x8/boolean/report.html`. [The study script](measure.py) records compilation wall time including CLI startup, native checks and default EDA validation. It excludes subsequent replay and the independent hardware comparison. The audit validates positive wall times without requiring equality. It checks each producer digest against the corresponding [build](../../docs/install.md#reproducing-the-release-binaries) and compares all remaining result fields, including transcript hashes. It also corrupts each of two freshly mapped installations in eight ways, including a short between components.
 
 To reproduce the original negative result, pass `--frozen /path/to/checkout` to `measure.py` with a new output directory. That checkout must have the exact [frozen revision](https://github.com/nazeeh111/WireWitness/commit/045c1fbfa614b3d3b162c450d1b9161b76a7307c). This option only expects the original diagnostic failures.

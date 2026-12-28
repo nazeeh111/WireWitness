@@ -34,6 +34,7 @@ class Window:
     def __init__(self, circuit, *, origin=None, port_aliases=False):
         self.origin = origin
         self.circuit = circuit
+        self.positions = port_positions(circuit) if port_aliases else {}
         self.spec = s = circuit.spec
         self.graph = g = circuit.graph
         self.domain = None
@@ -86,15 +87,16 @@ class Window:
         bits = self.circuit.expand(signals)
         # Trial replay can supply either whole buses or expanded names.
         # Use the same physical positions as the hardware wrapper.
-        ports = port_positions(self.circuit) if port_aliases else {}
-        ports_only = port_aliases and all(label in ports for label, _ in bits)
+        ports_only = port_aliases and all(label in self.positions for label, _ in bits)
         labels, wires = set(), set()
         for label, w in bits:
             require(w != self.circuit.rst and w != self.circuit.clk, f"{label} is a control input")
             # Different bits can legitimately both be tied to zero or one.
             # Expanding a vector and naming one of its bits again is a duplicate
             # even when synthesis has replaced that bit by a constant.
-            position = ports.get(label, label)
+            # foo and foo[0] name one scalar even when its synthesized
+            # value is a constant shared by unrelated physical positions.
+            position = self.circuit.scalar_names.get(label, label)
             require(
                 position not in labels and (ports_only or w not in wires),
                 f"{label} duplicates a probe bit in the same bundle",

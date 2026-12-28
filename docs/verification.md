@@ -11,6 +11,7 @@ A WireWitness result is relative to a specific project, a two-state interpretati
 | `over_budget` | An exact minimum-price repair exists, but costs more than the project budget. The generated files illustrate the over-budget design. |
 | `hidden` | One legal failing execution and one legal clear execution agree on every available observation, including every offered action. |
 | `constant` | At least one legal execution exists. All legal executions give the same answer. Check the assumptions, reachability model and target time. |
+| [`trial`](trial-proof.md) | Every passing combinational alarm in the chosen family agrees on the legal pin words. Direct access, clock count at a stated allowance and total readings have distinct bounds. |
 | `diagnose` | The declared probe readings permit exactly the reported set of outcomes. A supplied decisive subset is irredundant under deletion. |
 | [`horizon`](horizon.md) | Each interval gives the minimum fixed price of observing a transition D clocks later for every legal history with enough future samples, or an all-menu obstruction. |
 | [`allocate`](allocation.md) | Each displayed interval certifies a minimum probe price at a fixed delay and data capacity. A partial curve can leave smaller capacities unresolved. |

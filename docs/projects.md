@@ -91,6 +91,14 @@ For `reachable`, constraints also apply to every ordinary edge before the retain
 
 For one or more simultaneous event bits, [`ww encode`](channels.md) gives `observed` to the receiver. `--send` specifies pins that only the sender can use when forming the code. Use zero history and delay. This mode minimizes crossing width independently of the purchase menu.
 
+## Test a generated trigger
+
+For a new experiment on supported single-clock RTL with a declared reset, set `history` and `delay` to zero and `start` to `"any"` or `"reachable"`. Use `./ww trial project.json --family boolean -o trial`. The event must be computable by an exact combinational monitor on the implemented pins. Each command after the initial reset must satisfy the assumptions.
+
+To test an existing connector, list its positions in `observed`, omit the purchase menu and pass `--keep-pins`. Distinct top-level ports can carry equal values in a bypass mode. Repeating the same physical position still fails. Alternatively, `--from-build DIR` checks a compatible detector from a previous build. A drive is conditional on the chosen connector, command access and the stated reliability assumptions.
+
+[Specify the family and direct-read allowance](drive.md#bring-a-trigger) · [See a parameterized width converter](../integration/width_trial/project.json) · [Replay the proof](trial-proof.md)
+
 ## Repeated samples in a pipeline
 
 For a Boolean event that the design already shifts through registers, try [`allocate --pipeline`](pipeline.md). Name each observed or candidate bit at its RTL source. The compiler determines its age. A group can expose several taps and a tap can belong to several groups. If a reading can disappear, `--erasures E` prices redundant copies of each event. This model needs trustworthy flags and a single clock. Stalls and unsampled clears can invalidate the age relationship. [JPEG and CORDIC recordings](../integration/transport/results.md) show the effect of flush and stall controls.

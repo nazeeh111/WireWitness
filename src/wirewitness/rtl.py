@@ -273,6 +273,7 @@ class Circuit:
         self.module = m = design["modules"][spec.top]
         self.ports = m["ports"]
         self.names, self.labels, self.inputs = {}, {}, {}
+        self.scalar_names = {}
         for name, p in self.ports.items():
             require(
                 re.fullmatch(ID, name) and not name.startswith("ww_"),
@@ -298,8 +299,12 @@ class Circuit:
             bind(name, bits)
             for index, (label, signal) in enumerate(zip(port_labels(name, net), bits)):
                 bind(label, (signal,))
-                if len(bits) == 1 and label == name:
-                    bind(f"{name}[0]", (signal,))
+                if len(bits) == 1:
+                    # One physical position can be spelled as a whole
+                    # one-bit net or its explicit Yosys bit index.
+                    indexed = f"{name}[0]" if label == name else label
+                    bind(indexed, (signal,))
+                    self.scalar_names[indexed] = name
                 if type(signal) is int:
                     self.labels.setdefault(signal, label)
         self.clk = self.control(spec.clock)

@@ -72,36 +72,26 @@ def implementation(out, widths, installed):
     (out / "map.ys").write_text(script)
     run(out, "yosys", "-Q", "-s", "map.ys")
     expected = 5 + a + 6 + b + b // 8 + (3 if installed else 0)
-    return place(out, top, script, expected)
+    return place(out, top, script, expected, "installed" if installed else "baseline")
 
 
-def place(out, top, script, expected):
-    mapped = (out / "net.json").read_bytes()
-    module = json.loads(mapped)["modules"][top]
+def report_name(kind, seed):
+    return f"placed-{kind}-{seed}.json"
+
+
+def summarize(module, top, script, reports, expected):
+    """Read actual graph contents and the three retained nextpnr reports."""
     counts = Counter(c["type"] for c in module["cells"].values())
     pins = sum(len(p["bits"]) for p in module["ports"].values())
     check(pins == expected, "Changed top-level interface")
+    # Bind the observable graph, including net numbering. Source-location
+    # attributes can depend on where the synthesis kit was installed.
+    graph = {
+        "ports": module["ports"],
+        "cells": {k: [*primitive(v), v["connections"]] for k, v in module["cells"].items()},
+    }
     routes = []
-    for seed in SEEDS:
-        run(
-            out,
-            "nextpnr-ice40",
-            "--hx8k",
-            "--package",
-            "ct256",
-            "--json",
-            "net.json",
-            "--freq",
-            "48",
-            "--seed",
-            str(seed),
-            "--report",
-            "placed.json",
-            "--pcf-allow-unconstrained",
-            "--timing-allow-fail",
-        )
-        record = json.loads((out / "placed.json").read_bytes())
-        check((out / "net.json").read_bytes() == mapped, "Changed placement input")
+    for seed, record in zip(SEEDS, reports, strict=True):
         cells = record["utilization"]
         check(cells["SB_IO"]["used"] == pins, "Incorrect pin count")
         (clock,) = record["fmax"].values()
@@ -121,8 +111,39 @@ def place(out, top, script, expected):
         "flops": sum(n for k, n in counts.items() if k.startswith("SB_DFF")),
         "ram": sum(n for k, n in counts.items() if k.startswith("SB_RAM")),
         "script": sha(script.encode()),
+        "graph": sha(json.dumps(graph, sort_keys=True, separators=(",", ":")).encode()),
         "routes": routes,
     }
+
+
+def place(out, top, script, expected, kind):
+    mapped = (out / "net.json").read_bytes()
+    module = json.loads(mapped)["modules"][top]
+    reports = []
+    for seed in SEEDS:
+        report = out / report_name(kind, seed)
+        check(not report.exists() and not report.is_symlink(), "Stale placement report")
+        run(
+            out,
+            "nextpnr-ice40",
+            "--hx8k",
+            "--package",
+            "ct256",
+            "--json",
+            "net.json",
+            "--freq",
+            "48",
+            "--seed",
+            str(seed),
+            "--report",
+            report.name,
+            "--pcf-allow-unconstrained",
+            "--timing-allow-fail",
+        )
+        check(report.is_file() and not report.is_symlink(), "Missing placement report")
+        reports.append(json.loads(report.read_bytes()))
+        check((out / "net.json").read_bytes() == mapped, "Changed placement input")
+    return summarize(module, top, script, reports, expected)
 
 
 PROBE = ("m_ready", "m_valid", "s_ready", "s_valid")  # LSB first
@@ -185,13 +206,22 @@ def structure(dut, monitor, linked):
         check(len(set(wires.values())) == len(wires), "Mapped nets became tied")
         return set(wires.values())
 
+    def shape(port):
+        return (
+            port["direction"],
+            len(port["bits"]),
+            port.get("offset", 0),
+            port.get("upto", 0),
+            port.get("signed", 0),
+        )
+
     for name, port in dut["ports"].items():
-        check(ports[name]["direction"] == port["direction"], "Changed DUT port direction")
+        check(shape(ports[name]) == shape(port), "Changed DUT port shape")
     for k, port in monitor["ports"].items():
         expected = "output" if k in OUTPUTS else "input"
         check(port["direction"] == expected, "Changed observer port direction")
     for k in OUTPUTS:
-        check(ports["ww_" + k]["direction"] == "output", "Missing observer output")
+        check(shape(ports["ww_" + k]) == shape(monitor["ports"][k]), "Changed observer output")
     shared = []
     for k in ("clk", "rst", *PROBE):
         (bit,) = ports[k]["bits"]
@@ -252,7 +282,7 @@ def fixed(folder, widths, baseline):
     data = path.read_bytes()
     linked = json.loads(data)["modules"]["ww_attached"]
     structure(dut, monitor, linked)
-    result = place(folder, "ww_attached", LINK, baseline["pins"] + 3)
+    result = place(folder, "ww_attached", LINK, baseline["pins"] + 3, "fixed")
     result["observer"] = dict(Counter(c["type"] for c in monitor["cells"].values()))
     return result
 
