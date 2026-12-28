@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 from pathlib import Path
 from runpy import run_path
 
@@ -38,7 +39,7 @@ from check_serv_quote import CLAIMS as SERV_CLAIMS
 from check_serv_quote import LIBRARIES as SERV_LIBRARIES
 from check_tape import source as packed_source
 from check_track import source as continuous_source
-from deps import COMPILER_SHA, REVISION, ROOT
+from deps import COMPILER_SHA, LIBS, REVISION, ROOT
 from quote import document
 from release import check_steps, checked_build
 from replay_sources import assemble, hashes
@@ -238,6 +239,56 @@ def pipeline_receipts(kernel, *, losses=False):
     return {f"{key}/{k}/receipt": v for k, v in data["quotes"].items()}
 
 
+RATTLE_ACTIONS = {
+    "RattleLogic": 2,
+    "RattleContracts": 7,
+    "RattleBodies": 9,
+    "RattleInterface": 7,
+    "RattleTheorem": 18,
+    "RattleTyping": 7,
+    "RattleVerdict": 2,
+    "RattlePublish": 2,
+}
+
+
+def check_reproved(record, kernel, reader):
+    """Check static receipt identities. Regenerating the dependencies needs make reprove-release."""
+    inputs = replay_sources()
+    ledger = {"kernel": kernel, "replay": reader}
+    required = {
+        "upstream": REVISION,
+        "compiler": COMPILER_SHA,
+        "compiler_source": "community",
+        "inputs": hashes(inputs),
+        "replay_units": hashes(assemble(inputs)),
+        "bazel_files": {
+            k: sha(ROOT / k) for k in ("MODULE.bazel", ".bazelversion", "kernel/BUILD.bazel")
+        },
+        "bazel_theorems": {k: v["steps"][-2]["sha256"] for k, v in ledger.items()},
+        "executables": {k: v["steps"][-1]["sha256"] for k, v in ledger.items()},
+        "release_comparison": True,
+    }
+    ensure(
+        set(record) == set(required) | {"library_theorems", "bazel_executables", "actions"}
+        and all(record[k] == v for k, v in required.items())
+        and record["release_comparison"] is True,
+        "Fresh dependency comparison no longer matches the proof inputs and release pair",
+    )
+    for key, names in (("library_theorems", LIBS), ("bazel_executables", ledger)):
+        ensure(
+            set(record[key]) == set(names)
+            and all(
+                isinstance(v, str) and re.fullmatch("[a-f0-9]{64}", v) for v in record[key].values()
+            ),
+            f"Missing digest in {key}",
+        )
+    ensure(
+        record["actions"] == RATTLE_ACTIONS
+        and all(type(v) is int for v in record["actions"].values()),
+        "Incomplete fresh Bazel action record",
+    )
+
+
 def check(compared=None):
     # The published project ZIPs include the original v0.8.0 notice. A
     # release credit update must not silently rewrite a measured input.
@@ -267,6 +318,7 @@ def check(compared=None):
         and replay["units"] == hashes(units),
         "Outdated confined replay sources or proof units",
     )
+    check_reproved(read(EVIDENCE / "reprove.json"), recorded, replay)
     check_mutations(read(EVIDENCE / "replay-changes.json"), units)
     family = read(EVIDENCE / "conformance.json")
     script = ROOT / "tests/frames/conformance.py"
