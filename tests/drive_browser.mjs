@@ -1,0 +1,125 @@
+// Independent browser regression for the self-contained lab. Render the exact
+// generated document in an iframe with its own viewport and original CSP.
+// No browser extension, WebDriver, HTTP server or external pages are needed.
+import assert from "node:assert/strict";
+import {spawnSync} from "node:child_process";
+import {mkdtempSync, readFileSync, rmSync, writeFileSync} from "node:fs";
+import {tmpdir} from "node:os";
+import {join} from "node:path";
+import {pathToFileURL} from "node:url";
+
+async function exercise(frame, source, widths) {
+  const results=[];
+  const expect=(ok,message)=>{if(!ok)throw new Error(message);};
+  for(const width of widths) {
+    const ready=new Promise(resolve=>{frame.onload=resolve;});
+    frame.width=width;
+    frame.srcdoc=source;
+    await ready;
+    const doc=frame.contentDocument;
+    const get=id=>doc.getElementById(id);
+    const text=id=>get(id).textContent;
+    const click=id=>get(id).click();
+    await doc.fonts.ready;
+    const view=doc.documentElement.clientWidth;
+    expect(view<=width && view>=width-25,"Wrong viewport "+view);
+    const geometry=()=>{
+      const detail=width+" · "+text("title")+" · "+text("page");
+      const nodes=doc.querySelectorAll("button, select, summary, .toolbar, #edges, #sites, #verdict");
+      for(const el of nodes) {
+        const rect=el.getBoundingClientRect();
+        if(!rect.width || !rect.height)continue;
+        const label=el.id || el.tagName+" "+el.textContent.slice(0,30);
+        expect(rect.left>=-1 && rect.right<=view+1,detail+" off screen "+label);
+        if(el.matches("button, .toolbar, #verdict"))
+          expect(el.scrollWidth<=el.clientWidth+1,detail+" clipped "+label+" "+el.scrollWidth+"/"+el.clientWidth);
+        if(el.matches("button"))
+          expect(rect.width>=24 && rect.height>=24,detail+" small target "+label);
+      }
+      expect(doc.documentElement.scrollWidth<=view+1,detail+" page overflow");
+      const signals=doc.querySelectorAll("#waves svg");
+      expect(signals.length>=4 && signals[0].getBoundingClientRect().width>90,detail+" waveform absent");
+    };
+    geometry();
+    expect(text("pins")==="1010" && text("verdict")==="1 fault fits","Missing initial fault");
+    expect(text("before")==="Ref0Fault1" && text("after")==="Ref1Fault1","Wrong sample phases");
+    click("site-2");
+    expect(text("result")==="Conclusive" && doc.activeElement===get("site-2"),"Read or focus lost");
+    click("site-2");
+    expect(text("verdict")==="1 fault fits","Undo failed");
+    const menu=get("experiment-pick");
+    expect(menu.options.length===6,"Changed case list");
+    const sizes=[];
+    for(let i=0;i<menu.options.length;i++) {
+      menu.selectedIndex=i;
+      menu.dispatchEvent(new Event("change"));
+      const count=parseInt(text("timeline"),10);
+      click("all");
+      expect(text("result")==="Conclusive","Full test not decisive for "+i);
+      click("clear");
+      expect(text("result")==="Ambiguous","Empty test not ambiguous for "+i);
+      click("all");
+      const visited=new Set();
+      for(let j=0;j<count && !get("prev-page").disabled;j++)click("prev-page");
+      for(let j=0;j<count;j++) {
+        geometry();
+        for(const cell of get("edges").querySelectorAll("button"))visited.add(Number(cell.textContent));
+        if(get("next-page").disabled)break;
+        click("next-page");
+      }
+      expect(visited.size===count && visited.has(1) && visited.has(count),"Inaccessible clock in case "+i);
+      click("edge-"+count);
+      expect(text("cursor").startsWith("Edge "+count),"Edge navigation failed");
+      sizes.push(visited.size);
+    }
+    const tiles=get("cover-choices").querySelectorAll("button");
+    expect(tiles.length===4 && text("cover-result")==="2 reads · Uncovered 00","Controller exercise");
+    tiles[0].click();
+    expect(text("cover-result")==="3 reads · All single-word faults covered","Missing third read");
+    get("proof").open=true;
+    get("wiring").open=true;
+    geometry();
+    results.push({width,view,clocks:sizes});
+  }
+  return results;
+}
+
+const input=readFileSync(new URL("../docs/drive.html",import.meta.url),"utf8");
+const widths=[320,390,768,1024,1440];
+const work=mkdtempSync(join(tmpdir(),"ww-browser-"));
+const chrome=process.env.CHROME || "google-chrome";
+try {
+  const path=join(work,"layout.html");
+  const literal=JSON.stringify(input).replaceAll("<","\\u003c");
+  writeFileSync(path, `<!doctype html><meta charset="utf-8"><iframe height="920"></iframe>
+<output id="receipt">loading</output><script>
+const frame=document.querySelector("iframe");
+const output=document.querySelector("output");
+function finish(result) {
+  frame.remove();
+  output.textContent=encodeURIComponent(JSON.stringify(result));
+  document.currentScript?.remove();
+}
+(${exercise.toString()})(frame,${literal},${JSON.stringify(widths)}).then(
+  result=>finish({result}),error=>finish({error:String(error)}));
+document.currentScript.remove();
+</script>`);
+  const run=spawnSync(chrome,[
+    "--headless","--no-first-run","--disable-background-networking",
+    "--user-data-dir="+join(work,"browser"),"--virtual-time-budget=12000",
+    "--window-size=1500,980","--dump-dom",pathToFileURL(path).href,
+  ],{encoding:"utf8",timeout:90000,maxBuffer:6<<20});
+  if(run.error)throw run.error;
+  assert.equal(run.status,0,run.stderr.slice(-500));
+  const value=run.stdout.match(/<output id="receipt">([^<]+)<\/output>/)?.[1];
+  assert.ok(value && value!=="loading","Browser did not complete the lab");
+  const answer=JSON.parse(decodeURIComponent(value));
+  assert.ok(!answer.error,answer.error);
+  assert.deepEqual(answer.result.map(x=>x.width),widths);
+  for(const row of answer.result){
+    assert.deepEqual(row.clocks,[7,17,21,9,5,6]);
+    console.log("Viewport",row.width,"reachable edges",row.clocks.join("/"));
+  }
+} finally {
+  rmSync(work,{recursive:true,force:true,maxRetries:3});
+}

@@ -1,0 +1,119 @@
+-- Copy a topologically ordered NAND cone. All inputs keep their positions.
+-- Each original gate may be discarded. A kept gate must use linked operands
+-- (possibly interchanged), and introduces exactly one new wire link.
+from components.Nand use Gate, step, value
+from Prim.Native.Nat use ℕ, suc, ◌<◌
+from native.List use length, get_or, get_or-append
+from std.Bool use Bool, false, not, ◌&&◌, and_comm
+from std.List use List, [], ◌∷◌, ◌++◌
+from std.Logic use inl, inr, ◌⊎◌
+from std.Path use refl, sym, ap, subst, ◌≡◌, ◌∙◌
+
+abbrev Link : Type 1
+Link = ℕ → ℕ → Type 0
+
+abbrev add : Link → ℕ → ℕ → Link
+add r n m i j = r i j ⊎ ((i ≡ n) × (j ≡ m))
+
+abbrev Pair : Link → Gate → Gate → Type 0
+Pair r g h = (r g.0 h.0 × r g.1 h.1) ⊎ (r g.0 h.1 × r g.1 h.0)
+
+mod _ (i j : ℕ) where
+    abbrev Plan : List Gate → List Gate → Link → ℕ → ℕ → Type 0
+    Plan [] [] r n m = r i j
+    Plan [] (h ∷ hs) r n m = ⊥
+    Plan (g ∷ gs) [] r n m = Plan gs [] r (suc n) m
+    Plan (g ∷ gs) (h ∷ hs) r n m =
+        Plan gs (h ∷ hs) r (suc n) m ⊎
+        (Pair r g h × Plan gs hs (add r n m) (suc n) (suc m))
+
+abbrev inputs : ℕ → Link
+inputs n i j = (i < n) × (i ≡ j)
+
+abbrev pub Copies : ℕ → List Gate → List Gate → ℕ → ℕ → Type 0
+Copies n gs kept i j = Plan i j gs kept (inputs n) n n
+
+abbrev read : List Bool → ℕ → Bool
+read xs i = get_or xs i false
+
+abbrev Equal : List Bool → List Bool → Link
+Equal xs ys i j = (i < length xs) × (j < length ys) × (read xs i ≡ read ys j)
+
+abbrev Align : Link → List Bool → List Bool → Type 0
+Align r xs ys = (i j : ℕ) → r i j → Equal xs ys i j
+
+last : (xs : List Bool) (a : Bool) → read (xs ++ [ a ]) (length xs) ≡ a
+last [] a = refl
+last (x ∷ xs) a = last xs a
+
+size : (xs : List Bool) (a : Bool) → length (xs ++ [ a ]) ≡ suc (length xs)
+size [] a = refl
+size (x ∷ xs) a = ap suc (size xs a)
+
+mod _ (r : Link) (xs ys : List Bool) (ok : Align r xs ys) where
+    skip : (a : Bool) → Align r (xs ++ [ a ]) ys
+    skip a i j p =
+        let q = ok i j p in
+        (omega (q.0, size xs a), q.1, get_or-append xs [ a ] false i q.0 ∙ q.2)
+
+    keep : (a b : Bool) → a ≡ b →
+        Align (add r (length xs) (length ys)) (xs ++ [ a ]) (ys ++ [ b ])
+    keep a b eq i j (inl p) =
+        let q = skip a i j p in
+        (q.0, omega (q.1, size ys b), q.2 ∙ sym (get_or-append ys [ b ] false j q.1))
+    keep a b eq i j (inr p) =
+        (omega (p.0, size xs a), omega (p.1, size ys b),
+         ap (read (xs ++ [ a ])) p.0 ∙ last xs a ∙ eq ∙ sym (last ys b) ∙
+             ap (read (ys ++ [ b ])) (sym p.1))
+
+    agree : (g h : Gate) → Pair r g h → step xs g ≡ step ys h
+    agree g h (inl p) = λ k. not ((ok g.0 h.0 p.0).2 k && (ok g.1 h.1 p.1).2 k)
+    agree g h (inr p) =
+        (λ k. not ((ok g.0 h.1 p.0).2 k && (ok g.1 h.0 p.1).2 k)) ∙
+        ap not (and_comm (read ys h.1) (read ys h.0))
+
+mod _ (i j : ℕ) where
+    push : (xs : List Bool) (a : Bool) (gs hs : List Gate) (r : Link) (m : ℕ) →
+        Plan i j gs hs r (suc (length xs)) m → Plan i j gs hs r (length (xs ++ [ a ])) m
+    push xs a gs hs r m = subst (λ n. Plan i j gs hs r n m) (sym (size xs a))
+
+    follow : (gs hs : List Gate) (r : Link) (xs ys : List Bool) → Align r xs ys →
+        Plan i j gs hs r (length xs) (length ys) → value gs xs i ≡ value hs ys j
+    follow [] [] r xs ys ok p = (ok i j p).2
+    follow [] (h ∷ hs) r xs ys ok p = absurd p
+    follow (g ∷ gs) [] r xs ys ok p =
+        let a = step xs g in
+        follow gs [] r (xs ++ [ a ]) ys (skip r xs ys ok a) (push xs a gs [] r (length ys) p)
+    follow (g ∷ gs) (h ∷ hs) r xs ys ok (inl p) =
+        let a = step xs g in
+        follow gs (h ∷ hs) r (xs ++ [ a ]) ys (skip r xs ys ok a)
+            (push xs a gs (h ∷ hs) r (length ys) p)
+    follow (g ∷ gs) (h ∷ hs) r xs ys ok (inr p) =
+        let a = step xs g in
+        let b = step ys h in
+        let s = add r (length xs) (length ys) in
+        follow gs hs s (xs ++ [ a ]) (ys ++ [ b ])
+            (keep r xs ys ok a b (agree r xs ys ok g h p.0))
+            (push xs a gs hs s (length (ys ++ [ b ]))
+                (subst (λ m. Plan i j gs hs s (suc (length xs)) m) (sym (size ys b)) p.1))
+
+pub copy-value : (gs kept : List Gate) (i j : ℕ) (bs : List Bool) →
+    Copies (length bs) gs kept i j → value gs bs i ≡ value kept bs j
+copy-value gs kept i j bs =
+    follow i j gs kept (inputs (length bs)) bs bs
+        (λ x y p. (p.0, subst (λ k. k < length bs) p.1 p.0, ap (read bs) p.1))
+
+-- Keep original wires 3 and 5 as wires 2 and 3. Gates producing 2,
+-- 4 and 6 in the original are irrelevant. Commute the first retained gate.
+abbrev original : List Gate
+original = [ (0,0), (1,0), (0,2), (3,1), (4,4) ]
+
+abbrev smaller : List Gate
+smaller = [ (0,1), (2,1) ]
+
+witness : Copies 2 original smaller 5 3
+witness = inl (inr (inr ((omega,refl),(omega,refl)),
+    inl (inr (inl (inr (refl,refl),inl (omega,refl)),inr (refl,refl)))))
+
+pub example : (x y : Bool) → value original [ x,y ] 5 ≡ value smaller [ x,y ] 3
+example x y = copy-value original smaller 5 3 [ x,y ] witness

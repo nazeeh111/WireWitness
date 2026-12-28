@@ -1,0 +1,165 @@
+{
+  "cases": {
+    "idle-boolean": {
+      "artifacts": {
+        "alternative.sv": "1bf3cf9f70873358592a237c102d00129746c4896268b7aea9f5adc6096a7487",
+        "attached.sv": "e658d22248bb0beb70cbdbd5c2b8454fd88d954cbfcd5297df3601809c47d0c2",
+        "closed.ww": "0ad46880402b38bd2dd4ce654438e48341c0c0177a741601e07cb23944414af9",
+        "instrumented.sv": "afd026cd9ce380f0896c79a1acc91ef28f6728c73c8bea23f57d568ad3dd27b5",
+        "manifest.json": "c22fd10a03fed6967b5d9dacd30c92e6380a852e247d35ecc7ae048c612d9fd6",
+        "monitor.sv": "05b458c4e18903cb3824aec09678e797d788c057bea03dfa68f254a95385f265",
+        "proof.json": "4def4a3ed155863e62e9ac82b2e93a5426e6147d7bc7fb41ef7204d0ff04fe0c",
+        "report.html": "ca4c3974059b20d287e4c438d5c8430cb1df4285d64173df3dfa78a387e90114",
+        "report.json": "45f30882049a48fdbca80ead7909ce03dfaa255733067f0dfd4eabbd67b939e2",
+        "trial.json": "71a9354252555f8cc24a2ff0435d445490a3c96d594bfe1aab44d6080f9b80e1",
+        "trial.sv": "fb5f68367dfc4181459c19fd7860e0ab1cd7283fb1f27253062206c5e6e7b812"
+      },
+      "bytes": {
+        "elapsed_ns": 73742723,
+        "outcome": 0,
+        "stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdout": "6235905853eafb46f494421cbe614d020cb3757f00cad1007c2075f1ddaaca99"
+      },
+      "project": {
+        "elapsed_ns": 510411899,
+        "outcome": 0,
+        "stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdout": "bc02cad0d62030e27f751bf15a18ec9cff628b38b7899c14c0ad66fb86e84ed5"
+      },
+      "trial": {
+        "elapsed_ns": 660934877,
+        "outcome": 0,
+        "stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdout": "bc02cad0d62030e27f751bf15a18ec9cff628b38b7899c14c0ad66fb86e84ed5"
+      }
+    },
+    "idle-cube": {
+      "artifacts": {
+        "alternative.sv": "a104530ab6ee8e5c7fecafa83852bc725686f8a8d9d87ccd0265f60248d7dfd5",
+        "attached.sv": "e658d22248bb0beb70cbdbd5c2b8454fd88d954cbfcd5297df3601809c47d0c2",
+        "closed.ww": "e8afb297386a0e6f5c9bf4f4a1b550311d7535db7fba6e273f3daaec7cd86a12",
+        "instrumented.sv": "afd026cd9ce380f0896c79a1acc91ef28f6728c73c8bea23f57d568ad3dd27b5",
+        "manifest.json": "8e20bc653fd394905b811b4d4f52be538f70c9560660b5c245392eb2b8b17685",
+        "monitor.sv": "05b458c4e18903cb3824aec09678e797d788c057bea03dfa68f254a95385f265",
+        "proof.json": "8d27f4aa878b61eeb3fcd33b767e601090b2638b4d2bf64a110382cc7d017eec",
+        "report.html": "05d46452589e6c66255cd8cdf944e9e3f026b655f5583bb223f3d1b2360ccb90",
+        "report.json": "b28ad8456fb69685d7803068af4b2717bb02f13ca2a366de071c6e1aceb2d892",
+        "trial.json": "c279686e108dc9ea4465b88409bec95d87f1a3417a818ace101ce4fcffb4765b",
+        "trial.sv": "e3c62cf2340d8134fe13c55a172b092ca823bfa61ead70b0288bcff0b7a1753b"
+      },
+      "bytes": {
+        "elapsed_ns": 75500182,
+        "outcome": 0,
+        "stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdout": "b3c47d036d59e46228b1dc3cfa4ddefa0fd0b9f103bbfb2151040d41622caa11"
+      },
+      "project": {
+        "elapsed_ns": 494512819,
+        "outcome": 0,
+        "stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdout": "271a4fd093639ad21c336f37e117430e3fc901367a6d7d07468a5f3c94561151"
+      },
+      "trial": {
+        "elapsed_ns": 1159926899,
+        "outcome": 0,
+        "stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdout": "271a4fd093639ad21c336f37e117430e3fc901367a6d7d07468a5f3c94561151"
+      }
+    },
+    "pause-boolean": {
+      "artifacts": {
+        "alternative.sv": "b7c57f7f0083fd44b4de7ee8187c964b7f46040180381b4ee0f630f7af434c48",
+        "attached.sv": "e658d22248bb0beb70cbdbd5c2b8454fd88d954cbfcd5297df3601809c47d0c2",
+        "closed.ww": "b5cf33ff888a1901f1e50e4557f80b12e59e9d804be41164f3273f819403314b",
+        "instrumented.sv": "afd026cd9ce380f0896c79a1acc91ef28f6728c73c8bea23f57d568ad3dd27b5",
+        "manifest.json": "afd4f716d5d1754cd53653c49c20fb96005b385bd800fba310d471391bc6aa82",
+        "monitor.sv": "dc04d2e4de9641c297e290801061002e7866ae057b0a9c05a4aedf91fe402a99",
+        "proof.json": "1ba9116469c332e5f722e08327ecc6b8df5ee1502d5089bfe11ef6b9e5331ce0",
+        "report.html": "688533b467467a2a78ff236de4b6a1e76e59c7e6384fdde95cfe46cab3504842",
+        "report.json": "7027dbca3af1f552f6e7892f7634563af42854c37f3bfd48380a74fbe8fac35c",
+        "trial.json": "61155a19928b469fdb40dfcb7b1cad8b4e87efd48cadbc958ba96c57e0d8e75b",
+        "trial.sv": "f0b1512dfaf2c464d5c00e2a785a09e4f6ede48c000fe514cee332db25a74658"
+      },
+      "bytes": {
+        "elapsed_ns": 74160032,
+        "outcome": 0,
+        "stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdout": "db568eede5c8f30115deab93bcefcd6ed961ab4280b90d2fb8fcdace48a4cd7a"
+      },
+      "project": {
+        "elapsed_ns": 504876272,
+        "outcome": 0,
+        "stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdout": "b72a4be3383a6847b4747258cba21114531fdf75605274a9b28c8af3707d249d"
+      },
+      "trial": {
+        "elapsed_ns": 650414958,
+        "outcome": 0,
+        "stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdout": "b72a4be3383a6847b4747258cba21114531fdf75605274a9b28c8af3707d249d"
+      }
+    },
+    "pause-cube": {
+      "artifacts": {
+        "alternative.sv": "4d457a5f09e74b4b4e25eec74826ad80ae5bdbf94bc6128cd69806d1cac86ac3",
+        "attached.sv": "e658d22248bb0beb70cbdbd5c2b8454fd88d954cbfcd5297df3601809c47d0c2",
+        "closed.ww": "62dc0c7b3a201f77f2258c5a03bbecbed0e17a482ab11b143a7e7e41edebedb7",
+        "instrumented.sv": "afd026cd9ce380f0896c79a1acc91ef28f6728c73c8bea23f57d568ad3dd27b5",
+        "manifest.json": "b318e5e39302613260be05382af63e91e65edd6c17dc7a42e5b2e7c80cd33257",
+        "monitor.sv": "dc04d2e4de9641c297e290801061002e7866ae057b0a9c05a4aedf91fe402a99",
+        "proof.json": "12d76879398de43fef54a826c2070a13be1729445d303ff93f5e37ac8dad1def",
+        "report.html": "e539d7b6b3182cf1009467e930fe1087fc7e935c0851f509241967549691d186",
+        "report.json": "27ac5c817793943f2b42759efd785daedad176d55774d26245689f3878491064",
+        "trial.json": "599cef75b3364b1dfb1add7d2f9d9b561214619804a978b97a87e1f1db13ad7a",
+        "trial.sv": "3f70e9f79def1d7cdc8b0762226ad97fa0617fd216bb010e33c5d634694e20a9"
+      },
+      "bytes": {
+        "elapsed_ns": 74802875,
+        "outcome": 0,
+        "stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdout": "bf358c341aabd65c512c5786e7e3d180aaef4d31b12dd1fdd218c02dfddf28e1"
+      },
+      "project": {
+        "elapsed_ns": 491307851,
+        "outcome": 0,
+        "stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdout": "b750b8248346905e4928507100ee0409bfcd45257e3fdc9271fe80185c4ac86c"
+      },
+      "trial": {
+        "elapsed_ns": 624915541,
+        "outcome": 0,
+        "stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "stdout": "b750b8248346905e4928507100ee0409bfcd45257e3fdc9271fe80185c4ac86c"
+      }
+    }
+  },
+  "checkers": {
+    "kernel": "9664eb2701e2a98ca8a0a2e52a4aebd40e28584494325bb3b78f4b612f3ad90b",
+    "replay": "941930ad4cda6f77cdabc5804b4fc66955fddf234ffede0b121c1b5f220d52ce"
+  },
+  "inputs": {
+    "LICENSE": "1868eca3c32690b3abb79311a30c5158afa1c9c5560972baf9315f62d805152c",
+    "draw_line_1d.sv": "716f734eedb952c61c253d40bf4803d9e2cec7b4350bee589da48433c8edd326",
+    "idle.json": "e8ece6520e7ae8ff23e62f394d0e3ed61f892cf59d560ed409af43b276aa104a",
+    "line_source.sv": "bc3cb89cb7c75f5a3fab1ed1bc89e85bb53b511e4d8be634bc76794ad5ba7010",
+    "pause.json": "345c8396c5458e2ba2f03d9e5d381c5a0c1a553ead8ab30019545f118574d240"
+  },
+  "logs": {
+    "271a4fd093639ad21c336f37e117430e3fc901367a6d7d07468a5f3c94561151": "{\"alarm_family\": \"cube\", \"alarm_words\": [8, 10, 12, 14], \"alternative_flips\": [9, 13], \"assume\": [], \"clock_bound_at_raw\": 2, \"clock_lower\": 8, \"clock_optimal\": true, \"clocks\": 8, \"corrected_states\": 0, \"design_bits\": 38, \"difference_groups\": [[0, 2, 4, 6], [8, 10], [8, 12], [9, 13], [10, 14], [12, 14]], \"eda\": {\"alternative_rejected\": true, \"attachment\": {\"dut_ports\": 8, \"pin_bits\": 4}, \"dut_preservation\": {\"dut_output_bits\": 7, \"state_bits\": 38, \"tap_bus_bits\": 4}, \"integration_elaborated\": true, \"monitor_replay\": true, \"observer_equivalence\": {\"pin_bits\": 4, \"samples\": 1, \"word_bits\": 4}, \"trial_full_trace\": true, \"trial_readings\": true, \"yosys_sat_checks\": 4}, \"event\": \"req && !busy\", \"format\": \"wirewitness.trial/1\", \"hidden_groups\": [3, 4], \"inputs_lsb\": [\"oe\", \"req\"], \"keep_pins\": true, \"legal_words\": [0, 1, 2, 4, 5, 6, 8, 9, 10, 12, 13, 14], \"live_bits\": 38, \"minimum_raw\": 2, \"monitor_price\": 0, \"monitor_status\": \"observable\", \"moves\": 24, \"normalization\": {\"active\": 1, \"enable\": 14, \"payload\": [6, 7, 8, 9], \"per_output\": true}, \"pins_lsb\": [\"busy\", \"done\", \"oe\", \"req\"], \"post_rise_only\": [1, 2, 5, 6, 9, 10, 13, 14], \"proof\": \"rattle\", \"raw_edges\": [4, 8], \"read_lower\": 4, \"read_lower_on_drive\": 4, \"read_optimal\": true, \"read_optimal_on_drive\": true, \"readings\": [{\"edge\": 2, \"flips\": [0, 2, 4, 6], \"packed\": true, \"signal\": \"sticky\"}, {\"edge\": 3, \"flips\": [8, 12], \"packed\": true, \"signal\": \"sticky\"}, {\"edge\": 4, \"flips\": [9, 13], \"packed\": true, \"signal\": \"alarm\"}, {\"edge\": 8, \"flips\": [8, 10], \"packed\": true, \"signal\": \"alarm\"}], \"requested_raw\": null, \"reset\": {\"active\": 1, \"signal\": \"rst\"}, \"separated_flips\": [[0, 2, 4, 6], [8, 10], [9, 13], [12, 14]], \"states\": 6, \"status\": \"complete\", \"steps\": [null, {\"alarm\": 0, \"drive\": 0, \"raw\": false, \"read\": true, \"sticky\": 0, \"word\": 0}, {\"alarm\": 1, \"drive\": 3, \"raw\": false, \"read\": true, \"sticky\": 1, \"word\": 12}, {\"alarm\": 0, \"drive\": 3, \"raw\": true, \"read\": false, \"sticky\": 1, \"word\": 13}, {\"alarm\": 0, \"drive\": 1, \"raw\": false, \"read\": false, \"sticky\": 1, \"word\": 5}, {\"alarm\": 0, \"drive\": 1, \"raw\": false, \"read\": false, \"sticky\": 1, \"word\": 5}, {\"alarm\": 0, \"drive\": 1, \"raw\": false, \"read\": false, \"sticky\": 1, \"word\": 5}, {\"alarm\": 1, \"drive\": 2, \"raw\": true, \"read\": false, \"sticky\": 1, \"word\": 10}], \"sticky_edges\": [2, 3], \"sticky_sufficient\": false, \"top\": \"line_source\"}\n",
+    "6235905853eafb46f494421cbe614d020cb3757f00cad1007c2075f1ddaaca99": "{\"bytes\": 424658, \"format\": \"wirewitness.replay/1\", \"replay_sha256\": \"941930ad4cda6f77cdabc5804b4fc66955fddf234ffede0b121c1b5f220d52ce\", \"scope\": \"transcript\", \"status\": \"accepted\", \"transcript_sha256\": \"0ad46880402b38bd2dd4ce654438e48341c0c0177a741601e07cb23944414af9\"}\n",
+    "b3c47d036d59e46228b1dc3cfa4ddefa0fd0b9f103bbfb2151040d41622caa11": "{\"bytes\": 362643, \"format\": \"wirewitness.replay/1\", \"replay_sha256\": \"941930ad4cda6f77cdabc5804b4fc66955fddf234ffede0b121c1b5f220d52ce\", \"scope\": \"transcript\", \"status\": \"accepted\", \"transcript_sha256\": \"e8afb297386a0e6f5c9bf4f4a1b550311d7535db7fba6e273f3daaec7cd86a12\"}\n",
+    "b72a4be3383a6847b4747258cba21114531fdf75605274a9b28c8af3707d249d": "{\"alarm_family\": \"boolean\", \"alarm_words\": [9], \"alternative_flips\": [0], \"assume\": [], \"clock_bound_at_raw\": 0, \"clock_lower\": 28, \"clock_optimal\": true, \"clocks\": 28, \"corrected_states\": 0, \"design_bits\": 38, \"difference_groups\": [[0], [1], [2], [4], [5], [6], [8], [9], [10], [12], [13], [14]], \"eda\": {\"alternative_rejected\": true, \"attachment\": {\"dut_ports\": 8, \"pin_bits\": 4}, \"dut_preservation\": {\"dut_output_bits\": 7, \"state_bits\": 38, \"tap_bus_bits\": 4}, \"integration_elaborated\": true, \"monitor_replay\": true, \"observer_equivalence\": {\"pin_bits\": 4, \"samples\": 1, \"word_bits\": 4}, \"trial_full_trace\": true, \"trial_readings\": true, \"yosys_sat_checks\": 4}, \"event\": \"req && busy && !oe\", \"format\": \"wirewitness.trial/1\", \"hidden_groups\": [], \"inputs_lsb\": [\"oe\", \"req\"], \"keep_pins\": true, \"legal_words\": [0, 1, 2, 4, 5, 6, 8, 9, 10, 12, 13, 14], \"live_bits\": 38, \"minimum_raw\": 0, \"monitor_price\": 0, \"monitor_status\": \"observable\", \"moves\": 24, \"normalization\": {\"active\": 1, \"enable\": 14, \"payload\": [6, 7, 8, 9], \"per_output\": true}, \"pins_lsb\": [\"busy\", \"done\", \"oe\", \"req\"], \"post_rise_only\": [], \"proof\": \"rattle\", \"raw_edges\": [], \"read_lower\": 2, \"read_lower_on_drive\": 2, \"read_optimal\": true, \"read_optimal_on_drive\": true, \"readings\": [{\"edge\": 27, \"flips\": [2], \"packed\": true, \"signal\": \"sticky\"}, {\"edge\": 28, \"flips\": [9], \"packed\": true, \"signal\": \"sticky\"}], \"requested_raw\": null, \"reset\": {\"active\": 1, \"signal\": \"rst\"}, \"separated_flips\": [[0], [9]], \"states\": 6, \"status\": \"complete\", \"steps\": [null, {\"alarm\": 0, \"drive\": 1, \"raw\": false, \"read\": false, \"sticky\": 0, \"word\": 4}, {\"alarm\": 0, \"drive\": 0, \"raw\": false, \"read\": false, \"sticky\": 0, \"word\": 0}, {\"alarm\": 0, \"drive\": 3, \"raw\": false, \"read\": false, \"sticky\": 0, \"word\": 12}, {\"alarm\": 0, \"drive\": 0, \"raw\": false, \"read\": false, \"sticky\": 0, \"word\": 1}, {\"alarm\": 0, \"drive\": 3, \"raw\": false, \"read\": false, \"sticky\": 0, \"word\": 13}, {\"alarm\": 0, \"drive\": 1, \"raw\": false, \"read\": false, \"sticky\": 0, \"word\": 5}, {\"alarm\": 0, \"drive\": 1, \"raw\": false, \"read\": false, \"sticky\": 0, \"word\": 5}, {\"alarm\": 0, \"drive\": 1, \"raw\": false, \"read\": false, \"sticky\": 0, \"word\": 5}, {\"alarm\": 0, \"drive\": 1, \"raw\": false, \"read\": false, \"sticky\": 0, \"word\": 6}, {\"alarm\": 0, \"drive\": 2, \"raw\": false, \"read\": false, \"sticky\": 0, \"word\": 8}, {\"alarm\": 0, \"drive\": 1, \"raw\": false, \"read\": false, \"sticky\": 0, \"word\": 5}, {\"alarm\": 0, \"drive\": 1, \"raw\": false, \"read\": false, \"sticky\": 0, \"word\": 5}, {\"alarm\": 0, \"drive\": 1, \"raw\": false, \"read\": false, \"sticky\": 0, \"word\": 5}, {\"alarm\": 0, \"drive\": 1, \"raw\": false, \"read\": false, \"sticky\": 0, \"word\": 5}, {\"alarm\": 0, \"drive\": 3, \"raw\": false, \"read\": false, \"sticky\": 0, \"word\": 14}, {\"alarm\": 0, \"drive\": 1, \"raw\": false, \"read\": false, \"sticky\": 0, \"word\": 5}, {\"alarm\": 0, \"drive\": 1, \"raw\": false, \"read\": false, \"sticky\": 0, \"word\": 5}, {\"alarm\": 0, \"drive\": 1, \"raw\": false, \"read\": false, \"sticky\": 0, \"word\": 5}, {\"alarm\": 0, \"drive\": 1, \"raw\": false, \"read\": false, \"sticky\": 0, \"word\": 5}, {\"alarm\": 0, \"drive\": 2, \"raw\": false, \"read\": false, \"sticky\": 0, \"word\": 10}, {\"alarm\": 0, \"drive\": 1, \"raw\": false, \"read\": false, \"sticky\": 0, \"word\": 5}, {\"alarm\": 0, \"drive\": 1, \"raw\": false, \"read\": false, \"sticky\": 0, \"word\": 5}, {\"alarm\": 0, \"drive\": 1, \"raw\": false, \"read\": false, \"sticky\": 0, \"word\": 5}, {\"alarm\": 0, \"drive\": 1, \"raw\": false, \"read\": false, \"sticky\": 0, \"word\": 5}, {\"alarm\": 0, \"drive\": 0, \"raw\": false, \"read\": false, \"sticky\": 0, \"word\": 2}, {\"alarm\": 0, \"drive\": 2, \"raw\": false, \"read\": true, \"sticky\": 0, \"word\": 8}, {\"alarm\": 1, \"drive\": 2, \"raw\": false, \"read\": true, \"sticky\": 1, \"word\": 9}], \"sticky_edges\": [27, 28], \"sticky_sufficient\": true, \"top\": \"line_source\"}\n",
+    "b750b8248346905e4928507100ee0409bfcd45257e3fdc9271fe80185c4ac86c": "{\"alarm_family\": \"cube\", \"alarm_words\": [9], \"alternative_flips\": [1], \"assume\": [], \"clock_bound_at_raw\": 0, \"clock_lower\": 5, \"clock_optimal\": true, \"clocks\": 5, \"corrected_states\": 0, \"design_bits\": 38, \"difference_groups\": [[1], [8], [9], [13]], \"eda\": {\"alternative_rejected\": true, \"attachment\": {\"dut_ports\": 8, \"pin_bits\": 4}, \"dut_preservation\": {\"dut_output_bits\": 7, \"state_bits\": 38, \"tap_bus_bits\": 4}, \"integration_elaborated\": true, \"monitor_replay\": true, \"observer_equivalence\": {\"pin_bits\": 4, \"samples\": 1, \"word_bits\": 4}, \"trial_full_trace\": true, \"trial_readings\": true, \"yosys_sat_checks\": 4}, \"event\": \"req && busy && !oe\", \"format\": \"wirewitness.trial/1\", \"hidden_groups\": [], \"inputs_lsb\": [\"oe\", \"req\"], \"keep_pins\": true, \"legal_words\": [0, 1, 2, 4, 5, 6, 8, 9, 10, 12, 13, 14], \"live_bits\": 38, \"minimum_raw\": 0, \"monitor_price\": 0, \"monitor_status\": \"observable\", \"moves\": 24, \"normalization\": {\"active\": 1, \"enable\": 14, \"payload\": [6, 7, 8, 9], \"per_output\": true}, \"pins_lsb\": [\"busy\", \"done\", \"oe\", \"req\"], \"post_rise_only\": [], \"proof\": \"rattle\", \"raw_edges\": [], \"read_lower\": 2, \"read_lower_on_drive\": 2, \"read_optimal\": true, \"read_optimal_on_drive\": true, \"readings\": [{\"edge\": 4, \"flips\": [13], \"packed\": true, \"signal\": \"sticky\"}, {\"edge\": 5, \"flips\": [9], \"packed\": true, \"signal\": \"sticky\"}], \"requested_raw\": null, \"reset\": {\"active\": 1, \"signal\": \"rst\"}, \"separated_flips\": [[1], [9]], \"states\": 6, \"status\": \"complete\", \"steps\": [null, {\"alarm\": 0, \"drive\": 2, \"raw\": false, \"read\": false, \"sticky\": 0, \"word\": 8}, {\"alarm\": 0, \"drive\": 0, \"raw\": false, \"read\": false, \"sticky\": 0, \"word\": 1}, {\"alarm\": 0, \"drive\": 3, \"raw\": false, \"read\": true, \"sticky\": 0, \"word\": 13}, {\"alarm\": 1, \"drive\": 2, \"raw\": false, \"read\": true, \"sticky\": 1, \"word\": 9}], \"sticky_edges\": [4, 5], \"sticky_sufficient\": true, \"top\": \"line_source\"}\n",
+    "bc02cad0d62030e27f751bf15a18ec9cff628b38b7899c14c0ad66fb86e84ed5": "{\"alarm_family\": \"boolean\", \"alarm_words\": [8, 10, 12, 14], \"alternative_flips\": [1], \"assume\": [], \"clock_bound_at_raw\": 8, \"clock_lower\": 28, \"clock_optimal\": true, \"clocks\": 28, \"corrected_states\": 0, \"design_bits\": 38, \"difference_groups\": [[0], [1], [2], [4], [5], [6], [8], [9], [10], [12], [13], [14]], \"eda\": {\"alternative_rejected\": true, \"attachment\": {\"dut_ports\": 8, \"pin_bits\": 4}, \"dut_preservation\": {\"dut_output_bits\": 7, \"state_bits\": 38, \"tap_bus_bits\": 4}, \"integration_elaborated\": true, \"monitor_replay\": true, \"observer_equivalence\": {\"pin_bits\": 4, \"samples\": 1, \"word_bits\": 4}, \"trial_full_trace\": true, \"trial_readings\": true, \"yosys_sat_checks\": 4}, \"event\": \"req && !busy\", \"format\": \"wirewitness.trial/1\", \"hidden_groups\": [1, 2, 4, 5, 7, 8, 10, 11], \"inputs_lsb\": [\"oe\", \"req\"], \"keep_pins\": true, \"legal_words\": [0, 1, 2, 4, 5, 6, 8, 9, 10, 12, 13, 14], \"live_bits\": 38, \"minimum_raw\": 8, \"monitor_price\": 0, \"monitor_status\": \"observable\", \"moves\": 24, \"normalization\": {\"active\": 1, \"enable\": 14, \"payload\": [6, 7, 8, 9], \"per_output\": true}, \"pins_lsb\": [\"busy\", \"done\", \"oe\", \"req\"], \"post_rise_only\": [1, 2, 5, 6, 9, 10, 13, 14], \"proof\": \"rattle\", \"raw_edges\": [3, 4, 5, 6, 9, 18, 23, 28], \"read_lower\": 11, \"read_lower_on_drive\": 11, \"read_optimal\": true, \"read_optimal_on_drive\": true, \"readings\": [{\"edge\": 2, \"flips\": [12], \"packed\": true, \"signal\": \"sticky\"}, {\"edge\": 3, \"flips\": [9], \"packed\": true, \"signal\": \"alarm\"}, {\"edge\": 4, \"flips\": [1], \"packed\": true, \"signal\": \"alarm\"}, {\"edge\": 5, \"flips\": [13], \"packed\": true, \"signal\": \"alarm\"}, {\"edge\": 6, \"flips\": [5], \"packed\": true, \"signal\": \"alarm\"}, {\"edge\": 9, \"flips\": [6], \"packed\": true, \"signal\": \"alarm\"}, {\"edge\": 12, \"flips\": [0], \"packed\": true, \"signal\": \"sticky\"}, {\"edge\": 13, \"flips\": [8], \"packed\": true, \"signal\": \"sticky\"}, {\"edge\": 18, \"flips\": [14], \"packed\": true, \"signal\": \"alarm\"}, {\"edge\": 23, \"flips\": [10], \"packed\": true, \"signal\": \"alarm\"}, {\"edge\": 28, \"flips\": [2], \"packed\": true, \"signal\": \"alarm\"}], \"requested_raw\": null, \"reset\": {\"active\": 1, \"signal\": \"rst\"}, \"separated_flips\": [[0], [1], [2], [5], [6], [8], [9], [10], [12], [13], [14]], \"states\": 6, \"status\": \"complete\", \"steps\": [null, {\"alarm\": 1, \"drive\": 3, \"raw\": false, \"read\": true, \"sticky\": 1, \"word\": 12}, {\"alarm\": 0, \"drive\": 2, \"raw\": true, \"read\": false, \"sticky\": 1, \"word\": 9}, {\"alarm\": 0, \"drive\": 0, \"raw\": true, \"read\": false, \"sticky\": 1, \"word\": 1}, {\"alarm\": 0, \"drive\": 3, \"raw\": true, \"read\": false, \"sticky\": 1, \"word\": 13}, {\"alarm\": 0, \"drive\": 1, \"raw\": true, \"read\": false, \"sticky\": 1, \"word\": 5}, {\"alarm\": 0, \"drive\": 1, \"raw\": false, \"read\": false, \"sticky\": 1, \"word\": 5}, {\"alarm\": 0, \"drive\": 1, \"raw\": false, \"read\": false, \"sticky\": 1, \"word\": 5}, {\"alarm\": 0, \"drive\": 1, \"raw\": true, \"read\": false, \"sticky\": 1, \"word\": 6}, null, {\"alarm\": 0, \"drive\": 1, \"raw\": false, \"read\": false, \"sticky\": 0, \"word\": 4}, {\"alarm\": 0, \"drive\": 0, \"raw\": false, \"read\": true, \"sticky\": 0, \"word\": 0}, {\"alarm\": 1, \"drive\": 2, \"raw\": false, \"read\": true, \"sticky\": 1, \"word\": 8}, {\"alarm\": 0, \"drive\": 1, \"raw\": false, \"read\": false, \"sticky\": 1, \"word\": 5}, {\"alarm\": 0, \"drive\": 1, \"raw\": false, \"read\": false, \"sticky\": 1, \"word\": 5}, {\"alarm\": 0, \"drive\": 1, \"raw\": false, \"read\": false, \"sticky\": 1, \"word\": 5}, {\"alarm\": 0, \"drive\": 1, \"raw\": false, \"read\": false, \"sticky\": 1, \"word\": 5}, {\"alarm\": 1, \"drive\": 3, \"raw\": true, \"read\": false, \"sticky\": 1, \"word\": 14}, {\"alarm\": 0, \"drive\": 1, \"raw\": false, \"read\": false, \"sticky\": 1, \"word\": 5}, {\"alarm\": 0, \"drive\": 1, \"raw\": false, \"read\": false, \"sticky\": 1, \"word\": 5}, {\"alarm\": 0, \"drive\": 1, \"raw\": false, \"read\": false, \"sticky\": 1, \"word\": 5}, {\"alarm\": 0, \"drive\": 1, \"raw\": false, \"read\": false, \"sticky\": 1, \"word\": 5}, {\"alarm\": 1, \"drive\": 2, \"raw\": true, \"read\": false, \"sticky\": 1, \"word\": 10}, {\"alarm\": 0, \"drive\": 1, \"raw\": false, \"read\": false, \"sticky\": 1, \"word\": 5}, {\"alarm\": 0, \"drive\": 1, \"raw\": false, \"read\": false, \"sticky\": 1, \"word\": 5}, {\"alarm\": 0, \"drive\": 1, \"raw\": false, \"read\": false, \"sticky\": 1, \"word\": 5}, {\"alarm\": 0, \"drive\": 1, \"raw\": false, \"read\": false, \"sticky\": 1, \"word\": 5}, {\"alarm\": 0, \"drive\": 0, \"raw\": true, \"read\": false, \"sticky\": 1, \"word\": 2}], \"sticky_edges\": [2, 12, 13], \"sticky_sufficient\": false, \"top\": \"line_source\"}\n",
+    "bf358c341aabd65c512c5786e7e3d180aaef4d31b12dd1fdd218c02dfddf28e1": "{\"bytes\": 354037, \"format\": \"wirewitness.replay/1\", \"replay_sha256\": \"941930ad4cda6f77cdabc5804b4fc66955fddf234ffede0b121c1b5f220d52ce\", \"scope\": \"transcript\", \"status\": \"accepted\", \"transcript_sha256\": \"62dc0c7b3a201f77f2258c5a03bbecbed0e17a482ab11b143a7e7e41edebedb7\"}\n",
+    "db568eede5c8f30115deab93bcefcd6ed961ab4280b90d2fb8fcdace48a4cd7a": "{\"bytes\": 397791, \"format\": \"wirewitness.replay/1\", \"replay_sha256\": \"941930ad4cda6f77cdabc5804b4fc66955fddf234ffede0b121c1b5f220d52ce\", \"scope\": \"transcript\", \"status\": \"accepted\", \"transcript_sha256\": \"b5cf33ff888a1901f1e50e4557f80b12e59e9d804be41164f3273f819403314b\"}\n",
+    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855": ""
+  },
+  "protocol": "fb470a9ce24105447954dd85b320ad40af4d6aece3239333ae289ef94c70485e",
+  "tools": {
+    "iverilog": "Icarus Verilog version 14.0 (devel) (s20260301-670-g2b8d42dc0-dirty)",
+    "vvp": "Icarus Verilog runtime version 14.0 (devel) (s20260301-670-g2b8d42dc0-dirty)",
+    "yosys": "Yosys 0.70+219 (git sha1 5053d0e26, Release, Clang /usr/bin/clang++ 21.1.8)",
+    "z3": "Z3 version 4.15.5 - 64 bit"
+  }
+}

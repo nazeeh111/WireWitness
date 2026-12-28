@@ -11,6 +11,7 @@ from pathlib import Path
 
 from deps import ROOT
 from mailbox_monitor import MONITOR, TOKENS
+from trial_receipts import lab_notices
 
 sys.path.insert(0, str(ROOT / "src"))
 from wirewitness.common import digest
@@ -53,7 +54,7 @@ def experiment():
             for name in ("mailbox-stream.json", "conformance.json")
         },
         **{name: (LAB / name).read_bytes() for name in ("README.md", "trial.sv")},
-        **{name: (ROOT / name).read_bytes() for name in ("NOTICE", "LICENSE")},
+        **lab_notices(),
     }
 
 

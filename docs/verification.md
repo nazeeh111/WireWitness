@@ -47,6 +47,8 @@ These theorems abstract over a type of runs. The host supplies its finite interp
 
 [The executable](../kernel/src/main.rt) checks Boolean trees, payment ledgers and claims about a concrete observation network. Their mathematical definitions and inductive proofs live in [Lib.antt](../kernel/specs/Lib.antt). The Rattle compiler checks the procedure contracts using the supplied [invariants](../kernel/proofs/Invariants.antt) and [proof rules](../kernel/proofs/Lib.antt), then checks the linked program in its `verdict` step.
 
+For active testing, [the command proof](trial-proof.md#from-downloaded-commands-to-a-minimum) starts from the 21 byte-quoted command lines in the unrestricted AXI experiment. It checks the actual masks and global reading minima. [The component proof](trial-proof.md#checking-each-output) starts from accepted numeric frames and structural correspondences, and ends at agreement on arbitrary finite drives. The two statements have different premises.
+
 ### Checking the exported evidence
 
 Discovery and replay use distinct inputs. After discovering a proof, the current host sends the **exact bytes of `closed.ww`** back through the same native executable before issuing a receipt. It requires a successful exit, the same complete proof output and the same checker digest. The discovery kernel runs once when the first input is already closed. All checker invocations share one timeout. This also covers batches that mix a supplied proof prefix with discovery.

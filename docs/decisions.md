@@ -2,6 +2,12 @@
 
 This is an index of decisions that affect interpretation of evidence. For commands, start at [installation](install.md) and [replay](verification.md). Each receipt describes one run. Build locally to check it again.
 
+## 2026-12-28 · Preserve both failed and successful first-use evidence
+
+The [registration](../integration/line_trial/PROTOCOL.md) fixes Project F inputs, events and rules. [All four original attempts](../integration/line_trial/first-contact.json) reached the native search limit. Checking just the original dormant-state question reproduced that failure. [Per-output proofs](trial-proof.md#checking-each-output) retain the same inputs and claims, cost more NAND gates and close each case with small trees. Keep the single question for existing trial files and use the same 100,000-node budget for each question.
+
+The [setup window](drive.md#two-setup-slots-three-readings) also separates a feasible reading schedule from a certified minimum. The earlier packing proves two, the prefix cover proves three and the original hardware already attains three. Keep the cheaper check first and expose the additional proof only when it improves the price. The [upgrade check](https://github.com/nazeeh111/WireWitness/actions/runs/52267000998) replays an older full report with its own exact renderer and preserved evidence. That renderer cannot accompany a prefix proof.
+
 ## 2026-12-28 · Check the schedule shipped to engineers
 
 The hand-written AXI witness and the [downloaded experiment](trial-proof.md#from-downloaded-commands-to-a-minimum) attain the same three minima with different drives. Reading at one witness’s positions on the other drive leaves 255 passing truth tables. Bind the ZIP member to a literal block and prove a unique command decoding, walk membership, correctness and optimality in AnTT. Keep the original proof as a second witness. The [negative control](../tests/test_issued.py) moves only one raw read and admits exactly one additional table.

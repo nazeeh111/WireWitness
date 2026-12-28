@@ -46,6 +46,29 @@ COVER = [
 ]
 
 
+COMPONENTS = [
+    ("Copy.antt", "witness", "smaller = [ (0,1), (2,1) ]", "smaller = [ (0,1), (2,0) ]"),
+    (
+        "Lib.antt",
+        "copied-false",
+        "q.full q.cone q.original q.root xs desc",
+        "q.full q.cone q.original q.original xs desc",
+    ),
+    (
+        "Lib.antt",
+        "component-laws",
+        "Obligation (λ _ _. true) m.allow",
+        "Obligation m.allow m.allow",
+    ),
+    (
+        "Lib.antt",
+        "component-laws",
+        "Obligation m.allow (λ s u. projected (m.step s u) i)",
+        "Obligation m.allow (λ s u. projected s i)",
+    ),
+]
+
+
 def check(folder, library, cases):
     (job,) = [job for job in check_antt.JOBS if job[0] == library]
     args = SimpleNamespace(upstream=ROOT / "build/rattle", antt="antt", core="antt-core", runner=None)
@@ -83,3 +106,4 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="ww-sites-") as name:
         check(Path(name), "sites", [("Lib.antt", *case) for case in CASES])
         check(Path(name), "envelope", COVER)
+        check(Path(name), "components", COMPONENTS)

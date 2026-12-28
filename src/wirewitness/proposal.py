@@ -47,7 +47,7 @@ def priority(network):
     return sorted((i for i in depth if 2 <= i < n), key=depth.get)
 
 
-def propose(network, order, budget, width):
+def propose(network, order, budget, width, *, fixed=None):
     """Attempt a small proof before committing to the direct question.
 
     Recompute ternary values at each branch. Each unresolved endpoint
@@ -59,7 +59,9 @@ def propose(network, order, budget, width):
     n, graph, (event, alarm, legal) = network
     unknown = 2
     nand = ((1, 1, 1), (1, 0, 2), (1, 2, 2))
-    seeds = [0, 1] + [unknown] * (n - 2)
+    # Some obligations already constrain a control bit. The tree may
+    # branch only on unknown inputs. Never mutate the native question.
+    seeds = [0, 1] + [unknown] * (n - 2) if fixed is None else list(fixed)
     tree = []
     remaining = min(budget.max_leaves, 32_767, 8_000_000 // width)
     if remaining < 1:

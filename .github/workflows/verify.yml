@@ -47,6 +47,8 @@ jobs:
           python3 -B benchmarks/trial/audit.py
           python3 -B integration/width_trial/audit.py
           python3 -B integration/width_trial/oracle.py
+          python3 -B integration/line_trial/model.py
+          python3 -B integration/line_trial/audit.py
           python3 -B tests/test_trial_oracle.py
           python3 -B tools/drive_lab.py
           python3 -B tests/test_issued.py -v
@@ -74,6 +76,11 @@ jobs:
       - run: python3 benchmarks/model_proofs/report.py | diff -u benchmarks/model_proofs/report.md -
       - run: python3 -m unittest discover -s tests -p test_logic.py -v
       - run: make test-ui
+      - name: Exercise all six offline experiments at phone and desktop widths
+        if: matrix.python == '3.14'
+        run: |
+          google-chrome --version
+          make test-browser
       - name: Regenerate self-contained HTML and vector figures
         run: |
           python3 tools/tour.py --render
@@ -132,7 +139,7 @@ jobs:
         run: |
           make check-logic
           diff -u docs/evidence/antt.json build/antt.json
-      - name: Reject seven changes to site accounting, clocks and prefix covers
+      - name: Reject eleven changes to site accounting, prefix covers and per-output proofs
         run: python3 -B tests/check_site_rejections.py
       - name: Cross-check reading bounds and replay the 165 strengthened cases
         run: python3 -B benchmarks/trial/prefix.py --native
@@ -140,6 +147,11 @@ jobs:
         run: python3 -B tests/check_issued_rejections.py
       - name: Rebuild trigger tests and compare native, simulated and routed results
         run: make trial-study
+      - name: Validate both line drawer alarms and replay the previous trial format
+        run: |
+          make line-study
+          curl --retry 3 -fsSL https://github.com/nazeeh111/WireWitness/releases/download/v0.10.0/wirewitness-0.10.0-linux-x86_64.tar.gz -o build/trial-prior.tar.gz
+          python3 -B tests/check_trial_upgrade.py build/trial-prior.tar.gz
       - run: make quote
       - run: python3 -B tests/check_prefix_quotation.py
       - run: make adaptive-proof

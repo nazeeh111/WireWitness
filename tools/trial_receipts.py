@@ -14,6 +14,12 @@ from wirewitness import proof, replay
 from wirewitness.common import canonical, digest, parse_json
 
 
+def lab_notices():
+    """Keep the license and attribution block for the projects in the lab ZIPs."""
+    notice = (ROOT / "NOTICE").read_bytes().partition(b"\nSource-only RTL fixtures\n")[0]
+    return {"NOTICE": notice, "LICENSE": (ROOT / "LICENSE").read_bytes()}
+
+
 def read_receipts(path):
     """Reject duplicate fields before comparing producers or omitting timings."""
     return parse_json(path.read_bytes().decode())
