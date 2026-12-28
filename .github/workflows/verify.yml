@@ -28,7 +28,7 @@ jobs:
           github-token: ${{ github.token }}
       - name: Prepare work directory
         run: mkdir -p build
-      - name: Stage only the pinned compiler and source tree without any SDK proof caches
+      - name: Reproduce both releases using just compiler bytes and freshly checked dependencies
         run: |
           set -euo pipefail
           export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
@@ -47,136 +47,67 @@ jobs:
           trap report EXIT
           : > build/action.log
           exec > >(tee -a build/action.log) 2>&1
-          make source
-          bazel --version
-          cat .bazelversion
-          python3 -B - <<'PY'
-          import json,sys,shutil
-          from pathlib import Path
-          sys.path.insert(0,"tools")
-          import deps, replay_sources
-          assert not Path("build/community").exists()
-          tools=Path("build/launcher")
-          deps.prepare_output(tools)
-          pkg=deps.fetch(Path("build/downloads")/deps.RELEASE,deps.PREFIX+deps.RELEASE,deps.HASHES[deps.RELEASE])
-          deps.extract_tools(pkg,tools)
-          up=Path("build/rattle/rattle/build")
-          assert not (up/"checked").exists()
-          up.mkdir(exist_ok=True)
-          shutil.copy2(tools/"rattle",up/"rattle")
-          assert deps.sha(up/"rattle")==deps.COMPILER_SHA
-          src=Path("build/standalone")
-          replay_sources.write_units(replay_sources.assemble(replay_sources.sources()),src)
-          shutil.copy2("kernel/BUILD.bazel",src/"BUILD.bazel")
-          print("::notice title=source::Compiler", deps.COMPILER_SHA,"source",deps.REVISION,"only",sorted(str(p) for p in Path("build/downloads").iterdir()),flush=True)
-          PY
-      - name: Request both proved targets through the pinned external module recipe
-        run: |
           set -euo pipefail
-          export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
-          export PYTHONPATH="$GITHUB_WORKSPACE/src"
-          report() {
-            rc=$?
-            if [ "$rc" -ne 0 ];then
-              python3 -B - <<'ERROR_NOTE'
-          from pathlib import Path
-          txt=Path("build/action.log").read_text(errors="replace")[-3050:]
-          print("::error::"+txt.replace("%","%25").replace("\n","%0A").replace("\r","%0D"))
-          ERROR_NOTE
-            fi
-            exit "$rc"
-          }
-          trap report EXIT
-          : > build/action.log
-          exec > >(tee -a build/action.log) 2>&1
           test ! -e build/community
-          test ! -e build/rattle/rattle/build/checked
-          bazel --batch --ignore_all_rc_files build --jobs=2 --define checked=off --incompatible_strict_action_env --sandbox_default_allow_network=false --execution_log_json_file="$PWD/build/actions.json" --verbose_failures //kernel:witness //build/standalone:witness > build/fresh.log 2>&1 || { tail -60 build/fresh.log | cut -c1-580; exit 1; }
-          tail -12 build/fresh.log |cut -c1-190
-          echo "::notice title=bazel::$(sha256sum bazel-bin/kernel/witness bazel-bin/build/standalone/witness bazel-bin/kernel/witness.theorem bazel-bin/build/standalone/witness.theorem | tr '\n' ' ')"
-          python3 -B - <<'PY'
-          import collections,json,sys,os,hashlib
-          from pathlib import Path
-          sys.path.insert(0,"tools")
-          import deps
-          data=Path("build/actions.json").read_text()
-          print("::notice title=log::",len(data),repr(data[:35]))
-          counts=collections.Counter();hits=0;targets=[]
-          dec=json.JSONDecoder()
-          at=0
-          try:
-              while at<len(data):
-                  if data[at].isspace():at+=1;continue
-                  r,end=dec.raw_decode(data,at)
-                  counts[r['mnemonic']]+=1
-                  if r.get('cacheHit'):hits+=1
-                  if 'Verdict' in r['mnemonic'] or 'Logic' in r['mnemonic']:targets.append([r.get("targetLabel"),r.get("runner")])
-                  at=end
-              print("::notice title=actions::",dict(counts),hits,targets)
-          except Exception as e: print("::notice title=unparsed::",type(e).__name__,str(e)[:110])
-          ext=Path("bazel-bin/external")
-          print("::notice title=modules::",sorted(x.name for x in ext.glob("rattle*")))
-          libs=sorted(ext.glob("rattle*/library/core/core.contracts"))
-          print("::notice title=core::",str(libs[:3]))
-          assert len(libs)==1
-          lib=libs[0].parents[1]
-          folder=Path("build/lib")
-          folder.mkdir()
-          for crate in deps.LIBS:
-           for suffix in ('theorem','contracts','contracts.below','contracts.layouts','contracts.records'):
-              f=lib/crate/(crate+'.'+suffix)
-              if not f.is_file():print("::notice title=missing::",str(f));continue
-              (folder/f.name).symlink_to(f.resolve())
-          assert len(list(folder.iterdir()))==35
-          print('::notice title=closures::',[(k,deps.sha(folder/(k+".theorem"))) for k in deps.LIBS])
-          logical=lib.parent/"bazel"
-          print("::notice title=checks::",[(p.name,p.is_dir()) for p in logical.glob("checked*")])
-          assert (logical/"checked_logic").is_dir()
-          Path('build/logic-root').symlink_to(logical.resolve(),target_is_directory=True)
-          Path("build/launcher/READY").write_text(deps.REVISION+"\n")
-          PY
-      - name: Use only those new dependency proofs in both release verdicts and verify the resulting bytes
-        run: |
-          set -euo pipefail
-          export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
-          export PYTHONPATH="$GITHUB_WORKSPACE/src"
-          report() {
-            rc=$?
-            if [ "$rc" -ne 0 ];then
-              python3 -B - <<'ERROR_NOTE'
-          from pathlib import Path
-          txt=Path("build/action.log").read_text(errors="replace")[-3050:]
-          print("::error::"+txt.replace("%","%25").replace("\n","%0A").replace("\r","%0D"))
-          ERROR_NOTE
-            fi
-            exit "$rc"
-          }
-          trap report EXIT
-          : > build/action.log
-          exec > >(tee -a build/action.log) 2>&1
-          set -euo pipefail
+          test ! -e build/downloads
+          df -h .
+          date -u
+          make reprove-release JOBS=2
           test ! -e build/downloads/checked.tar.gz
           test ! -e build/community
-          test ! -e build/launcher/sdk
-          test ! -e build/rattle/rattle/build/checked
-          ulimit -v 8388608
-          for tool in kernel replay;do
-              options=()
-              if test "$tool" = replay; then options=(--replay); fi
-              python3 -B tools/build_kernel.py "${options[@]}" --kit build/launcher --logic build/logic-root --library build/lib --jobs 2 --output build/wirewitness-"$tool"
-          done
-          python3 -B - <<'PY'
-          import json
-          from pathlib import Path
-          for d,name in [('native','rattle'),('stream','replay')]:
-           def read(path):return json.loads(Path(path).read_text())
-           fresh=read(f'build/{d}/build.json')
-           published=read(f'docs/evidence/{name}.json')
-           assert fresh['cached_logic']==fresh['cached_library']==False
-           old=[s['sha256'] for s in published['steps']]
-           new=[s['sha256'] for s in fresh['steps']]
-           print("::notice title="+name+"::",new[-1], [x==y for x,y in zip(old,new)])
-          PY
+          test ! -e build/rattle/rattle/build/rattle
+          du -sh build/reproved build/downloads build/rattle
+          export WIREWITNESS_KERNEL="$PWD/build/reproved/wirewitness-kernel" WIREWITNESS_REPLAY="$PWD/build/reproved/wirewitness-replay"
           ./ww doctor
-          ./ww trial examples/trial/boot_window/wide.json --keep-pins --drive-limit 0 -o eleven
-          ./ww trial examples/trial/boot_window/wide.json --replay eleven --json | jq -e '.clocks==18 and .read_lower==7 and .clock_optimal and .read_optimal'
+          ./ww trial examples/trial/boot_window/wide.json --keep-pins --drive-limit 0 -o test
+          ./ww trial examples/trial/boot_window/wide.json --replay test --json |jq -e '.read_lower==7 and .clock_lower==18 and .read_optimal and .clock_optimal'
+          ./ww replay test/closed.ww --json |jq -e '.status=="accepted"'
+          python3 -B - <<'PY'
+          import json,hashlib
+          from pathlib import Path
+          p=Path("build/reproved")
+          r=json.loads((p/"reprove.json").read_bytes())
+          assert r['release_comparison'] and r['compiler_source']=='community'
+          for k in ('kernel','replay'):
+           f=p/("wirewitness-"+k)
+           assert hashlib.sha256(f.read_bytes()).hexdigest()==r["executables"][k]
+           print("::notice title="+k+"::"+r["executables"][k])
+          print("::notice title=time::Fresh Bazel project and both direct verdicts complete, caches absent")
+          PY
+      - name: Record the fresh result for independent reproduction
+        run: |
+          set -euo pipefail
+          export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
+          export PYTHONPATH="$GITHUB_WORKSPACE/src"
+          report() {
+            rc=$?
+            if [ "$rc" -ne 0 ];then
+              python3 -B - <<'ERROR_NOTE'
+          from pathlib import Path
+          txt=Path("build/action.log").read_text(errors="replace")[-3050:]
+          print("::error::"+txt.replace("%","%25").replace("\n","%0A").replace("\r","%0D"))
+          ERROR_NOTE
+            fi
+            exit "$rc"
+          }
+          trap report EXIT
+          : > build/action.log
+          exec > >(tee -a build/action.log) 2>&1
+          python3 -B - <<'PY'
+          import json,zlib,base64,hashlib
+          from pathlib import Path
+          src=Path('build/reproved/reprove.json')
+          if src.is_dir():
+              data=json.dumps({p.name:p.read_text() for p in sorted(src.iterdir()) if p.name!='report.html'}, separators=(',',':')).encode()
+          else:
+              data=src.read_bytes()
+          compressed=base64.b64encode(zlib.compress(data,level=9)).decode()
+          print("::notice title=fresh::ww-trial fresh "+hashlib.sha256(data).hexdigest()+" "+str(len(compressed)))
+          for start in range(0,len(compressed),3650):
+              head=f'fresh-{start}'
+              line=f'ww-trial-chunk fresh {start} '+compressed[start:start+3650]
+              if start<3650*9:
+                  print(f"::notice title={head}::{line}")
+              else:
+                  print(line)
+          PY
