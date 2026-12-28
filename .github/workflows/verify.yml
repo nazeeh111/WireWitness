@@ -147,7 +147,7 @@ jobs:
         run: python3 -B benchmarks/trial/prefix.py --native
       - name: Compare 6272 Boolean cases and replay 18 priced trials through 127 words
         run: python3 -B benchmarks/trial/capacity.py --native
-      - name: Prove the exact AXI download and reject byte, path and read mutations
+      - name: Check the AXI and eleven-bank commands and reject byte, path and read mutations
         run: python3 -B tests/check_issued_rejections.py
       - name: Rebuild trigger tests and compare native, simulated and routed results
         run: make trial-study

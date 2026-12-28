@@ -1,0 +1,383 @@
+-- The two-slot wide_window detector on its reachable four-bit words.
+-- Both slots offer all 12 words. Every later edge presents denied.
+-- Each history starts after one mandatory shared sampled reset.
+from std.Bool use Bool, true, false, cond, not, ◌||◌, true≢false, false≢true
+from std.List use List, [], ◌∷◌, length, drop, take, map, ◌++◌
+from std.Logic use inl, inr, ◌⊎◌, ◌≢◌
+from std.Nat use ℕ, zero, suc, ◌≤◌, ◌+◌, beq, add-le-add, lt_of_mul-lt-mul_left
+from std.Nat use le-add_right, le_step, le_of_eq, le_refl, le_trans, zero-le
+from std.Path use refl, ap, subst, sym, ◌≡◌, ◌∙◌
+from firsthit use Listed, Occurs, Covers, Walk, fee, total, latched
+from disjoint use Site, Fits, Sufficient, Wrong, level, reading
+from packing use Trace
+from capacity use Slot, start, once, spent, Local, bill, more-than, Scaled, scaled-bill
+
+pub data Code : Type 0 where
+    b0 b1 b2 b3 b4 b5 b6 b7 b8 b9 b10 denied : Code
+
+abbrev pub number : Code → ℕ
+number b0 = 0
+number b1 = 1
+number b2 = 2
+number b3 = 3
+number b4 = 4
+number b5 = 5
+number b6 = 6
+number b7 = 7
+number b8 = 8
+number b9 = 9
+number b10 = 10
+number denied = 11
+
+abbrev pub arc : Slot → Code → Slot → Type 0
+arc start w t = t ≡ once
+arc once w t = t ≡ spent
+arc spent w t = (t ≡ spent) × (w ≡ denied)
+
+abbrev pub reset : Slot → Type 0
+reset s = s ≡ start
+
+abbrev pub hit : Code → Bool
+hit w = beq true false (number w) 11
+
+abbrev pub legal : Code → Type 0
+legal w = Unit {0}
+
+abbrev pub tables : (Code → Bool) → Code → Bool
+tables g = g
+
+abbrev pub words : List Code
+words = [ b0, b1, b2, b3, b4, b5, b6, b7, b8, b9, b10, denied ]
+
+-- Flip one reachable truth-table entry. A fractional reading price
+-- and a fractional clock price use the same denominator of two.
+abbrev same : Code → Code → Bool
+same c w = beq true false (number c) (number w)
+
+abbrev rival : Code → Code → Bool
+rival c w = cond (same c w) (not (hit w)) (hit w)
+
+abbrev read-price : Code → ℕ
+read-price w = cond (hit w) 2 1
+
+abbrev clock-price : Code → ℕ
+clock-price w = cond (hit w) 2 3
+
+abbrev live : Slot → Type 0
+live s = Unit {0}
+
+abbrev credit : Slot → ℕ
+credit start = 0
+credit once = 1
+credit spent = 2
+
+abbrev raw : Code → ℕ
+raw = bill arc reset hit rival read-price words 2 live credit
+
+abbrev cost : Code → ℕ
+cost = fee same clock-price words
+
+-- Check each nonzero charge against the full list, including denial.
+entry : (w : Code) → (hit w ≢ rival w w) × (raw w ≡ read-price w) × (cost w ≡ clock-price w)
+unfolding beq
+entry b0 = (false≢true,refl,refl)
+entry b1 = (false≢true,refl,refl)
+entry b2 = (false≢true,refl,refl)
+entry b3 = (false≢true,refl,refl)
+entry b4 = (false≢true,refl,refl)
+entry b5 = (false≢true,refl,refl)
+entry b6 = (false≢true,refl,refl)
+entry b7 = (false≢true,refl,refl)
+entry b8 = (false≢true,refl,refl)
+entry b9 = (false≢true,refl,refl)
+entry b10 = (false≢true,refl,refl)
+entry denied = (true≢false,refl,refl)
+
+ceiling : (s : Slot) → credit s ≤ 2
+ceiling start = zero-le
+ceiling once = le_step (le_refl 1)
+ceiling spent = le_refl 2
+
+rate : (b : Bool) → (cond b 2 1 ≤ 2) × (cond b 2 3 ≤ 3)
+rate false = (le_step (le_refl 1),le_refl 3)
+rate true = (le_refl 2,le_step (le_refl 2))
+
+one : (w : Code) → hit w ≡ false → raw w ≡ 1
+one w off = (entry w).1 ∙ ap (λ b. cond b 2 1) off
+
+budget : (s : Slot) (w : Code) (t : Slot) → arc s w t → hit w ≡ false →
+    credit s + raw w ≤ credit t
+unfolding beq
+budget start w t edge off = le_of_eq (ap (0 +◌) (one w off) ∙ sym (ap credit edge))
+budget once w t edge off = le_of_eq (ap (1 +◌) (one w off) ∙ sym (ap credit edge))
+budget spent w t edge off = absurd (true≢false (sym (ap hit edge.1) ∙ off))
+
+pub window : Local arc reset hit rival read-price words 2 live credit
+window = (λ s _. tt, λ s _. ceiling s,
+    λ _ w _ _. le_trans (le_of_eq (entry w).1) (rate (hit w)).0,
+    λ s w t edge _ off. (tt,budget s w t edge off))
+
+mod _ {D : Type 0} (drive : D → List Code) where
+    abbrev pub Paths : Type 0
+    Paths = (d : D) → (t : Slot) × Trace arc reset t (drive d)
+
+    abbrev pub Exact : List (Site D) → Type 0
+    Exact ss = Sufficient drive hit tables legal ss
+
+    subset : (c : Code) (ss : List (Site D)) → Fits drive hit rival legal c ss →
+        Fits drive hit tables legal (rival c) ss
+    subset c [] tests = tt
+    subset c (s ∷ ss) tests = (tests.0, subset c ss tests.1)
+
+    wrong : (c : Code) → Listed c words → Wrong drive hit rival legal c
+    wrong c _ = (c,tt,(entry c).0)
+
+    pub readings : Paths → (ss : List (Site D)) → Exact ss → 7 ≤ length ss
+    unfolding beq
+    readings paths ss exact =
+        more-than arc reset hit rival read-price words 2 live credit window
+            legal drive paths wrong 6 (le_refl 13) ss
+            (λ c fits. exact (rival c) (subset c ss fits))
+
+-- Count every actual clock, including the first clear. No extra debit is
+-- needed for direct reads because even after a rise only denial can recur
+-- once the two slots are exhausted. Charge every presented code.
+pub data Pulse : Type 0 where
+    clear : Pulse
+    put : Code → Pulse
+
+abbrev step : Slot → Pulse → Slot → Type 0
+step s clear t = reset t
+step s (put w) t = arc s w t
+
+abbrev tag : Code → Pulse → Bool
+tag c clear = false
+tag c (put w) = same c w
+
+abbrev left : Slot → ℕ
+left start = 2
+left once = 1
+left spent = 0
+
+abbrev debit : Pulse → ℕ
+debit e = 0
+
+limit : (w : Code) → cost w ≤ 3
+limit w = le_trans (le_of_eq (entry w).2) (rate (hit w)).1
+
+rules : Scaled step tag words clock-price debit left 2
+unfolding beq
+rules s clear t edge =
+    le_trans (le_of_eq (ap (λ u. 0 + left u) edge)) (le-add_right 2 (left s))
+rules start (put w) t edge = add-le-add (limit w) (le_of_eq (ap left edge))
+rules once (put w) t edge = add-le-add (limit w) (le_of_eq (ap left edge))
+rules spent (put w) t edge =
+    le_of_eq (ap (λ x. cost x + left t) edge.1 ∙ ap (2 +◌) (ap left edge.0))
+
+free : (es : List Pulse) → total debit es ≤ 0
+free [] = zero-le
+free (e ∷ es) = free es
+
+-- AnTT histories are newest first. Emit them chronologically into a
+-- continuation, without a separate reversal or an assumed trace mapping.
+abbrev emit : List Code → List Pulse → List Pulse
+emit [] rest = rest
+emit (w ∷ xs) rest = emit xs (put w ∷ rest)
+
+forward : (t : Slot) (xs : List Code) → Trace arc reset t xs →
+    (es : List Pulse) → Walk step t es → Walk step start (emit xs es)
+forward t [] path es rest = subst (λ s. Walk step s es) path rest
+forward t (w ∷ xs) path es rest =
+    forward path.0 xs path.2 (put w ∷ es) (t,path.1,rest)
+
+mod _ {D : Type 0} (drive : D → List Code) where
+    abbrev pub timeline : List D → List Pulse
+    timeline [] = []
+    timeline (d ∷ ds) = clear ∷ emit (drive d) (timeline ds)
+
+    walk : Paths drive → (s : Slot) (ds : List D) → Walk step s (timeline ds)
+    walk paths s [] = tt
+    walk paths s (d ∷ ds) =
+        let row = paths d in
+        (start,refl,forward row.0 (drive d) row.1 (timeline ds) (walk paths row.0 ds))
+
+-- Derive mandatory coverage from sufficiency, even for arbitrary raw
+-- and sticky sites. If a flipped word is absent from a segment, every
+-- prefix of that segment gives identical readings.
+abbrev intact : Code → List Code → Type 0
+intact c xs = (n : ℕ) (b : Bool) →
+    level hit (drop n xs) b ≡ level (rival c) (drop n xs) b
+
+empty : (c : Code) → intact c []
+empty c zero false = refl
+empty c zero true = refl
+empty c (suc n) false = refl
+empty c (suc n) true = refl
+
+extend : (c w : Code) (xs : List Code) → intact c xs →
+    hit w ≡ rival c w → intact c (w ∷ xs)
+extend c w xs past now zero true = now
+extend c w xs past now zero false =
+    ap (λ v. v || hit w) (past 0 false) ∙ ap (λ v. latched (rival c) xs || v) now
+extend c w xs past now (suc n) b = past n b
+
+split : (r b : Bool) → (r ≡ cond b (not r) r) ⊎ (b ≡ true)
+split r false = inl refl
+split r true = inr refl
+
+inspect : (c : Code) (xs : List Code) → intact c xs ⊎ Occurs (same c) xs
+inspect c [] = inl (empty c)
+inspect c (w ∷ xs) = elim (split (hit w) (same c w)) [
+    inr here ↦ inr (inl here)
+  | inl now ↦ elim (inspect c xs) [
+        inl past ↦ inl (extend c w xs past now)
+      | inr seen ↦ inr (inr seen) ] ]
+
+carry : (c : Code) (xs : List Code) (es : List Pulse) →
+    Occurs (tag c) es → Occurs (tag c) (emit xs es)
+carry c [] es seen = seen
+carry c (w ∷ xs) es seen = carry c xs (put w ∷ es) (inr seen)
+
+move : (c : Code) (xs : List Code) (es : List Pulse) →
+    Occurs (same c) xs → Occurs (tag c) (emit xs es)
+move c [] es seen = absurd seen
+move c (w ∷ xs) es (inl here) = carry c xs (put w ∷ es) (inl here)
+move c (w ∷ xs) es (inr past) = move c xs (put w ∷ es) past
+
+mod _ {D : Type 0} (drive : D → List Code) where
+    place : (c : Code) (ds : List D) (d : D) → Listed d ds →
+        Occurs (same c) (drive d) → Occurs (tag c) (timeline drive ds)
+    place c [] d loc seen = absurd loc
+    place c (k ∷ ks) d (inl at) seen =
+        inr (move c (drive k) (timeline drive ks) (subst (λ x. Occurs (same c) (drive x)) at seen))
+    place c (k ∷ ks) d (inr loc) seen =
+        inr (carry c (drive k) (timeline drive ks) (place c ks d loc seen))
+
+    mod _ (ds : List D) (included : (d : D) → Listed d ds) where
+        search : (c : Code) (ss : List (Site D)) →
+            Fits drive hit tables legal (rival c) ss ⊎ Occurs (tag c) (timeline drive ds)
+        search c [] = inl tt
+        search c (s ∷ ss) = elim (inspect c (drive s.0)) [
+            inr seen ↦ inr (place c ds s.0 (included s.0) seen)
+          | inl ok ↦ elim (search c ss) [
+                inl fits ↦ inl (ok s.1 s.2,fits)
+              | inr seen ↦ inr seen ] ]
+
+        pub required : (ss : List (Site D)) → Exact drive ss →
+            Covers tag words (timeline drive ds)
+        required ss exact c _ = elim (search c ss) [
+            inl fits ↦ absurd ((entry c).0 (exact (rival c) fits c tt))
+          | inr seen ↦ seen ]
+
+        pub clocks : Paths drive → (ss : List (Site D)) → Exact drive ss →
+            18 ≤ length (timeline drive ds)
+        unfolding beq
+        clocks paths ss exact =
+            let es = timeline drive ds in
+            lt_of_mul-lt-mul_left 2 {m = 17} {n = length es}
+                (scaled-bill step tag words clock-price debit left 2 rules spent 0 es
+                    (walk drive paths spent ds) (required ss exact) (free es))
+
+-- Actual reset segments in report order. The command at edge four
+-- requests bank ten but the detector sees denied in the spent state.
+pub data Segment : Type 0 where
+    first second third fourth fifth sixth : Segment
+
+abbrev pub program : Segment → List Code
+program first = [ denied, b9, b10 ]
+program second = [ b7, b8 ]
+program third = [ b5, b6 ]
+program fourth = [ b3, b4 ]
+program fifth = [ b1, b2 ]
+program sixth = [ b0 ]
+
+abbrev pub order : List Segment
+order = [ first, second, third, fourth, fifth, sixth ]
+
+pub included : (d : Segment) → Listed d order
+included first = inl refl
+included second = inr (inl refl)
+included third = inr (inr (inl refl))
+included fourth = inr (inr (inr (inl refl)))
+included fifth = inr (inr (inr (inr (inl refl))))
+included sixth = inr (inr (inr (inr (inr (inl refl)))))
+
+pub paths : Paths program
+paths first = (spent,(spent,(refl,refl),(once,refl,(start,refl,refl))))
+paths second = (spent,(once,refl,(start,refl,refl)))
+paths third = (spent,(once,refl,(start,refl,refl)))
+paths fourth = (spent,(once,refl,(start,refl,refl)))
+paths fifth = (spent,(once,refl,(start,refl,refl)))
+paths sixth = (once,(start,refl,refl))
+
+pub ordered : timeline program order ≡
+    [ clear, put b10, put b9, put denied, clear, put b8, put b7, clear, put b6,
+      put b5, clear, put b4, put b3, clear, put b2, put b1, clear, put b0 ]
+ordered = refl
+
+-- Sticky after clocks 3, 4, 7, 10, 13, 16, 18.
+abbrev pub selected : List (Site Segment)
+selected = [ (first,1,false), (first,0,false), (second,0,false), (third,0,false),
+             (fourth,0,false), (fifth,0,false), (sixth,0,false) ]
+
+-- Derive row numbers and expected levels from the same sites. Check
+-- each segment index against the chronological order. Count the clear
+-- before each segment, then only the prefix through the selected edge.
+abbrev index : Segment → ℕ
+index first = 0
+index second = 1
+index third = 2
+index fourth = 3
+index fifth = 4
+index sixth = 5
+
+pub indexed : (d : Segment) → take (index d) order ++ (d ∷ drop (suc (index d)) order) ≡ order
+indexed first = refl
+indexed second = refl
+indexed third = refl
+indexed fourth = refl
+indexed fifth = refl
+indexed sixth = refl
+
+abbrev pub sample : Site Segment → ℕ × Bool × Bool
+sample s = (suc (length (timeline program (take (index s.0) order)) +
+    length (drop s.1 (program s.0))), s.2, reading program hit s)
+
+abbrev pub samples : List (Site Segment) → List (ℕ × Bool × Bool)
+samples ss = map sample ss
+
+pub expected : samples selected ≡
+    [ (3,false,false), (4,false,true), (7,false,false), (10,false,false),
+      (13,false,false), (16,false,false), (18,false,false) ]
+unfolding beq
+expected = refl
+
+quiet : (a b : Bool) → false ≡ (a || b) → (false ≡ a) × (false ≡ b)
+quiet false b off = (refl,off)
+quiet true b off = absurd (false≢true off)
+
+pub seven : Exact program selected
+unfolding beq
+seven g ok b10 _ = (quiet (g b10) (g b9) ok.0).0
+seven g ok b9 _ = (quiet (g b10) (g b9) ok.0).1
+seven g ok denied _ = ok.1.0 ∙ ap (λ b. b || g denied) (sym ok.0)
+seven g ok b8 _ = (quiet (g b8) (g b7) ok.1.1.0).0
+seven g ok b7 _ = (quiet (g b8) (g b7) ok.1.1.0).1
+seven g ok b6 _ = (quiet (g b6) (g b5) ok.1.1.1.0).0
+seven g ok b5 _ = (quiet (g b6) (g b5) ok.1.1.1.0).1
+seven g ok b4 _ = (quiet (g b4) (g b3) ok.1.1.1.1.0).0
+seven g ok b3 _ = (quiet (g b4) (g b3) ok.1.1.1.1.0).1
+seven g ok b2 _ = (quiet (g b2) (g b1) ok.1.1.1.1.1.0).0
+seven g ok b1 _ = (quiet (g b2) (g b1) ok.1.1.1.1.1.0).1
+seven g ok b0 _ = ok.1.1.1.1.1.1.0
+
+pub minimum :
+    Paths program × ((d : Segment) → Listed d order) ×
+    Exact program selected × (length selected ≡ 7) × (length (timeline program order) ≡ 18) ×
+    ((D : Type 0) (drive : D → List Code) (ds : List D) →
+        ((d : D) → Listed d ds) → Paths drive →
+        (ss : List (Site D)) → Exact drive ss →
+        (length selected ≤ length ss) ×
+        (length (timeline program order) ≤ length (timeline drive ds)))
+minimum = (paths,included,seven,refl,refl,
+    λ D drive ds all valid ss ok. (readings drive valid ss ok, clocks drive ds all valid ss ok))

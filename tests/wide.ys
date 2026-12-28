@@ -1,0 +1,25 @@
+read_verilog -sv wide_window.sv monitor.sv instrumented.sv
+proc
+cd wide_window
+expose w:used
+cd ..
+cd ww_instrumented
+flatten
+expose w:dut.used w:ww_taps
+rename dut.used used
+cd ..
+read_verilog -sv wide_relation.sv
+hierarchy -check -top wide_relation
+proc
+flatten
+opt_clean
+check -assert
+
+# Prove a base and a transition, then check every visible bit of a
+# related state. A sequence of length two includes exactly one update.
+sat -enable_undef -set-def-inputs -seq 2 -set-at 1 rst 1 -prove-skip 1 -prove related 1 -prove phase 0 -prove held 0 -verify
+sat -enable_undef -set-def-inputs -seq 2 -set-at 1 related 1 -prove-skip 1 -prove related 1 -verify
+sat -enable_undef -set-def-inputs -seq 1 -set-at 1 related 1 -prove visible 1 -verify
+
+# From undefined state reach both slots, expiry, and a latched denial.
+sat -enable_undef -set-def-inputs -set-init-undef -seq 5 -set rst 0 -set-at 1 rst 1 -set request 9 -set-at 2 phase 0 -set-at 3 phase 1 -set-at 4 phase 2 -set-at 5 held 1 -set-at 5 related 1 -show phase,held

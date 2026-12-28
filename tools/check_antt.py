@@ -127,6 +127,7 @@ JOBS = [
             "read-minimum",
         ),
     ),
+    ("commands", "theory/commands/Lib.antt", (), ("distinct", "unique")),
     (
         "issued",
         "theory/issued/Lib.antt",
@@ -181,6 +182,46 @@ JOBS = [
             "all-alarms",
             "three",
             "minimum",
+        ),
+    ),
+    (
+        "eleven",
+        "theory/eleven/Lib.antt",
+        (),
+        (
+            "window",
+            "readings",
+            "required",
+            "clocks",
+            "paths",
+            "ordered",
+            "indexed",
+            "expected",
+            "seven",
+            "minimum",
+        ),
+    ),
+    (
+        "wide",
+        "theory/wide/Lib.antt",
+        (),
+        (
+            "selector",
+            "gate",
+            "step",
+            "bank",
+            "detector-correct",
+            "matches-block",
+            "unique-decoding",
+            "driven",
+            "mask",
+            "reference",
+            "passes",
+            "correspondence",
+            "conclusive",
+            "optimal",
+            "issued-minimum",
+            "missed-fault",
         ),
     ),
     (
@@ -1591,7 +1632,9 @@ def check(args, folder):
                 "cube",
                 "rawbound",
             ),
-            "issued": ("firsthit", "cube", "rawbound", "readcount"),
+            "issued": ("firsthit", "cube", "rawbound", "readcount", "commands"),
+            "eleven": ("firsthit", "disjoint", "packing", "capacity"),
+            "wide": ("firsthit", "disjoint", "packing", "capacity", "eleven", "commands"),
             "disjoint": ("firsthit",),
             "packing": ("firsthit", "disjoint"),
             "tag": ("firsthit", "disjoint", "packing"),
@@ -1747,6 +1790,8 @@ def check(args, folder):
         bindings = {"Lib.antt": source}
         if name == "envelope":
             bindings["Residual.antt"] = "theory/envelope/Residual.antt"
+        if name == "wide":
+            bindings["Bytes.antt"] = "theory/wide/Bytes.antt"
         if name == "issued":
             for sub in ("Bytes.antt", "Syntax.antt", "Proof.antt"):
                 bindings[sub] = f"theory/issued/{sub}"
@@ -1781,10 +1826,10 @@ def check(args, folder):
         }
         if len(files) > 1:
             entry["imports"] = {path: sha(target) for target, path in files.items() if path != source}
-        if name == "issued":
-            from check_issued import verify
+        if name in ("issued", "wide"):
+            from check_issued import SLUG, WIDE, verify
 
-            entry["download"] = verify(src / "Bytes.antt")
+            entry["download"] = verify(src / "Bytes.antt", slug=WIDE if name == "wide" else SLUG)
         summary["libraries"][name] = entry
         allow = [word for ext in extensions for word in ("--allow-native-ext", ext)]
         names = [f"{name}.{claim}" for claim in claims]

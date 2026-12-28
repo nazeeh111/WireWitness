@@ -2,6 +2,10 @@
 
 This is an index of decisions that affect interpretation of evidence. For commands, start at [installation](install.md) and [replay](verification.md). Each receipt describes one run. Build locally to check it again.
 
+## 2026-12-28 · Bind both controller instances to what was shipped
+
+The unrestricted AXI test and the eleven-bank controller share a [command grammar](../theory/commands/Lib.antt). The two- and four-bit drives use distinct widths, labels, wrapper digests and command blocks. Rechecking both proofs is required when changing the grammar. The [bank case](trial-proof.md#the-eleven-bank-download) additionally checks the complete response to any replacement table in AnTT. Keep the separate Yosys correspondence test against both RTL files. The browser and Icarus explain the result without entering the kernel trust base.
+
 ## 2026-12-28 · Keep full evidence when changing the planner
 
 The [capacity study](../benchmarks/trial/capacity.md) preserves the results of [the earlier prefix method](../benchmarks/trial/prefix.md). A weighted single-word argument closes the eight open setup windows. It can be strictly weaker on a quiet cycle. Use it alongside packing and prefix covers. Above eight Boolean groups, try a constructive drive that meets both prices before exploring subsets. Replay consumes only the submitted evidence.

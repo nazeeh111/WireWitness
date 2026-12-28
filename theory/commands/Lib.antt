@@ -1,0 +1,98 @@
+-- Unique decoding of literal ww_tick calls. Each field consumes exactly its
+-- own bytes, even with an arbitrary suffix. Edge labels and punctuation
+-- are fixed. The two drive widths share the same grammar and proof.
+from std.Bool use Bool, true, false, false≢true
+from std.List use List, [], ◌∷◌, ◌++◌, cons-eq-cons, nil≢cons, cons≢nil, append_cancel_left
+from std.Nat use ℕ, beq
+from std.Path use refl, sym, ap, ◌≡◌
+
+abbrev pub Pair : Type 0
+Pair = Bool × Bool
+
+pub record Field (A : Type 0) : Type 0 where
+    put : A → List ℕ → List ℕ
+    split : (x y : A) (xs ys : List ℕ) → put x xs ≡ put y ys → (x ≡ y) × (xs ≡ ys)
+
+abbrev pub join : {A B : Type 0} → Field A → List ℕ → Field B → Field (A × B)
+join a sep b = record {
+    put = λ x xs. a.put x.0 (sep ++ b.put x.1 xs);
+    split = λ x y xs ys eq.
+        let l = a.split x.0 y.0 (sep ++ b.put x.1 xs) (sep ++ b.put y.1 ys) eq in
+        let r = b.split x.1 y.1 xs ys (append_cancel_left sep _ _ l.1) in
+        ((λ i. (l.0 i, r.0 i)), r.1);
+}
+
+abbrev digit : Bool → ℕ
+digit false = 48
+digit true = 49
+
+pub distinct : (a b : Bool) → digit a ≡ digit b → a ≡ b
+unfolding beq
+distinct false false eq = refl
+distinct false true eq = absurd (false≢true (ap (beq true false 49) eq))
+distinct true false eq = absurd (false≢true (ap (beq true false 49) (sym eq)))
+distinct true true eq = refl
+
+abbrev pub bit : Field Bool
+bit = record {
+    put = λ b xs. digit b ∷ xs;
+    split = λ a b xs ys eq. let p = cons-eq-cons.0 eq in (distinct a b p.0, p.1);
+}
+
+abbrev pub comma : List ℕ
+comma = [ 44,32,49,39,98 ]
+
+abbrev pub pair : Field Pair
+pair = join bit [] bit
+
+abbrev pub Bus : Type 0
+Bus = Pair × Pair
+
+abbrev pub bus : Field Bus
+bus = join pair [] pair
+
+abbrev pub Command : Type 0 → Type 0
+Command D = (Bool × D) × (Bus × (Pair × Pair))
+
+abbrev start : List ℕ → List ℕ
+start n = [ 32,32,32,32,32,32,32,32,119,119,95,116,105,99,107,40 ] ++ n ++ comma
+
+abbrev finish : List ℕ
+finish = [ 41,59,10 ]
+
+abbrev tag : List (List ℕ) → List ℕ
+tag [] = []
+tag (x ∷ xs) = x
+
+abbrev rest : List (List ℕ) → List (List ℕ)
+rest [] = []
+rest (x ∷ xs) = xs
+
+mod _ {D : Type 0} (digits : List ℕ) (drive : Field D) where
+    abbrev fields : Field (Command D)
+    fields =
+        let levels = join bit comma bit in
+        join (join bit (44 ∷ 32 ∷ (digits ++ [ 39,98 ])) drive) [ 44,32,52,39,98 ]
+            (join bus comma (join levels comma levels))
+
+    abbrev line : List ℕ → Command D → List ℕ
+    line n x = start n ++ fields.put x finish
+
+    line-unique : (n : List ℕ) (x y : Command D) → line n x ≡ line n y → x ≡ y
+    line-unique n x y eq =
+        (fields.split x y finish finish (append_cancel_left (start n) _ _ eq)).0
+
+    abbrev pub encode : List (List ℕ) → List (Command D) → List (List ℕ)
+    encode ns [] = []
+    encode ns (x ∷ xs) = line (tag ns) x ∷ encode (rest ns) xs
+
+    pub unique : (ns : List (List ℕ)) (xs ys : List (Command D)) →
+        encode ns xs ≡ encode ns ys → xs ≡ ys
+    unique ns [] [] eq = refl
+    unique ns [] (y ∷ ys) eq = absurd (nil≢cons eq)
+    unique ns (x ∷ xs) [] eq = absurd (cons≢nil eq)
+    unique ns (x ∷ xs) (y ∷ ys) eq =
+        let p = cons-eq-cons.0 eq in
+        let head = line-unique (tag ns) x y p.0 in
+        let tail = unique (rest ns) xs ys p.1 in
+        λ i. head i ∷ tail i
