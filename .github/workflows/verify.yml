@@ -26,6 +26,8 @@ jobs:
         with:
           version: "2026-10-25"
           github-token: ${{ github.token }}
+      - name: Prepare work directory
+        run: mkdir -p build
       - name: Stage only the pinned compiler and source tree without any SDK proof caches
         run: |
           set -euo pipefail
