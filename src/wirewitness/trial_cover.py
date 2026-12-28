@@ -58,6 +58,12 @@ def _menu(masks, frontier):
     return sorted(items)
 
 
+def boolean_menu(count, proof):
+    """For the viewer, index the single-word faults in legal-word order."""
+    direct = {i: 1 << i for i in range(count)}
+    return _menu(direct, dict(enumerate(proof["frontier"])))
+
+
 def _frontier(c, masks, budget):
     start = c.start // 2
     outgoing = defaultdict(set)

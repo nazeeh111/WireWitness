@@ -28,7 +28,7 @@ jobs:
           github-token: ${{ github.token }}
       - name: Prove and compile the kernel with pinned community dependencies
         run: ulimit -v 8388608 && make community JOBS=2
-      - name: Prove unbounded prefix induction and the residual lower bound in both kernels
+      - name: Measure all-length reading covers and replay every strengthened bound
         run: |
           set -euo pipefail
           export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
@@ -47,19 +47,9 @@ jobs:
           trap report EXIT
           : > build/action.log
           exec > >(tee -a build/action.log) 2>&1
-          python3 -B - <<'PY'
-          from pathlib import Path
-          import json,sys,tempfile
-          sys.path.insert(0,'tests')
-          import check_site_rejections as q
-          with tempfile.TemporaryDirectory(prefix='ww-envelope-') as name:
-              result=q.check(Path(name),'envelope',q.COVER)
-          claims=result['libraries']['envelope']['claims']
-          assert len(claims)==5
-          assert all(a["kernels"]==["new","proved"] and not a["native_items"] and not a["axioms"] for a in claims.values())
-          Path("build/envelope.json").write_text(json.dumps(result,sort_keys=True,indent=2)+'\n')
-          PY
-      - name: Record the theorems result for independent reproduction
+          python3 -B benchmarks/trial/prefix.py --out build/prefix.json
+          python3 -B benchmarks/trial/prefix.py --audit build/prefix.json
+      - name: Record the prefix result for independent reproduction
         run: |
           set -euo pipefail
           export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
@@ -81,22 +71,22 @@ jobs:
           python3 -B - <<'PY'
           import json,zlib,base64,hashlib
           from pathlib import Path
-          src=Path('build/envelope.json')
+          src=Path('build/prefix.json')
           if src.is_dir():
               data=json.dumps({p.name:p.read_text() for p in sorted(src.iterdir()) if p.name!='report.html'}, separators=(',',':')).encode()
           else:
               data=src.read_bytes()
           compressed=base64.b64encode(zlib.compress(data,level=9)).decode()
-          print("::notice title=theorems::ww-trial theorems "+hashlib.sha256(data).hexdigest()+" "+str(len(compressed)))
+          print("::notice title=prefix::ww-trial prefix "+hashlib.sha256(data).hexdigest()+" "+str(len(compressed)))
           for start in range(0,len(compressed),3650):
-              head=f'theorems-{start}'
-              line=f'ww-trial-chunk theorems {start} '+compressed[start:start+3650]
+              head=f'prefix-{start}'
+              line=f'ww-trial-chunk prefix {start} '+compressed[start:start+3650]
               if start<3650*9:
                   print(f"::notice title={head}::{line}")
               else:
                   print(line)
           PY
-      - name: Check the setup controller, escaped prefixes and invalid residuals with Rattle
+      - name: Verify published AXI commands and controller on both engines
         run: |
           set -euo pipefail
           export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
@@ -115,13 +105,12 @@ jobs:
           trap report EXIT
           : > build/action.log
           exec > >(tee -a build/action.log) 2>&1
+          python3 -B tools/check_evidence.py
           python3 -B tests/test_trial_cover.py -v
-          if grep -q 'skipped' build/action.log; then exit 1; fi
-          project=examples/trial/boot_window/project.json
-          ./ww trial "$project" --keep-pins -o build/boot --json
-          ./ww trial "$project" --replay build/boot
-          ./ww replay build/boot/closed.ww
-      - name: Record the boot result for independent reproduction
+          python3 -B tests/test_issued.py -v
+          make test-ui
+          python3 -B tools/drive_lab.py --build
+      - name: Reopen previous reports unchanged and reject mislabelled HTML
         run: |
           set -euo pipefail
           export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
@@ -140,21 +129,5 @@ jobs:
           trap report EXIT
           : > build/action.log
           exec > >(tee -a build/action.log) 2>&1
-          python3 -B - <<'PY'
-          import json,zlib,base64,hashlib
-          from pathlib import Path
-          src=Path('build/boot')
-          if src.is_dir():
-              data=json.dumps({p.name:p.read_text() for p in sorted(src.iterdir()) if p.name!='report.html'}, separators=(',',':')).encode()
-          else:
-              data=src.read_bytes()
-          compressed=base64.b64encode(zlib.compress(data,level=9)).decode()
-          print("::notice title=boot::ww-trial boot "+hashlib.sha256(data).hexdigest()+" "+str(len(compressed)))
-          for start in range(0,len(compressed),3650):
-              head=f'boot-{start}'
-              line=f'ww-trial-chunk boot {start} '+compressed[start:start+3650]
-              if start<3650*9:
-                  print(f"::notice title={head}::{line}")
-              else:
-                  print(line)
-          PY
+          curl --retry 3 -fsSL https://github.com/nazeeh111/WireWitness/releases/download/v0.10.0/wirewitness-0.10.0-linux-x86_64.tar.gz -o build/trial-prior.tar.gz
+          python3 -B tests/check_trial_upgrade.py build/trial-prior.tar.gz

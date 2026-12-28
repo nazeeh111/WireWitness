@@ -4,16 +4,26 @@ from __future__ import annotations
 
 import json
 
+from . import trial_cover
 from .common import canonical, digest
 from .engine import manifest
 from .spec import require
 from .trial_rtl import fault_monitor
 from .viewer import STATIC, document, encoded, zip_files
+from .viewer import earlier_view as matches_view
 
 # Bound embedded hardware and per-reading examples separately from CLI
 # evidence limits. Large trials still have all machine-readable results.
 MAX_DISPLAY_BYTES = 8 << 20
 MAX_DISPLAY_EDGES = 8192
+
+
+def earlier_view(saved, rebuilt, record):
+    # 0.10.0 describes the pairwise bound. Never let that explanation
+    # accompany the stronger prefix bound, even with an intact payload.
+    return "prefix_cover" not in record and matches_view(
+        saved, rebuilt, {"c1b418d066dab7df91ca38dcc508ab0a936987cbbfd0b781fec0316dc602bac6"}
+    )
 
 
 def printable(files):
@@ -45,6 +55,17 @@ def case(files, binding, *, project=None, title=None, intro=None, slug="trial", 
     def bits(value, width=pins):
         return format(value, f"0{width}b") if width else ""
 
+    if (
+        r.get("read_bound_method") == "prefix_cover"
+        and r["alarm_family"] == "boolean"
+        and len(r["legal_words"]) <= 8
+        and pins <= 8
+    ):
+        require(r["difference_groups"] == [[w] for w in r["legal_words"]], "Wrong fault order")
+        proof = json.loads(files["trial.json"])["prefix_cover"]
+        choices = trial_cover.boolean_menu(len(r["legal_words"]), proof)
+        if len(choices) <= 12:
+            r["one_read_masks"] = choices
     for reading in r["readings"]:
         reading["monitor"] = fault_monitor(pins, reading["flips"], r["alarm_words"], r["alarm_family"])
         reading["flips"] = list(map(bits, reading["flips"]))

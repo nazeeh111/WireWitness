@@ -1,0 +1,89 @@
+"""Linux integration test against the byte-pinned 0.10.0 distribution."""
+
+import argparse
+import os
+import subprocess
+import sys
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+
+from wirewitness.common import canonical, digest, parse_json
+from wirewitness.engine import manifest, read_files
+from wirewitness.spec import require
+
+RELEASE = "wirewitness-0.10.0-linux-x86_64"
+SHA = "f32a6b45519ed491c90f84ce01ffd8205669d56f81c73df3538cc686f866ad08"
+PROJECT = ROOT / "examples/trial/boot_window/project.json"
+
+
+def run(root, *args, reject=False):
+    env = os.environ.copy()
+    env.pop("PYTHONPATH", None)
+    for program in ("kernel", "replay"):
+        env["WIREWITNESS_" + program.upper()] = str(root / "build" / ("wirewitness-" + program))
+    result = subprocess.run(
+        [root / "ww", "trial", PROJECT, *args, "--json"],
+        capture_output=True,
+        check=False,
+        env=env,
+        timeout=300,
+    )
+    message = (result.stdout + result.stderr).decode(errors="replace")
+    if reject:
+        require(
+            result.returncode == 2 and "Regenerated report.html does not match" in message, message
+        )
+        return None
+    require(result.returncode == 0, message)
+    return parse_json(result.stdout.decode())
+
+
+def tamper(work, source, page, name):
+    """Recompute the untrusted manifest so only the renderer check can reject the page."""
+    binding = parse_json((source / "manifest.json").read_text())["binding"]
+    files = read_files(source, binding)
+    files["report.html"] = page
+    altered = work / name
+    altered.mkdir()
+    for filename, payload in files.items():
+        (altered / filename).write_bytes(payload)
+    (altered / "manifest.json").write_bytes(canonical(manifest(binding, files)))
+    run(ROOT, "--replay", altered, "--no-eda", reject=True)
+
+
+def check(body, work):
+    require(digest(body) == SHA, "Expected the published 0.10.0 Linux archive")
+    subprocess.run(["tar", "-xzf", "-", "-C", work], input=body, check=True, timeout=120)
+    before, after = work / "previous", work / "current"
+    old = run(work / RELEASE, "--keep-pins", "-o", before)
+    saved = {f.name: f.read_bytes() for f in before.iterdir()}
+    require(old == run(ROOT, "--replay", before), "Historical test result changed")
+    require(saved == {f.name: f.read_bytes() for f in before.iterdir()}, "Replay changed old files")
+    new = run(ROOT, "--keep-pins", "-o", after)
+    require(new == run(ROOT, "--replay", after), "New test result changed")
+    require(old["read_lower"] == 2 and not old["read_optimal"], "Expected a packing gap")
+    require(new["read_lower"] == 3 and new["read_optimal"], "Expected a tight prefix bound")
+    for name in ("trial.sv", "monitor.sv", "instrumented.sv"):
+        require(saved[name] == (after / name).read_bytes(), f"Changed {name}")
+    shell = saved["report.html"]
+    tamper(work, before, shell + b"\n", "altered")
+    # The earlier explanation would incorrectly claim disjoint faults for
+    # the prefix proof. Even its exact script cannot accompany the new data.
+    marker = b'id="experiment">'
+    start, tail = shell.split(marker)
+    _, end = tail.split(b"</script>", 1)
+    payload = (after / "report.html").read_bytes().split(marker)[1].split(b"</script>", 1)[0]
+    tamper(work, after, start + marker + payload + b"</script>" + end, "obsolete")
+    print(
+        "Replayed 0.10.0 unchanged. Same hardware and drive, lower bound 2 to 3. Both controls rejected."
+    )
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("archive", type=Path)
+    with TemporaryDirectory(prefix="ww-previous-") as folder:
+        check(parser.parse_args().archive.read_bytes(), Path(folder))
