@@ -1,0 +1,300 @@
+-- The public two-slot controller, in settled two-state semantics.
+-- MSB first for both the shift register and the four-bit connectors.
+-- The RTL translation and the simulation wrapper are separate checks.
+pub mod Bytes
+from wide.Bytes use block
+from commands use Pair, Bus, Command, bus, encode, unique
+from std.Bool use Bool, true, false, cond, not, ◌&&◌, ◌||◌, false≢true
+from std.List use List, [], ◌∷◌, length, cons-eq-cons
+from std.Nat use ℕ, zero, suc, beq, ◌≤◌
+from std.Path use refl, sym, ap, subst, ◌≡◌, ◌∙◌
+from capacity use Slot, start, once, spent
+from firsthit use Listed
+from disjoint use Site, Fits, reading
+from eleven use Code, b0, b1, b2, b3, b4, b5, b6, b7, b8, b9, b10, denied
+from eleven use arc, number, hit, legal, tables, Pulse, clear, put, Segment
+from eleven use timeline, Paths, Exact, program, order, selected, sample, samples
+from eleven use seven, minimum
+
+abbrev pub Tick : Type 0
+Tick = Command Bus
+
+abbrev pins : Code → Bus
+pins b0 = ((false,false),(false,false))
+pins b1 = ((false,false),(false,true))
+pins b2 = ((false,false),(true,false))
+pins b3 = ((false,false),(true,true))
+pins b4 = ((false,true),(false,false))
+pins b5 = ((false,true),(false,true))
+pins b6 = ((false,true),(true,false))
+pins b7 = ((false,true),(true,true))
+pins b8 = ((true,false),(false,false))
+pins b9 = ((true,false),(false,true))
+pins b10 = ((true,false),(true,false))
+pins denied = ((true,false),(true,true))
+
+abbrev request : Bus → Code
+request ((false,false),(false,false)) = b0
+request ((false,false),(false,true)) = b1
+request ((false,false),(true,false)) = b2
+request ((false,false),(true,true)) = b3
+request ((false,true),(false,false)) = b4
+request ((false,true),(false,true)) = b5
+request ((false,true),(true,false)) = b6
+request ((false,true),(true,true)) = b7
+request ((true,false),(false,false)) = b8
+request ((true,false),(false,true)) = b9
+request ((true,false),(true,false)) = b10
+request ((true,false),(true,true)) = denied
+request ((true,true),(false,false)) = denied
+request ((true,true),(false,true)) = denied
+request ((true,true),(true,false)) = denied
+request ((true,true),(true,true)) = denied
+
+-- Saturating at binary 1011 is the high bit AND (bit 2 OR bits 1 and 0).
+abbrev saturate : Bus → Bool
+saturate w = w.0.0 && (w.0.1 || (w.1.0 && w.1.1))
+
+pub selector : (w : Bus) → pins (request w) ≡ cond (saturate w) (pins denied) w
+selector ((false,false),(false,false)) = refl
+selector ((false,false),(false,true)) = refl
+selector ((false,false),(true,false)) = refl
+selector ((false,false),(true,true)) = refl
+selector ((false,true),(false,false)) = refl
+selector ((false,true),(false,true)) = refl
+selector ((false,true),(true,false)) = refl
+selector ((false,true),(true,true)) = refl
+selector ((true,false),(false,false)) = refl
+selector ((true,false),(false,true)) = refl
+selector ((true,false),(true,false)) = refl
+selector ((true,false),(true,true)) = refl
+selector ((true,true),(false,false)) = refl
+selector ((true,true),(false,true)) = refl
+selector ((true,true),(true,false)) = refl
+selector ((true,true),(true,true)) = refl
+
+-- Emitted probe comparator, with valid asserted.
+abbrev detector : Bus → Bool
+detector w = (w.1.1 && w.1.0) && (not w.0.1 && w.0.0)
+
+pub gate : (w : Code) → detector (pins w) ≡ hit w
+unfolding beq
+gate b0 = refl
+gate b1 = refl
+gate b2 = refl
+gate b3 = refl
+gate b4 = refl
+gate b5 = refl
+gate b6 = refl
+gate b7 = refl
+gate b8 = refl
+gate b9 = refl
+gate b10 = refl
+gate denied = refl
+
+abbrev code : Pair → Bus → Code
+code u w = cond u.0 denied (request w)
+
+abbrev shift : Pair → Pair
+shift u = (u.1,true)
+
+abbrev reg : Slot → Pair
+reg start = (false,false)
+reg once = (false,true)
+reg spent = (true,true)
+
+abbrev next : Slot → Slot
+next start = once
+next once = spent
+next spent = spent
+
+-- A clear overwrites the register with reg start. Every enabled request
+-- follows a legal arc and preserves the concrete register interpretation.
+pub step : (s : Slot) (w : Bus) →
+    (shift (reg s) ≡ reg (next s)) × arc s (code (reg s) w) (next s)
+step start w = (refl,refl)
+step once w = (refl,refl)
+step spent w = (refl,(refl,refl))
+
+pub bank : (s : Slot) (w : Bus) →
+    pins (code (reg s) w) ≡ cond ((reg s).0 || saturate w) (pins denied) w
+bank start w = selector w
+bank once w = selector w
+bank spent w = refl
+
+pub detector-correct : (s : Slot) (w : Bus) →
+    detector (cond ((reg s).0 || saturate w) (pins denied) w) ≡ hit (code (reg s) w)
+detector-correct s w = sym (ap detector (bank s w)) ∙ gate (code (reg s) w)
+
+-- Reset, drive and probe words, expected alarm and sticky, then the two masks.
+abbrev pub ticks : List Tick
+ticks = [
+    ((true,((false,false),(false,false))),(((false,false),(false,false)),((false,false),(false,false)))),
+    ((false,((true,false),(true,false))),(((true,false),(true,false)),((false,false),(false,false)))),
+    ((false,((true,false),(false,true))),(((true,false),(false,true)),((false,false),(false,true)))),
+    ((false,((true,false),(true,false))),(((true,false),(true,true)),((true,true),(false,true)))),
+    ((true,((false,false),(false,false))),(((false,false),(false,false)),((false,false),(false,false)))),
+    ((false,((true,false),(false,false))),(((true,false),(false,false)),((false,false),(false,false)))),
+    ((false,((false,true),(true,true))),(((false,true),(true,true)),((false,false),(false,true)))),
+    ((true,((false,false),(false,false))),(((false,false),(false,false)),((false,false),(false,false)))),
+    ((false,((false,true),(true,false))),(((false,true),(true,false)),((false,false),(false,false)))),
+    ((false,((false,true),(false,true))),(((false,true),(false,true)),((false,false),(false,true)))),
+    ((true,((false,false),(false,false))),(((false,false),(false,false)),((false,false),(false,false)))),
+    ((false,((false,true),(false,false))),(((false,true),(false,false)),((false,false),(false,false)))),
+    ((false,((false,false),(true,true))),(((false,false),(true,true)),((false,false),(false,true)))),
+    ((true,((false,false),(false,false))),(((false,false),(false,false)),((false,false),(false,false)))),
+    ((false,((false,false),(true,false))),(((false,false),(true,false)),((false,false),(false,false)))),
+    ((false,((false,false),(false,true))),(((false,false),(false,true)),((false,false),(false,true)))),
+    ((true,((false,false),(false,false))),(((false,false),(false,false)),((false,false),(false,false)))),
+    ((false,((false,false),(false,false))),(((false,false),(false,false)),((false,false),(false,true)))) ]
+
+abbrev numbers : List (List ℕ)
+numbers = [
+    [ 49 ], [ 50 ], [ 51 ], [ 52 ], [ 53 ], [ 54 ], [ 55 ], [ 56 ], [ 57 ], [ 49,48 ], [ 49,49 ], [ 49,50 ], [ 49,51 ], [ 49,52 ], [ 49,53 ], [ 49,54 ], [ 49,55 ], [ 49,56 ] ]
+
+abbrev pub serialize : List Tick → List (List ℕ)
+serialize = encode [ 52 ] bus numbers
+
+pub matches-block : serialize ticks ≡ block
+matches-block = refl
+
+pub unique-decoding : (xs : List Tick) → serialize xs ≡ block → xs ≡ ticks
+unique-decoding xs eq = unique [ 52 ] bus numbers xs ticks (eq ∙ sym matches-block)
+
+-- The leading reset may see arbitrary register contents and prior sticky.
+-- It suppresses alarm and clears sticky at the edge. No reset tap is read.
+abbrev zero-state : Pair
+zero-state = (false,false)
+
+abbrev update : Pair → Tick → Pair
+update u x = cond x.0.0 zero-state (shift u)
+
+abbrev levels : (Code → Bool) → Pair → Bool → Tick → Pair
+levels g u b x =
+    let a = g (code u x.0.1) in
+    cond x.0.0 zero-state (a,b || a)
+
+abbrev valid-pin : Pair → Tick → Type 0
+valid-pin u ((true,w),(p,(out,m))) = m ≡ zero-state
+valid-pin u ((false,w),(p,(out,m))) = p ≡ pins (code u w)
+
+abbrev pub Accurate : Pair → Bool → List Tick → Type 0
+Accurate u b [] = Unit {0}
+Accurate u b (x ∷ xs) =
+    let y = levels hit u b x in
+    valid-pin u x × (x.1.1.0 ≡ y) × Accurate (update u x) y.1 xs
+
+abbrev pub pulses : Pair → List Tick → List Pulse
+pulses u [] = []
+pulses u (x ∷ xs) =
+    cond x.0.0 clear (put (code u x.0.1)) ∷ pulses (update u x) xs
+
+abbrev Rows : Type 0
+Rows = List (ℕ × Bool × Bool)
+
+-- Both masks may be active on the same edge. Raw is sampled first.
+abbrev send : ℕ → Pair → Pair → Rows → Rows
+send n mask y tail =
+    let later = cond mask.1 ((n,false,y.1) ∷ tail) tail in
+    cond mask.0 ((n,true,y.0) ∷ later) later
+
+abbrev pub expected : ℕ → List Tick → Rows
+expected n [] = []
+expected n (x ∷ xs) = send n x.1.1.1 x.1.1.0 (expected (suc n) xs)
+
+abbrev pub receive : (Code → Bool) → ℕ → Pair → Bool → List Tick → Rows
+receive g n u b [] = []
+receive g n u b (x ∷ xs) =
+    let y = levels g u b x in
+    send n x.1.1.1 y (receive g (suc n) (update u x) y.1 xs)
+
+abbrev answers : (Code → Bool) → List (Site Segment) → Rows
+answers g [] = []
+answers g (s ∷ ss) = ((sample s).0,s.2,reading program g s) ∷ answers g ss
+
+pub driven : (u : Pair) → pulses u ticks ≡ timeline program order
+driven u = refl
+
+pub mask : expected 1 ticks ≡ samples selected
+unfolding beq
+mask = refl
+
+-- Compare every expected pin, every pre-edge alarm and every post-edge
+-- sticky field, including fields not selected by the read masks.
+pub reference : (u : Pair) (b : Bool) → Accurate u b ticks
+unfolding beq
+reference u b =
+    (refl,refl,(refl,refl,(refl,refl,(refl,refl,(refl,refl,(refl,refl,
+    (refl,refl,(refl,refl,(refl,refl,(refl,refl,(refl,refl,(refl,refl,
+    (refl,refl,(refl,refl,(refl,refl,(refl,refl,(refl,refl,(refl,refl,tt))))))))))))))))))
+
+pub passes : (u : Pair) (b : Bool) → expected 1 ticks ≡ receive hit 1 u b ticks
+unfolding beq
+passes u b = refl
+
+-- With *any* memoryless replacement, propagate the actual request bits
+-- through the controller. The result must agree with the chosen abstract
+-- sites in position, phase and observed value, not just in total count.
+pub correspondence : (g : Code → Bool) (u : Pair) (b : Bool) →
+    receive g 1 u b ticks ≡ answers g selected
+correspondence g u b = refl
+
+abbrev pub Accept : List Tick → (Code → Bool) → Pair → Bool → Type 0
+Accept xs g u b = expected 1 xs ≡ receive g 1 u b xs
+
+fits : (g : Code → Bool) (ss : List (Site Segment)) →
+    answers hit ss ≡ answers g ss → Fits program hit tables legal g ss
+fits g [] eq = tt
+fits g (s ∷ ss) eq =
+    let split = cons-eq-cons.0 eq in
+    (ap (λ row. row.2) split.0, fits g ss split.1)
+
+pub conclusive : (g : Code → Bool) (u : Pair) (b : Bool) →
+    Accept ticks g u b → (w : Code) → hit w ≡ g w
+conclusive g u b ok =
+    let eq = sym (passes u b ∙ correspondence hit u b) ∙ (ok ∙ correspondence g u b) in
+    λ w. seven g (fits g selected eq) w tt
+
+-- The lower bounds cover any finite list of reset segments with arbitrary
+-- direct and sticky sites. The concrete program attains both, from every
+-- initial two-state register value. No alternative decoder gets another test.
+abbrev pub Optimal : List Tick → Type 1
+Optimal xs =
+    ((u : Pair) (b : Bool) → Accurate u b xs) ×
+    ((u : Pair) → pulses u xs ≡ timeline program order) ×
+    (expected 1 xs ≡ samples selected) ×
+    ((u : Pair) (b : Bool) → Accept xs hit u b) ×
+    ((g : Code → Bool) (u : Pair) (b : Bool) → Accept xs g u b → (w : Code) → hit w ≡ g w) ×
+    (length (expected 1 xs) ≡ 7) × (length xs ≡ 18) ×
+    ((D : Type 0) (drive : D → List Code) (ds : List D) →
+        ((d : D) → Listed d ds) → Paths drive →
+        (ss : List (Site D)) → Exact drive ss →
+        (length (expected 1 xs) ≤ length ss) × (length xs ≤ length (timeline drive ds)))
+
+pub optimal : Optimal ticks
+optimal = (reference,driven,mask,passes,conclusive,refl,refl,minimum.5)
+
+pub issued-minimum : (xs : List Tick) → serialize xs ≡ block → Optimal xs
+issued-minimum xs eq = subst Optimal (sym (unique-decoding xs eq)) optimal
+
+-- Controls are identical. Move just the sticky observation from edge 3
+-- to edge 2. A false alarm at bank 9 is now silent by the next reading.
+abbrev set-read : ℕ → Bool → List Tick → List Tick
+set-read k b [] = []
+set-read zero b (x ∷ xs) = (x.0,(x.1.0,(x.1.1.0,(x.1.1.1.0,b)))) ∷ xs
+set-read (suc k) b (x ∷ xs) = x ∷ set-read k b xs
+
+abbrev pub moved : List Tick
+moved = set-read 1 true (set-read 2 false ticks)
+
+abbrev pub extra : Code → Bool
+extra w = hit w || beq true false (number w) 9
+
+pub missed-fault : (u : Pair) (b : Bool) →
+    (pulses u moved ≡ pulses u ticks) ×
+    (length moved ≡ 18) × (length (expected 1 moved) ≡ 7) ×
+    Accept moved hit u b × Accept moved extra u b ×
+    (Accept ticks extra u b → ⊥)
+unfolding beq
+missed-fault u b = (refl,refl,refl,refl,refl,
+    λ ok. false≢true (conclusive extra u b ok b9))

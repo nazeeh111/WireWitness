@@ -45,6 +45,8 @@ The [AnTT proof](../theory/components/Lib.antt) uses the [actual Rattle checker 
 
 **What remains trusted.** These are conditional theorems. The host must supply the graph and input correspondence, account for every output, and relate the original roots to the actual comparison predicates. The reset image is a separate premise. Neither Python graph extraction nor RTL elaboration is verified by the theorem. [Bit-level tests](../tests/test_components.py) compare the two translations on all 1,024 assignments to ten independent bits and check copied gates over 64 deterministic random graphs. [Native controls](../integration/line_trial/verify.py) replay the smaller questions and reject a prematurely terminated proof.
 
+The split method can copy a shared cone many times. If those copies exceed the combined size limit during discovery, WireWitness rebuilds the original single question. A recorded `per_output` proof must still replay as separate questions.
+
 ## Which words have to be tested?
 
 Within a reset segment, a word is exposed by continuous sticky observation exactly when it occurs with the reference latch still low. That includes the edge raising it. Once high, no further sticky reading in that segment distinguishes two implementations whose latches are both high.
@@ -122,6 +124,28 @@ After reset, suppose a drive can visit any two out of three words and then repea
 - [Native Rattle questions](../src/wirewitness/trial_claims.py) check the candidate tables, inclusions on quiet moves, domination by menu entries, pivot membership and all residual branches. The Python host reconstructs the graph, the fixed inputs and the question structure. A saved `prefix_cover` contains the state frontiers and residual layers, beginning at a lower bound of two.
 - [AnTT prefix induction](../theory/envelope/Lib.antt) derives domination of every raw and sticky site on arbitrary finite reset segments from the local rules. [The residual theorem](../theory/envelope/Residual.antt) deletes one actual occurrence of a reading, preserving every needed detection outside its mask. `global-bound` gives the result for every sufficient list, including repeated reads. The theorem assumes the local conditions. It does not verify the Python encoder.
 - [A constructed experiment](drive.md#two-setup-slots-three-readings) supplies the upper bound. The compiler declares a minimum only when its bounds coincide. [The independent study](../benchmarks/trial/prefix.md) includes agreements, strict improvements and exhausted work limits.
+
+## Charging individual faults
+
+[Read the AnTT statements](../theory/capacity/Lib.antt) · [Native questions](../src/wirewitness/trial_claims.py) · [Discovery](../src/wirewitness/trial_capacity.py) · [Measurements](../benchmarks/trial/capacity.md)
+
+For Boolean alarms, choose one rival per legal word. Each rival inverts just that word. Assign each a nonnegative integer price. Write `q` for the maximum charge allowed per reading. The proof needs a state allowance between zero and `q` on a set containing the reset image. For each move out of that set where the reference stays low, the successor must remain in the set. Its allowance must cover the preceding allowance plus the price of the current word. Each single word must itself cost at most `q`.
+
+A direct sample distinguishes just the corresponding single flip. During an all-low prefix, any rival detected by sticky must have fired on some occurrence of its word. The allowance bounds the sum even if occurrences repeat. After the first high, every rival that would fire on that first hit already has its sticky bit set. A discrepancy can only come from missing that hit. These local checks therefore bound the price of the distinct rivals exposed by **any single reading**, including one much later on another drive. Every sufficient experiment must distinguish all charged rivals. With total price `P`, it needs at least `ceil(P / q)` readings.
+
+The [history and site theorems](../theory/capacity/Lib.antt) prove the argument for arbitrary finite reset segments satisfying the stated local hypotheses. `more-than` uses a strict inequality to rule out an integer budget. `minimum` goes further for the abstract three-bank controller. It constructs the transition, price and sufficiency proofs for two legal segments and three sticky readings, against all functions from the four codes to a Boolean. It also gives the universal lower bound. Its segments list the latest word first. It does not establish a translation from the SystemVerilog or a byte binding to this testbench.
+
+**Discovery.** A positive price on a quiet cycle could accumulate without bound. The proposer charges zero to each word on such a cycle and one to other words seen before a hit. A longest-path allowance on the resulting graph determines `q`. Positive words and words visible only after a hit get price `q`. This is one feasible pricing strategy. The host checks the recorded inequalities without recomputing a longest path. The native question reconstructs every single-flip truth table and checks local sums, closure and the strict total threshold. The decoder currently supports up to 128 legal words, 1,024 moves and `q` through 128.
+
+### Reusing prices for clocks
+
+For a scaled certificate, each step after the mandatory initial reset supplies `q` units. A direct reading supplies either zero or one extra unit, as specified by `clock_direct_debit`. A clock credit is attached to each reachable pair of control state and sticky level. Every legal arc, including a later reset, must pay its hit fees and the destination credit from these units and its source credit.
+
+`scaled-bill` telescopes these inequalities along any walk that covers the obligations. `scaled-clocks` excludes `b` steps after reset when the total fees exceed `q × b` plus the permitted extra units and the starting credit. The resulting lower bound is `b + 2` clocks including reset. Both statements assume the walk, coverage and debit bound. In the zero-debit case use an identically zero surcharge and a zero cap, irrespective of how many direct readings are taken. As for the integer certificate, [coverage](#from-arbitrary-readings-to-a-coverage-theorem) and the host construction of the graph matter.
+
+For an eleven-bank example `q = 2`. Each bank word has clock fee three, denial has fee two and the extra first-rise obligation has fee zero. A quiet state with one unit already used has one left. This credit also works after the first rise, even with no extra debit. Sixteen more clocks after reset can pay at most `2 × 16 + 2 = 34`, short of the required `11 × 3 + 2 = 35`. Eighteen clocks suffice.
+
+A fresh search can try to attain the prices directly. It chooses a new quiet word first, preferring a successor with more credit, and resets when no fresh word is available. Above eight groups this shortcut can avoid the search over subsets. It must reach both bounds. Otherwise the ordinary planner runs. The host can still use a better scaled clock price on an existing drive. Exhausting the optional question size budget leaves the earlier method available. Replay requires the exact declared proof. Scaled proofs and sparse corrections cannot be combined. A replayed `read_capacity` does not rely on discovering the same prices again.
 
 ## From downloaded commands to a minimum
 

@@ -4,6 +4,8 @@ The AXI skid buffer has 16 reachable combinations of its four control pins. An u
 
 The [prefix cover study](prefix.md) separately measures the lower bound for total readings on 10,192 small graphs and target combinations, including cases where the original packing is loose.
 
+[Single-word prices](capacity.md) bound how much a reading can reveal. The same calculation suggests a drive and a clock proof. See the 127-word graph, small exhaustive controls and examples where the bound is loose.
+
 ## Independent results
 
 Each pair is **direct alarm readings / clocks**. Minimize direct readings first, then clocks including the mandatory first clear and every later clear. A direct reading sees the alarm just before an active edge. A sticky reading sees the updated latch just after it. The mixed test permits any number of sticky readings at zero cost. The direct-only baseline also chooses when to sample and can skip arbitrary edges. It has no access to sticky.

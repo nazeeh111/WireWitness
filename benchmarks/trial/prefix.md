@@ -25,6 +25,8 @@ All 10,192 host bounds matched the reference minimum. We deliberately request pr
 
 ## Growth and fallback
 
+This table isolates the prefix algorithm. It preserves the eight cases that saw no improvement at the original limits. The [separate price study](capacity.md) revisits the same cases with a different certificate. The current compiler can use both methods.
+
 Vary the number of banks and setup slots in an abstract graph. Each ordinary command chooses a bank or denial, with only denial after expiry. The exact answer is one for the denial plus the number of slots-long groups needed to contain every bank, rounding up. Partition the banks across reset segments to achieve it. Pairwise separation gives two on all 17 graphs. The prefix search closes nine. The rest retain two.
 
 | Banks | Slots | Exact | Prefix result including fallback | Menu entries | NAND gates | Median ms | Peak KiB |

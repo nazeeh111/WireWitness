@@ -28,7 +28,7 @@ jobs:
           github-token: ${{ github.token }}
       - name: Prove and compile the kernel with pinned community dependencies
         run: ulimit -v 8388608 && make community JOBS=2
-      - name: Compare direct and sticky prices on 6272 machines and check 90 native questions
+      - name: Check both byte grammars, both schedules, model and stronger optimality theorem
         run: |
           set -euo pipefail
           export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
@@ -47,9 +47,27 @@ jobs:
           trap report EXIT
           : > build/action.log
           exec > >(tee -a build/action.log) 2>&1
-          python3 -B benchmarks/trial/capacity.py --out build/capacity.json
-          python3 -B benchmarks/trial/capacity.py --audit build/capacity.json --native
-      - name: Record the measurements result for independent reproduction
+          python3 -B tools/check_issued.py --case wide-boolean
+          python3 -B - <<'PY'
+          from pathlib import Path
+          import json,sys,tempfile
+          sys.path[:0]=['tests','tools']
+          import check_site_rejections as q
+          import check_issued_rejections as i
+          with tempfile.TemporaryDirectory(prefix='ww-programs-') as name:
+              d=Path(name)
+              result=q.check(d,'commands',[])
+              for report in [q.check(d,'eleven',q.ELEVEN),i.check(d),i.check(d,wide=True)]:
+                  assert all(result[k]==report[k] for k in ('tools','upstream'))
+                  result["libraries"].update(report["libraries"])
+          libs=result["libraries"]
+          assert set(libs)=={'eleven','commands','issued','wide'}
+          assert sum(len(v['claims']) for v in libs.values())==40
+          assert all(a["kernels"]==["new","proved"] and not a["native_items"] and not a["axioms"] for lib in libs.values() for a in lib["claims"].values())
+          Path('build/eleven.json').write_text(json.dumps(result,sort_keys=True,indent=2)+'\n')
+          print({name:(a['declarations'],len(a['claims'])) for name,a in libs.items()})
+          PY
+      - name: Record the theorems result for independent reproduction
         run: |
           set -euo pipefail
           export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
@@ -71,89 +89,16 @@ jobs:
           python3 -B - <<'PY'
           import json,zlib,base64,hashlib
           from pathlib import Path
-          src=Path('build/capacity.json')
+          src=Path('build/eleven.json')
           if src.is_dir():
               data=json.dumps({p.name:p.read_text() for p in sorted(src.iterdir()) if p.name!='report.html'}, separators=(',',':')).encode()
           else:
               data=src.read_bytes()
           compressed=base64.b64encode(zlib.compress(data,level=9)).decode()
-          print("::notice title=measurements::ww-trial measurements "+hashlib.sha256(data).hexdigest()+" "+str(len(compressed)))
+          print("::notice title=theorems::ww-trial theorems "+hashlib.sha256(data).hexdigest()+" "+str(len(compressed)))
           for start in range(0,len(compressed),3650):
-              head=f'measurements-{start}'
-              line=f'ww-trial-chunk measurements {start} '+compressed[start:start+3650]
-              if start<3650*9:
-                  print(f"::notice title={head}::{line}")
-              else:
-                  print(line)
-          PY
-      - name: Compile the larger setup-window hardware and reopen the exported evidence
-        run: |
-          set -euo pipefail
-          export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
-          export PYTHONPATH="$GITHUB_WORKSPACE/src"
-          report() {
-            rc=$?
-            if [ "$rc" -ne 0 ];then
-              python3 -B - <<'ERROR_NOTE'
-          from pathlib import Path
-          txt=Path("build/action.log").read_text(errors="replace")[-3050:]
-          print("::error::"+txt.replace("%","%25").replace("\n","%0A").replace("\r","%0D"))
-          ERROR_NOTE
-            fi
-            exit "$rc"
-          }
-          trap report EXIT
-          : > build/action.log
-          exec > >(tee -a build/action.log) 2>&1
-          mkdir build/lab
-          cp examples/trial/boot_window/wide.json build/lab/project.json
-          cp examples/trial/boot_window/wide_window.sv build/lab/
-          python3 -B - <<'PY'
-          from pathlib import Path
-          import sys
-          sys.path.insert(0,'tools')
-          import drive_lab as d
-          folder=Path("build/lab").resolve()
-          d.run([d.ROOT/"ww","trial","project.json","--family","boolean","--keep-pins","--timeout","300","-o","evidence"],folder)
-          d.run([d.ROOT/"ww","trial","project.json","--replay","evidence"],folder)
-          data=d.load(folder/"evidence")
-          folder.joinpath("archive").mkdir()
-          for k,value in data.items():
-              print(k,len(value),d.digest(value))
-              folder.joinpath("archive",k).write_bytes(value)
-          PY
-      - name: Record the wide result for independent reproduction
-        run: |
-          set -euo pipefail
-          export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
-          export PYTHONPATH="$GITHUB_WORKSPACE/src"
-          report() {
-            rc=$?
-            if [ "$rc" -ne 0 ];then
-              python3 -B - <<'ERROR_NOTE'
-          from pathlib import Path
-          txt=Path("build/action.log").read_text(errors="replace")[-3050:]
-          print("::error::"+txt.replace("%","%25").replace("\n","%0A").replace("\r","%0D"))
-          ERROR_NOTE
-            fi
-            exit "$rc"
-          }
-          trap report EXIT
-          : > build/action.log
-          exec > >(tee -a build/action.log) 2>&1
-          python3 -B - <<'PY'
-          import json,zlib,base64,hashlib
-          from pathlib import Path
-          src=Path('build/lab/archive')
-          if src.is_dir():
-              data=json.dumps({p.name:p.read_text() for p in sorted(src.iterdir()) if p.name!='report.html'}, separators=(',',':')).encode()
-          else:
-              data=src.read_bytes()
-          compressed=base64.b64encode(zlib.compress(data,level=9)).decode()
-          print("::notice title=wide::ww-trial wide "+hashlib.sha256(data).hexdigest()+" "+str(len(compressed)))
-          for start in range(0,len(compressed),3650):
-              head=f'wide-{start}'
-              line=f'ww-trial-chunk wide {start} '+compressed[start:start+3650]
+              head=f'theorems-{start}'
+              line=f'ww-trial-chunk theorems {start} '+compressed[start:start+3650]
               if start<3650*9:
                   print(f"::notice title={head}::{line}")
               else:

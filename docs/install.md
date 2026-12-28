@@ -14,19 +14,19 @@ The measured EDA environment was [OSS CAD Suite 2026-10-25](https://github.com/Y
 
 Run `./ww` directly from this checkout. The host uses the Python standard library. A wheel or `python3 -m pip install .` gives the `wirewitness` command. The wheel contains the host, offline studio, fonts and examples. Install the native checker separately.
 
-[Download the latest release](https://github.com/nazeeh111/WireWitness/releases/latest). These instructions target the 0.10.0 distribution. The Linux archive includes both native executables. The wheel and a plain source checkout require the [checker package](#wheel-and-standalone-checker) or a local build. For earlier releases use the instructions at the corresponding tag.
+[Download the latest release](https://github.com/nazeeh111/WireWitness/releases/latest). These instructions target the 0.11.0 distribution. The Linux archive includes both native executables. The wheel and a plain source checkout require the [checker package](#wheel-and-standalone-checker) or a local build. For earlier releases use the instructions at the corresponding tag.
 
 ## Linux download with native checker
 
-The [0.10.0 Linux release](https://github.com/nazeeh111/WireWitness/releases/tag/v0.10.0) includes a compact source archive with the two checked x86-64 Linux programs, redistribution notices and build receipts. Use an [x86-64-v3 Linux host](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/docs/THREAT_MODEL.md) with Python 3.10+ and the EDA tools above. The archive omits the bootstrap kit and proof caches. The separate wheel contains the Python host only. GitHub's automatic source snapshots omit both executables.
+The [0.11.0 Linux release](https://github.com/nazeeh111/WireWitness/releases/tag/v0.11.0) includes a compact source archive with the two checked x86-64 Linux programs, redistribution notices and build receipts. Use an [x86-64-v3 Linux host](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/docs/THREAT_MODEL.md) with Python 3.10+ and the EDA tools above. The archive omits the bootstrap kit and proof caches. The separate wheel contains the Python host only. GitHub's automatic source snapshots omit both executables.
 
-The [0.10.0 installation check](https://github.com/nazeeh111/WireWitness/actions/runs/52222713856) starts without a source checkout. It installs the published wheel, rebuilds both native programs byte for byte, rechecks the release theorems and runs the downloaded experiments. The [0.9.0 check](https://github.com/nazeeh111/WireWitness/actions/runs/52097331412) is retained for comparison. The additional [proof of the AXI commands](trial-proof.md#from-downloaded-commands-to-a-minimum) lives in the current source tree and uses the same 0.10.0 testbench.
+Each release identifies its source commit. The [release checks](../RELEASING.md) exercise the extracted archive and a clean wheel installation. For a run starting with the previous published build, see the [0.10.0 installation check](https://github.com/nazeeh111/WireWitness/actions/runs/52222713856).
 
 Start in an empty directory. This example verifies the download against the published checksum, selects both included executables explicitly and replays a generated mailbox trigger. It needs `curl`, `sha256sum` and `tar`.
 
 ```sh
 set -eu
-version=0.10.0
+version=0.11.0
 base=https://github.com/nazeeh111/WireWitness/releases/download/v$version
 pkg=wirewitness-$version-linux-x86_64
 curl -fLO "$base/$pkg.tar.gz"
@@ -53,7 +53,7 @@ On the same Linux platform you can also install the Python host in an environmen
 
 ```sh
 set -eu
-version=0.10.0
+version=0.11.0
 base=https://github.com/nazeeh111/WireWitness/releases/download/v$version
 wheel=wirewitness-$version-py3-none-any.whl
 checker=wirewitness-kernel-linux-x86_64
@@ -84,6 +84,8 @@ wirewitness trial lab/project.json --history 0 --replay five
 Expect five clocks and two sticky readings. The history override selects a combinational trigger. Preserve it on replay.
 
 ### Upgrades
+
+**From 0.10.0** · The native checker and replay programs are unchanged. Use a fresh directory for new builds. The [upgrade test](../tests/check_trial_upgrade.py) creates an ordinary mailbox result and a trigger test with the previous distribution. It replays both with 0.11.0 and checks that the previous files remain byte-identical. Rebuilding the setup-window test can improve its certified lower bound without changing its hardware. Use [the trigger lab](drive.md) for the new examples.
 
 **From 0.9.0** · The native checker pair is unchanged. Keep both executables and your existing evidence directories. Replay a known result before issuing new evidence. The [trial compiler](drive.md) uses its own bundle and accepts a compatible exact, zero-history, zero-delay build through `--from-build DIR`. Use a fresh directory for its output.
 

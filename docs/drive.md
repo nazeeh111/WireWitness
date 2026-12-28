@@ -80,7 +80,7 @@ Start with a [project](projects.md) describing single-clock RTL and a Boolean ev
 - `--from-build DIR` replays a checked zero-age build and keeps its detector. This option and `--keep-pins` are mutually exclusive.
 - `--family boolean` tests against every combinational function on the legal pin words. `--family cube` tests constants and ANDs of positive or negated pins. It requires a reference expressible in this smaller class on the legal words.
 - `--raw-budget N` permits up to N pre-edge alarm readings to shorten the test. If N is too small, `over_budget` reports the minimum needed and gives a test at that price.
-- `--drive-limit N` bounds stored search states. At the limit the planner can use independent prefixes from reset. Check the clock interval before calling this fallback shortest.
+- `--drive-limit N` bounds stored states in product search. A constructive drive can still succeed with `--drive-limit 0`. At the limit the planner can use independent prefixes from reset. Check the clock interval before calling this fallback shortest.
 - `--no-eda` omits the separate EDA validations for this invocation. Both native programs remain mandatory. The JSON printed by `--json` reports EDA status separately from the saved mathematical report.
 
 Try the same trigger with two access budgets.
@@ -121,9 +121,25 @@ A [two-register controller](../examples/trial/boot_window/boot_window.sv) accept
 ./ww replay build/banks/closed.ww
 ```
 
-Open `build/banks/report.html` or choose **Setup window** in the [lab](https://nazeeh111.github.io/WireWitness/drive.html). In the reading puzzle, choose two tiles. Two pairs test all three banks but miss denial. A pair and a denial leave one bank untested. The waveform shows how **three sticky readings, zero direct reads and six clocks** settle every case. A reset is needed before the first slot and another before the third distinct bank. A further ordinary edge must test denial. The puzzle is separate from the waveform controls.
+Open `build/banks/report.html` or open the [setup window](https://nazeeh111.github.io/WireWitness/drive.html?case=window-boolean). In the reading puzzle, choose two tiles. Two pairs test all three banks but miss denial. A pair and a denial leave one bank untested. The waveform shows how **three sticky readings, zero direct reads and six clocks** settle every case. A reset is needed before the first slot and another before the third distinct bank. A further ordinary edge must test denial. The puzzle is separate from the waveform controls.
 
-On a larger graph, this argument can run out of room. The [scaling study](../benchmarks/trial/prefix.md) includes cases where the compiler reports two as a lower bound while an independent argument proves seven or more.
+The [prefix benchmark](../benchmarks/trial/prefix.md) preserves eight larger cases where enumerating possible groups ran out of room. The compiler can also use a short list of prices, one per wrong word, to bound how much a reading can reveal.
+
+## Eleven banks in eighteen clocks
+
+[Open the larger controller](https://nazeeh111.github.io/WireWitness/drive.html?case=wide-boolean). Each reset buys two slots for testing eleven banks. The code `1011` means denial. Start with six readings enabled. Turn on the last reading and switch off the one at edge 4. A trigger that misses every denial now passes.
+
+A bank error is worth one point. A missed denial is worth two. Every reading on any drive is worth at most two, even a sticky reading after a long wait. Eleven banks plus denial cost thirteen points. **Six readings can cover at most twelve.** The panel counts each single-word error once. The waveform checks all 4,096 possible tables, including errors on several words.
+
+```sh
+./ww trial examples/trial/boot_window/wide.json --keep-pins --drive-limit 0 -o build/eleven
+./ww trial examples/trial/boot_window/wide.json --replay build/eleven
+./ww replay build/eleven/closed.ww
+```
+
+Here the compiler constructs a test without searching subsets of outstanding errors. It uses seven sticky readings and no direct ones. Its [clock proof](trial-proof.md#reusing-prices-for-clocks) shows that even unlimited direct access cannot improve the 18-clock length. Only the control graph planner bypasses product search. RTL import and monitor generation still use their normal tools.
+
+The JSON field `read_bound_method` names the extra certificate when the pairwise price improves. `read_capacity` uses per-word prices. Small reports show the points for up to 32 words, 24 readings and 12 pins. The checks still apply when the panel is omitted. The [measurements](../benchmarks/trial/capacity.md) include failures to reach a tight price.
 
 ## Assumptions and limits
 

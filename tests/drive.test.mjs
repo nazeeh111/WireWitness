@@ -23,7 +23,7 @@ test("The offline page pins its complete script and needs no network connection"
   assert.ok(html.includes("script-src 'sha256-"+sha(script).digest("base64")+"'"));
   assert.ok(html.includes("default-src 'none'"));
   assert.ok(!html.includes("connect-src"));
-  assert.deepEqual(items.map(x=>x.slug),["quiet-cube","quiet-boolean","free-boolean","long","short","window-boolean"]);
+  assert.deepEqual(items.map(x=>x.slug),["quiet-cube","quiet-boolean","free-boolean","long","short","window-boolean","wide-boolean"]);
   assert.equal(model.path([0,0,1,0]),"M0 36 H100 H200 V8 H300 V36 H400");
 });
 
@@ -95,7 +95,7 @@ for(const item of items) {
   });
 }
 
-async function load(config,width) {
+async function load(config,width,search="") {
   assert.equal(sha(readFileSync(library)).digest("hex"),"0f4d0c736eac11c98c1d7b7a041a0c36c8d5aa706dfeae64d84747d8b333f3d3");
   const {parseHTML}=await import(pathToFileURL(library));
   const {document}=parseHTML(html);
@@ -103,7 +103,7 @@ async function load(config,width) {
   const get=id=>document.getElementById(id);
   if(config)get("experiment").textContent=JSON.stringify(config);
   if(width)Object.defineProperty(get("edges"),"clientWidth",{value:width});
-  const context=vm.createContext({document,URL:{
+  const context=vm.createContext({document,location:{search},URLSearchParams,URL:{
     createObjectURL(x){saved.push(x);return "blob:drive";},revokeObjectURL(){}
   },Blob,atob,Uint8Array,Uint32Array,setTimeout(){},console});
   new vm.Script(script,{filename:"drive.js"}).runInContext(context);
@@ -222,6 +222,61 @@ test("All 16 bank-group selections explain the bound without changing the export
   const old=await load({lab:false,items:[items[0]]});
   assert.equal(old.get("cover").hidden,true);
   assert.match(old.text("method"),/No single reading/);
+});
+
+test("Every edit to the eleven-bank readings updates the points and the waveform together",{skip},async()=>{
+  const entry=items[6];
+  const {get,text,click,saved}=await load({lab:true,items:[entry]},265);
+  assert.equal(get("cover").hidden,true);
+  assert.equal(get("prices").hidden,false);
+  assert.equal(text("price-title"),"Why at least 7 readings?");
+  assert.equal(text("price-math"),"6 × 2 = 12 points · 13 required");
+  assert.match(text("length"),/minimum at any raw budget/);
+  assert.equal(text("price-result"),"12 of 13 points · 1 point short");
+  assert.match(text("price-0"),/1001 \+ 1010/);
+  assert.match(text("price-1"),/1011/);
+  click("all");
+  click("price-1");
+  assert.equal(text("price-result"),"11 of 13 points · 2 points short");
+  assert.equal(text("verdict"),"1 fault fits");
+  assert.equal(get("site-1").getAttribute("aria-pressed"),"false");
+  click("experiment-download");
+  const code=await saved[0].text();
+  assert.ok(code.endsWith(entry.r.readings[1].monitor));
+  click("site-1");
+  assert.equal(get("price-1").getAttribute("aria-pressed"),"true");
+  assert.equal(text("result"),"Conclusive");
+  click("clear");
+  let previous=0;
+  for(let k=0;k<128;k++) {
+    const mask=k^(k>>1);
+    if(k)click("price-"+Math.log2(mask^previous));
+    previous=mask;
+    let paid=0;
+    for(let i=0;i<7;i++) {
+      const enabled=Boolean(mask&(1<<i));
+      assert.equal(get("price-"+i).getAttribute("aria-pressed"),String(enabled));
+      if(enabled)paid+=i===6?1:2;
+    }
+    assert.ok(text("price-result").startsWith(paid+" of 13 points"));
+    assert.equal(text("result"),paid===13?"Conclusive":"Ambiguous");
+  }
+  // On an arbitrary drive one word may be observable at several edges.
+  // Give two sites the same exposure and verify that it is counted once.
+  const overlap=structuredClone(entry);
+  overlap.r.readings[6]={...overlap.r.readings[0]};
+  const both=await load({lab:false,items:[overlap]});
+  assert.equal(both.text("price-result"),"12 of 13 points · 1 point short");
+  both.click("price-0");
+  assert.equal(both.text("price-result"),"12 of 13 points · 1 point short");
+});
+
+test("Direct experiment links select a checked case and unknown names open the first",{skip},async()=>{
+  const lab={lab:true,items};
+  const wide=await load(lab,420,"?case=wide-boolean");
+  assert.equal(wide.text("title"),"Eleven banks, seven readings");
+  const missing=await load(lab,420,"?case=unknown");
+  assert.equal(missing.text("title"),"When sticky stays high");
 });
 
 test("Local reports open with the certified selection, show budget failures and treat names as text",{skip},async()=>{

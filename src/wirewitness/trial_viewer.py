@@ -66,6 +66,14 @@ def case(files, binding, *, project=None, title=None, intro=None, slug="trial", 
         choices = trial_cover.boolean_menu(len(r["legal_words"]), proof)
         if len(choices) <= 12:
             r["one_read_masks"] = choices
+    if (
+        r.get("read_bound_method") == "read_capacity"
+        and len(r["legal_words"]) <= 32
+        and len(r["readings"]) <= 24
+        and pins <= 12
+    ):
+        prices = json.loads(files["trial.json"])["read_capacity"]
+        r["read_prices"] = {"cap": prices["cap"], "fees": prices["prices"]}
     for reading in r["readings"]:
         reading["monitor"] = fault_monitor(pins, reading["flips"], r["alarm_words"], r["alarm_family"])
         reading["flips"] = list(map(bits, reading["flips"]))

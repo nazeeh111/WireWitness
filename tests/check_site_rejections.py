@@ -53,6 +53,10 @@ CAPACITY = [
 ]
 
 
+ELEVEN = [
+    ("Lib.antt", "seven", "(first,1,false)", "(first,0,false)"),
+]
+
 COMPONENTS = [
     ("Copy.antt", "witness", "smaller = [ (0,1), (2,1) ]", "smaller = [ (0,1), (2,0) ]"),
     (
@@ -115,3 +119,4 @@ if __name__ == "__main__":
         check(Path(name), "envelope", COVER)
         check(Path(name), "components", COMPONENTS)
         check(Path(name), "capacity", CAPACITY)
+        check(Path(name), "eleven", ELEVEN)

@@ -354,7 +354,7 @@ const Drive = (() => {
     set("simulate","Save experiment.sv beside the evidence/ directory. It contains the displayed fault and your current reading choices. These commands use Icarus to write trial.vcd in the working directory. Use a fresh folder.");
   }
 
-  function update() {plot();edgeInfo();outcome();}
+  function update() {plot();edgeInfo();outcome();refreshPrices?.();}
 
   function download(name,content,type) {
     const a=make("a");
@@ -407,13 +407,73 @@ const Drive = (() => {
     score();
   }
 
+  // Prices bound one reading on *any* drive. The groups below are
+  // reconstructed on this drive by flipping a single truth-table cell.
+  let refreshPrices;
+  function pricePanel() {
+    const panel=get("prices"), into=get("price-rows");
+    clear(into);
+    const book=r.read_prices;
+    refreshPrices=null;
+    panel.hidden=!book;
+    if(!book)return;
+    const {cap,fees}=book;
+    const labels=r.legal_words;
+    const total=fees.reduce((n,f)=>n+f,0);
+    const fewer=r.read_lower-1;
+    set("price-title","Why at least "+r.read_lower+" readings?");
+    set("price-hint",(item.slug==="wide-boolean"?
+      "Each bank is worth one point. A low sticky reading can test two banks. A missed denial on 1011 is worth two points and needs a separate reading. ":
+      "Give each single-word error its checked price in points. ")+
+      "On any legal drive, one reading can rule out at most "+cap+" points. "+
+      "Try switching readings off here or on the waveform.");
+    set("price-math",fewer+" × "+cap+" = "+(fewer*cap)+" points · "+total+" required");
+    const rows=r.readings.map(()=>[]);
+    for(let j=0;j<labels.length;j++){
+      const other=Drive.rival(r.steps,[labels[j]]);
+      r.readings.forEach(({edge,signal},i)=>{
+        if(r.steps[edge-1][signal]!==other[edge-1][signal])rows[i].push(j);
+      });
+    }
+    const buttons=rows.map((group,i)=>{
+      const entry=r.readings[i];
+      const button=make("button");
+      const names=group.map(j=>labels[j]||"∅");
+      const points=group.reduce((n,j)=>n+fees[j],0);
+      const value=points+(points===1?" pt":" pts");
+      button.id="price-"+i;
+      button.setAttribute("aria-label",site(entry)+". Detects single flips on "+
+        (names.join(", ")||"no words")+". "+value);
+      button.append(make("span","",name(entry.signal)+" "+entry.edge),
+        make("b","",names.join(" + ")||"—"),make("span","",value));
+      button.addEventListener("click",()=>toggle(i,false));
+      into.append(button);
+      return button;
+    });
+    refreshPrices=()=>{
+      const seen=new Set();
+      rows.forEach((group,i)=>{
+        pressed(buttons[i],chosen.has(i));
+        if(chosen.has(i))group.forEach(j=>seen.add(j));
+      });
+      const paid=Array.from(seen).reduce((n,j)=>n+fees[j],0);
+      const gap=total-paid;
+      set("price-result",paid+" of "+total+" points · "+(gap?
+        gap+(gap===1?" point short":" points short"):
+        "all priced errors ruled out"));
+      get("price-result").className=gap?"":"complete";
+    };
+  }
+
   function describe() {
     const cube=r.alarm_family==="cube";
     const family=cube?"conjunctions of signed pins, including constants":"Boolean functions of the pins";
     const allSticky=r.sticky_sufficient?"Sticky alone can distinguish all of them.":
       "Even unlimited sticky readings can miss a fault.";
     cover();
-    const labTitle=item.slug==="window-boolean"?"Two slots, three readings":
+    pricePanel();
+    const labTitle=item.slug==="wide-boolean"?"Eleven banks, seven readings":
+      item.slug==="window-boolean"?"Two slots, three readings":
       item.slug==="short"||item.slug==="long"?"Spend a read, save four clocks":
       item.slug==="quiet-cube"?"When sticky stays high":"What can hide after a hit?";
     set("title",lab?labTitle:item.title);
@@ -425,7 +485,8 @@ const Drive = (() => {
     set("direct",r.raw_edges.length===r.minimum_raw?r.minimum_raw+" · minimum":
       r.raw_edges.length+" used · minimum "+r.minimum_raw);
     set("length",r.clocks+(r.clock_optimal?" · minimum":" · lower bound "+r.clock_lower)+
-      " at ≤"+r.clock_bound_at_raw+" raw");
+      (r.clock_direct_debit===0&&r.clock_optimal&&!r.raw_edges.length?
+        " at any raw budget":" at ≤"+r.clock_bound_at_raw+" raw"));
     set("total",r.readings.length+(r.read_optimal?" · minimum on any drive":
       r.read_optimal_on_drive?" · minimum here":" · lower bound "+r.read_lower_on_drive));
     const warnings=[];
@@ -519,7 +580,11 @@ const Drive = (() => {
   });
   get("switch").hidden=items.length===1;
   controls.addEventListener("change",()=>load(Number(controls.value)));
-  load(0);
+  const link=lab&&typeof location!=="undefined"?
+    new URLSearchParams(location.search).get("case"):null;
+  const initial=Math.max(0,items.findIndex(item=>item.slug===link));
+  if(initial)controls.selectedIndex=initial;
+  load(initial);
   if(typeof ResizeObserver!=="undefined"){
     new ResizeObserver(()=>{
       if(capacity()!==span){center();plot();}
