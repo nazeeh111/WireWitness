@@ -1,0 +1,34 @@
+{
+  "induction": {
+    "engine": "yosys-sat",
+    "inputs_sha256": {
+      "draw_line_1d.sv": "716f734eedb952c61c253d40bf4803d9e2cec7b4350bee589da48433c8edd326",
+      "line_relation.sv": "f2ce884dcae2d6909696aadaf55f48e4c1eec02f4794cc9ea62430142cdf265a",
+      "line_source.sv": "bc3cb89cb7c75f5a3fab1ed1bc89e85bb53b511e4d8be634bc76794ad5ba7010"
+    },
+    "inverted_busy_rejected_at": 3,
+    "reached": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "reset": true,
+    "script_sha256": "02af3a31c872561698632a69431e584c1af02f6da703b87b2fac90c365a4189f",
+    "step": true,
+    "visible": true
+  },
+  "inverted": {
+    "rejected": "LINE busy mismatch edge=2 expected=1 got=0"
+  },
+  "source": {
+    "coordinates": 90,
+    "edges": 165,
+    "instrumented": false,
+    "ordinary": 129,
+    "samples_sha256": "6fd191fdd1ad17887eaf026212ec3dc5d12a2664847b7406eb02bc9ad3d26867",
+    "traces": 30
+  }
+}
