@@ -165,28 +165,52 @@ For the local web server, `make test-live` checks origin rejection, compiles RTL
 [Anthropic’s Rattle instructions](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/README.md) are authoritative for platform requirements. At the pinned revision, target x86-64 Linux with AVX2. Bootstrap needs rustup, GCC, Bazelisk installed as `bazel`, network access and substantial resources. Upstream estimates 32 GiB of memory and four to six hours to build the compiler. Use a checkout path without spaces for Bazel.
 
 ```sh
+set -eu
 make source
 make bootstrap
-make kernel JOBS=2
+make reprove JOBS=2
+export WIREWITNESS_KERNEL="$PWD/build/reproved/wirewitness-kernel"
+export WIREWITNESS_REPLAY="$PWD/build/reproved/wirewitness-replay"
 ./ww doctor
 ```
 
 `make source` fetches revision `3237c1496bb7566637d2bacf51c67d8c984d4e56` under `build/rattle`. Review that source and [the bootstrap trust assumptions](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/bootstrap/README.md) before running it. If needed, build the two proof tools from the same source using the upstream Rust toolchain.
 
 ```sh
+set -eu
 (cd build/rattle/antt && cargo build --release --locked --package antt --package antt-core)
 export PATH="$PWD/build/rattle/antt/target/release:$PATH"
 make check-logic
 make quote
 ```
 
-The upstream external-module recipe is in [MODULE.bazel](../MODULE.bazel) and [kernel/BUILD.bazel](../kernel/BUILD.bazel). The flag `--define checked=off` disables taking **cached upstream proofs**. Rattle’s proved binary rule still runs its theorem and verdict steps. This source-bootstrap route has not been exercised on the development host. The direct route below was exercised.
+The upstream external-module recipe is in [MODULE.bazel](../MODULE.bazel) and [kernel/BUILD.bazel](../kernel/BUILD.bazel). `make reprove` uses the compiler from `build/rattle/rattle/build/rattle` and assembles a second proved target for replay. It leaves both tested programs and a receipt in a new `build/reproved` directory. Use `make kernel` only to build the discovery kernel. On its own it cannot pass `doctor` or issue a trial. The complete upstream compiler bootstrap has not been run for this release. The same two Bazel targets have been exercised with the pinned compiler below.
+
+## Rebuild without downloaded proof archives
+
+To check the published native binaries without accepting the community library proofs, start with a fresh source tree on x86-64-v3 Linux, Git, Bash, GCC, Make, curl, Python 3.10+, Bazelisk as `bazel` and the pinned EDA tools. Allow several GiB of temporary space. Keep the build outside paths containing spaces. The command explicitly trusts the [pinned compiler archive](../tools/deps.py). The upstream compiler remains an assumption.
+
+```sh
+set -eu
+make reprove-release JOBS=2
+export WIREWITNESS_KERNEL="$PWD/build/reproved/wirewitness-kernel"
+export WIREWITNESS_REPLAY="$PWD/build/reproved/wirewitness-replay"
+./ww doctor
+./ww replay docs/evidence/mailbox/closed.ww
+```
+
+Require a successful build, the message `Reproduced the recorded release binaries` and a new `build/reproved/reprove.json` receipt. Then check for `Confined replay passed` from `doctor`. An older working pair cannot establish that this run succeeded.
+
+The [driver](../tools/reprove.py) uses a temporary workspace and a fresh Bazel output base with [`checked=off`](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/bazel/checked.bzl). It rebuilds both logic layers and seven libraries, inspects the execution log and compares the two program theorems with the release records. It feeds those new dependencies to the ordinary build driver under the release memory limit. All interface, theorem and executable digests must match. See [the comparison and trust boundary](verification.md#fresh-dependency-proofs).
+
+The source checkout and tool download remain in `build/`. Bazelisk and Bazel may keep their ordinary tool and repository downloads. The temporary proof tree is discarded. Neither route overwrites existing results. To repeat the comparison, give `python3 -B tools/reprove.py --accept-community-compiler --compare-release --jobs 2` a new `--out` directory and adjust both paths above.
 
 ## Community bootstrap
 
 This is an explicit trust decision. [Community releases](https://github.com/suryarajendhran/rattle-builds/releases/tag/rattle-3237c1496) supply a Linux compiler and cached dependency proofs. SHA-256 checks pin those bytes. They do not authenticate the builder or establish source correspondence.
 
 ```sh
+set -eu
 make community
 export PATH="$PWD/build/community:$PATH"
 ./ww doctor
@@ -197,9 +221,10 @@ make replay-proof
 
 `make community` downloads the upstream sources plus about 620 MiB of archives, and needs several GiB of working space. It only writes under `build/`. [deps.py](../tools/deps.py) verifies the downloads before selecting regular files. [build_kernel.py](../tools/build_kernel.py) checks the locked x86 model, reproduces the logic source hashes, builds seven library interfaces and runs Rattle `theorem` and `verdict` for WireWitness. Both positive and negative test frames must behave as expected before installation.
 
-The direct driver builds both checkers. The upstream Bazel target builds the original kernel. For repeat builds, keep the installed pair available and use fresh paths.
+The direct driver builds both checkers. For repeat builds, keep the installed pair available and use fresh paths.
 
 ```sh
+set -eu
 python3 tools/build_kernel.py --work build/second
 python3 tools/build_kernel.py --replay --work build/second-replay
 WIREWITNESS_KERNEL="$PWD/build/second/wirewitness-kernel" \
@@ -213,6 +238,7 @@ A failed step leaves its inputs and diagnostic files in place. Choose another fr
 The compiler can emit different executable bytes depending on whether it has room for its optimization tables. The published Linux pair uses an 8 GiB address-space ceiling during compilation. To reproduce that mode, run this instead of the earlier `make community` in a fresh checkout under Bash on x86-64 Linux.
 
 ```sh
+set -eu
 (ulimit -v 8388608 && make community JOBS=2)
 export PATH="$PWD/build/community:$PATH"
 ./ww doctor

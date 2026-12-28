@@ -196,7 +196,7 @@ def prepare_output(path):
 
 
 def main():
-    p = argparse.ArgumentParser(description=__doc__)
+    p = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     p.add_argument("--upstream", type=Path, default=BUILD / "rattle")
     p.add_argument(
         "--accept-community-sdk",
