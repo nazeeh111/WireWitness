@@ -10,6 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from .spec import integer, require
+from .trial_readings import selected
 from .trial_separation import states
 
 
@@ -120,9 +121,61 @@ def scale_clock(c, plan, lower, price_table):
     p = [q + int(w in c.blind or (not c.table[w] and doc.prices[w] == 1)) for (w,) in c.goals]
     if c.required > len(p):  # redundant first-rise obligation
         p.append(0)
-    h = [0 if s & 1 else q - doc.allowance[s // 2] for s in c.nodes]
+    # Try keeping the same credit after a first rise. When this works,
+    # even unlimited direct access cannot beat the price. Otherwise
+    # discard all high-state credit and grant one unit per direct sample.
+    credit = {s: q - value if value is not None else 0 for s, value in doc.allowance.items()}
+    bonus = {w: fee - q for (w,), fee in zip(c.goals, p[: len(c.goals)], strict=True)}
+    debit = int(any(credit[t] + bonus[w] > credit[s] for s, w, _, t, _ in c.moves))
+    h = [0 if debit and s & 1 else credit[s // 2] for s in c.nodes]
     raw = max(plan["allowance"] or 0, len(plan["raw_cover"]))
-    if sum(p) <= h[c.nodes.index(c.start)] + raw + (lower - 1) * q:
+    if sum(p) <= h[c.nodes.index(c.start)] + debit * raw + (lower - 1) * q:
         return plan, lower
-    result = c.clocks(p, h, 1, raw, scale=q)
-    return dict(plan, prices=p, credit=h, weight=1, corrections=[], scale=q), result
+    result = c.clocks(p, h, debit, raw, scale=q)
+    return dict(plan, prices=p, credit=h, weight=debit, corrections=[], scale=q), result
+
+
+def attain(c, bound, budget, allowance=None):
+    """Try a drive that meets both prices without a subset search.
+
+    Take a fresh quiet word before any fresh alarm. Clear when neither
+    is available. Failure has no logical force. A successful proposal
+    still goes through the usual drive, alarm and local price checks.
+    """
+    if c.missing:
+        return None
+    data = propose(c, bound, budget)
+    if data is None or data["cap"] == 1:
+        return None
+    plan = {"raw_cover": [], "allowance": allowance, "corrections": []}
+    plan, lower = scale_clock(c, plan, 1, data)
+    if "scale" not in plan:
+        return None
+    credit = dict(zip(c.nodes, plan["credit"], strict=True))
+    todo = set(c.table)
+    path = [[-1, 0]]
+    state = c.start
+    while todo:
+        if len(path) >= lower:
+            return None
+        budget.remaining()
+        choices = []
+        for arc in c.arcs[state]:
+            if not arc.hits or arc.raw:
+                continue
+            _, w, hit, _, _ = c.moves[arc.move]
+            if w in todo:
+                # Prefer successors with more credit left for later words.
+                choices.append((hit, -credit[arc.target], -w, arc.move, arc.target))
+        if choices:
+            _, _, neg, move, state = min(choices)
+            todo.remove(-neg)
+            path.append([move, 0])
+        elif state == c.start:
+            return None
+        else:
+            path.append([-1, 0])
+            state = c.start
+    if len(path) != lower or len(selected(c.play(path))) != check(c, data).lower:
+        return None
+    return dict(plan, path=path), lower, data

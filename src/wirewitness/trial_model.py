@@ -139,7 +139,7 @@ class Campaign:
             "Wrong clock certificate sizes",
         )
         integer(scale, "clock scale", 1, 128)
-        require(scale == 1 or weight == 1, "Scaled prices need a unit direct debit")
+        require(scale == 1 or weight in (0, 1), "Invalid direct debit for scaled clock prices")
         for v in prices + h + [weight]:
             integer(v, "clock credit", 0, MAX_CLOCKS)
         value = dict(zip(self.nodes, h, strict=True))

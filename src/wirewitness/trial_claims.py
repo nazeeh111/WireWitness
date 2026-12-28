@@ -12,12 +12,16 @@ from .spec import integer, require
 from .trial_readings import cube, selected
 
 
+class QuestionLimit(Limit):
+    """An optional proof may revert to a smaller question during discovery."""
+
+
 class _Network(Network):
     """Bound trial-specific expansion before a large question exhausts RAM."""
 
     def nand(self, a, b):
         if len(self.gates) >= 1 << 19:
-            raise Limit("Trial question reached 524,288 NAND gates. Reduce the trial size.")
+            raise QuestionLimit("Trial question reached 524,288 NAND gates. Reduce the trial size.")
         return super().nand(a, b)
 
 
@@ -259,12 +263,14 @@ def minimum_raw(c, count):
     )
 
 
-def _add(n, a, b):
+def _add(n, a, b, *, checks=None):
     out, carry = [], 0
     for x, y in zip(a, b, strict=True):
         change = n.xor(x, y)
         out.append(n.xor(change, carry))
         carry = n.nand(n.nand(x, y), n.nand(change, carry))
+    if checks is not None:
+        checks.append(n.inv(carry))
     return out
 
 
@@ -322,7 +328,7 @@ def capacity_bound(c, doc):
 def clock_bound(c, prices, h, weight, raw, lower, rows=None, *, scale=1):
     """Check every local credit inequality and the total with seeded, unsigned adders."""
     integer(scale, "clock scale", 1, 128)
-    require(scale == 1 or (weight == 1 and rows == []), "Invalid scaled clock proof")
+    require(scale == 1 or (weight in (0, 1) and rows == []), "Invalid scaled clock proof")
     raised, _ = c.corrections(1, rows or [], raw)
     values = {
         "weight": weight,
@@ -355,13 +361,26 @@ def clock_bound(c, prices, h, weight, raw, lower, rows=None, *, scale=1):
     costs = [read(f"fee:{j}") for j in range(len(prices))]
     credit = {v: read(f"credit:{v}") for v in c.nodes}
     ok = []
+    # A single transition can charge far fewer words than the full bill.
+    # Use a short adder for its two sides. Check every discarded high bit
+    # and carry in the question. Keep all old unit-price circuits identical.
+    local = width
+    if scale != 1:
+        largest = max(sum(prices[i] for i in a.hits) for s in c.nodes for a in c.arcs[s])
+        local = (max(h) + max(scale + weight, largest)).bit_length()
+        for row in [read("weight"), *costs, *credit.values()]:
+            ok.extend(n.inv(bit) for bit in row[local:])
+
+    def step_add(x, y):
+        return _add(n, x[:local], y[:local], checks=ok if scale != 1 else None)
+
     for s in c.nodes:
-        available = add(credit[s], bits(scale))
+        available = step_add(credit[s], bits(scale))
         for a in c.arcs[s]:
-            due = credit[a.target]
+            due = credit[a.target][:local]
             for i in a.hits:
-                due = add(due, costs[i])
-            budget = add(available, read("weight")) if a.raw else available
+                due = step_add(due, costs[i])
+            budget = step_add(available, read("weight")) if a.raw else available
             ok.append(n.inv(less(n, budget, due)))
     # For unlisted vertices the remaining lower bound is max(0, due - available).
     # Its consistency follows by summing the local prices. For listed vertices
@@ -413,12 +432,15 @@ def clock_bound(c, prices, h, weight, raw, lower, rows=None, *, scale=1):
     return n.problem(f"At least {lower} clocks including first clear", n.inv(n.all(ok)))
 
 
-def claims(c, p, columns, steps, plan, lower, budget=None):
+def claims(c, p, columns, steps, plan, budget=None):
     yield passes(c, steps, budget)
     if c.missing:
         yield from silence(c, p, columns)
         yield minimum_raw(c, len(plan["raw_cover"]))
-    yield clock_bound(
+
+
+def clock_question(c, plan, lower):
+    return clock_bound(
         c,
         plan["prices"],
         plan["credit"],
