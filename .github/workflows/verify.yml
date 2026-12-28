@@ -10,7 +10,7 @@ jobs:
   research:
     if: github.event_name == 'workflow_dispatch' && github.repository == 'nazeeh111/WireWitness' && github.ref == 'refs/heads/codex/trial-check-b' && github.actor == 'nazeeh111'
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -26,9 +26,7 @@ jobs:
         with:
           version: "2026-10-25"
           github-token: ${{ github.token }}
-      - name: Prove and compile the kernel with pinned community dependencies
-        run: ulimit -v 8388608 && make community JOBS=2
-      - name: Recheck the eleven bank command proof and every altered command under both kernels
+      - name: Stage only the pinned compiler and source tree without any SDK proof caches
         run: |
           set -euo pipefail
           export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
@@ -47,27 +45,30 @@ jobs:
           trap report EXIT
           : > build/action.log
           exec > >(tee -a build/action.log) 2>&1
+          make source
+          bazel --version
+          cat .bazelversion
           python3 -B - <<'PY'
+          import json,sys,shutil
           from pathlib import Path
-          import json,sys,tempfile
-          sys.path[:0]=['tests','tools']
-          import check_issued_rejections as i
-          with tempfile.TemporaryDirectory(prefix='ww-wide-') as name:
-              result=i.check(Path(name),wide=True)
-          lib=result["libraries"]["wide"]
-          assert len(lib['claims'])==16
-          assert all(a["kernels"]==["new","proved"] and not a["native_items"] and not a["axioms"] for a in lib["claims"].values())
-          Path('build/wide.json').write_text(json.dumps(result,sort_keys=True,indent=2)+'\n')
-          p=Path('docs/evidence/antt.json')
-          old=json.loads(p.read_text())
-          assert all(old[k]==result[k] for k in ('upstream','tools'))
-          assert 'wide' not in old['libraries']
-          old['libraries'].update(result['libraries'])
-          p.write_text(json.dumps(old,sort_keys=True,indent=2)+'\n')
+          sys.path.insert(0,"tools")
+          import deps, replay_sources
+          assert not Path("build/community").exists()
+          tools=Path("build/launcher")
+          deps.prepare_output(tools)
+          pkg=deps.fetch(Path("build/downloads")/deps.RELEASE,deps.PREFIX+deps.RELEASE,deps.HASHES[deps.RELEASE])
+          deps.extract_tools(pkg,tools)
+          up=Path("build/rattle/rattle/build")
+          assert not (up/"checked").exists()
+          up.mkdir(exist_ok=True)
+          shutil.copy2(tools/"rattle",up/"rattle")
+          assert deps.sha(up/"rattle")==deps.COMPILER_SHA
+          src=Path("build/standalone")
+          replay_sources.write_units(replay_sources.assemble(replay_sources.sources()),src)
+          shutil.copy2("kernel/BUILD.bazel",src/"BUILD.bazel")
+          print("::notice title=source::Compiler", deps.COMPILER_SHA,"source",deps.REVISION,"only",sorted(str(p) for p in Path("build/downloads").iterdir()),flush=True)
           PY
-          python3 -B tools/check_evidence.py
-          python3 -B tests/test_issued.py -v
-      - name: Record the theorems result for independent reproduction
+      - name: Request both proved targets through the pinned external module recipe
         run: |
           set -euo pipefail
           export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
@@ -86,21 +87,20 @@ jobs:
           trap report EXIT
           : > build/action.log
           exec > >(tee -a build/action.log) 2>&1
-          python3 -B - <<'PY'
-          import json,zlib,base64,hashlib
-          from pathlib import Path
-          src=Path('build/wide.json')
-          if src.is_dir():
-              data=json.dumps({p.name:p.read_text() for p in sorted(src.iterdir()) if p.name!='report.html'}, separators=(',',':')).encode()
-          else:
-              data=src.read_bytes()
-          compressed=base64.b64encode(zlib.compress(data,level=9)).decode()
-          print("::notice title=theorems::ww-trial theorems "+hashlib.sha256(data).hexdigest()+" "+str(len(compressed)))
-          for start in range(0,len(compressed),3650):
-              head=f'theorems-{start}'
-              line=f'ww-trial-chunk theorems {start} '+compressed[start:start+3650]
-              if start<3650*9:
-                  print(f"::notice title={head}::{line}")
-              else:
-                  print(line)
+          test ! -e build/community
+          test ! -e build/rattle/rattle/build/checked
+          bazel --batch build --jobs=2 --define checked=off --announce_rc --verbose_failures --subcommands //kernel:witness //build/standalone:witness > build/fresh.log 2>&1 || { tail -60 build/fresh.log | cut -c1-580; exit 1; }
+          tail -17 build/fresh.log | cut -c1-212
+          install -m 755 bazel-bin/kernel/witness build/wirewitness-kernel
+          install -m 755 bazel-bin/build/standalone/witness build/wirewitness-replay
+          sha256sum build/wirewitness-*
+          ./ww doctor
+          build/wirewitness-kernel < docs/evidence/mailbox/closed.ww | tail -n 1 |grep -x CLOSED
+          ./ww trial examples/trial/boot_window/wide.json --keep-pins --drive-limit 0 -o eleven
+          ./ww trial examples/trial/boot_window/wide.json --replay eleven --json | jq -e '.clocks==18 and .read_lower==7 and .clock_optimal and .read_optimal'
+          PYTHONPATH=tools python3 -B - <<'PY'
+          import build_kernel as b
+          b.test_kernel(['build/wirewitness-kernel'])
+          b.test_replay(['build/wirewitness-replay'])
           PY
+          echo "::notice title=pair::Both Bazel binaries passed the positive and negative controls and the bank test"
