@@ -90,17 +90,25 @@ class Mask:
     def questions(self, w, registers, budget):
         """Check each output separately when one split tree would mix many cones."""
         n, actual, cleared = self._copies(w, registers)
+        if "per_output" in self.record:
+            # A declared proof format must replay exactly, even when too large.
+            return _separate(n, actual, cleared, len(registers), budget)
         # A full binary split over 16 independent bits has 131071 nodes.
-        # The threshold is a heuristic, never a proof premise.
+        # Try factoring only during discovery. Large shared cones can
+        # still be cheaper to check together.
         if (
             budget is not None
             and n.seeds.count(2) >= 16
             and sum(x != y for x, y in zip(actual, cleared, strict=True)) >= 16
         ):
+            try:
+                result = _separate(n, actual, cleared, len(registers), budget)
+            except _SplitSize:
+                # Rebuild without any gates appended during the failed attempt.
+                return [self.question(w, registers)]
             self.record["per_output"] = True
-        if "per_output" not in self.record:
-            return [_combined(n, actual, cleared)]
-        return _separate(n, actual, cleared, len(registers), budget)
+            return result
+        return [_combined(n, actual, cleared)]
 
 
 def _combined(n, ordinary, canonical):
@@ -132,6 +140,10 @@ def _cone(n, root, label):
     return local.problem("Invalid payload preserves " + label, refs[root])
 
 
+class _SplitSize(Limit):
+    """The optional split would duplicate too many gates."""
+
+
 def _separate(n, actual, cleared, count, budget):
     # Reconstruct the entire output list, independent of the saved proof.
     # Legality must agree unconditionally. Every other bit is compared
@@ -149,7 +161,7 @@ def _separate(n, actual, cleared, count, budget):
         q = _cone(n, root, label)
         size += len(q.gates) + len(q.seeds)
         if size > 1 << 19:
-            raise Limit("Reset projection exceeds the split proof size limit. No verdict.")
+            raise _SplitSize("Reset projection exceeds the split proof size limit. No verdict.")
         questions.append(q)
     if budget is not None:
         for q in questions:

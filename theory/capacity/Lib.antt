@@ -1,0 +1,350 @@
+from std.Nat use le_step
+from std.Bool use true≢false, false≢true
+from disjoint use Fits
+-- Bound the price of one reading using a scalar credit per control state.
+-- On a low segment, charge every false-positive occurrence, even repeats.
+-- This can overestimate the actual sum of prices, never underestimate it.
+from std.Bool use Bool, true, false, not, cond, ◌||◌
+from std.List use List, [], ◌∷◌, length, drop
+from std.Nat use ℕ, zero, suc, ◌≤◌, ◌<◌, ◌+◌, ◌*◌, lt_of_mul-lt-mul_left
+from std.Nat use add-le-add, add_assoc, add_right_comm, le_of_eq, le_refl, le_trans, zero-le
+from std.Nat use le-add_left, le-add_right
+from std.Path use refl, ap, sym, ◌≡◌, ◌∙◌
+from firsthit use Listed, total, fee, collect, latched
+from firsthit use Walk, Covers, telescope
+from std.Nat use add-le-add_iff_right, suc-add, suc-le-suc
+from disjoint use Site, Diff, Wrong, Sufficient, detect, level
+from packing use Trace
+
+abbrev difference : Bool → Bool → Bool
+difference false a = a
+difference true a = not a
+
+abbrev charge : ℕ → Bool → Bool → ℕ
+charge p ref actual = cond (difference ref actual) p 0
+
+before : (p : ℕ) (a b : Bool) →
+    charge p false (a || b) ≤ charge p false a + charge p false b
+before p true b = le-add_right p (charge p false b)
+before p false b = le-add_left (charge p false b) 0
+
+rising : (p : ℕ) (a b : Bool) → charge p true (a || b) ≤ charge p true b
+rising p true b = zero-le
+rising p false b = le_refl (charge p true b)
+
+after : (p : ℕ) (a b : Bool) → charge p true (a || b) ≤ charge p true a
+after p true b = zero-le
+after p false true = zero-le
+after p false false = le_refl p
+
+mod _ {C : Type 0} where
+    bound : (p q : C → ℕ) → ((c : C) → p c ≤ q c) →
+        (cs : List C) → total p cs ≤ total q cs
+    bound p q h [] = zero-le
+    bound p q h (c ∷ cs) = add-le-add (bound p q h cs) (h c)
+
+    combine : (a b c d : ℕ) → (a + b) + (c + d) ≤ (a + c) + (b + d)
+    combine a b c d = le_of_eq (sym (add_assoc (a + b) c d) ∙
+        ap (λ z. z + d) (add_right_comm a b c) ∙ add_assoc (a + c) b d)
+
+    union : (p q r : C → ℕ) → ((c : C) → p c ≤ q c + r c) →
+        (cs : List C) → total p cs ≤ total q cs + total r cs
+    union p q r h [] = zero-le
+    union p q r h (c ∷ cs) =
+        le_trans (add-le-add (union p q r h cs) (h c))
+            (combine (total q cs) (total r cs) (q c) (r c))
+
+    none : (cs : List C) → total (λ _. 0) cs ≤ 0
+    none [] = zero-le
+    none (c ∷ cs) = none cs
+
+    pay : (p : C → ℕ) (q : ℕ) → ((c : C) → p c ≤ q) →
+        (cs : List C) → total p cs ≤ q * length cs
+    pay p q h [] = zero-le
+    pay p q h (c ∷ cs) = add-le-add (pay p q h cs) (h c)
+
+-- One detection for each wrong rival suffices for the counting argument.
+mod _ {W D C : Type 0} (drive : D → List W) (f : W → Bool)
+      (alarm : C → W → Bool) (legal : W → Type 0) where
+    pub weighted-reading-bound : (price : C → ℕ) (cs : List C) →
+        ((c : C) → Listed c cs → Wrong drive f alarm legal c) →
+        (q : ℕ) → ((s : Site D) → fee (Diff drive f alarm legal) price cs s ≤ q) →
+        (ss : List (Site D)) → Sufficient drive f alarm legal ss →
+        total price cs ≤ q * length ss
+    weighted-reading-bound price cs wrong q cap ss exact =
+        le_trans (collect (Diff drive f alarm legal) price cs ss
+                    (λ c h. detect drive f alarm legal c (wrong c h) ss exact))
+            (pay (fee (Diff drive f alarm legal) price cs) q cap ss)
+
+mod _ {S W C : Type 0} (arc : S → W → S → Type 0) (reset : S → Type 0)
+      (f : W → Bool) (alarm : C → W → Bool) (price : C → ℕ) (cs : List C)
+      (q : ℕ) (low : S → Type 0) (credit : S → ℕ) where
+    abbrev cost : Bool → (C → Bool) → C → ℕ
+    cost r v c = charge (price c) r (v c)
+
+    abbrev direct : W → C → Bool
+    direct w c = alarm c w
+
+    abbrev pub bill : W → ℕ
+    bill w = total (cost (f w) (direct w)) cs
+
+    abbrev pub Local : Type 0
+    Local =
+        ((s : S) → reset s → low s) ×
+        ((s : S) → low s → credit s ≤ q) ×
+        ((s : S) (w : W) (t : S) → arc s w t → bill w ≤ q) ×
+        ((s : S) (w : W) (t : S) → arc s w t → low s → f w ≡ false →
+            low t × (credit s + bill w ≤ credit t))
+
+    abbrev Safe : S → Bool → (C → Bool) → Type 0
+    Safe t false v = low t × (total (cost false v) cs ≤ credit t)
+    Safe t true v = total (cost true v) cs ≤ q
+
+    mod _ (checked : Local) where
+        -- Before the first rise, either the history or this edge can
+        -- expose a rival. At the rise only this edge matters. After the
+        -- rise only a previously exposed rival can still disagree.
+        advance : (s t : S) (old now : Bool) (v a : C → Bool) →
+            Safe s old v → total (cost now a) cs ≤ q →
+            (low s → now ≡ false → low t × (credit s + total (cost now a) cs ≤ credit t)) →
+            Safe t (old || now) (λ c. v c || a c)
+        advance s t false false v a prior cap move =
+            let step = move prior.0 refl in
+            (step.0, le_trans (union (cost false (λ c. v c || a c)) (cost false v)
+                (cost false a) (λ c. before (price c) (v c) (a c)) cs)
+                (le_trans (add-le-add prior.1 (le_refl (total (cost false a) cs))) step.1))
+        advance s t false true v a prior cap move =
+            le_trans (bound (cost true (λ c. v c || a c)) (cost true a)
+                (λ c. rising (price c) (v c) (a c)) cs) cap
+        advance s t true now v a prior cap move =
+            le_trans (bound (cost true (λ c. v c || a c)) (cost true v)
+                (λ c. after (price c) (v c) (a c)) cs) prior
+
+        pub history : (t : S) (xs : List W) → Trace arc reset t xs →
+            Safe t (latched f xs) (λ c. latched (alarm c) xs)
+        history t [] path = (checked.0 t path, le_trans (none cs) zero-le)
+        history t (w ∷ xs) path =
+            advance path.0 t (latched f xs) (f w) (λ c. latched (alarm c) xs) (direct w)
+                (history path.0 xs path.2) (checked.2 path.0 w t path.1)
+                (checked.3 path.0 w t path.1)
+
+        cap : (s : S) (r : Bool) (v : C → Bool) → Safe s r v → total (cost r v) cs ≤ q
+        cap s false v h = le_trans h.1 (checked.1 s h.0)
+        cap s true v h = h
+
+        pub prefix : (s : S) (xs : List W) → Trace arc reset s xs → (n : ℕ) (b : Bool) →
+            total (cost (level f (drop n xs) b) (λ c. level (alarm c) (drop n xs) b)) cs ≤ q
+        prefix s xs path zero false =
+            cap s (latched f xs) (λ c. latched (alarm c) xs) (history s xs path)
+        prefix s [] path zero true = le_trans (none cs) zero-le
+        prefix s (x ∷ xs) path zero true = checked.2 path.0 x s path.1
+        prefix s [] path (suc n) false = le_trans (none cs) zero-le
+        prefix s [] path (suc n) true = le_trans (none cs) zero-le
+        prefix s (x ∷ xs) path (suc n) b = prefix path.0 xs path.2 n b
+
+        mod _ (legal : W → Type 0) {D : Type 0} (drive : D → List W)
+              (paths : (d : D) → (s : S) × Trace arc reset s (drive d)) where
+            pub all-sites : (s : Site D) → fee (Diff drive f alarm legal) price cs s ≤ q
+            all-sites s = prefix (paths s.0).0 (drive s.0) (paths s.0).1 s.1 s.2
+
+            pub global-bound : ((c : C) → Listed c cs → Wrong drive f alarm legal c) →
+                (ss : List (Site D)) → Sufficient drive f alarm legal ss →
+                total price cs ≤ q * length ss
+            global-bound wrong =
+                weighted-reading-bound drive f alarm legal price cs wrong q all-sites
+
+            pub more-than : ((c : C) → Listed c cs → Wrong drive f alarm legal c) →
+                (b : ℕ) → q * b < total price cs →
+                (ss : List (Site D)) → Sufficient drive f alarm legal ss → b < length ss
+            more-than wrong b large ss exact =
+                lt_of_mul-lt-mul_left q {m = b} {n = length ss}
+                    (le_trans large (global-bound wrong ss exact))
+
+-- A scaled local potential can recover fractional clock prices without
+-- any rational arithmetic in the kernel. Each ordinary or reset step
+-- pays q units. A direct sample contributes one extra unit. es excludes
+-- the mandatory first reset, so the final inequality adds it back.
+mod _ {S E L : Type 0} (arc : S → E → S → Type 0)
+      (hit : L → E → Bool) (points : List L) (price : L → ℕ)
+      (reads : E → ℕ) (credit : S → ℕ) (q : ℕ) where
+    abbrev pub Scaled : Type 0
+    Scaled = (s : S) (e : E) (t : S) → arc s e t →
+        fee hit price points e + credit t ≤ (q + reads e) + credit s
+
+    allowance : (es : List E) →
+        total (λ e. q + reads e) es ≤ q * length es + total reads es
+    allowance [] = zero-le
+    allowance (e ∷ es) =
+        le_trans (add-le-add (allowance es) (le_refl (q + reads e)))
+            (le_of_eq (sym (add_assoc (q * length es + total reads es) q (reads e)) ∙
+                ap (λ z. z + reads e) (add_right_comm (q * length es) (total reads es) q) ∙
+                add_assoc (q * length es + q) (total reads es) (reads e)))
+
+    pub scaled-bill : Scaled → (s : S) (cap : ℕ) (es : List E) →
+        Walk arc s es → Covers hit points es → total reads es ≤ cap →
+        total price points ≤ q * length es + cap + credit s
+    scaled-bill rules s cap es path all budget =
+        le_trans (collect hit price points es all)
+            (le_trans (telescope arc (λ e. q + reads e) credit (fee hit price points)
+                rules s es path)
+                (add-le-add (le_trans (allowance es)
+                    (add-le-add (le_refl (q * length es)) budget)) (le_refl (credit s))))
+
+    pub scaled-clocks : Scaled → (s : S) (cap b : ℕ) →
+        q * b + cap + credit s < total price points →
+        (es : List E) → Walk arc s es → Covers hit points es → total reads es ≤ cap →
+        suc (suc b) ≤ suc (length es)
+    scaled-clocks rules s cap b strict es path all budget =
+        let less = le_trans strict (scaled-bill rules s cap es path all budget) in
+        let first = (add-le-add_iff_right (credit s)).0
+            (le_trans (le_of_eq (suc-add (q * b + cap) (credit s))) less) in
+        let second = (add-le-add_iff_right cap).0
+            (le_trans (le_of_eq (suc-add (q * b) cap)) first) in
+        suc-le-suc (lt_of_mul-lt-mul_left q {m = b} {n = length es} second)
+
+-- Two setup slots permit any of three good words. Later requests always
+-- have code denied. Codes are the combinational detector inputs.
+
+pub data Slot : Type 0 where
+    start once spent : Slot
+
+pub data Word : Type 0 where
+    red green blue denied : Word
+
+abbrev arc : Slot → Word → Slot → Type 0
+arc start w t = t ≡ once
+arc once w t = t ≡ spent
+arc spent w t = (t ≡ spent) × (w ≡ denied)
+
+abbrev hit : Word → Bool
+hit red = false
+hit green = false
+hit blue = false
+hit denied = true
+
+-- Rival c changes precisely word c.
+abbrev rival : Word → Word → Bool
+rival red red = true
+rival red green = false
+rival red blue = false
+rival red denied = true
+rival green red = false
+rival green green = true
+rival green blue = false
+rival green denied = true
+rival blue red = false
+rival blue green = false
+rival blue blue = true
+rival blue denied = true
+rival denied _ = false
+
+abbrev price : Word → ℕ
+price red = 1
+price green = 1
+price blue = 1
+price denied = 2
+
+abbrev rivals : List Word
+rivals = [ red, green, blue, denied ]
+
+abbrev credit : Slot → ℕ
+credit start = 0
+credit once = 1
+credit spent = 2
+
+abbrev reset : Slot → Type 0
+reset s = s ≡ start
+
+abbrev low : Slot → Type 0
+low s = Unit {0}
+
+abbrev legal : Word → Type 0
+legal w = Unit {0}
+
+abbrev raw : Word → ℕ
+raw w = total (λ c. charge (price c) (hit w) (rival c w)) rivals
+
+ceiling : (s : Slot) → credit s ≤ 2
+ceiling start = zero-le
+ceiling once = le_step (le_refl 1)
+ceiling spent = le_refl 2
+
+rate : (w : Word) → raw w ≤ 2
+rate red = le_step (le_refl 1)
+rate green = le_step (le_refl 1)
+rate blue = le_step (le_refl 1)
+rate denied = le_refl 2
+
+one : (w : Word) → hit w ≡ false → raw w ≡ 1
+one red off = refl
+one green off = refl
+one blue off = refl
+one denied off = absurd (true≢false off)
+
+budget : (s : Slot) (w : Word) (t : Slot) → arc s w t → hit w ≡ false →
+    credit s + raw w ≤ credit t
+budget start w t edge off = le_of_eq (ap (0 +◌) (one w off) ∙ sym (ap credit edge))
+budget once w t edge off = le_of_eq (ap (1 +◌) (one w off) ∙ sym (ap credit edge))
+budget spent w t edge off = absurd (true≢false (sym (ap hit edge.1) ∙ off))
+
+pub window : Local arc reset hit rival price rivals 2 low credit
+window = (λ s _. tt, λ s _. ceiling s, λ _ w _ _. rate w,
+    λ s w t edge _ off. (tt,budget s w t edge off))
+
+mod _ {D : Type 0} (drive : D → List Word)
+      (paths : (d : D) → (t : Slot) × Trace arc reset t (drive d)) where
+    wrong : (c : Word) → Listed c rivals → Wrong drive hit rival legal c
+    wrong red _ = (red,tt,false≢true)
+    wrong green _ = (green,tt,false≢true)
+    wrong blue _ = (blue,tt,false≢true)
+    wrong denied _ = (denied,tt,true≢false)
+
+    pub at-least-three : (sites : List (Site D)) →
+        Sufficient drive hit rival legal sites → 2 < length sites
+    at-least-three = more-than arc reset hit rival price rivals 2 low credit
+        window legal drive paths wrong 2 (le_refl 5)
+
+
+abbrev all-tables : (Word → Bool) → Word → Bool
+all-tables g = g
+
+mod _ {D : Type 0} (drive : D → List Word) where
+    subset : (c : Word) (ss : List (Site D)) → Fits drive hit rival legal c ss →
+        Fits drive hit all-tables legal (rival c) ss
+    subset c [] tests = tt
+    subset c (s ∷ ss) tests = (tests.0, subset c ss tests.1)
+
+    pub all-alarms : ((d : D) → (t : Slot) × Trace arc reset t (drive d)) →
+        (ss : List (Site D)) → Sufficient drive hit all-tables legal ss → 2 < length ss
+    all-alarms paths ss exact =
+        at-least-three drive paths ss (λ c seen. exact (rival c) (subset c ss seen))
+
+-- Six clocks including clears. Settled reads after edges 3, 4, 6.
+abbrev program : Bool → List Word
+program false = [ denied, green, red ]
+program true = [ blue ]
+
+paths : (d : Bool) → (t : Slot) × Trace arc reset t (program d)
+paths false = (spent,(spent,(refl,refl),(once,refl,(start,refl,refl))))
+paths true = (once,(start,refl,refl))
+
+abbrev selected : List (Site Bool)
+selected = [ (false,1,false), (false,0,false), (true,0,false) ]
+
+quiet : (a b : Bool) → false ≡ (a || b) → (false ≡ a) × (false ≡ b)
+quiet false b off = (refl,off)
+quiet true b off = absurd (false≢true off)
+
+pub three : Sufficient program hit all-tables legal selected
+three g ok red _ = (quiet (g red) (g green) ok.0).0
+three g ok green _ = (quiet (g red) (g green) ok.0).1
+three g ok blue _ = ok.1.1.0
+three g ok denied _ = ok.1.0 ∙ ap (λ b. b || g denied) (sym ok.0)
+
+pub minimum :
+    ((d : Bool) → (t : Slot) × Trace arc reset t (program d)) ×
+    Sufficient program hit all-tables legal selected × (length selected ≡ 3) ×
+    ((D : Type 0) (drive : D → List Word) →
+        ((d : D) → (t : Slot) × Trace arc reset t (drive d)) →
+        (ss : List (Site D)) → Sufficient drive hit all-tables legal ss → length selected ≤ length ss)
+minimum = (paths,three,refl,λ D drive. all-alarms drive)
