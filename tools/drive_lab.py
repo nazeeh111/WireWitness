@@ -1,4 +1,4 @@
-"""Build the trigger-test lab, check the five exports, or replay them from source."""
+"""Build the trigger-test lab, check its exports, or replay them from source."""
 
 from __future__ import annotations
 
@@ -63,6 +63,11 @@ CASES = {
         "With two direct alarm readings the same controller needs just five clocks. The longer drive trades four clocks for one less direct reading.",
         (5, 2, 3),
     ),
+    "window-boolean": (
+        "Setup window · Boolean · 6 clocks",
+        "Two setup slots can reach any pair of banks. After that every request is denied. Try the reading puzzle below the waveform. Can two reads rule out every wrong alarm?",
+        (6, 0, 3),
+    ),
 }
 
 
@@ -72,7 +77,9 @@ def project_files(slug):
         files["project.json"] = files.pop("quiet.json")
         del files["hold.json"]
     else:
-        folder = AXIS if slug == "free-boolean" else RESERVE
+        folder = {"free-boolean": AXIS, "window-boolean": RESERVE.parent / "boot_window"}.get(
+            slug, RESERVE
+        )
         project = (folder / "project.json").read_bytes()
         files = {k: (folder / k).read_bytes() for k in json.loads(project)["sources"]}
         files["project.json"] = project
@@ -142,7 +149,7 @@ def inspect(slug, data, project):
         and r["status"] == "complete"
         and (r["clocks"], len(r["raw_edges"]), len(r["readings"])) == costs
         and r["alarm_family"] == ("boolean" if slug.endswith("-boolean") else "cube")
-        and r["minimum_raw"] == (4 if slug.endswith("-boolean") else 1)
+        and r["minimum_raw"] == (1 if slug == "short" else costs[1])
         and r["assume"] == cfg.get("assume", []),
         f"Different result for {slug}",
     )
@@ -157,7 +164,7 @@ def run(args, folder):
 
 def fresh(slug, folder):
     family = "boolean" if slug.endswith("-boolean") else "cube"
-    options = ["--raw-budget", "2"] if slug == "short" else []
+    options = {"short": ["--raw-budget", "2"], "window-boolean": ["--keep-pins"]}.get(slug, [])
     run(
         [
             ROOT / "ww",
@@ -257,7 +264,7 @@ def simulate(item, folder, out):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     origin = parser.add_mutually_exclusive_group()
-    origin.add_argument("--build", action="store_true", help="regenerate all five native trials")
+    origin.add_argument("--build", action="store_true", help="regenerate all native trials")
     origin.add_argument("--from-trials", type=Path, help="flat directories named by experiment")
     parser.add_argument("--render", action="store_true", help="update the page")
     parser.add_argument(

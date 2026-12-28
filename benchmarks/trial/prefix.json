@@ -1,0 +1,403 @@
+{
+  "host": [
+    "linux",
+    "x86_64",
+    "3.13.18"
+  ],
+  "small": {
+    "cube_split": [
+      2,
+      3
+    ],
+    "families": {
+      "machine/boolean": {
+        "cases": 4608,
+        "improved": 0,
+        "nontrivial": 4344
+      },
+      "machine/cube": {
+        "cases": 2880,
+        "improved": 0,
+        "nontrivial": 2616
+      },
+      "window/boolean": {
+        "cases": 1664,
+        "improved": 104,
+        "nontrivial": 1664
+      },
+      "window/cube": {
+        "cases": 1040,
+        "improved": 52,
+        "nontrivial": 1040
+      }
+    },
+    "sha256": "d58c115679ecda73e06600333fcf210d5931938d26c41e9c78eaa898510f5b4e"
+  },
+  "transcript": {
+    "bytes": 2052900,
+    "count": 165,
+    "sha256": "08babc6fa77048a7181867cab52adc381a0b65203ea26fe711a2b2b88f829ce3"
+  },
+  "windows": [
+    {
+      "banks": 3,
+      "bytes": 63,
+      "exact": 3,
+      "gates": 466,
+      "lower": 3,
+      "menu": 4,
+      "packing": 2,
+      "peak_python_bytes": 71190,
+      "prefix_masks": 7,
+      "questions_sha256": "cadc251c4c567d295271b4218e0a7dac120c4246f670ead5d5b10d36b7c24429",
+      "residual_rows": 2,
+      "slots": 2,
+      "strengthened": true,
+      "timing_ns": [
+        677042,
+        633147,
+        607458,
+        609762,
+        613657,
+        588941,
+        598416
+      ]
+    },
+    {
+      "banks": 5,
+      "bytes": 119,
+      "exact": 4,
+      "gates": 1752,
+      "lower": 4,
+      "menu": 11,
+      "packing": 2,
+      "peak_python_bytes": 289964,
+      "prefix_masks": 16,
+      "questions_sha256": "f6dc14a8b7fa3c0b49ce31299ee1c15fe3cfd8ee659e2a59156aad86d8ed0784",
+      "residual_rows": 6,
+      "slots": 2,
+      "strengthened": true,
+      "timing_ns": [
+        2091084,
+        1925659,
+        1923145,
+        1966609,
+        1956875,
+        1953089,
+        1956424
+      ]
+    },
+    {
+      "banks": 7,
+      "bytes": 291,
+      "exact": 5,
+      "gates": 5994,
+      "lower": 5,
+      "menu": 22,
+      "packing": 2,
+      "peak_python_bytes": 1111102,
+      "prefix_masks": 29,
+      "questions_sha256": "5ac213da80a2011db7476edec065eea27362367495f9935fafc6fa17c18ccead",
+      "residual_rows": 23,
+      "slots": 2,
+      "strengthened": true,
+      "timing_ns": [
+        7423071,
+        6602888,
+        6597060,
+        6640534,
+        6566704,
+        6622677,
+        6565042
+      ]
+    },
+    {
+      "banks": 9,
+      "bytes": 819,
+      "exact": 6,
+      "gates": 26130,
+      "lower": 6,
+      "menu": 37,
+      "packing": 2,
+      "peak_python_bytes": 4867436,
+      "prefix_masks": 46,
+      "questions_sha256": "c1f99ec27da6565666dfcc5645990d3cf1e6d2e771c67c8c5e620377b5a63fb7",
+      "residual_rows": 79,
+      "slots": 2,
+      "strengthened": true,
+      "timing_ns": [
+        29226817,
+        27308870,
+        27454375,
+        27601493,
+        28136784,
+        27367026,
+        27429759
+      ]
+    },
+    {
+      "banks": 11,
+      "exact": 7,
+      "lower": 2,
+      "packing": 2,
+      "peak_python_bytes": 65624,
+      "slots": 2,
+      "strengthened": false,
+      "timing_ns": [
+        1555501,
+        1525106,
+        1527169,
+        1546968,
+        1526278,
+        1519007,
+        1514110
+      ]
+    },
+    {
+      "banks": 13,
+      "exact": 8,
+      "lower": 2,
+      "packing": 2,
+      "peak_python_bytes": 66136,
+      "slots": 2,
+      "strengthened": false,
+      "timing_ns": [
+        2736858,
+        2682939,
+        2677351,
+        2667376,
+        2666234,
+        2640877,
+        2634267
+      ]
+    },
+    {
+      "banks": 15,
+      "exact": 9,
+      "lower": 2,
+      "packing": 2,
+      "peak_python_bytes": 44192,
+      "slots": 2,
+      "strengthened": false,
+      "timing_ns": [
+        3455171,
+        3453940,
+        3447520,
+        3413310,
+        3437456,
+        3451206,
+        3366550
+      ]
+    },
+    {
+      "banks": 6,
+      "bytes": 169,
+      "exact": 3,
+      "gates": 5903,
+      "lower": 3,
+      "menu": 21,
+      "packing": 2,
+      "peak_python_bytes": 1094820,
+      "prefix_masks": 42,
+      "questions_sha256": "e32761c168a1d73abbe56c81b421f5a28b0d1a395aa963a3bb3068268a093472",
+      "residual_rows": 2,
+      "slots": 3,
+      "strengthened": true,
+      "timing_ns": [
+        6390374,
+        6288583,
+        6270897,
+        6235305,
+        6226862,
+        6233532,
+        6240863
+      ]
+    },
+    {
+      "banks": 7,
+      "bytes": 352,
+      "exact": 4,
+      "gates": 11348,
+      "lower": 4,
+      "menu": 36,
+      "packing": 2,
+      "peak_python_bytes": 2306398,
+      "prefix_masks": 64,
+      "questions_sha256": "0a6e4dbb19295b12197dce58155b1e1876e1bbbb7a22446d2874c5ff721fe264",
+      "residual_rows": 17,
+      "slots": 3,
+      "strengthened": true,
+      "timing_ns": [
+        12812043,
+        12378052,
+        12390920,
+        12398161,
+        12430559,
+        12407946,
+        12590015
+      ]
+    },
+    {
+      "banks": 8,
+      "bytes": 523,
+      "exact": 4,
+      "gates": 21203,
+      "lower": 4,
+      "menu": 57,
+      "packing": 2,
+      "peak_python_bytes": 3373691,
+      "prefix_masks": 93,
+      "questions_sha256": "875600f8e9c5975e27d54a2bae078f3eae900c711ec2fc3c83fdfe89c58e7f1e",
+      "residual_rows": 23,
+      "slots": 3,
+      "strengthened": true,
+      "timing_ns": [
+        23336102,
+        23795852,
+        21961368,
+        27582385,
+        23610328,
+        21915761,
+        22330836
+      ]
+    },
+    {
+      "banks": 9,
+      "bytes": 730,
+      "exact": 4,
+      "gates": 32250,
+      "lower": 4,
+      "menu": 85,
+      "packing": 2,
+      "peak_python_bytes": 6326076,
+      "prefix_masks": 130,
+      "questions_sha256": "653cfb54cdafe631665d6da9f2ab830bcdc1a3180012dc882e5cf2ec81933608",
+      "residual_rows": 30,
+      "slots": 3,
+      "strengthened": true,
+      "timing_ns": [
+        40862781,
+        38187843,
+        39055878,
+        38885015,
+        38313115,
+        38720607,
+        37699437
+      ]
+    },
+    {
+      "banks": 10,
+      "exact": 5,
+      "lower": 2,
+      "packing": 2,
+      "peak_python_bytes": 21048,
+      "slots": 3,
+      "strengthened": false,
+      "timing_ns": [
+        2101918,
+        2086115,
+        2081247,
+        2084893,
+        2059275,
+        2074678,
+        2079606
+      ]
+    },
+    {
+      "banks": 12,
+      "exact": 5,
+      "lower": 2,
+      "packing": 2,
+      "peak_python_bytes": 22976,
+      "slots": 3,
+      "strengthened": false,
+      "timing_ns": [
+        2425717,
+        2414520,
+        2418766,
+        2413318,
+        2419157,
+        2401261,
+        2385808
+      ]
+    },
+    {
+      "banks": 8,
+      "bytes": 611,
+      "exact": 3,
+      "gates": 36838,
+      "lower": 3,
+      "menu": 71,
+      "packing": 2,
+      "peak_python_bytes": 6485362,
+      "prefix_masks": 163,
+      "questions_sha256": "20c2a13843f1441669b40d50323eaf1552f02ecbf75abc451a9acc98c04e3fd5",
+      "residual_rows": 2,
+      "slots": 4,
+      "strengthened": true,
+      "timing_ns": [
+        44759608,
+        42781232,
+        41362974,
+        40760103,
+        47078416,
+        41392147,
+        43939965
+      ]
+    },
+    {
+      "banks": 10,
+      "exact": 3,
+      "lower": 2,
+      "packing": 2,
+      "peak_python_bytes": 23256,
+      "slots": 5,
+      "strengthened": false,
+      "timing_ns": [
+        2056401,
+        2022501,
+        2044823,
+        2026206,
+        2031444,
+        2018525,
+        2031684
+      ]
+    },
+    {
+      "banks": 13,
+      "exact": 4,
+      "lower": 2,
+      "packing": 2,
+      "peak_python_bytes": 33264,
+      "slots": 6,
+      "strengthened": false,
+      "timing_ns": [
+        2426638,
+        2462962,
+        2417855,
+        2424515,
+        2438385,
+        2421320,
+        2403594
+      ]
+    },
+    {
+      "banks": 32,
+      "exact": 17,
+      "lower": 2,
+      "packing": 2,
+      "peak_python_bytes": 128,
+      "slots": 2,
+      "strengthened": false,
+      "timing_ns": [
+        1031,
+        791,
+        571,
+        491,
+        531,
+        601,
+        501
+      ]
+    }
+  ]
+}

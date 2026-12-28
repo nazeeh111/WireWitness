@@ -1,0 +1,128 @@
+-- Each mask allows a set of rival alarms. A state may admit several
+-- incomparable masks for its low histories. Keeping these separate is
+-- essential when no single history could have covered their union.
+pub mod Residual
+from envelope.Residual use Row, Dominates, residual-bound
+from std.Bool use Bool, false, true, not, ◌||◌, false≢true, or-true
+from std.List use List, [], ◌∷◌, length, drop
+from std.Nat use ℕ, zero, suc, ◌≤◌
+from std.Path use refl, ap, sym, ◌≡◌, ◌∙◌
+from firsthit use latched
+from disjoint use Site, Diff, Wrong, Sufficient, detect, level, reading
+from packing use Trace
+
+mod _ {C : Type 0} where
+    abbrev pub Sub : (C → Bool) → (C → Bool) → Type 0
+    Sub a b = (c : C) → b c ≡ false → a c ≡ false
+
+    abbrev pub Bounds : Bool → (C → Bool) → (C → Bool) → Type 0
+    Bounds ref actual m = (c : C) → m c ≡ false → ref ≡ actual c
+
+abbrev delta : Bool → Bool → Bool
+delta false a = a
+delta true a = not a
+
+same : (r v : Bool) → r ≡ v → delta r v ≡ true → ⊥
+same false v eq bad = false≢true (eq ∙ bad)
+same true v eq bad = false≢true (ap not eq ∙ bad)
+
+charge : (r v b : Bool) → (b ≡ false → r ≡ v) → delta r v ≡ true → b ≡ true
+charge r v true ok bad = refl
+charge r v false ok bad = absurd (same r v (ok refl) bad)
+
+-- Obtain the reset prefix of a site, including the empty case.
+mod _ {S W : Type 0} (arc : S → W → S → Type 0) (live : S → Type 0) where
+    cut : (t : S) (xs : List W) → Trace arc live t xs → (n : ℕ) →
+        (s : S) × Trace arc live s (drop n xs)
+    cut t xs path zero = (t,path)
+    cut t [] path (suc n) = (t,path)
+    cut t (w ∷ ws) path (suc n) = cut path.0 ws path.2 n
+
+mod _ {S W C : Type 0} (arc : S → W → S → Type 0) (live : S → Type 0)
+      (f : W → Bool) (alarm : C → W → Bool)
+      (frontier : S → (C → Bool) → Type 0) (menu : (C → Bool) → Type 0) where
+    abbrev alarms : W → C → Bool
+    alarms w c = alarm c w
+
+    abbrev pub Local : Type 0
+    Local =
+        ((s : S) → live s → (a : C → Bool) × frontier s a) ×
+        ((s : S) (a : C → Bool) → frontier s a →
+            (b : C → Bool) × menu b × Sub a b) ×
+        ((s : S) (w : W) (t : S) → arc s w t →
+            (a : C → Bool) × menu a × Bounds (f w) (alarms w) a) ×
+        ((s : S) (w : W) (t : S) → arc s w t → f w ≡ false →
+            (a : C → Bool) → frontier s a →
+            (b : C → Bool) × frontier t b × Sub a b × Bounds (f w) (alarms w) b)
+
+    abbrev offered : S → Bool → (C → Bool) → Type 0
+    offered s false a = frontier s a
+    offered s true a = menu a
+
+    abbrev Ready : S → Bool → (C → Bool) → Type 0
+    Ready s r v = (a : C → Bool) × offered s r a × Bounds r v a
+
+    abbrev Bill : Bool → (C → Bool) → Type 0
+    Bill r v = (a : C → Bool) × menu a × Bounds r v a
+
+    mod _ (checks : Local) where
+        offer : (s : S) (r : Bool) (v : C → Bool) → Ready s r v → Bill r v
+        offer s true v h = h
+        offer s false v h =
+            let b = checks.1 s h.0 h.1 in
+            (b.0,b.1,λ c off. h.2 c (b.2 c off))
+
+        -- High prefixes keep their bound. On the first high, any sticky
+        -- discrepancy also occurs on the raw alarm of that edge. Only
+        -- a low-to-low move needs a union with the past.
+        advance : (s : S) (w : W) (t : S) → arc s w t →
+            (r : Bool) (v : C → Bool) → Ready s r v →
+            Ready t (r || f w) (λ c. v c || alarm c w)
+        advance s w t edge true v old =
+            (old.0,old.1,λ c off. ap (λ a. a || alarm c w) (old.2 c off))
+        advance s w t edge false v old = decide (f w) refl
+          where
+            decide : (y : Bool) → f w ≡ y → Ready t y (λ c. v c || alarm c w)
+            decide true on =
+                let a = checks.2 s w t edge in
+                (a.0,a.1,λ c off. sym (or-true (v c)) ∙ ap (v c ||◌) (sym on ∙ a.2 c off))
+            decide false off =
+                let b = checks.3 s w t edge off old.0 old.1 in
+                (b.0,b.1,λ c miss.
+                    let before = old.2 c (b.2 c miss) in
+                    let now = sym off ∙ b.3 c miss in
+                    λ i. before i || now i)
+
+        pub follow : (s : S) (xs : List W) → Trace arc live s xs →
+            Ready s (latched f xs) (λ c. latched (alarm c) xs)
+        follow s [] path =
+            let a = checks.0 s path in (a.0,a.1,λ c miss. refl)
+        follow s (w ∷ xs) path = advance path.0 w s path.1 (latched f xs)
+            (λ c. latched (alarm c) xs) (follow path.0 xs path.2)
+
+        pub end-site : (s : S) (xs : List W) → Trace arc live s xs → (raw : Bool) →
+            Bill (level f xs raw) (λ c. level (alarm c) xs raw)
+        end-site s xs path false =
+            offer s (latched f xs) (λ c. latched (alarm c) xs) (follow s xs path)
+        end-site s [] path true =
+            offer s false (λ c. false) (follow s [] path)
+        end-site s (w ∷ xs) path true = checks.2 path.0 w s path.1
+
+        mod _ (legal : W → Type 0) {D : Type 0} (drive : D → List W)
+              (paths : (d : D) → (s : S) × Trace arc live s (drive d)) where
+            pub all-sites : Dominates (Diff drive f alarm legal) menu
+            all-sites site =
+                let path = paths site.0 in
+                let pre = cut arc live path.0 (drive site.0) path.1 site.1 in
+                let bound = end-site pre.0 (drop site.1 (drive site.0)) pre.1 site.2 in
+                (bound.0,bound.1,λ c bad.
+                    charge (reading drive f site) (reading drive (alarm c) site)
+                        (bound.0 c) (bound.2 c) bad)
+
+            pub global-bound : (k : ℕ) (m : C → Bool) → Row menu k m →
+                ((c : C) → m c ≡ true → Wrong drive f alarm legal c) →
+                (sites : List (Site D)) → Sufficient drive f alarm legal sites →
+                k ≤ length sites
+            global-bound k m row wrong sites enough =
+                residual-bound (Diff drive f alarm legal) menu all-sites k m row sites
+                    (λ c paid. detect drive f alarm legal c (wrong c paid) sites enough)

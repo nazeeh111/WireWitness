@@ -109,7 +109,21 @@ The compiler first minimizes the number of direct alarm readings. It then seeks 
 
 Deletion witnesses show that every chosen reading is essential **in this test**. A different arrangement can still be cheaper. For example, on an all-zero two-word target, either of two raw readings is necessary if those are the only sites offered. One low sticky reading after both words rules out both single-word faults.
 
-There is also a genuine limitation of the global bound. Suppose a drive can visit any two out of three words after reset, then repeats the second word forever. The target is zero. Every pair of single-entry faults can be detected by one low sticky reading, but no single reading tests all three. The packing argument proves only one reading is necessary. Two suffice and are necessary. This case is an [executable regression](../tests/test_trial.py).
+The quick bound uses `separated_flips`, a list of wrong alarms such that no single reading can expose two of them. If that price falls short, WireWitness can check a stronger [prefix cover](trial-proof.md#one-reading-can-expose-several-faults). When `read_bound_method` is `prefix_cover`, `read_lower` may exceed the number of separated rivals. The search has finite work limits. If it returns no improvement, the original bound stands.
+
+## Two setup slots, three readings
+
+A [two-register controller](../examples/trial/boot_window/boot_window.sv) accepts bank codes `00`, `01` and `10` for the first two slots after reset. Requests for `11` and all requests after expiry report `11`, meaning denied. Test any replacement Boolean alarm on these same two pins.
+
+```sh
+./ww trial examples/trial/boot_window/project.json --keep-pins -o build/banks
+./ww trial examples/trial/boot_window/project.json --replay build/banks
+./ww replay build/banks/closed.ww
+```
+
+Open `build/banks/report.html` or choose **Setup window** in the [lab](https://nazeeh111.github.io/WireWitness/drive.html). In the reading puzzle, choose two tiles. Two pairs test all three banks but miss denial. A pair and a denial leave one bank untested. The waveform shows how **three sticky readings, zero direct reads and six clocks** settle every case. A reset is needed before the first slot and another before the third distinct bank. A further ordinary edge must test denial. The puzzle is separate from the waveform controls.
+
+On a larger graph, this argument can run out of room. The [scaling study](../benchmarks/trial/prefix.md) includes cases where the compiler reports two as a lower bound while an independent argument proves seven or more.
 
 ## Assumptions and limits
 
