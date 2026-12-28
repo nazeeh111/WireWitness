@@ -60,7 +60,9 @@ The [Icarus testbench](controls.sv) reaches each skid state by a clocked prefix,
 
 For unrestricted traffic and all Boolean alarms, [AnTT proves](../../../theory/readcount/Lib.antt) that every complete test needs at least four raw samples and nine readings overall. Consider the nine wrong alarms obtained by flipping one word among 2, 3, 10, 11, 0, 1, 8, 9 and 14. A single reading exposes at most one of these errors on any allowed drive. Only a raw read can expose any of the first four.
 
-The [quoted 21-clock drive](../../../theory/firsthit/Lib.antt) attains both minima. Sample sticky after edges 9, 10, 17, 19 and 21. Read the raw alarm before edges 11, 13, 14 and 15. Only the second sticky reading is high. Edges start at one and include shared clears.
+The [hand-written 21-clock drive](../../../theory/firsthit/Lib.antt) attains both minima. Sample sticky after edges 9, 10, 17, 19 and 21. Read the raw alarm before edges 11, 13, 14 and 15. Only the second sticky reading is high. Edges start at one and include shared clears.
+
+The [lab ZIP](https://nazeeh111.github.io/WireWitness/drive.html) uses a different optimal order. Its raw edges are 7, 8, 9 and 11. Its sticky edges are 5, 6, 17, 19 and 21. The [proof of the issued commands](../../../docs/trial-proof.md#from-downloaded-commands-to-a-minimum) checks those exact positions. Substituting the hand-written positions into that ZIP lets 254 wrong truth tables pass.
 
 After the comparison above, run the [quotation audit](quote.py) against the same unrestricted graph. Omit `--study build/traffic-study` to run just the audit using Python and Icarus.
 

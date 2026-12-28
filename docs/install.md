@@ -20,7 +20,7 @@ Run `./ww` directly from this checkout. The host uses the Python standard librar
 
 The [0.10.0 Linux release](https://github.com/nazeeh111/WireWitness/releases/tag/v0.10.0) includes a compact source archive with the two checked x86-64 Linux programs, redistribution notices and build receipts. Use an [x86-64-v3 Linux host](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/docs/THREAT_MODEL.md) with Python 3.10+ and the EDA tools above. The archive omits the bootstrap kit and proof caches. The separate wheel contains the Python host only. GitHub's automatic source snapshots omit both executables.
 
-The [published 0.9.0 verification](https://github.com/nazeeh111/WireWitness/actions/runs/52097331412) records the previous distribution. For the new trigger workflow, [the trial study](https://github.com/nazeeh111/WireWitness/actions/runs/52171352079) reproduces the RTL, tests, proofs and routes from source.
+The [0.10.0 installation check](https://github.com/nazeeh111/WireWitness/actions/runs/52222713856) starts without a source checkout. It installs the published wheel, rebuilds both native programs byte for byte, rechecks the release theorems and runs the downloaded experiments. The [0.9.0 check](https://github.com/nazeeh111/WireWitness/actions/runs/52097331412) is retained for comparison. The additional [proof of the AXI commands](trial-proof.md#from-downloaded-commands-to-a-minimum) lives in the current source tree and uses the same 0.10.0 testbench.
 
 Start in an empty directory. This example verifies the download against the published checksum, selects both included executables explicitly and replays a generated mailbox trigger. It needs `curl`, `sha256sum` and `tar`.
 

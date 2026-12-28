@@ -164,6 +164,12 @@ JOBS = [
         ("pair-walk", "all-sites", "global-bound"),
     ),
     (
+        "envelope",
+        "theory/envelope/Lib.antt",
+        (),
+        ("Residual.residual-bound", "follow", "end-site", "all-sites", "global-bound"),
+    ),
+    (
         "tag",
         "theory/tag/Lib.antt",
         (),
@@ -1555,6 +1561,7 @@ def check(args, folder):
             "disjoint": ("firsthit",),
             "packing": ("firsthit", "disjoint"),
             "tag": ("firsthit", "disjoint", "packing"),
+            "envelope": ("firsthit", "disjoint", "packing"),
             "sites": ("firsthit", "cube", "rawbound", "disjoint", "sparse"),
             "sticky": ("access",),
             "allocation": ("access", "sticky"),
@@ -1702,6 +1709,8 @@ def check(args, folder):
             imported[dep / "src/Lib.antt"] = f"theory/{library}/Lib.antt"
         (project / "antt-project.json").write_text(json.dumps(settings))
         bindings = {"Lib.antt": source}
+        if name == "envelope":
+            bindings["Residual.antt"] = "theory/envelope/Residual.antt"
         if name == "issued":
             for sub in ("Bytes.antt", "Syntax.antt", "Proof.antt"):
                 bindings[sub] = f"theory/issued/{sub}"

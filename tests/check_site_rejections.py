@@ -1,4 +1,4 @@
-"""Require the named type error after each change to the trial-site proof."""
+"""Require the named type error after each change to the site and reading proofs."""
 
 import os
 import subprocess
@@ -24,17 +24,39 @@ CASES = [
 ]
 
 
-def check(folder):
-    (job,) = [job for job in check_antt.JOBS if job[0] == "sites"]
+COVER = [
+    (
+        "Residual.antt",
+        "residual-bound",
+        "r d ≡ true → a d ≡ false",
+        "r d ≡ true → a d ≡ true",
+    ),
+    (
+        "Lib.antt",
+        "advance",
+        "frontier t b × Sub a b",
+        "frontier t b × Sub b a",
+    ),
+    (
+        "Lib.antt",
+        "end-site",
+        "path true = checks.2 path.0 w s path.1",
+        "path true = offer s (latched f (w ∷ xs)) (λ c. latched (alarm c) (w ∷ xs)) (follow s (w ∷ xs) path)",
+    ),
+]
+
+
+def check(folder, library, cases):
+    (job,) = [job for job in check_antt.JOBS if job[0] == library]
     args = SimpleNamespace(upstream=ROOT / "build/rattle", antt="antt", core="antt-core", runner=None)
     # First require a successful elaboration and both kernel checks of
     # the unchanged theorem in the same fresh project.
     with patch.object(check_antt, "JOBS", [job]):
-        check_antt.check(args, folder)
-    work = folder / "sites"
-    source = work / "src/Lib.antt"
-    original = source.read_text()
-    for claim, old, new in CASES:
+        result = check_antt.check(args, folder)
+    work = folder / library
+    for file, claim, old, new in cases:
+        source = work / "src" / file
+        original = source.read_text()
         if original.count(old) != 1:
             raise ValueError(f"{claim} mutation is no longer unique")
         source.write_text(original.replace(old, new))
@@ -47,14 +69,17 @@ def check(folder):
             timeout=120,
             env={**os.environ, "ANTT_CACHE_DIR": str(work / "artifacts")},
         )
+        source.write_text(original)
         expected = f"in `{claim}`"
         if r.returncode != 1 or not any(
             "TypeMismatch" in line and expected in line for line in (r.stdout + r.stderr).splitlines()
         ):
             raise ValueError(f"Expected a type error in {claim}\n{(r.stdout + r.stderr)[-1500:]}")
         print(f"Rejected changed {claim}", flush=True)
+    return result
 
 
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="ww-sites-") as name:
-        check(Path(name))
+        check(Path(name), "sites", [("Lib.antt", *case) for case in CASES])
+        check(Path(name), "envelope", COVER)

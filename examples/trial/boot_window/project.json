@@ -1,0 +1,11 @@
+{
+  "top": "boot_window",
+  "sources": ["boot_window.sv"],
+  "clock": "clk",
+  "reset": {"signal": "rst", "active": 1},
+  "start": "any",
+  "event": "denied",
+  "observed": ["bank"],
+  "delay": 0,
+  "history": 0
+}

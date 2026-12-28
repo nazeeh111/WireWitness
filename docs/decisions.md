@@ -2,6 +2,12 @@
 
 This is an index of decisions that affect interpretation of evidence. For commands, start at [installation](install.md) and [replay](verification.md). Each receipt describes one run. Build locally to check it again.
 
+## 2026-12-28 · Check the schedule shipped to engineers
+
+The hand-written AXI witness and the [downloaded experiment](trial-proof.md#from-downloaded-commands-to-a-minimum) attain the same three minima with different drives. Reading at one witness’s positions on the other drive leaves 255 passing truth tables. Bind the ZIP member to a literal block and prove a unique command decoding, walk membership, correctness and optimality in AnTT. Keep the original proof as a second witness. The [negative control](../tests/test_issued.py) moves only one raw read and admits exactly one additional table.
+
+This follows the [0.10.0 clean installation](https://github.com/nazeeh111/WireWitness/actions/runs/52222713856). The public release, native executables, lab and ZIP are unchanged. The new proof is a source supplement. File extraction, wrapper interpretation, graph quotation and HDL simulation remain separate from the machine-checked statements.
+
 ## 2026-12-28 · Compare a simulation to the original sampling plan
 
 A shortened browser test can pass and still record the wrong alarm on a disabled read. [The VCD reader](drive.md#check-the-saved-vcd-against-the-original-test) reports that omission separately from a mismatch on an enabled read. Sampling phases come from the exported harness. The original report is an independent input. Neither simulator success nor a VCD match issues a proof.

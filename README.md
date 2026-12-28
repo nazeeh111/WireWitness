@@ -27,6 +27,8 @@ WireWitness can [compile this experiment](docs/drive.md) for a combinational tri
 | Same source · all Boolean alarms | 14 | 4 | 3 | 17 |
 | Free input pins · all Boolean alarms | 16 | 4 | 5 | 21 |
 
+For the last row, [follow the 21 downloaded commands through both AnTT kernels](docs/trial-proof.md#from-downloaded-commands-to-a-minimum). Moving one read from edge 7 to edge 10 lets a second alarm pass at exactly the same cost.
+
 [Read the traffic rules](integration/axis_scan/trial/README.md) and [check the bounds](docs/trial-proof.md). The test assumes settled binary inputs, reliable reset and a working sticky register. On a [width converter](integration/width_trial/README.md), reversing the direction of conversion changes the required direct reads from four to zero, **with the same twelve legal words**.
 
 ## Compile your first monitor
