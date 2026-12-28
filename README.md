@@ -120,6 +120,8 @@ These [place-and-route estimates](benchmarks/residual/hand.md) compare the same 
 
 ## Reproduce and contribute
 
+To check the distributed binaries without downloading the dependency proofs, [rebuild both native programs](docs/install.md#rebuild-without-downloaded-proof-archives) with `make reprove-release JOBS=2`. This still trusts the pinned Rattle compiler.
+
 Run `make test-all` for native, EDA and interface tests, `make check-logic` for both AnTT kernels and `make trial-study` for independent trigger tests and the three mapping variants. [Compare the independent results](benchmarks/trial/README.md), [recheck external MeMin proposals](benchmarks/allocation/README.md) or [inspect failed experiments](docs/decisions.md). Small examples of slow proofs, unsupported cells and unexpected mappings are especially useful.
 
 [Architecture](docs/architecture.md) · [Related work](docs/research.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [License](LICENSE) · [Third-party notices](NOTICE)

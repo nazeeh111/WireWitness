@@ -111,14 +111,23 @@ def tested(pair):
 
 
 def check_actions(log):
-    """Bazel writes adjacent JSON values. Keep labels and counts only."""
+    """Check each Bazel action against the pinned targets, including test crates."""
     text = log.read_text()
     decoder = json.JSONDecoder()
     pos = 0
     counts = Counter()
+    programs = {f"//{target}:witness" for target in TARGETS.values()}
+    libraries = {f"@@rattle+//library/{lib}:{lib}" for lib in LIBS}
+    crates = programs | libraries
     scopes = {
         "RattleLogic": {"@@rattle+//bazel:checked_logic", "@@rattle+//bazel:checked_linux_logic"},
-        "RattleVerdict": {f"//{target}:witness" for target in TARGETS.values()},
+        "RattleContracts": libraries.copy(),
+        "RattleBodies": crates.copy(),
+        "RattleInterface": libraries.copy(),
+        "RattleTheorem": crates | {label + ".tests" for label in crates},
+        "RattleTyping": libraries.copy(),
+        "RattleVerdict": programs.copy(),
+        "RattlePublish": programs.copy(),
     }
     while pos < len(text):
         if text[pos].isspace():
@@ -132,26 +141,14 @@ def check_actions(log):
                 row.get("runner") in ("linux-sandbox", "processwrapper-sandbox", "local"),
                 "Expected a local Rattle action",
             )
+            label = row.get("targetLabel", "")
+            if label and ":" not in label:
+                label += ":" + label.rsplit("/", 1)[-1]
+            require(label in scopes.get(name, ()), f"Unexpected or repeated {name} for {label}")
+            scopes[name].remove(label)
             counts[name] += 1
-            if name in scopes:
-                label = row["targetLabel"]
-                require(label in scopes[name], f"Unexpected or repeated {name} for {label}")
-                scopes[name].remove(label)
-    require(not any(scopes.values()), "Missing logic or verdict check")
-    require(
-        counts
-        == {
-            "RattleLogic": 2,
-            "RattleContracts": 7,
-            "RattleBodies": 9,
-            "RattleInterface": 7,
-            "RattleTheorem": 18,
-            "RattleTyping": 7,
-            "RattleVerdict": 2,
-            "RattlePublish": 2,
-        },
-        f"Unexpected Rattle build actions: {dict(counts)}",
-    )
+    missing = {k: sorted(v) for k, v in scopes.items() if v}
+    require(not missing, f"Missing Rattle actions: {missing}")
     return dict(counts)
 
 
@@ -247,7 +244,7 @@ def install(pair, receipt, destination):
 
 
 def main():
-    p = argparse.ArgumentParser(description=__doc__)
+    p = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     p.add_argument("--bazel", default="bazel", help="Bazelisk or Bazel at the pinned version")
     p.add_argument("--jobs", type=int, default=2)
     p.add_argument(

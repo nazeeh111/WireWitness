@@ -74,6 +74,24 @@ jobs:
            print("::notice title="+k+"::"+r["executables"][k])
           print("::notice title=time::Fresh Bazel project and both direct verdicts complete, caches absent")
           PY
+          python3 -B tests/test_reprove.py -v
+          python3 -B tools/check_evidence.py
+          sha256sum build/reproved/* > build/before.txt
+          python3 -B - <<'PY'
+          from pathlib import Path
+          guide=Path('docs/install.md').read_text()
+          [sample]=[s.split('```')[0] for s in guide.split('```sh\n') if 'make reprove-release JOBS=2' in s.split('```')[0]]
+          Path('build/repeat.sh').write_text(sample)
+          PY
+          if bash -x build/repeat.sh > build/repeat.log 2>&1; then
+              cat build/repeat.log
+              exit 1
+          fi
+          cat build/repeat.log
+          grep -q "Keep the existing output" build/repeat.log
+          if grep -E '\./ww|Confined replay passed' build/repeat.log; then exit 1;fi
+          sha256sum -c build/before.txt
+          echo '::notice title=repeat::Refused an existing pair before doctor. Both executables and their receipt remained byte-identical.'
       - name: Record the fresh result for independent reproduction
         run: |
           set -euo pipefail
