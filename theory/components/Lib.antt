@@ -1,0 +1,118 @@
+pub mod Nand
+pub mod Copy
+
+-- An accepted integer frame proves its root false on every admitted row.
+-- A structural copy proof relates it to the full, unpruned NAND network.
+from components.Nand use Cover, Gate, Rail, R, value, Accepted, payload, accepted-sound
+from components.Copy use Copies, copy-value
+from Prim.Native.Nat use ℕ
+from native.List use length
+from std.Bool use Bool, true, false, cond, not, ◌&&◌, true≢false
+from std.List use List, reverse
+from std.Logic use inl, inr, ◌⊎◌
+from std.Path use refl, ap, sym, ◌≡◌, ◌∙◌
+from quotient use Bits, Drive, Machine, Laws, mask, guard, shared-fixed, dormant-only, bit-laws
+from quotient use compact, finish, legal, report, Eligible, erase, equivalent
+
+pub record Frame : Type 0 where
+    pub rails : List Rail
+    pub full : List Gate
+    pub original : ℕ
+    pub cone : List Gate
+    pub root : ℕ
+
+-- old and tail are the reversed numeric input stacks of the Rattle
+-- proof reader. Bind the very same header and tree used for the claim.
+abbrev pub Checked : Frame → Type 0
+Checked q = (old : List ℕ) × (tail : List ℕ) × (t : Cover) ×
+    Accepted old tail t × (reverse old ≡ payload q.rails q.cone q.root t (reverse tail))
+
+pub copied-false : (q : Frame) → Checked q → (xs : List Bool) → R q.rails xs →
+    Copies (length xs) q.full q.cone q.original q.root →
+    value q.full xs q.original ≡ false
+copied-false q pass xs belongs desc =
+    let proof = accepted-sound pass.0 pass.1 pass.1 pass.2 q.rails q.cone q.root pass.2
+        pass.3 pass.4 in
+    copy-value q.full q.cone q.original q.root xs desc ∙ proof.4 xs belongs
+
+-- Same four-NAND mismatch as Network.xor. The legality question uses
+-- enabled = true. All other questions use the original legal predicate.
+abbrev inv-and : Bool → Bool → Bool
+inv-and a b = not (a && b)
+
+abbrev pub bad : Bool → Bool → Bool → Bool
+bad enabled a b =
+    let p = inv-and a b in
+    enabled && inv-and (inv-and a p) (inv-and b p)
+
+pub equal-bit : (enabled a b : Bool) → bad enabled a b ≡ false → enabled ≡ true → a ≡ b
+equal-bit false a b safe on = absurd (true≢false (sym on))
+equal-bit true false false safe on = refl
+equal-bit true false true safe on = absurd (true≢false safe)
+equal-bit true true false safe on = absurd (true≢false safe)
+equal-bit true true true safe on = refl
+
+mod _ {I U : Type 0} (flag : I) (sense : Bool → Bool) (hidden : I → Bool) where
+    abbrev off : Bits I → Type 0
+    off x = sense (x flag) ≡ false
+
+    abbrev zeroed : Bits I → Bits I
+    zeroed x i = cond (hidden i) false (x i)
+
+    abbrev projected : Bits I → Bits I
+    projected = mask (guard flag sense hidden)
+
+    -- The host must supply the input and output correspondence. Each
+    -- obligation has one fixed circuit and frame for all assignments.
+    -- Syntactically shared outputs may instead be justified by identity.
+    abbrev pub Obligation : (Bits I → U → Bool) → (Bits I → U → Bool) → Type 0
+    Obligation enable out =
+        (out ≡ (λ s u. out (zeroed s) u)) ⊎
+        ((q : Frame) × Checked q ×
+            ((s : Bits I) (u : U) → off s →
+                (xs : List Bool) × R q.rails xs ×
+                Copies (length xs) q.full q.cone q.original q.root ×
+                (value q.full xs q.original ≡ bad (enable s u) (out s u) (out (zeroed s) u))))
+
+    pub guarded : (enable out : Bits I → U → Bool) → Obligation enable out →
+        (s : Bits I) (u : U) → enable s u ≡ true → out s u ≡ out (projected s) u
+    guarded enable out (inl shared) s u on =
+        dormant-only flag sense hidden (λ x. out x u) s (λ _. ap (λ f. f s u) shared)
+    guarded enable out (inr cert) s u on =
+        dormant-only flag sense hidden (λ x. out x u) s
+            (λ dormant.
+                let inputs = cert.2 s u dormant in
+                let no = copied-false cert.0 cert.1 inputs.0 inputs.1 inputs.2 in
+                equal-bit (enable s u) (out s u) (out (zeroed s) u) (sym inputs.3 ∙ no) on)
+
+    mod _ {Z J : Type 0} (m : Machine (Bits I) Z U (Bits J)) where
+        abbrev pub Components : Type 0
+        Components =
+            Obligation (λ _ _. true) m.allow ×
+            Obligation m.allow m.event ×
+            ((j : J) → Obligation m.allow (λ s u. m.word s u j)) ×
+            ((i : I) → Obligation m.allow (λ s u. projected (m.step s u) i))
+
+        mod _ (root : Bits I) (policy : Bits I → Z → Type 0)
+              (keep : hidden flag ≡ false)
+              (reset : (s : Bits I) (r : Z) → policy s r →
+                  (i : I) → projected (m.reset s r) i ≡ root i)
+              (checks : Components) where
+            pub component-laws : Laws m projected root policy
+            component-laws = bit-laws (guard flag sense hidden) m root policy
+                (shared-fixed flag sense hidden keep) reset
+                (λ s u. guarded (λ _ _. true) m.allow checks.0 s u refl)
+                (λ s u valid.
+                    (λ j. guarded m.allow (λ x y. m.word x y j) (checks.2 j) s u valid,
+                     guarded m.allow m.event checks.1 s u valid,
+                     λ i. guarded m.allow (λ x y. projected (m.step x y) i) (checks.3 i) s u valid))
+
+            -- No horizon bound. Include every reset position, pin word
+            -- and event, together with the final projected state.
+            pub drive-agreement : (s : Bits I) (xs : Drive Z U) → Eligible m policy s xs →
+                (legal m s xs ≡ legal (compact m projected root) (projected s) (erase xs)) ×
+                (legal m s xs ≡ true →
+                    (projected (finish m s xs) ≡
+                        finish (compact m projected root) (projected s) (erase xs)) ×
+                    (report m s xs ≡ report (compact m projected root) (projected s) (erase xs)))
+            drive-agreement = equivalent m projected root policy component-laws

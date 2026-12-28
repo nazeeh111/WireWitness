@@ -1,0 +1,534 @@
+{
+  "cases": {
+    "idle-boolean": {
+      "alarm_words": [
+        8,
+        10,
+        12,
+        14
+      ],
+      "clock_lower": 28,
+      "clock_optimal": true,
+      "clocks": 28,
+      "commands": [
+        null,
+        3,
+        2,
+        0,
+        3,
+        1,
+        1,
+        1,
+        1,
+        null,
+        1,
+        0,
+        2,
+        1,
+        1,
+        1,
+        1,
+        3,
+        1,
+        1,
+        1,
+        1,
+        2,
+        1,
+        1,
+        1,
+        1,
+        0
+      ],
+      "design_bits": 38,
+      "elapsed_ns": {
+        "bytes": 73742723,
+        "project": 510411899,
+        "trial": 660934877
+      },
+      "fixed_minimum": 11,
+      "inputs_lsb": [
+        "oe",
+        "req"
+      ],
+      "legal_words": [
+        0,
+        1,
+        2,
+        4,
+        5,
+        6,
+        8,
+        9,
+        10,
+        12,
+        13,
+        14
+      ],
+      "live_bits": 38,
+      "minimum_raw": 8,
+      "moves": 24,
+      "normalization": {
+        "active": 1,
+        "enable": 14,
+        "payload": [
+          6,
+          7,
+          8,
+          9
+        ],
+        "per_output": true
+      },
+      "pins_lsb": [
+        "busy",
+        "done",
+        "oe",
+        "req"
+      ],
+      "post_rise_only": [
+        1,
+        2,
+        5,
+        6,
+        9,
+        10,
+        13,
+        14
+      ],
+      "projection": {
+        "original": {
+          "free": 39,
+          "gates": 1455,
+          "sha256": "124dec389dbdc42591aa78dc6373cb297b0702db6f9079927c93cc8bd3c8846d",
+          "status": "search limit"
+        },
+        "split": {
+          "count": 39,
+          "gates": 5036,
+          "largest_tree": 5,
+          "nodes": 177,
+          "rejected_truncation": true,
+          "transcript_sha256": "6fd2128a94e2bead3aa2dda7ba46228d0016f3bcf2b471f3c8f29e72b324a68c"
+        }
+      },
+      "questions": 93,
+      "raw_edges": [
+        3,
+        4,
+        5,
+        6,
+        9,
+        18,
+        23,
+        28
+      ],
+      "read_lower": 11,
+      "read_lower_on_drive": 11,
+      "read_optimal": true,
+      "read_optimal_on_drive": true,
+      "removed_read_survivors": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        6,
+        1,
+        1,
+        1,
+        1
+      ],
+      "rivals": 4095,
+      "simulation": {
+        "coordinates": 112,
+        "edges": 193,
+        "instrumented": true,
+        "ordinary": 155,
+        "samples_sha256": "886344ea32a2f52f1ab12b2a7ab96e5d5e79f4b0dedb1f3a66024c6d02751428",
+        "traces": 31
+      },
+      "states": 6,
+      "sticky_edges": [
+        2,
+        12,
+        13
+      ],
+      "sticky_survivors": 255,
+      "transcript_bytes": 424658,
+      "transcript_sha256": "0ad46880402b38bd2dd4ce654438e48341c0c0177a741601e07cb23944414af9"
+    },
+    "idle-cube": {
+      "alarm_words": [
+        8,
+        10,
+        12,
+        14
+      ],
+      "clock_lower": 8,
+      "clock_optimal": true,
+      "clocks": 8,
+      "commands": [
+        null,
+        0,
+        3,
+        3,
+        1,
+        1,
+        1,
+        2
+      ],
+      "design_bits": 38,
+      "elapsed_ns": {
+        "bytes": 75500182,
+        "project": 494512819,
+        "trial": 1159926899
+      },
+      "fixed_minimum": 4,
+      "inputs_lsb": [
+        "oe",
+        "req"
+      ],
+      "legal_words": [
+        0,
+        1,
+        2,
+        4,
+        5,
+        6,
+        8,
+        9,
+        10,
+        12,
+        13,
+        14
+      ],
+      "live_bits": 38,
+      "minimum_raw": 2,
+      "moves": 24,
+      "normalization": {
+        "active": 1,
+        "enable": 14,
+        "payload": [
+          6,
+          7,
+          8,
+          9
+        ],
+        "per_output": true
+      },
+      "pins_lsb": [
+        "busy",
+        "done",
+        "oe",
+        "req"
+      ],
+      "post_rise_only": [
+        1,
+        2,
+        5,
+        6,
+        9,
+        10,
+        13,
+        14
+      ],
+      "projection": {
+        "original": {
+          "free": 39,
+          "gates": 1455,
+          "sha256": "124dec389dbdc42591aa78dc6373cb297b0702db6f9079927c93cc8bd3c8846d",
+          "status": "search limit"
+        },
+        "split": {
+          "count": 39,
+          "gates": 5036,
+          "largest_tree": 5,
+          "nodes": 177,
+          "rejected_truncation": true,
+          "transcript_sha256": "6fd2128a94e2bead3aa2dda7ba46228d0016f3bcf2b471f3c8f29e72b324a68c"
+        }
+      },
+      "questions": 93,
+      "raw_edges": [
+        4,
+        8
+      ],
+      "read_lower": 4,
+      "read_lower_on_drive": 4,
+      "read_optimal": true,
+      "read_optimal_on_drive": true,
+      "removed_read_survivors": [
+        3,
+        6,
+        1,
+        5
+      ],
+      "rivals": 54,
+      "simulation": {
+        "coordinates": 95,
+        "edges": 173,
+        "instrumented": true,
+        "ordinary": 136,
+        "samples_sha256": "7ff7ae0681ad6373fa61b1e915e363c3f3ff942390daddaee1f9940ce067b5f6",
+        "traces": 31
+      },
+      "states": 6,
+      "sticky_edges": [
+        2,
+        3
+      ],
+      "sticky_survivors": 3,
+      "transcript_bytes": 362643,
+      "transcript_sha256": "e8afb297386a0e6f5c9bf4f4a1b550311d7535db7fba6e273f3daaec7cd86a12"
+    },
+    "pause-boolean": {
+      "alarm_words": [
+        9
+      ],
+      "clock_lower": 28,
+      "clock_optimal": true,
+      "clocks": 28,
+      "commands": [
+        null,
+        1,
+        0,
+        3,
+        0,
+        3,
+        1,
+        1,
+        1,
+        1,
+        2,
+        1,
+        1,
+        1,
+        1,
+        3,
+        1,
+        1,
+        1,
+        1,
+        2,
+        1,
+        1,
+        1,
+        1,
+        0,
+        2,
+        2
+      ],
+      "design_bits": 38,
+      "elapsed_ns": {
+        "bytes": 74160032,
+        "project": 504876272,
+        "trial": 650414958
+      },
+      "fixed_minimum": 2,
+      "inputs_lsb": [
+        "oe",
+        "req"
+      ],
+      "legal_words": [
+        0,
+        1,
+        2,
+        4,
+        5,
+        6,
+        8,
+        9,
+        10,
+        12,
+        13,
+        14
+      ],
+      "live_bits": 38,
+      "minimum_raw": 0,
+      "moves": 24,
+      "normalization": {
+        "active": 1,
+        "enable": 14,
+        "payload": [
+          6,
+          7,
+          8,
+          9
+        ],
+        "per_output": true
+      },
+      "pins_lsb": [
+        "busy",
+        "done",
+        "oe",
+        "req"
+      ],
+      "post_rise_only": [],
+      "projection": {
+        "original": {
+          "free": 39,
+          "gates": 1456,
+          "sha256": "5912d1f84a9772880b785093eec60016eaa3862cde35bb0fb2a9de3eb9ea1e0a",
+          "status": "search limit"
+        },
+        "split": {
+          "count": 39,
+          "gates": 5036,
+          "largest_tree": 5,
+          "nodes": 177,
+          "rejected_truncation": true,
+          "transcript_sha256": "62bb73b74ac50aec57708fd68e1a2d2cacf25ceeae7e0cf31ba245cce734f35f"
+        }
+      },
+      "questions": 91,
+      "raw_edges": [],
+      "read_lower": 2,
+      "read_lower_on_drive": 2,
+      "read_optimal": true,
+      "read_optimal_on_drive": true,
+      "removed_read_survivors": [
+        4094,
+        1
+      ],
+      "rivals": 4095,
+      "simulation": {
+        "coordinates": 112,
+        "edges": 193,
+        "instrumented": true,
+        "ordinary": 156,
+        "samples_sha256": "32b4048bea0d0898c8d6a6bc29b56d878e933cb737f5c91c11933ed17990cd70",
+        "traces": 31
+      },
+      "states": 6,
+      "sticky_edges": [
+        27,
+        28
+      ],
+      "sticky_survivors": 0,
+      "transcript_bytes": 397791,
+      "transcript_sha256": "b5cf33ff888a1901f1e50e4557f80b12e59e9d804be41164f3273f819403314b"
+    },
+    "pause-cube": {
+      "alarm_words": [
+        9
+      ],
+      "clock_lower": 5,
+      "clock_optimal": true,
+      "clocks": 5,
+      "commands": [
+        null,
+        2,
+        0,
+        3,
+        2
+      ],
+      "design_bits": 38,
+      "elapsed_ns": {
+        "bytes": 74802875,
+        "project": 491307851,
+        "trial": 624915541
+      },
+      "fixed_minimum": 2,
+      "inputs_lsb": [
+        "oe",
+        "req"
+      ],
+      "legal_words": [
+        0,
+        1,
+        2,
+        4,
+        5,
+        6,
+        8,
+        9,
+        10,
+        12,
+        13,
+        14
+      ],
+      "live_bits": 38,
+      "minimum_raw": 0,
+      "moves": 24,
+      "normalization": {
+        "active": 1,
+        "enable": 14,
+        "payload": [
+          6,
+          7,
+          8,
+          9
+        ],
+        "per_output": true
+      },
+      "pins_lsb": [
+        "busy",
+        "done",
+        "oe",
+        "req"
+      ],
+      "post_rise_only": [],
+      "projection": {
+        "original": {
+          "free": 39,
+          "gates": 1456,
+          "sha256": "5912d1f84a9772880b785093eec60016eaa3862cde35bb0fb2a9de3eb9ea1e0a",
+          "status": "search limit"
+        },
+        "split": {
+          "count": 39,
+          "gates": 5036,
+          "largest_tree": 5,
+          "nodes": 177,
+          "rejected_truncation": true,
+          "transcript_sha256": "62bb73b74ac50aec57708fd68e1a2d2cacf25ceeae7e0cf31ba245cce734f35f"
+        }
+      },
+      "questions": 91,
+      "raw_edges": [],
+      "read_lower": 2,
+      "read_lower_on_drive": 2,
+      "read_optimal": true,
+      "read_optimal_on_drive": true,
+      "removed_read_survivors": [
+        31,
+        23
+      ],
+      "rivals": 54,
+      "simulation": {
+        "coordinates": 93,
+        "edges": 170,
+        "instrumented": true,
+        "ordinary": 133,
+        "samples_sha256": "5e738685e999f11ccb68d2eff9f6481135168cd198133e97fd0119f49a44e4d6",
+        "traces": 31
+      },
+      "states": 6,
+      "sticky_edges": [
+        4,
+        5
+      ],
+      "sticky_survivors": 0,
+      "transcript_bytes": 354037,
+      "transcript_sha256": "62dc0c7b3a201f77f2258c5a03bbecbed0e17a482ab11b143a7e7e41edebedb7"
+    }
+  },
+  "checkers": {
+    "kernel": "9664eb2701e2a98ca8a0a2e52a4aebd40e28584494325bb3b78f4b612f3ad90b",
+    "replay": "941930ad4cda6f77cdabc5804b4fc66955fddf234ffede0b121c1b5f220d52ce"
+  },
+  "inputs": {
+    "LICENSE": "1868eca3c32690b3abb79311a30c5158afa1c9c5560972baf9315f62d805152c",
+    "draw_line_1d.sv": "716f734eedb952c61c253d40bf4803d9e2cec7b4350bee589da48433c8edd326",
+    "idle.json": "e8ece6520e7ae8ff23e62f394d0e3ed61f892cf59d560ed409af43b276aa104a",
+    "line_source.sv": "bc3cb89cb7c75f5a3fab1ed1bc89e85bb53b511e4d8be634bc76794ad5ba7010",
+    "pause.json": "345c8396c5458e2ba2f03d9e5d381c5a0c1a553ead8ab30019545f118574d240"
+  },
+  "tools": {
+    "iverilog": "Icarus Verilog version 14.0 (devel) (s20260301-670-g2b8d42dc0-dirty)",
+    "vvp": "Icarus Verilog runtime version 14.0 (devel) (s20260301-670-g2b8d42dc0-dirty)",
+    "yosys": "Yosys 0.70+219 (git sha1 5053d0e26, Release, Clang /usr/bin/clang++ 21.1.8)",
+    "z3": "Z3 version 4.15.5 - 64 bit"
+  }
+}

@@ -13,7 +13,7 @@ from tempfile import TemporaryDirectory
 from zipfile import ZIP_STORED, ZipFile
 
 from deps import ROOT
-from trial_receipts import compare_lab, producers
+from trial_receipts import compare_lab, lab_notices, producers
 
 sys.path[:0] = [str(ROOT), str(ROOT / "src")]
 from integration.axis_scan.trial.study import AXIS, materials
@@ -83,10 +83,7 @@ def project_files(slug):
         project = (folder / "project.json").read_bytes()
         files = {k: (folder / k).read_bytes() for k in json.loads(project)["sources"]}
         files["project.json"] = project
-    files["LICENSE"] = (ROOT / "LICENSE").read_bytes()
-    # The ZIPs contain no source-only fixtures. Keep the published
-    # attributions with their original project files and proofs.
-    files["NOTICE"] = (ROOT / "NOTICE").read_bytes().partition(b"\nSource-only RTL fixtures\n")[0]
+    files.update(lab_notices())
     files["README.md"] = (
         "# "
         + CASES[slug][0]

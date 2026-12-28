@@ -8,7 +8,8 @@ This does not add reset logic to the circuit.
 
 from __future__ import annotations
 
-from . import reach
+from . import proposal, reach
+from .common import Limit
 from .logic import FALSE, TRUE, Graph
 from .obligations import Network
 from .rtl import guarded_read
@@ -19,7 +20,9 @@ from .spec import integer, require
 class Mask:
     def __init__(self, registers, record):
         require(
-            isinstance(record, dict) and set(record) == {"enable", "active", "payload"},
+            isinstance(record, dict)
+            and set(record) - {"per_output"} == {"enable", "active", "payload"}
+            and record.get("per_output", True) is True,
             "Malformed reset projection",
         )
         enable, payload = record["enable"], record["payload"]
@@ -36,7 +39,7 @@ class Mask:
         self.enable = registers.index(enable)
         self.payload = [registers.index(q) for q in payload]
         self.active = integer(record["active"], "valid level", 0, 1)
-        self.record = record
+        self.record = dict(record)
 
     def project(self, graph, after):
         result = list(after)
@@ -61,8 +64,8 @@ class Mask:
         with Oracle(g, budget) as sat:
             return not sat.sat([bad])
 
-    def question(self, w, registers):
-        """Compare two copies at the same command. Active is the identity."""
+    def _copies(self, w, registers):
+        """Use the same inputs for both copies, including the fixed dormant flag."""
         before, roots = _signals(w, registers)
         g = w.graph
         n = Network(
@@ -78,14 +81,81 @@ class Mask:
             flag = row[base + self.enable]
             for i in self.payload:
                 row[base + i] = n.land(row[base + i], flag if self.active else n.inv(flag))
-        agrees = n.all(
-            n.inv(n.xor(a, b)) for a, b in zip(ordinary[1:], canonical[1:], strict=True) if a != b
-        )
-        legal = n.inv(n.xor(ordinary[0], canonical[0])) if ordinary[0] != canonical[0] else 1
-        safe = n.land(legal, n.nand(ordinary[0], n.inv(agrees)))
-        return n.problem(
-            "Invalid payload preserves legality, pins, event and normalized successor", n.inv(safe)
-        )
+        return n, ordinary, canonical
+
+    def question(self, w, registers):
+        """Original single question. Retained exactly for old transcripts."""
+        return _combined(*self._copies(w, registers))
+
+    def questions(self, w, registers, budget):
+        """Check each output separately when one split tree would mix many cones."""
+        n, actual, cleared = self._copies(w, registers)
+        # A full binary split over 16 independent bits has 131071 nodes.
+        # The threshold is a heuristic, never a proof premise.
+        if (
+            budget is not None
+            and n.seeds.count(2) >= 16
+            and sum(x != y for x, y in zip(actual, cleared, strict=True)) >= 16
+        ):
+            self.record["per_output"] = True
+        if "per_output" not in self.record:
+            return [_combined(n, actual, cleared)]
+        return _separate(n, actual, cleared, len(registers), budget)
+
+
+def _combined(n, ordinary, canonical):
+    agrees = n.all(
+        n.inv(n.xor(a, b)) for a, b in zip(ordinary[1:], canonical[1:], strict=True) if a != b
+    )
+    legal = n.inv(n.xor(ordinary[0], canonical[0])) if ordinary[0] != canonical[0] else 1
+    safe = n.land(legal, n.nand(ordinary[0], n.inv(agrees)))
+    return n.problem(
+        "Invalid payload preserves legality, pins, event and normalized successor", n.inv(safe)
+    )
+
+
+def _cone(n, root, label):
+    """Copy the full fan-in without constant folding or changing input numbers."""
+    count = len(n.seeds)
+    pending = [root]
+    used = set()
+    while pending:
+        ref = pending.pop()
+        if ref >= count and ref not in used:
+            used.add(ref)
+            pending.extend(n.gates[ref - count])
+    local = Network(dict(zip(n.inputs[2:], n.seeds[2:], strict=True)))
+    refs = {i: i for i in range(count)}
+    for ref in sorted(used):
+        a, b = n.gates[ref - count]
+        refs[ref] = local.nand(refs[a], refs[b])
+    return local.problem("Invalid payload preserves " + label, refs[root])
+
+
+def _separate(n, actual, cleared, count, budget):
+    # Reconstruct the entire output list, independent of the saved proof.
+    # Legality must agree unconditionally. Every other bit is compared
+    # under the original legal predicate, including both successor enables.
+    labels = ["legality", "event"]
+    labels.extend(f"pin {i}" for i in range(len(actual) - 2 - count))
+    labels.extend(f"normalized successor {i}" for i in range(count))
+    questions = []
+    size = 0
+    for i, (x, y, label) in enumerate(zip(actual, cleared, labels, strict=True)):
+        if x == y and i != 0:
+            continue
+        mismatch = n.xor(x, y) if x != y else 0
+        root = n.land(actual[0], mismatch) if i else mismatch
+        q = _cone(n, root, label)
+        size += len(q.gates) + len(q.seeds)
+        if size > 1 << 19:
+            raise Limit("Reset projection exceeds the split proof size limit. No verdict.")
+        questions.append(q)
+    if budget is not None:
+        for q in questions:
+            graph = len(q.seeds), q.gates, (q.root, 0, 1)
+            q.advice = proposal.propose(graph, proposal.priority(graph), budget, size, fixed=q.seeds)
+    return questions
 
 
 def _signals(w, registers):
