@@ -6,13 +6,15 @@ import random
 import unittest
 from copy import deepcopy
 from itertools import product
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import test_trial_reset as fixture
 from test_trial_reset import EDA, project
 
 from wirewitness import proof, trial_reset
-from wirewitness.common import Budget, Error
+from wirewitness.common import Budget, Error, Limit
+from wirewitness.logic import TRUE, Graph
 from wirewitness.obligations import Network
 from wirewitness.plant import live_registers
 from wirewitness.trial import Trial
@@ -26,6 +28,38 @@ def evaluate(question, inputs):
 
 
 class ComponentTests(unittest.TestCase):
+    def test_shared_cone_keeps_combined_proof_when_copies_exceed_limit(self):
+        # The single question is small and constant after normalization.
+        # Copying nearly all of it once per output would exceed 524288 gates.
+        g = Graph()
+        regs = list(range(64))
+        before = [g.var(f"q:{i}") for i in regs]
+        enable = before[0]
+        payload = before[1:]
+        for i in range(40):
+            payload = [g.xor(x, payload[(j + 1 + (7 * i) % 59) % 63]) for j, x in enumerate(payload)]
+        after = [enable, *payload]
+        model = SimpleNamespace(
+            graph=g,
+            legal=TRUE,
+            event=enable,
+            all_taps=[],
+            circuit=SimpleNamespace(read=lambda k, t: (after if t else before)[k]),
+        )
+        doc = {"enable": 0, "active": 1, "payload": regs[1:]}
+        mask = trial_reset.Mask(regs, doc)
+        self.assertTrue(mask.compatible(model, regs, Budget(60)))
+        old = mask.question(model, regs)
+        self.assertEqual(len(old.gates), 15833)
+        self.assertEqual(old.seeds.count(2), 63)
+        (result,) = mask.questions(model, regs, Budget(60))
+        self.assertEqual(result.summary(), old.summary())
+        self.assertEqual(mask.record, doc)
+        # Explicitly chosen proof formats never switch during replay.
+        explicit = trial_reset.Mask(regs, dict(doc, per_output=True))
+        with self.assertRaisesRegex(Limit, "split proof size limit"):
+            explicit.questions(model, regs, Budget(60))
+
     def test_all_bit_patterns_and_unused_gates(self):
         # In order: both legality bits followed by four pairs of outputs.
         fixed = {"guard": 0}

@@ -31,6 +31,20 @@ The control projection must have a single reset image. Sometimes the converter c
 
 [The reset proof](../theory/quotient/Lib.antt) transfers behavior in both directions, across repeated resets. On the active slice the map is the identity. [The generated question](../src/wirewitness/trial_reset.py) checks the dormant slice before reachability restriction, with a separate validity bit for each successor. This is stronger than comparing only the current output. A hidden bit can matter to a future decision. The hardware retains all its registers.
 
+### Checking each output
+
+The [Project F holdout](../integration/line_trial/README.md) exposed a hard case. The line controller's low control bit can disable a four-bit coordinate payload. The other register bits remain free. Comparing every bit of two successor vectors in a single Boolean question can require a tree that splits on many independent inputs.
+
+When at least 16 inputs are free and at least 16 output pairs have different graph references, the compiler now tries a separate question for each pair. This threshold is a heuristic. The host reconstructs **every** comparison, starting with unconditional equality of command legality. It tests disagreement of the event, each probe and each normalized successor bit under the original legal predicate. Both successors use their own enable. Shared output references already denote the same signal. Each question retains all input positions and every NAND in its own fan-in. The host proposes splits using the fixed dormant guard. Both native programs check the completed transcript. Earlier records without `per_output` still rebuild their original combined question.
+
+The [AnTT proof](../theory/components/Lib.antt) uses the [actual Rattle checker specification](../kernel/specs/Lib.antt) and the native natural-number extension. Its links are explicit.
+
+1. [`Copy.copy-value`](../theory/components/Copy.antt) proves equality of two outputs under a structural correspondence. It permits deleting gates and renumbering retained gates. Input numbers stay fixed. Each retained NAND must read the corresponding earlier wires, in either order.
+2. `copied-false` uses `accepted-sound` to read an accepted numeric proof frame with its exact gate, input and tree encoding. It transfers falsity on each admitted assignment back to the original output under that correspondence.
+3. `component-laws` derives the projection laws from individual checks. `drive-agreement` gives equal legality, and for a legal drive equal observations, events and projected final states. The drive may have any finite length and may contain repeated resets satisfying the reset policy.
+
+**What remains trusted.** These are conditional theorems. The host must supply the graph and input correspondence, account for every output, and relate the original roots to the actual comparison predicates. The reset image is a separate premise. Neither Python graph extraction nor RTL elaboration is verified by the theorem. [Bit-level tests](../tests/test_components.py) compare the two translations on all 1,024 assignments to ten independent bits and check copied gates over 64 deterministic random graphs. [Native controls](../integration/line_trial/verify.py) replay the smaller questions and reject a prematurely terminated proof.
+
 ## Which words have to be tested?
 
 Within a reset segment, a word is exposed by continuous sticky observation exactly when it occurs with the reference latch still low. That includes the edge raising it. Once high, no further sticky reading in that segment distinguishes two implementations whose latches are both high.
@@ -111,7 +125,7 @@ After reset, suppose a drive can visit any two out of three words and then repea
 
 ## From downloaded commands to a minimum
 
-Choose **AXI · Free inputs · 21 clocks** in the [trigger lab](https://nazeeh111.github.io/WireWitness/drive.html) and take the ZIP. This proof covers its original `evidence/trial.sv`. It was added to the source tree after 0.10.0 and applies to the unchanged 0.10.0 download. An edited `experiment.sv` is a separate experiment.
+Choose **AXI · Free inputs · 21 clocks** in the [trigger lab](https://nazeeh111.github.io/WireWitness/drive.html) and take the ZIP. This proof covers its original `evidence/trial.sv`. The proof applies to the unchanged experiment from 0.10.0 and to the same ZIP in the current lab. An edited `experiment.sv` is a separate experiment.
 
 **The clock number is part of the experiment.** For instance, words 10 and 14 differ only in the input-ready bit. The intended detector fires on 14. A replacement that ignores input ready also fires on 10. The first hit at edge 6 leaves sticky high, so the direct read at edge 7 is the only remaining evidence of the difference.
 

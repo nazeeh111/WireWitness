@@ -451,7 +451,9 @@ const Drive = (() => {
       get("mapping").append(entry);
     }
     set("method","The original test has "+item.questions+" native obligations. Each chosen reading has an alternative that disagrees there and matches every other scheduled reading. "+
-      (r.read_bound_method==="prefix_cover"?
+      (r.read_bound_method==="read_capacity"?
+        "The price proof bounds how much a single reading can reveal, including a low sticky sample covering several faults. Every legal drive needs at least "+r.read_lower+" readings.":
+      r.read_bound_method==="prefix_cover"?
         "The prefix proof tracks which faults can share a sticky reading. Branching on the faults left after each possible reading proves that every legal drive needs at least "+r.read_lower+" readings.":
         "A separate set of "+r.read_lower+" faults forces at least that many readings on any legal drive, however long. No single reading can expose two of them."));
     set("hash",item.transcript);

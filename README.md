@@ -29,7 +29,9 @@ WireWitness can [compile this experiment](docs/drive.md) for a combinational tri
 
 For the last row, [follow the 21 downloaded commands through both AnTT kernels](docs/trial-proof.md#from-downloaded-commands-to-a-minimum). Moving one read from edge 7 to edge 10 lets a second alarm pass at exactly the same cost.
 
-[Read the traffic rules](integration/axis_scan/trial/README.md) and [check the bounds](docs/trial-proof.md). The test assumes settled binary inputs, reliable reset and a working sticky register. On a [width converter](integration/width_trial/README.md), reversing the direction of conversion changes the required direct reads from four to zero, **with the same twelve legal words**.
+[Read the traffic rules](integration/axis_scan/trial/README.md) and [check the bounds](docs/trial-proof.md). These tests assume settled binary inputs, a common reset and a working sticky register.
+
+The event itself can change the price. A [Project F line drawer](integration/line_trial/README.md) takes 28 clocks to test either of two Boolean alarms on the same four pins. **One needs eight direct readings. The other needs none.** The first compiler attempt ran out of proof-search budget on every case. [Checking one output at a time](docs/trial-proof.md#checking-each-output) closed all four without increasing the limit.
 
 ## Compile your first monitor
 
@@ -95,6 +97,8 @@ These [place-and-route estimates](benchmarks/residual/hand.md) compare the same 
 | Tolerate flagged losses and audit the recorded bus | [Pulse lab](https://nazeeh111.github.io/WireWitness/loss.html) · [`ww allocate --pipeline`](docs/pipeline.md) |
 | Check a recorded trigger against its inputs | [Find the flipped Known bit](https://nazeeh111.github.io/WireWitness/scan.html#flags) · [Audit a VCD](docs/flag-audit.md) |
 | Design a short test and find a fault each reading rules out | [Seven clocks](https://nazeeh111.github.io/WireWitness/drive.html) · [`ww trial`](docs/drive.md) |
+| See why two reads cannot test three banks and denial | [Setup window](docs/drive.md#two-setup-slots-three-readings) · [Cost study](benchmarks/trial/prefix.md) |
+| Reverse a width converter and compare the same twelve words | [Four direct reads or none](integration/width_trial/README.md) |
 | Test a mailbox trigger with two sticky readings | [Five clocks](https://nazeeh111.github.io/WireWitness/trial.html) · [Proof and scope](docs/trial.md) |
 | Check a transcript without Yosys or Z3 | [`ww replay closed.ww`](replay/README.md) |
 | Find the next reading to retrieve from this same run | [`ww diagnose` and `ww resolve`](docs/readings.md) |

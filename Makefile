@@ -8,7 +8,7 @@ KIT = build/community
 export PYTHONDONTWRITEBYTECODE := 1
 export PYTHONPATH := $(CURDIR)/src
 
-.PHONY: help trial-study pipeline-proof erasure-proof allocation-study allocation-proof allocation-placed allocation-compare ram-study ram-proof serv-study serv-proof pulse-study pulse-proof pulse-compare access-proof access-study memory-study memory-proof wide-axi window-proof window-study horizon-study horizon-proof tape-proof recurrence filters filter-proof restart-proof scan-study scan-proof flag-proof scan-check source bootstrap kernel community community-deps replay-checker replay-test replay-proof replay-rejections conformance check-logic quote adaptive-proof tracking-proof channel-proof axis-proof cell-proof channels peripherals channel-map lut-proof check-tour doctor test test-all test-ui test-live test-portable stress-observer demo studio tour bench integrated scaling scope arbiter fifo wheel release
+.PHONY: help trial-study line-study test-browser pipeline-proof erasure-proof allocation-study allocation-proof allocation-placed allocation-compare ram-study ram-proof serv-study serv-proof pulse-study pulse-proof pulse-compare access-proof access-study memory-study memory-proof wide-axi window-proof window-study horizon-study horizon-proof tape-proof recurrence filters filter-proof restart-proof scan-study scan-proof flag-proof scan-check source bootstrap kernel community community-deps replay-checker replay-test replay-proof replay-rejections conformance check-logic quote adaptive-proof tracking-proof channel-proof axis-proof cell-proof channels peripherals channel-map lut-proof check-tour doctor test test-all test-ui test-live test-portable stress-observer demo studio tour bench integrated scaling scope arbiter fifo wheel release
 
 help:
 	@printf '%s\n' \
@@ -23,6 +23,8 @@ help:
 	  'make replay-rejections  Require named proof failures for 26 changes to the checker' \
 	  'make conformance    Run all 13824 two-gate monitors against Icarus' \
 	  'make trial-study    Replay trigger tests, compare references and route both AXI adapters' \
+	  'make line-study     Repeat both Project F alarms and check the independent predictions' \
+	  'make test-browser   Exercise the offline lab in Chrome at five viewport widths' \
 	  'make check-logic   Run both AnTT core checkers against the project theorems' \
 	  'make quote         Re-check a concrete six-question transcript in AnTT' \
 	  'make adaptive-proof Prove the router reading policy and its optimal cost in AnTT' \
@@ -128,6 +130,14 @@ trial-study:
 	$(PYTHON) -B integration/width_trial/measure.py --out build/width
 	$(PYTHON) -B integration/width_trial/route.py --study build/width --out build/placement
 	$(PYTHON) -B integration/width_trial/audit.py --study build/width --placement build/placement
+
+line-study:
+	$(PYTHON) -B integration/line_trial/measure.py --out build/line
+	$(PYTHON) -B integration/line_trial/verify.py build/line
+	$(PYTHON) -B integration/line_trial/audit.py --compare build/line
+
+test-browser:
+	node tests/drive_browser.mjs
 
 conformance:
 	$(PYTHON) tests/frames/conformance.py --icarus --out build/conformance.json
