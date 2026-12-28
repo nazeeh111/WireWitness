@@ -1,0 +1,97 @@
+-- A closed grammar for the 11 variable bits of each ww_tick invocation.
+-- Each side of a join can only consume its own field, even when a suffix
+-- follows the second argument. This also fixes the two read masks separately.
+from std.Bool use Bool, true, false, false≢true
+from std.List use List, [], ◌∷◌, ◌++◌, cons-eq-cons, nil≢cons, cons≢nil, append_cancel_left
+from std.Nat use ℕ, beq
+from std.Path use refl, sym, ap, ◌≡◌
+
+abbrev pub Pair : Type 0
+Pair = Bool × Bool
+
+-- (reset, drive), (probes, (expected levels, read masks)). MSB first.
+abbrev pub Tick : Type 0
+Tick = (Bool × Pair) × ((Pair × Pair) × (Pair × Pair))
+
+record Field (A : Type 0) : Type 0 where
+    put : A → List ℕ → List ℕ
+    split : (x y : A) (xs ys : List ℕ) → put x xs ≡ put y ys → (x ≡ y) × (xs ≡ ys)
+
+abbrev join : {A B : Type 0} → Field A → List ℕ → Field B → Field (A × B)
+join a sep b = record {
+    put = λ x xs. a.put x.0 (sep ++ b.put x.1 xs);
+    split = λ x y xs ys eq.
+        let l = a.split x.0 y.0 (sep ++ b.put x.1 xs) (sep ++ b.put y.1 ys) eq in
+        let r = b.split x.1 y.1 xs ys (append_cancel_left sep _ _ l.1) in
+        ((λ i. (l.0 i, r.0 i)), r.1);
+}
+
+abbrev digit : Bool → ℕ
+digit false = 48
+digit true = 49
+
+pub distinct : (a b : Bool) → digit a ≡ digit b → a ≡ b
+unfolding beq
+distinct false false eq = refl
+distinct false true eq = absurd (false≢true (ap (beq true false 49) eq))
+distinct true false eq = absurd (false≢true (ap (beq true false 49) (sym eq)))
+distinct true true eq = refl
+
+abbrev bit : Field Bool
+bit = record {
+    put = λ b xs. digit b ∷ xs;
+    split = λ a b xs ys eq. let p = cons-eq-cons.0 eq in (distinct a b p.0, p.1);
+}
+
+abbrev comma : List ℕ
+comma = [ 44,32,49,39,98 ]
+
+abbrev fields : Field Tick
+fields =
+    let pair = join bit [] bit in
+    let levels = join bit comma bit in
+    join (join bit [ 44,32,50,39,98 ] pair) [ 44,32,52,39,98 ]
+        (join (join pair [] pair) comma (join levels comma levels))
+
+abbrev start : List ℕ → List ℕ
+start n = [ 32,32,32,32,32,32,32,32,119,119,95,116,105,99,107,40 ] ++ n ++ comma
+
+abbrev finish : List ℕ
+finish = [ 41,59,10 ]
+
+abbrev line : List ℕ → Tick → List ℕ
+line n x = start n ++ fields.put x finish
+
+line-injective : (n : List ℕ) (x y : Tick) → line n x ≡ line n y → x ≡ y
+line-injective n x y eq =
+    (fields.split x y finish finish (append_cancel_left (start n) _ _ eq)).0
+
+abbrev tag : List (List ℕ) → List ℕ
+tag [] = []
+tag (x ∷ xs) = x
+
+abbrev rest : List (List ℕ) → List (List ℕ)
+rest [] = []
+rest (x ∷ xs) = xs
+
+abbrev pub serialize : List (List ℕ) → List Tick → List (List ℕ)
+serialize ns [] = []
+serialize ns (x ∷ xs) = line (tag ns) x ∷ serialize (rest ns) xs
+
+pub injective : (ns : List (List ℕ)) (xs ys : List Tick) →
+    serialize ns xs ≡ serialize ns ys → xs ≡ ys
+injective ns [] [] eq = refl
+injective ns [] (y ∷ ys) eq = absurd (nil≢cons eq)
+injective ns (x ∷ xs) [] eq = absurd (cons≢nil eq)
+injective ns (x ∷ xs) (y ∷ ys) eq =
+    let p = cons-eq-cons.0 eq in
+    let head = line-injective (tag ns) x y p.0 in
+    let tail = injective (rest ns) xs ys p.1 in
+    λ i. head i ∷ tail i
+
+-- Decimal edge labels 1 through 21, fixed for this bench.
+abbrev pub numbers : List (List ℕ)
+numbers = [
+    [ 49 ], [ 50 ], [ 51 ], [ 52 ], [ 53 ], [ 54 ], [ 55 ], [ 56 ], [ 57 ],
+    [ 49,48 ], [ 49,49 ], [ 49,50 ], [ 49,51 ], [ 49,52 ], [ 49,53 ], [ 49,54 ], [ 49,55 ], [ 49,56 ], [ 49,57 ],
+    [ 50,48 ], [ 50,49 ] ]

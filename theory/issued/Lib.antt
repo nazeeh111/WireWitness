@@ -1,0 +1,215 @@
+pub mod Bytes
+pub mod Syntax
+pub mod Proof
+from issued.Bytes use block
+from issued.Syntax use Tick, numbers, serialize, injective
+from issued.Proof use trace, collect, selected, Aligned, Matches, Valid, valid, replay, agree, lower
+from firsthit use Row, rows, Walk, step, label, Listed, pins, event, latched
+from readcount use Exact, direct-words
+from std.Bool use Bool, false, true, ◌||◌, cond, true≢false
+from std.List use List, [], ◌∷◌, length
+from std.Nat use ℕ, zero, suc, pred, beq, ◌≤◌
+from std.Logic use inl, inr, ◌⊎◌, ◌↔◌
+from std.Path use refl, sym, ap, subst, ◌≡◌, ◌∙◌
+
+-- (reset, drive[1:0]), (probes[3:0], (alarm and sticky, read masks))
+abbrev pub program : List Tick
+program = [
+    ((true,(false,false)),(((false,false),(false,false)),((false,false),(false,false)))),
+    ((false,(true,true)),(((true,false),(false,true)),((false,false),(false,false)))),
+    ((false,(false,true)),(((false,true),(false,true)),((false,false),(false,false)))),
+    ((false,(false,false)),(((false,true),(false,false)),((false,false),(false,false)))),
+    ((false,(true,true)),(((true,true),(false,true)),((false,false),(false,true)))),
+    ((false,(true,false)),(((true,true),(true,false)),((true,true),(false,true)))),
+    ((false,(true,false)),(((true,false),(true,false)),((false,true),(true,false)))),
+    ((false,(false,false)),(((false,false),(true,false)),((false,true),(true,false)))),
+    ((false,(true,true)),(((true,false),(true,true)),((false,true),(true,false)))),
+    ((false,(true,false)),(((true,true),(true,false)),((true,true),(false,false)))),
+    ((false,(false,true)),(((false,false),(true,true)),((false,true),(true,false)))),
+    ((true,(false,false)),(((false,false),(false,false)),((false,false),(false,false)))),
+    ((false,(true,false)),(((true,false),(false,false)),((false,false),(false,false)))),
+    ((false,(true,false)),(((true,true),(false,false)),((false,false),(false,false)))),
+    ((false,(true,true)),(((true,true),(true,true)),((false,false),(false,false)))),
+    ((false,(false,false)),(((false,true),(true,false)),((false,false),(false,false)))),
+    ((false,(false,true)),(((false,true),(true,true)),((false,false),(false,true)))),
+    ((true,(false,false)),(((false,false),(false,false)),((false,false),(false,false)))),
+    ((false,(false,true)),(((false,false),(false,true)),((false,false),(false,true)))),
+    ((true,(false,false)),(((false,false),(false,false)),((false,false),(false,false)))),
+    ((false,(false,false)),(((false,false),(false,false)),((false,false),(false,true)))) ]
+
+pub matches-block : serialize numbers program ≡ block
+matches-block = refl
+
+pub unique-decoding : (xs : List Tick) → serialize numbers xs ≡ block → xs ≡ program
+unique-decoding xs eq = injective numbers xs program (eq ∙ sym matches-block)
+
+-- Use the actual input bits and active probes. Check reference answers
+-- even at masked sites. The probe literal on reset is a placeholder.
+pub aligned : Aligned [] program
+unfolding beq
+aligned =
+    (refl, (refl, (refl, (refl, (refl, (refl, (refl,
+    (refl, (refl, (refl, (refl, (refl, (refl, (refl,
+    (refl, (refl, (refl, (refl, (refl, (refl, (refl,
+    tt)))))))))))))))))))))
+
+abbrev at-row : ℕ → Row → List Row → Type 0
+at-row i r [] = ⊥
+at-row i r (x ∷ xs) = cond (label i 0) (r ≡ x) (at-row (pred i) r xs)
+
+side : {A B : Type 0} (pick : Bool) → cond pick A B → A ⊎ B
+side true p = inl p
+side false p = inr p
+
+locate : (i : ℕ) (r : Row) (xs : List Row) → at-row i r xs → Listed r xs
+locate i r [] p = absurd p
+locate i r (x ∷ xs) p =
+    elim (side {A = r ≡ x} {B = at-row (pred i) r xs} (label i 0) p) [
+        inl here ↦ inl here | inr later ↦ inr (locate (pred i) r xs later) ]
+
+use-row : (i s w t : ℕ) → at-row i (s,w,t) rows → step s w t
+use-row i s w t = locate i (s,w,t) rows
+
+pub path : Walk step 4 (trace program)
+unfolding beq
+path =
+    (0, use-row 20 4 16 0 refl,
+    (1, use-row 3 0 9 1 refl,
+    (1, use-row 5 1 5 1 refl,
+    (1, use-row 4 1 4 1 refl,
+    (2, use-row 7 1 13 2 refl,
+    (3, use-row 10 2 14 3 refl,
+    (3, use-row 14 3 10 3 refl,
+    (3, use-row 12 3 2 3 refl,
+    (2, use-row 15 3 11 2 refl,
+    (3, use-row 10 2 14 3 refl,
+    (2, use-row 13 3 3 2 refl,
+    (0, use-row 18 2 16 0 refl,
+    (1, use-row 2 0 8 1 refl,
+    (2, use-row 6 1 12 2 refl,
+    (2, use-row 11 2 15 2 refl,
+    (2, use-row 8 2 6 2 refl,
+    (1, use-row 9 2 7 1 refl,
+    (0, use-row 17 1 16 0 refl,
+    (1, use-row 1 0 1 1 refl,
+    (0, use-row 17 1 16 0 refl,
+    (1, use-row 0 0 0 1 refl, tt)))))))))))))))))))))
+
+pub selected-legal : Valid (selected program)
+selected-legal = valid program path
+
+pub passes : Matches event (collect [] program)
+unfolding beq
+passes = (refl, (refl, (refl, (refl, (refl, (refl, (refl, (refl, (refl, tt)))))))))
+
+-- A low sticky answer forces *every* active word in the prefix low.
+abbrev Low : (ℕ → Bool) → List ℕ → Type 0
+Low g [] = Unit {0}
+Low g (x ∷ xs) = (g x ≡ false) × Low g xs
+
+both-low : (a b : Bool) → (a || b) ≡ false → (b ≡ false) × (a ≡ false)
+both-low false b eq = (eq,refl)
+both-low true b eq = absurd (true≢false eq)
+
+quiet : (g : ℕ → Bool) (xs : List ℕ) → latched g xs ≡ false → Low g xs
+quiet g [] eq = tt
+quiet g (x ∷ xs) eq =
+    let p = both-low (latched g xs) (g x) eq in
+    (p.0, quiet g xs p.1)
+
+abbrev All : (ℕ → Bool) → List ℕ → Type 0
+All g [] = Unit {0}
+All g (x ∷ xs) = (event x ≡ g x) × All g xs
+
+lookup : (g : ℕ → Bool) (xs : List ℕ) → All g xs →
+    (x : ℕ) → Listed x xs → event x ≡ g x
+lookup g [] ok x miss = absurd miss
+lookup g (a ∷ xs) ok x (inl here) = subst (λ i. event i ≡ g i) (sym here) ok.0
+lookup g (a ∷ xs) ok x (inr tail) = lookup g xs ok.1 x tail
+
+-- The two successive sticky reads at 5 and 6 isolate word 14.
+-- Direct reads at 7, 8, 9 and 11 cover words 10, 2, 11 and 3.
+-- The remaining low prefixes end at 17, 19 and 21.
+pub forces : (g : ℕ → Bool) → Matches g (collect [] program) →
+    (x : ℕ) → Listed x pins → event x ≡ g x
+unfolding beq
+forces g h =
+    let a = quiet g [ 13,4,5,9 ] h.0 in
+    let hit : g 14 ≡ true = ap (λ b. b || g 14) (sym h.0) ∙ h.1.0 in
+    let raw = h.1.1 in
+    let tail = raw.1.1.1.1 in
+    let b = quiet g [ 7,6,15,12,8 ] tail.0 in
+    lookup g pins
+        ((sym tail.1.1.0), (sym tail.1.0, (sym raw.1.0, (sym raw.1.1.1.0,
+        (sym a.1.0, (sym a.1.1.0, (sym b.1.0, (sym b.0,
+        (sym b.1.1.1.1.0, (sym a.1.1.1.0, (sym raw.0, (sym raw.1.1.0,
+        (sym b.1.1.1.0, (sym a.0, (sym hit, (sym b.1.1.0, tt))))))))))))))))
+
+-- For any such test whose reference passes, the printed-comparison
+-- semantics and the read-count theorem's equality premise are equivalent.
+abbrev pub Conclusive : List Tick → Type 0
+Conclusive xs =
+    (g : ℕ → Bool) → Matches g (collect [] xs) → (x : ℕ) → Listed x pins → event x ≡ g x
+
+pub criterion : (xs : List Tick) → Matches event (collect [] xs) →
+    Conclusive xs ↔ Exact (selected xs)
+criterion xs ref =
+    (λ enough g same. enough g (replay event g (collect [] xs) ref same),
+     λ exact g passes. exact g (agree event g (collect [] xs) ref passes))
+
+pub exact : Exact (selected program)
+exact = (criterion program passes).0 forces
+
+-- One common witness attains all three minima. Competing masks may
+-- select either or both channels, and drives may be arbitrarily long.
+abbrev pub Optimal : List Tick → Type 0
+Optimal xs =
+    Aligned [] xs × Walk step 4 (trace xs) × Valid (selected xs) ×
+    Matches event (collect [] xs) ×
+    Conclusive xs ×
+    Exact (selected xs) ×
+    (length xs ≡ 21) × (length (direct-words (selected xs)) ≡ 4) × (length (selected xs) ≡ 9) ×
+    ((ys : List Tick) → Walk step 4 (trace ys) → Matches event (collect [] ys) → Conclusive ys →
+        (length xs ≤ length ys) ×
+        (length (direct-words (selected xs)) ≤ length (direct-words (selected ys))) ×
+        (length (selected xs) ≤ length (selected ys)))
+
+pub optimal : Optimal program
+optimal = (aligned, path, selected-legal, passes, forces, exact, refl, refl, refl,
+    λ ys walk ref enough. lower ys walk ((criterion ys ref).0 enough))
+
+pub issued-minimum : (xs : List Tick) → serialize numbers xs ≡ block → Optimal xs
+issued-minimum xs eq = subst Optimal (sym (unique-decoding xs eq)) optimal
+
+-- A cost-preserving negative control. Indices here are zero-based.
+-- Edge 7 tests word 10. Edge 10 repeats the true event on word 14.
+abbrev set-raw : ℕ → Bool → List Tick → List Tick
+set-raw k b [] = []
+set-raw zero b (x ∷ xs) = (x.0,(x.1.0,(x.1.1.0,(b,x.1.1.1.1)))) ∷ xs
+set-raw (suc k) b (x ∷ xs) = x ∷ set-raw k b xs
+
+abbrev pub moved : List Tick
+moved = set-raw 9 true (set-raw 6 false program)
+
+abbrev pub extra : ℕ → Bool
+extra w = event w || label w 10
+
+pub missed-fault :
+    (trace moved ≡ trace program) × Aligned [] moved ×
+    (length moved ≡ 21) × (length (direct-words (selected moved)) ≡ 4) ×
+    (length (selected moved) ≡ 9) ×
+    Matches event (collect [] moved) × Matches extra (collect [] moved) ×
+    (Conclusive moved → ⊥)
+unfolding beq
+missed-fault =
+    let bad : Matches extra (collect [] moved) =
+        (refl, (refl, (refl, (refl, (refl, (refl, (refl, (refl, (refl, tt))))))))) in
+    let here : Listed 10 pins = inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inl refl)))))))))) in
+    let checked : Aligned [] moved =
+        (refl, (refl, (refl, (refl, (refl, (refl, (refl,
+        (refl, (refl, (refl, (refl, (refl, (refl, (refl,
+        (refl, (refl, (refl, (refl, (refl, (refl, (refl,
+        tt))))))))))))))))))))) in
+    let good : Matches event (collect [] moved) =
+        (refl, (refl, (refl, (refl, (refl, (refl, (refl, (refl, (refl, tt))))))))) in
+    (refl, checked, refl, refl, refl, good, bad, λ enough. true≢false (sym (enough extra bad 10 here)))

@@ -25,6 +25,7 @@ from check_filter_quote import CLAIMS as FILTER_CLAIMS
 from check_filter_quote import LIBRARIES as FILTER_IMPORTS
 from check_flag_quote import IMPORTS as FLAG_IMPORTS
 from check_flag_quote import source as flag_source
+from check_issued import verify as issued_download
 from check_pipeline_quote import LIBRARIES as PIPELINE_LIBRARIES
 from check_replay import mailbox, subject
 from check_scan_quote import CASES as SCAN_CASES
@@ -283,6 +284,8 @@ def check(compared=None):
     )
     for name, file, extensions, claims in JOBS:
         entry = theory["libraries"][name]
+        if name == "issued":
+            ensure(entry.get("download") == issued_download(), "Changed AXI experiment download")
         ensure(
             entry["source"] == file
             and entry["sha256"] == sha(ROOT / file)
