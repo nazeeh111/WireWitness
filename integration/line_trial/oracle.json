@@ -1,0 +1,399 @@
+{
+  "idle/boolean": {
+    "blind": [
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11
+    ],
+    "clock_rivals": 12,
+    "clocks": 28,
+    "commands": [
+      null,
+      3,
+      2,
+      2,
+      2,
+      2,
+      2,
+      null,
+      2,
+      0,
+      1,
+      2,
+      2,
+      2,
+      2,
+      3,
+      2,
+      2,
+      2,
+      2,
+      1,
+      2,
+      2,
+      1,
+      0,
+      3,
+      2,
+      0
+    ],
+    "cover": [
+      [
+        "alarm",
+        [
+          1
+        ]
+      ],
+      [
+        "alarm",
+        [
+          3
+        ]
+      ],
+      [
+        "alarm",
+        [
+          9
+        ]
+      ],
+      [
+        "alarm",
+        [
+          11
+        ]
+      ],
+      [
+        "sticky",
+        [
+          0,
+          2
+        ]
+      ],
+      [
+        "alarm",
+        [
+          4
+        ]
+      ],
+      [
+        "alarm",
+        [
+          5
+        ]
+      ],
+      [
+        "alarm",
+        [
+          6
+        ]
+      ],
+      [
+        "alarm",
+        [
+          7
+        ]
+      ],
+      [
+        "alarm",
+        [
+          8
+        ]
+      ],
+      [
+        "alarm",
+        [
+          10
+        ]
+      ]
+    ],
+    "expanded": 21456,
+    "hit": [
+      1,
+      3,
+      9,
+      11
+    ],
+    "legal": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11
+    ],
+    "minimum_raw": 8,
+    "minimum_total": 11,
+    "moves": 24,
+    "prefix_sets": 2147,
+    "raw_edges": [
+      7,
+      16,
+      21,
+      24,
+      25,
+      26,
+      27,
+      28
+    ],
+    "raw_witness": [
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11
+    ],
+    "rivals": 4095,
+    "states": 6,
+    "sticky_survivors": 255
+  },
+  "idle/cube": {
+    "blind": [
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11
+    ],
+    "clock_rivals": 54,
+    "clocks": 8,
+    "commands": [
+      null,
+      0,
+      1,
+      2,
+      2,
+      2,
+      3,
+      3
+    ],
+    "cover": [
+      [
+        "alarm",
+        [
+          9
+        ]
+      ],
+      [
+        "alarm",
+        [
+          3
+        ]
+      ],
+      [
+        "alarm",
+        [
+          5
+        ]
+      ],
+      [
+        "sticky",
+        [
+          0,
+          2
+        ]
+      ]
+    ],
+    "expanded": 376,
+    "hit": [
+      1,
+      3,
+      9,
+      11
+    ],
+    "legal": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11
+    ],
+    "minimum_raw": 2,
+    "minimum_total": 4,
+    "moves": 24,
+    "prefix_sets": 2147,
+    "raw_edges": [
+      7,
+      8
+    ],
+    "raw_witness": [
+      5,
+      9
+    ],
+    "rivals": 54,
+    "states": 6,
+    "sticky_survivors": 3
+  },
+  "pause/boolean": {
+    "blind": [],
+    "clock_rivals": 12,
+    "clocks": 28,
+    "commands": [
+      null,
+      3,
+      3,
+      2,
+      2,
+      2,
+      3,
+      2,
+      2,
+      2,
+      2,
+      1,
+      0,
+      2,
+      2,
+      2,
+      2,
+      2,
+      1,
+      2,
+      2,
+      2,
+      2,
+      0,
+      2,
+      0,
+      1,
+      1
+    ],
+    "cover": [
+      [
+        "alarm",
+        [
+          5
+        ]
+      ],
+      [
+        "sticky",
+        [
+          0,
+          1,
+          2,
+          3,
+          4,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11
+        ]
+      ]
+    ],
+    "expanded": 20036,
+    "hit": [
+      5
+    ],
+    "legal": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11
+    ],
+    "minimum_raw": 0,
+    "minimum_total": 2,
+    "moves": 24,
+    "prefix_sets": 2147,
+    "raw_edges": [],
+    "raw_witness": [],
+    "rivals": 4095,
+    "states": 6,
+    "sticky_survivors": 0
+  },
+  "pause/cube": {
+    "blind": [],
+    "clock_rivals": 54,
+    "clocks": 5,
+    "commands": [
+      null,
+      1,
+      0,
+      3,
+      1
+    ],
+    "cover": [
+      [
+        "alarm",
+        [
+          5
+        ]
+      ],
+      [
+        "sticky",
+        [
+          0,
+          1,
+          2,
+          3,
+          4,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11
+        ]
+      ]
+    ],
+    "expanded": 122,
+    "hit": [
+      5
+    ],
+    "legal": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11
+    ],
+    "minimum_raw": 0,
+    "minimum_total": 2,
+    "moves": 24,
+    "prefix_sets": 2147,
+    "raw_edges": [],
+    "raw_witness": [],
+    "rivals": 54,
+    "states": 6,
+    "sticky_survivors": 0
+  }
+}

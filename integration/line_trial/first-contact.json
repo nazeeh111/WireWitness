@@ -1,0 +1,82 @@
+{
+  "cases": {
+    "idle-boolean": {
+      "bytes": {
+        "outcome": "no bundle"
+      },
+      "project": {
+        "outcome": "no bundle"
+      },
+      "trial": {
+        "elapsed_ns": 811686540,
+        "outcome": 3,
+        "stderr": "2c77bdddf4909a39a52ac12cf8f4358f7301597bbb484ad82e16636274f5e72a",
+        "stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    },
+    "idle-cube": {
+      "bytes": {
+        "outcome": "no bundle"
+      },
+      "project": {
+        "outcome": "no bundle"
+      },
+      "trial": {
+        "elapsed_ns": 1234896604,
+        "outcome": 3,
+        "stderr": "2c77bdddf4909a39a52ac12cf8f4358f7301597bbb484ad82e16636274f5e72a",
+        "stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    },
+    "pause-boolean": {
+      "bytes": {
+        "outcome": "no bundle"
+      },
+      "project": {
+        "outcome": "no bundle"
+      },
+      "trial": {
+        "elapsed_ns": 818738040,
+        "outcome": 3,
+        "stderr": "2c77bdddf4909a39a52ac12cf8f4358f7301597bbb484ad82e16636274f5e72a",
+        "stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    },
+    "pause-cube": {
+      "bytes": {
+        "outcome": "no bundle"
+      },
+      "project": {
+        "outcome": "no bundle"
+      },
+      "trial": {
+        "elapsed_ns": 781420672,
+        "outcome": 3,
+        "stderr": "2c77bdddf4909a39a52ac12cf8f4358f7301597bbb484ad82e16636274f5e72a",
+        "stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    }
+  },
+  "checkers": {
+    "kernel": "9664eb2701e2a98ca8a0a2e52a4aebd40e28584494325bb3b78f4b612f3ad90b",
+    "replay": "941930ad4cda6f77cdabc5804b4fc66955fddf234ffede0b121c1b5f220d52ce"
+  },
+  "inputs": {
+    "LICENSE": "1868eca3c32690b3abb79311a30c5158afa1c9c5560972baf9315f62d805152c",
+    "draw_line_1d.sv": "716f734eedb952c61c253d40bf4803d9e2cec7b4350bee589da48433c8edd326",
+    "idle.json": "e8ece6520e7ae8ff23e62f394d0e3ed61f892cf59d560ed409af43b276aa104a",
+    "line_source.sv": "bc3cb89cb7c75f5a3fab1ed1bc89e85bb53b511e4d8be634bc76794ad5ba7010",
+    "pause.json": "345c8396c5458e2ba2f03d9e5d381c5a0c1a553ead8ab30019545f118574d240"
+  },
+  "logs": {
+    "2c77bdddf4909a39a52ac12cf8f4358f7301597bbb484ad82e16636274f5e72a": "Limit reached \u2014 Rattle exhausted the 100,000-node search budget for one obligation. No verdict.\n",
+    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855": ""
+  },
+  "protocol": "fb470a9ce24105447954dd85b320ad40af4d6aece3239333ae289ef94c70485e",
+  "tools": {
+    "iverilog": "Icarus Verilog version 14.0 (devel) (s20260301-670-g2b8d42dc0-dirty)",
+    "vvp": "Icarus Verilog runtime version 14.0 (devel) (s20260301-670-g2b8d42dc0-dirty)",
+    "yosys": "Yosys 0.70+219 (git sha1 5053d0e26, Release, Clang /usr/bin/clang++ 21.1.8)",
+    "z3": "Z3 version 4.15.5 - 64 bit"
+  }
+}
