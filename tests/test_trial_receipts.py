@@ -6,11 +6,14 @@ import unittest
 from base64 import b64decode
 from copy import deepcopy
 from pathlib import Path
+from unittest.mock import Mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 import drive_lab as lab
-from trial_receipts import compare_cases, compare_lab
+from trial_receipts import compare_cases, compare_lab, read_receipts
+
+from wirewitness.common import Error
 
 ARCHIVED = (
     "9664eb2701e2a98ca8a0a2e52a4aebd40e28584494325bb3b78f4b612f3ad90b",
@@ -59,6 +62,13 @@ class ProducerTests(unittest.TestCase):
                     )
                 with self.assertRaisesRegex(ValueError, "binding"):
                     compare_lab(old, {**fresh, "manifest.json": b'{"binding":{}}'}, (ARCHIVED, OTHER))
+
+    def test_duplicate_fields_are_not_comparable(self):
+        for key in ("replay", "kernel", "closed_sha256", "clocks", "compile_ns"):
+            first = json.dumps(key) + ":"
+            ambiguous = ('{"cases":{"example":{' + first + "0," + first + "1}}}").encode()
+            with self.subTest(field=key), self.assertRaisesRegex(Error, "Duplicate JSON key"):
+                read_receipts(Mock(read_bytes=Mock(return_value=ambiguous)))
 
     def test_costs_and_hashes(self):
         old = json.loads((ROOT / "benchmarks/trial/native.json").read_bytes())

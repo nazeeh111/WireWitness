@@ -1,18 +1,18 @@
 """Check that every advertised adapter case has a reproducible counterpart."""
 
 import argparse
-import json
 import sys
+from collections import Counter
 from copy import deepcopy
 from pathlib import Path
 from statistics import median
 
 from measure import FROZEN, HERE, VENDOR, WIDTHS, sha
-from route import PROBE, SEEDS, check, structure
+from route import PROBE, SEEDS, check, lut_cones, report_name, structure, summarize
 
-
-def read(path):
-    return json.loads(path.read_bytes())
+sys.path.insert(0, str(HERE.parents[1] / "tools"))
+from trial_receipts import compare_cases, producers
+from trial_receipts import read_receipts as read
 
 
 def times_removed(data):
@@ -98,6 +98,60 @@ def check_routes(routes, current):
             print(name, kind, "median MHz", median(s["mhz"] for s in seeds))
 
 
+def check_placement(folder, row):
+    """Recompute every published metric from the files produced for this run."""
+    for name, expected in row["hashes"].items():
+        check(sha((folder / name).read_bytes()) == expected, f"Different mapped {name}")
+    monitor = read(folder / "monitor.json")["modules"]["ww_monitor"]
+    for arm, graph, script in (
+        ("baseline", "baseline.json", "baseline-map.ys"),
+        ("fixed", "fixed-net.json", "link.ys"),
+        ("installed", "net.json", "map.ys"),
+    ):
+        recorded = row[arm]
+        top = recorded["top"]
+        module = read(folder / graph)["modules"][top]
+        reports = [read(folder / report_name(arm, seed)) for seed in SEEDS]
+        actual = summarize(module, top, (folder / script).read_text(), reports, recorded["pins"])
+        if arm == "fixed":
+            actual["observer"] = dict(Counter(c["type"] for c in monitor["cells"].values()))
+        check(actual == recorded, f"Mapped graph or routing results changed for {arm}")
+        check(lut_cones(folder / graph, top) == row["lut_cones"][arm], f"Different {arm} LUT cones")
+    mutations(folder)
+
+
+def check_table(routes):
+    """Check each number in the reader-facing routing table."""
+    text = (HERE / "README.md").read_text()
+    labels = {"baseline": "Baseline", "installed": "Joint", "fixed": "Fixed graph"}
+    for name, row in routes["designs"].items():
+        for kind, heading in labels.items():
+            data = row[kind]
+            seeds = data["routes"]
+            rates = [r["mhz"] for r in seeds]
+            (cells,) = {r["logic_cells"] for r in seeds}
+            columns = [
+                name.replace("x", "→"),
+                heading,
+                data["lut4"],
+                data["flops"],
+                data["pins"],
+                cells,
+                " / ".join(f"{r:.3f}" for r in rates),
+                f"{median(rates):.3f}",
+            ]
+            check(
+                text.count("| " + " | ".join(map(str, columns)) + " |") == 1,
+                f"Route table mismatch for {name}/{kind}",
+            )
+            check(
+                data["ram"] == 0 and all(r["global_buffers"] == 2 for r in seeds),
+                "Mapped hardware summary changed",
+            )
+    wider = routes["designs"]["8x64"]["lut_cones"]
+    check([wider[k]["data_only"] for k in labels] == [80, 72, 80], "Data-only LUT comparison")
+
+
 def mutations(folder):
     """Perturb each component and the connection, including a cross-component short."""
     dut = read(folder / "baseline.json")["modules"]["adapter"]
@@ -115,7 +169,7 @@ def mutations(folder):
             if type(i) is int
         }
 
-    for tag in ("lut", "tie", "reset", "probe", "output", "extra", "init", "short"):
+    for tag in ("lut", "tie", "reset", "probe", "output", "extra", "init", "short", "offset", "upto"):
         changed = deepcopy(good)
         cells, ports = changed["cells"], changed["ports"]
         lut = next(
@@ -136,6 +190,9 @@ def mutations(folder):
         elif tag == "output":
             a, b = ports["ww_sticky"], ports["ww_valid"]
             a["bits"], b["bits"] = b["bits"], a["bits"]
+        elif tag in ("offset", "upto"):
+            data = ports["m_data"]
+            data[tag] = 1 - data.get(tag, 0)
         elif tag == "extra":
             cells["extra"] = lut
         elif tag == "init":
@@ -169,17 +226,15 @@ def main():
     routes = read(HERE / "routes.json")
     check_study(read(HERE / "frozen.json"), current)
     check_routes(routes, current)
+    check_table(routes)
     if args.study:
-        sys.path.insert(0, str(HERE.parents[1] / "tools"))
-        from trial_receipts import compare_cases, producers
-
         compare_cases(
             times_removed(current), times_removed(read(args.study / "results.json")), producers()
         )
     if args.placement:
         check(routes == read(args.placement / "routes.json"), "Different mapping or timing")
         for name in routes["designs"]:
-            mutations(args.placement / name)
+            check_placement(args.placement / name, routes["designs"][name])
 
 
 if __name__ == "__main__":
