@@ -8,7 +8,12 @@ from .horizon_claims import less
 from .logic import Graph
 from .obligations import Network
 from .reach import Transition
+from .spec import integer, require
 from .trial_readings import cube, selected
+
+
+class QuestionLimit(Limit):
+    """An optional proof may revert to a smaller question during discovery."""
 
 
 class _Network(Network):
@@ -16,7 +21,7 @@ class _Network(Network):
 
     def nand(self, a, b):
         if len(self.gates) >= 1 << 19:
-            raise Limit("Trial question reached 524,288 NAND gates. Reduce the trial size.")
+            raise QuestionLimit("Trial question reached 524,288 NAND gates. Reduce the trial size.")
         return super().nand(a, b)
 
 
@@ -258,8 +263,72 @@ def minimum_raw(c, count):
     )
 
 
-def clock_bound(c, prices, h, weight, raw, lower, rows=None):
+def _add(n, a, b, *, checks=None):
+    out, carry = [], 0
+    for x, y in zip(a, b, strict=True):
+        change = n.xor(x, y)
+        out.append(n.xor(change, carry))
+        carry = n.nand(n.nand(x, y), n.nand(change, carry))
+    if checks is not None:
+        checks.append(n.inv(carry))
+    return out
+
+
+def capacity_bound(c, doc):
+    """Single-flip price cap before, at and after the first reference hit."""
+    # Local sums fit in nine bits. Both the total and a valid threshold
+    # product are at most 128 * len(prices) on these fixed inputs.
+    width = max(9, (128 * len(doc.prices)).bit_length())
+    values = {
+        "cap": doc.cap,
+        **{f"price:{w}": fee for w, fee in doc.prices.items()},
+        **{f"allow:{s}": v or 0 for s, v in doc.allowance.items()},
+    }
+    seeds = {f"{k}:{i}": v >> i & 1 for k, v in values.items() for i in range(width)}
+    seeds.update({f"active:{s}": int(v is not None) for s, v in doc.allowance.items()})
+    for w in doc.prices:
+        seeds.update(_inputs(c, f"r{w}:", {w}))
+    n = _Network(seeds)
+
+    def read(k):
+        return [n.wire[f"{k}:{i}"] for i in range(width)]
+
+    active = {s: n.wire[f"active:{s}"] for s in doc.allowance}
+    levels = {s: read(f"allow:{s}")[:9] for s in active}
+    cap = read("cap")
+    prices = {w: read(f"price:{w}") for w in doc.prices}
+    checks = [active[c.start // 2], n.inv(n.all(n.inv(v) for v in cap))]
+    total = [0] * width
+    for w, price in prices.items():
+        # Each rival differs at exactly one word. The price of that
+        # rival is exactly the sum exposed by a direct reading of w.
+        rival = _truth(c, n, f"r{w}:")
+        checks.extend(rival[t] if hit ^ (w == t) else n.inv(rival[t]) for t, hit in c.table.items())
+        checks.append(n.inv(less(n, cap, price)))
+        total = _add(n, total, price)
+    for s, level in levels.items():
+        checks.append(n.nand(active[s], less(n, cap[:9], level)))
+    for s, w, hit, t, _ in c.moves:
+        if not hit:
+            checks.append(n.nand(active[s], n.inv(active[t])))
+            due = _add(n, levels[s], prices[w][:9])
+            checks.append(n.nand(active[s], less(n, levels[t], due)))
+
+    # A strictly larger bill than cap * (lower - 1) excludes that budget.
+    threshold = [0] * width
+    if not 1 <= doc.lower <= len(prices):
+        checks.append(0)
+    else:
+        for _ in range(doc.lower - 1):
+            threshold = _add(n, threshold, cap)
+    checks.append(less(n, threshold, total))
+    return n.problem(f"At least {doc.lower} readings by per-word prices", n.inv(n.all(checks)))
+
+
+def clock_bound(c, prices, h, weight, raw, lower, rows=None, *, scale=1):
     """Check every local credit inequality and the total with seeded, unsigned adders."""
+    integer(scale, "clock scale", 1, 128)
+    require(scale == 1 or (weight in (0, 1) and rows == []), "Invalid scaled clock proof")
     raised, _ = c.corrections(1, rows or [], raw)
     values = {
         "weight": weight,
@@ -270,7 +339,13 @@ def clock_bound(c, prices, h, weight, raw, lower, rows=None):
     # Include space for every possible carry. The sum of all fees,
     # a single credit, a lower bound and the initial reset all fit.
     width = (
-        sum(prices) + max(h) + lower + max(raised.values(), default=0) + (raw + 1) * weight + 2
+        sum(prices)
+        + max(h)
+        + scale * lower
+        + max(raised.values(), default=0)
+        + (raw + 1) * weight
+        + scale
+        + 1
     ).bit_length()
     n = _Network({f"{k}:{j}": (v >> j) & 1 for k, v in values.items() for j in range(width)})
 
@@ -281,23 +356,31 @@ def clock_bound(c, prices, h, weight, raw, lower, rows=None):
         return [n.wire[f"{k}:{j}"] for j in range(width)]
 
     def add(a, b):
-        out, carry = [], 0
-        for x, y in zip(a, b, strict=True):
-            change = n.xor(x, y)
-            out.append(n.xor(change, carry))
-            carry = n.nand(n.nand(x, y), n.nand(change, carry))
-        return out
+        return _add(n, a, b)
 
     costs = [read(f"fee:{j}") for j in range(len(prices))]
     credit = {v: read(f"credit:{v}") for v in c.nodes}
     ok = []
+    # A single transition can charge far fewer words than the full bill.
+    # Use a short adder for its two sides. Check every discarded high bit
+    # and carry in the question. Keep all old unit-price circuits identical.
+    local = width
+    if scale != 1:
+        largest = max(sum(prices[i] for i in a.hits) for s in c.nodes for a in c.arcs[s])
+        local = (max(h) + max(scale + weight, largest)).bit_length()
+        for row in [read("weight"), *costs, *credit.values()]:
+            ok.extend(n.inv(bit) for bit in row[local:])
+
+    def step_add(x, y):
+        return _add(n, x[:local], y[:local], checks=ok if scale != 1 else None)
+
     for s in c.nodes:
-        available = add(credit[s], bits(1))
+        available = step_add(credit[s], bits(scale))
         for a in c.arcs[s]:
-            due = credit[a.target]
+            due = credit[a.target][:local]
             for i in a.hits:
-                due = add(due, costs[i])
-            budget = add(available, read("weight")) if a.raw else available
+                due = step_add(due, costs[i])
+            budget = step_add(available, read("weight")) if a.raw else available
             ok.append(n.inv(less(n, budget, due)))
     # For unlisted vertices the remaining lower bound is max(0, due - available).
     # Its consistency follows by summing the local prices. For listed vertices
@@ -338,16 +421,26 @@ def clock_bound(c, prices, h, weight, raw, lower, rows=None):
     if lifted:
         ok.append(n.inv(less(n, add(one, lifted[start]), bits(lower))))
     else:
-        ok.append(n.inv(less(n, add(one, bill(start[1])), add(allowance(start), bits(lower)))))
+        # A claim of L clocks (including the first reset) excludes at
+        # most L-2 remaining steps. Use strict comparison before rounding.
+        if scale == 1:
+            ok.append(n.inv(less(n, add(one, bill(start[1])), add(allowance(start), bits(lower)))))
+        elif lower >= 2:
+            ok.append(less(n, add(allowance(start), bits(scale * (lower - 2))), bill(start[1])))
+        else:
+            ok.append(0)
     return n.problem(f"At least {lower} clocks including first clear", n.inv(n.all(ok)))
 
 
-def claims(c, p, columns, steps, plan, lower, budget=None):
+def claims(c, p, columns, steps, plan, budget=None):
     yield passes(c, steps, budget)
     if c.missing:
         yield from silence(c, p, columns)
         yield minimum_raw(c, len(plan["raw_cover"]))
-    yield clock_bound(
+
+
+def clock_question(c, plan, lower):
+    return clock_bound(
         c,
         plan["prices"],
         plan["credit"],
@@ -355,4 +448,5 @@ def claims(c, p, columns, steps, plan, lower, budget=None):
         max(len(plan["raw_cover"]), plan["allowance"] or 0),
         lower,
         plan["corrections"],
+        scale=plan.get("scale", 1),
     )

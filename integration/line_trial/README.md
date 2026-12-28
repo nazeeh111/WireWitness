@@ -25,7 +25,7 @@ From the repository root with both [native programs and the pinned EDA tools](..
 
 Open `build/idle-line/report.html`. Disable one direct read and inspect the alternative that now passes. Try `pause.json` with a new output directory. The four pins are `req`, `oe`, `busy` and `done`. Both tests use `--keep-pins` so the monitor's physical input domain stays fixed even when the event depends on fewer bits.
 
-**Why eight?** An idle request is the only route to busy, and completion follows busy. The idle alarm has therefore already set sticky before either status can occur. Four combinations of request and enable at each status give eight words that can never change the sticky answer. Flipping the alarm on any subset leaves sticky unchanged. There are 255 nonempty subsets. Each of the eight single-word alternatives forces its own direct sample.
+**Why eight?** The predicate `req && !busy` includes a request on the completion tick. A request outside busy is the only route to busy, and completion follows busy. The idle alarm has therefore already set sticky before either status can occur. Four combinations of request and enable at each status give eight words that can never change the sticky answer. Flipping the alarm on any subset leaves sticky unchanged. There are 255 nonempty subsets. Each of the eight single-word alternatives forces its own direct sample.
 
 **Why two sticky reads suffice for pause.** One can start, advance, hold and restart the line without making a request while paused. In the Boolean test, read sticky low after edge 27 and high after 28. The low prefix visits all eleven words that should give zero. Only the remaining word can produce that final rise. The shortest walk still takes 28 clocks.
 
@@ -60,7 +60,7 @@ python3 -B integration/line_trial/audit.py
 make line-study
 ```
 
-The first two commands use Python alone. The first rebuilds the independent predictions. The second compares the archived reports, sites, output hashes and counts. `make line-study` runs the current compiler from scratch with external tools, repeats the negative controls and checks the results against the archive. Use a fresh `build/line`. The archived times are individual end-to-end command durations in nanoseconds on a hosted Linux runner. They are not comparative timing estimates.
+The first two commands use Python alone. The first rebuilds the independent predictions. The second checks archived sites, recorded report and transcript hashes, and summary counts. Reconstructing the gate and split-tree counts requires the fresh Linux run. `make line-study` runs the current compiler from scratch with external tools, repeats the negative controls and checks the results against the archive. Use a fresh `build/line`. The archived times are individual end-to-end command durations in nanoseconds on a hosted Linux runner. They are not comparative timing estimates.
 
 To repeat the original failed attempts, use a fresh directory and a Git checkout containing the [frozen commit](https://github.com/nazeeh111/WireWitness/commit/aba85edc68ab3f4bef84b5e15b67dd65c78b7278). The following exports the frozen compiler only. The current harness supplies the registered input files and both installed native executables.
 

@@ -11,21 +11,22 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 from wirewitness.common import canonical, digest, parse_json
-from wirewitness.engine import manifest, read_files
+from wirewitness.engine import read_files, write_files
 from wirewitness.spec import require
 
 RELEASE = "wirewitness-0.10.0-linux-x86_64"
 SHA = "f32a6b45519ed491c90f84ce01ffd8205669d56f81c73df3538cc686f866ad08"
 PROJECT = ROOT / "examples/trial/boot_window/project.json"
+MAILBOX = ROOT / "src/wirewitness/examples/mailbox.json"
 
 
-def run(root, *args, reject=False):
+def run(root, *args, reject=None):
     env = os.environ.copy()
     env.pop("PYTHONPATH", None)
     for program in ("kernel", "replay"):
         env["WIREWITNESS_" + program.upper()] = str(root / "build" / ("wirewitness-" + program))
     result = subprocess.run(
-        [root / "ww", "trial", PROJECT, *args, "--json"],
+        [root / "ww", *args, "--json"],
         capture_output=True,
         check=False,
         env=env,
@@ -33,9 +34,7 @@ def run(root, *args, reject=False):
     )
     message = (result.stdout + result.stderr).decode(errors="replace")
     if reject:
-        require(
-            result.returncode == 2 and "Regenerated report.html does not match" in message, message
-        )
+        require(result.returncode == 2 and reject in message, message)
         return None
     require(result.returncode == 0, message)
     return parse_json(result.stdout.decode())
@@ -47,23 +46,49 @@ def tamper(work, source, page, name):
     files = read_files(source, binding)
     files["report.html"] = page
     altered = work / name
-    altered.mkdir()
-    for filename, payload in files.items():
-        (altered / filename).write_bytes(payload)
-    (altered / "manifest.json").write_bytes(canonical(manifest(binding, files)))
-    run(ROOT, "--replay", altered, "--no-eda", reject=True)
+    write_files(altered, binding, files)
+    run(
+        ROOT,
+        "trial",
+        PROJECT,
+        "--replay",
+        altered,
+        "--no-eda",
+        reject="Regenerated report.html does not match",
+    )
+
+
+def check_build(work):
+    """The producer version may change on replay. The certified price may not."""
+    original = work / "mailbox"
+    old = run(work / RELEASE, "build", MAILBOX, "-o", original)
+    require(old["version"] == "0.10.0" and old["cost"] == 2, "Unexpected 0.10.0 mailbox report")
+    files = read_files(original, old["binding"])
+    require(files["report.json"] == canonical(old), "Saved mailbox report differs from CLI output")
+    current = run(ROOT, "verify", MAILBOX, original)
+    require(current["proof"] == "rattle" and current["cost"] == old["cost"], "Mailbox replay changed")
+    require(files == read_files(original, old["binding"]), "Replay changed the original mailbox")
+
+    # Omit the optional HTML as in a browser download. Only the claimed price
+    # changes. Recompute the manifest so a stale digest cannot trigger rejection.
+    del files["report.html"]
+    files["report.json"] = canonical({**old, "cost": 0})
+    forged = work / "forged-price"
+    write_files(forged, old["binding"], files)
+    run(ROOT, "verify", MAILBOX, forged, "--no-eda", reject="Regenerated report.json does not match")
 
 
 def check(body, work):
     require(digest(body) == SHA, "Expected the published 0.10.0 Linux archive")
     subprocess.run(["tar", "-xzf", "-", "-C", work], input=body, check=True, timeout=120)
+    check_build(work)
     before, after = work / "previous", work / "current"
-    old = run(work / RELEASE, "--keep-pins", "-o", before)
+    old = run(work / RELEASE, "trial", PROJECT, "--keep-pins", "-o", before)
     saved = {f.name: f.read_bytes() for f in before.iterdir()}
-    require(old == run(ROOT, "--replay", before), "Historical test result changed")
+    require(old == run(ROOT, "trial", PROJECT, "--replay", before), "Historical test result changed")
     require(saved == {f.name: f.read_bytes() for f in before.iterdir()}, "Replay changed old files")
-    new = run(ROOT, "--keep-pins", "-o", after)
-    require(new == run(ROOT, "--replay", after), "New test result changed")
+    new = run(ROOT, "trial", PROJECT, "--keep-pins", "-o", after)
+    require(new == run(ROOT, "trial", PROJECT, "--replay", after), "New test result changed")
     require(old["read_lower"] == 2 and not old["read_optimal"], "Expected a packing gap")
     require(new["read_lower"] == 3 and new["read_optimal"], "Expected a tight prefix bound")
     for name in ("trial.sv", "monitor.sv", "instrumented.sv"):
@@ -78,7 +103,8 @@ def check(body, work):
     payload = (after / "report.html").read_bytes().split(marker)[1].split(b"</script>", 1)[0]
     tamper(work, after, start + marker + payload + b"</script>" + end, "obsolete")
     print(
-        "Replayed 0.10.0 unchanged. Same hardware and drive, lower bound 2 to 3. Both controls rejected."
+        "Replayed 0.10.0 mailbox and trial. Same trial hardware and drive, lower bound 2 to 3. "
+        "Rejected the rehashed mailbox price and both altered trial pages."
     )
 
 
