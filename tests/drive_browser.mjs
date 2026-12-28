@@ -79,6 +79,49 @@ async function exercise(frame, source, widths) {
     expect(doc.activeElement===get("price-1") && text("result")==="Ambiguous","Price focus lost");
     click("resolve");
     expect(text("result")==="Conclusive" && text("price-result").startsWith("13 of 13"),"Lost synchronization");
+    if(width===1440) {
+      // Change the live layout after interaction, not just the initial width.
+      const resize=async target=>{
+        const ready=new Promise(resolve=>{
+          const observer=new doc.defaultView.ResizeObserver(()=>{
+            observer.disconnect();
+            resolve();
+          });
+          observer.observe(get("edges"));
+        });
+        frame.width=target;
+        await ready;
+        expect(doc.documentElement.clientWidth<=target,"Resize not applied");
+      };
+      const key=value=>doc.activeElement.dispatchEvent(new doc.defaultView.KeyboardEvent(
+        "keydown",{key:value,bubbles:true,cancelable:true}
+      ));
+      get("site-1").focus();
+      await resize(320);
+      expect(doc.activeElement===get("site-1"),"Lost active marker on resize");
+      expect(text("cursor")==="Edge 4" && text("result")==="Conclusive","Resize changed the test");
+      get("edge-4").focus();
+      key("End");
+      expect(doc.activeElement===get("edge-18") && text("cursor")==="Edge 18","End failed");
+      key("Home");
+      key("ArrowRight");
+      expect(doc.activeElement===get("edge-2") && text("cursor")==="Edge 2","Step out of reset");
+      key("ArrowLeft");
+      expect(doc.activeElement===get("edge-1") && text("cursor")==="Edge 1 · reset","Step back to reset");
+      get("next-page").focus();
+      for(let j=0;j<18 && !get("next-page").disabled;j++)click("next-page");
+      expect(doc.activeElement.id.startsWith("edge-"),"Disabled page button lost focus");
+      key("End");
+      await resize(1440);
+      expect(doc.activeElement===get("edge-18"),"Lost active clock on resize");
+      // Tab can focus an unselected marker, outside a narrower clock window.
+      get("site-3").focus();
+      await resize(390);
+      expect(doc.activeElement===get("site-3") && text("cursor")==="Edge 10","Lost distant marker");
+      expect(text("fraction")==="7 / 7 reads" && text("result")==="Conclusive","Price changed");
+      await resize(width);
+      geometry();
+    }
     menu.selectedIndex=5;
     menu.dispatchEvent(new Event("change"));
     expect(get("prices").hidden,"Stale word prices");

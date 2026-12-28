@@ -208,6 +208,19 @@ const Drive = (() => {
     edgeInfo();
   }
 
+  function focusCursor() {
+    get("edge-"+(cursor+1)).focus();
+  }
+
+  // A page or step button can disable itself at the end of the trace.
+  function navigate(id,action) {
+    activate(id,()=>{
+      const button=get(id), hadFocus=document.activeElement===button;
+      action();
+      if(hadFocus && button.disabled)focusCursor();
+    });
+  }
+
   function edgeInfo() {
     const s=r.steps[cursor], a=alternatives[cursor];
     set("cursor","Edge "+(cursor+1)+(s?"":" · reset"));
@@ -564,10 +577,20 @@ const Drive = (() => {
   });
   for(const id of ["clear","sticky","all"])activate(id,()=>preset(id));
   for(const [id,direction] of [["next",1],["back",-1]])activate(id,()=>{pick(focused+direction);update();});
-  activate("left",()=>move(cursor-1));
-  activate("right",()=>move(cursor+1));
-  activate("prev-page",()=>scroll(-1));
-  activate("next-page",()=>scroll(1));
+  navigate("left",()=>move(cursor-1));
+  navigate("right",()=>move(cursor+1));
+  navigate("prev-page",()=>scroll(-1));
+  navigate("next-page",()=>scroll(1));
+  get("edges").addEventListener("keydown",event=>{
+    if(event.altKey || event.ctrlKey || event.metaKey || event.shiftKey)return;
+    const i=Number(event.target.getAttribute("data-edge"))-1;
+    if(i<0)return;
+    const to={ArrowLeft:i-1,ArrowRight:i+1,Home:0,End:r.clocks-1}[event.key];
+    if(!Number.isInteger(to))return;
+    event.preventDefault();
+    move(Math.max(0,Math.min(to,r.clocks-1)));
+    focusCursor();
+  });
   activate("experiment-download",()=>download("experiment.sv",Drive.experiment(item,focused,chosen),"text/plain;charset=utf-8"));
   activate("fault-download",()=>download("fault.sv",current().monitor,"text/plain;charset=utf-8"));
   activate("save",()=>download("wirewitness-"+item.slug+".zip",Uint8Array.from(atob(item.bundle),c=>c.charCodeAt(0)),"application/zip"));
@@ -587,7 +610,19 @@ const Drive = (() => {
   load(initial);
   if(typeof ResizeObserver!=="undefined"){
     new ResizeObserver(()=>{
-      if(capacity()!==span){center();plot();}
+      if(capacity()===span)return;
+      // A tab stop can be several clocks away from the inspection cursor.
+      // Keep both in view when possible. A resize never changes the readings.
+      const active=document.activeElement;
+      const cell=active?.closest("#edges [data-edge], #sites [data-edge]");
+      const edge=cell?Number(cell.getAttribute("data-edge"))-1:cursor;
+      center();
+      if(Math.abs(cursor-edge)>=span)cursor=edge;
+      start=Math.max(edge-span+1,Math.min(start,edge));
+      plot();
+      edgeInfo();
+      if(cell)get(active.id).focus({preventScroll:true});
+      else if(get("pan").contains(active) && (active.disabled || get("pan").hidden))focusCursor();
     }).observe(get("edges"));
   }
 })();

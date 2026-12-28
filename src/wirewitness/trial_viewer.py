@@ -19,11 +19,12 @@ MAX_DISPLAY_EDGES = 8192
 
 
 def earlier_view(saved, rebuilt, record):
-    # 0.10.0 describes the pairwise bound. Never let that explanation
-    # accompany the stronger prefix bound, even with an intact payload.
-    return record.keys().isdisjoint({"prefix_cover", "read_capacity"}) and matches_view(
-        saved, rebuilt, {"c1b418d066dab7df91ca38dcc508ab0a936987cbbfd0b781fec0316dc602bac6"}
-    )
+    # The public 42d8aab renderer predates keyboard navigation but supports
+    # all three proof methods. 0.10.0 describes only the pairwise bound.
+    shells = {"fd3fc76e8683634d0f6ac71e4ddde3c420ca62cc181d2729c36b903d56bc9db5"}
+    if record.keys().isdisjoint({"prefix_cover", "read_capacity"}):
+        shells.add("c1b418d066dab7df91ca38dcc508ab0a936987cbbfd0b781fec0316dc602bac6")
+    return matches_view(saved, rebuilt, shells)
 
 
 def printable(files):
