@@ -95,11 +95,48 @@ For all drives, charge several rivals such that one alarm word can contradict at
 
 A quiet edge must propagate all previous possibilities and any new charged mistake. If it introduces a mistake, the source can allow only that same rival or none. A mixed mark at a merge does not imply two rivals have fired on one history. [The tag proof](../theory/tag/Lib.antt) and [packing proof](../theory/packing/Lib.antt) turn these checks into a bound for any finite drive. The [independent width oracle](../integration/width_trial/README.md#count-readings-without-the-compiler) checks the same objective by enumerating reachable word sets and solving a cover over all rival tables. The selected packing need not be maximum. Even the largest such packing can be weaker than the true minimum, as [this three-word example](drive.md#what-an-optimum-means) shows.
 
+## From downloaded commands to a minimum
+
+Choose **AXI · Free inputs · 21 clocks** in the [trigger lab](https://nazeeh111.github.io/WireWitness/drive.html) and take the ZIP. This proof covers its original `evidence/trial.sv`. It was added to the source tree after 0.10.0 and applies to the unchanged 0.10.0 download. An edited `experiment.sv` is a separate experiment.
+
+**The clock number is part of the experiment.** For instance, words 10 and 14 differ only in the input-ready bit. The intended detector fires on 14. A replacement that ignores input ready also fires on 10. The first hit at edge 6 leaves sticky high, so the direct read at edge 7 is the only remaining evidence of the difference.
+
+| Edges, including resets | What the test reads | What a passing detector must do |
+| --- | --- | --- |
+| 1–5 | Sticky low after 5 | Stay low on 9, 5, 4 and 13 |
+| 6 | Sticky high after 6 | Fire on 14 |
+| 7–11 | Raw low before 7, 8, 9 and 11 | Stay low on 10, 2, 11 and 3. Edge 10 repeats 14 |
+| 12–17 | Sticky low after 17 | Stay low on 8, 12, 15, 6 and 7 |
+| 18–19 and 20–21 | Sticky low after 19 and 21 | Stay low on 1 and 0 |
+
+That accounts for all 16 words. **Move only the direct read from edge 7 to edge 10** and the replacement passes. The cost stays at 21 clocks, four direct reads and nine total reads. [AnTT proves this counterexample](../theory/issued/Lib.antt) in `missed-fault`. The [independent tests](../tests/test_issued.py) enumerate all 65,536 truth tables. They find one survivor on the download, two after the move, and 255 when the sample positions from the [hand-written drive](../integration/axis_scan/trial/README.md#four-direct-reads-nine-in-total) are transplanted onto these commands. Each intact test is conclusive. The mixed test lets 254 wrong alarms through.
+
+### What the proof connects
+
+1. [The host](../tools/check_issued.py) reads the embedded ZIP, checks its project and manifest, and compares the displayed case. It checks the fixed header and footer by digest and copies the intervening 1,398 bytes as [21 lines of byte values](../theory/issued/Bytes.antt), including spaces and newlines.
+2. [The AnTT grammar](../theory/issued/Syntax.antt) spells each command from 11 bits and a fixed decimal edge label. `matches-block` proves the candidate emits exactly those lines. `unique-decoding` proves no other list of commands has that spelling.
+3. [The semantics](../theory/issued/Proof.antt) reconstruct the word from the two drive bits and two internal status bits. The [instance](../theory/issued/Lib.antt) verifies a walk on the quoted AXI graph, checks active probe fields and reference answers even at disabled reads, and requires canonical resets. A reset consumes a clock, clears history and has both masks off. Its printed probe field is a placeholder. Actual taps on reset need not be zero.
+4. Each selected raw bit refers to the word immediately before that edge. Each selected sticky bit refers to the segment through that edge, after the update. `criterion` proves that passing the printed comparisons forces agreement on every legal word exactly when the [read-count proof](../theory/readcount/Lib.antt) calls those readings sufficient, provided the reference passes.
+5. `issued-minimum` joins these facts. For any competing finite walk from boot, the proof derives legal prefixes from the transitions. Missing a word would leave its single-entry fault invisible. The [clock bound](../theory/firsthit/Lib.antt) and the two read bounds therefore apply together, with no horizon supplied by the planner. The lower bound even permits arbitrary masks in the abstract comparison class. Attainment uses the actual reset and sample rules.
+
+The model is a deterministic, memoryless Boolean replacement on the four pins, with trusted valid, shared synchronous reset and sticky storage. The traffic here is unrestricted pin stimulus, including sequences a protocol-compliant AXI source would avoid. These are three simultaneous minima on one graph. This says nothing about minimum routed area. The proof does not interpret arbitrary SystemVerilog. The host extraction, fixed wrapper, [graph correspondence](../integration/axis_scan/trial/quote.py), simulator and physical signal delivery remain outside the kernels.
+
+### Repeat the checks
+
+From a current source checkout, compare the unedited ZIP member and rerun the truth-table tests. With Icarus installed the same test file also runs eight simulations on the delivered instrumented design, switching the monitor, sample position and `WW_REFERENCE` mode. The ordinary bench catches the extra alarm at 64,000 ps. The moved bench misses it. Full reference checking catches it on both.
+
+```sh
+python3 -B tools/check_issued.py --bench /path/to/evidence/trial.sv
+python3 -B tests/test_issued.py -v
+```
+
+The first command only checks bytes. Omit `--bench` to use just the embedded copy. With the [pinned Linux proof tools](install.md) run `python3 -B tests/check_issued_rejections.py`. It first replays the positive case in both kernels. A byte-only change must fail at `matches-block`. Four further changes alter both bytes and typed fields so their spellings agree. They must fail at alignment, walk membership, the reference response and conclusive coverage respectively. [See the run](https://github.com/nazeeh111/WireWitness/actions/runs/52251432675) and [statement receipts](evidence/antt.json).
+
 ## What replay checks
 
 - The Python host reconstructs the source detector, projects the circuit, builds the graph, checks paths and reads, generates [Boolean questions](../src/wirewitness/trial_claims.py) and regenerates exported files. A replay takes the trusted source project separately.
 - Native Rattle checks the encoded refutations. They include the monitor and plant questions, the low-prefix invariant, any cheaper hidden cover, goal prices and local corrections, the exact surviving-alarm test, the advertised deletion faults and separation checks. The confined reader rechecks the completed byte stream. Replaying that stream alone establishes no RTL provenance.
-- AnTT checks the reusable mathematics. In addition, [the concrete unrestricted AXI instance](../theory/readcount/Lib.antt) needs four direct reads, nine readings overall and [21 clocks](../theory/firsthit/Lib.antt) at minimum direct access. A quoted test attains the bounds. The [separate audit](../integration/axis_scan/trial/quote.py) checks the correspondence of that quotation to the original Icarus graph. Other designs do not inherit those concrete numbers.
+- AnTT checks the reusable mathematics, the [hand-written AXI drive](../theory/readcount/Lib.antt) and the [distinct downloaded drive](../theory/issued/Lib.antt). Both attain the same three minima on the unrestricted graph. Other designs do not inherit those numbers.
 - Yosys and Icarus independently check generated hardware, including a passing reference and a failing replacement. Synthesis, placement and simulation are external evidence. The RTL front end, host translation and binding, compiler toolchain, test delivery, binary settling and physical sampling are trust boundaries. These results do not cover arbitrary faulty storage, feedback, asynchronous acquisition or physical board timing.
 
 Run `make check-logic` for the [general proof records](evidence/antt.json), `make trial-study` for the studies, or [a single trial](drive.md#compile-the-experiment) for both forms of native replay. See [the verification model](verification.md) for the rest of the toolchain.

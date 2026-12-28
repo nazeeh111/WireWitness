@@ -1,0 +1,246 @@
+-- Semantics of an issued command. Probe word bit 3 is input valid, bit 0
+-- is output ready. Bits 2 and 1 must come from the current state of the
+-- quoted graph. Aligned programs spend a clock on each reset with both
+-- read masks off. The lower bound even allows unrestricted masks.
+from issued.Syntax use Tick
+from std.Bool use Bool, false, true, cond, ◌||◌, true≢false
+from std.List use List, [], ◌∷◌, length
+from std.Nat use ℕ, zero, suc, beq, ◌+◌, ◌≤◌
+from std.Logic use inl, inr, ◌⊎◌
+from std.Path use refl, sym, ap, subst, ◌≡◌, ◌∙◌
+from firsthit use rows, Row, step, label, Walk, pins, Listed, Occurs, event, latched
+from firsthit use axis-walk-bound, single-entry, fault
+from cube use In
+from readcount use Read, direct, sticky, legal, answer, direct-words, Exact, nat-eq
+from readcount use four-raw, nine-necessary, Prefix
+
+abbrev bus : Bool → Bool → Bool → Bool → ℕ
+bus a b c d = cond a 8 0 + cond b 4 0 + cond c 2 0 + cond d 1 0
+
+abbrev pub word : Tick → ℕ
+word x = cond x.0.0 16 (bus x.0.1.0 x.1.0.0.1 x.1.0.1.0 x.0.1.1)
+
+abbrev pub trace : List Tick → List ℕ
+trace [] = []
+trace (x ∷ xs) = word x ∷ trace xs
+
+-- Most recent first. The settled sticky answer includes this edge.
+abbrev next : Tick → List ℕ → List ℕ
+next x p = cond x.0.0 [] (word x ∷ p)
+
+abbrev blank : Tick
+blank = ((true,(false,false)),(((false,false),(false,false)),((false,false),(false,false))))
+
+-- Check active probes and both expected levels even when unobserved
+-- (WW_REFERENCE). At reset the printed probe is a dummy, not a sample.
+abbrev active : List ℕ → Tick → Tick
+active p x =
+    ((false,x.0.1),(((x.0.1.0,x.1.0.0.1),(x.1.0.1.0,x.0.1.1)),
+        ((event (word x),latched event (next x p)),x.1.1.1)))
+
+abbrev pub Aligned : List ℕ → List Tick → Type 0
+Aligned p [] = Unit {0}
+Aligned p (x ∷ xs) = (x ≡ cond x.0.0 blank (active p x)) × Aligned (next x p) xs
+
+abbrev pub Sample : Type 0
+Sample = Read × Bool
+
+abbrev pick : Bool → Sample → List Sample → List Sample
+pick true z ss = z ∷ ss
+pick false z ss = ss
+
+abbrev pub collect : List ℕ → List Tick → List Sample
+collect p [] = []
+collect p (x ∷ xs) =
+    let q = next x p in
+    pick x.1.1.1.0 (direct (word x),x.1.1.0.0)
+        (pick x.1.1.1.1 (sticky q,x.1.1.0.1) (collect q xs))
+
+abbrev pub keys : List Sample → List Read
+keys [] = []
+keys (z ∷ ss) = z.0 ∷ keys ss
+
+abbrev pub selected : List Tick → List Read
+selected xs = keys (collect [] xs)
+
+-- Compare the printed expected bit at each enabled site, in order.
+abbrev pub Matches : (ℕ → Bool) → List Sample → Type 0
+Matches g [] = Unit {0}
+Matches g (z ∷ ss) = (answer g z.0 ≡ z.1) × Matches g ss
+
+abbrev pub Equal : (ℕ → Bool) → (ℕ → Bool) → List Read → Type 0
+Equal f g rs = (r : Read) → In r rs → answer f r ≡ answer g r
+
+pub replay : (f g : ℕ → Bool) (ss : List Sample) →
+    Matches f ss → Equal f g (keys ss) → Matches g ss
+replay f g [] ref agrees = tt
+replay f g (z ∷ ss) ref agrees =
+    (sym (agrees z.0 (inl refl)) ∙ ref.0, replay f g ss ref.1 (λ r h. agrees r (inr h)))
+
+pub agree : (f g : ℕ → Bool) (ss : List Sample) →
+    Matches f ss → Matches g ss → Equal f g (keys ss)
+agree f g [] a b r miss = absurd miss
+agree f g (z ∷ ss) a b r (inl here) =
+    subst (λ s. answer f s ≡ answer g s) (sym here) (a.0 ∙ sym b.0)
+agree f g (z ∷ ss) a b r (inr tail) = agree f g ss a.1 b.1 r tail
+
+-- Changing an alarm on an unvisited word cannot affect a selected
+-- reading, including a sticky reading with an arbitrarily long history.
+abbrev Same : (ℕ → Bool) → (ℕ → Bool) → List ℕ → Type 0
+Same f g [] = Unit {0}
+Same f g (w ∷ ws) = (f w ≡ g w) × Same f g ws
+
+same-step : (f g : ℕ → Bool) (p : List ℕ) (x : Tick) →
+    latched f p ≡ latched g p → f (word x) ≡ g (word x) →
+    latched f (next x p) ≡ latched g (next x p)
+same-step f g p x prior eq = go x.0.0
+  where
+    go : (b : Bool) → latched f (cond b [] (word x ∷ p)) ≡ latched g (cond b [] (word x ∷ p))
+    go true = refl
+    go false = λ i. prior i || eq i
+
+preserve : (f g : ℕ → Bool) (b : Bool) (z : Sample) (ss : List Sample) →
+    answer f z.0 ≡ answer g z.0 → Equal f g (keys ss) → Equal f g (keys (pick b z ss))
+preserve f g false z ss eq tail r h = tail r h
+preserve f g true z ss eq tail r (inl here) =
+    subst (λ s. answer f s ≡ answer g s) (sym here) eq
+preserve f g true z ss eq tail r (inr h) = tail r h
+
+pub propagate : (f g : ℕ → Bool) (p : List ℕ) (xs : List Tick) →
+    latched f p ≡ latched g p → Same f g (trace xs) → Equal f g (keys (collect p xs))
+propagate f g p [] prior eq = λ r miss. absurd miss
+propagate f g p (x ∷ xs) prior eq =
+    let q = next x p in
+    let post = same-step f g p x prior eq.0 in
+    let ys = collect q xs in
+    let s : Sample = (sticky q,x.1.1.0.1) in
+    let tail = propagate f g q xs post eq.1 in
+    preserve f g x.1.1.1.0 (direct (word x),x.1.1.0.0) (pick x.1.1.1.1 s ys)
+        eq.0 (preserve f g x.1.1.1.1 s ys post tail)
+
+self : (x : ℕ) → label x x ≡ true
+unfolding beq
+self zero = refl
+self (suc x) = self x
+
+cover-or-fault : (x : ℕ) (ws : List ℕ) →
+    Occurs (label x) ws ⊎ Same event (fault nat-eq event x) ws
+cover-or-fault x [] = inr tt
+cover-or-fault x (w ∷ ws) = elim (nat-eq x w) [
+    yes eq ↦ inl (inl (ap (label x) (sym eq) ∙ self x))
+  | no diff ↦ elim (cover-or-fault x ws) [
+        inl tail ↦ inl (inr tail)
+      | inr eq ↦ inr ((single-entry nat-eq event x).1 w diff,eq) ] ]
+
+size : (xs : List Tick) → length (trace xs) ≡ length xs
+size [] = refl
+size (x ∷ xs) = ap suc (size xs)
+
+abbrev pub Valid : List Read → Type 0
+Valid rs = (r : Read) → In r rs → legal r
+
+-- Read legality follows from the path alone. In particular a sticky
+-- prefix cannot span two reset segments, nor can it start in state 4.
+marker : (a b c d : Bool) → label (bus a b c d) 16 ≡ false
+unfolding beq
+marker false false false false = refl
+marker false false false true = refl
+marker false false true false = refl
+marker false false true true = refl
+marker false true false false = refl
+marker false true false true = refl
+marker false true true false = refl
+marker false true true true = refl
+marker true false false false = refl
+marker true false false true = refl
+marker true false true false = refl
+marker true false true true = refl
+marker true true false false = refl
+marker true true false true = refl
+marker true true true false = refl
+marker true true true true = refl
+
+clear : (x : Tick) → label (word x) 16 ≡ x.0.0
+unfolding beq
+clear x = go x.0.0
+  where
+    go : (b : Bool) → label (cond b 16 (bus x.0.1.0 x.1.0.0.1 x.1.0.1.0 x.0.1.1)) 16 ≡ b
+    go true = refl
+    go false = marker x.0.1.0 x.1.0.0.1 x.1.0.1.0 x.0.1.1
+
+abbrev Kind : Row → Type 0
+Kind r = ((label r.1 16 ≡ true) × (r.2 ≡ 0)) ⊎
+    ((label r.1 16 ≡ false) × (label r.0 4 ≡ false))
+
+abbrev Kinds : List Row → Type 0
+Kinds [] = Unit {0}
+Kinds (r ∷ rs) = Kind r × Kinds rs
+
+kinds : Kinds rows
+unfolding beq
+kinds =
+    (inr (refl,refl), (inr (refl,refl), (inr (refl,refl), (inr (refl,refl),
+    (inr (refl,refl), (inr (refl,refl), (inr (refl,refl), (inr (refl,refl),
+    (inr (refl,refl), (inr (refl,refl), (inr (refl,refl), (inr (refl,refl),
+    (inr (refl,refl), (inr (refl,refl), (inr (refl,refl), (inr (refl,refl),
+    (inl (refl,refl), (inl (refl,refl), (inl (refl,refl), (inl (refl,refl),
+    (inl (refl,refl), tt)))))))))))))))))))))
+
+kind : (rs : List Row) → Kinds rs → (r : Row) → Listed r rs → Kind r
+kind [] ok r miss = absurd miss
+kind (a ∷ rs) ok r (inl here) = subst Kind (sym here) ok.0
+kind (a ∷ rs) ok r (inr tail) = kind rs ok.1 r tail
+
+abbrev Prior : ℕ → List ℕ → Type 0
+Prior s p = (s ≡ 4) ⊎ Prefix s p
+
+advance : (s t : ℕ) (p : List ℕ) (x : Tick) →
+    Prior s p → step s (word x) t → Prefix t (next x p)
+unfolding beq
+advance s t p x past arc = elim (kind rows kinds (s,word x,t) arc) [
+    inl reset ↦ subst (λ b. Prefix t (cond b [] (word x ∷ p))) (sym reset.0 ∙ clear x) reset.1
+  | inr run ↦
+        let old : Prefix s p = elim past [
+            inl boot ↦ absurd (true≢false (ap (λ a. label a 4) (sym boot) ∙ run.1))
+          | inr ok ↦ ok ] in
+        subst (λ b. Prefix t (cond b [] (word x ∷ p))) (sym run.0 ∙ clear x)
+            (s,old,arc,λ eq. true≢false (ap (λ w. label w 16) (sym eq) ∙ run.0)) ]
+
+admit-read : (b : Bool) (z : Sample) (ss : List Sample) → legal z.0 →
+    Valid (keys ss) → Valid (keys (pick b z ss))
+admit-read false z ss ok tail r h = tail r h
+admit-read true z ss ok tail r (inl here) = subst legal (sym here) ok
+admit-read true z ss ok tail r (inr h) = tail r h
+
+feasible : (s : ℕ) (p : List ℕ) (xs : List Tick) →
+    Prior s p → Walk step s (trace xs) → Valid (keys (collect p xs))
+feasible s p [] past path = λ r miss. absurd miss
+feasible s p (x ∷ xs) past path =
+    let q = next x p in
+    let hist = advance s path.0 p x past path.1 in
+    let ys = collect q xs in
+    let z : Sample = (sticky q,x.1.1.0.1) in
+    let tail = feasible path.0 q xs (inr hist) path.2 in
+    admit-read x.1.1.1.0 (direct (word x),x.1.1.0.0) (pick x.1.1.1.1 z ys)
+        tt (admit-read x.1.1.1.1 z ys (path.0,hist) tail)
+
+pub valid : (xs : List Tick) → Walk step 4 (trace xs) → Valid (selected xs)
+valid xs path = feasible 4 [] xs (inl refl) path
+
+-- No coverage, reset segmentation, occurrence map or clock limit is
+-- supplied by the planner. Derive coverage from the mask semantics.
+pub lower : (xs : List Tick) → Walk step 4 (trace xs) →
+    Exact (selected xs) → (21 ≤ length xs) ×
+        (4 ≤ length (direct-words (selected xs))) × (9 ≤ length (selected xs))
+lower xs path enough =
+    let ok = valid xs path in
+    (subst (λ n. 21 ≤ n) (size xs) (axis-walk-bound (trace xs) path seen),
+        four-raw (selected xs) ok enough, nine-necessary (selected xs) ok enough)
+  where
+    seen : (x : ℕ) → Listed x pins → Occurs (label x) (trace xs)
+    seen x here = elim (cover-or-fault x (trace xs)) [
+        inl found ↦ found
+      | inr misses ↦
+            let f = fault nat-eq event x in
+            let matches = propagate event f [] xs refl misses in
+            absurd ((single-entry nat-eq event x).0 (enough f matches x here)) ]

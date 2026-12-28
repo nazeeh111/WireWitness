@@ -128,6 +128,25 @@ JOBS = [
         ),
     ),
     (
+        "issued",
+        "theory/issued/Lib.antt",
+        (),
+        (
+            "matches-block",
+            "unique-decoding",
+            "aligned",
+            "path",
+            "selected-legal",
+            "passes",
+            "forces",
+            "criterion",
+            "exact",
+            "optimal",
+            "issued-minimum",
+            "missed-fault",
+        ),
+    ),
+    (
         "disjoint",
         "theory/disjoint/Lib.antt",
         (),
@@ -1532,6 +1551,7 @@ def check(args, folder):
                 "cube",
                 "rawbound",
             ),
+            "issued": ("firsthit", "cube", "rawbound", "readcount"),
             "disjoint": ("firsthit",),
             "packing": ("firsthit", "disjoint"),
             "tag": ("firsthit", "disjoint", "packing"),
@@ -1682,6 +1702,9 @@ def check(args, folder):
             imported[dep / "src/Lib.antt"] = f"theory/{library}/Lib.antt"
         (project / "antt-project.json").write_text(json.dumps(settings))
         bindings = {"Lib.antt": source}
+        if name == "issued":
+            for sub in ("Bytes.antt", "Syntax.antt", "Proof.antt"):
+                bindings[sub] = f"theory/issued/{sub}"
         if name in ("phase", "pulse", "transfer", "wires"):
             bindings["Nand.antt"] = "kernel/specs/Lib.antt"
         if name == "residual":
@@ -1711,6 +1734,10 @@ def check(args, folder):
         }
         if len(files) > 1:
             entry["imports"] = {path: sha(target) for target, path in files.items() if path != source}
+        if name == "issued":
+            from check_issued import verify
+
+            entry["download"] = verify(src / "Bytes.antt")
         summary["libraries"][name] = entry
         allow = [word for ext in extensions for word in ("--allow-native-ext", ext)]
         names = [f"{name}.{claim}" for claim in claims]
