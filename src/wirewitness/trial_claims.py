@@ -157,6 +157,80 @@ def separation(c, certificate):
     return n.problem(f"At least {len(ids)} readings across all drive lengths", n.inv(n.all(checks)))
 
 
+def cover_bound(c, doc):
+    """Encode the local prefix and residual checks for the AnTT cover theorem."""
+    masks = set(doc.masks.values())
+    for row in doc.frontier.values():
+        masks.update(row)
+    for layer in doc.layers:
+        masks.update(layer)
+    count = len(c.goals)
+    seeds = {f"mask:{m}:{j}": m >> j & 1 for m in sorted(masks) for j in range(count)}
+    for j, group in enumerate(c.goals):
+        seeds.update(_inputs(c, f"r{j}:", set(group)))
+    n = _Network(seeds)
+    bits = {m: [n.wire[f"mask:{m}:{j}"] for j in range(count)] for m in masks}
+    checks = list(bits[(1 << count) - 1])
+
+    def include(a, b):
+        checks.extend(n.nand(x, n.inv(y)) for x, y in zip(bits[a], bits[b], strict=True))
+
+    # Compute the actual discrepancy of each candidate on each word.
+    # Every column must belong to an alarm that is wrong somewhere.
+    for j in range(count):
+        rival = _truth(c, n, f"r{j}:")
+        for w, y in c.table.items():
+            delta = n.inv(rival[w]) if y else rival[w]
+            checks.append(n.inv(n.xor(delta, bits[doc.masks[w]][j])))
+        checks.append(n.inv(n.all(n.inv(bits[m][j]) for m in doc.masks.values())))
+
+    def dominate(required, options):
+        need = 0
+        for m in required:
+            need |= m
+        for after in options:
+            if need & ~after == 0:
+                for m in required:
+                    include(m, after)
+                return
+        checks.append(0)
+
+    # The host chooses inclusion witnesses. Verify every implication even
+    # for raw sites after a hit and for states with multiple possible pasts.
+    for m in sorted(set(doc.masks.values()).union(*doc.frontier.values())):
+        dominate([m], doc.menu)
+    for s, w, hit, t, _ in c.moves:
+        if not hit:
+            for a in doc.frontier[s]:
+                dominate([a, doc.masks[w]], doc.frontier[t])
+
+    for i, layer in enumerate(doc.layers):
+        for todo, pivot in layer.items():
+            checks.append(bits[todo][pivot])
+            for action in doc.menu:
+                if not (action >> pivot & 1):
+                    checks.append(n.inv(bits[action][pivot]))
+                    continue
+                checks.append(bits[action][pivot])
+                # The last step needs a surviving rival. Higher rows
+                # require a previously checked child disjoint from this site.
+                child = todo & ~action
+                if i == 0:
+                    if child:
+                        j = (child & -child).bit_length() - 1
+                        checks.extend([bits[todo][j], n.inv(bits[action][j])])
+                    else:
+                        checks.append(0)
+                elif child in doc.layers[i - 1]:
+                    include(child, todo)
+                    checks.extend(n.nand(x, y) for x, y in zip(bits[child], bits[action], strict=True))
+                else:
+                    checks.append(0)
+    return n.problem(
+        f"At least {doc.lower} readings by prefix and residual covers", n.inv(n.all(checks))
+    )
+
+
 def silence(c, p, columns):
     """Every low-to-low move stays in the quiet set. Blind words cannot occur there."""
     for s in sorted(c.quiet):
