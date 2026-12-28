@@ -137,7 +137,7 @@ A bank error is worth one point. A missed denial is worth two. Every reading on 
 ./ww replay build/eleven/closed.ww
 ```
 
-Here the compiler constructs a test without searching subsets of outstanding errors. It uses seven sticky readings and no direct ones. Its [clock proof](trial-proof.md#reusing-prices-for-clocks) shows that even unlimited direct access cannot improve the 18-clock length. Only the control graph planner bypasses product search. RTL import and monitor generation still use their normal tools.
+Here the compiler constructs a test without searching subsets of outstanding errors. It uses seven sticky readings and no direct ones. Its [clock proof](trial-proof.md#reusing-prices-for-clocks) shows that even unlimited direct access cannot improve the 18-clock length. The [proof for this download](trial-proof.md#the-eleven-bank-download) covers the original command bytes. Moving the low read after edge 3 to edge 2 lets a wrong trigger through at the same price. Only the control graph planner bypasses product search. RTL import and monitor generation still use their normal tools.
 
 The JSON field `read_bound_method` names the extra certificate when the pairwise price improves. `read_capacity` uses per-word prices. Small reports show the points for up to 32 words, 24 readings and 12 pins. The checks still apply when the panel is omitted. The [measurements](../benchmarks/trial/capacity.md) include failures to reach a tight price.
 

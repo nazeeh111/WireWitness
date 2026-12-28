@@ -26,17 +26,28 @@ CASES = (
 )
 
 
-def change(body, source, edits):
+WINDOW = (
+    ("matches-block", [(4, 12)]),
+    ("driven", [(2, 1)]),  # request changes one bank
+    ("reference", [(2, 5)]),  # probe disagrees with the request
+    ("passes", [(4, 10)]),  # bad expected sticky level
+    ("correspondence", [(3, 12), (2, 12)]),  # earlier low misses the bank 9 fault
+)
+
+
+def change(body, source, edits, *, wide=False):
     """Flip the same bits in the SV commands and in the candidate typed decoding."""
     calls = body.splitlines(keepends=True)
-    start, ticks = source.split("\nprogram = [\n")
+    marker = "\nticks = [\n" if wide else "\nprogram = [\n"
+    size = 13 if wide else 11
+    start, ticks = source.split(marker)
     rows = ticks.splitlines(keepends=True)
     for edge, bit in edits:
         row = rows[edge - 1]
         line = calls[edge - 1]
         fields = list(re.finditer(r"true|false", row))
         offsets = [k for m in re.finditer(rb"'b([01]+)", line) for k in range(m.start(1), m.end(1))]
-        if len(fields) != 11 or len(offsets) != 11:
+        if len(fields) != size or len(offsets) != size:
             raise ValueError(f"Ambiguous test input at edge {edge}")
         field, k = fields[bit], offsets[bit]
         if (field.group() == "true") != (line[k] == ord("1")):
@@ -44,21 +55,23 @@ def change(body, source, edits):
         flip = "false" if field.group() == "true" else "true"
         rows[edge - 1] = row[: field.start()] + flip + row[field.end() :]
         calls[edge - 1] = line[:k] + bytes([line[k] ^ 1]) + line[k + 1 :]
-    return b"".join(calls), start + "\nprogram = [\n" + "".join(rows)
+    return b"".join(calls), start + marker + "".join(rows)
 
 
-def check(folder):
-    (job,) = [job for job in check_antt.JOBS if job[0] == "issued"]
+def check(folder, *, wide=False):
+    name = "wide" if wide else "issued"
+    slug = check_issued.WIDE if wide else check_issued.SLUG
+    (job,) = [job for job in check_antt.JOBS if job[0] == name]
     args = SimpleNamespace(upstream=ROOT / "build/rattle", antt="antt", core="antt-core", runner=None)
     with patch.object(check_antt, "JOBS", [job]):
         receipt = check_antt.check(args, folder)
-    work = folder / "issued"
+    work = folder / name
     lib = work / "src/Lib.antt"
     original = lib.read_text()
-    archive, _ = check_issued.archived(check_issued.PAGE.read_bytes())
-    body = check_issued.block(archive["trial.sv"])
-    for claim, edits in CASES:
-        calls, source = change(body, original, edits)
+    archive, _ = check_issued.archived(check_issued.PAGE.read_bytes(), slug)
+    body = check_issued.block(archive["trial.sv"], slug)
+    for claim, edits in WINDOW if wide else CASES:
+        calls, source = change(body, original, edits, wide=wide)
         (work / "src/Bytes.antt").write_bytes(check_issued.literal(calls))
         lib.write_text(original if claim == "matches-block" else source)
         check = subprocess.run(
@@ -77,10 +90,11 @@ def check(folder):
             raise ValueError(f"Expected a type error in {claim}\n{output[-2300:]}")
         if claim != "matches-block" and "in `matches-block`" in output:
             raise ValueError(f"{claim} failed at byte matching instead of semantics")
-        print(f"Rejected changed {claim}", flush=True)
+        print(f"Rejected changed {name}.{claim}", flush=True)
     return receipt
 
 
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="ww-issued-") as name:
         check(Path(name))
+        check(Path(name), wide=True)

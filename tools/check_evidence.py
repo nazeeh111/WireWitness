@@ -25,6 +25,7 @@ from check_filter_quote import CLAIMS as FILTER_CLAIMS
 from check_filter_quote import LIBRARIES as FILTER_IMPORTS
 from check_flag_quote import IMPORTS as FLAG_IMPORTS
 from check_flag_quote import source as flag_source
+from check_issued import WIDE
 from check_issued import verify as issued_download
 from check_pipeline_quote import LIBRARIES as PIPELINE_LIBRARIES
 from check_replay import mailbox, subject
@@ -286,6 +287,11 @@ def check(compared=None):
         entry = theory["libraries"][name]
         if name == "issued":
             ensure(entry.get("download") == issued_download(), "Changed AXI experiment download")
+        if name == "wide":
+            ensure(
+                entry.get("download") == issued_download(slug=WIDE),
+                "Changed setup experiment download",
+            )
         ensure(
             entry["source"] == file
             and entry["sha256"] == sha(ROOT / file)
