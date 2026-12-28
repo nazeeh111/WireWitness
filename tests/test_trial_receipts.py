@@ -28,11 +28,11 @@ OTHER = (
 
 
 class ProducerTests(unittest.TestCase):
-    def test_all_five_archives(self):
+    def test_every_published_archive(self):
         items = json.loads(
             lab.PAGE.read_bytes().split(b'id="experiment">', 1)[1].split(b"</script>", 1)[0]
         )["items"]
-        self.assertEqual(len(items), 5)
+        self.assertEqual([item["slug"] for item in items], list(lab.CASES))
         for item in items:
             with self.subTest(slug=item["slug"]):
                 project = lab.project_files(item["slug"])

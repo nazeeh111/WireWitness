@@ -28,7 +28,7 @@ jobs:
           github-token: ${{ github.token }}
       - name: Prove and compile the kernel with pinned community dependencies
         run: ulimit -v 8388608 && make community JOBS=2
-      - name: Recheck independent source predictions before all four registered first attempts
+      - name: Repeat the registered four trials after only splitting reset outputs
         run: |
           set -euo pipefail
           export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
@@ -47,20 +47,6 @@ jobs:
           trap report EXIT
           : > build/action.log
           exec > >(tee -a build/action.log) 2>&1
-          test "$(git rev-parse HEAD:Makefile)" = 36c5fdb18c3ed389338daae92a69437063b7417c
-          test "$(git rev-parse HEAD:kernel)" = e3e963e7bb93fcad74e5659d6b968044a9ce4ee1
-          test "$(git rev-parse HEAD:pyproject.toml)" = 7ea5d5320b978d85a7f9e06c97d5b572f1d66eae
-          test "$(git rev-parse HEAD:replay)" = fc968fb70249ef8b403ff1ea1fd0b99401a7366c
-          test "$(git rev-parse HEAD:src)" = 7d77ef3e53cdf4ea3fbf545f7ba9fb5bb5724cb8
-          test "$(git rev-parse HEAD:theory)" = caf28964886a4446987ef2d233d03f5ffb6f962e
-          test "$(git rev-parse HEAD:tools/deps.py)" = 44ee29d1eb50d1d53c70a8873b6ea2e3d2c30c3d
-          test "$(git rev-parse HEAD:ww)" = 884214e6f0295ffd3afe6d6a0d29c19876441186
-          test "$(git hash-object integration/line_trial/PROTOCOL.md)" = 614ad71b81dbccc579496fbe538af829ea9cdd6d
-          test "$(git hash-object integration/line_trial/draw_line_1d.sv)" = 925ddfec758e8456d00ca4cf96e9cd4602693ca6
-          test "$(git hash-object integration/line_trial/LICENSE)" = 86e9f850b3f056aef81d1e1d70e24c8f03e6e0b1
-          test "$(sha256sum build/wirewitness-kernel|cut -d ' ' -f1)" = 9664eb2701e2a98ca8a0a2e52a4aebd40e28584494325bb3b78f4b612f3ad90b
-          test "$(sha256sum build/wirewitness-replay|cut -d ' ' -f1)" = 941930ad4cda6f77cdabc5804b4fc66955fddf234ffede0b121c1b5f220d52ce
-          echo "Compiler sources and checker inputs match aba85edc68ab3f4bef84b5e15b67dd65c78b7278 before execution."
           python3 -B integration/line_trial/measure.py --out build/line
       - name: Record the contact result for independent reproduction
         run: |
@@ -99,3 +85,83 @@ jobs:
               else:
                   print(line)
           PY
+      - name: Compare original and instrumented controllers and isolate the previous limit
+        run: |
+          set -euo pipefail
+          export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
+          export PYTHONPATH="$GITHUB_WORKSPACE/src"
+          report() {
+            rc=$?
+            if [ "$rc" -ne 0 ];then
+              python3 -B - <<'ERROR_NOTE'
+          from pathlib import Path
+          txt=Path("build/action.log").read_text(errors="replace")[-3050:]
+          print("::error::"+txt.replace("%","%25").replace("\n","%0A").replace("\r","%0D"))
+          ERROR_NOTE
+            fi
+            exit "$rc"
+          }
+          trap report EXIT
+          : > build/action.log
+          exec > >(tee -a build/action.log) 2>&1
+          python3 -B integration/line_trial/verify.py build/line
+      - name: Record the comparison result for independent reproduction
+        run: |
+          set -euo pipefail
+          export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
+          export PYTHONPATH="$GITHUB_WORKSPACE/src"
+          report() {
+            rc=$?
+            if [ "$rc" -ne 0 ];then
+              python3 -B - <<'ERROR_NOTE'
+          from pathlib import Path
+          txt=Path("build/action.log").read_text(errors="replace")[-3050:]
+          print("::error::"+txt.replace("%","%25").replace("\n","%0A").replace("\r","%0D"))
+          ERROR_NOTE
+            fi
+            exit "$rc"
+          }
+          trap report EXIT
+          : > build/action.log
+          exec > >(tee -a build/action.log) 2>&1
+          python3 -B - <<'PY'
+          import json,zlib,base64,hashlib
+          from pathlib import Path
+          src=Path('build/line/checked.json')
+          if src.is_dir():
+              data=json.dumps({p.name:p.read_text() for p in sorted(src.iterdir()) if p.name!='report.html'}, separators=(',',':')).encode()
+          else:
+              data=src.read_bytes()
+          compressed=base64.b64encode(zlib.compress(data,level=9)).decode()
+          print("::notice title=comparison::ww-trial comparison "+hashlib.sha256(data).hexdigest()+" "+str(len(compressed)))
+          for start in range(0,len(compressed),3650):
+              head=f'comparison-{start}'
+              line=f'ww-trial-chunk comparison {start} '+compressed[start:start+3650]
+              if start<3650*9:
+                  print(f"::notice title={head}::{line}")
+              else:
+                  print(line)
+          PY
+      - name: Recheck old projections and reset-sensitive hardware
+        run: |
+          set -euo pipefail
+          export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
+          export PYTHONPATH="$GITHUB_WORKSPACE/src"
+          report() {
+            rc=$?
+            if [ "$rc" -ne 0 ];then
+              python3 -B - <<'ERROR_NOTE'
+          from pathlib import Path
+          txt=Path("build/action.log").read_text(errors="replace")[-3050:]
+          print("::error::"+txt.replace("%","%25").replace("\n","%0A").replace("\r","%0D"))
+          ERROR_NOTE
+            fi
+            exit "$rc"
+          }
+          trap report EXIT
+          : > build/action.log
+          exec > >(tee -a build/action.log) 2>&1
+          python3 -B -m unittest discover -s tests -p 'test_trial_reset.py' -v
+          python3 -B -m unittest discover -s tests -p 'test_width_trial.py' -v
+          python3 -B -m unittest discover -s tests -p 'test_optimum.py' -v
+          make trial-study

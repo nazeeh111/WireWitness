@@ -165,7 +165,7 @@ class Domain:
         # Only trials can pass a mask. The normalized state is a
         # representative, not necessarily an actual flop assignment.
         if mask is not None:
-            self.problems.append(mask.question(w, registers))
+            self.problems.extend(mask.questions(w, registers, budget))
             refs = mask.project(w.graph, refs)
         self.mask = mask
         self.member = contains(w.graph, refs, self.states)
