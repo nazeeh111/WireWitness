@@ -166,7 +166,7 @@ That accounts for all 16 words. **Move only the direct read from edge 7 to edge 
 ### What the proof connects
 
 1. [The host](../tools/check_issued.py) reads the embedded ZIP, checks its project and manifest, and compares the displayed case. It checks the fixed header and footer by digest and copies the intervening 1,398 bytes as [21 lines of byte values](../theory/issued/Bytes.antt), including spaces and newlines.
-2. [The AnTT grammar](../theory/issued/Syntax.antt) spells each command from 11 bits and a fixed decimal edge label. `matches-block` proves the candidate emits exactly those lines. `unique-decoding` proves no other list of commands has that spelling.
+2. [The AXI instance](../theory/issued/Syntax.antt) of the [AnTT grammar](../theory/commands/Lib.antt) spells each command from 11 bits and a fixed decimal edge label. `matches-block` proves the candidate emits exactly those lines. `unique-decoding` proves no other list of commands has that spelling.
 3. [The semantics](../theory/issued/Proof.antt) reconstruct the word from the two drive bits and two internal status bits. The [instance](../theory/issued/Lib.antt) verifies a walk on the quoted AXI graph, checks active probe fields and reference answers even at disabled reads, and requires canonical resets. A reset consumes a clock, clears history and has both masks off. Its printed probe field is a placeholder. Actual taps on reset need not be zero.
 4. Each selected raw bit refers to the word immediately before that edge. Each selected sticky bit refers to the segment through that edge, after the update. `criterion` proves that passing the printed comparisons forces agreement on every legal word exactly when the [read-count proof](../theory/readcount/Lib.antt) calls those readings sufficient, provided the reference passes.
 5. `issued-minimum` joins these facts. For any competing finite walk from boot, the proof derives legal prefixes from the transitions. Missing a word would leave its single-entry fault invisible. The [clock bound](../theory/firsthit/Lib.antt) and the two read bounds therefore apply together, with no horizon supplied by the planner. The lower bound even permits arbitrary masks in the abstract comparison class. Attainment uses the actual reset and sample rules.
@@ -175,14 +175,51 @@ The model is a deterministic, memoryless Boolean replacement on the four pins, w
 
 ### Repeat the checks
 
-From a current source checkout, compare the unedited ZIP member and rerun the truth-table tests. With Icarus installed the same test file also runs eight simulations on the delivered instrumented design, switching the monitor, sample position and `WW_REFERENCE` mode. The ordinary bench catches the extra alarm at 64,000 ps. The moved bench misses it. Full reference checking catches it on both.
+From a current source checkout, compare the unedited ZIP member and rerun the truth-table tests. With Icarus installed the AXI portion runs eight simulations on the delivered instrumented design, switching the monitor, sample position and `WW_REFERENCE` mode. The ordinary bench catches the extra alarm at 64,000 ps. The moved bench misses it. Full reference checking catches it on both.
 
 ```sh
 python3 -B tools/check_issued.py --bench /path/to/evidence/trial.sv
 python3 -B tests/test_issued.py -v
 ```
 
-The first command only checks bytes. Omit `--bench` to use just the embedded copy. With the [pinned Linux proof tools](install.md) run `python3 -B tests/check_issued_rejections.py`. It first replays the positive case in both kernels. A byte-only change must fail at `matches-block`. Four further changes alter both bytes and typed fields so their spellings agree. They must fail at alignment, walk membership, the reference response and conclusive coverage respectively. [See the run](https://github.com/nazeeh111/WireWitness/actions/runs/52251432675) and [statement receipts](evidence/antt.json).
+The first command only checks bytes. Omit `--bench` to use just the embedded copy. With the [pinned Linux proof tools](install.md) run `python3 -B tests/check_issued_rejections.py`. It checks both the AXI and [eleven-bank](#the-eleven-bank-download) cases. For AXI, it first replays the positive case in both kernels. A byte-only change must fail at `matches-block`. Four further changes alter both bytes and typed fields so their spellings agree. They must fail at alignment, walk membership, the reference response and conclusive coverage respectively. [See the run](https://github.com/nazeeh111/WireWitness/actions/runs/52251432675) and [statement receipts](evidence/antt.json).
+
+## The eleven-bank download
+
+[Open the lab](https://nazeeh111.github.io/WireWitness/drive.html?case=wide-boolean) and save the ZIP. Why does the same two-clock setup interval need both a sticky low and a sticky high?
+
+| Edge | Bank presented | Original sample | If sampled earlier |
+| ---: | --- | --- | --- |
+| 1 | Reset | Clear sticky | Clear sticky |
+| 2 | 10 | — | Low |
+| 3 | 9 | Low | — |
+| 4 | Denied | High | High |
+
+The low **after 3** rules out a pulse on either bank. A low after 2 leaves bank 9 unresolved. When denial comes, an erroneous pulse at 3 and a correct pulse at 4 both produce the expected high at 4. The rest of the drive never tests bank 9 again. Exactly three tables pass the earlier schedule. They fire on denial only, on bank 9 only or on both. Only the first passes the original.
+
+### What the two kernels check
+
+1. [The byte block](../theory/wide/Bytes.antt) contains all 1,233 bytes between the fixed prefix and trailer of `evidence/trial.sv`. The [common grammar](../theory/commands/Lib.antt) proves that joins of fields have a unique decomposition even with an unknown suffix. The four-bit instance fixes the literal syntax, decimal edge labels, two read masks and every other field. [`wide.unique-decoding`](../theory/wide/Lib.antt) admits just one list of commands with that spelling.
+2. `selector` and `bank` relate the four-bit request and saturation logic to a bank code. `step` connects the two shift-register bits to the three control phases for every request. `detector-correct` checks the comparator equation. `reference` checks every active probe word and both reference levels, including those with reads disabled. Reset clears sticky, suppresses the alarm and disables reads. The first clear permits arbitrary initial binary state. A printed reset probe is a placeholder. At edge 5 the active bank logic still presents denial before the reset takes effect.
+3. `correspondence` runs the commands with **any** replacement Boolean table. It proves equality with the abstract readings in clock number, phase and value. `conclusive` derives agreement on all twelve legal words from passing this particular sequence. There is no assumption that the replacement has only one faulty entry.
+4. [`eleven.required`](../theory/eleven/Lib.antt) derives coverage from sufficiency. A word never presented leaves a one-word rival undetected. The price arguments then apply to every finite sequence of legal segments with a reset per segment. They allow arbitrary direct and sticky sites. `wide.issued-minimum` ties the byte-decoded schedule to those two minima. Seven readings and eighteen clocks suffice together, and neither can be reduced with more direct access.
+5. `wide.missed-fault` keeps the requests, eighteen clocks and seven readings, changes the sampling edge and exhibits the extra bank 9 alarm. The original selection rejects it from every initial state.
+
+The [dual-kernel run](https://github.com/nazeeh111/WireWitness/actions/runs/52371234286) also required rejection of a changed byte block, four paired edits to bytes and commands, and a shifted abstract reading. See the [claims and input digests](evidence/antt.json). These are instance proofs for the two issued schedules. Newly compiled tests receive Rattle questions and transcripts, with no automatic AnTT theorem about their text.
+
+### Check the implementation boundary
+
+```sh
+python3 -B tools/check_issued.py --case wide-boolean --bench /path/to/evidence/trial.sv
+python3 -B tests/test_issued.py -v
+python3 -B tests/check_issued_rejections.py
+```
+
+The last command requires the pinned AnTT tools and standard library. Omit `--bench` in the first command to compare only the checked-in lab with its quotation. Run `python3 -B tools/check_evidence.py` to compare the returned design, monitor and command digests with the archived proof receipt. The host checks the ZIP, source identity, wrapper digests and correspondence between the quoted lines and the file. AnTT models the command language and explicit logic equations. It assumes their stated two-state interpretation. It does not parse general SystemVerilog, execute the simulator or verify synthesis.
+
+The [independent tests](../tests/test_issued.py) simulate all 4,096 tables from all eight binary initial settings of the two shift bits and the sticky register. Dropping each read in turn admits 6, 1, 3, 3, 3, 3 and 1 wrong tables. The reference and twelve single-word alternatives reach 80 joint states and expose 67 distinct sets of faults. A separate search needs seven reads to cover these faults and 18 clocks to visit every word. With Icarus, dropping one literal in the delivered monitor produces the bank 9 fault. Checking every pre-edge alarm catches it at 24,000 ps. The selected sticky bit catches it at 26,000 ps. The edited selection misses it.
+
+With Yosys, a [separate relation](../tests/wide_relation.sv) compares the source and exported RTL to a saturating counter. The [SAT script](../tests/wide.ys) checks reset from arbitrary state, preservation under every request including another reset, and equality of both designs' outputs, probes, validity and alarm in a related state. It exposes existing state wires only. A witness starts at undefined register values and reaches both setup slots, expiry and a latched denial. The wrong comparator must fail on a real request for bank 9. This is external RTL evidence, separate from both proof kernels.
 
 ## What replay checks
 

@@ -33,7 +33,7 @@ For the last row, [follow the 21 downloaded commands through both AnTT kernels](
 
 The event itself can change the price. A [Project F line drawer](integration/line_trial/README.md) takes 28 clocks to test either of two Boolean alarms on the same four pins. **One needs eight direct readings. The other needs none.** The first compiler attempt ran out of proof-search budget on every case. [Checking one output at a time](docs/trial-proof.md#checking-each-output) closed all four without increasing the limit.
 
-[**Try the eleven-bank controller**](https://nazeeh111.github.io/WireWitness/drive.html?case=wide-boolean). Each reset gives you two setup slots. Can six readings catch every wrong alarm? Toggle a reading to see which errors it excludes. The [price proof](docs/drive.md#eleven-banks-in-eighteen-clocks) shows why even an arbitrarily long test needs seven. The compiler finds an 18-clock test with no direct reads.
+[**Try the eleven-bank controller**](https://nazeeh111.github.io/WireWitness/drive.html?case=wide-boolean). Each reset gives you two setup slots. Can six readings catch every wrong alarm? Toggle a reading to see which errors it excludes. The [price proof](docs/drive.md#eleven-banks-in-eighteen-clocks) shows why even an arbitrarily long test needs seven. The [proof for the downloaded commands](docs/trial-proof.md#the-eleven-bank-download) shows that 18 clocks are also minimal. Move one sticky read a clock earlier and three alarm tables pass.
 
 ## Compile your first monitor
 

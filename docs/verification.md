@@ -47,7 +47,7 @@ These theorems abstract over a type of runs. The host supplies its finite interp
 
 [The executable](../kernel/src/main.rt) checks Boolean trees, payment ledgers and claims about a concrete observation network. Their mathematical definitions and inductive proofs live in [Lib.antt](../kernel/specs/Lib.antt). The Rattle compiler checks the procedure contracts using the supplied [invariants](../kernel/proofs/Invariants.antt) and [proof rules](../kernel/proofs/Lib.antt), then checks the linked program in its `verdict` step.
 
-For active testing, [the command proof](trial-proof.md#from-downloaded-commands-to-a-minimum) starts from the 21 byte-quoted command lines in the unrestricted AXI experiment. It checks the actual masks and global reading minima. [The component proof](trial-proof.md#checking-each-output) starts from accepted numeric frames and structural correspondences, and ends at agreement on arbitrary finite drives. The two statements have different premises.
+For active testing, [the command proof](trial-proof.md#from-downloaded-commands-to-a-minimum) starts from the 21 byte-quoted command lines in the unrestricted AXI experiment. It checks the actual masks and global reading minima. [The component proof](trial-proof.md#checking-each-output) starts from accepted numeric frames and structural correspondences, and ends at agreement on arbitrary finite drives. The [eleven-bank proof](trial-proof.md#the-eleven-bank-download) ties the exact commands to a two-slot controller model and proves both minima even with unrestricted direct access. An independent Yosys induction checks the source and instrumented RTL against a counter model. The HDL interpretation remains outside the kernels.
 
 ### Checking the exported evidence
 

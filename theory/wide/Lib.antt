@@ -219,7 +219,7 @@ pub mask : expected 1 ticks ≡ samples selected
 unfolding beq
 mask = refl
 
--- Compare every expected pin, every pre-edge alarm and every post-edge
+-- Compare every active probe, every pre-edge alarm and every post-edge
 -- sticky field, including fields not selected by the read masks.
 pub reference : (u : Pair) (b : Bool) → Accurate u b ticks
 unfolding beq

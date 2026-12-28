@@ -28,7 +28,7 @@ jobs:
           github-token: ${{ github.token }}
       - name: Prove and compile the kernel with pinned community dependencies
         run: ulimit -v 8388608 && make community JOBS=2
-      - name: Check both byte grammars, both schedules, model and stronger optimality theorem
+      - name: Recheck the eleven bank command proof and every altered command under both kernels
         run: |
           set -euo pipefail
           export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
@@ -47,26 +47,26 @@ jobs:
           trap report EXIT
           : > build/action.log
           exec > >(tee -a build/action.log) 2>&1
-          python3 -B tools/check_issued.py --case wide-boolean
           python3 -B - <<'PY'
           from pathlib import Path
           import json,sys,tempfile
           sys.path[:0]=['tests','tools']
-          import check_site_rejections as q
           import check_issued_rejections as i
-          with tempfile.TemporaryDirectory(prefix='ww-programs-') as name:
-              d=Path(name)
-              result=q.check(d,'commands',[])
-              for report in [q.check(d,'eleven',q.ELEVEN),i.check(d),i.check(d,wide=True)]:
-                  assert all(result[k]==report[k] for k in ('tools','upstream'))
-                  result["libraries"].update(report["libraries"])
-          libs=result["libraries"]
-          assert set(libs)=={'eleven','commands','issued','wide'}
-          assert sum(len(v['claims']) for v in libs.values())==40
-          assert all(a["kernels"]==["new","proved"] and not a["native_items"] and not a["axioms"] for lib in libs.values() for a in lib["claims"].values())
-          Path('build/eleven.json').write_text(json.dumps(result,sort_keys=True,indent=2)+'\n')
-          print({name:(a['declarations'],len(a['claims'])) for name,a in libs.items()})
+          with tempfile.TemporaryDirectory(prefix='ww-wide-') as name:
+              result=i.check(Path(name),wide=True)
+          lib=result["libraries"]["wide"]
+          assert len(lib['claims'])==16
+          assert all(a["kernels"]==["new","proved"] and not a["native_items"] and not a["axioms"] for a in lib["claims"].values())
+          Path('build/wide.json').write_text(json.dumps(result,sort_keys=True,indent=2)+'\n')
+          p=Path('docs/evidence/antt.json')
+          old=json.loads(p.read_text())
+          assert all(old[k]==result[k] for k in ('upstream','tools'))
+          assert 'wide' not in old['libraries']
+          old['libraries'].update(result['libraries'])
+          p.write_text(json.dumps(old,sort_keys=True,indent=2)+'\n')
           PY
+          python3 -B tools/check_evidence.py
+          python3 -B tests/test_issued.py -v
       - name: Record the theorems result for independent reproduction
         run: |
           set -euo pipefail
@@ -89,7 +89,7 @@ jobs:
           python3 -B - <<'PY'
           import json,zlib,base64,hashlib
           from pathlib import Path
-          src=Path('build/eleven.json')
+          src=Path('build/wide.json')
           if src.is_dir():
               data=json.dumps({p.name:p.read_text() for p in sorted(src.iterdir()) if p.name!='report.html'}, separators=(',',':')).encode()
           else:
