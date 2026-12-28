@@ -27,6 +27,24 @@ The browser file includes the selected **fault** and the edited test. With the c
 
 The ZIP always preserves the original experiment. Keep its `evidence/` directory intact. With [the installed tools](install.md), run `wirewitness trial project.json --replay evidence` and `wirewitness replay evidence/closed.ww`. When using the Linux archive, substitute the absolute path to its `ww` executable. Project replay reimports RTL, rebuilds every proof question, checks the answers and reruns the hardware checks. Standalone replay needs only the completed transcript and the native reader. It checks the encoded questions without establishing what source they came from.
 
+## Check the saved VCD against the original test
+
+A passing edited experiment only checks the readings you left enabled. To compare its dump against the original schedule, run this in the extracted Lab ZIP with the Python host installed.
+
+```sh
+wirewitness trial-wave evidence/report.json trial.vcd
+```
+
+When the direct reading is disabled in the opening example, expect
+
+```text
+OMITTED edge=7 phase=pre tick=64000 pin=alarm expected=0 got=1
+```
+
+Re-enable that reading, download the updated experiment and repeat the Icarus commands. The simulated fault now stops the bench with a nonzero exit. The new VCD gives `MISMATCH` at the same position. The bench samples the direct alarm at 64 ns, before the rising edge at 65 ns. Waiting for that edge would miss the failing sample. Sticky readings occur one nanosecond after the rise.
+
+Use `--json` for the observation and file digests. Exit 0 means the complete scheduled readings match. Exit 1 identifies a binary mismatch. Exit 2 indicates a skipped reading or invalid input. The reader stops on the first discrepancy, so a discrepancy makes no claim about later samples. It requires the browser's `+waves` harness and a 1 ps timebase. For another clock port, specify `--clock PORT`. Keep unrecognized timescales, X or Z at required readings and gaps out of the success path. This command trusts the supplied schedule and needs no EDA tools or native programs. The result concerns this simulation alone. Replay the project separately to check the schedule against your RTL.
+
 ## Compile the experiment
 
 Run from a source checkout with [both native programs](install.md#community-bootstrap), Yosys, Z3 and Icarus Verilog. Each output directory must be new.

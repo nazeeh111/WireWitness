@@ -146,7 +146,9 @@ def inspect(slug, data, project):
         and r["assume"] == cfg.get("assume", []),
         f"Different result for {slug}",
     )
-    return case(data, binding, project=project, title=title, intro=intro, slug=slug)
+    return case(
+        data, binding, project=project, title=title, intro=intro, slug=slug, clock=cfg["clock"]
+    )
 
 
 def run(args, folder):
@@ -198,54 +200,6 @@ def replay(item, folder, data):
     simulate(item, folder, out)
 
 
-def waveform(path, report, omitted):
-    """Read Icarus samples before and after each active edge of a passing fault."""
-    from wirewitness.capture import changes, header
-
-    tokens = iter(path.read_text().split())
-    signals, widths = header(tokens)
-    keys = {k.removeprefix("ww_trial."): v.key for k, v in signals.items()}
-    frames = iter(changes(tokens, widths, set(keys.values())))
-    values = {}
-    t, updates = next(frames)
-
-    def until(limit):
-        nonlocal t, updates
-        while t <= limit:
-            values.update({k: vs[-1] for k, vs in updates.items()})
-            t, updates = next(frames, (limit + 1000000, {}))
-
-    def value(name):
-        return int(values[keys[name]], 2)
-
-    sticky = 0
-    for i, row in enumerate(report["steps"]):
-        # trial.sv declares 1 ns / 1 ps and advances every 10 ns.
-        until(10000 * i + 4000)
-        expect = row["alarm"] if row else 0
-        observed = expect ^ int(bool(row and row["word"] in omitted["flips"]))
-        require(
-            value("ww_sample_number") == i + 1 and value("ww_expected_alarm") == expect,
-            "Wrong reference marker in exported waveform",
-        )
-        require(value("ww_alarm") == observed, "Wrong pre-edge alarm in exported waveform")
-        if row:
-            require(value("ww_probe_word") == int(row["word"] or "0", 2), "Unexpected probe word")
-        for field, signal in (("raw", "alarm"), ("read", "sticky")):
-            enabled = bool(row and row[field]) and (i + 1, signal) != (
-                omitted["edge"],
-                omitted["signal"],
-            )
-            require(value("ww_sample_" + signal) == enabled, "Changed reading mask")
-        until(10000 * i + 6000)
-        sticky = sticky | observed if row else 0
-        require(
-            value("ww_sticky") == sticky
-            and value("ww_expected_sticky") == (row["sticky"] if row else 0),
-            "Wrong post-edge sticky level in exported waveform",
-        )
-
-
 def simulate(item, folder, out):
     trials = json.loads(
         subprocess.check_output(
@@ -254,7 +208,12 @@ def simulate(item, folder, out):
             timeout=60,
         )
     )
-    for x, (edited, full) in zip(item["r"]["readings"], trials, strict=True):
+    from wirewitness import trial_wave
+
+    report = json.loads((out / "report.json").read_bytes())
+    for x, original, (edited, full) in zip(
+        item["r"]["readings"], report["readings"], trials, strict=True
+    ):
         edge, pin = x["edge"], x["signal"]
         for code, text in enumerate((edited, full)):
             require(text.endswith(x["monitor"]), "Browser exported a different fault")
@@ -272,12 +231,27 @@ def simulate(item, folder, out):
                 ],
                 folder,
             )
-            args = ["vvp", "drive.vvp"] + ([] if code else ["+waves"])
+            wave = folder / "trial.vcd"
+            require(not wave.exists(), "Expected a fresh waveform path")
+            args = ["vvp", "drive.vvp", "+waves"]
             p = subprocess.run(args, cwd=folder, capture_output=True, timeout=60, check=False)
             message = f"TRIAL MISMATCH edge={edge} pin={pin} " if code else "EXPERIMENT MATCH "
             require(p.returncode == code and message.encode() in p.stdout, f"Bad fault {edge} {pin}")
+            data = wave.read_bytes()
+            wave.unlink()
             if not code:
-                waveform(folder / "trial.vcd", item["r"], x)
+                trial_wave.replay(report, data, audit_fault=original)
+            try:
+                trial_wave.replay(report, data)
+            except trial_wave.Difference as found:
+                kind = trial_wave.Mismatch if code else trial_wave.Omitted
+                require(
+                    type(found) is kind
+                    and (found.fields["edge"], found.fields["signal"]) == (edge, pin),
+                    "Fault appeared at an unexpected waveform site",
+                )
+            else:
+                raise ValueError("The edited waveform passed the unedited schedule")
 
 
 def main():

@@ -26,7 +26,7 @@ def _solve(names, conditions, score, budget):
     result = execute(
         [tool("z3"), "-in", "-smt2"],
         data=("\n".join(script) + "\n").encode(),
-        timeout=budget.remaining(),
+        timeout=budget.call(),
     )
     if not result.startswith("sat\n"):
         raise Limit("No proposal for the drive certificate")
@@ -119,6 +119,8 @@ def _exceptions(c, p, credit, weight, cap, dist, length):
 def drive(c, p, h, weight, raw_limit, budget, limit, *, tight=False):
     # The same price bound applies at every partial walk. Deduct remaining
     # state credit, and charge only a previously untested goal on each step.
+    if not limit:
+        return None, 0, []
     credit = dict(zip(c.nodes, h, strict=True))
     source = (c.start, (1 << len(p)) - 1, 0)
     dist = {source: 1}

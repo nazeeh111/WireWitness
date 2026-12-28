@@ -172,3 +172,36 @@ test("Local comparisons reject alternate spelling, unsupported text and stale re
   await slow;
   assert.match(get("case").textContent,/fails after edge 4/);
 });
+
+test("Cycling comparisons announces the example without replacing the reading verdict",{skip},async()=>{
+  const {get,click} = await load();
+  const verdict = get("verdict").firstChild;
+  click("next");
+  assert.ok(get("verdict").firstChild === verdict,"Do not rewrite the live reading result");
+  const status = get("comparisonStatus");
+  assert.equal(status.getAttribute("role"),"status");
+  assert.equal(status.textContent,"Comparison 2 of 53. " + get("case").textContent + ". " + get("cause").textContent);
+  click("previous");
+  assert.match(status.textContent,/^Comparison 1 of 53\..*ignores take/);
+  click("action");
+  assert.equal(status.textContent,"");
+  assert.equal(get("fits").textContent,"6");
+});
+
+test("Local comparison keeps keyboard focus on a visible control",{skip},async()=>{
+  const {get,click,document} = await load();
+  // LinkeDOM dispatches focus events but does not maintain activeElement.
+  let focused = get("load");
+  Object.defineProperty(document,"activeElement",{get:()=>focused});
+  get("load").addEventListener("focus",()=>{ focused = get("load"); });
+  Object.defineProperty(get("file"),"files",{value:[new Blob([data.early])]});
+  const pending = get("file").onchange();
+  focused = get("next");
+  await pending;
+  assert.ok(get("picker").hidden);
+  const afterLoad = focused.id;
+  focused = get("leave");
+  click("leave");
+  assert.ok(get("leave").hidden);
+  assert.deepEqual([afterLoad,focused.id],["load","load"]);
+});

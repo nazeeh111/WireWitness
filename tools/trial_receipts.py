@@ -5,14 +5,18 @@ Compare the producer names with their respective binaries or release records
 before comparing all remaining evidence. Never edit an archived receipt.
 """
 
-import json
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 from wirewitness import proof, replay
-from wirewitness.common import canonical, digest
+from wirewitness.common import canonical, digest, parse_json
+
+
+def read_receipts(path):
+    """Reject duplicate fields before comparing producers or omitting timings."""
+    return parse_json(path.read_bytes().decode())
 
 
 def producers():
@@ -22,8 +26,7 @@ def producers():
         raise ValueError("Comparing regenerated trials requires both native programs")
     stored = ROOT / "docs/evidence"
     saved = tuple(
-        json.loads((stored / name).read_bytes())["steps"][-1]["sha256"]
-        for name in ("rattle.json", "replay.json")
+        read_receipts(stored / name)["steps"][-1]["sha256"] for name in ("rattle.json", "replay.json")
     )
     current = digest(kernel.read_bytes()), digest(reader.read_bytes())
     print("Archived kernel and replay", *saved)
@@ -52,9 +55,9 @@ def compare_lab(saved, fresh, pairs):
     # bytes by drive_lab.inspect. Their proof file hashes may differ.
     def payload(data, producer):
         files = data.copy()
-        binding = json.loads(files.pop("manifest.json"))["binding"]
+        binding = parse_json(files.pop("manifest.json").decode())["binding"]
         encoded = files.pop("proof.json")
-        receipt = json.loads(encoded)
+        receipt = parse_json(encoded.decode())
         if canonical(receipt) != encoded:
             raise ValueError("Noncanonical lab receipt")
         return canonical(binding), files, canonical(content(receipt, producer, "_sha256"))

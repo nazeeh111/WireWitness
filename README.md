@@ -17,7 +17,7 @@ An AXI Stream skid buffer accepts one last beat during an output stall. The corr
 
 1. [Open the seven-clock test](https://nazeeh111.github.io/WireWitness/drive.html). The two traces agree at both selected readings.
 2. Choose **Read alarm before edge 7**. The direct reading catches the second pulse. Only the reference behavior fits.
-3. Take away any reading. Inspect the wrong trigger that gets through and save the edited test as `experiment.sv`. [Run it in Icarus](docs/drive.md#see-the-fault-in-a-minute) and inspect the VCD.
+3. Take away any reading. Inspect the wrong trigger that gets through and save the edited test as `experiment.sv`. [Run it in Icarus](docs/drive.md#see-the-fault-in-a-minute) and [compare the VCD to the original test](docs/drive.md#check-the-saved-vcd-against-the-original-test).
 
 WireWitness can [compile this experiment](docs/drive.md) for a combinational trigger on a design you provide. Choose the fault family carefully. A test that catches every wrong conjunction can miss a different truth table.
 
@@ -31,9 +31,11 @@ WireWitness can [compile this experiment](docs/drive.md) for a combinational tri
 
 ## Compile your first monitor
 
-[Install](docs/install.md) Python 3.10+, Yosys, Z3 and Icarus Verilog. The [Linux x86-64-v3 archive](https://github.com/nazeeh111/WireWitness/releases/latest) includes both native [Rattle](https://github.com/anthropics/rattle) programs. Start in the extracted archive or a built checkout. Use fresh output directories.
+[Install](docs/install.md) Python 3.10+ and [OSS CAD Suite 2026-10-25](https://github.com/YosysHQ/oss-cad-suite-build/releases/tag/2026-10-25) for Yosys, Z3 and Icarus Verilog. The [Linux x86-64-v3 archive](https://github.com/nazeeh111/WireWitness/releases/latest) includes both native [Rattle](https://github.com/anthropics/rattle) programs. Start in the extracted archive or a built checkout. Use fresh output directories.
 
 ```sh
+export WIREWITNESS_KERNEL="$PWD/build/wirewitness-kernel"
+export WIREWITNESS_REPLAY="$PWD/build/wirewitness-replay"
 ./ww doctor
 ./ww init lab
 ./ww sweep lab/project.json --through 2
@@ -80,7 +82,7 @@ A 128-clock delay on an AXI-Lite write controller needs at least **71 data bits*
 | With a hand-written ring buffer | 109 | 1 |
 | With a [generated ring buffer](docs/ram.md) | 108 | 1 |
 
-These [place-and-route estimates](benchmarks/residual/hand.md) compare the same event, three monitor pins and 128-clock delay. The generated ring uses one fewer cell than the hand ring and has a lower median timing estimate. Joint synthesis can also remap unrelated logic. [A fixed-graph control](integration/width_trial/README.md#is-a-smaller-installed-design-evidence-of-a-free-trigger) shows why a smaller installed design can still contain a five-cell monitor.
+These [place-and-route estimates](benchmarks/residual/hand.md) compare the same event, three monitor pins and 128-clock delay. The generated ring uses one fewer cell than the hand ring and has a lower median timing estimate. Joint synthesis can also remap unrelated logic. [A fixed-graph control](integration/width_trial/README.md#is-a-smaller-installed-design-evidence-of-a-free-trigger) shows the effect on one converter. Joint synthesis saved three cells overall. Holding the original mapped circuit fixed, adding the same monitor increased the total by five.
 
 ## Choose the question
 

@@ -386,13 +386,17 @@ const Drive = (() => {
       " at ≤"+r.clock_bound_at_raw+" raw");
     set("total",r.readings.length+(r.read_optimal?" · minimum on any drive":
       r.read_optimal_on_drive?" · minimum here":" · lower bound "+r.read_lower_on_drive));
-    get("above").hidden=r.status!=="over_budget";
-    if(r.status==="over_budget")set("above","Budget exceeded. You allowed "+r.requested_raw+
+    const warnings=[];
+    if(r.monitor_status==="over_budget")warnings.push("The monitor exceeds the project probe budget at price "+r.monitor_price+".");
+    if(r.status==="over_budget")warnings.push("Budget exceeded. You allowed "+r.requested_raw+
       " direct readings. The minimum is "+r.minimum_raw+". This is the least extra access needed.");
+    get("above").hidden=warnings.length===0;
+    set("above",warnings.join(" "));
     const pins=xs=>xs.length?xs.slice().reverse().join(" · "):"No variable bits";
     clear(get("mapping"));
     for(const [k,v] of [
       ["Module",r.top], ["Event",r.event],
+      ["Probe price",String(r.monitor_price)],
       ["Drive · MSB first",pins(r.inputs_lsb)],
       ["Pins · MSB first",pins(r.pins_lsb)],
       ["Reset",r.reset.signal+" = "+r.reset.active],
@@ -412,7 +416,7 @@ const Drive = (() => {
       "Extract the ZIP. Run these commands with the installed wheel, both native programs and the pinned EDA tools. For a source checkout, substitute the path to its ww executable.":
       "Extract the test ZIP into a fresh evidence/ directory. Use your original project path and any history override. With a source checkout, replace wirewitness with the path to ww.");
     set("commands","wirewitness trial project.json --replay evidence\nwirewitness replay evidence/closed.ww");
-    set("simulation","iverilog -g2012 -s ww_trial -o experiment.vvp evidence/instrumented.sv experiment.sv\nvvp experiment.vvp +waves");
+    set("simulation","iverilog -g2012 -s ww_trial -o experiment.vvp evidence/instrumented.sv experiment.sv\nvvp experiment.vvp +waves\nwirewitness trial-wave evidence/report.json trial.vcd"+(item.clock && item.clock!=="clk" ? " --clock '"+item.clock+"'":""));
   }
 
   function load(i) {

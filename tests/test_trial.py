@@ -274,6 +274,21 @@ class ModelTests(unittest.TestCase):
             with self.assertRaisesRegex(Limit, "needs prices"):
                 plan(repeat, Budget(30))
 
+    def test_drive_limits_and_solver_budget(self):
+        c = Campaign(1, [0], [(0, 0, 0, 1, 0), (1, 1, 1, 0, 0)], "boolean")
+        from wirewitness import trial_search
+
+        with (
+            patch.object(trial_search, "execute", side_effect=AssertionError("launched solver")),
+            self.assertRaisesRegex(Limit, "solver calls"),
+        ):
+            trial_search.prices(c, Budget(10, max_calls=0), 0)
+        with patch.object(trial_search, "prices", return_value=([1, 1, 0], [0] * len(c.nodes), 0)):
+            rec, expanded = plan(c, Budget(10), limit=0)
+        self.assertEqual(expanded, 0)
+        self.assertEqual(len(rec["path"]), 3)
+        self.assertEqual(_read_plan(c, rec)[1], 3)
+
     def test_corrupt_schedules(self):
         c, rows = redundant()
         for bad in (rows + [rows[0]], rows[1:], [[0, 7, False, 4]], [[0, 0, 0, 1]], [[2, 7, 0, 2]]):

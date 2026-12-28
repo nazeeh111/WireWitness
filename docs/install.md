@@ -67,8 +67,21 @@ export WIREWITNESS_KERNEL="$PWD/$checker/wirewitness-kernel"
 export WIREWITNESS_REPLAY="$PWD/$checker/wirewitness-replay"
 python3 -m venv .venv
 .venv/bin/python -m pip install --no-index --no-deps "$wheel"
-.venv/bin/wirewitness doctor
+. .venv/bin/activate
+wirewitness doctor
 ```
+
+Keep the environment activated when changing directories to a lab ZIP. Check that `doctor` prints **Confined replay passed**. A legacy kernel alone cannot issue a trial. The [trial-wave reader](drive.md#check-the-saved-vcd-against-the-original-test) can compare a browser simulation against a trusted report with only the Python host.
+
+To try the installed wheel from a fresh project, use
+
+```sh
+wirewitness init lab
+wirewitness trial lab/project.json --history 0 --family cube -o five
+wirewitness trial lab/project.json --history 0 --replay five
+```
+
+Expect five clocks and two sticky readings. The history override selects a combinational trigger. Preserve it on replay.
 
 ### Upgrades
 

@@ -8,6 +8,9 @@ from pathlib import Path
 from statistics import median
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parents[1] / "tools"))
+from trial_receipts import compare_cases, producers, read_receipts
+
 METHODS = ("planner", "priced", "reference")
 REPEAT = 6
 MIB = 1 << 20
@@ -109,14 +112,11 @@ def main():
     args = parser.parse_args()
 
     def saved(name):
-        return json.loads((HERE / name).read_bytes())
+        return read_receipts(HERE / name)
 
     native = saved("native.json")
     if args.receipts:
-        sys.path.insert(0, str(HERE.parents[1] / "tools"))
-        from trial_receipts import compare_cases, producers
-
-        compare_cases(native, json.loads(args.receipts.read_bytes()), producers())
+        compare_cases(native, read_receipts(args.receipts), producers())
     table = audit(saved("timing-linux.json"), native, saved("reference.json"))
     if not args.show:
         check(table in (HERE / "README.md").read_text(), "Timing table differs from the records")
