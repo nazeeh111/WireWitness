@@ -23,7 +23,7 @@ test("The offline page pins its complete script and needs no network connection"
   assert.ok(html.includes("script-src 'sha256-"+sha(script).digest("base64")+"'"));
   assert.ok(html.includes("default-src 'none'"));
   assert.ok(!html.includes("connect-src"));
-  assert.deepEqual(items.map(x=>x.slug),["quiet-cube","quiet-boolean","free-boolean","long","short"]);
+  assert.deepEqual(items.map(x=>x.slug),["quiet-cube","quiet-boolean","free-boolean","long","short","window-boolean"]);
   assert.equal(model.path([0,0,1,0]),"M0 36 H100 H200 V8 H300 V36 H400");
 });
 
@@ -182,6 +182,46 @@ test("A narrow viewport can reach the first and last edge without losing a readi
   assert.equal(text("fraction"),"8 / 9 reads");
   click("all");
   assert.equal(text("result"),"Conclusive");
+});
+
+test("All 16 bank-group selections explain the bound without changing the exported test",{skip},async()=>{
+  const {get,text,click,saved}=await load({lab:true,items:[items[5]]},176);
+  assert.equal(text("title"),"Two slots, three readings");
+  assert.equal(text("direct"),"0 · minimum");
+  assert.equal(get("cover").hidden,false);
+  assert.match(text("method"),/prefix proof/);
+  assert.ok(!text("method").includes("No single reading"));
+  assert.equal(text("cover-result"),"2 reads · Uncovered 00");
+  const tiles=[...get("cover-choices").querySelectorAll("button")];
+  assert.deepEqual(tiles.map(t=>t.textContent),["00 + 01","00 + 10","01 + 10","11"]);
+  click("experiment-download");
+  const baseline=await saved[0].text();
+  let fewest=5;
+  for(let pattern=0;pattern<16;pattern++) {
+    const seen=new Set();
+    tiles.forEach((tile,i)=>{
+      const want=Boolean(pattern&(1<<i));
+      if(tile.getAttribute("aria-pressed")!==String(want))tile.click();
+      if(want)for(const w of tile.textContent.split(" + "))seen.add(w);
+    });
+    const missing=["00","01","10","11"].filter(w=>!seen.has(w));
+    const count=tiles.filter(t=>t.getAttribute("aria-pressed")==="true").length;
+    if(!missing.length)fewest=Math.min(fewest,count);
+    assert.ok(text("cover-result").endsWith(missing.length?
+      "Uncovered "+missing.join(", "):"All single-word faults covered"));
+  }
+  assert.equal(fewest,3);
+  click("experiment-download");
+  assert.equal(await saved[1].text(),baseline);
+  assert.equal(text("result"),"Ambiguous");
+  click("resolve");
+  assert.equal(text("result"),"Conclusive");
+  const plain=await load({lab:false,items:[items[5]]});
+  assert.equal(plain.get("cover").hidden,false);
+  assert.equal(plain.text("result"),"Conclusive");
+  const old=await load({lab:false,items:[items[0]]});
+  assert.equal(old.get("cover").hidden,true);
+  assert.match(old.text("method"),/No single reading/);
 });
 
 test("Local reports open with the certified selection, show budget failures and treat names as text",{skip},async()=>{

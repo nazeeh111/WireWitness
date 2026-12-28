@@ -367,12 +367,54 @@ const Drive = (() => {
     setTimeout(()=>URL.revokeObjectURL(url),30000);
   }
 
+  // These are upper bounds on the faults a single reading can expose.
+  // They may come from different drives. Never change the hardware selection.
+  function cover() {
+    const area=get("cover-choices");
+    clear(area);
+    const masks=r.one_read_masks;
+    get("cover").hidden=!masks;
+    if(!masks)return;
+    const words=r.legal_words;
+    const names=mask=>words.filter((_,i)=>mask & (1<<i));
+    const used=new Set();
+    const setup=item.slug==="window-boolean";
+    set("cover-hint",(setup?
+      "A low sticky bit can clear two bank codes. Catching a missed denial on 11 needs its own reading. ":
+      "Each group bounds which single-word faults one reading could expose. ")+
+      "Choose groups to cover every pin word. This leaves the waveform unchanged.");
+    function score() {
+      let seen=0;
+      for(const mask of used)seen|=mask;
+      const missed=names(~seen);
+      get("cover-result").className=missed.length?"":"complete";
+      set("cover-result",used.size+(used.size===1?" read · ":" reads · ")+
+        (missed.length?"Uncovered "+missed.join(", "):"All single-word faults covered"));
+    }
+    for(const mask of masks) {
+      const group=names(mask);
+      const button=make("button","",group.join(" + "));
+      button.setAttribute("aria-label","One reading covering "+group.join(" and "));
+      if(setup&&!(mask&1))used.add(mask);
+      pressed(button,used.has(mask));
+      button.addEventListener("click",()=>{
+        if(!used.delete(mask))used.add(mask);
+        pressed(button,used.has(mask));
+        score();
+      });
+      area.append(button);
+    }
+    score();
+  }
+
   function describe() {
     const cube=r.alarm_family==="cube";
     const family=cube?"conjunctions of signed pins, including constants":"Boolean functions of the pins";
     const allSticky=r.sticky_sufficient?"Sticky alone can distinguish all of them.":
       "Even unlimited sticky readings can miss a fault.";
-    const labTitle=item.slug==="short"||item.slug==="long"?"Spend a read, save four clocks":
+    cover();
+    const labTitle=item.slug==="window-boolean"?"Two slots, three readings":
+      item.slug==="short"||item.slug==="long"?"Spend a read, save four clocks":
       item.slug==="quiet-cube"?"When sticky stays high":"What can hide after a hit?";
     set("title",lab?labTitle:item.title);
     document.title=get("title").textContent+" · WireWitness";
@@ -409,7 +451,9 @@ const Drive = (() => {
       get("mapping").append(entry);
     }
     set("method","The original test has "+item.questions+" native obligations. Each chosen reading has an alternative that disagrees there and matches every other scheduled reading. "+
-      "A separate set of "+r.read_lower+" faults forces at least that many readings on any legal drive, however long. No single reading can expose two of them.");
+      (r.read_bound_method==="prefix_cover"?
+        "The prefix proof tracks which faults can share a sticky reading. Branching on the faults left after each possible reading proves that every legal drive needs at least "+r.read_lower+" readings.":
+        "A separate set of "+r.read_lower+" faults forces at least that many readings on any legal drive, however long. No single reading can expose two of them."));
     set("hash",item.transcript);
     set("zip-label",lab?"Lab ZIP":"Test ZIP");
     set("bundle-text",lab?

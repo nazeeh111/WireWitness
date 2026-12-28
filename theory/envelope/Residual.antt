@@ -1,0 +1,61 @@
+-- A mask may overapproximate every rival that one reading exposes.
+-- A row certifies a lower bound for a residual set of charged rivals.
+-- The children only have to be subsets of the true residual sets.
+from std.Bool use Bool, true, false, false≢true
+from std.List use List, [], ◌∷◌, length
+from std.Logic use inl, inr
+from std.Nat use ℕ, zero, suc, ◌≤◌, zero-le, suc-le-suc, le_of_eq, le_trans
+from std.Path use refl, sym, ap, ◌≡◌, ◌∙◌
+from firsthit use Occurs
+
+-- Delete one occurrence witnessing p. Every test q that fails there
+-- still has its original witness somewhere in the shortened list.
+mod _ {X : Type 0} where
+    remove : (p : X → Bool) (xs : List X) → Occurs p xs →
+        (x : X) × (ys : List X) × (p x ≡ true) × (suc (length ys) ≡ length xs) ×
+        ((q : X → Bool) → (q x ≡ true → ⊥) → Occurs q xs → Occurs q ys)
+    remove p [] miss = absurd miss
+    remove p (x ∷ xs) (inl here) =
+        (x,xs,here,refl,λ q off h. elim h [
+            inl bad ↦ absurd (off bad)
+          | inr tail ↦ tail ])
+    remove p (x ∷ xs) (inr there) =
+        let t = remove p xs there in
+        (t.0,x ∷ t.1,t.2,ap suc t.3,λ q off h. elim h [
+            inl same ↦ inl same
+          | inr tail ↦ inr (t.4 q off tail) ])
+
+mod _ {C : Type 0} (permit : (C → Bool) → Type 0) where
+    abbrev pub Row : ℕ → (C → Bool) → Type 0
+    Row zero m = Unit {0}
+    Row (suc zero) m = (c : C) × (m c ≡ true)
+    Row (suc (suc k)) m =
+        (c : C) × (m c ≡ true) ×
+        ((a : C → Bool) → permit a → a c ≡ true →
+            (r : C → Bool) ×
+            ((d : C) → r d ≡ true → m d ≡ true) ×
+            ((d : C) → r d ≡ true → a d ≡ false) ×
+            Row (suc k) r)
+
+mod _ {C X : Type 0} (hit : C → X → Bool) (permit : (C → Bool) → Type 0) where
+    abbrev pub Dominates : Type 0
+    Dominates = (s : X) → (a : C → Bool) × permit a ×
+        ((c : C) → hit c s ≡ true → a c ≡ true)
+
+    -- Choose any actual site hitting the pivot. Dominance provides a
+    -- branch for it. The child excludes every rival hit at that site.
+    pub residual-bound : Dominates → (k : ℕ) (m : C → Bool) → Row permit k m →
+        (xs : List X) → ((c : C) → m c ≡ true → Occurs (hit c) xs) → k ≤ length xs
+    residual-bound dom zero m row xs seen = zero-le
+    residual-bound dom (suc zero) m row xs seen =
+        let t = remove (hit row.0) xs (seen row.0 row.1) in
+        le_trans (suc-le-suc zero-le) (le_of_eq t.3)
+    residual-bound dom (suc (suc k)) m row xs seen =
+        let t = remove (hit row.0) xs (seen row.0 row.1) in
+        let a = dom t.0 in
+        let r = row.2 a.0 a.1 (a.2 row.0 t.2) in
+        let tail = residual-bound dom (suc k) r.0 r.3 t.1
+            (λ c inside. t.4 (hit c)
+                (λ bad. false≢true (sym (r.2 c inside) ∙ a.2 c bad))
+                (seen c (r.1 c inside))) in
+        le_trans (suc-le-suc tail) (le_of_eq t.3)

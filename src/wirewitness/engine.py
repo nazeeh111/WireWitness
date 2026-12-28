@@ -441,7 +441,7 @@ def verify_artifacts(result, data, timeout, *, measurements=False, viewer=False)
     if viewer and "report.html" in data:
         page = result.render(expected)
         if page != data["report.html"]:
-            from . import allocation_viewer, horizon_viewer, scan_viewer
+            from . import allocation_viewer, horizon_viewer, scan_viewer, trial_viewer
             from . import viewer as studio_viewer
 
             compatible = (
@@ -455,7 +455,10 @@ def verify_artifacts(result, data, timeout, *, measurements=False, viewer=False)
                 if "experiment.json" in expected
                 else None
             )
-            if compatible and compatible(data["report.html"], page):
+            if "trial.json" in expected:
+                if trial_viewer.earlier_view(data["report.html"], page, result.record):
+                    page = data["report.html"]
+            elif compatible and compatible(data["report.html"], page):
                 page = data["report.html"]
         expected["report.html"] = page
     require(set(data) == set(expected), "Missing or unexpected files in bundle")

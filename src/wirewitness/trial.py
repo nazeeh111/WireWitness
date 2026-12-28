@@ -8,7 +8,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 
-from . import proof, reach, trial_readings, trial_reset, trial_separation, trial_viewer
+from . import proof, reach, trial_cover, trial_readings, trial_reset, trial_separation, trial_viewer
 from .common import Budget, ProcessFailure, canonical, execute, tool
 from .engine import (
     Project,
@@ -23,7 +23,7 @@ from .plant import Plant, live_registers, pack_words
 from .rtl import Circuit
 from .spec import integer, load_project, require
 from .synthesis import Detector
-from .trial_claims import claims, separation, witnesses
+from .trial_claims import claims, cover_bound, separation, witnesses
 from .trial_model import Campaign
 from .trial_rtl import fault_monitor, testbench
 from .trial_search import plan
@@ -135,7 +135,7 @@ class Trial:
         if record is not None:
             require(
                 isinstance(record, dict)
-                and set(record) - {"keep_pins"}
+                and set(record) - {"keep_pins", "prefix_cover"}
                 == {
                     "format",
                     "family",
@@ -181,8 +181,24 @@ class Trial:
         self.examples = trial_readings.apply(c, self.steps, readings)
         packing = trial_separation.choose(c) if record is None else record["separation"]
         self.read_lower = trial_separation.check(c, packing)
-        require(self.read_lower <= len(self.examples), "Readings contradict separation bound")
+        # Preserve previous trial files exactly. Replay takes the supplied
+        # proof and never invokes the strengthening search.
+        extra = {}
+        cover = None
+        if record is not None:
+            if "prefix_cover" in record:
+                extra["prefix_cover"] = record["prefix_cover"]
+        elif self.read_lower < len(self.examples):
+            proposal = trial_cover.propose(c, self.read_lower, budget)
+            if proposal is not None:
+                extra["prefix_cover"] = proposal
+        if extra:
+            cover = trial_cover.check(c, extra["prefix_cover"])
+            require(cover.lower > self.read_lower, "Redundant prefix cover")
+            self.read_lower = cover.lower
+        require(self.read_lower <= len(self.examples), "Readings contradict the global lower bound")
         self.record = {
+            **extra,
             **({"keep_pins": True} if keep_pins else {}),
             "separation": packing,
             "readings": readings,
@@ -208,6 +224,8 @@ class Trial:
             witnesses(c, self.steps, self.examples),
             separation(c, packing),
         ]
+        if cover is not None:
+            self.problems.append(cover_bound(c, cover))
         self.trees = None
         self.rival = c.goals[c.missing[0] if c.missing else 0]
         self.raw = [i for i, x in enumerate(self.steps, 1) if x and x["raw"]]
@@ -268,6 +286,7 @@ class Trial:
             "sticky_edges": self.read,
             "readings": self.examples,
             "separated_flips": [c.goals[j] for j in self.record["separation"]["groups"]],
+            **({"read_bound_method": "prefix_cover"} if "prefix_cover" in self.record else {}),
             "read_lower": self.read_lower,
             "read_optimal": self.read_lower == len(self.examples),
             "read_lower_on_drive": max(self.read_lower, sum(x["packed"] for x in self.examples)),
