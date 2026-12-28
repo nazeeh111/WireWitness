@@ -8,14 +8,16 @@ KIT = build/community
 export PYTHONDONTWRITEBYTECODE := 1
 export PYTHONPATH := $(CURDIR)/src
 
-.PHONY: help trial-study line-study test-browser pipeline-proof erasure-proof allocation-study allocation-proof allocation-placed allocation-compare ram-study ram-proof serv-study serv-proof pulse-study pulse-proof pulse-compare access-proof access-study memory-study memory-proof wide-axi window-proof window-study horizon-study horizon-proof tape-proof recurrence filters filter-proof restart-proof scan-study scan-proof flag-proof scan-check source bootstrap kernel community community-deps replay-checker replay-test replay-proof replay-rejections conformance check-logic quote adaptive-proof tracking-proof channel-proof axis-proof cell-proof channels peripherals channel-map lut-proof check-tour doctor test test-all test-ui test-live test-portable stress-observer demo studio tour bench integrated scaling scope arbiter fifo wheel release
+.PHONY: help trial-study line-study test-browser pipeline-proof erasure-proof allocation-study allocation-proof allocation-placed allocation-compare ram-study ram-proof serv-study serv-proof pulse-study pulse-proof pulse-compare access-proof access-study memory-study memory-proof wide-axi window-proof window-study horizon-study horizon-proof tape-proof recurrence filters filter-proof restart-proof scan-study scan-proof flag-proof scan-check source bootstrap kernel reprove reprove-release community community-deps replay-checker replay-test replay-proof replay-rejections conformance check-logic quote adaptive-proof tracking-proof channel-proof axis-proof cell-proof channels peripherals channel-map lut-proof check-tour doctor test test-all test-ui test-live test-portable stress-observer demo studio tour bench integrated scaling scope arbiter fifo wheel release
 
 help:
 	@printf '%s\n' \
 	  'make doctor        Check EDA tools and the native verifier' \
 	  'make source        Fetch pinned upstream sources into build/rattle' \
 	  'make bootstrap     Bootstrap the upstream compiler from those sources' \
-	  'make kernel        Build and prove using the upstream Bazel rules' \
+	  'make kernel        Build only the discovery kernel via upstream Bazel' \
+	  'make reprove       Check both programs and dependencies with a local bootstrap' \
+	  'make reprove-release  Reproduce the release pair with fresh dependency proofs' \
 	  'make community     Build both checkers with the pinned Linux compiler and library caches' \
 	  'make replay-checker  Build just the silent Rattle process with the same caches' \
 	  'make replay-test   Exercise replay frames, read errors and the mailbox hardware' \
@@ -91,6 +93,12 @@ kernel: source
 	@test -x $(RATTLE)/build/rattle || { printf '%s\n' 'Build the upstream compiler with make bootstrap first.'; exit 1; }
 	$(BAZEL) build --jobs=$(JOBS) --define checked=off //kernel:witness
 	install -m 755 bazel-bin/kernel/witness build/wirewitness-kernel
+
+reprove:
+	$(PYTHON) -B tools/reprove.py --bazel "$(BAZEL)" --jobs $(JOBS)
+
+reprove-release:
+	$(PYTHON) -B tools/reprove.py --bazel "$(BAZEL)" --jobs $(JOBS) --accept-community-compiler --compare-release
 
 community-deps: $(KIT)/READY
 $(KIT)/READY:
