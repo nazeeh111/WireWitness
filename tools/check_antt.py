@@ -193,6 +193,20 @@ JOBS = [
         ),
     ),
     (
+        "components",
+        "theory/components/Lib.antt",
+        ("nat",),
+        (
+            "Copy.copy-value",
+            "Copy.example",
+            "copied-false",
+            "equal-bit",
+            "guarded",
+            "component-laws",
+            "drive-agreement",
+        ),
+    ),
+    (
         "sites",
         "theory/sites/Lib.antt",
         (),
@@ -1562,6 +1576,7 @@ def check(args, folder):
             "packing": ("firsthit", "disjoint"),
             "tag": ("firsthit", "disjoint", "packing"),
             "envelope": ("firsthit", "disjoint", "packing"),
+            "components": ("quotient",),
             "sites": ("firsthit", "cube", "rawbound", "disjoint", "sparse"),
             "sticky": ("access",),
             "allocation": ("access", "sticky"),
@@ -1714,7 +1729,9 @@ def check(args, folder):
         if name == "issued":
             for sub in ("Bytes.antt", "Syntax.antt", "Proof.antt"):
                 bindings[sub] = f"theory/issued/{sub}"
-        if name in ("phase", "pulse", "transfer", "wires"):
+        if name == "components":
+            bindings["Copy.antt"] = "theory/components/Copy.antt"
+        if name in ("phase", "pulse", "transfer", "wires", "components"):
             bindings["Nand.antt"] = "kernel/specs/Lib.antt"
         if name == "residual":
             bindings["Counts.antt"] = "theory/channel/Lib.antt"
