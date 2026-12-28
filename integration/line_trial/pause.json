@@ -1,0 +1,22 @@
+{
+  "top": "line_source",
+  "sources": [
+    "draw_line_1d.sv",
+    "line_source.sv"
+  ],
+  "clock": "clk",
+  "reset": {
+    "signal": "rst",
+    "active": 1
+  },
+  "start": "any",
+  "history": 0,
+  "delay": 0,
+  "observed": [
+    "req",
+    "oe",
+    "busy",
+    "done"
+  ],
+  "event": "req && busy && !oe"
+}

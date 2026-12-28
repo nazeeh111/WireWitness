@@ -2,6 +2,8 @@
 
 The AXI skid buffer has 16 reachable combinations of its four control pins. An unrestricted combinational alarm could be wrong on exactly one combination. Reading the raw alarm alone requires 16 samples. An already available sticky output reduces that to **four direct samples**, at the same 21 clocks. Even if we read sticky after every edge of every possible drive, **15 wrong truth tables** agree with the reference.
 
+The [prefix cover study](prefix.md) separately measures the lower bound for total readings on 10,192 small graphs and target combinations, including cases where the original packing is loose.
+
 ## Independent results
 
 Each pair is **direct alarm readings / clocks**. Minimize direct readings first, then clocks including the mandatory first clear and every later clear. A direct reading sees the alarm just before an active edge. A sticky reading sees the updated latch just after it. The mixed test permits any number of sticky readings at zero cost. The direct-only baseline also chooses when to sample and can skip arbitrary edges. It has no access to sticky.

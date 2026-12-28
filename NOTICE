@@ -78,3 +78,11 @@ Its original license terms apply. See benchmarks/sources.json and the
 WBScope integration guide for source revisions. The bundled
 examples, scope bridge and testbenches are WireWitness project material.
 WireWitness is an independent project.
+
+Source-only RTL fixtures
+------------------------
+
+The unmodified line drawer in integration/line_trial/draw_line_1d.sv
+is copyright 2021 Will Green, Project F. The full upstream MIT license
+and its 2023 copyright notice accompany it in integration/line_trial/LICENSE.
+https://github.com/projf/projf-explore/blob/dd212c2e5e0e0d8bdcf93ba077630dbfd49ae708/lib/graphics/draw_line_1d.sv
