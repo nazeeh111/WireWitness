@@ -10,25 +10,21 @@ jobs:
   research:
     if: github.event_name == 'workflow_dispatch' && github.repository == 'nazeeh111/WireWitness' && github.ref == 'refs/heads/codex/trial-check-b' && github.actor == 'nazeeh111'
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 3
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24"
-      - name: Install pinned EDA tools
-        uses: YosysHQ/setup-oss-cad-suite@c7845bc0d335c8076aa22047e85972caa8a916df # v4
-        with:
-          version: "2026-10-25"
-          github-token: ${{ github.token }}
       - name: Prepare work directory
         run: mkdir -p build
-      - name: Reproduce both releases using just compiler bytes and freshly checked dependencies
+      - name: Check focus during live resizes and reject stale controls
         run: |
           set -euo pipefail
           export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
@@ -48,84 +44,30 @@ jobs:
           : > build/action.log
           exec > >(tee -a build/action.log) 2>&1
           set -euo pipefail
-          test ! -e build/community
-          test ! -e build/downloads
-          df -h .
-          date -u
-          make reprove-release JOBS=2
-          test ! -e build/downloads/checked.tar.gz
-          test ! -e build/community
-          test ! -e build/rattle/rattle/build/rattle
-          du -sh build/reproved build/downloads build/rattle
-          export WIREWITNESS_KERNEL="$PWD/build/reproved/wirewitness-kernel" WIREWITNESS_REPLAY="$PWD/build/reproved/wirewitness-replay"
-          ./ww doctor
-          ./ww trial examples/trial/boot_window/wide.json --keep-pins --drive-limit 0 -o test
-          ./ww trial examples/trial/boot_window/wide.json --replay test --json |jq -e '.read_lower==7 and .clock_lower==18 and .read_optimal and .clock_optimal'
-          ./ww replay test/closed.ww --json |jq -e '.status=="accepted"'
+          google-chrome --version
+          git show 42d8aab6bea3f5972cfe59468d8865c929f950c3:docs/drive.html > build/before.html
           python3 -B - <<'PY'
-          import json,hashlib
+          from wirewitness import trial_viewer as tv
           from pathlib import Path
-          p=Path("build/reproved")
-          r=json.loads((p/"reprove.json").read_bytes())
-          assert r['release_comparison'] and r['compiler_source']=='community'
-          for k in ('kernel','replay'):
-           f=p/("wirewitness-"+k)
-           assert hashlib.sha256(f.read_bytes()).hexdigest()==r["executables"][k]
-           print("::notice title="+k+"::"+r["executables"][k])
-          print("::notice title=time::Fresh Bazel project and both direct verdicts complete, caches absent")
+          import hashlib
+          old=Path('build/before.html').read_bytes()
+          new=Path('docs/drive.html').read_bytes()
+          for method in ({},{'prefix_cover':{}},{'read_capacity':{}}):
+           assert tv.earlier_view(old,new,method)
+           assert not tv.earlier_view(old+b' ',new,method)
+           assert not tv.earlier_view(old,new.replace(b'"lab":true',b'"lab":false'),method)
+          print("::notice title=prior::All seven complete lab payloads match, accepting exactly the previous renderer and rejecting edited script and payload")
           PY
-          python3 -B tests/test_reprove.py -v
-          python3 -B tools/check_evidence.py
-          sha256sum build/reproved/* > build/before.txt
-          python3 -B - <<'PY'
-          from pathlib import Path
-          guide=Path('docs/install.md').read_text()
-          [sample]=[s.split('```')[0] for s in guide.split('```sh\n') if 'make reprove-release JOBS=2' in s.split('```')[0]]
-          Path('build/repeat.sh').write_text(sample)
-          PY
-          if bash -x build/repeat.sh > build/repeat.log 2>&1; then
-              cat build/repeat.log
-              exit 1
-          fi
-          cat build/repeat.log
-          grep -q "Keep the existing output" build/repeat.log
-          if grep -E '\./ww|Confined replay passed' build/repeat.log; then exit 1;fi
-          sha256sum -c build/before.txt
-          echo '::notice title=repeat::Refused an existing pair before doctor. Both executables and their receipt remained byte-identical.'
-      - name: Record the fresh result for independent reproduction
-        run: |
-          set -euo pipefail
-          export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
-          export PYTHONPATH="$GITHUB_WORKSPACE/src"
-          report() {
-            rc=$?
-            if [ "$rc" -ne 0 ];then
-              python3 -B - <<'ERROR_NOTE'
-          from pathlib import Path
-          txt=Path("build/action.log").read_text(errors="replace")[-3050:]
-          print("::error::"+txt.replace("%","%25").replace("\n","%0A").replace("\r","%0D"))
-          ERROR_NOTE
-            fi
-            exit "$rc"
-          }
-          trap report EXIT
-          : > build/action.log
-          exec > >(tee -a build/action.log) 2>&1
-          python3 -B - <<'PY'
-          import json,zlib,base64,hashlib
-          from pathlib import Path
-          src=Path('build/reproved/reprove.json')
-          if src.is_dir():
-              data=json.dumps({p.name:p.read_text() for p in sorted(src.iterdir()) if p.name!='report.html'}, separators=(',',':')).encode()
-          else:
-              data=src.read_bytes()
-          compressed=base64.b64encode(zlib.compress(data,level=9)).decode()
-          print("::notice title=fresh::ww-trial fresh "+hashlib.sha256(data).hexdigest()+" "+str(len(compressed)))
-          for start in range(0,len(compressed),3650):
-              head=f'fresh-{start}'
-              line=f'ww-trial-chunk fresh {start} '+compressed[start:start+3650]
-              if start<3650*9:
-                  print(f"::notice title={head}::{line}")
-              else:
-                  print(line)
-          PY
+          cp docs/drive.html build/after.html
+          cp build/before.html docs/drive.html
+          if make test-browser > build/negative.log 2>&1; then echo 'Previous viewer failed to cause regression'; exit 2; fi
+          tail -30 build/negative.log
+          grep -F "Lost active marker on resize" build/negative.log
+          echo '::notice title=negative::Unmodified release candidate failed at the live marker resize, as expected.'
+          cp build/after.html docs/drive.html
+          make test-browser
+          echo '::notice title=browser::Verified dynamic resize, keyboard paging, stable focus and all 83 clock edges at each of five widths'
+          python3 -B tools/drive_lab.py --render
+          cmp docs/drive.html build/after.html
+          make test-ui
+          git diff --exit-code

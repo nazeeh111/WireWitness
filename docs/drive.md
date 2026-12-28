@@ -16,6 +16,8 @@ The four pins are input valid, input ready, output valid and output ready, left 
 4. Switch to **AXI · Boolean · 17 clocks**. Choose **Sticky only**. More behaviors survive when an implementation can have an arbitrary truth table.
 5. Try both **Controller** experiments. One more direct reading cuts the test from nine clocks to five. Both need three readings in total.
 
+**Inspect a trace with the keyboard.** Focus a numbered edge and use Left or Right to move one clock. Home and End jump to the first and last clocks. These keys change the inspected edge. To change which readings count, focus a marker and press Space. The price table and waveform always refer to the same selection.
+
 For a local simulation, download **Lab ZIP** and **Save experiment.sv** from the same example. Put `experiment.sv` next to the extracted `project.json`. Use a fresh directory and run
 
 ```sh
