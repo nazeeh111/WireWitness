@@ -50,7 +50,7 @@ jobs:
           ulimit -v 8388608
           make community JOBS=2
           sha256sum build/wirewitness-kernel build/wirewitness-replay
-      - name: Replay the first paired burst design and check the separate capacity question
+      - name: Measure the released planner on the paired burst design without injecting a proposed drive
         run: |
           set -euo pipefail
           export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
@@ -70,17 +70,30 @@ jobs:
           : > build/action.log
           exec > >(tee -a build/action.log) 2>&1
           set -euo pipefail
-          root=benchmarks/trial/cycles
-          python3 -B "$root/hardware.py"
-          ./ww replay build/burst-evidence/closed.ww --json
           python3 -B - <<'PY'
-          import json,pathlib
-          r=json.loads(pathlib.Path("build/burst.json").read_bytes())
-          assert r['clock_count']==r['supplemental_clocks']==44 and r['supplemental_reads']==len(r['sticky_edges'])==12 and not r['raw_edges']
-          print("::notice title=import::Replayed actual RTL with no direct reads, 44 clocks, 12 sticky checks, independent question for the stronger bounds")
+          from pathlib import Path
+          import subprocess,json,time,hashlib
+          out={}
+          for mode,args in (('normal',[]),('without-search',['--drive-limit','0'])):
+              started=time.perf_counter_ns()
+              cmd=['./ww','trial','benchmarks/trial/cycles/burst.json','--keep-pins','--json',*args,'-o','build/'+mode]
+              r=subprocess.run(cmd,check=False,capture_output=True,timeout=220)
+              t=time.perf_counter_ns()-started
+              record=dict(cmd=cmd,code=r.returncode,ns=t,stderr=r.stderr.decode()[-520:])
+              if r.returncode==0:
+                  v=json.loads(r.stdout)
+                  for key in ('read_lower','clock_lower','clock_optimal','read_optimal','clock_bound_at_raw','clocks','states','moves','raw_edges','sticky_edges','read_bound_method'):
+                      record[key]=v.get(key)
+                  assert v['eda']['alternative_rejected']
+                  q=subprocess.check_output(['./ww','trial','benchmarks/trial/cycles/burst.json','--replay','build/'+mode,'--json'],timeout=200)
+                  assert json.loads(q)==v
+                  record['hash']=hashlib.sha256(Path('build/'+mode+'/closed.ww').read_bytes()).hexdigest()
+              print("::notice title="+mode+"::"+json.dumps(record,sort_keys=True))
+              out[mode]=record
+          Path('build/controls.json').write_text(json.dumps(out,sort_keys=True,indent=2)+'\n')
           PY
           git diff --exit-code
-      - name: Record the burst result for independent reproduction
+      - name: Record the control result for independent reproduction
         run: |
           set -euo pipefail
           export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
@@ -102,16 +115,16 @@ jobs:
           python3 -B - <<'PY'
           import json,zlib,base64,hashlib
           from pathlib import Path
-          src=Path('build/burst.json')
+          src=Path('build/controls.json')
           if src.is_dir():
               data=json.dumps({p.name:p.read_text() for p in sorted(src.iterdir()) if p.name!='report.html'}, separators=(',',':')).encode()
           else:
               data=src.read_bytes()
           compressed=base64.b64encode(zlib.compress(data,level=9)).decode()
-          print("::notice title=burst::ww-trial burst "+hashlib.sha256(data).hexdigest()+" "+str(len(compressed)))
+          print("::notice title=control::ww-trial control "+hashlib.sha256(data).hexdigest()+" "+str(len(compressed)))
           for start in range(0,len(compressed),3650):
-              head=f'burst-{start}'
-              line=f'ww-trial-chunk burst {start} '+compressed[start:start+3650]
+              head=f'control-{start}'
+              line=f'ww-trial-chunk control {start} '+compressed[start:start+3650]
               if start<3650*9:
                   print(f"::notice title={head}::{line}")
               else:
