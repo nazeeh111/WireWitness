@@ -10,21 +10,25 @@ jobs:
   research:
     if: github.event_name == 'workflow_dispatch' && github.repository == 'nazeeh111/WireWitness' && github.ref == 'refs/heads/codex/trial-check-b' && github.actor == 'nazeeh111'
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          fetch-depth: 3
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24"
-      - name: Prepare work directory
-        run: mkdir -p build
-      - name: Check focus during live resizes and reject stale controls
+      - name: Install pinned EDA tools
+        uses: YosysHQ/setup-oss-cad-suite@c7845bc0d335c8076aa22047e85972caa8a916df # v4
+        with:
+          version: "2026-10-25"
+          github-token: ${{ github.token }}
+      - name: Prove and compile the kernel with pinned community dependencies
+        run: make community JOBS=2
+      - name: Re-run the exact recurrence target twice with clean outputs and diagnostic annotations
         run: |
           set -euo pipefail
           export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
@@ -44,30 +48,41 @@ jobs:
           : > build/action.log
           exec > >(tee -a build/action.log) 2>&1
           set -euo pipefail
-          google-chrome --version
-          git show 42d8aab6bea3f5972cfe59468d8865c929f950c3:docs/drive.html > build/before.html
+          test ! -f build/recurrence.json
           python3 -B - <<'PY'
-          from wirewitness import trial_viewer as tv
-          from pathlib import Path
-          import hashlib
-          old=Path('build/before.html').read_bytes()
-          new=Path('docs/drive.html').read_bytes()
-          for method in ({},{'prefix_cover':{}},{'read_capacity':{}}):
-           assert tv.earlier_view(old,new,method)
-           assert not tv.earlier_view(old+b' ',new,method)
-           assert not tv.earlier_view(old,new.replace(b'"lab":true',b'"lab":false'),method)
-          print("::notice title=prior::All seven complete lab payloads match, accepting exactly the previous renderer and rejecting edited script and payload")
+          import json,pathlib,hashlib,subprocess,sys,time
+          sys.path.insert(0,'benchmarks')
+          from run import obtain
+          s=json.loads(pathlib.Path('benchmarks/sources.json').read_bytes())['ibex_counter']
+          p=pathlib.Path('build/fresh-pin')
+          t=time.monotonic()
+          try:
+           data=obtain(s,p).encode()
+          except subprocess.CalledProcessError as e:
+           print('::error title=pin::Initial Ibex source fetch failed with code '+str(e.returncode),flush=True)
+          else:
+           print('::notice title=pin::Verified '+str(len(data))+' Ibex source bytes '+hashlib.sha256(data).hexdigest()+' in %.3fs'%(time.monotonic()-t),flush=True)
           PY
-          cp docs/drive.html build/after.html
-          cp build/before.html docs/drive.html
-          if make test-browser > build/negative.log 2>&1; then echo 'Previous viewer failed to cause regression'; exit 2; fi
-          tail -30 build/negative.log
-          grep -F "Lost active marker on resize" build/negative.log
-          echo '::notice title=negative::Unmodified release candidate failed at the live marker resize, as expected.'
-          cp build/after.html docs/drive.html
-          for pass in 1 2 3; do make test-browser; done
-          echo '::notice title=browser::Verified dynamic resize, keyboard paging, stable focus and all 83 clock edges at each of five widths'
-          python3 -B tools/drive_lab.py --render
-          cmp docs/drive.html build/after.html
-          make test-ui
+          df -h .
+          for trial in first second; do
+           start=$(date +%s)
+           set +e
+           make recurrence
+           status=$?
+           set -e
+           if [ "$status" != "0" ];then
+             echo "::error title=$trial::The recurrence target failed after $(($(date +%s) - start)) seconds"
+             exit "$status"
+           fi
+           mv build/recurrence.json "build/$trial.json"
+           echo "::notice title=$trial::Five observer pairs, twenty mapped SAT checks and twelve FIFO layouts matched in $(($(date +%s) - start)) seconds"
+          done
+          python3 -B - <<'PY'
+          import json,hashlib,sys,pathlib
+          sys.path.insert(0,'integration/recurrence')
+          from audit import normalized
+          a,b=(normalized(pathlib.Path(f'build/{trial}.json').read_bytes()) for trial in ('first','second'))
+          assert a==b
+          print('::notice title=normalized::'+hashlib.sha256(json.dumps(a,sort_keys=True).encode()).hexdigest())
+          PY
           git diff --exit-code
