@@ -1,0 +1,63 @@
+{
+  "cases": {
+    "2": {
+      "already_solved": 1952,
+      "beliefs": 9135,
+      "controllers": 244,
+      "direct_only": 501,
+      "gap_tight": 9051,
+      "max_slack": 1,
+      "mixed": 2106,
+      "prefix_cost_positive": 1488,
+      "tight": 8985
+    },
+    "3": {
+      "already_solved": 1344,
+      "beliefs": 10230,
+      "controllers": 84,
+      "direct_only": 1398,
+      "gap_tight": 9692,
+      "max_slack": 3,
+      "mixed": 5046,
+      "prefix_cost_positive": 3590,
+      "tight": 8558
+    }
+  },
+  "controls": {
+    "forced_hit_chain": [
+      2,
+      4,
+      4,
+      4,
+      4
+    ],
+    "forced_hit_fork": [
+      2,
+      4,
+      6,
+      6,
+      6
+    ],
+    "mutual_predecessors": [
+      2,
+      4,
+      4,
+      6,
+      6
+    ],
+    "one_extra_direct": [
+      0,
+      4,
+      4,
+      4,
+      3
+    ],
+    "shared_zero_prefix": [
+      0,
+      6,
+      6,
+      6,
+      4
+    ]
+  }
+}

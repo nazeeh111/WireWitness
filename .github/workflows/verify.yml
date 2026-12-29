@@ -10,7 +10,7 @@ jobs:
   research:
     if: github.event_name == 'workflow_dispatch' && github.repository == 'nazeeh111/WireWitness' && github.ref == 'refs/heads/codex/trial-check-b' && github.actor == 'nazeeh111'
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -26,9 +26,9 @@ jobs:
         with:
           version: "2026-10-25"
           github-token: ${{ github.token }}
-      - name: Prepare work directory
+      - name: Prepare log directory
         run: mkdir -p build
-      - name: Reproduce both releases using just compiler bytes and freshly checked dependencies
+      - name: Rebuild both pinned Rattle checkers for trigger identification
         run: |
           set -euo pipefail
           export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
@@ -47,127 +47,80 @@ jobs:
           trap report EXIT
           : > build/action.log
           exec > >(tee -a build/action.log) 2>&1
+          ulimit -v 8388608
+          make community JOBS=2
+          sha256sum build/wirewitness-kernel build/wirewitness-replay
+      - name: Check the new VCD contract, grant and burst readbacks and all budget controls
+        run: |
           set -euo pipefail
-          test ! -e build/community
-          test ! -e build/downloads
-          df -h .
-          date -u
-          make reprove-release JOBS=2
-          test ! -e build/downloads/checked.tar.gz
-          test ! -e build/community
-          test ! -e build/rattle/rattle/build/rattle
-          du -sh build/reproved build/downloads build/rattle
-          export WIREWITNESS_KERNEL="$PWD/build/reproved/wirewitness-kernel" WIREWITNESS_REPLAY="$PWD/build/reproved/wirewitness-replay"
+          export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
+          export PYTHONPATH="$GITHUB_WORKSPACE/src"
+          report() {
+            rc=$?
+            if [ "$rc" -ne 0 ];then
+              python3 -B - <<'ERROR_NOTE'
+          from pathlib import Path
+          txt=Path("build/action.log").read_text(errors="replace")[-3050:]
+          print("::error::"+txt.replace("%","%25").replace("\n","%0A").replace("\r","%0D"))
+          ERROR_NOTE
+            fi
+            exit "$rc"
+          }
+          trap report EXIT
+          : > build/action.log
+          exec > >(tee -a build/action.log) 2>&1
           ./ww doctor
-          ./ww trial examples/trial/boot_window/wide.json --keep-pins --drive-limit 0 -o test
-          ./ww trial examples/trial/boot_window/wide.json --replay test --json |jq -e '.read_lower==7 and .clock_lower==18 and .read_optimal and .clock_optimal'
-          ./ww replay test/closed.ww --json |jq -e '.status=="accepted"'
-          python3 -B - <<'PY'
-          import json,hashlib
-          from pathlib import Path
-          p=Path("build/reproved")
-          r=json.loads((p/"reprove.json").read_bytes())
-          assert r['release_comparison'] and r['compiler_source']=='community'
-          for k in ('kernel','replay'):
-           f=p/("wirewitness-"+k)
-           assert hashlib.sha256(f.read_bytes()).hexdigest()==r["executables"][k]
-           print("::notice title="+k+"::"+r["executables"][k])
-          print("::notice title=time::Fresh Bazel project and both direct verdicts complete, caches absent")
-          PY
-          python3 -B - <<'PY'
-          import json, hashlib, pathlib
-          p=pathlib.Path
-          prior=json.loads(p('docs/evidence/reprove.json').read_bytes())
-          fresh=json.loads(p('build/reproved/reprove.json').read_bytes())
-          assert prior["bazel_files"]["MODULE.bazel"]!=fresh["bazel_files"]["MODULE.bazel"]
-          assert fresh["bazel_files"]["MODULE.bazel"]==hashlib.sha256(p("MODULE.bazel").read_bytes()).hexdigest()
-          before=prior["bazel_files"].pop("MODULE.bazel")
-          after=fresh["bazel_files"].pop("MODULE.bazel")
-          assert prior==fresh
-          print("::notice title=module::Both builds, every dependency theorem and the compiler still match. New module "+after)
-          PY
-      - name: Record the fresh result for independent reproduction
-        run: |
-          set -euo pipefail
-          export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
-          export PYTHONPATH="$GITHUB_WORKSPACE/src"
-          report() {
-            rc=$?
-            if [ "$rc" -ne 0 ];then
-              python3 -B - <<'ERROR_NOTE'
-          from pathlib import Path
-          txt=Path("build/action.log").read_text(errors="replace")[-3050:]
-          print("::error::"+txt.replace("%","%25").replace("\n","%0A").replace("\r","%0D"))
-          ERROR_NOTE
-            fi
-            exit "$rc"
-          }
-          trap report EXIT
-          : > build/action.log
-          exec > >(tee -a build/action.log) 2>&1
-          python3 -B - <<'PY'
-          import json,zlib,base64,hashlib
-          from pathlib import Path
-          src=Path('build/reproved/reprove.json')
-          if src.is_dir():
-              data=json.dumps({p.name:p.read_text() for p in sorted(src.iterdir()) if p.name!='report.html'}, separators=(',',':')).encode()
-          else:
-              data=src.read_bytes()
-          compressed=base64.b64encode(zlib.compress(data,level=9)).decode()
-          print("::notice title=fresh::ww-trial fresh "+hashlib.sha256(data).hexdigest()+" "+str(len(compressed)))
-          for start in range(0,len(compressed),3650):
-              head=f'fresh-{start}'
-              line=f'ww-trial-chunk fresh {start} '+compressed[start:start+3650]
-              if start<3650*9:
-                  print(f"::notice title={head}::{line}")
-              else:
-                  print(line)
-          PY
-      - name: Verify the exact new build record, refusal on repeat, and both recovery paths
-        run: |
-          set -euo pipefail
-          export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
-          export PYTHONPATH="$GITHUB_WORKSPACE/src"
-          report() {
-            rc=$?
-            if [ "$rc" -ne 0 ];then
-              python3 -B - <<'ERROR_NOTE'
-          from pathlib import Path
-          txt=Path("build/action.log").read_text(errors="replace")[-3050:]
-          print("::error::"+txt.replace("%","%25").replace("\n","%0A").replace("\r","%0D"))
-          ERROR_NOTE
-            fi
-            exit "$rc"
-          }
-          trap report EXIT
-          : > build/action.log
-          exec > >(tee -a build/action.log) 2>&1
-          export WIREWITNESS_KERNEL="$PWD/build/reproved/wirewitness-kernel" WIREWITNESS_REPLAY="$PWD/build/reproved/wirewitness-replay"
-          cp docs/evidence/reprove.json build/original-receipt.json
-          cp build/reproved/reprove.json docs/evidence/reprove.json
-          python3 -B tests/test_reprove.py -v
-          python3 -B tools/check_evidence.py
-          cp build/original-receipt.json docs/evidence/reprove.json
-          git diff --exit-code
-          ./ww trial integration/arbiter/trial.json --keep-pins -o build/fresh-grant
-          ./ww replay build/fresh-grant/closed.ww --json |jq -e '.status=="accepted"'
           python3 -B integration/arbiter/readout.py --native
           python3 -B -m unittest discover -s tests -p test_trial_wave.py -v
-          python3 -B -m unittest discover -s tests -p test_trial_diagnose.py -v
           python3 -B -m unittest discover -s tests -p test_trial_inference.py -v
-          sha256sum build/reproved/* > build/before.txt
-          python3 -B - <<'PY'
+          python3 -B -m unittest discover -s tests -p test_trial_diagnose.py -v
+          python3 -B tools/check_evidence.py
+          echo "::notice title=grant::Both programs, source receipts, unknown samples, and four direct allowances passed"
+      - name: Compare the follow-up schedule against full physical pair separation
+        run: |
+          set -euo pipefail
+          export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
+          export PYTHONPATH="$GITHUB_WORKSPACE/src"
+          report() {
+            rc=$?
+            if [ "$rc" -ne 0 ];then
+              python3 -B - <<'ERROR_NOTE'
           from pathlib import Path
-          guide=Path('docs/install.md').read_text()
-          [sample]=[s.split('```')[0] for s in guide.split('```sh\n') if 'make reprove-release JOBS=2' in s.split('```')[0]]
-          Path('build/repeat.sh').write_text(sample)
-          PY
-          if bash -x build/repeat.sh > build/repeat.log 2>&1; then
-              cat build/repeat.log
-              exit 1
-          fi
-          cat build/repeat.log
-          grep -q "Keep the existing output" build/repeat.log
-          if grep -E '\./ww|Confined replay passed' build/repeat.log; then exit 1;fi
-          sha256sum -c build/before.txt
-          echo '::notice title=repeat::Refused an existing pair before doctor. Both executables and their receipt remained byte-identical.'
+          txt=Path("build/action.log").read_text(errors="replace")[-3050:]
+          print("::error::"+txt.replace("%","%25").replace("\n","%0A").replace("\r","%0D"))
+          ERROR_NOTE
+            fi
+            exit "$rc"
+          }
+          trap report EXIT
+          : > build/action.log
+          exec > >(tee -a build/action.log) 2>&1
+          python3 -B -O benchmarks/trial/clocks.py | cmp benchmarks/trial/clocks.json -
+          python3 -B -O benchmarks/trial/recovery.py | cmp benchmarks/trial/recovery.json -
+          python3 -B -O benchmarks/trial/identification.py | cmp benchmarks/trial/identification.json -
+          echo "::notice title=coverage::Three independent sweeps. All 35519 budget comparisons agreed on feasibility and bounds."
+      - name: Verify ordinary evidence, prices and historical trial renderers against two releases
+        run: |
+          set -euo pipefail
+          export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
+          export PYTHONPATH="$GITHUB_WORKSPACE/src"
+          report() {
+            rc=$?
+            if [ "$rc" -ne 0 ];then
+              python3 -B - <<'ERROR_NOTE'
+          from pathlib import Path
+          txt=Path("build/action.log").read_text(errors="replace")[-3050:]
+          print("::error::"+txt.replace("%","%25").replace("\n","%0A").replace("\r","%0D"))
+          ERROR_NOTE
+            fi
+            exit "$rc"
+          }
+          trap report EXIT
+          : > build/action.log
+          exec > >(tee -a build/action.log) 2>&1
+          for version in 0.10.0 0.11.0; do
+            curl --retry 3 -fsSL "https://github.com/nazeeh111/WireWitness/releases/download/v$version/wirewitness-$version-linux-x86_64.tar.gz" -o "build/trial-$version.tar.gz"
+            python3 -B tests/check_trial_upgrade.py "build/trial-$version.tar.gz"
+            echo "::notice title=upgrade-$version::Replayed the old release and rejected altered evidence"
+          done
+          git diff --exit-code
