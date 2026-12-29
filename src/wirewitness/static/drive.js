@@ -2,11 +2,55 @@
 
 // The page only lets a reader remove scheduled observations. The native
 // receipt contains a different surviving classifier for each deletion.
-// Small alphabets also admit independent counts of *all* survivors.
+// Count all survivors when the alphabet or number of positive samples is small.
 const Drive = (() => {
+  // A low sample rules out every word in its support. A high sample
+  // requires at least one of its words. Count violations of selected
+  // high samples by inclusion-exclusion, never visiting the 2^n tables.
+  function wideBoolean(r) {
+    const words=r.legal_words;
+    if(r.alarm_family!=="boolean" || words.length>256)return null;
+    const bits=new Map(words.map((w,i)=>[w,1n<<BigInt(i)]));
+    let prefix=0n;
+    const rows=r.steps.map(step=>{
+      if(!step){prefix=0n;return null;}
+      const alarm=bits.get(step.word);
+      prefix|=alarm;
+      return {alarm,sticky:prefix};
+    });
+    const questions=r.readings.map(({edge,signal})=>({
+      support:rows[edge-1][signal], high:r.steps[edge-1][signal]
+    }));
+    // Bound the work per click even on an edited, nearly empty test.
+    if(questions.filter(q=>q.high).length>12)return null;
+    const total=1n<<BigInt(words.length);
+    function matches(chosen) {
+      let zeros=0n;
+      const clauses=[];
+      for(const i of chosen){
+        const {support,high}=questions[i];
+        if(high)clauses.push(support);
+        else zeros|=support;
+      }
+      function count(i,off){
+        if(i===clauses.length){
+          let free=words.length;
+          for(let mask=off;mask;mask&=mask-1n)free--;
+          return 1n<<BigInt(free);
+        }
+        // Subtract all assignments which fail this OR. Forced zeros
+        // can overlap across reads, between resets and at repeated words.
+        return count(i+1,off)-count(i+1,off|clauses[i]);
+      }
+      return count(0,zeros);
+    }
+    return {total,matches};
+  }
+
   function counter(r) {
     const words = r.legal_words;
-    if (words.length > 16 || r.readings.length > 128) return null;
+    if (r.readings.length > 128) return null;
+    if (words.length > 16) return wideBoolean(r);
     const count = 1 << words.length;
     const domain = count - 1;
     let family;
@@ -325,18 +369,20 @@ const Drive = (() => {
   function outcome() {
     const n=r.readings.length, full=n===chosen.size;
     const missing=n-chosen.size;
-    const wrong=stats ? stats.matches(chosen)-1 : missing;
+    const matches=stats ? stats.matches(chosen) : null;
+    const one=typeof matches==="bigint" ? 1n : 1;
+    const wrong=stats ? matches-one : missing;
     const x=current();
     const on=chosen.has(focused);
     const prefix=stats?"":"At least ";
     get("outcome").classList.toggle("complete",full);
     set("result",full?"Conclusive":"Ambiguous");
     set("fraction",chosen.size+" / "+n+" reads");
-    set("verdict",full?"Only the reference fits":prefix+num(wrong)+(wrong===1?" fault fits":" faults fit"));
+    set("verdict",full?"Only the reference fits":prefix+num(wrong)+(wrong===one?" fault fits":" faults fit"));
     const what=stats?" of "+num(stats.total)+" distinct alarm behaviors":"";
     set("reason",full?
       (stats?"One"+what+" agrees with every reading.":"Every permitted alarm that fits agrees on all legal pin words.")+" Remove any reading to expose a gap.":
-      stats ? num(wrong+1)+what+" match these readings, including the reference." :
+      stats ? num(matches)+what+" match these readings, including the reference." :
       "Each omitted reading hides a distinct error. The total number of possible errors may be larger.");
     set("fault-index","Fault "+(focused+1)+" / "+n);
     get("back").disabled=get("next").disabled=n===1;
@@ -435,7 +481,9 @@ const Drive = (() => {
     const total=fees.reduce((n,f)=>n+f,0);
     const fewer=r.read_lower-1;
     set("price-title","Why at least "+r.read_lower+" readings?");
-    set("price-hint",(item.slug==="wide-boolean"?
+    set("price-hint",(r.read_bound_method==="distinct_words"?
+      "Repeats cost no extra points. Between resets, at most "+cap+" distinct non-alarm words can appear. Each is worth one point. Each missed alarm is worth "+cap+" and needs its own reading. ":
+      item.slug==="wide-boolean"?
       "Each bank is worth one point. A low sticky reading can test two banks. A missed denial on 1011 is worth two points and needs a separate reading. ":
       "Give each single-word error its checked price in points. ")+
       "On any legal drive, one reading can rule out at most "+cap+" points. "+
@@ -498,7 +546,8 @@ const Drive = (() => {
     set("direct",r.raw_edges.length===r.minimum_raw?r.minimum_raw+" · minimum":
       r.raw_edges.length+" used · minimum "+r.minimum_raw);
     set("length",r.clocks+(r.clock_optimal?" · minimum":" · lower bound "+r.clock_lower)+
-      (r.clock_direct_debit===0&&r.clock_optimal&&!r.raw_edges.length?
+      (r.clock_optimal&&(r.unrestricted_clock_lower===r.clocks||
+        (r.clock_direct_debit===0&&!r.raw_edges.length))?
         " at any raw budget":" at ≤"+r.clock_bound_at_raw+" raw"));
     set("total",r.readings.length+(r.read_optimal?" · minimum on any drive":
       r.read_optimal_on_drive?" · minimum here":" · lower bound "+r.read_lower_on_drive));
@@ -525,7 +574,9 @@ const Drive = (() => {
       get("mapping").append(entry);
     }
     set("method","The original test has "+item.questions+" native obligations. Each chosen reading has an alternative that disagrees there and matches every other scheduled reading. "+
-      (r.read_bound_method==="read_capacity"?
+      (r.read_bound_method==="distinct_words"?
+        "Between resets, even a burst of arbitrary length can visit at most "+r.segment_capacity+" distinct non-alarm words. Testing all "+r.legal_words.length+" words needs at least "+r.reset_lower+" reset clocks and "+r.unrestricted_clock_lower+" clocks overall, even with direct access. At least "+r.read_lower+" readings are necessary on any drive.":
+      r.read_bound_method==="read_capacity"?
         "The price proof bounds how much a single reading can reveal, including a low sticky sample covering several faults. Every legal drive needs at least "+r.read_lower+" readings.":
       r.read_bound_method==="prefix_cover"?
         "The prefix proof tracks which faults can share a sticky reading. Branching on the faults left after each possible reading proves that every legal drive needs at least "+r.read_lower+" readings.":
