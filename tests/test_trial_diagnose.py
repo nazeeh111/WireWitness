@@ -118,6 +118,106 @@ def cli(folder, *args, code=0):
 
 @unittest.skipUnless(EDA and shutil.which("node"), "requires EDA and Node")
 class TrialDiagnosisTests(unittest.TestCase):
+    def test_experiment_matches_browser_and_keeps_drive(self):
+        with tempfile.TemporaryDirectory(prefix="ww experiment ") as tmp:
+            folder = Path(tmp)
+            for slug in ("grant-boolean", "free-boolean", "burst-boolean"):
+                work = folder / slug
+                work.mkdir()
+                item, pairs, files = setup(work, slug)
+                project = Project(*load_project(work / "project.json"), port_aliases=True)
+                trial = Trial(project, record=json.loads(files["trial.json"]))
+                before = trial.files()["trial.sv"]
+                sites = [f"{r['signal']}@{r['edge']}" for r in item["r"]["readings"]]
+                for i, site in enumerate(sites):
+                    experiment = trial.experiment([site])
+                    self.assertEqual(experiment["experiment.sv"] + experiment["fault.sv"], pairs[i][0])
+                full = trial.experiment([])
+                self.assertEqual(full["experiment.sv"] + full["fault.sv"], pairs[0][1])
+                dropped = trial.experiment(sites)
+                self.assertIn(" reads=0", dropped["experiment.sv"])
+                self.assertEqual(before, files["trial.sv"])
+                self.assertEqual(trial.files()["trial.sv"], before)
+                self.assertEqual(
+                    trial.report()["readings"], json.loads(files["report.json"])["readings"]
+                )
+                for invalid in ([sites[0], sites[0]], ["sticky@1"], ["sticky@-1"], ["alarm"]):
+                    with self.assertRaises(Error):
+                        trial.experiment(invalid)
+
+    @unittest.skipUnless(PAIR, "requires both native programs")
+    def test_cli_experiment_and_recovery(self):
+        with tempfile.TemporaryDirectory(prefix="ww capture ") as tmp:
+            folder = Path(tmp)
+            _, pairs, _ = setup(folder, "grant-boolean")
+            cmd = (sys.executable, "-B", ROOT / "ww", "trial", "project.json")
+            omit = ("--omit", "sticky@10")
+            run(folder, *cmd, "-o", "fresh", "--keep-pins", "--experiment", "capture", *omit)
+            bench = folder / "capture/experiment.sv"
+            fault = folder / "capture/fault.sv"
+            self.assertEqual(bench.read_text() + fault.read_text(), pairs[0][0])
+            run(
+                folder,
+                "iverilog",
+                "-g2012",
+                "-s",
+                "ww_trial",
+                "-o",
+                "sim.vvp",
+                "fresh/instrumented.sv",
+                bench,
+                fault,
+            )
+            self.assertIn(b"EXPERIMENT MATCH", run(folder, "vvp", "sim.vvp", "+waves"))
+            diagnose = (
+                sys.executable,
+                "-B",
+                ROOT / "ww",
+                "trial-diagnose",
+                "project.json",
+                "fresh",
+                "trial.vcd",
+                "--json",
+            )
+            r = json.loads(run(folder, *diagnose, "-o", "follow"))
+            self.assertEqual(r["matching_tables"], "1023")
+            run(
+                folder,
+                "iverilog",
+                "-g2012",
+                "-s",
+                "ww_readback",
+                "-o",
+                "read.vvp",
+                "fresh/instrumented.sv",
+                fault,
+                "follow/readback.sv",
+            )
+            (folder / "answers.txt").write_bytes(run(folder, "vvp", "read.vvp"))
+            get = (*diagnose, "--readback", "answers.txt")
+            result = json.loads(run(folder, *get, "-o", "learned"))
+            self.assertEqual(result["alarm_words"], [8, 12])
+            self.assertEqual(json.loads(run(folder, *get, "--replay", "learned")), result)
+            replay = (*cmd, "--replay", "fresh", "--no-eda")
+            run(folder, *replay, "--experiment", "again", *omit)
+            self.assertEqual(bench.read_bytes(), (folder / "again/experiment.sv").read_bytes())
+            (folder / "link").symlink_to("missing", target_is_directory=True)
+            for args in (
+                (*replay, *omit),
+                (*replay, "--experiment", "capture"),
+                (*replay, "--experiment", "link"),
+                (*replay, "--experiment", "fresh/nested"),
+                (*cmd, "-o", "same", "--experiment", "same"),
+                (*cmd, "-o", "same/sub", "--experiment", "same"),
+                (*replay, "--experiment", "same", "--omit", "sticky@1"),
+                (*replay, "--experiment", "same", *omit, *omit),
+            ):
+                run(folder, *args, code=2)
+            self.assertFalse((folder / "missing").exists())
+            self.assertFalse((folder / "same").exists())
+            self.assertFalse((folder / "fresh/nested").exists())
+            self.assertEqual(bench.read_text() + fault.read_text(), pairs[0][0])
+
     def test_omitted_and_failing_measurements(self):
         with tempfile.TemporaryDirectory(prefix="ww diagnosis ") as tmp:
             folder = Path(tmp)

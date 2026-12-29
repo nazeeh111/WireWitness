@@ -130,6 +130,16 @@ replay-rejections:
 trial-study:
 	$(PYTHON) -B tools/drive_lab.py --build
 	$(PYTHON) -B tools/drive_lab.py --replay
+	$(WW) trial examples/trial/burst_window/project.json --keep-pins -o build/burst
+	$(PYTHON) -B integration/burst_trial/oracle.py build/burst/report.json
+	$(PYTHON) -B integration/arbiter/readout.py --native
+	$(PYTHON) -B benchmarks/trial/controllers.py
+	$(PYTHON) -B benchmarks/trial/identification.py > build/trial-identification.json
+	cmp benchmarks/trial/identification.json build/trial-identification.json
+	$(PYTHON) -B benchmarks/trial/clocks.py > build/trial-clocks.json
+	cmp benchmarks/trial/clocks.json build/trial-clocks.json
+	$(PYTHON) -B benchmarks/trial/recovery.py > build/trial-recovery.json
+	cmp benchmarks/trial/recovery.json build/trial-recovery.json
 	$(PYTHON) -B benchmarks/trial/run.py --native --compare --receipts build/trial-native.json
 	$(PYTHON) -B benchmarks/trial/audit.py --receipts build/trial-native.json
 	$(PYTHON) -B integration/axis_scan/trial/study.py --out build/traffic-study

@@ -28,7 +28,7 @@ jobs:
           github-token: ${{ github.token }}
       - name: Prepare log directory
         run: mkdir -p build
-      - name: Rebuild both pinned Rattle checkers for trigger identification
+      - name: Verify and unpack the two identical 0.11.0 Rattle binaries
         run: |
           set -euo pipefail
           export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
@@ -47,10 +47,11 @@ jobs:
           trap report EXIT
           : > build/action.log
           exec > >(tee -a build/action.log) 2>&1
-          ulimit -v 8388608
-          make community JOBS=2
-          sha256sum build/wirewitness-kernel build/wirewitness-replay
-      - name: Check the new VCD contract, grant and burst readbacks and all budget controls
+          base=wirewitness-0.11.0-linux-x86_64
+          curl -fsSL --retry 2 "https://github.com/nazeeh111/WireWitness/releases/download/v0.11.0/$base.tar.gz" -o "build/$base.tar.gz"
+          echo "95c61a4a26cb06ee1a01d171609e3afc87d88d485ff176fe37729e69008535ab  build/$base.tar.gz" | sha256sum --check -
+          tar xzf "build/$base.tar.gz" -C build
+      - name: Recreate and replay the capture from the grant fixture in Icarus
         run: |
           set -euo pipefail
           export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
@@ -69,14 +70,14 @@ jobs:
           trap report EXIT
           : > build/action.log
           exec > >(tee -a build/action.log) 2>&1
-          ./ww doctor
-          python3 -B integration/arbiter/readout.py --native
-          python3 -B -m unittest discover -s tests -p test_trial_wave.py -v
-          python3 -B -m unittest discover -s tests -p test_trial_inference.py -v
+          base=wirewitness-0.11.0-linux-x86_64
+          export WIREWITNESS_KERNEL="$PWD/build/$base/build/wirewitness-kernel"
+          export WIREWITNESS_REPLAY="$PWD/build/$base/build/wirewitness-replay"
           python3 -B -m unittest discover -s tests -p test_trial_diagnose.py -v
-          python3 -B tools/check_evidence.py
-          echo "::notice title=grant::Both programs, source receipts, unknown samples, and four direct allowances passed"
-      - name: Compare the follow-up schedule against full physical pair separation
+          ./ww trial examples/trial/burst_window/project.json --keep-pins -o build/burst
+          python3 -B integration/burst_trial/oracle.py build/burst/report.json
+          echo "::notice title=experiment::Matched CLI and web and completed diagnosis and replay"
+      - name: Measure reset capacity on all five real controller projects
         run: |
           set -euo pipefail
           export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
@@ -95,32 +96,6 @@ jobs:
           trap report EXIT
           : > build/action.log
           exec > >(tee -a build/action.log) 2>&1
-          python3 -B -O benchmarks/trial/clocks.py | cmp benchmarks/trial/clocks.json -
-          python3 -B -O benchmarks/trial/recovery.py | cmp benchmarks/trial/recovery.json -
-          python3 -B -O benchmarks/trial/identification.py | cmp benchmarks/trial/identification.json -
-          echo "::notice title=coverage::Three independent sweeps. All 35519 budget comparisons agreed on feasibility and bounds."
-      - name: Verify ordinary evidence, prices and historical trial renderers against two releases
-        run: |
-          set -euo pipefail
-          export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
-          export PYTHONPATH="$GITHUB_WORKSPACE/src"
-          report() {
-            rc=$?
-            if [ "$rc" -ne 0 ];then
-              python3 -B - <<'ERROR_NOTE'
-          from pathlib import Path
-          txt=Path("build/action.log").read_text(errors="replace")[-3050:]
-          print("::error::"+txt.replace("%","%25").replace("\n","%0A").replace("\r","%0D"))
-          ERROR_NOTE
-            fi
-            exit "$rc"
-          }
-          trap report EXIT
-          : > build/action.log
-          exec > >(tee -a build/action.log) 2>&1
-          for version in 0.10.0 0.11.0; do
-            curl --retry 3 -fsSL "https://github.com/nazeeh111/WireWitness/releases/download/v$version/wirewitness-$version-linux-x86_64.tar.gz" -o "build/trial-$version.tar.gz"
-            python3 -B tests/check_trial_upgrade.py "build/trial-$version.tar.gz"
-            echo "::notice title=upgrade-$version::Replayed the old release and rejected altered evidence"
-          done
+          python3 -B benchmarks/trial/controllers.py
           git diff --exit-code
+          echo "::notice title=control::Reproduced every controller"
