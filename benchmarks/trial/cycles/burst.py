@@ -70,7 +70,7 @@ def bounds(c, d):
     return len(c.table) + batches, len(c.table) - len(B) + batches
 
 
-def build(c, d):
+def build(c, d, *, return_path=False):
     clocks, reads = bounds(c, d)
     W, B = d["reserve"], d["bit"]
     pending = set(c.table)
@@ -101,7 +101,7 @@ def build(c, d):
     steps = c.play(path)
     if len(steps) != clocks or len(selected(steps)) != reads:
         return None
-    return steps
+    return path if return_path else steps
 
 
 if __name__ == "__main__":
