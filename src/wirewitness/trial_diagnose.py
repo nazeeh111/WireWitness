@@ -9,9 +9,9 @@ from . import capture, proof, trial_rtl, trial_wave
 from . import trial_inference as infer
 from .common import Error, Limit, canonical, digest
 from .engine import Project, read_files, read_record, verify_artifacts, write_files
-from .spec import load_project, require
+from .spec import integer, load_project, require
 from .trial import Trial
-from .trial_inference_claims import claims
+from .trial_inference_claims import claims, tradeoff
 
 FORMAT = "wirewitness.trial-diagnosis/1"
 
@@ -50,8 +50,8 @@ def _reference(c, rows):
     return all(any(c.table[w] for w in row.support) == row.value for row in rows)
 
 
-def _schedule(c, result, plan, steps, total, low):
-    lower = infer.clock_bound(c, result, plan).lower
+def _schedule(c, result, minimum, plan, steps, total, low, limit):
+    lower = infer.clock_bound(c, result, minimum, limit).lower
     require(lower <= len(steps), "Follow-up is shorter than its clock lower bound")
     order = []
     for i, step in enumerate(steps, 1):
@@ -68,7 +68,9 @@ def _schedule(c, result, plan, steps, total, low):
             )
     out = {
         "minimum_readings": len(plan),
-        "minimum_direct": sum(q.raw for q in plan),
+        "minimum_direct": sum(q.raw for q in minimum),
+        "direct_readings": sum(q.raw for q in plan),
+        "clock_bound_at_direct": limit,
         "clocks": len(steps),
         "clock_lower": lower,
         "clock_optimal": lower == len(steps),
@@ -85,7 +87,9 @@ def _schedule(c, result, plan, steps, total, low):
 class Diagnosis:
     """Recompute every question from a replayed trial and original captures."""
 
-    def __init__(self, trial, waves, answers=None):
+    def __init__(self, trial, waves, answers=None, *, raw_budget=None):
+        if raw_budget is not None:
+            integer(raw_budget, "raw budget", 0, 256)
         c = trial.c
         require(c.family == "boolean", "Use a --family boolean trial for diagnosis")
         require(bool(waves), "Supply at least one trial VCD")
@@ -111,6 +115,7 @@ class Diagnosis:
             "format": FORMAT,
             "project": trial.project.binding,
             "trial_sha256": digest(canonical(trial.record)),
+            "requested_direct": raw_budget,
             "vcd_sha256": [item["vcd_sha256"] for item in metadata],
         }
         self.extra = {}
@@ -125,12 +130,20 @@ class Diagnosis:
         }
         plan = []
         if result.conflict is None:
-            reach, plan = infer.recovery(c, result, low)
+            reach, minimum = infer.recovery(c, result, low)
+            floor = sum(q.raw for q in minimum)
+            limit = min(len(minimum), max(floor, raw_budget or 0))
+            self.problems.extend(claims(c, steps, rows, result, reach, minimum))
+            plan = infer.with_access(c, result, minimum, limit)
+            if limit > floor:
+                self.problems.extend(tradeoff(c, result, reach, minimum, plan, limit))
             follow = infer.commands(c, plan)
-            summary["recovery"] = _schedule(c, result, plan, follow, total, low)
+            schedule = summary["recovery"] = _schedule(
+                c, result, minimum, plan, follow, total, low, limit
+            )
+            schedule["within_budget"] = raw_budget is None or raw_budget >= floor
         else:
-            reach = frozenset()
-        self.problems.extend(claims(c, steps, rows, result, reach, plan))
+            self.problems.extend(claims(c, steps, rows, result, (), ()))
         if plan:
             identity = digest(canonical([self.binding, follow]))
             summary["recovery"]["test_sha256"] = identity
@@ -225,12 +238,13 @@ def describe(r):
         print("  Alarm high on " + (str(r["alarm_words"]) if r["alarm_words"] else "no legal words"))
         return
     p = r["recovery"]
-    print(
-        f"  Identify with {p['minimum_readings']} readings, {p['minimum_direct']} direct. Both are worst-case minima."
-    )
+    if not p["within_budget"]:
+        print("  Direct access is insufficient. Showing the least additional access needed.")
+    print(f"  Worst-case minima  {p['minimum_readings']} total, {p['minimum_direct']} direct")
+    print(f"  Direct readings used  {p['direct_readings']}")
     reason = "minimum" if p["clock_optimal"] else f"lower bound {p['clock_lower']}"
     print(
-        f"  Follow-up length  {p['clocks']} clocks including resets ({reason} at minimum direct access)"
+        f"  Follow-up length  {p['clocks']} clocks including resets ({reason} at up to {p['clock_bound_at_direct']} direct)"
     )
     first = p["tests"][0]
     print(
@@ -255,6 +269,7 @@ def run(args):
         origin,
         [capture.read_bytes(p) for p in args.vcd],
         args.readback.read_bytes() if args.readback else None,
+        raw_budget=args.raw_budget,
     )
     if args.replay:
         files = read_files(args.replay, diagnosis.binding)
@@ -290,6 +305,9 @@ def add_parser(sub):
     )
     p.add_argument(
         "--history", type=int, choices=(0,), help="same history override used for the trial"
+    )
+    p.add_argument(
+        "--raw-budget", type=int, help="permit additional direct readings for a shorter test"
     )
     p.add_argument("--readback", type=Path, help="output of ww_readback on the same monitor")
     mode = p.add_mutually_exclusive_group()
