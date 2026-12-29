@@ -27,8 +27,8 @@ jobs:
           version: "2026-10-25"
           github-token: ${{ github.token }}
       - name: Prove and compile the kernel with pinned community dependencies
-        run: make community JOBS=2
-      - name: Re-run the exact recurrence target twice with clean outputs and diagnostic annotations
+        run: ulimit -v 8388608 && make community JOBS=2
+      - name: Check every distinct-word lemma and the joint optimum through both AnTT kernels
         run: |
           set -euo pipefail
           export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
@@ -47,42 +47,151 @@ jobs:
           trap report EXIT
           : > build/action.log
           exec > >(tee -a build/action.log) 2>&1
-          set -euo pipefail
-          test ! -f build/recurrence.json
           python3 -B - <<'PY'
-          import json,pathlib,hashlib,subprocess,sys,time
-          sys.path.insert(0,'benchmarks')
-          from run import obtain
-          s=json.loads(pathlib.Path('benchmarks/sources.json').read_bytes())['ibex_counter']
-          p=pathlib.Path('build/fresh-pin')
-          t=time.monotonic()
-          try:
-           data=obtain(s,p).encode()
-          except subprocess.CalledProcessError as e:
-           print('::error title=pin::Initial Ibex source fetch failed with code '+str(e.returncode),flush=True)
-          else:
-           print('::notice title=pin::Verified '+str(len(data))+' Ibex source bytes '+hashlib.sha256(data).hexdigest()+' in %.3fs'%(time.monotonic()-t),flush=True)
+          from pathlib import Path
+          import json,sys,tempfile
+          sys.path[:0]=['tests','tools']
+          import check_site_rejections as q
+          with tempfile.TemporaryDirectory(prefix='ww-cycles-') as name:
+              result=q.check(Path(name),'cycles',[])
+          lib=result['libraries']['cycles']
+          assert len(lib['claims'])==16
+          assert all(c['kernels']==['new','proved'] and not c['axioms'] and not c['native_items'] for c in lib['claims'].values())
+          assert lib['sha256']=='e525aee989586d23797be114e0f7fbbab9e65e246690d4374684fc50151e5f2a'
+          Path('build/cycles.json').write_text(json.dumps(result,sort_keys=True,indent=2)+'\n')
+          print('::notice title=cycles::Both proof kernels checked 16 statements with no axioms or native extensions reported.')
           PY
-          df -h .
-          for trial in first second; do
-           start=$(date +%s)
-           set +e
-           make recurrence
-           status=$?
-           set -e
-           if [ "$status" != "0" ];then
-             echo "::error title=$trial::The recurrence target failed after $(($(date +%s) - start)) seconds"
-             exit "$status"
-           fi
-           mv build/recurrence.json "build/$trial.json"
-           echo "::notice title=$trial::Five observer pairs, twenty mapped SAT checks and twelve FIFO layouts matched in $(($(date +%s) - start)) seconds"
-          done
+      - name: Record the formal result for independent reproduction
+        run: |
+          set -euo pipefail
+          export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
+          export PYTHONPATH="$GITHUB_WORKSPACE/src"
+          report() {
+            rc=$?
+            if [ "$rc" -ne 0 ];then
+              python3 -B - <<'ERROR_NOTE'
+          from pathlib import Path
+          txt=Path("build/action.log").read_text(errors="replace")[-3050:]
+          print("::error::"+txt.replace("%","%25").replace("\n","%0A").replace("\r","%0D"))
+          ERROR_NOTE
+            fi
+            exit "$rc"
+          }
+          trap report EXIT
+          : > build/action.log
+          exec > >(tee -a build/action.log) 2>&1
           python3 -B - <<'PY'
-          import json,hashlib,sys,pathlib
-          sys.path.insert(0,'integration/recurrence')
-          from audit import normalized
-          a,b=(normalized(pathlib.Path(f'build/{trial}.json').read_bytes()) for trial in ('first','second'))
-          assert a==b
-          print('::notice title=normalized::'+hashlib.sha256(json.dumps(a,sort_keys=True).encode()).hexdigest())
+          import json,zlib,base64,hashlib
+          from pathlib import Path
+          src=Path('build/cycles.json')
+          if src.is_dir():
+              data=json.dumps({p.name:p.read_text() for p in sorted(src.iterdir()) if p.name!='report.html'}, separators=(',',':')).encode()
+          else:
+              data=src.read_bytes()
+          compressed=base64.b64encode(zlib.compress(data,level=9)).decode()
+          print("::notice title=formal::ww-trial formal "+hashlib.sha256(data).hexdigest()+" "+str(len(compressed)))
+          for start in range(0,len(compressed),3650):
+              head=f'formal-{start}'
+              line=f'ww-trial-chunk formal {start} '+compressed[start:start+3650]
+              if start<3650*9:
+                  print(f"::notice title={head}::{line}")
+              else:
+                  print(line)
+          PY
+      - name: Recheck the cyclic graph tests and require both programs to reject six types of incorrect claims
+        run: |
+          set -euo pipefail
+          export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
+          export PYTHONPATH="$GITHUB_WORKSPACE/src"
+          report() {
+            rc=$?
+            if [ "$rc" -ne 0 ];then
+              python3 -B - <<'ERROR_NOTE'
+          from pathlib import Path
+          txt=Path("build/action.log").read_text(errors="replace")[-3050:]
+          print("::error::"+txt.replace("%","%25").replace("\n","%0A").replace("\r","%0D"))
+          ERROR_NOTE
+            fi
+            exit "$rc"
+          }
+          trap report EXIT
+          : > build/action.log
+          exec > >(tee -a build/action.log) 2>&1
+          python3 -B benchmarks/trial/cycles/study.py --native --out build/segments.json
+          python3 -B - <<'PY'
+          import json,pathlib
+          study=json.loads(pathlib.Path('build/segments.json').read_bytes())
+          assert study['negative_checks']==18 and len(study['cases'])==8
+          for row in study['cases']:
+              print('::notice title=banks'+str(row['n'])+'::'+json.dumps(row,separators=(',',':')))
+          print('::notice title=controls::Both Rattle programs rejected 18 incorrect reserve or minimum claims')
+          PY
+      - name: Record the segments result for independent reproduction
+        run: |
+          set -euo pipefail
+          export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
+          export PYTHONPATH="$GITHUB_WORKSPACE/src"
+          report() {
+            rc=$?
+            if [ "$rc" -ne 0 ];then
+              python3 -B - <<'ERROR_NOTE'
+          from pathlib import Path
+          txt=Path("build/action.log").read_text(errors="replace")[-3050:]
+          print("::error::"+txt.replace("%","%25").replace("\n","%0A").replace("\r","%0D"))
+          ERROR_NOTE
+            fi
+            exit "$rc"
+          }
+          trap report EXIT
+          : > build/action.log
+          exec > >(tee -a build/action.log) 2>&1
+          python3 -B - <<'PY'
+          import json,zlib,base64,hashlib
+          from pathlib import Path
+          src=Path('build/segments.json')
+          if src.is_dir():
+              data=json.dumps({p.name:p.read_text() for p in sorted(src.iterdir()) if p.name!='report.html'}, separators=(',',':')).encode()
+          else:
+              data=src.read_bytes()
+          compressed=base64.b64encode(zlib.compress(data,level=9)).decode()
+          print("::notice title=segments::ww-trial segments "+hashlib.sha256(data).hexdigest()+" "+str(len(compressed)))
+          for start in range(0,len(compressed),3650):
+              head=f'segments-{start}'
+              line=f'ww-trial-chunk segments {start} '+compressed[start:start+3650]
+              if start<3650*9:
+                  print(f"::notice title={head}::{line}")
+              else:
+                  print(line)
+          PY
+      - name: Reject edited AnTT costs at the joint minimum
+        run: |
+          set -euo pipefail
+          export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
+          export PYTHONPATH="$GITHUB_WORKSPACE/src"
+          report() {
+            rc=$?
+            if [ "$rc" -ne 0 ];then
+              python3 -B - <<'ERROR_NOTE'
+          from pathlib import Path
+          txt=Path("build/action.log").read_text(errors="replace")[-3050:]
+          print("::error::"+txt.replace("%","%25").replace("\n","%0A").replace("\r","%0D"))
+          ERROR_NOTE
+            fi
+            exit "$rc"
+          }
+          trap report EXIT
+          : > build/action.log
+          exec > >(tee -a build/action.log) 2>&1
+          python3 -B - <<'PY'
+          from pathlib import Path
+          import sys,tempfile
+          sys.path[:0]=['tests','tools']
+          import check_site_rejections as q
+          with tempfile.TemporaryDirectory(prefix='ww-stronger-') as name:
+              q.check(Path(name),'cycles',[
+                  ('Lib.antt','minimum','length selected ≡ 3','length selected ≡ 2'),
+                  ('Lib.antt','minimum','clocks program [ false, true ] ≡ 6','clocks program [ false, true ] ≡ 5'),
+              ])
+          print('::notice title=mutants::AnTT rejected changes to both advertised optima')
           PY
           git diff --exit-code
