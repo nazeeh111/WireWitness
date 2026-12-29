@@ -4,6 +4,8 @@ The VCD parser and the translation of the validated trial remain trusted.
 Recompute support, fixed cells, one-bit witnesses and accessibility here.
 """
 
+from itertools import pairwise
+
 from .horizon_claims import less
 from .spec import require
 from .trial_claims import _add, _Network
@@ -116,7 +118,7 @@ def alternatives(c, steps, rows, result):
     )
 
 
-def isolates(c, result, reachable, plan):
+def isolates(c, result, reachable, plan, *, optional=frozenset()):
     """Check the closed set and one legal, isolating experiment per free word."""
     vertices = states(c)
     seeds = _cells(c, result)
@@ -129,21 +131,22 @@ def isolates(c, result, reachable, plan):
     low = {w: n.wire[f"low:{w}"] for w in c.table}
     reach = {s: n.wire[f"reach:{s}"] for s in vertices}
     raw = {w: n.wire[f"raw:{w}"] for w in result.free}
+    require(optional <= {q.word for q in plan if q.raw}, "Invalid optional direct sites")
     start = c.start // 2
     checks = [reach[start]]
     for s, w, _, t, _ in c.moves:
         checks.append(n.nand(n.land(reach[s], low[w]), n.inv(reach[t])))
-        if w in raw:
+        if w in raw and w not in optional:
             # A sticky measurement distinguishing the single deletion
             # would need a first occurrence from inside the closed set.
             checks.append(n.nand(reach[s], raw[w]))
     at = start
-    for q in plan:
+    for position, q in enumerate(plan):
         require(q.path, "Empty identification experiment")
         if q.reset:
             at = start
         else:
-            require(q is not plan[0], "Missing initial reset")
+            require(position > 0, "Missing initial reset")
             checks.append(raw[q.word])
         for j, k in enumerate(q.path):
             require(0 <= k < len(c.moves), "Unknown identification move")
@@ -158,13 +161,20 @@ def isolates(c, result, reachable, plan):
         checks.extend([n.inv(low[q.word]), n.inv(n.wire[f"high:{q.word}"])])
     direct = sum(q.raw for q in plan)
     return n.problem(
-        f"Isolate {len(plan)} free words with {direct} necessary direct readings", n.inv(n.all(checks))
+        f"Isolate {len(plan)} free words with {direct} direct readings ({direct - len(optional)} required)",
+        n.inv(n.all(checks)),
     )
 
 
-def setup_clocks(c, result, plan, bound):
+def setup_clocks(c, result, plan, bound, limit=None):
     """Check distance labels, each charged prefix and their exact sum."""
     sticky = {q.word for q in plan if not q.raw}
+    if limit is None:
+        limit = len(plan) - len(sticky)
+    require(len(plan) - len(sticky) <= limit <= len(plan), "Inconsistent clock allowance")
+    required = len(plan) - limit
+    if not required:
+        sticky.clear()
     require(bound.sticky == bool(sticky) and plan, "Missing clock targets")
     targets = sticky or result.free
     offsets = bound.before
@@ -210,13 +220,34 @@ def setup_clocks(c, result, plan, bound):
         else:
             step = _add(n, source, const(1, 8), checks=checks)
             checks.append(n.nand(via, less(n, step, bits(f"d:{t}"))))
-    total = const(len(plan) + len(charges), 16)
-    for w in charges:
+    # For k=F-limit positive, use the k-th cheapest setup plus one
+    # as the direct price. The limit other targets pay that full
+    # price, cancelling the allowance in clock.tradeoff. The selected
+    # k pay their own setup plus reset. Check the ordering on wires.
+    paid = list(charges)
+    if sticky and required < len(charges):
+        paid = sorted(charges, key=charges.get)
+        for a, b in pairwise(paid):
+            checks.append(n.inv(less(n, bits(f"p:{b}"), bits(f"p:{a}"))))
+        paid = paid[:required]
+    total = const(len(plan) + len(paid), 16)
+    for w in paid:
         total = _add(n, total, bits(f"p:{w}") + [0] * 8, checks=checks)
     checks.extend(n.inv(n.xor(x, y)) for x, y in zip(total, const(bound.lower, 16), strict=True))
     return n.problem(
-        f"Setup distances force {bound.lower} clocks at minimum direct access", n.inv(n.all(checks))
+        f"Setup distances force {bound.lower} clocks at up to {limit} direct reads",
+        n.inv(n.all(checks)),
     )
+
+
+def tradeoff(c, result, reachable, minimum, plan, limit):
+    """The minimum plan's cut is already checked. Keep every blocked target direct."""
+    blocked = {q.word for q in minimum if q.raw}
+    direct = {q.word for q in plan if q.raw}
+    require(blocked <= direct and len(direct) <= limit, "Identification exceeds the direct allowance")
+    if minimum != plan:
+        yield isolates(c, result, reachable, plan, optional=direct - blocked)
+    yield setup_clocks(c, result, minimum, clock_bound(c, result, minimum, limit), limit)
 
 
 def claims(c, steps, rows, result, reachable, plan):
