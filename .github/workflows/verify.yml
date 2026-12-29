@@ -50,7 +50,7 @@ jobs:
           ulimit -v 8388608
           make community JOBS=2
           sha256sum build/wirewitness-kernel build/wirewitness-replay
-      - name: Measure the released planner on the paired burst design without injecting a proposed drive
+      - name: Check the reset segment bound and its general Boolean specialization with both AnTT kernels
         run: |
           set -euo pipefail
           export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
@@ -69,31 +69,25 @@ jobs:
           trap report EXIT
           : > build/action.log
           exec > >(tee -a build/action.log) 2>&1
-          set -euo pipefail
           python3 -B - <<'PY'
           from pathlib import Path
-          import subprocess,json,time,hashlib
-          out={}
-          for mode,args in (('normal',[]),('without-search',['--drive-limit','0'])):
-              started=time.perf_counter_ns()
-              cmd=['./ww','trial','benchmarks/trial/cycles/burst.json','--keep-pins','--json',*args,'-o','build/'+mode]
-              r=subprocess.run(cmd,check=False,capture_output=True,timeout=220)
-              t=time.perf_counter_ns()-started
-              record=dict(cmd=cmd,code=r.returncode,ns=t,stderr=r.stderr.decode()[-520:])
-              if r.returncode==0:
-                  v=json.loads(r.stdout)
-                  for key in ('read_lower','clock_lower','clock_optimal','read_optimal','clock_bound_at_raw','clocks','states','moves','raw_edges','sticky_edges','read_bound_method'):
-                      record[key]=v.get(key)
-                  assert v['eda']['alternative_rejected']
-                  q=subprocess.check_output(['./ww','trial','benchmarks/trial/cycles/burst.json','--replay','build/'+mode,'--json'],timeout=200)
-                  assert json.loads(q)==v
-                  record['hash']=hashlib.sha256(Path('build/'+mode+'/closed.ww').read_bytes()).hexdigest()
-              print("::notice title="+mode+"::"+json.dumps(record,sort_keys=True))
-              out[mode]=record
-          Path('build/controls.json').write_text(json.dumps(out,sort_keys=True,indent=2)+'\n')
+          import json,sys,tempfile
+          sys.path[:0]=['tests','tools']
+          import check_site_rejections as q
+          with tempfile.TemporaryDirectory(prefix='ww-resets-') as name:
+              for lib, edits, count, sha in (
+                  ('cycles',q.CYCLES,16,'e525aee989586d23797be114e0f7fbbab9e65e246690d4374684fc50151e5f2a'),
+                  ('visits',q.VISITS,3,'a99e68724c4e6ebf569638c1ca74aaefc76d96887ae50492157f0344ff06b488'),
+              ):
+                  result=q.check(Path(name),lib,edits)
+                  record=result['libraries'][lib]
+                  assert len(record['claims'])==count and record['sha256']==sha
+                  assert all(c['kernels']==['new','proved'] and not c['axioms'] and not c['native_items'] for c in record['claims'].values())
+                  Path(f'build/{lib}.json').write_text(json.dumps(result,sort_keys=True,indent=2)+'\n')
+                  print(f'::notice title={lib}-checked::Both kernels checked {count} statements and the front end rejected {len(edits)} mutations.')
           PY
           git diff --exit-code
-      - name: Record the control result for independent reproduction
+      - name: Record the formal result for independent reproduction
         run: |
           set -euo pipefail
           export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
@@ -115,16 +109,53 @@ jobs:
           python3 -B - <<'PY'
           import json,zlib,base64,hashlib
           from pathlib import Path
-          src=Path('build/controls.json')
+          src=Path('build/cycles.json')
           if src.is_dir():
               data=json.dumps({p.name:p.read_text() for p in sorted(src.iterdir()) if p.name!='report.html'}, separators=(',',':')).encode()
           else:
               data=src.read_bytes()
           compressed=base64.b64encode(zlib.compress(data,level=9)).decode()
-          print("::notice title=control::ww-trial control "+hashlib.sha256(data).hexdigest()+" "+str(len(compressed)))
+          print("::notice title=formal::ww-trial formal "+hashlib.sha256(data).hexdigest()+" "+str(len(compressed)))
           for start in range(0,len(compressed),3650):
-              head=f'control-{start}'
-              line=f'ww-trial-chunk control {start} '+compressed[start:start+3650]
+              head=f'formal-{start}'
+              line=f'ww-trial-chunk formal {start} '+compressed[start:start+3650]
+              if start<3650*9:
+                  print(f"::notice title={head}::{line}")
+              else:
+                  print(line)
+          PY
+      - name: Record the universal result for independent reproduction
+        run: |
+          set -euo pipefail
+          export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
+          export PYTHONPATH="$GITHUB_WORKSPACE/src"
+          report() {
+            rc=$?
+            if [ "$rc" -ne 0 ];then
+              python3 -B - <<'ERROR_NOTE'
+          from pathlib import Path
+          txt=Path("build/action.log").read_text(errors="replace")[-3050:]
+          print("::error::"+txt.replace("%","%25").replace("\n","%0A").replace("\r","%0D"))
+          ERROR_NOTE
+            fi
+            exit "$rc"
+          }
+          trap report EXIT
+          : > build/action.log
+          exec > >(tee -a build/action.log) 2>&1
+          python3 -B - <<'PY'
+          import json,zlib,base64,hashlib
+          from pathlib import Path
+          src=Path('build/visits.json')
+          if src.is_dir():
+              data=json.dumps({p.name:p.read_text() for p in sorted(src.iterdir()) if p.name!='report.html'}, separators=(',',':')).encode()
+          else:
+              data=src.read_bytes()
+          compressed=base64.b64encode(zlib.compress(data,level=9)).decode()
+          print("::notice title=universal::ww-trial universal "+hashlib.sha256(data).hexdigest()+" "+str(len(compressed)))
+          for start in range(0,len(compressed),3650):
+              head=f'universal-{start}'
+              line=f'ww-trial-chunk universal {start} '+compressed[start:start+3650]
               if start<3650*9:
                   print(f"::notice title={head}::{line}")
               else:

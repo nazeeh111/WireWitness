@@ -1,0 +1,166 @@
+-- One all-edge certificate gives two independent lower bounds.
+-- Each listed pin word names the rival that flips just that word.
+from std.Bool use Bool, true, false, not, cond, ◌||◌, false≢true, true≢false
+from std.List use List, [], ◌∷◌, length
+from std.Nat use ℕ, suc, ◌≤◌, ◌<◌, ◌+◌, ◌*◌, add-le-add, le_refl, zero-le
+from std.Nat use le_trans, le_of_eq, mul-add, mul-one, mul-le-mul_left
+from std.Nat use add_right_comm, add-lt-add_of_le_of_lt
+from std.Path use refl, ap, sym, ◌≡◌, ◌∙◌
+from firsthit use Listed, total, fee
+from disjoint use Site, Fits, Wrong, Sufficient
+from packing use Trace
+from cycles use Segment, Prepaid, increase, more-than, required, clock-bound, clocks
+
+abbrev flip : Bool → Bool → Bool
+flip a b = cond a (not b) b
+
+abbrev diff : Bool → Bool → Bool
+diff false b = b
+diff true b = not b
+
+abbrev clip : Bool → Bool → Bool
+clip b u = cond b false u
+
+abbrev inc : ℕ → Bool → Bool → Bool → ℕ
+inc p u a v = cond u 0 (cond (a || v) p 0)
+
+-- A positive reference word can be omitted from both reserves. A quiet
+-- step cannot visit it, and its price for the reset count is zero.
+initial : (q : ℕ) (b u : Bool) →
+    cond (clip b u) (cond b q 1) 0 ≤ cond u (cond b 0 1) 0
+initial q false u = le_refl (cond u 1 0)
+initial q true u = zero-le
+
+transfer : (q : ℕ) (b u a v : Bool) → (a ≡ true → b ≡ false) →
+    inc (cond b q 1) (clip b u) (flip a false) (clip b v) ≤ inc (cond b 0 1) u a v
+transfer q false u false v same = le_refl (inc 1 u false v)
+transfer q false u true v same = le_refl (inc 1 u true v)
+transfer q true u false v same = zero-le
+transfer q true u true v same = absurd (true≢false (same refl))
+
+bound : {W : Type 0} (p r : W → ℕ) → ((c : W) → p c ≤ r c) →
+    (cs : List W) → total p cs ≤ total r cs
+bound p r h [] = zero-le
+bound p r h (c ∷ cs) = add-le-add (bound p r h cs) (h c)
+
+priced : (q : ℕ) (b : Bool) → 1 ≤ q → cond b q 1 ≤ q
+priced q false pos = pos
+priced q true pos = le_refl q
+
+unit : (p q : ℕ) (b a : Bool) → p ≤ q →
+    cond (diff b (flip a b)) p 0 ≤ q * cond a 1 0
+unit p q false false small = zero-le
+unit p q true false small = zero-le
+unit p q false true small = le_trans small (le_of_eq (sym (mul-one q)))
+unit p q true true small = le_trans small (le_of_eq (sym (mul-one q)))
+
+different : (b : Bool) → b ≡ not b → ⊥
+different false = false≢true
+different true = true≢false
+
+-- A positive contributes q to the reading total and nothing to the
+-- reset total. A negative contributes one to each.
+split : (q high low : ℕ) (b : Bool) →
+    (q * high + low) + cond b q 1 ≡ q * (high + cond b 1 0) + (low + cond b 0 1)
+split q high low false = refl
+split q high low true = add_right_comm (q * high) low q
+
+mod _ {W : Type 0} (f : W → Bool) where
+    abbrev pub bank : W → ℕ
+    bank c = cond (f c) 0 1
+
+    abbrev pub rates : ℕ → W → ℕ
+    rates q c = cond (f c) q 1
+
+    abbrev pub positives : List W → ℕ
+    positives = total (λ c. cond (f c) 1 0)
+
+    partition : (q : ℕ) (cs : List W) →
+        total (rates q) cs ≡ q * positives cs + total bank cs
+    partition q [] = refl
+    partition q (c ∷ cs) = ap (λ x. x + rates q c) (partition q cs) ∙
+        split q (positives cs) (total bank cs) (f c)
+
+    pub threshold : (q : ℕ) (cs : List W) (r : ℕ) → q * r < total bank cs →
+        q * (positives cs + r) < total (rates q) cs
+    threshold q cs r strict =
+        le_trans (le_of_eq (ap suc (mul-add q (positives cs) r)))
+            (le_trans (add-lt-add_of_le_of_lt (le_refl (q * positives cs)) strict)
+                (le_of_eq (sym (partition q cs))))
+
+abbrev pub tables : {W : Type 0} → (W → Bool) → W → Bool
+tables g = g
+
+mod _ {W : Type 0} (f : W → Bool) (tag : W → W → Bool) where
+    abbrev pub rival : W → W → Bool
+    rival c w = flip (tag c w) (f w)
+
+    apart : (c w : W) → tag c w ≡ false → f w ≡ rival c w
+    apart c w off = ap (λ b. flip b (f w)) (sym off)
+
+    raw : (q : ℕ) → 1 ≤ q → (w : W) (xs : List W) →
+        total (λ c. cond (diff (f w) (rival c w)) (rates f q c) 0) xs ≤
+        q * fee tag (λ _. 1) xs w
+    raw q pos w [] = zero-le
+    raw q pos w (c ∷ cs) =
+        le_trans (add-le-add (raw q pos w cs)
+            (unit (rates f q c) q (f w) (tag c w) (priced q (f c) pos)))
+            (le_of_eq (sym (mul-add q (fee tag (λ _. 1) cs w) (cond (tag c w) 1 0))))
+
+    mod _ {S : Type 0} (arc : S → W → S → Type 0) (reset : S → Type 0)
+          (cs : List W) (q : ℕ) (live : S → Type 0)
+          (credit : S → ℕ) (reserve : S → W → Bool) where
+        abbrev quiet : S → W → Bool
+        quiet s c = clip (f c) (reserve s c)
+
+        mod _ (positive : 1 ≤ q)
+              (same : (c w : W) → tag c w ≡ true → c ≡ w)
+              (single : (w : W) → fee tag (λ _. 1) cs w ≤ 1)
+              (cert : Segment arc reset tag (bank f) cs q live credit reserve) where
+            pub readings : Prepaid arc reset f rival (rates f q) cs q live credit quiet
+            readings = ((λ s start. ((cert.0 s start).0,le_trans
+                    (bound (λ c. cond (quiet s c) (rates f q c) 0)
+                        (λ c. cond (reserve s c) (bank f c) 0)
+                        (λ c. initial q (f c) (reserve s c)) cs) (cert.0 s start).1),
+                cert.1, λ s w t edge active.
+                    let step = cert.2 s w t edge.0 active in
+                    (step.0,le_trans (add-le-add (le_refl (credit s))
+                        (bound (increase (rates f q) quiet s (λ c. rival c w) t)
+                            (increase (bank f) reserve s (λ c. tag c w) t)
+                            (λ c. le_trans (le_of_eq (ap
+                                (λ b. inc (rates f q c) (quiet s c) (flip (tag c w) b) (quiet t c))
+                                edge.1))
+                                (transfer q (f c) (reserve s c) (tag c w) (reserve t c)
+                                    (λ hit. ap f (same c w hit) ∙ edge.1))) cs)) step.1)),
+                λ _ w _ _. le_trans (raw q positive w cs)
+                    (le_trans (mul-le-mul_left q (single w)) (le_of_eq (mul-one q))))
+
+            mod _ (diagonal : (c : W) → tag c c ≡ true)
+                  {D : Type 0} (drive : D → List W)
+                  (paths : (d : D) → (t : S) × Trace arc reset t (drive d)) where
+                wrong : (c : W) → Listed c cs → Wrong drive f rival (λ x. Listed x cs) c
+                wrong c member = (c,member,λ eq. different (f c)
+                    (eq ∙ ap (λ a. flip a (f c)) (diagonal c)))
+
+                fits : (c : W) (ss : List (Site D)) →
+                    Fits drive f rival (λ x. Listed x cs) c ss →
+                    Fits drive f tables (λ x. Listed x cs) (rival c) ss
+                fits c [] ok = tt
+                fits c (s ∷ ss) ok = (ok.0,fits c ss ok.1)
+
+                -- r and k may differ. The checker accepts each claimed
+                -- improvement exactly when the corresponding strict test holds.
+                pub joint : (ds : List D) → ((d : D) → Listed d ds) →
+                    (ss : List (Site D)) → Sufficient drive f tables (λ x. Listed x cs) ss →
+                    (r k : ℕ) → q * r < total (bank f) cs → q * k < total (bank f) cs →
+                    (positives f cs + suc r ≤ length ss) × (length cs + suc k ≤ clocks drive ds)
+                joint ds included ss exact r k read clock =
+                    let tests = λ (c : W) (ok : Fits drive f rival (λ x. Listed x cs) c ss).
+                        exact (rival c) (fits c ss ok) in
+                    let full = required tag f rival apart drive (λ x. Listed x cs) ds included
+                        cs wrong ss tests in
+                    (more-than arc reset f rival (rates f q) cs q live credit quiet readings
+                        (λ x. Listed x cs) drive paths wrong (positives f cs + r)
+                        (threshold f q cs r read) ss tests,
+                     clock-bound arc reset tag (bank f) cs q live credit reserve
+                        cert single drive paths ds full k clock)

@@ -207,6 +207,7 @@ JOBS = [
             "minimum",
         ),
     ),
+    ("visits", "theory/visits/Lib.antt", (), ("readings", "threshold", "joint")),
     (
         "eleven",
         "theory/eleven/Lib.antt",
@@ -1657,6 +1658,7 @@ def check(args, folder):
             ),
             "issued": ("firsthit", "cube", "rawbound", "readcount", "commands"),
             "cycles": ("firsthit", "disjoint", "packing", "capacity"),
+            "visits": ("firsthit", "disjoint", "packing", "capacity", "cycles"),
             "eleven": ("firsthit", "disjoint", "packing", "capacity"),
             "wide": ("firsthit", "disjoint", "packing", "capacity", "eleven", "commands"),
             "disjoint": ("firsthit",),
