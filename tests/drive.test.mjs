@@ -23,7 +23,7 @@ test("The offline page pins its complete script and needs no network connection"
   assert.ok(html.includes("script-src 'sha256-"+sha(script).digest("base64")+"'"));
   assert.ok(html.includes("default-src 'none'"));
   assert.ok(!html.includes("connect-src"));
-  assert.deepEqual(items.map(x=>x.slug),["quiet-cube","quiet-boolean","free-boolean","long","short","window-boolean","wide-boolean"]);
+  assert.deepEqual(items.map(x=>x.slug),["quiet-cube","quiet-boolean","free-boolean","long","short","window-boolean","wide-boolean","burst-boolean"]);
   assert.equal(model.path([0,0,1,0]),"M0 36 H100 H200 V8 H300 V36 H400");
 });
 
@@ -63,14 +63,14 @@ function oracle(r) {
   return chosen=>Array.from(distribution).reduce((n,[mask,count])=>n+((mask&chosen)?0:count),0);
 }
 
-for(const item of items) {
+for(const item of items.slice(0,-1)) {
   test(item.slug+" · counts and deletion witnesses for every subset",()=>{
     const {r}=item, expect=oracle(r), counter=model.counter(r);
-    assert.equal(counter.total,expect(0));
+    assert.equal(Number(counter.total),expect(0));
     const n=r.readings.length;
     for(let mask=0;mask<2**n;mask++){
       const keep=new Set(r.readings.map((_,i)=>i).filter(i=>mask&(1<<i)));
-      const actual=counter.matches(keep);
+      const actual=Number(counter.matches(keep));
       assert.equal(actual,expect(mask));
       const file=model.experiment(item,0,keep);
       assert.ok(file.endsWith(r.readings[0].monitor));
@@ -91,7 +91,7 @@ for(const item of items) {
         assert.equal(responses[edge-1][signal]!==r.steps[edge-1][signal],i===j);
       });
     });
-    assert.equal(model.counter({...r,legal_words:Array(17)}),null);
+    assert.equal(model.counter({...r,legal_words:Array(257)}),null);
   });
 }
 
@@ -292,4 +292,142 @@ test("Local reports open with the certified selection, show budget failures and 
   assert.equal(text("result"),"Conclusive");
   click("resolve");
   assert.equal(text("result"),"Ambiguous");
+});
+
+// This particular minimum drive visits each word exactly once. Instead of
+// inclusion-exclusion, simulate at most 16 local tables per reset interval,
+// then multiply the independent counts. Check every subset of the 12 reads.
+test("The 32-bank drive · exact survivors, forced bits and one-step splits",()=>{
+  const item=items.at(-1), {r}=item, model32=model.counter(r);
+  const segments=[];
+  const positions=new Set();
+  r.steps.forEach((step,i)=>{
+    if(!step)segments.push([]);
+    else{
+      assert.ok(!positions.has(step.word));
+      positions.add(step.word);
+      segments.at(-1).push({step,slot:r.readings.findIndex(x=>x.edge===i+1)});
+    }
+  });
+  assert.equal(segments.length,11);
+  assert.equal(positions.size,33);
+  assert.equal(model32.total,8589934592n);
+  const n=r.readings.length;
+  const groups=segments.map(segment=>{
+    assert.ok(segment.length<=4);
+    const tables=[];
+    for(let t=0;t<2**segment.length;t++){
+      let sticky=0,failed=0;
+      segment.forEach(({step,slot},j)=>{
+        sticky|=t>>j&1;
+        if(slot>=0 && sticky!==step.sticky)failed+=2**slot;
+      });
+      tables.push({t,failed});
+    }
+    return {segment,tables};
+  });
+  const totals=[];
+  for(let mask=0;mask<2**n;mask++){
+    let count=1n;
+    const cell=new Map();
+    for(const {segment,tables} of groups){
+      const pass=tables.filter(x=>!(x.failed&mask));
+      count*=BigInt(pass.length);
+      segment.forEach(({step},j)=>{
+        const values=new Set(pass.map(({t})=>t>>j&1));
+        cell.set(step.word,values.size===2?null:[...values][0]);
+      });
+    }
+    totals.push(count);
+    const chosen=new Set(r.readings.map((_,i)=>i).filter(i=>mask&(1<<i)));
+    assert.equal(model32.matches(chosen),count);
+    assert.deepEqual([...model32.cells(chosen)],r.legal_words.map(w=>cell.get(w)));
+  }
+  assert.equal(totals.at(-1),1n);
+  for(let mask=0;mask<totals.length;mask++){
+    const chosen=new Set();
+    let best=null;
+    for(let i=0;i<n;i++){
+      if(mask&(1<<i)){chosen.add(i);continue;}
+      const agree=totals[mask|(1<<i)], differ=totals[mask]-agree;
+      const worst=agree>differ?agree:differ;
+      if(!best || worst<best.worst)best={i,agree,differ,worst};
+    }
+    const next=model32.split(chosen);
+    assert.deepEqual(next?{...next}:null,best);
+  }
+  assert.equal(totals[4094],15n);
+  assert.equal(totals[4093],2n);
+});
+
+test("Overlapping high prefixes, repeated words, direct sites and wide arithmetic",()=>{
+  // No assumption of disjoint segments here. Only three of 256 words
+  // appear, so check the eight assignments and scale by the exact free factor.
+  const words=Array.from({length:256},(_,x)=>x.toString(2).padStart(8,"0"));
+  const sequence=[null,0,1,0,null,2,1,null,0,2];
+  let sticky=0;
+  const steps=sequence.map(x=>{
+    if(x===null){sticky=0;return null;}
+    const alarm=Number(x===1);
+    sticky|=alarm;
+    return {word:words[x],alarm,sticky};
+  });
+  const readings=[{edge:4,signal:"sticky"},{edge:7,signal:"sticky"},
+    {edge:9,signal:"alarm"},{edge:10,signal:"sticky"},{edge:3,signal:"alarm"}];
+  const trial={legal_words:words,steps,readings,alarm_family:"boolean"};
+  const wide=model.counter(trial);
+  for(let mask=0;mask<32;mask++){
+    const selected=new Set(readings.map((_,i)=>i).filter(i=>(mask>>i)&1));
+    const pass=[];
+    for(let t=0;t<8;t++){
+      let latch=0;
+      const run=sequence.map(x=>{
+        if(x===null){latch=0;return null;}
+        const alarm=t>>x&1;
+        latch|=alarm;
+        return {alarm,sticky:latch};
+      });
+      if(readings.every(({edge,signal},i)=>!selected.has(i)||run[edge-1][signal]===steps[edge-1][signal]))
+        pass.push(t);
+    }
+    assert.equal(wide.matches(selected),BigInt(pass.length)<<253n);
+    const cells=wide.cells(selected);
+    for(let j=0;j<3;j++){
+      const values=new Set(pass.map(t=>t>>j&1));
+      assert.equal(cells[j],values.size===1?[...values][0]:null);
+    }
+    assert.ok(cells.slice(3).every(x=>x===null));
+  }
+  assert.equal(model.counter({...trial,readings:Array(13).fill(readings[0])}),null);
+  assert.equal(model.counter({...trial,alarm_family:"cube"}),null);
+});
+
+test("A missed low leaves denial open despite a high sticky sample",{skip},async()=>{
+  const {text,click,get}=await load({lab:true,items},380,"?case=burst-boolean");
+  assert.equal(text("title"),"32 banks, twelve readings");
+  assert.equal(text("verdict"),"14 faults fit");
+  assert.match(text("reason"),/15 of 8,589,934,592/);
+  assert.equal(text("length"),"44 · minimum at any raw budget");
+  assert.equal(text("word-32"),"100000?");
+  assert.match(text("word-title"),/4 of 33/);
+  assert.equal(text("take-split"),"Use sticky after edge 4 = 0");
+  assert.match(text("split-hint"),/Reading 0 leaves 1 behavior\. Reading 1 leaves 14/);
+  click("take-split");
+  assert.equal(text("word-32"),"1000001");
+  assert.equal(text("verdict"),"Only the reference fits");
+  assert.equal(get("split").hidden,true);
+  click("price-1");
+  assert.equal(text("verdict"),"1 fault fits");
+  assert.equal(text("word-32"),"100000?");
+  assert.equal(text("take-split"),"Use sticky after edge 5 = 1");
+  click("word-32");
+  assert.equal(text("cursor"),"Edge 5");
+  assert.equal(text("pins"),"100000");
+  assert.equal(text("fraction"),"11 / 12 reads");
+  click("clear");
+  assert.equal(text("verdict"),"8,589,934,591 faults fit");
+  assert.match(text("word-title"),/33 of 33/);
+  for(let i=0;i<12;i++)click("take-split");
+  assert.equal(text("result"),"Conclusive");
+  assert.match(text("price-result"),/^35 of 35/);
 });

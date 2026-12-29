@@ -103,11 +103,11 @@ class PriceTests(unittest.TestCase):
             with self.assertRaises(QuestionLimit):
                 trial._clock(c, route, 18, 18, None)
         with patch.object(trial, "clock_question", side_effect=[QuestionLimit("size"), clock]):
-            self.assertEqual(trial._clock(c, small, 13, 18, rec), (small, 13, clock))
+            self.assertEqual(trial._clock(c, small, 13, 18, rec["read_capacity"]), (small, 13, clock))
         with patch.object(trial, "capacity_bound", side_effect=QuestionLimit("size")):
             self.assertEqual(trial._read_bound(c, packed, 7, None, Budget(), rec), (2, {}, None))
             with self.assertRaises(QuestionLimit):
-                trial._read_bound(c, packed, 7, {"read_capacity": rec}, Budget())
+                trial._read_bound(c, packed, 7, rec, Budget())
 
     def test_semantic_and_shape_controls(self):
         c = boot()

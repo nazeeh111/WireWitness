@@ -73,6 +73,11 @@ CASES = {
         "Two setup slots, eleven banks and one denial code. Try catching every error with six readings. The point totals below the waveform show why one more is essential.",
         (18, 0, 7),
     ),
+    "burst-boolean": (
+        "32 banks · Boolean · 44 clocks",
+        "Start at any bank. The next request locks a pair until denial or reset. A burst can run forever and still visit only three banks. Turn the sticky reading at edge 4 back on to rule out 14 wrong alarms.",
+        (44, 0, 12),
+    ),
 }
 
 
@@ -86,6 +91,7 @@ def project_files(slug):
             "free-boolean": AXIS,
             "window-boolean": RESERVE.parent / "boot_window",
             "wide-boolean": RESERVE.parent / "boot_window",
+            "burst-boolean": RESERVE.parent / "burst_window",
         }.get(slug, RESERVE)
         project = (folder / ("wide.json" if slug == "wide-boolean" else "project.json")).read_bytes()
         files = {k: (folder / k).read_bytes() for k in json.loads(project)["sources"]}
@@ -174,6 +180,7 @@ def fresh(slug, folder):
         "short": ["--raw-budget", "2"],
         "window-boolean": ["--keep-pins"],
         "wide-boolean": ["--keep-pins"],
+        "burst-boolean": ["--keep-pins"],
     }.get(slug, [])
     run(
         [
