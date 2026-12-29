@@ -50,16 +50,28 @@ def _reference(c, rows):
     return all(any(c.table[w] for w in row.support) == row.value for row in rows)
 
 
-def _schedule(plan, steps, total, low):
+def _schedule(c, result, plan, steps, total, low):
+    lower = infer.clock_bound(c, result, plan).lower
+    require(lower <= len(steps), "Follow-up is shorter than its clock lower bound")
     order = []
     for i, step in enumerate(steps, 1):
         if step and (step["raw"] or step["read"]):
             q = plan[len(order)]
-            order.append({"edge": i, "signal": q.signal, "word": q.word, "moves": list(q.path)})
+            order.append(
+                {
+                    "edge": i,
+                    "signal": q.signal,
+                    "word": q.word,
+                    "moves": list(q.path),
+                    "reset": q.reset,
+                }
+            )
     out = {
         "minimum_readings": len(plan),
         "minimum_direct": sum(q.raw for q in plan),
         "clocks": len(steps),
+        "clock_lower": lower,
+        "clock_optimal": lower == len(steps),
         "tests": order,
         "steps": steps,
     }
@@ -115,7 +127,7 @@ class Diagnosis:
         if result.conflict is None:
             reach, plan = infer.recovery(c, result, low)
             follow = infer.commands(c, plan)
-            summary["recovery"] = _schedule(plan, follow, total, low)
+            summary["recovery"] = _schedule(c, result, plan, follow, total, low)
         else:
             reach = frozenset()
         self.problems.extend(claims(c, steps, rows, result, reach, plan))
@@ -215,6 +227,10 @@ def describe(r):
     p = r["recovery"]
     print(
         f"  Identify with {p['minimum_readings']} readings, {p['minimum_direct']} direct. Both are worst-case minima."
+    )
+    reason = "minimum" if p["clock_optimal"] else f"lower bound {p['clock_lower']}"
+    print(
+        f"  Follow-up length  {p['clocks']} clocks including resets ({reason} at minimum direct access)"
     )
     first = p["tests"][0]
     print(
