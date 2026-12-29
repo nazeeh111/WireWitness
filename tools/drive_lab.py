@@ -73,6 +73,11 @@ CASES = {
         "Two setup slots, eleven banks and one denial code. Try catching every error with six readings. The point totals below the waveform show why one more is essential.",
         (18, 0, 7),
     ),
+    "grant-boolean": (
+        "Arbiter · Boolean · 11 clocks",
+        "A grant stalls on port zero. The last sticky bit says the trigger fired, but 1,023 different alarms could have fired. Compare the two readings to see when direct access becomes essential.",
+        (11, 0, 2),
+    ),
     "burst-boolean": (
         "32 banks · Boolean · 44 clocks",
         "Start at any bank. The next request locks a pair until denial or reset. A burst can run forever and still visit only three banks. Turn the sticky reading at edge 4 back on to rule out 14 wrong alarms.",
@@ -92,8 +97,12 @@ def project_files(slug):
             "window-boolean": RESERVE.parent / "boot_window",
             "wide-boolean": RESERVE.parent / "boot_window",
             "burst-boolean": RESERVE.parent / "burst_window",
+            "grant-boolean": ROOT / "integration/arbiter",
         }.get(slug, RESERVE)
-        project = (folder / ("wide.json" if slug == "wide-boolean" else "project.json")).read_bytes()
+        filename = {"wide-boolean": "wide.json", "grant-boolean": "trial.json"}.get(
+            slug, "project.json"
+        )
+        project = (folder / filename).read_bytes()
         files = {k: (folder / k).read_bytes() for k in json.loads(project)["sources"]}
         files["project.json"] = project
     files.update(lab_notices())
@@ -181,6 +190,7 @@ def fresh(slug, folder):
         "window-boolean": ["--keep-pins"],
         "wide-boolean": ["--keep-pins"],
         "burst-boolean": ["--keep-pins"],
+        "grant-boolean": ["--keep-pins"],
     }.get(slug, [])
     run(
         [
