@@ -1,0 +1,490 @@
+-- One Boolean bit per priced rival. A quiet history v reaching state s
+-- pays for v union reserve(s). Tickets can cover a whole quiet cycle.
+from std.Bool use Bool, true, false, not, cond, ◌||◌, false≢true, true≢false
+from std.List use List, [], ◌∷◌, length, drop
+from std.Nat use ℕ, zero, suc, ◌≤◌, ◌<◌, ◌+◌, ◌*◌, lt_of_mul-lt-mul_left
+from std.Nat use le_refl, zero-le, le_trans, le_of_eq, le-add_right, le-add_left
+from std.Nat use add-le-add, add_assoc, add_right_comm, le_step, not-suc-le_self
+from std.Path use refl, ap, sym, subst, ◌≡◌, ◌∙◌
+from std.Logic use inl, inr, ◌⊎◌
+from firsthit use Listed, total, fee, latched, Covers, Occurs, collect
+from disjoint use Site, Fits, Diff, Wrong, Sufficient, level
+from packing use Trace
+from capacity use weighted-reading-bound, Local, Word, red, green, blue, denied
+
+abbrev marked : Bool → Bool → Bool
+marked false a = a
+marked true a = not a
+
+abbrev unit-cost : ℕ → Bool → ℕ
+unit-cost p b = cond b p 0
+
+abbrev extra : ℕ → Bool → Bool → Bool → ℕ
+extra p u a v = cond u 0 (unit-cost p (a || v))
+
+-- One rival's charge after a quiet step. x is its previous sticky bit,
+-- a is its alarm, and u,v are the two reserve bits. No history is stored.
+quiet-step : (p : ℕ) (x a u v : Bool) →
+    unit-cost p ((x || a) || v) ≤ unit-cost p (x || u) + extra p u a v
+quiet-step p true a u v = le-add_right p (extra p u a v)
+quiet-step p false a false v = le-add_left (unit-cost p (a || v)) 0
+quiet-step p false true true v = le_refl p
+quiet-step p false false true true = le_refl p
+quiet-step p false false true false = zero-le
+
+subset : (p : ℕ) (x u : Bool) → unit-cost p x ≤ unit-cost p (x || u)
+subset p true u = le_refl p
+subset p false u = zero-le
+
+rise : (p : ℕ) (x a : Bool) → unit-cost p (not (x || a)) ≤ unit-cost p (not a)
+rise p true a = zero-le
+rise p false a = le_refl (unit-cost p (not a))
+
+stay : (p : ℕ) (x a : Bool) → unit-cost p (not (x || a)) ≤ unit-cost p (not x)
+stay p true a = zero-le
+stay p false true = zero-le
+stay p false false = le_refl p
+
+mod _ {C : Type 0} where
+    bound : (p q : C → ℕ) → ((c : C) → p c ≤ q c) →
+        (cs : List C) → total p cs ≤ total q cs
+    bound p q h [] = zero-le
+    bound p q h (c ∷ cs) = add-le-add (bound p q h cs) (h c)
+
+    combine : (a b c d : ℕ) → (a + b) + (c + d) ≤ (a + c) + (b + d)
+    combine a b c d = le_of_eq (sym (add_assoc (a + b) c d) ∙
+        ap (λ z. z + d) (add_right_comm a b c) ∙ add_assoc (a + c) b d)
+
+    union : (p q r : C → ℕ) → ((c : C) → p c ≤ q c + r c) →
+        (cs : List C) → total p cs ≤ total q cs + total r cs
+    union p q r h [] = zero-le
+    union p q r h (c ∷ cs) =
+        le_trans (add-le-add (union p q r h cs) (h c))
+            (combine (total q cs) (total r cs) (q c) (r c))
+
+    none : (cs : List C) → total (λ _. 0) cs ≤ 0
+    none [] = zero-le
+    none (c ∷ cs) = none cs
+
+-- A segment carries one visit bit for each candidate. The OR fold
+-- here is a mathematical set of visits, independent of the monitor.
+abbrev pub seen : {W C : Type 0} → (C → W → Bool) → C → List W → Bool
+seen tag c xs = latched (tag c) xs
+
+abbrev pub booking : {S C : Type 0} → (C → ℕ) → (S → C → Bool) →
+    S → (C → Bool) → C → ℕ
+booking price reserve s x c = unit-cost (price c) (x c || reserve s c)
+
+abbrev pub increase : {S C : Type 0} → (C → ℕ) → (S → C → Bool) →
+    S → (C → Bool) → S → C → ℕ
+increase price reserve s a t c = extra (price c) (reserve s c) (a c) (reserve t c)
+
+mod _ {S C : Type 0} (price : C → ℕ) (cs : List C)
+      (credit : S → ℕ) (reserve : S → C → Bool) where
+    extend : (s t : S) (x a : C → Bool) →
+        total (booking price reserve s x) cs ≤ credit s →
+        credit s + total (increase price reserve s a t) cs ≤ credit t →
+        total (booking price reserve t (λ c. x c || a c)) cs ≤ credit t
+    extend s t x a prior move =
+        le_trans (union (booking price reserve t (λ c. x c || a c))
+            (booking price reserve s x) (increase price reserve s a t)
+            (λ c. quiet-step (price c) (x c) (a c) (reserve s c) (reserve t c)) cs)
+            (le_trans (add-le-add prior (le_refl (total (increase price reserve s a t) cs))) move)
+
+    release : (s : S) (x : C → Bool) → total (booking price reserve s x) cs ≤ credit s →
+        total (λ c. unit-cost (price c) (x c)) cs ≤ credit s
+    release s x prior = le_trans (bound (λ c. unit-cost (price c) (x c))
+        (booking price reserve s x) (λ c. subset (price c) (x c) (reserve s c)) cs) prior
+
+-- No reference or alarm here. Any edge can mark any number of goals.
+-- A per-edge cap need not be supplied, even for edges after a first rise.
+mod _ {S W C : Type 0} (arc : S → W → S → Type 0) (reset : S → Type 0)
+      (tag : C → W → Bool) (price : C → ℕ) (cs : List C)
+      (q : ℕ) (live : S → Type 0) (credit : S → ℕ) (reserve : S → C → Bool) where
+    abbrev pub Segment : Type 0
+    Segment =
+        ((s : S) → reset s → live s × (total (λ c. unit-cost (price c) (reserve s c)) cs ≤ credit s)) ×
+        ((s : S) → live s → credit s ≤ q) ×
+        ((s : S) (w : W) (t : S) → arc s w t → live s →
+            live t × (credit s + total (increase price reserve s (λ c. tag c w) t) cs ≤ credit t))
+
+    mod _ (cert : Segment) where
+        pub ledger : (t : S) (xs : List W) → Trace arc reset t xs →
+            live t × (total (booking price reserve t (λ c. seen tag c xs)) cs ≤ credit t)
+        ledger t [] path = cert.0 t path
+        ledger t (w ∷ xs) path =
+            let old = ledger path.0 xs path.2 in
+            let step = cert.2 path.0 w t path.1 old.0 in
+            (step.0,extend price cs credit reserve path.0 t
+                (λ c. seen tag c xs) (λ c. tag c w) old.1 step.1)
+
+        pub distinct : (t : S) (xs : List W) → Trace arc reset t xs → fee (seen tag) price cs xs ≤ q
+        distinct t xs path =
+            let h = ledger t xs path in
+            le_trans (release price cs credit reserve t (λ c. seen tag c xs) h.1) (cert.1 t h.0)
+
+        mod _ {D : Type 0} (drive : D → List W)
+              (paths : (d : D) → (s : S) × Trace arc reset s (drive d)) where
+            per-reset : (ds : List D) →
+                total (fee (λ c d. seen tag c (drive d)) price cs) ds ≤ q * length ds
+            per-reset [] = zero-le
+            per-reset (d ∷ ds) =
+                add-le-add (per-reset ds) (distinct (paths d).0 (drive d) (paths d).1)
+
+            pub reset-bound : (ds : List D) → Covers (λ c d. seen tag c (drive d)) cs ds →
+                total price cs ≤ q * length ds
+            reset-bound ds full = le_trans
+                (collect (λ c d. seen tag c (drive d)) price cs ds full) (per-reset ds)
+
+-- An ordinary edge can meet at most one listed goal. This condition
+-- rejects duplicate reachable labels, including any double-counted goal.
+mod _ {W C : Type 0} (tag : C → W → Bool) (cs : List C)
+      (single : (w : W) → fee tag (λ _. 1) cs w ≤ 1) where
+    visit : (x a : Bool) → unit-cost 1 (x || a) ≤ unit-cost 1 x + unit-cost 1 a
+    visit true a = le-add_right 1 (unit-cost 1 a)
+    visit false a = le-add_left (unit-cost 1 a) 0
+
+    per-word : (xs : List W) → fee (seen tag) (λ _. 1) cs xs ≤ length xs
+    per-word [] = none cs
+    per-word (w ∷ xs) =
+        le_trans (union (λ c. unit-cost 1 (seen tag c (w ∷ xs)))
+            (λ c. unit-cost 1 (seen tag c xs)) (λ c. unit-cost 1 (tag c w))
+            (λ c. visit (seen tag c xs) (tag c w)) cs)
+            (add-le-add (per-word xs) (single w))
+
+    mod _ {D : Type 0} (drive : D → List W) where
+        ordinary : (ds : List D) → total (fee (λ c d. seen tag c (drive d)) (λ _. 1) cs) ds ≤
+            total (λ d. length (drive d)) ds
+        ordinary [] = zero-le
+        ordinary (d ∷ ds) = add-le-add (ordinary ds) (per-word (drive d))
+
+        units : (xs : List C) → length xs ≤ total (λ _. 1) xs
+        units [] = zero-le
+        units (x ∷ xs) = add-le-add (units xs) (le_refl 1)
+
+        pub word-bound : (ds : List D) → Covers (λ c d. seen tag c (drive d)) cs ds →
+            length cs ≤ total (λ d. length (drive d)) ds
+        word-bound ds full = le_trans (units cs)
+            (le_trans (collect (λ c d. seen tag c (drive d)) (λ _. 1) cs ds full) (ordinary ds))
+
+-- One clear per segment, including the first. To prove at least b+1
+-- clears, provide the strict integer comparison q * b < total price.
+abbrev pub clocks : {D W : Type 0} → (D → List W) → List D → ℕ
+clocks drive ds = total (λ d. length (drive d)) ds + length ds
+
+mod _ {S W C : Type 0} (arc : S → W → S → Type 0) (reset : S → Type 0)
+      (tag : C → W → Bool) (price : C → ℕ) (cs : List C)
+      (q : ℕ) (live : S → Type 0) (credit : S → ℕ) (reserve : S → C → Bool) where
+    pub clock-bound : Segment arc reset tag price cs q live credit reserve →
+        ((w : W) → fee tag (λ _. 1) cs w ≤ 1) →
+        {D : Type 0} (drive : D → List W) →
+        ((d : D) → (s : S) × Trace arc reset s (drive d)) →
+        (ds : List D) → Covers (λ c d. seen tag c (drive d)) cs ds →
+        (b : ℕ) → q * b < total price cs → length cs + suc b ≤ clocks drive ds
+    clock-bound cert single drive paths ds full b strict =
+        add-le-add (word-bound tag cs single drive ds full)
+            (lt_of_mul-lt-mul_left q {m = b} {n = length ds}
+                (le_trans strict (reset-bound arc reset tag price cs q live credit reserve
+                    cert drive paths ds full)))
+
+-- Reading prices use the same booking invariant only on quiet arcs.
+mod _ {S W C : Type 0} (arc : S → W → S → Type 0) (reset : S → Type 0)
+      (f : W → Bool) (alarm : C → W → Bool) (price : C → ℕ) (cs : List C)
+      (q : ℕ) (low : S → Type 0) (credit : S → ℕ) (reserve : S → C → Bool) where
+    abbrev cost : Bool → (C → Bool) → C → ℕ
+    cost r x c = unit-cost (price c) (marked r (x c))
+
+    abbrev direct : W → C → Bool
+    direct w c = alarm c w
+
+    abbrev pub Prepaid : Type 0
+    Prepaid =
+        Segment (λ s w t. arc s w t × (f w ≡ false)) reset alarm price cs q low credit reserve ×
+        ((s : S) (w : W) (t : S) → arc s w t → total (cost (f w) (direct w)) cs ≤ q)
+
+    abbrev Safe : S → Bool → (C → Bool) → Type 0
+    Safe t false v = low t × (total (booking price reserve t v) cs ≤ credit t)
+    Safe t true v = total (cost true v) cs ≤ q
+
+    mod _ (checked : Prepaid) where
+        advance : (s t : S) (old now : Bool) (x a : C → Bool) →
+            Safe s old x → total (cost now a) cs ≤ q →
+            (low s → now ≡ false → low t × (credit s + total (increase price reserve s a t) cs ≤ credit t)) →
+            Safe t (old || now) (λ c. x c || a c)
+        advance s t false false x a prior cap move =
+            let step = move prior.0 refl in
+            (step.0, extend price cs credit reserve s t x a prior.1 step.1)
+        advance s t false true x a prior cap move =
+            le_trans (bound (cost true (λ c. x c || a c)) (cost true a)
+                (λ c. rise (price c) (x c) (a c)) cs) cap
+        advance s t true now x a prior cap move =
+            le_trans (bound (cost true (λ c. x c || a c)) (cost true x)
+                (λ c. stay (price c) (x c) (a c)) cs) prior
+
+        pub history : (t : S) (xs : List W) → Trace arc reset t xs →
+            Safe t (latched f xs) (λ c. latched (alarm c) xs)
+        history t [] path = checked.0.0 t path
+        history t (w ∷ xs) path =
+            advance path.0 t (latched f xs) (f w) (λ c. latched (alarm c) xs) (direct w)
+                (history path.0 xs path.2) (checked.1 path.0 w t path.1)
+                (λ live off. checked.0.2 path.0 w t (path.1,off) live)
+
+        cap : (s : S) (r : Bool) (x : C → Bool) → Safe s r x → total (cost r x) cs ≤ q
+        cap s false x h = le_trans (release price cs credit reserve s x h.1) (checked.0.1 s h.0)
+        cap s true x h = h
+
+        pub prefix : (s : S) (xs : List W) → Trace arc reset s xs → (n : ℕ) (b : Bool) →
+            total (cost (level f (drop n xs) b) (λ c. level (alarm c) (drop n xs) b)) cs ≤ q
+        prefix s xs path zero false =
+            cap s (latched f xs) (λ c. latched (alarm c) xs) (history s xs path)
+        prefix s [] path zero true = le_trans (none cs) zero-le
+        prefix s (x ∷ xs) path zero true = checked.1 path.0 x s path.1
+        prefix s [] path (suc n) false = le_trans (none cs) zero-le
+        prefix s [] path (suc n) true = le_trans (none cs) zero-le
+        prefix s (x ∷ xs) path (suc n) b = prefix path.0 xs path.2 n b
+
+        mod _ (legal : W → Type 0) {D : Type 0} (drive : D → List W)
+              (paths : (d : D) → (s : S) × Trace arc reset s (drive d)) where
+            pub all-sites : (s : Site D) → fee (Diff drive f alarm legal) price cs s ≤ q
+            all-sites s = prefix (paths s.0).0 (drive s.0) (paths s.0).1 s.1 s.2
+
+            pub global-bound : ((c : C) → Listed c cs → Wrong drive f alarm legal c) →
+                (ss : List (Site D)) → Sufficient drive f alarm legal ss →
+                total price cs ≤ q * length ss
+            global-bound wrong =
+                weighted-reading-bound drive f alarm legal price cs wrong q all-sites
+
+            pub more-than : ((c : C) → Listed c cs → Wrong drive f alarm legal c) →
+                (b : ℕ) → q * b < total price cs →
+                (ss : List (Site D)) → Sufficient drive f alarm legal ss → b < length ss
+            more-than wrong b large ss exact =
+                lt_of_mul-lt-mul_left q {m = b} {n = length ss}
+                    (le_trans large (global-bound wrong ss exact))
+
+-- A separating tag has to occur somewhere in the program. Otherwise
+-- every prefix gives identical direct and sticky answers for this rival.
+quiet : (x a : Bool) → (x || a) ≡ false → (x ≡ false) × (a ≡ false)
+quiet false a off = (refl,off)
+quiet true a off = absurd (true≢false off)
+
+cases : (x : Bool) → (x ≡ false) ⊎ (x ≡ true)
+cases false = inl refl
+cases true = inr refl
+
+mod _ {W C : Type 0} (tag : C → W → Bool) (f : W → Bool) (alarm : C → W → Bool)
+      (apart : (c : C) (w : W) → tag c w ≡ false → f w ≡ alarm c w) where
+    intact : (c : C) (xs : List W) → seen tag c xs ≡ false → (n : ℕ) (b : Bool) →
+        level f (drop n xs) b ≡ level (alarm c) (drop n xs) b
+    intact c [] off zero false = refl
+    intact c [] off zero true = refl
+    intact c [] off (suc n) false = refl
+    intact c [] off (suc n) true = refl
+    intact c (w ∷ xs) off zero true =
+        apart c w (quiet (seen tag c xs) (tag c w) off).1
+    intact c (w ∷ xs) off zero false =
+        let both = quiet (seen tag c xs) (tag c w) off in
+        ap (λ x. x || f w) (intact c xs both.0 0 false) ∙
+            ap (λ x. latched (alarm c) xs || x) (apart c w both.1)
+    intact c (w ∷ xs) off (suc n) b =
+        intact c xs (quiet (seen tag c xs) (tag c w) off).0 n b
+
+    mod _ {D : Type 0} (drive : D → List W) (legal : W → Type 0) where
+        place : (c : C) (d : D) (ds : List D) → Listed d ds → seen tag c (drive d) ≡ true →
+            Occurs (λ k. seen tag c (drive k)) ds
+        place c d [] member proof = absurd member
+        place c d (k ∷ ks) (inl at) proof =
+            inl (subst (λ x. seen tag c (drive x) ≡ true) at proof)
+        place c d (k ∷ ks) (inr later) proof = inr (place c d ks later proof)
+
+        mod _ (ds : List D) (included : (d : D) → Listed d ds) where
+            inspect : (c : C) (ss : List (Site D)) →
+                Fits drive f alarm legal c ss ⊎ Occurs (λ d. seen tag c (drive d)) ds
+            inspect c [] = inl tt
+            inspect c (s ∷ ss) = elim (cases (seen tag c (drive s.0))) [
+                inr proof ↦ inr (place c s.0 ds (included s.0) proof)
+              | inl off ↦ elim (inspect c ss) [
+                    inl fits ↦ inl (intact c (drive s.0) off s.1 s.2,fits)
+                  | inr later ↦ inr later ] ]
+
+            pub required : (cs : List C) → ((c : C) → Listed c cs → Wrong drive f alarm legal c) →
+                (ss : List (Site D)) → Sufficient drive f alarm legal ss →
+                Covers (λ c d. seen tag c (drive d)) cs ds
+            required cs wrong ss exact c member = elim (inspect c ss) [
+                inr present ↦ present
+              | inl fits ↦ let bad = wrong c member in
+                    absurd (bad.2 (exact c fits bad.0 bad.1)) ]
+
+-- A quiet merge followed by an unbounded loop. Each shared reset
+-- chooses a fresh segment. An opening red or green step locks the choice.
+-- Blue and denial may then recur arbitrarily in either order.
+abbrev origin : Word → Bool
+origin red = false
+origin green = false
+origin blue = true
+origin denied = true
+
+abbrev arc : Bool → Word → Bool → Type 0
+arc s w t = (s ≡ origin w) × (t ≡ true)
+
+abbrev reset : Bool → Type 0
+reset s = s ≡ false
+
+abbrev live : Bool → Type 0
+live s = Unit {0}
+
+abbrev legal : Word → Type 0
+legal w = Unit {0}
+
+abbrev words : List Word
+words = [ red, green, blue, denied ]
+
+abbrev tag : Word → Word → Bool
+tag red red = true
+tag red green = false
+tag red blue = false
+tag red denied = false
+tag green red = false
+tag green green = true
+tag green blue = false
+tag green denied = false
+tag blue red = false
+tag blue green = false
+tag blue blue = true
+tag blue denied = false
+tag denied red = false
+tag denied green = false
+tag denied blue = false
+tag denied denied = true
+
+abbrev hit : Word → Bool
+hit w = tag denied w
+
+abbrev rival : Word → Word → Bool
+rival c w = cond (tag c w) (not (hit w)) (hit w)
+
+abbrev rates : Word → ℕ
+rates w = cond (hit w) 2 1
+
+abbrev bank : Word → ℕ
+bank w = cond (hit w) 0 1
+
+abbrev credit : Bool → ℕ
+credit s = cond s 2 0
+
+abbrev reserve : Bool → Word → Bool
+reserve false c = false
+reserve true c = tag c blue
+
+abbrev Checks : Bool → Word → Bool → Type 0
+Checks s w t =
+    (hit w ≡ false → credit s + total (increase rates reserve s (λ c. rival c w) t) words ≤ credit t) ×
+    (credit s + total (increase bank reserve s (λ c. tag c w) t) words ≤ credit t)
+
+local-cost : (w : Word) → Checks (origin w) w true
+local-cost red = (λ _. le_refl 2,le_refl 2)
+local-cost green = (λ _. le_refl 2,le_refl 2)
+local-cost blue = (λ _. le_refl 2,le_refl 2)
+local-cost denied = (λ off. absurd (true≢false off),le_refl 2)
+
+move : (s : Bool) (w : Word) (t : Bool) → arc s w t → Checks s w t
+move s w t edge = subst (λ z. Checks z w t) (sym edge.0)
+    (subst (λ y. Checks (origin w) w y) (sym edge.1) (local-cost w))
+
+initial : (p : Word → ℕ) (s : Bool) → reset s →
+    live s × (total (λ c. unit-cost (p c) (reserve s c)) words ≤ credit s)
+initial p s edge = (tt,subst
+    (λ z. total (λ c. unit-cost (p c) (reserve z c)) words ≤ credit z) (sym edge) zero-le)
+
+ceiling : (s : Bool) → live s → credit s ≤ 2
+ceiling false _ = zero-le
+ceiling true _ = le_refl 2
+
+direct-rate : (w : Word) → total (λ c. unit-cost (rates c) (marked (hit w) (rival c w))) words ≤ 2
+direct-rate red = le_step (le_refl 1)
+direct-rate green = le_step (le_refl 1)
+direct-rate blue = le_step (le_refl 1)
+direct-rate denied = le_refl 2
+
+single : (w : Word) → fee tag (λ _. 1) words w ≤ 1
+single red = le_refl 1
+single green = le_refl 1
+single blue = le_refl 1
+single denied = le_refl 1
+
+pub prices : Prepaid arc reset hit rival rates words 2 live credit reserve
+prices = ((initial rates,ceiling,λ s w t edge _. (tt,(move s w t edge.0).0 edge.1)),
+    λ _ w _ _. direct-rate w)
+
+pub budgets : Segment arc reset tag bank words 2 live credit reserve
+budgets = (initial bank,ceiling,λ s w t edge _. (tt,(move s w t edge).1))
+
+-- No choice of scalar credits, live set, or finite cap works with
+-- these reading prices in the older occurrence-charging certificate.
+pub no-scalar : (q : ℕ) (domain : Bool → Type 0) (h : Bool → ℕ) →
+    Local arc reset hit rival rates words q domain h → ⊥
+no-scalar q domain h cert =
+    let locked = (cert.3 false red true (refl,refl) (cert.0 false refl) refl).0 in
+    not-suc-le_self (h true) (cert.3 true blue true (refl,refl) locked refl).1
+
+abbrev tables : (Word → Bool) → Word → Bool
+tables g = g
+
+apart : (c w : Word) → tag c w ≡ false → hit w ≡ rival c w
+apart c w off = ap (λ b. cond b (not (hit w)) (hit w)) (sym off)
+
+mod _ {D : Type 0} (drive : D → List Word) where
+    wrong : (c : Word) → Listed c words → Wrong drive hit rival legal c
+    wrong red _ = (red,tt,false≢true)
+    wrong green _ = (green,tt,false≢true)
+    wrong blue _ = (blue,tt,false≢true)
+    wrong denied _ = (denied,tt,true≢false)
+
+    fits : (c : Word) (ss : List (Site D)) → Fits drive hit rival legal c ss →
+        Fits drive hit tables legal (rival c) ss
+    fits c [] proof = tt
+    fits c (s ∷ ss) proof = (proof.0,fits c ss proof.1)
+
+    pub joint : ((d : D) → (t : Bool) × Trace arc reset t (drive d)) →
+        (ds : List D) → ((d : D) → Listed d ds) →
+        (ss : List (Site D)) → Sufficient drive hit tables legal ss →
+        (3 ≤ length ss) × (6 ≤ clocks drive ds)
+    joint paths ds included ss exact =
+        let tests = λ (c : Word) (ok : Fits drive hit rival legal c ss). exact (rival c) (fits c ss ok) in
+        let full = required tag hit rival apart drive legal ds included words wrong ss tests in
+        (more-than arc reset hit rival rates words 2 live credit reserve prices
+            legal drive paths wrong 2 (le_refl 5) ss tests,
+         clock-bound arc reset tag bank words 2 live credit reserve
+            budgets single drive paths ds full 1 (le_refl 3))
+
+abbrev program : Bool → List Word
+program false = [ denied, blue, red ]
+program true = [ green ]
+
+abbrev selected : List (Site Bool)
+selected = [ (false,1,false), (false,0,false), (true,0,false) ]
+
+paths : (d : Bool) → (t : Bool) × Trace arc reset t (program d)
+paths false = (true,(true,(refl,refl),(true,(refl,refl),(false,(refl,refl),refl))))
+paths true = (true,(false,(refl,refl),refl))
+
+included : (d : Bool) → Listed d [ false, true ]
+included false = inl refl
+included true = inr (inl refl)
+
+exact : Sufficient program hit tables legal selected
+exact g ok red _ = sym (quiet (g red) (g blue) (sym ok.0)).0
+exact g ok green _ = ok.1.1.0
+exact g ok blue _ = sym (quiet (g red) (g blue) (sym ok.0)).1
+exact g ok denied _ = ok.1.0 ∙ ap (λ b. b || g denied) (sym ok.0)
+
+pub minimum :
+    ((d : Bool) → (t : Bool) × Trace arc reset t (program d)) ×
+    ((d : Bool) → Listed d [ false, true ]) ×
+    Sufficient program hit tables legal selected ×
+    (length selected ≡ 3) × (clocks program [ false, true ] ≡ 6) ×
+    ((D : Type 0) (drive : D → List Word) →
+        ((d : D) → (t : Bool) × Trace arc reset t (drive d)) →
+        (ds : List D) → ((d : D) → Listed d ds) →
+        (ss : List (Site D)) → Sufficient drive hit tables legal ss →
+        (length selected ≤ length ss) × (clocks program [ false, true ] ≤ clocks drive ds))
+minimum = (paths,included,exact,refl,refl,λ D drive. joint drive)
