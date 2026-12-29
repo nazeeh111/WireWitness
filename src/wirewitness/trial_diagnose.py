@@ -301,7 +301,7 @@ def add_parser(sub):
     p.add_argument("project", type=Path)
     p.add_argument("trial", type=Path, help="original trial evidence directory")
     p.add_argument(
-        "vcd", nargs="+", type=Path, help="browser +waves captures of the same fixed monitor"
+        "vcd", nargs="+", type=Path, help="trial +waves captures of the same fixed monitor"
     )
     p.add_argument(
         "--history", type=int, choices=(0,), help="same history override used for the trial"

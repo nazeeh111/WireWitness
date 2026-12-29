@@ -440,6 +440,28 @@ class Trial:
             files["report.html"] = self.render(files)
         write_files(out, self.project.binding, files)
 
+    def experiment(self, omit):
+        """Keep the certified drive intact. Remove only named sample enables."""
+        sites = {f"{row['signal']}@{row['edge']}": row for row in self.examples}
+        require(len(set(omit)) == len(omit), "Repeated --omit reading")
+        for site in omit:
+            require(site in sites, f"Unscheduled --omit {site}. Choose from " + ", ".join(sites))
+        sample = sites[omit[0]] if omit else self.examples[0]
+        steps = [dict(s) if s else None for s in self.steps]
+        for site in omit:
+            row = sites[site]
+            steps[row["edge"] - 1]["read" if row["signal"] == "sticky" else "raw"] = False
+        bench = testbench(self.project, self.plant.inputs, self.pins, steps, waves=True)
+        fault = fault_monitor(
+            len(self.pins), sample["flips"], [w for w, y in self.c.table.items() if y], self.c.family
+        )
+        verdict = "matching selected readings" if omit else f"mismatch at edge {sample['edge']}"
+        banner = (
+            f"// Exploratory test of a known faulty monitor. Expect {verdict}.\n"
+            "// This file is outside the certificate. Use +waves to write trial.vcd.\n"
+        )
+        return {"experiment.sv": banner + bench + "\n", "fault.sv": fault}
+
     def validate(self, timeout):
         self.source.validate(timeout, fixed_observations="keep_pins" in self.record)
         with TemporaryDirectory(prefix="ww-trial-") as tmp:
@@ -497,6 +519,16 @@ class Trial:
 
 
 def run(args):
+    require(not args.omit or args.experiment, "--omit requires --experiment DIR")
+    if args.experiment:
+        dest = args.experiment
+        require(not dest.is_symlink() and not dest.exists(), "Use a fresh experiment directory")
+        base = (args.out or args.replay).resolve()
+        target = dest.resolve()
+        require(
+            base != target and base not in target.parents and target not in base.parents,
+            "Keep the experiment directory separate from the evidence directory",
+        )
     cfg, sources = load_project(args.project)
     if args.history is not None:
         cfg["history"] = args.history
@@ -526,10 +558,16 @@ def run(args):
             timeout=args.timeout,
         )
         result.certify(timeout=args.timeout)
+    extra = result.experiment(args.omit) if args.experiment else None
     if not args.no_eda:
         result.validate(args.timeout)
     if args.out:
         result.save(args.out)
+    if extra:
+        args.experiment.mkdir(parents=True)
+        for name, contents in extra.items():
+            with (args.experiment / name).open("x", encoding="utf-8") as f:
+                f.write(contents)
     r = result.report()
     # EDA concerns this invocation. The saved mathematical report remains
     # identical when a replay explicitly omits simulation.
@@ -588,6 +626,9 @@ def run(args):
     if not args.no_eda:
         print("  Icarus passed the monitor and caught the generated alternative.")
     print("  Testbench  " + str((args.out or args.replay) / "trial.sv"))
+    if extra:
+        print(f"  Separate experiment  {args.experiment} (experiment.sv and fault.sv)")
+        print("  Compile with instrumented.sv and run with +waves to record trial.vcd.")
 
 
 def add_parser(sub):
@@ -599,6 +640,19 @@ def add_parser(sub):
     target = p.add_mutually_exclusive_group(required=True)
     target.add_argument("-o", "--out", type=Path, help="fresh testbench and evidence directory")
     target.add_argument("--replay", type=Path, help="reconstruct a saved drive without search")
+    p.add_argument(
+        "--experiment",
+        type=Path,
+        metavar="DIR",
+        help="export a separate +waves testbench and a known faulty monitor",
+    )
+    p.add_argument(
+        "--omit",
+        action="append",
+        default=[],
+        metavar="SIGNAL@EDGE",
+        help="drop an experiment reading, e.g. sticky@10 or alarm@3 (repeatable)",
+    )
     mode = p.add_mutually_exclusive_group()
     mode.add_argument("--from-build", type=Path, help="use a checked zero-age ww build monitor")
     mode.add_argument(
