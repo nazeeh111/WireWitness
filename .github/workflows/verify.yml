@@ -26,8 +26,30 @@ jobs:
         with:
           version: "2026-10-25"
           github-token: ${{ github.token }}
-      - name: Prove and compile the kernel with pinned community dependencies
-        run: ulimit -v 8388608 && make community JOBS=2
+      - name: Prepare log directory
+        run: mkdir -p build
+      - name: Rebuild both pinned Rattle checkers for the graph pilot
+        run: |
+          set -euo pipefail
+          export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
+          export PYTHONPATH="$GITHUB_WORKSPACE/src"
+          report() {
+            rc=$?
+            if [ "$rc" -ne 0 ];then
+              python3 -B - <<'ERROR_NOTE'
+          from pathlib import Path
+          txt=Path("build/action.log").read_text(errors="replace")[-3050:]
+          print("::error::"+txt.replace("%","%25").replace("\n","%0A").replace("\r","%0D"))
+          ERROR_NOTE
+            fi
+            exit "$rc"
+          }
+          trap report EXIT
+          : > build/action.log
+          exec > >(tee -a build/action.log) 2>&1
+          ulimit -v 8388608
+          make community JOBS=2
+          sha256sum build/wirewitness-kernel build/wirewitness-replay
       - name: Check every distinct-word lemma and the joint optimum through both AnTT kernels
         run: |
           set -euo pipefail
