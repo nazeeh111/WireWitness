@@ -191,6 +191,64 @@ class TrialDiagnosisTests(unittest.TestCase):
                 with self.assertRaises(Error):
                     trial_wave.measurements(report, waves["mismatch"] + value + sticky + b"\n")
 
+    def test_provenance_and_races(self):
+        with tempfile.TemporaryDirectory(prefix="ww provenance ") as tmp:
+            files, waves = burst(Path(tmp))
+            report = json.loads(files["report.json"])
+            ref = waves["complete"]
+            names, _ = trial_wave.capture.header(iter(ref.decode().split()))
+
+            def key(name):
+                return names["ww_trial.ww_" + name].key.encode()
+
+            def measure(data):
+                return trial_wave.measurements(report, data)
+
+            def at(data, tick, change):
+                import re
+
+                marker = next(
+                    m.start() for m in re.finditer(rb"(?m)^#([0-9]+)$", data) if int(m[1]) > tick
+                )
+                return data[:marker] + f"#{tick}\n".encode() + change + b"\n" + data[marker:]
+
+            # A disabled toggle and an altered annotation supply no answers.
+            self.assertEqual(measure(at(ref, 46000, b"x" + key("expected_sticky"))), measure(ref))
+            self.assertEqual(
+                measure(at(waves["gold"], 36000, b"x" + key("sticky"))), measure(waves["gold"])
+            )
+            for name in ("sticky", "sample_sticky"):
+                old = b"1 " + key(name) + b" ww_" + name.encode() + b" "
+                self.assertEqual(ref.count(old), 1)
+                alias = ref.replace(
+                    old,
+                    b"1 "
+                    + key(name)
+                    + b" original $end\n$var wire 1 "
+                    + key("expected_sticky")
+                    + b" ww_"
+                    + name.encode()
+                    + b" ",
+                )
+                with self.subTest(name=name), self.assertRaisesRegex(Error, "Aliased"):
+                    measure(alias)
+            # Simulate a missing rise, both before and at the sample.
+            changed = at(ref, 45999, b"0" + key("sticky"))
+            with self.assertRaisesRegex(Error, "continues after"):
+                measure(changed)
+            stopped = changed.split(b"#50000")[0] + b"#46000\n"
+            self.assertEqual(measure(stopped), ([(4, "sticky", 0), (5, "sticky", 0)], 46000))
+            with self.assertRaisesRegex(Error, "Unsettled"):
+                measure(at(ref, 46000, b"0" + key("sticky")))
+            with self.assertRaisesRegex(Error, "Unsettled"):
+                measure(at(ref, 44000, b"b0 " + key("probe_word")))
+            miss = waves["mismatch"]
+            names, _ = trial_wave.capture.header(iter(miss.decode().split()))
+            for value in (b"x", b"0"):
+                transition = value + key("sticky") + b"\n#36000\n1" + key("sticky") + b"\n"
+                with self.subTest(value=value), self.assertRaisesRegex(Error, "Unsettled"):
+                    measure(miss + transition)
+
     @unittest.skipUnless(PAIR, "requires both native programs")
     def test_cli_replay_and_rehashed_recommendation(self):
         with tempfile.TemporaryDirectory(prefix="ww diagnosis ") as tmp:

@@ -160,3 +160,31 @@ jobs:
           python3 -B tools/drive_lab.py --build
           git diff --exit-code
           echo "::notice title=verified::Fresh native ZIPs and the two original literal trials, arbiter, AXI and burst readbacks verified"
+      - name: Check the original VCD contract and the full diagnosis controls
+        run: |
+          set -euo pipefail
+          export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
+          export PYTHONPATH="$GITHUB_WORKSPACE/src"
+          report() {
+            rc=$?
+            if [ "$rc" -ne 0 ];then
+              python3 -B - <<'ERROR_NOTE'
+          from pathlib import Path
+          txt=Path("build/action.log").read_text(errors="replace")[-3050:]
+          print("::error::"+txt.replace("%","%25").replace("\n","%0A").replace("\r","%0D"))
+          ERROR_NOTE
+            fi
+            exit "$rc"
+          }
+          trap report EXIT
+          : > build/action.log
+          exec > >(tee -a build/action.log) 2>&1
+          base=wirewitness-0.11.0-linux-x86_64
+          export WIREWITNESS_KERNEL="$PWD/build/$base/build/wirewitness-kernel"
+          export WIREWITNESS_REPLAY="$PWD/build/$base/build/wirewitness-replay"
+          python3 -B -m unittest discover -s tests -p test_trial_wave.py -v
+          python3 -B -m unittest discover -s tests -p test_trial_receipts.py -v
+          python3 -B tools/check_evidence.py
+          python3 -B -O benchmarks/trial/identification.py > build/recount.json
+          cmp benchmarks/trial/identification.json build/recount.json
+          echo "::notice title=controls::Matched independent adaptive experiments and all current evidence receipts"
