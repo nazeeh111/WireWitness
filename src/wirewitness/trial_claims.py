@@ -325,6 +325,110 @@ def capacity_bound(c, doc):
     return n.problem(f"At least {doc.lower} readings by per-word prices", n.inv(n.all(checks)))
 
 
+def visits_bound(c, doc, *, reads=None, clocks=None):
+    """Charge distinct negative words over every ordinary move, including after a rise.
+
+    The same induction bounds the words in a low sample and in a whole reset
+    segment. All positive words have the full price for the reading bound,
+    and zero price for the segment bound. See the joint AnTT theorem.
+    """
+    W, h, cap = doc.reserve, doc.level, doc.cap
+    index = {w: i for i, w in enumerate(sorted(w for w, high in c.table.items() if not high))}
+    count = len(index)
+    length = len(c.table)
+    positives = length - count
+    vertices = trial_separation.states(c)
+    reads = doc.lower if reads is None else reads
+    clocks = doc.clocks if clocks is None else clocks
+    require(c.family == "boolean" and 1 <= count <= length <= 128, "Invalid distinct-word family")
+    integer(reads, "reading claim", positives + 1, length)
+    integer(clocks, "clock claim", length + 1, length + count)
+    masks = sorted(set(W.values()))
+    values = {"cap": cap, **{f"h:{s}": h[s] for s in vertices}}
+    seeds = {f"{name}:{i}": v >> i & 1 for name, v in values.items() for i in range(8)}
+    # Sparse masks. A missing bit is the literal false wire. A present
+    # bit has a fixed input so Rattle evaluates the local contribution.
+    seeds.update({f"u:{m}:{j}": 1 for m in masks for j in range(count) if m >> j & 1})
+    for w in sorted(c.table):
+        seeds.update(_inputs(c, f"r{w}:", {w}))
+    n = _Network(seeds)
+
+    def bits(x, width=8):
+        return [x >> j & 1 for j in range(width)]
+
+    def read(key):
+        return [n.wire[f"{key}:{j}"] for j in range(8)]
+
+    fees = read("cap")
+    ok = [n.inv(n.all(n.inv(z) for z in fees))]
+    credit = {s: read(f"h:{s}") for s in vertices}
+    sets = {m: tuple(n.wire.get(f"u:{m}:{j}", 0) for j in range(count)) for m in masks}
+    for w in sorted(c.table):
+        row = _truth(c, n, f"r{w}:")
+        ok.extend(row[v] if high ^ (v == w) else n.inv(row[v]) for v, high in c.table.items())
+
+    def count_bits(xs):
+        # Balanced binary sums. Eight bits hold the count of up to 128
+        # terms, and every subsequent local addition checks its carry.
+        xs = [x for x in xs if x != 0]
+        if not xs:
+            return bits(0)
+        layer = [[x] for x in xs]
+        while len(layer) > 1:
+            nxt = []
+            for a, b in zip(layer[::2], layer[1::2]):
+                carry = 0
+                out = []
+                for i, x in enumerate(a):
+                    y = b[i] if i < len(b) else 0
+                    if y == 0:
+                        out.append(n.xor(x, carry))
+                        carry = n.land(x, carry)
+                    elif carry == 0:
+                        out.append(n.xor(x, y))
+                        carry = n.land(x, y)
+                    else:
+                        xy = n.xor(x, y)
+                        out.append(n.xor(xy, carry))
+                        carry = n.nand(n.nand(x, y), n.nand(xy, carry))
+                nxt.append(out + [carry])
+            if len(layer) % 2:
+                nxt.append(layer[-1])
+            layer = nxt
+        return layer[0] + [0] * (8 - len(layer[0]))
+
+    for s in vertices:
+        ok.append(n.inv(less(n, fees, credit[s])))
+    start = c.start // 2
+    ok.append(n.inv(less(n, credit[start], count_bits(sets[W[start]]))))
+    # Compute reserve differences once per pair of distinct masks.
+    # Equal bit wires cannot contribute to destination minus source.
+    stored = {}
+    for s, w, hit, t, _ in c.moves:
+        a, b = W[s], W[t]
+        if (a, b) not in stored:
+            stored[a, b] = count_bits(
+                n.land(v, n.inv(u)) if v and u != v else 0
+                for u, v in zip(sets[a], sets[b], strict=True)
+            )
+        paid = _add(n, credit[s], stored[a, b], checks=ok)
+        if not hit:
+            j = index[w]
+            new = n.land(n.inv(sets[a][j]), n.inv(sets[b][j]))
+            paid = _add(n, paid, [new] + [0] * 7, checks=ok)
+        ok.append(n.inv(less(n, credit[t], paid)))
+    # The same local ledger applies to every quiet prefix (read prices) and to
+    # every segment (reset prices). The terms for positives cancel on both sides.
+    # Each product is at most 128 * 127. Keep the two thresholds
+    # independent so callers can test the two claims separately.
+    for groups in (reads - positives, clocks - length):
+        threshold = bits(0, 15)
+        for _ in range(groups - 1):
+            threshold = _add(n, threshold, fees + [0] * 7, checks=ok)
+        ok.append(less(n, threshold, bits(count, 15)))
+    return n.problem(f"Distinct-word proof for {reads} reads and {clocks} clocks", n.inv(n.all(ok)))
+
+
 def clock_bound(c, prices, h, weight, raw, lower, rows=None, *, scale=1):
     """Check every local credit inequality and the total with seeded, unsigned adders."""
     integer(scale, "clock scale", 1, 128)

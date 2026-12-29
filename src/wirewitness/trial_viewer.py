@@ -19,9 +19,14 @@ MAX_DISPLAY_EDGES = 8192
 
 
 def earlier_view(saved, rebuilt, record):
-    # The public 42d8aab renderer predates keyboard navigation but supports
-    # all three proof methods. 0.10.0 describes only the pairwise bound.
-    shells = {"fd3fc76e8683634d0f6ac71e4ddde3c420ca62cc181d2729c36b903d56bc9db5"}
+    # Earlier pages cannot describe a distinct-word proof. Both 0.11.0
+    # and the preceding public build can describe prefix and price bounds.
+    if "distinct_words" in record:
+        return False
+    shells = {
+        "dbe527b3fb13eb7da60863031ba07e5a7a0f0bac9283dccd297d8c6a7f5cc18e",
+        "fd3fc76e8683634d0f6ac71e4ddde3c420ca62cc181d2729c36b903d56bc9db5",
+    }
     if record.keys().isdisjoint({"prefix_cover", "read_capacity"}):
         shells.add("c1b418d066dab7df91ca38dcc508ab0a936987cbbfd0b781fec0316dc602bac6")
     return matches_view(saved, rebuilt, shells)
@@ -75,6 +80,17 @@ def case(files, binding, *, project=None, title=None, intro=None, slug="trial", 
     ):
         prices = json.loads(files["trial.json"])["read_capacity"]
         r["read_prices"] = {"cap": prices["cap"], "fees": prices["prices"]}
+    if (
+        r.get("read_bound_method") == "distinct_words"
+        and len(r["legal_words"]) <= 64
+        and len(r["readings"]) <= 24
+        and pins <= 12
+    ):
+        cap = r["segment_capacity"]
+        r["read_prices"] = {
+            "cap": cap,
+            "fees": [cap if w in r["alarm_words"] else 1 for w in r["legal_words"]],
+        }
     for reading in r["readings"]:
         reading["monitor"] = fault_monitor(pins, reading["flips"], r["alarm_words"], r["alarm_family"])
         reading["flips"] = list(map(bits, reading["flips"]))
