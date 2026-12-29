@@ -12,15 +12,8 @@ def _bits(value, width):
     return f"{width}'b{value:0{width}b}"
 
 
-def testbench(project, inputs, pins, steps):
-    """Only selected pre-edge alarm and settled sticky readings judge the trial.
-
-    With WW_REFERENCE, audit the entire drive including unselected readings.
-    A reset edge has no predicted probe word. Its prior state may be unknown.
-    """
+def _ports(project, inputs):
     spec = project.spec
-    require(spec.reset and not spec.last, "A trial needs sampled reset and a zero-age detector")
-    require(steps and steps[0] is None, "A trial starts with a reset edge")
     ports = {k: p for k, p in project.circuit.ports.items() if p["direction"] == "input"}
     slots = {key: i for i, key in enumerate(inputs)}
     used = set()
@@ -37,6 +30,19 @@ def testbench(project, inputs, pins, steps):
     require(len(used) == len(inputs), "Unknown or repeated trial input")
     outputs = ("ww_valid", "ww_alarm", "ww_sticky")
     connections = ", ".join(f".{k}({k})" for k in (*ports, *outputs))
+    return ports, drive, connections
+
+
+def testbench(project, inputs, pins, steps):
+    """Only selected pre-edge alarm and settled sticky readings judge the trial.
+
+    With WW_REFERENCE, audit the entire drive including unselected readings.
+    A reset edge has no predicted probe word. Its prior state may be unknown.
+    """
+    spec = project.spec
+    require(spec.reset and not spec.last, "A trial needs sampled reset and a zero-age detector")
+    require(steps and steps[0] is None, "A trial starts with a reset edge")
+    ports, drive, connections = _ports(project, inputs)
     clk = spec.clock
     code = [
         "`timescale 1ns/1ps",
@@ -89,6 +95,73 @@ def testbench(project, inputs, pins, steps):
     code += [
         f'        $display("WIREWITNESS TRIAL PASS steps={len(steps)} reads={reads}");',
         "        $finish;",
+        "    end",
+        "endmodule",
+        "",
+    ]
+    return "\n".join(code)
+
+
+def readback(project, inputs, pins, steps, identity):
+    """Observe a new trial without treating the reference as an answer key."""
+    spec = project.spec
+    ports, drive, connections = _ports(project, inputs)
+    clk = spec.clock
+    width = max(1, len(pins))
+    code = [
+        "`timescale 1ns/1ps",
+        "module ww_readback;",
+        *(f"    reg {shape(p)}{k};" for k, p in ports.items()),
+        "    wire ww_valid, ww_alarm, ww_sticky;",
+        f"    ww_instrumented ww_unit({connections});",
+        "    task ww_read;",
+        "        input integer ww_edge;",
+        "        input ww_reset;",
+        f"        input [{max(1, len(inputs)) - 1}:0] ww_drive;",
+        f"        input [{width - 1}:0] ww_word;",
+        "        input ww_raw, ww_sample;",
+        "        begin",
+        f"            {spec.reset} = {'' if spec.active else '!'}ww_reset;",
+        *drive,
+        "            #4;",
+        "            if (ww_valid !== !ww_reset)",
+        '                $fatal(1, "Invalid readback phase at edge %0d", ww_edge);',
+        "            if (!ww_reset && ww_unit.ww_taps !== ww_word)",
+        '                $fatal(1, "Unexpected pin word at edge %0d", ww_edge);',
+        "            if (ww_raw) begin",
+        "                if (ww_alarm !== 0 && ww_alarm !== 1)",
+        '                    $fatal(1, "Unknown alarm at edge %0d", ww_edge);',
+        '                $display("WW_READ %0d alarm %b %b", ww_edge, ww_word, ww_alarm);',
+        "            end",
+        f"            #1 {clk} = 1; #1;",
+        "            if (ww_reset && ww_sticky !== 0)",
+        '                $fatal(1, "Sticky reset failed at edge %0d", ww_edge);',
+        "            if (ww_sample) begin",
+        "                if (ww_sticky !== 0 && ww_sticky !== 1)",
+        '                    $fatal(1, "Unknown sticky at edge %0d", ww_edge);',
+        '                $display("WW_READ %0d sticky %b %b", ww_edge, ww_word, ww_sticky);',
+        "            end",
+        f"            #4 {clk} = 0;",
+        "        end",
+        "    endtask",
+        "    initial begin",
+        f"        {clk} = 0;",
+        f'        $display("WW_BEGIN {identity}");',
+        "        // edge, reset, drive, pin word, read alarm, read sticky",
+    ]
+    for edge, step in enumerate(steps, 1):
+        row = step or {"drive": 0, "word": 0, "raw": False, "read": False}
+        args = [
+            _bits(step is None, 1),
+            _bits(row["drive"], len(inputs)),
+            _bits(row["word"], len(pins)),
+            _bits(row["raw"], 1),
+            _bits(row["read"], 1),
+        ]
+        code.append(f"        ww_read({edge}, {', '.join(args)});")
+    code += [
+        f'        $display("WW_END {identity}");',
+        "        $finish(0);",
         "    end",
         "endmodule",
         "",

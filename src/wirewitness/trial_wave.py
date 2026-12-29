@@ -77,7 +77,7 @@ def schedule(r):
     return inputs, max(1, len(pins)), reset, active
 
 
-def channels(data, clock, reset, inputs, width):
+def channels(data, clock, reset, inputs, width, *, expected=True):
     require(0 < len(data) <= capture.MAX_BYTES, "Use a nonempty VCD of at most 32 MiB")
     tokens, metadata = tee(m.group() for m in re.finditer(r"\S+", data.decode("utf-8")))
     names, widths = capture.header(tokens)
@@ -99,9 +99,9 @@ def channels(data, clock, reset, inputs, width):
         "ww_sticky",
         "ww_sample_alarm",
         "ww_sample_sticky",
-        "ww_expected_alarm",
-        "ww_expected_sticky",
     ]
+    if expected:
+        levels.extend(["ww_expected_alarm", "ww_expected_sticky"])
     expect = {k: 1 for k in levels}
     expect.update(ww_sample_number=32, ww_probe_word=width)
     require(len(expect) == len(levels) + 2, "Signal name collision")
@@ -124,8 +124,26 @@ def replay(report, data, clock="clk", *, audit_fault=None):
     The lab regression additionally checks all unselected responses
     against a known faulty truth table. This mode issues no verdict.
     """
+    _scan(report, data, clock, audit_fault=audit_fault)
+    if audit_fault is not None:
+        return None
+    return f"MATCH edges={report['clocks']} reads={len(report['readings'])}"
+
+
+def measurements(report, data, clock="clk"):
+    """Return enabled binary readings and the tick of a terminal mismatch, if any.
+
+    Omitted sites contribute nothing. Only a real mismatch at the exact
+    final timestamp can end a partial drive, as in the Icarus harness.
+    """
+    rows = []
+    stop = _scan(report, data, clock, measured=rows)
+    return rows, stop
+
+
+def _scan(report, data, clock, *, audit_fault=None, measured=None):
     inputs, width, reset, active = schedule(report)
-    refs, frames = channels(data, clock, reset, inputs, width)
+    refs, frames = channels(data, clock, reset, inputs, width, expected=measured is None)
     if audit_fault is not None:
         require(audit_fault in report["readings"], "Unknown omitted reading")
         omitted = audit_fault["edge"], audit_fault["signal"]
@@ -142,6 +160,7 @@ def replay(report, data, clock="clk", *, audit_fault=None):
             "ww_expected_alarm",
             "ww_expected_sticky",
         )
+        if name in refs
     }
     # These are sampled at +4 ns. A change strictly before the +5 ns rise
     # would disconnect the sampled word from the one clocked by the monitor.
@@ -182,12 +201,18 @@ def replay(report, data, clock="clk", *, audit_fault=None):
             enabled = enabled and (i, pin) != omitted
         phase, offset = ("pre", 4000) if pin == "alarm" else ("post", 6000)
         if enabled and mask == "0" and audit_fault is None:
+            if measured is not None:
+                return False
             raise Omitted(i, phase, base + offset, pin, wanted, got)
         require(mask == str(int(enabled)), f"{site} invalid {pin} read enable={mask}")
         if enabled:
             require(got in ("0", "1"), f"Unknown response {detail}")
+            if measured is not None:
+                measured.append((i, pin, int(got)))
+                return got != str(wanted) and pending is None and last == base + offset
             if got != str(wanted):
                 raise Mismatch(i, phase, base + offset, pin, wanted, got)
+        return False
 
     latched = 0
     advance(0, "0")
@@ -204,13 +229,15 @@ def replay(report, data, clock="clk", *, audit_fault=None):
         check("ww_valid", str(int(not clearing)))
         if not clearing:
             check("ww_probe_word", f"{row['word']:0{width}b}")
-        check("ww_expected_alarm", str(row["alarm"]))
-        check("ww_expected_sticky", str(row["sticky"]))
+        if measured is None:
+            check("ww_expected_alarm", str(row["alarm"]))
+            check("ww_expected_sticky", str(row["sticky"]))
         if audit_fault is not None:
             predicted = row["alarm"] ^ int(bool(step and row["word"] in flips))
             check("ww_alarm", str(predicted))
             latched = 0 if clearing else (latched | predicted)
-        response("alarm", row["raw"], row["alarm"])
+        if response("alarm", row["raw"], row["alarm"]):
+            return base + 4000
 
         advance(base + 5000, "1")
         site = f"edge={i} phase=post tick={base + 6000}"
@@ -219,12 +246,11 @@ def replay(report, data, clock="clk", *, audit_fault=None):
             check("ww_sticky", "0")
         if audit_fault is not None:
             check("ww_sticky", str(latched))
-        response("sticky", row["read"], row["sticky"])
+        if response("sticky", row["read"], row["sticky"]):
+            return base + 6000
         advance(base + 10000, "0")
     require(pending is None, "Extra data beyond the final falling edge")
-    if audit_fault is not None:
-        return None
-    return f"MATCH edges={report['clocks']} reads={len(report['readings'])}"
+    return None
 
 
 def run(args):

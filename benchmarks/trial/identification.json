@@ -1,0 +1,24 @@
+{
+  "2_states_3_words": {
+    "beliefs": 120092,
+    "contradictory_extensions": 489154,
+    "correlated": 38228,
+    "distinct_menus": 26,
+    "informative_sticky": 93028,
+    "menu_beliefs": 935,
+    "plants": 3032,
+    "requires_raw": 18825,
+    "solved": 24256
+  },
+  "3_states_4_words": {
+    "beliefs": 10230,
+    "contradictory_extensions": 54786,
+    "correlated": 3426,
+    "distinct_menus": 36,
+    "informative_sticky": 7488,
+    "menu_beliefs": 4382,
+    "plants": 84,
+    "requires_raw": 6444,
+    "solved": 1344
+  }
+}
