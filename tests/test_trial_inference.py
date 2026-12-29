@@ -40,6 +40,11 @@ def _mutations():
     g = inf.classify(set(c.table), off)
     _, tests = inf.recovery(c, g, None)
     yield "open cut", cert.isolates(c, g, reach, tests)
+    bound = inf.clock_bound(c, g, tests)
+    yield "inflated clock", cert.setup_clocks(c, g, tests, replace(bound, lower=bound.lower + 1))
+    yield "padded prefix", cert.setup_clocks(c, g, tests, replace(bound, before={1: 2}, lower=4))
+    yield "wrong reset rank", cert.setup_clocks(c, g, tests, replace(bound, levels={0: 1, 1: 1}))
+    yield "absent successor", cert.setup_clocks(c, g, tests, replace(bound, levels={0: 0}))
 
 
 class InferenceTests(unittest.TestCase):
@@ -138,11 +143,50 @@ class InferenceTests(unittest.TestCase):
             with self.subTest(name=name):
                 self.assertFalse(closes(q))
 
+    def test_setup_bounds_and_shared_drive(self):
+        c, steps, _, _ = _pair()
+        for past, expected in [
+            ([], (3, 3, 2, 1)),
+            ([(2, "sticky", 0)], (3, 3, 1, 0)),
+            ([(2, "sticky", 1)], (3, 3, 1, 1)),
+        ]:
+            rows = inf.samples(steps, [past])
+            f = inf.classify(set(c.table), rows)
+            reachable, plan = inf.recovery(c, f, None)
+            cost = inf.clock_bound(c, f, plan)
+            self.assertEqual(
+                (len(inf.commands(c, plan)), cost.lower, len(plan), sum(q.raw for q in plan)), expected
+            )
+            self.assertTrue(all(closes(q) for q in cert.claims(c, steps, rows, f, reachable, plan)))
+        # Two disjoint branches lead to blocked words. A restart is
+        # essential, so the initial-prefix bound of four need not be tight.
+        c = Campaign(
+            2, [0], [(0, 0, 1, 1, 0), (0, 0, 1, 2, 1), (1, 1, 0, 1, 0), (2, 2, 0, 2, 0)], "boolean"
+        )
+        f = inf.Findings({}, {0: 0}, frozenset([1, 2]))
+        _, plan = inf.recovery(c, f, None)
+        self.assertEqual((inf.clock_bound(c, f, plan).lower, len(inf.commands(c, plan))), (4, 6))
+        self.assertEqual(sum(q.reset for q in plan), 2)
+        # Same first word, different successors. Preserve the prefix
+        # that also leads to the following direct sample.
+        c = Campaign(
+            2, [0], [(0, 0, 0, 1, 0), (0, 0, 0, 2, 1), (1, 0, 0, 1, 2), (2, 1, 1, 2, 0)], "boolean"
+        )
+        f = inf.classify(set(c.table), [])
+        _, old = inf.recovery(c, f, None, separate=True)
+        reach, plan = inf.recovery(c, f, None)
+        self.assertEqual((len(inf.commands(c, old)), len(inf.commands(c, plan))), (5, 3))
+        self.assertEqual(plan[0].path, (1,))
+        self.assertFalse(plan[1].reset)
+        self.assertTrue(closes(cert.isolates(c, f, reach, plan)))
+        with self.assertRaisesRegex(Error, "path"):
+            cert.isolates(c, f, reach, [old[0], plan[1]])
+
     def test_readback_binding(self):
         c, _, _, f = _pair()
         steps = inf.commands(c, inf.recovery(c, f, None)[1])
-        text = b"WW_BEGIN run\nWW_READ 2 sticky 0 1\nWW_READ 5 alarm 1 0\nWW_END run\n"
-        self.assertEqual(readback(text, "run", 1, steps), [(2, "sticky", 1), (5, "alarm", 0)])
+        text = b"WW_BEGIN run\nWW_READ 2 sticky 0 1\nWW_READ 3 alarm 1 0\nWW_END run\n"
+        self.assertEqual(readback(text, "run", 1, steps), [(2, "sticky", 1), (3, "alarm", 0)])
         for bad in [
             text[:-4],
             text * 2,

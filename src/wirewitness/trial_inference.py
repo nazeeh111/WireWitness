@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 from dataclasses import dataclass
+from heapq import heappop, heappush
 
 from .common import Limit
 from .spec import integer, require
@@ -172,7 +173,8 @@ def count(rows, result):
 class Query:
     word: int
     raw: bool
-    path: tuple[int, ...]  # ordinary move indices from reset
+    path: tuple[int, ...]  # moves from reset or the preceding reading
+    reset: bool = True
 
     @property
     def signal(self):
@@ -200,8 +202,48 @@ def _prefixes(c, through):
     return frozenset(queue), visible
 
 
-def recovery(c, result, low):
-    """One isolating reading per free word. A fresh reset starts each test.
+def _weave(c, zero, order):
+    """Find a shortest drive in this order. Only a raw site can share a segment.
+
+    After each requested word, retain the cheapest prefix at each possible
+    ending state. For the next word, use a multi-source shortest path. Every
+    previous ending may continue directly to a raw site. The cheapest
+    ending can also pay one clock to restart. At a sticky site only the
+    fresh start is eligible and only known zeros may precede the word.
+    """
+    arcs = defaultdict(list)
+    for i, (s, _, _, _, _) in enumerate(c.moves):
+        arcs[s].append(i)
+    start = c.start // 2
+    done = {start: (0, ())}
+    for q in order:
+        best = min(done, key=lambda s: done[s][0])
+        cost = done[best][0]
+        heap = [(cost + 1, start, True, best, ())]
+        if q.raw and cost:
+            for s, (distance, _) in done.items():
+                heappush(heap, (distance, s, False, s, ()))
+        closed = set()
+        ends = {}
+        while heap:
+            distance, s, reset, source, prefix = heappop(heap)
+            if s in closed:
+                continue
+            closed.add(s)
+            for i in arcs[s]:
+                _, w, _, t, _ = c.moves[i]
+                if w == q.word and t not in ends:
+                    test = Query(w, q.raw, (*prefix, i), reset)
+                    ends[t] = (distance + 1, (*done[source][1], test))
+                if t not in closed and (q.raw or w in zero):
+                    heappush(heap, (distance + 1, t, reset, source, (*prefix, i)))
+        require(ends, "Cannot connect identification tests")
+        done = ends
+    return min(done.values(), key=lambda x: x[0])
+
+
+def recovery(c, result, low, *, separate=False):
+    """One isolating reading per free word. Each sticky target needs a fresh reset.
 
     On the largest surviving table, separating its single deletion at w
     requires a pool containing w and no other potentially high word. The
@@ -222,15 +264,64 @@ def recovery(c, result, low):
     # Low has at most half the tables. Prefer a balanced first split,
     # then sticky, then a short prefix. This is not a clock optimum.
     plan.sort(key=lambda q: (-low[q.word] if low else 0, q.raw, len(q.path), q.word))
+    if not separate and raw and len(plan) > 1:
+        # Preserve the best first split. Group remaining direct readings
+        # together so that they can reuse a grant or a protocol prefix.
+        grouped = [plan[0], *sorted(plan[1:], key=lambda x: (x.raw, x.word))]
+        orders = [plan] if grouped == plan else [plan, grouped]
+        _, best = min((_weave(c, result.zero, order) for order in orders), key=lambda x: x[0])
+        plan = list(best)
     return reachable, plan
+
+
+@dataclass(frozen=True)
+class ClockBound:
+    levels: dict[int, int]
+    before: dict[int, int]
+    sticky: bool
+    lower: int
+
+
+def clock_bound(c, result, plan):
+    """Charge mandatory setup moves at the minimum direct-reading budget.
+
+    Each sticky target needs a distinct reset and its own known-zero
+    prefix. If all targets require direct reads, pay at least the prefix
+    to the first free word. No setup move can itself test a free word.
+    """
+    sticky = {q.word for q in plan if not q.raw}
+    via = result.zero if sticky else set(c.table) - result.free
+    targets = sticky or result.free
+    arcs = defaultdict(list)
+    for s, w, _, t, _ in c.moves:
+        arcs[s].append((w, t))
+    queue = [c.start // 2]
+    levels = {queue[0]: 0}
+    before = {}
+    for s in queue:
+        for w, t in arcs[s]:
+            if w in targets:
+                before.setdefault(w, levels[s])
+            if w in via and t not in levels:
+                levels[t] = levels[s] + 1
+                queue.append(t)
+    if sticky:
+        require(set(before) == sticky, "No isolating path to a sticky target")
+        overhead = len(sticky) + sum(before.values())
+    else:
+        overhead = 1 + min(before.values()) if plan else 0
+    return ClockBound(levels, before, bool(sticky), len(plan) + overhead)
 
 
 def commands(c, plan):
     """Translate validated graph moves into fresh sampled-reset trials."""
     steps = []
+    state = c.start // 2
     for q in plan:
-        steps.append(None)
-        state = c.start // 2
+        require(q.reset or (steps and q.raw), "A sticky target must start a fresh segment")
+        if q.reset:
+            steps.append(None)
+            state = c.start // 2
         for i in q.path:
             s, w, _, t, drive = c.moves[i]
             require(s == state, "Disconnected recovery path")
