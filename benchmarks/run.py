@@ -39,26 +39,42 @@ from wirewitness.synthesis import synthesize
 
 
 def obtain(meta, cache):
-    url = f"https://raw.githubusercontent.com/{meta['repo']}/{meta['rev']}/{meta['file']}"
-    file = cache / Path(meta["file"]).name
+    repo, rev, path = meta["repo"], meta["rev"], meta["file"]
+    file = cache / Path(path).name
     if file.is_file():
         data = file.read_bytes()
     else:
-        data = subprocess.check_output(
-            [
-                "curl",
-                "-fLsS",
-                "--proto",
-                "=https",
-                "--proto-redir",
-                "=https",
-                "--retry",
-                "2",
-                "--max-time",
-                "60",
-                url,
-            ]
-        )
+        curl = [
+            "curl",
+            "-fLsS",
+            "--proto",
+            "=https",
+            "--proto-redir",
+            "=https",
+            "--retry",
+            "2",
+            "--max-time",
+            "60",
+            "--max-filesize",
+            str(1 << 20),
+        ]
+        try:
+            data = subprocess.check_output(
+                [*curl, f"https://raw.githubusercontent.com/{repo}/{rev}/{path}"]
+            )
+        except subprocess.CalledProcessError as exc:
+            # Try the same revision through the Contents API only for a
+            # connection or HTTP failure. Never replace a partial body.
+            if exc.output or exc.returncode not in (6, 7, 22, 28, 52, 56, 92):
+                raise
+            data = subprocess.check_output(
+                [
+                    *curl,
+                    "--header",
+                    "Accept: application/vnd.github.raw+json",
+                    f"https://api.github.com/repos/{repo}/contents/{path}?ref={rev}",
+                ]
+            )
     if hashlib.sha256(data).hexdigest() != meta["sha256"]:
         raise Error(f"Source hash mismatch for {file.name}")
     if not file.is_file():
