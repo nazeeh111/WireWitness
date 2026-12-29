@@ -1,0 +1,34 @@
+{
+  "2": {
+    "ambiguous": 7183,
+    "certifiable": 14246,
+    "certifiable_at_minimum_direct": 6826,
+    "comparisons": 17167,
+    "controllers": 244,
+    "extra_direct_can_help": 2760,
+    "fixed_clocks": 25401,
+    "max_extra_clocks": 2,
+    "optimal_clocks": 25194,
+    "separate_clocks": 29976,
+    "shorter_than_separate": 2166,
+    "shortest_at_minimum_direct": 6976,
+    "shortest_proposed": 15140,
+    "tight_lower": 16252
+  },
+  "3": {
+    "ambiguous": 8886,
+    "certifiable": 11277,
+    "certifiable_at_minimum_direct": 6483,
+    "comparisons": 18352,
+    "controllers": 84,
+    "extra_direct_can_help": 1534,
+    "fixed_clocks": 38219,
+    "max_extra_clocks": 5,
+    "optimal_clocks": 36584,
+    "separate_clocks": 53764,
+    "shorter_than_separate": 5297,
+    "shortest_at_minimum_direct": 7877,
+    "shortest_proposed": 15737,
+    "tight_lower": 13124
+  }
+}

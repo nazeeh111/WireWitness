@@ -295,6 +295,39 @@ class TrialDiagnosisTests(unittest.TestCase):
                 target.write_bytes(original)
 
     @unittest.skipUnless(PAIR, "requires both native programs")
+    def test_arbiter_tradeoff_and_answer_binding(self):
+        with tempfile.TemporaryDirectory(prefix="ww arbiter ") as tmp:
+            folder = Path(tmp)
+            _, pairs, _ = setup(folder, "grant-boolean")
+            wave(folder, "grant", pairs[0][0])
+            previous = None
+            for allowance, used, length in ((7, 8, 12), (8, 8, 12), (9, 9, 11), (10, 9, 11)):
+                args = ("grant.vcd", "--raw-budget", str(allowance))
+                out = f"plan{allowance}"
+                r = json.loads(cli(folder, *args, "-o", out))
+                plan = r["recovery"]
+                self.assertEqual(r["matching_tables"], "1023")
+                self.assertEqual(plan["minimum_direct"], 8)
+                self.assertEqual(plan["minimum_readings"], 10)
+                self.assertEqual(plan["within_budget"], allowance >= 8)
+                self.assertEqual(plan["direct_readings"], used)
+                self.assertEqual(plan["clock_bound_at_direct"], max(8, allowance))
+                self.assertEqual((plan["clocks"], plan["clock_lower"]), (length, length))
+                self.assertTrue(plan["clock_optimal"])
+                output = answers(folder, "grant.sv", out + "/readback.sv")
+                if previous:
+                    # A valid response from a different allowance is not evidence for this run.
+                    self.assertNotEqual(output, previous)
+                    cli(folder, *args, "--readback", "grant.txt", code=2)
+                previous = output
+                (folder / "grant.txt").write_bytes(output)
+                learned = json.loads(cli(folder, *args, "--readback", "grant.txt"))
+                self.assertEqual(learned["alarm_words"], [8, 12])
+                self.assertEqual(r, json.loads(cli(folder, *args, "--replay", out)))
+            for bad in ("-1", "257"):
+                cli(folder, "grant.vcd", "--raw-budget", bad, code=2)
+
+    @unittest.skipUnless(PAIR, "requires both native programs")
     def test_direct_alarm_on_real_axi(self):
         with tempfile.TemporaryDirectory(prefix="ww diagnosis ") as tmp:
             folder = Path(tmp)

@@ -136,6 +136,18 @@ def controls(r, wave):
     invalid(
         wave.replace(b"1 " + alarm_key + b" ww_alarm", b"1 " + sticky_key + b" ww_alarm"), "Aliased"
     )
+    # A later update to the expected bit at the same timestamp cannot
+    # resolve a race with the sampling task. Check both sample phases.
+    for pin, tick, final in [("ww_alarm", 64000, "0"), ("ww_sticky", 56000, "1")]:
+        key = names["ww_trial." + pin].key
+        for other in ("x", str(1 - int(final))):
+            timestamp = f"#{tick}\n".encode()
+            sample = edit(pin, tick, other)
+            token = timestamp + (other + key + "\n").encode()
+            toggled = sample.replace(token, token + timestamp + (final + key + "\n").encode(), 1)
+            invalid(toggled, "Unsettled " + pin)
+        # No transition occurred if the dump reasserted the current level.
+        assert replay(r, edit(pin, tick, final)).startswith("MATCH")
     invalid(wave, "Bad readings", {**r, "readings": []})
     invalid(wave, "Inconsistent raw_edges", {**r, "raw_edges": []})
     invalid(wave, "pin=rst", {**r, "reset": {"signal": "rst", "active": 0}})
@@ -147,7 +159,7 @@ def controls(r, wave):
     # A sticky change strictly after the selected sample does not alter that sample.
     assert replay(r, edit("ww_sticky", 56001, "0")).startswith("MATCH")
     # A later bad response must never overwrite an earlier discrepancy.
-    bad = edit("ww_sticky", 56000, "0").replace(b"#65000", b"#64000\n1" + alarm_key + b"\n#65000")
+    bad = edit("ww_sticky", 55999, "0").replace(b"#65000", b"#64000\n1" + alarm_key + b"\n#65000")
     try:
         replay(r, bad)
     except Mismatch as e:
