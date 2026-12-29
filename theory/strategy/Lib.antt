@@ -1,0 +1,626 @@
+-- Each branch is a finite list of queries to the same unknown table.
+-- A node can select any raw or sticky site. Repeated sites are permitted.
+-- The result is a complete table, checked pointwise on the legal words.
+from std.Bool use Bool, true, false, cond, false≢true, true≢false, ◌||◌
+from std.List use List, [], ◌∷◌, length, drop
+from std.Logic use inl, inr, ◌⊎◌
+from std.Nat use ℕ, zero, suc, ◌+◌, ◌≤◌, le_refl, le_of_eq, le_trans, zero-le
+from std.Nat use add-le-add, zero-add
+from std.Path use refl, sym, ap, subst, ◌≡◌, ◌∙◌
+from firsthit use Listed, Occurs, total, fee, collect, latched, Tested
+from disjoint use Site, reading, level
+from packing use Trace
+from diagnose use Matches, Possible, Low, Flexible, forced-low, forced-high
+from diagnose use maximum, without, maximum-low, maximum-iff, dropped, canonical-pair, classify
+from diagnose use support, zero-iff, reading-support
+
+pub data Strategy (D W : Type 0) : Type 0 where
+    finish : (W → Bool) → Strategy D W
+    query : Site D → Strategy D W → Strategy D W → Strategy D W
+
+cases : (b : Bool) → (b ≡ false) ⊎ (b ≡ true)
+cases false = inl refl
+cases true = inr refl
+
+mod _ {A : Type 0} where
+    abbrev pub Unique : List A → Type 0
+    Unique [] = Unit {0}
+    Unique (x ∷ xs) = (Listed x xs → ⊥) × Unique xs
+
+    size : (xs : List A) → length xs ≡ total (λ _. 1) xs
+    size [] = refl
+    size (x ∷ xs) = ap suc (size xs)
+
+abbrev pub direct : {D : Type 0} → Site D → ℕ
+direct s = cond s.2 1 0
+
+mod _ {D W : Type 0} (drive : D → List W) where
+    abbrev pub path : Strategy D W → (W → Bool) → List (Site D)
+    path (finish f) g = []
+    path (query s p q) g = s ∷ cond (reading drive g s) (path p g) (path q g)
+
+    abbrev pub output : Strategy D W → (W → Bool) → W → Bool
+    output (finish f) g x = f x
+    output (query s p q) g x =
+        cond (reading drive g s) (output p g x) (output q g x)
+
+    abbrev pub Agree : (W → Bool) → (W → Bool) → List (Site D) → Type 0
+    Agree g h ss = (s : Site D) → Listed s ss → reading drive g s ≡ reading drive h s
+
+    choose : (p q : Strategy D W) (g h : W → Bool) (x : W) (a b : Bool) →
+        a ≡ b → Agree g h (cond a (path p g) (path q g)) →
+        (Agree g h (path p g) → output p g x ≡ output p h x) →
+        (Agree g h (path q g) → output q g x ≡ output q h x) →
+        cond a (output p g x) (output q g x) ≡ cond b (output p h x) (output q h x)
+    choose p q g h x true b same rest left right =
+        left rest ∙ ap (λ v. cond v (output p h x) (output q h x)) same
+    choose p q g h x false b same rest left right =
+        right rest ∙ ap (λ v. cond v (output p h x) (output q h x)) same
+
+    -- Equal replies on a single branch force the same result. No
+    -- condition is imposed on the other branch at any query.
+    pub replay : (t : Strategy D W) (g h : W → Bool) (x : W) →
+        Agree g h (path t g) → output t g x ≡ output t h x
+    replay (finish f) g h x same = refl
+    replay (query s p q) g h x same =
+        choose p q g h x (reading drive g s) (reading drive h s)
+            (same s (inl refl)) (λ u at. same u (inr at))
+            (replay p g h x) (replay q g h x)
+
+mod _ {W : Type 0} where
+    witness : (g : W → Bool) (xs : List W) → latched g xs ≡ true →
+        (x : W) × Listed x xs × (g x ≡ true)
+    witness g [] hit = absurd (false≢true hit)
+    witness g (x ∷ xs) hit = elim (cases (latched g xs)) [
+        inl off ↦ (x,inl refl,sym (ap (λ b. b || g x) off) ∙ hit)
+      | inr on ↦ let p = witness g xs on in (p.0,inr p.1,p.2) ]
+
+-- A cleared table entry is unchanged unless the equality test fires.
+abbrev erase : {A : Type 0} → Dec A → Bool → Bool
+erase (yes h) b = false
+erase (no h) b = b
+
+explain : {A : Type 0} (d : Dec A) (b : Bool) →
+    erase d b ≡ false → A ⊎ (b ≡ false)
+explain (yes h) b off = inl h
+explain (no h) b off = inr off
+
+keep-off : {A : Type 0} (d : Dec A) (b : Bool) → b ≡ false → erase d b ≡ false
+keep-off (yes h) b off = refl
+keep-off (no h) b off = off
+
+mod _ {D W : Type 0} (drive : D → List W) (lows highs : List (Site D))
+      (eq : (x y : W) → Dec (x ≡ y)) where
+    abbrev top : W → Bool
+    top = maximum drive lows highs eq
+
+    abbrev cut : W → W → Bool
+    cut = without drive lows highs eq
+
+    remaining : (x y : W) → cut x y ≡ false → (y ≡ x) ⊎ Low drive lows highs y
+    remaining x y off = elim (explain (eq y x) (top y) off) [
+        inl same ↦ inl same
+      | inr low ↦ inr ((maximum-low drive lows highs eq y).0 low) ]
+
+    abbrev ok : (W → Bool) → Type 0
+    ok = Matches drive lows highs
+
+    abbrev free : W → Type 0
+    free = Flexible drive lows highs
+
+    abbrev pub Exact : (W → Type 0) → Strategy D W → Type 0
+    Exact legal t = (g : W → Bool) → ok g → (x : W) → legal x → output drive t g x ≡ g x
+
+    abbrev pub Identifies : (W → Type 0) → List (Site D) → Type 0
+    Identifies legal ss = (g h : W → Bool) → ok g → ok h → Agree drive g h ss →
+        (x : W) → legal x → g x ≡ h x
+
+    -- A site distinguishes the maximum from the same table minus x.
+    abbrev mark : Bool → Bool → Bool
+    mark true false = true
+    mark _ _ = false
+
+    abbrev pub hit : W → Site D → Bool
+    hit x s = mark (reading drive top s) (reading drive (cut x) s)
+
+    decode : (a b : Bool) → mark a b ≡ true → (a ≡ true) × (b ≡ false)
+    decode true false seen = (refl,refl)
+    decode true true seen = absurd (false≢true seen)
+    decode false b seen = absurd (false≢true seen)
+
+    -- If the maximum reads zero, every surviving table reads zero.
+    monotone : (g : W → Bool) → ok g → (s : Site D) →
+        reading drive top s ≡ false → reading drive g s ≡ false
+    monotone g fits s low = (zero-iff drive g s).1 (λ y at.
+        forced-low drive lows highs y ((maximum-low drive lows highs eq y).0
+            ((zero-iff drive top s).0 low y at)) g fits)
+
+    probe : (x : W) → ok (cut x) → (s : Site D) →
+        (reading drive top s ≡ reading drive (cut x) s) ⊎ (hit x s ≡ true)
+    probe x fits s = elim (cases (reading drive top s)) [
+        inl off ↦ inl (off ∙ sym (monotone (cut x) fits s off))
+      | inr on ↦ elim (cases (reading drive (cut x) s)) [
+            inr high ↦ inl (on ∙ sym high)
+          | inl low ↦ inr (ap (λ b. mark b (reading drive (cut x) s)) on ∙
+                ap (mark true) low) ] ]
+
+    scan : (x : W) → ok (cut x) → (ss : List (Site D)) →
+        Agree drive top (cut x) ss ⊎ Occurs (hit x) ss
+    scan x fits [] = inl (λ s at. absurd at)
+    scan x fits (s ∷ ss) = elim (probe x fits s) [
+        inr found ↦ inr (inl found)
+      | inl same ↦ elim (scan x fits ss) [
+            inr found ↦ inr (inr found)
+          | inl rest ↦ inl (λ u at. elim at [
+                inl here ↦ ap (reading drive top) here ∙ same ∙ sym (ap (reading drive (cut x)) here)
+              | inr later ↦ rest u later ]) ] ]
+
+    -- Every flexible legal bit must fall on the single top branch.
+    pub necessary : (legal : W → Type 0) (t : Strategy D W) → Exact legal t →
+        (x : W) → legal x → free x → Occurs (hit x) (path drive t top)
+    necessary legal t exact x valid flex =
+        let pair = (canonical-pair drive lows highs eq x).1 flex in
+        elim (scan x pair.2 (path drive t top)) [
+            inr found ↦ found
+          | inl same ↦ absurd (true≢false (sym pair.1 ∙ sym (exact top pair.0 x valid) ∙
+                replay drive t top (cut x) x same ∙ exact (cut x) pair.2 x valid ∙ pair.3)) ]
+
+    -- The support may repeat x. Every other member is already known low.
+    pub isolates : (x : W) (s : Site D) → hit x s ≡ true →
+        (Listed x (support drive s)) ×
+        ((y : W) → Listed y (support drive s) → (y ≡ x) ⊎ Low drive lows highs y)
+    isolates x s found =
+        let pair = decode (reading drive top s) (reading drive (cut x) s) found in
+        let others = λ (y : W) (at : Listed y (support drive s)).
+            remaining x y ((zero-iff drive (cut x) s).0 pair.1 y at) in
+        let w = witness top (support drive s) (sym (reading-support drive top s) ∙ pair.0) in
+        let same : w.0 ≡ x = elim (others w.0 w.1) [
+            inl here ↦ here
+          | inr low ↦ absurd (true≢false (sym w.2 ∙ (maximum-low drive lows highs eq w.0).1 low)) ] in
+        (subst (λ y. Listed y (support drive s)) same w.1,others)
+
+    pub projection : (x : W) (s : Site D) → hit x s ≡ true →
+        (g : W → Bool) → ok g → reading drive g s ≡ g x
+    projection x s found g matches =
+        let why = isolates x s found in
+        elim (cases (reading drive g s)) [
+            inl low ↦ low ∙ sym ((zero-iff drive g s).0 low x why.0)
+          | inr high ↦ elim (cases (g x)) [
+                inr on ↦ high ∙ sym on
+              | inl off ↦ absurd (true≢false (sym high ∙ (zero-iff drive g s).1
+                    (λ y at. elim (why.1 y at) [
+                        inl here ↦ ap g here ∙ off
+                      | inr low ↦ forced-low drive lows highs y low g matches ]))) ] ]
+
+    -- Turn a frozen site list into an actual strategy. Both children
+    -- ask the same remaining questions. The running guess changes only
+    -- at words for which the current reply is an exact projection.
+    abbrev write : Site D → Bool → (W → Bool) → W → Bool
+    write s b prior x = cond (hit x s) b (prior x)
+
+    abbrev rebuild : List (Site D) → (W → Bool) → Strategy D W
+    rebuild [] prior = finish prior
+    rebuild (s ∷ ss) prior =
+        query s (rebuild ss (write s true prior)) (rebuild ss (write s false prior))
+
+    abbrev pub decoder : List (Site D) → Strategy D W
+    decoder ss = rebuild ss top
+
+    rebuild-path : (ss : List (Site D)) (prior g : W → Bool) →
+        path drive (rebuild ss prior) g ≡ ss
+    rebuild-path [] prior g = refl
+    rebuild-path (s ∷ ss) prior g =
+        let p = path drive (rebuild ss (write s true prior)) g in
+        let q = path drive (rebuild ss (write s false prior)) g in
+        ap (λ us. s ∷ us) (elim (cases (reading drive g s)) [
+            inl low ↦ ap (λ b. cond b p q) low ∙ rebuild-path ss (write s false prior) g
+          | inr high ↦ ap (λ b. cond b p q) high ∙ rebuild-path ss (write s true prior) g ])
+
+    pub fixed-path : (ss : List (Site D)) (g : W → Bool) → path drive (decoder ss) g ≡ ss
+    fixed-path ss g = rebuild-path ss top g
+
+    preserve : (g : W → Bool) → ok g → (x : W) (s : Site D)
+        (ss : List (Site D)) (prior : W → Bool) (b : Bool) →
+        reading drive g s ≡ b →
+        (prior x ≡ g x) ⊎ Occurs (hit x) (s ∷ ss) →
+        (write s b prior x ≡ g x) ⊎ Occurs (hit x) ss
+    preserve g fits x s ss prior b same valid = elim (cases (hit x s)) [
+        inr found ↦ inl (ap (λ v. cond v b (prior x)) found ∙ sym same ∙ projection x s found g fits)
+      | inl miss ↦ elim valid [
+            inl old ↦ inl (ap (λ v. cond v b (prior x)) miss ∙ old)
+          | inr here ↦ elim here [
+                inl found ↦ absurd (false≢true (sym miss ∙ found))
+              | inr later ↦ inr later ] ] ]
+
+    rebuild-bit : (g : W → Bool) → ok g → (x : W) (ss : List (Site D)) (prior : W → Bool) →
+        (prior x ≡ g x) ⊎ Occurs (hit x) ss → output drive (rebuild ss prior) g x ≡ g x
+    rebuild-bit g fits x [] prior (inl known) = known
+    rebuild-bit g fits x [] prior (inr seen) = absurd seen
+    rebuild-bit g fits x (s ∷ ss) prior valid =
+        let p = output drive (rebuild ss (write s true prior)) g x in
+        let q = output drive (rebuild ss (write s false prior)) g x in
+        elim (cases (reading drive g s)) [
+            inl low ↦ ap (λ b. cond b p q) low ∙
+                rebuild-bit g fits x ss (write s false prior) (preserve g fits x s ss prior false low valid)
+          | inr high ↦ ap (λ b. cond b p q) high ∙
+                rebuild-bit g fits x ss (write s true prior) (preserve g fits x s ss prior true high valid) ]
+
+    pub recover : (legal : W → Type 0) (ss : List (Site D)) →
+        ((x : W) → legal x → free x → Occurs (hit x) ss) → Exact legal (decoder ss)
+    recover legal ss cover g a x valid =
+        let best = (maximum-iff drive lows highs eq).0 (g,a) in
+        rebuild-bit g a x ss top (elim (classify drive lows highs eq (g,a) x) [
+            inl low ↦ inl (forced-low drive lows highs x low top best ∙
+                sym (forced-low drive lows highs x low g a))
+          | inr rest ↦ elim rest [
+                inl high ↦ inl (forced-high drive lows highs x high top best ∙
+                    sym (forced-high drive lows highs x high g a))
+              | inr pair ↦ inr (cover x valid ((canonical-pair drive lows highs eq x).0 pair)) ] ])
+
+    -- Every exact adaptive tree gives a fixed tree with the identical
+    -- query list as one realized branch. Any budget on actual lists
+    -- therefore transfers, including a conjunction of several budgets.
+    pub freeze : (legal : W → Type 0) (t : Strategy D W) → Exact legal t →
+        Exact legal (decoder (path drive t top)) ×
+        ((g : W → Bool) → path drive (decoder (path drive t top)) g ≡ path drive t top)
+    freeze legal t exact =
+        (recover legal (path drive t top) (necessary legal t exact), fixed-path (path drive t top))
+
+    pub transfer : (legal : W → Type 0) (t : Strategy D W) → Exact legal t →
+        Possible drive lows highs → (allowed : List (Site D) → Type 0) →
+        ((g : W → Bool) → ok g → allowed (path drive t g)) →
+        (ss : List (Site D)) × allowed ss × Exact legal (decoder ss) ×
+        ((g : W → Bool) → path drive (decoder ss) g ≡ ss)
+    transfer legal t exact model allowed bound =
+        (path drive t top, bound top ((maximum-iff drive lows highs eq).0 model),
+            (freeze legal t exact).0, (freeze legal t exact).1)
+
+    pub sufficient : (legal : W → Type 0) (ss : List (Site D)) →
+        ((x : W) → legal x → free x → Occurs (hit x) ss) → Identifies legal ss
+    sufficient legal ss cover g h a b same x valid =
+        let exact = recover legal ss cover in
+        let along = subst (Agree drive g h) (sym (fixed-path ss g)) same in
+        sym (exact g a x valid) ∙ replay drive (decoder ss) g h x along ∙ exact h b x valid
+
+    -- For any two survivors the fixed top path distinguishes every
+    -- difference on the legal words, even if both would leave it early.
+    pub fixed : (legal : W → Type 0) (t : Strategy D W) → Exact legal t →
+        Identifies legal (path drive t top)
+    fixed legal t exact = sufficient legal (path drive t top) (necessary legal t exact)
+
+    -- The earliest occurrence of any high word in a segment is exactly
+    -- the sticky site that can distinguish its deletion.
+    off-both : (a b : Bool) → (a || b) ≡ false → (a ≡ false) × (b ≡ false)
+    off-both false b off = (refl,off)
+    off-both true b off = absurd (true≢false off)
+
+    earliest : (x : W) (xs : List W) →
+        latched top xs ≡ true → latched (cut x) xs ≡ false → Tested top xs x
+    earliest x [] high low = absurd (false≢true high)
+    earliest x (y ∷ ys) high low =
+        let quiet = off-both (latched (cut x) ys) (cut x y) low in
+        elim (cases (latched top ys)) [
+            inr on ↦ inr (earliest x ys on quiet.0)
+          | inl off ↦ elim (remaining x y quiet.1) [
+                inl same ↦ inl (sym same,off)
+              | inr known ↦ absurd (true≢false
+                    (sym high ∙ ap (λ b. b || top y) off ∙
+                     (maximum-low drive lows highs eq y).1 known)) ] ]
+
+    prefix : (x : W) (xs : List W) (n : ℕ) →
+        Tested top (drop n xs) x → Tested top xs x
+    prefix x [] zero seen = seen
+    prefix x [] (suc n) seen = seen
+    prefix x (w ∷ xs) zero seen = seen
+    prefix x (w ∷ xs) (suc n) seen = inr (prefix x xs n seen)
+
+    pub sticky-necessary : (x : W) (d : D) (n : ℕ) →
+        hit x (d,n,false) ≡ true → Tested top (drive d) x
+    sticky-necessary x d n found =
+        let xs = drop n (drive d) in
+        let h = decode (latched top xs) (latched (cut x) xs) found in
+        prefix x (drive d) n (earliest x xs h.0 h.1)
+
+    deleting : (x : W) (xs : List W) →
+        latched top xs ≡ false → latched (cut x) xs ≡ false
+    deleting x [] off = refl
+    deleting x (y ∷ ys) off =
+        let h = off-both (latched top ys) (top y) off in
+        ap (λ b. b || cut x y) (deleting x ys h.0) ∙ keep-off (eq y x) (top y) h.1
+
+    -- If x is accessible from a quiet prefix, read exactly there.
+    site-of : (x : W) (xs : List W) → top x ≡ true → Tested top xs x →
+        (n : ℕ) × (latched top (drop n xs) ≡ true) × (latched (cut x) (drop n xs) ≡ false)
+    site-of x [] high seen = absurd seen
+    site-of x (y ∷ ys) high (inl here) =
+        (0, ap (λ b. b || top y) here.1 ∙ sym (ap top here.0) ∙ high,
+            ap (λ b. b || cut x y) (deleting x ys here.1) ∙
+                sym (ap (cut x) here.0) ∙ dropped drive lows highs eq x)
+    site-of x (y ∷ ys) high (inr later) =
+        let r = site-of x ys high later in (suc r.0,r.1,r.2)
+
+    pub sticky-sufficient : (x : W) → free x → (d : D) →
+        Tested top (drive d) x → (n : ℕ) × (hit x (d,n,false) ≡ true)
+    sticky-sufficient x flex d seen =
+        let r = site-of x (drive d) ((canonical-pair drive lows highs eq x).1 flex).1 seen in
+        (r.0,ap (λ b. mark b (latched (cut x) (drop r.0 (drive d)))) r.1 ∙
+            ap (mark true) r.2)
+
+    abbrev pub Blocked : W → Type 0
+    Blocked x = (d : D) → Tested top (drive d) x → ⊥
+
+    pub direct-only : (x : W) → Blocked x → (s : Site D) → hit x s ≡ true → s.2 ≡ true
+    direct-only x blocked (d,n,true) found = refl
+    direct-only x blocked (d,n,false) found = absurd (blocked d (sticky-necessary x d n found))
+
+    pub raw-sufficient : (x : W) → free x → (d : D) (n : ℕ) (xs : List W) →
+        drop n (drive d) ≡ x ∷ xs → hit x (d,n,true) ≡ true
+    raw-sufficient x flex d n xs same =
+        let pair = (canonical-pair drive lows highs eq x).1 flex in
+        ap (λ ys. mark (level top ys true) (level (cut x) ys true)) same ∙
+            ap (λ b. mark b (cut x x)) pair.1 ∙ ap (mark true) pair.3
+
+    -- The saved plan names an exact edge. A sticky experiment must
+    -- reach that edge through words already known to give zero.
+    abbrev pub Plan : W → Site D → Type 0
+    Plan x s = (xs : List W) × (drop s.1 (drive s.0) ≡ x ∷ xs) ×
+        (s.2 ≡ false → (y : W) → Listed y xs → Low drive lows highs y)
+
+    all-low : (xs : List W) → ((y : W) → Listed y xs → Low drive lows highs y) →
+        latched top xs ≡ false
+    all-low [] low = refl
+    all-low (x ∷ xs) low =
+        ap (λ b. b || top x) (all-low xs (λ y at. low y (inr at))) ∙
+            (maximum-low drive lows highs eq x).1 (low x (inl refl))
+
+    pub planned : (x : W) → free x → (s : Site D) → Plan x s → hit x s ≡ true
+    planned x flex (d,n,true) p = raw-sufficient x flex d n p.0 p.1
+    planned x flex (d,n,false) p =
+        let pair = (canonical-pair drive lows highs eq x).1 flex in
+        let off = all-low p.0 (p.2 refl) in
+        let on = ap (λ b. b || top x) off ∙ pair.1 in
+        let low = ap (λ b. b || cut x x) (deleting x p.0 off) ∙ pair.3 in
+        ap (λ ys. mark (latched top ys) (latched (cut x) ys)) p.1 ∙
+            ap (λ b. mark b (latched (cut x) (x ∷ p.0))) on ∙ ap (mark true) low
+
+    -- A single site cannot isolate two distinct names, even when words
+    -- repeat in its support. This is what makes the sum below sound.
+    names : (x : W) (s : Site D) → hit x s ≡ true →
+        (y : W) → Listed y (support drive s) → top y ≡ true → y ≡ x
+    names x s found y at high = elim ((isolates x s found).1 y at) [
+        inl same ↦ same
+      | inr low ↦ absurd (true≢false (sym high ∙ (maximum-low drive lows highs eq y).1 low)) ]
+
+    pub one : (x y : W) (s : Site D) → hit x s ≡ true → hit y s ≡ true → x ≡ y
+    one x y s a b =
+        let p = decode (reading drive top s) (reading drive (cut x) s) a in
+        let w = witness top (support drive s) (sym (reading-support drive top s) ∙ p.0) in
+        let high = λ (z : W) (seen : hit z s ≡ true).
+                names z s seen w.0 w.1 w.2 in
+        sym (high x a) ∙ high y b
+
+    mod _ (cost : W → ℕ) where
+        unpaid : (xs : List W) (s : Site D) →
+            ((x : W) → Listed x xs → hit x s ≡ true → ⊥) → fee hit cost xs s ≡ 0
+        unpaid [] s deny = refl
+        unpaid (x ∷ xs) s deny = elim (cases (hit x s)) [
+            inr seen ↦ absurd (deny x (inl refl) seen)
+          | inl miss ↦
+                ap (λ b. fee hit cost xs s + cond b (cost x) 0) miss ∙
+                unpaid xs s (λ y at. deny y (inr at)) ]
+
+        mod _ (price : Site D → ℕ) where
+            bill : (xs : List W) → Unique xs → (s : Site D) →
+                ((x : W) → Listed x xs → hit x s ≡ true → cost x ≤ price s) →
+                fee hit cost xs s ≤ price s
+            bill [] unique s rate = zero-le
+            bill (x ∷ xs) unique s rate = elim (cases (hit x s)) [
+                inl miss ↦ le_trans
+                    (le_of_eq (ap (λ b. fee hit cost xs s + cond b (cost x) 0) miss))
+                    (bill xs unique.1 s (λ y at. rate y (inr at)))
+              | inr seen ↦
+                    let empty = unpaid xs s (λ y at found.
+                        unique.0 (subst (λ z. Listed z xs) (one y x s found seen) at)) in
+                    le_trans (le_of_eq (ap (λ b. fee hit cost xs s + cond b (cost x) 0) seen ∙
+                        ap (λ n. n + cost x) empty ∙ zero-add (cost x))) (rate x (inl refl) seen) ]
+
+            sum-bill : (xs : List W) → Unique xs →
+                ((x : W) → Listed x xs → (s : Site D) → hit x s ≡ true → cost x ≤ price s) →
+                (ss : List (Site D)) → total (fee hit cost xs) ss ≤ total price ss
+            sum-bill xs unique rate [] = zero-le
+            sum-bill xs unique rate (s ∷ ss) =
+                add-le-add (sum-bill xs unique rate ss)
+                    (bill xs unique s (λ x at. rate x at s))
+
+            -- Simultaneous lower bounds on the very same realized path.
+            pub charge : (legal : W → Type 0) (t : Strategy D W) → Exact legal t →
+                (xs : List W) → Unique xs →
+                ((x : W) → Listed x xs → legal x × free x) →
+                ((x : W) → Listed x xs → (s : Site D) → hit x s ≡ true → cost x ≤ price s) →
+                total cost xs ≤ total price (path drive t top)
+            charge legal t exact xs unique targets rate =
+                le_trans (collect hit cost xs (path drive t top)
+                    (λ x at. necessary legal t exact x (targets x at).0 (targets x at).1))
+                    (sum-bill xs unique rate (path drive t top))
+
+    pub readings : (legal : W → Type 0) (t : Strategy D W) → Exact legal t →
+        (xs : List W) → Unique xs → ((x : W) → Listed x xs → legal x × free x) →
+        length xs ≤ length (path drive t top)
+    readings legal t exact xs unique targets = le_trans (le_of_eq (size xs))
+        (le_trans (charge (λ _. 1) (λ _. 1) legal t exact xs unique targets
+            (λ x at s seen. le_refl 1)) (le_of_eq (sym (size (path drive t top)))))
+
+    pub raw : (legal : W → Type 0) (t : Strategy D W) → Exact legal t →
+        (xs : List W) → Unique xs →
+        ((x : W) → Listed x xs → legal x × free x × Blocked x) →
+        length xs ≤ total direct (path drive t top)
+    raw legal t exact xs unique targets = le_trans (le_of_eq (size xs))
+        (charge (λ _. 1) direct legal t exact xs unique
+            (λ x at. ((targets x at).0,(targets x at).1))
+            (λ x at s seen. le_of_eq (sym (ap (λ b. cond b 1 0)
+                (direct-only x (targets x at).2 s seen)))))
+
+    -- One isolating site per flexible word. If direct is used only on
+    -- blocked words, the fixed selection attains both lower bounds.
+    mod _ (pick : W → Site D) where
+        abbrev pub schedule : List W → List (Site D)
+        schedule [] = []
+        schedule (x ∷ xs) = pick x ∷ schedule xs
+
+        count : (xs : List W) → length (schedule xs) ≡ length xs
+        count [] = refl
+        count (x ∷ xs) = ap suc (count xs)
+
+        expense : (xs : List W) → total direct (schedule xs) ≡ total (λ x. direct (pick x)) xs
+        expense [] = refl
+        expense (x ∷ xs) = ap (λ n. n + direct (pick x)) (expense xs)
+
+        covered : (x : W) (xs : List W) →
+            hit x (pick x) ≡ true → Listed x xs → Occurs (hit x) (schedule xs)
+        covered x [] seen at = absurd at
+        covered x (y ∷ ys) seen (inl here) =
+            inl (sym (ap (λ z. hit x (pick z)) here) ∙ seen)
+        covered x (y ∷ ys) seen (inr rest) = inr (covered x ys seen rest)
+
+        best : (x : W) → ((pick x).2 ≡ true → Blocked x) →
+            (s : Site D) → hit x s ≡ true → direct (pick x) ≤ direct s
+        best x cheap s seen = elim (cases (pick x).2) [
+            inl sticky ↦ le_trans (le_of_eq (ap (λ b. cond b 1 0) sticky)) zero-le
+          | inr paid ↦ le_of_eq (ap (λ b. cond b 1 0)
+                (paid ∙ sym (direct-only x (cheap paid) s seen))) ]
+
+        pub optimal : (legal : W → Type 0) (xs : List W) → Unique xs →
+            ((x : W) → Listed x xs → legal x × free x) →
+            ((x : W) → legal x → free x → Listed x xs) →
+            ((x : W) → Listed x xs → hit x (pick x) ≡ true) →
+            ((x : W) → Listed x xs → (pick x).2 ≡ true → Blocked x) →
+            Exact legal (decoder (schedule xs)) × (length (schedule xs) ≡ length xs) ×
+            ((t : Strategy D W) → Exact legal t →
+                (length (schedule xs) ≤ length (path drive t top)) ×
+                (total direct (schedule xs) ≤ total direct (path drive t top)))
+        optimal legal xs unique targets full valid cheap =
+            (recover legal (schedule xs) (λ x ok-x flex.
+                let at = full x ok-x flex in covered x xs (valid x at) at),
+             count xs, λ t exact.
+                (le_trans (le_of_eq (count xs)) (readings legal t exact xs unique targets),
+                 le_trans (le_of_eq (expense xs))
+                    (charge (λ x. direct (pick x)) direct legal t exact xs unique targets
+                        (λ x at. best x (cheap x at)))))
+
+    -- Certificate for a blocked word on an arbitrary control graph.
+    -- Live may overapproximate the states reachable from a clear
+    -- through forced-zero words. It need not contain every state.
+    mod _ {S : Type 0} (arc : S → W → S → Type 0) (start live : S → Type 0)
+          (initial : (s : S) → start s → live s)
+          (closed : (s : S) (w : W) (t : S) →
+              live s → arc s w t → Low drive lows highs w → live t) where
+        quiet : (t : S) (xs : List W) → Trace arc start t xs →
+            latched top xs ≡ false → live t
+        quiet t [] trace off = initial t trace
+        quiet t (w ∷ xs) trace off =
+            let low = off-both (latched top xs) (top w) off in
+            closed trace.0 w t (quiet trace.0 xs trace.2 low.0)
+                trace.1 ((maximum-low drive lows highs eq w).0 low.1)
+
+        pub accessible : (t : S) (xs : List W) → Trace arc start t xs →
+            (x : W) → Tested top xs x → (s : S) × (u : S) × live s × arc s x u
+        accessible t [] trace x seen = absurd seen
+        accessible t (w ∷ xs) trace x (inl here) =
+            (trace.0,t,quiet trace.0 xs trace.2 here.1,
+                subst (λ y. arc trace.0 y t) (sym here.0) trace.1)
+        accessible t (w ∷ xs) trace x (inr later) = accessible trace.0 xs trace.2 x later
+
+        pub excluded : ((d : D) → (t : S) × Trace arc start t (drive d)) →
+            (x : W) → ((s u : S) → live s → arc s x u → ⊥) → Blocked x
+        excluded traces x no-edge d seen =
+            let tr = traces d in
+            let at = accessible tr.0 (drive d) tr.1 x seen in
+            no-edge at.0 at.1 at.2 at.3
+
+        -- Bind the fixed decoder and both lower bounds to the same
+        -- plan and inductive state set. Each chosen direct word is
+        -- excluded on every outgoing edge of the state set.
+        pub certify : ((d : D) → (t : S) × Trace arc start t (drive d)) →
+            (pick : W → Site D) (legal : W → Type 0) (xs : List W) → Unique xs →
+            ((x : W) → Listed x xs → legal x × free x) →
+            ((x : W) → legal x → free x → Listed x xs) →
+            ((x : W) → Listed x xs → Plan x (pick x)) →
+            ((x : W) → Listed x xs → (pick x).2 ≡ true →
+                (s u : S) → live s → arc s x u → ⊥) →
+            Exact legal (decoder (schedule pick xs)) × (length (schedule pick xs) ≡ length xs) ×
+            ((t : Strategy D W) → Exact legal t →
+                (length (schedule pick xs) ≤ length (path drive t top)) ×
+                (total direct (schedule pick xs) ≤ total direct (path drive t top)))
+        certify traces pick legal xs unique targets full plans block =
+            optimal pick legal xs unique targets full
+                (λ x at. planned x (targets x at).1 (pick x) (plans x at))
+                (λ x at raw. excluded traces x (block x at raw))
+
+-- Example. The drive visits false then true. A high sticky level at
+-- the end leaves three possible tables. Either entry may be zero.
+-- No adaptive choice can save either of the two remaining readings
+-- in the worst case. One of them must sample the alarm directly.
+abbrev pair : Bool → List Bool
+pair d = [ true, false ]
+
+abbrev final : Site Bool
+final = (false,0,false)
+
+abbrev equal : (x y : Bool) → Dec (x ≡ y)
+equal false false = yes refl
+equal false true = no false≢true
+equal true false = no true≢false
+equal true true = yes refl
+
+abbrev legal : Bool → Type 0
+legal x = Unit {0}
+
+abbrev take : Bool → Site Bool
+take false = (false,1,false)
+take true = (false,0,true)
+
+abbrev words : List Bool
+words = [ false, true ]
+
+both : (x : Bool) → Flexible pair [] [ final ] x
+both false = ((canonical-pair pair [] [ final ] equal false).0
+    ((tt,(refl,tt)),refl,(tt,(refl,tt)),refl))
+both true = ((canonical-pair pair [] [ final ] equal true).0
+    ((tt,(refl,tt)),refl,(tt,(refl,tt)),refl))
+
+both-listed : (x : Bool) → Listed x words
+both-listed false = inl refl
+both-listed true = inr (inl refl)
+
+abbrev enters : Bool → Type 0
+enters s = s ≡ false
+
+abbrev arc : Bool → Bool → Bool → Type 0
+arc s w t = (s ≡ w) × (t ≡ true)
+
+legal-drive : (d : Bool) → (t : Bool) × Trace arc enters t (pair d)
+legal-drive d = (true,(true,(refl,refl),(false,(refl,refl),refl)))
+
+plans : (x : Bool) → Plan pair [] [ final ] equal x (take x)
+plans false = ([],refl,λ low w at. absurd at)
+plans true = ([ false ],refl,λ low w at. absurd (true≢false low))
+
+blocked : (x : Bool) → (take x).2 ≡ true → (s t : Bool) → enters s → arc s x t → ⊥
+blocked false raw s t at step = false≢true raw
+blocked true raw s t at step = false≢true (sym at ∙ step.0)
+
+abbrev plan : List (Site Bool)
+plan = [ (false,1,false), (false,0,true) ]
+
+pub two :
+    Exact pair [] [ final ] equal legal (decoder pair [] [ final ] equal plan) ×
+    (length plan ≡ 2) × (total direct plan ≡ 1) ×
+    ((t : Strategy Bool Bool) → Exact pair [] [ final ] equal legal t →
+        (2 ≤ length (path pair t (λ _. true))) × (1 ≤ total direct (path pair t (λ _. true))))
+two =
+    let h = certify pair [] [ final ] equal arc enters enters (λ s start. start)
+        (λ s w t live step low. absurd low.1) legal-drive take legal words
+        ((λ bad. elim bad [ inl wrong ↦ false≢true wrong | inr empty ↦ empty ]), ((λ bad. bad),tt))
+        (λ x at. (tt,both x)) (λ x ok free. both-listed x)
+        (λ x at. plans x) (λ x at. blocked x) in
+    (h.0,h.1,refl,h.2)

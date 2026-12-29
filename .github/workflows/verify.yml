@@ -50,7 +50,7 @@ jobs:
           ulimit -v 8388608
           make community JOBS=2
           sha256sum build/wirewitness-kernel build/wirewitness-replay
-      - name: Check exact diagnosis for arbitrary finite reading lists and two negative controls through AnTT
+      - name: Check adaptive reading and direct access minima and four negative controls through AnTT
         run: |
           set -euo pipefail
           export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
@@ -74,13 +74,13 @@ jobs:
           import json,sys,tempfile
           sys.path[:0]=['tests','tools']
           import check_site_rejections as q
-          with tempfile.TemporaryDirectory(prefix='ww-diagnose-') as name:
-              result=q.check(Path(name),'diagnose',q.DIAGNOSE)
-              record=result['libraries']['diagnose']
-              assert len(record['claims'])==19 and record['sha256']=='073b52c36d3efcd48a47c6f2a412b65c677723fbeb267ed36ea2ef6c7fdcd84c'
+          with tempfile.TemporaryDirectory(prefix='ww-strategy-') as name:
+              result=q.check(Path(name),'strategy',q.STRATEGY)
+              record=result['libraries']['strategy']
+              assert len(record['claims'])==24 and record['sha256']=='b310a56a4a123372e15184c5da19b25e653c6da23c3cea85769263bc05f65ade'
               assert all(c['kernels']==['new','proved'] and not c['axioms'] and not c['native_items'] for c in record['claims'].values())
-              Path('build/diagnose.json').write_text(json.dumps(result,sort_keys=True,indent=2)+'\n')
-              print('::notice title=diagnose-checked::Both kernels checked 19 statements and the front end rejected 2 mutations.')
+              Path('build/strategy.json').write_text(json.dumps(result,sort_keys=True,indent=2)+'\n')
+              print('::notice title=strategy-checked::Both kernels checked 24 statements and the front end rejected 4 mutations.')
           PY
           git diff --exit-code
       - name: Record the formal result for independent reproduction
@@ -105,7 +105,7 @@ jobs:
           python3 -B - <<'PY'
           import json,zlib,base64,hashlib
           from pathlib import Path
-          src=Path('build/diagnose.json')
+          src=Path('build/strategy.json')
           if src.is_dir():
               data=json.dumps({p.name:p.read_text() for p in sorted(src.iterdir()) if p.name!='report.html'}, separators=(',',':')).encode()
           else:

@@ -73,6 +73,18 @@ DIAGNOSE = [
     ("Lib.antt", "dropped", "without x y = erase (eq y x) (maximum y)", "without x y = maximum y"),
 ]
 
+STRATEGY = [
+    ("Lib.antt", "two", "2 ≤ length (path pair t", "3 ≤ length (path pair t"),
+    ("Lib.antt", "two", "1 ≤ total direct (path pair t", "2 ≤ total direct (path pair t"),
+    ("Lib.antt", "plans", "take true = (false,0,true)", "take true = (false,0,false)"),
+    (
+        "Lib.antt",
+        "freeze",
+        "Exact legal (decoder (path drive t top)) ×",
+        "Exact legal (decoder (path drive t (λ _. false))) ×",
+    ),
+]
+
 ELEVEN = [
     ("Lib.antt", "seven", "(first,1,false)", "(first,0,false)"),
 ]
@@ -142,4 +154,5 @@ if __name__ == "__main__":
         check(Path(name), "cycles", CYCLES)
         check(Path(name), "visits", VISITS)
         check(Path(name), "diagnose", DIAGNOSE)
+        check(Path(name), "strategy", STRATEGY)
         check(Path(name), "eleven", ELEVEN)
