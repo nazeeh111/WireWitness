@@ -53,6 +53,21 @@ CAPACITY = [
 ]
 
 
+CYCLES = [
+    ("Lib.antt", "minimum", "length selected ≡ 3", "length selected ≡ 2"),
+    (
+        "Lib.antt",
+        "minimum",
+        "clocks program [ false, true ] ≡ 6",
+        "clocks program [ false, true ] ≡ 5",
+    ),
+]
+
+VISITS = [
+    ("Lib.antt", "joint", "q * r < total (bank f) cs", "q * r ≤ total (bank f) cs"),
+    ("Lib.antt", "joint", "q * k < total (bank f) cs", "q * k ≤ total (bank f) cs"),
+]
+
 ELEVEN = [
     ("Lib.antt", "seven", "(first,1,false)", "(first,0,false)"),
 ]
@@ -119,4 +134,6 @@ if __name__ == "__main__":
         check(Path(name), "envelope", COVER)
         check(Path(name), "components", COMPONENTS)
         check(Path(name), "capacity", CAPACITY)
+        check(Path(name), "cycles", CYCLES)
+        check(Path(name), "visits", VISITS)
         check(Path(name), "eleven", ELEVEN)
