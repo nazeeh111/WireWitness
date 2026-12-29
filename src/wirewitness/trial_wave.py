@@ -100,8 +100,10 @@ def channels(data, clock, reset, inputs, width, *, expected=True):
         "ww_sample_alarm",
         "ww_sample_sticky",
     ]
-    if expected:
-        levels.extend(["ww_expected_alarm", "ww_expected_sticky"])
+    # Annotation values never enter diagnosis. A declaration is still
+    # part of the channel layout and must not share a measurement bit.
+    annotations = ("ww_expected_alarm", "ww_expected_sticky")
+    levels.extend(k for k in annotations if expected or "ww_trial." + k in names)
     expect = {k: 1 for k in levels}
     expect.update(ww_sample_number=32, ww_probe_word=width)
     require(len(expect) == len(levels) + 2, "Signal name collision")
@@ -115,6 +117,10 @@ def channels(data, clock, reset, inputs, width, *, expected=True):
         refs[name] = list(reversed(src))  # Value strings are MSB first.
     needed = {k for k, _ in seen}
     require(not any(v.nonlevel and v.key in needed for v in names.values()), "Not a logic level")
+    if not expected:
+        for k in annotations:
+            refs.pop(k, None)
+        needed = {key for src in refs.values() for key, _ in src}
     return refs, iter(capture.changes(tokens, widths, needed))
 
 
@@ -168,12 +174,14 @@ def _scan(report, data, clock, *, audit_fault=None, measured=None):
     values = {}
     pending = next(frames)
     last = -1
+    changed = set()
 
     def get(name):
         return "".join(values[k][j] if k in values else "x" for k, j in refs[name])
 
     def advance(tick, level=None):
         nonlocal pending, last
+        changed.clear()
         while pending is not None and pending[0] <= tick:
             last, updates = pending
             wanted = [level] if last == tick and level is not None else []
@@ -183,13 +191,21 @@ def _scan(report, data, clock, *, audit_fault=None, measured=None):
                     require(not 4000 < last % 10000 < 5000, f"Unstable pre-edge bus at tick {last}")
                 if key in held:
                     require(last % 10000 == 0 and len(words) == 1, f"Unstable command at tick {last}")
+                if measured is not None and last == tick and any(v != values.get(key) for v in words):
+                    changed.add(key)
                 values[key] = words[-1]
             pending = next(frames, None)
         require(pending is not None or last == tick, f"Truncated at tick {last}, need tick {tick}")
         if level is not None:
             require(last == tick, f"Missing clock transition at tick {tick}")
 
+    def settled(name):
+        # VCD provides no delta-cycle order relative to the bench sample.
+        # The reader must not choose a convenient value from a race.
+        require(all(k not in changed for k, _ in refs[name]), f"Unsettled {name} at {site}")
+
     def check(name, expected):
+        settled(name)
         actual = get(name)
         require(actual == expected, f"{site} pin={name} expected={expected} got={actual}")
 
@@ -208,8 +224,17 @@ def _scan(report, data, clock, *, audit_fault=None, measured=None):
         if enabled:
             require(got in ("0", "1"), f"Unknown response {detail}")
             if measured is not None:
+                settled("ww_" + pin)
                 measured.append((i, pin, int(got)))
-                return got != str(wanted) and pending is None and last == base + offset
+                if got != str(wanted):
+                    # The browser's two discrepancy checks call $fatal
+                    # immediately. A suffix cannot belong to this run.
+                    require(
+                        pending is None and last == base + offset,
+                        f"Capture continues after the first mismatch at {site}",
+                    )
+                    return True
+                return False
             if got != str(wanted):
                 raise Mismatch(i, phase, base + offset, pin, wanted, got)
         return False

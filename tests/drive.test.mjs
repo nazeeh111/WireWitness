@@ -23,7 +23,7 @@ test("The offline page pins its complete script and needs no network connection"
   assert.ok(html.includes("script-src 'sha256-"+sha(script).digest("base64")+"'"));
   assert.ok(html.includes("default-src 'none'"));
   assert.ok(!html.includes("connect-src"));
-  assert.deepEqual(items.map(x=>x.slug),["quiet-cube","quiet-boolean","free-boolean","long","short","window-boolean","wide-boolean","burst-boolean"]);
+  assert.deepEqual(items.map(x=>x.slug),["quiet-cube","quiet-boolean","free-boolean","long","short","window-boolean","wide-boolean","grant-boolean","burst-boolean"]);
   assert.equal(model.path([0,0,1,0]),"M0 36 H100 H200 V8 H300 V36 H400");
 });
 
@@ -431,3 +431,83 @@ test("A missed low leaves denial open despite a high sticky sample",{skip},async
   assert.equal(text("result"),"Conclusive");
   assert.match(text("price-result"),/^35 of 35/);
 });
+
+test("The arbiter distinguishes replacement testing from identifying an unknown alarm",{skip},async()=>{
+  const {text,get,click}=await load({lab:true,items},400,"?case=grant-boolean");
+  assert.equal(text("title"),"One lost reading, 1,023 alarms");
+  assert.equal(text("verdict"),"1,022 faults fit");
+  assert.equal(text("plan-total"),"10 further readings");
+  assert.equal(text("plan-cost"),"2 sticky · 8 direct");
+  assert.match(text("route-action"),/alarm before edge 3/);
+  assert.equal(get("read-word").children.length,10);
+  assert.equal(text("pins"),"1100");
+  click("take-split");
+  assert.equal(get("route").hidden,true);
+  assert.equal(text("plan-total"),"All outputs determined");
+  click("site-1");
+  assert.equal(text("plan-total"),"1 further reading");
+  assert.equal(text("plan-cost"),"1 sticky · 0 direct");
+  assert.match(text("route-action"),/sticky after edge 3/);
+  assert.equal(text("word-2"),"1000?");
+  click("word-2");
+  assert.equal(text("cursor"),"Edge 11");
+  assert.equal(text("fraction"),"1 / 2 reads");
+  assert.equal(get("learn").hidden,false);
+  const cube=await load({lab:true,items},400,"?case=quiet-cube");
+  assert.equal(cube.get("pin-map").hidden,true);
+  assert.equal(cube.get("learn").hidden,true);
+});
+
+// For every set of retained readings, inspect all finite sticky supports
+// on these small graphs independently of the browser's zero-edge traversal.
+for(const {slug,r} of items.filter(item=>item.r.followup)){
+  test(slug+" · all follow-up controls isolate their target and charge direct access exactly",()=>{
+    const {moves,start}=r.followup;
+    const modelCase=model.counter(r);
+    const queue=[[start,0n]],seen=new Set([start+"/0"]);
+    const masks=r.legal_words.map(()=>[]);
+    for(const [s,mask] of queue) {
+      for(const [from,i,to] of moves)if(from===s){
+        const next=mask | (1n<<BigInt(i));
+        const key=to+"/"+next;
+        if(seen.has(key))continue;
+        seen.add(key);
+        queue.push([to,next]);
+        // Every reachable support is explored. Only inclusion-minimal
+        // pools containing each target are needed to test isolation.
+        for(let j=0;j<masks.length;j++){
+          const bit=1n<<BigInt(j);
+          if(next&bit && !masks[j].some(x=>(x&next)===x)){
+            masks[j]=masks[j].filter(x=>(x&next)!==next);
+            masks[j].push(next);
+          }
+        }
+      }
+    }
+    const all=new Set(masks.flat());
+    assert.ok(masks.every(row=>row.length>0),"Every legal pin word has a reachable prefix");
+    const n=r.readings.length;
+    for(let selection=0;selection<2**n;selection++){
+      const chosen=new Set(r.readings.map((_,i)=>i).filter(i=>selection&(1<<i)));
+      const values=modelCase.cells(chosen);
+      const tests=model.identify(r,values);
+      const maximum=values.reduce((m,x,i)=>x===0?m:m|(1n<<BigInt(i)),0n);
+      const isolated=new Set();
+      for(const pool of all){
+        const left=maximum&pool;
+        if(left && !(left&(left-1n)))isolated.add(left);
+      }
+      assert.deepEqual(Array.from(tests,t=>t.i),Array.from(values.keys()).filter(i=>values[i]===null));
+      for(const t of tests){
+        assert.equal(t.raw,!isolated.has(1n<<BigInt(t.i)));
+        let state=start;
+        for(const [j,m] of t.steps.entries()){
+          assert.ok(moves.some(([s,i,k,drive])=>s===state && m.i===i && m.t===k && drive===m.drive));
+          if(j===t.steps.length-1)assert.equal(m.i,t.i);
+          else if(!t.raw)assert.equal(values[m.i],0);
+          state=m.t;
+        }
+      }
+    }
+  });
+}

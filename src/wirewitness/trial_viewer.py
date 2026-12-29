@@ -21,6 +21,14 @@ MAX_DISPLAY_EDGES = 8192
 def earlier_view(saved, rebuilt, record):
     # Earlier pages cannot describe a distinct-word proof. Both 0.11.0
     # and the preceding public build can describe prefix and price bounds.
+    if not saved:
+        return False
+    # The first public build with the cyclic bound predates the map
+    # of new measurements. Require its original regenerated payload.
+    if matches_view(
+        saved, rebuilt, {"2985722d78dddab0b690b4fa127fc1f51be8f0eb0cb59e3db9634b3e26d03e1e"}
+    ):
+        return True
     if "distinct_words" in record:
         return False
     shells = {
@@ -39,7 +47,43 @@ def printable(files):
     )
 
 
-def case(files, binding, *, project=None, title=None, intro=None, slug="trial", clock="clk"):
+def _graph(record, r, bits):
+    """Recover the PIN order from the complete Boolean test.
+
+    Plant words use internal tap order. Every legal word occurs in a
+    sufficient Boolean test, so the witnessed move indices give the
+    bijection without further RTL translation in the browser.
+    """
+    moves = record["plant"]["moves"]
+    order = {word: i for i, word in enumerate(r["legal_words"])}
+    labels = {}
+    root = None
+    for (index, _), step in zip(record["plan"]["path"], r["steps"], strict=True):
+        if step is None:
+            continue
+        s, plant_word, _, _, drive = moves[index]
+        if root is None:
+            root = s
+        j = order[step["word"]]
+        require(
+            labels.setdefault(plant_word, j) == j and drive == step["drive"], "Inconsistent trial pins"
+        )
+    require(
+        root is not None
+        and len(labels) == len(order)
+        and set(labels.values()) == set(order.values())
+        and set(labels) == {m[1] for m in moves},
+        "Incomplete trial pin order",
+    )
+    return {
+        "start": root,
+        "moves": [[s, labels[w], t, bits(d, len(r["inputs_lsb"]))] for s, w, _, t, d in moves],
+    }
+
+
+def case(
+    files, binding, *, project=None, title=None, intro=None, slug="trial", clock="clk", legacy=False
+):
     """Embed a replayable directory without the enclosing HTML or local paths."""
     require(printable(files), "Trial too large for interactive display")
     data = {k: v for k, v in files.items() if k not in ("manifest.json", "report.html")}
@@ -91,6 +135,14 @@ def case(files, binding, *, project=None, title=None, intro=None, slug="trial", 
             "cap": cap,
             "fees": [cap if w in r["alarm_words"] else 1 for w in r["legal_words"]],
         }
+    if (
+        not legacy
+        and r["alarm_family"] == "boolean"
+        and len(r["legal_words"]) <= 64
+        and pins <= 8
+        and inputs <= 64
+    ):
+        r["followup"] = _graph(json.loads(files["trial.json"]), r, bits)
     for reading in r["readings"]:
         reading["monitor"] = fault_monitor(pins, reading["flips"], r["alarm_words"], r["alarm_family"])
         reading["flips"] = list(map(bits, reading["flips"]))
