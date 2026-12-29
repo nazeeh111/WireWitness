@@ -191,7 +191,7 @@ def _scan(report, data, clock, *, audit_fault=None, measured=None):
                     require(not 4000 < last % 10000 < 5000, f"Unstable pre-edge bus at tick {last}")
                 if key in held:
                     require(last % 10000 == 0 and len(words) == 1, f"Unstable command at tick {last}")
-                if measured is not None and last == tick and any(v != values.get(key) for v in words):
+                if last == tick and any(v != values.get(key) for v in words):
                     changed.add(key)
                 values[key] = words[-1]
             pending = next(frames, None)
@@ -223,8 +223,8 @@ def _scan(report, data, clock, *, audit_fault=None, measured=None):
         require(mask == str(int(enabled)), f"{site} invalid {pin} read enable={mask}")
         if enabled:
             require(got in ("0", "1"), f"Unknown response {detail}")
+            settled("ww_" + pin)
             if measured is not None:
-                settled("ww_" + pin)
                 measured.append((i, pin, int(got)))
                 if got != str(wanted):
                     # The browser's two discrepancy checks call $fatal
