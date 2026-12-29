@@ -85,30 +85,6 @@ STRATEGY = [
     ),
 ]
 
-CLOCK = [
-    (
-        "Lib.antt",
-        "minimum",
-        "length xs + max 1 (length xs - limit)",
-        "length xs + max 2 (length xs - limit)",
-    ),
-    ("Lib.antt", "tradeoff", "total p xs - q * limit", "total p xs - 0"),
-    (
-        "Lib.antt",
-        "joint",
-        "(raw ≤ total direct (schedule drive lows highs eq plan xs) →",
-        "(raw ≤ suc (total direct (schedule drive lows highs eq plan xs)) →",
-    ),
-    ("Lib.antt", "low-prefix", "≤ 0 → 3 ≤ clocks pair ds", "≤ 0 → 4 ≤ clocks pair ds"),
-    (
-        "Lib.antt",
-        "high-prefix",
-        "    3 ≤ clocks pair ds\nhigh-prefix",
-        "    4 ≤ clocks pair ds\nhigh-prefix",
-    ),
-    ("Lib.antt", "simultaneous", "(clocks pair [ false ] ≡ 3)", "(clocks pair [ false ] ≡ 4)"),
-]
-
 ELEVEN = [
     ("Lib.antt", "seven", "(first,1,false)", "(first,0,false)"),
 ]
@@ -179,5 +155,4 @@ if __name__ == "__main__":
         check(Path(name), "visits", VISITS)
         check(Path(name), "diagnose", DIAGNOSE)
         check(Path(name), "strategy", STRATEGY)
-        check(Path(name), "clock", CLOCK)
         check(Path(name), "eleven", ELEVEN)

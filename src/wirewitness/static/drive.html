@@ -90,22 +90,44 @@
       <p id="cover-result" role="status" aria-atomic="true"></p>
     </div>
   </section>
+  <section id="pin-map" aria-labelledby="word-title" hidden>
+    <div>
+      <h2 id="word-title"></h2>
+      <p>Each pin word shows its alarm value. A question mark means either value can fit. Select a word to visit its first edge in the original test.</p>
+      <div id="word-grid" role="group" aria-label="Inspect pin words" aria-description="Use Left and Right to move between words, Home for the first, and End for the last."></div>
+      <div id="split" hidden>
+        <h3>Recheck this drive</h3>
+        <p id="split-hint"></p>
+        <button id="take-split"></button>
+      </div>
+    </div>
+    <div id="follow">
+      <h2>Identify the unknown alarm</h2>
+      <div class="plan-cost" role="status" aria-atomic="true">
+        <strong id="plan-total"></strong><span id="plan-cost"></span>
+      </div>
+      <p id="plan-explain"></p>
+      <div id="route" hidden>
+        <label for="read-word">Try a new drive for</label>
+        <select id="read-word"></select>
+        <div class="plan-steps">
+          <table aria-label="Single measurement from reset">
+            <thead><tr><th>Edge</th><th>Drive</th><th>Pins</th></tr></thead>
+            <tbody id="route-steps"></tbody>
+          </table>
+        </div>
+        <h3 id="route-action"></h3>
+        <p id="route-why"></p>
+        <a href="#proof">Generate the follow-up test ↓</a>
+      </div>
+    </div>
+  </section>
   <section id="prices" aria-labelledby="price-title" hidden>
     <div>
       <h2 id="price-title"></h2>
       <p id="price-hint"></p>
       <p id="price-math"></p>
       <p id="price-result" role="status" aria-atomic="true"></p>
-      <section id="pin-map" aria-labelledby="word-title" hidden>
-        <h3 id="word-title"></h3>
-        <p>Each word shows its possible alarm value. A ? allows either value there. Choices can depend on each other. Select a word to see its first edge.</p>
-        <div id="word-grid" role="group" aria-label="Inspect pin words" aria-description="Use Left and Right to move, Home for the first word, End for the last."></div>
-        <div id="split" hidden>
-          <h3>Next reading</h3>
-          <p id="split-hint"></p>
-          <button id="take-split"></button>
-        </div>
-      </section>
     </div>
     <div>
       <div class="price-head" aria-hidden="true"><span>Reading</span><span>Pin words</span><span>Price</span></div>
@@ -146,6 +168,15 @@
       <pre id="commands"></pre>
       <p id="simulate"></p>
       <pre id="simulation"></pre>
+      <section id="learn" hidden>
+        <h3>Identify the simulated alarm</h3>
+        <p>Use the captured values, even if a scheduled reading is missing or the simulator stopped on a mismatch. Keep the same monitor for both runs.</p>
+        <pre>wirewitness trial-diagnose project.json evidence trial.vcd -o next</pre>
+        <p>If the result is ambiguous, run the generated test. The last command writes recovered.sv when only one table fits.</p>
+        <pre>iverilog -g2012 -s ww_readback -o read.vvp evidence/instrumented.sv experiment.sv next/readback.sv
+vvp read.vvp &gt; answers.txt
+wirewitness trial-diagnose project.json evidence trial.vcd --readback answers.txt -o learned</pre>
+      </section>
       <p>Only the original test is in the ZIP. Browser edits and counts are exploratory. Native replay reconstructs obligations from the project and checks the completed transcript. Translation from RTL, the wiring, the choice of fault family and physical timing remain assumptions. A physical test requires reliable access to the signals at the specified sampling phases.</p>
       <p>SHA-256 · closed.ww</p><code id="hash"></code>
     </div>

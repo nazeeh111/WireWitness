@@ -424,9 +424,13 @@ class Trial:
             **proof.artifacts(self.problems, self.trees),
         }
 
-    def render(self, files):
+    def render(self, files, *, legacy=False):
         return trial_viewer.render(
-            [trial_viewer.case(files, self.project.binding, clock=self.project.spec.clock)]
+            [
+                trial_viewer.case(
+                    files, self.project.binding, clock=self.project.spec.clock, legacy=legacy
+                )
+            ]
         )
 
     def save(self, out):

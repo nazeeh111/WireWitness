@@ -48,7 +48,7 @@ async function exercise(frame, source, widths) {
     click("site-2");
     expect(text("verdict")==="1 fault fits","Undo failed");
     const menu=get("experiment-pick");
-    expect(menu.options.length===8,"Changed case list");
+    expect(menu.options.length===9,"Changed case list");
     const sizes=[];
     for(let i=0;i<menu.options.length;i++) {
       menu.selectedIndex=i;
@@ -72,6 +72,28 @@ async function exercise(frame, source, widths) {
       expect(text("cursor").startsWith("Edge "+count),"Edge navigation failed");
       sizes.push(visited.size);
     }
+    // Compare the raw access required when the low vs high grant
+    // reading is lost. Route selection must leave the lab unchanged.
+    menu.selectedIndex=7;
+    menu.dispatchEvent(new Event("change"));
+    expect(text("plan-cost")==="2 sticky · 8 direct" && text("verdict")==="1,022 faults fit","Wrong grant costs");
+    geometry();
+    const target=get("read-word");
+    target.selectedIndex=0;
+    target.dispatchEvent(new Event("change"));
+    expect(text("route-action")==="Read sticky after edge 2" && text("fraction")==="1 / 2 reads","Wrong first idle action");
+    get("take-split").focus();
+    click("take-split");
+    expect(doc.activeElement===get("site-0") && text("result")==="Conclusive","Lost grant site");
+    click("resolve");
+    click("all");
+    click("next");
+    click("resolve");
+    expect(text("plan-cost")==="1 sticky · 0 direct" && text("pins")==="1000","Wrong missed grant");
+    geometry();
+    menu.selectedIndex=8;
+    menu.dispatchEvent(new Event("change"));
+    click("all");
     // The 32-bank case combines the low triple and denial. Removing
     // the triple also frees the denial response, even with the high kept.
     click("price-0");
@@ -204,7 +226,7 @@ document.currentScript.remove();
   assert.ok(!answer.error,answer.error);
   assert.deepEqual(answer.result.map(x=>x.width),widths);
   for(const row of answer.result){
-    assert.deepEqual(row.clocks,[7,17,21,9,5,6,18,44]);
+    assert.deepEqual(row.clocks,[7,17,21,9,5,6,18,11,44]);
     console.log("Viewport",row.width,"reachable edges",row.clocks.join("/"));
   }
 } finally {
