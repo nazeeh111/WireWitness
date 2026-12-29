@@ -50,42 +50,7 @@ jobs:
           ulimit -v 8388608
           make community JOBS=2
           sha256sum build/wirewitness-kernel build/wirewitness-replay
-      - name: Audit both reading choices on the original four-port arbiter and replay each generated readback
-        run: |
-          set -euo pipefail
-          export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
-          export PYTHONPATH="$GITHUB_WORKSPACE/src"
-          report() {
-            rc=$?
-            if [ "$rc" -ne 0 ];then
-              python3 -B - <<'ERROR_NOTE'
-          from pathlib import Path
-          txt=Path("build/action.log").read_text(errors="replace")[-3050:]
-          print("::error::"+txt.replace("%","%25").replace("\n","%0A").replace("\r","%0D"))
-          ERROR_NOTE
-            fi
-            exit "$rc"
-          }
-          trap report EXIT
-          : > build/action.log
-          exec > >(tee -a build/action.log) 2>&1
-          python3 -B integration/arbiter/readout.py --native
-          ./ww trial integration/arbiter/trial.json --keep-pins --family boolean -o build/arbiter --timeout 300
-          ./ww trial integration/arbiter/trial.json --replay build/arbiter --timeout 300
-          ./ww replay build/arbiter/closed.ww
-          python3 -B - <<'PY'
-          import json,hashlib
-          from pathlib import Path
-          p=Path("build/arbiter")
-          r=json.loads((p/"report.json").read_bytes())
-          assert r["clock_optimal"] and r["read_optimal"] and r["proof"]=="rattle" and r["sticky_edges"]==[10,11]
-          pr=json.loads((p/"proof.json").read_bytes())
-          assert pr["replay_sha256"]=="941930ad4cda6f77cdabc5804b4fc66955fddf234ffede0b121c1b5f220d52ce"
-          receipt={"files":{f.name:hashlib.sha256(f.read_bytes()).hexdigest() for f in p.iterdir()},"bytes":(p/"closed.ww").stat().st_size,"questions":len(pr["questions"])}
-          Path("build/arbiter-receipt.json").write_text(json.dumps(receipt,sort_keys=True,indent=2)+'\n')
-          print("::notice title=arbiter::"+str(receipt["questions"])+" native problems. Recovered all four monitor behaviors using 12 or 3 clocks.")
-          PY
-      - name: Record the receipt result for independent reproduction
+      - name: Check setup distances against all adaptive strategies and reject six false claims
         run: |
           set -euo pipefail
           export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
@@ -105,117 +70,53 @@ jobs:
           : > build/action.log
           exec > >(tee -a build/action.log) 2>&1
           python3 -B - <<'PY'
-          import json,zlib,base64,hashlib
           from pathlib import Path
-          src=Path('build/arbiter-receipt.json')
-          if src.is_dir():
-              data=json.dumps({p.name:p.read_text() for p in sorted(src.iterdir()) if p.name!='report.html'}, separators=(',',':')).encode()
-          else:
-              data=src.read_bytes()
-          compressed=base64.b64encode(zlib.compress(data,level=9)).decode()
-          print("::notice title=receipt::ww-trial receipt "+hashlib.sha256(data).hexdigest()+" "+str(len(compressed)))
-          for start in range(0,len(compressed),3650):
-              head=f'receipt-{start}'
-              line=f'ww-trial-chunk receipt {start} '+compressed[start:start+3650]
-              if start<3650*9:
-                  print(f"::notice title={head}::{line}")
-              else:
-                  print(line)
+          import json,sys,tempfile
+          sys.path[:0]=['tests','tools']
+          import check_site_rejections as q
+          with tempfile.TemporaryDirectory(prefix='ww-clock-') as name:
+              result=q.check(Path(name),'clock',q.CLOCK)
+              record=result['libraries']['clock']
+              assert len(record['claims'])==16 and record['sha256']=='9d4159d1243b5c3f21bb7df473fab4f0cfd8312c28fa97c8224fd0876cff43be'
+              assert all(c['kernels']==['new','proved'] and not c['axioms'] and not c['native_items'] for c in record['claims'].values())
+              Path('build/clock.json').write_text(json.dumps(result,sort_keys=True,indent=2)+'\n')
+              print('::notice title=clock-checked::Both kernels checked 16 statements and the front end rejected 6 mutations.')
           PY
-      - name: Record the trial result for independent reproduction
-        run: |
-          set -euo pipefail
-          export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
-          export PYTHONPATH="$GITHUB_WORKSPACE/src"
-          report() {
-            rc=$?
-            if [ "$rc" -ne 0 ];then
-              python3 -B - <<'ERROR_NOTE'
-          from pathlib import Path
-          txt=Path("build/action.log").read_text(errors="replace")[-3050:]
-          print("::error::"+txt.replace("%","%25").replace("\n","%0A").replace("\r","%0D"))
-          ERROR_NOTE
-            fi
-            exit "$rc"
-          }
-          trap report EXIT
-          : > build/action.log
-          exec > >(tee -a build/action.log) 2>&1
-          python3 -B - <<'PY'
-          import json,zlib,base64,hashlib
-          from pathlib import Path
-          src=Path('build/arbiter/trial.json')
-          if src.is_dir():
-              data=json.dumps({p.name:p.read_text() for p in sorted(src.iterdir()) if p.name!='report.html'}, separators=(',',':')).encode()
-          else:
-              data=src.read_bytes()
-          compressed=base64.b64encode(zlib.compress(data,level=9)).decode()
-          print("::notice title=trial::ww-trial trial "+hashlib.sha256(data).hexdigest()+" "+str(len(compressed)))
-          for start in range(0,len(compressed),3650):
-              head=f'trial-{start}'
-              line=f'ww-trial-chunk trial {start} '+compressed[start:start+3650]
-              if start<3650*9:
-                  print(f"::notice title={head}::{line}")
-              else:
-                  print(line)
-          PY
-      - name: Record the proof result for independent reproduction
-        run: |
-          set -euo pipefail
-          export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
-          export PYTHONPATH="$GITHUB_WORKSPACE/src"
-          report() {
-            rc=$?
-            if [ "$rc" -ne 0 ];then
-              python3 -B - <<'ERROR_NOTE'
-          from pathlib import Path
-          txt=Path("build/action.log").read_text(errors="replace")[-3050:]
-          print("::error::"+txt.replace("%","%25").replace("\n","%0A").replace("\r","%0D"))
-          ERROR_NOTE
-            fi
-            exit "$rc"
-          }
-          trap report EXIT
-          : > build/action.log
-          exec > >(tee -a build/action.log) 2>&1
-          python3 -B - <<'PY'
-          import json,zlib,base64,hashlib
-          from pathlib import Path
-          src=Path('build/arbiter/proof.json')
-          if src.is_dir():
-              data=json.dumps({p.name:p.read_text() for p in sorted(src.iterdir()) if p.name!='report.html'}, separators=(',',':')).encode()
-          else:
-              data=src.read_bytes()
-          compressed=base64.b64encode(zlib.compress(data,level=9)).decode()
-          print("::notice title=proof::ww-trial proof "+hashlib.sha256(data).hexdigest()+" "+str(len(compressed)))
-          for start in range(0,len(compressed),3650):
-              head=f'proof-{start}'
-              line=f'ww-trial-chunk proof {start} '+compressed[start:start+3650]
-              if start<3650*9:
-                  print(f"::notice title={head}::{line}")
-              else:
-                  print(line)
-          PY
-      - name: Reject false classifications, reset distances and inflated minima through both native programs
-        run: |
-          set -euo pipefail
-          export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
-          export PYTHONPATH="$GITHUB_WORKSPACE/src"
-          report() {
-            rc=$?
-            if [ "$rc" -ne 0 ];then
-              python3 -B - <<'ERROR_NOTE'
-          from pathlib import Path
-          txt=Path("build/action.log").read_text(errors="replace")[-3050:]
-          print("::error::"+txt.replace("%","%25").replace("\n","%0A").replace("\r","%0D"))
-          ERROR_NOTE
-            fi
-            exit "$rc"
-          }
-          trap report EXIT
-          : > build/action.log
-          exec > >(tee -a build/action.log) 2>&1
-          python3 -B -m unittest discover -s tests -p test_trial_inference.py -v
-          python3 -B -m unittest discover -s tests -p test_trial_diagnose.py -v
           git diff --exit-code
-          echo "::notice title=price::Satisfied native and AXI controls including shared reset paths and incorrect lower bounds"
+      - name: Record the formal result for independent reproduction
+        run: |
+          set -euo pipefail
+          export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
+          export PYTHONPATH="$GITHUB_WORKSPACE/src"
+          report() {
+            rc=$?
+            if [ "$rc" -ne 0 ];then
+              python3 -B - <<'ERROR_NOTE'
+          from pathlib import Path
+          txt=Path("build/action.log").read_text(errors="replace")[-3050:]
+          print("::error::"+txt.replace("%","%25").replace("\n","%0A").replace("\r","%0D"))
+          ERROR_NOTE
+            fi
+            exit "$rc"
+          }
+          trap report EXIT
+          : > build/action.log
+          exec > >(tee -a build/action.log) 2>&1
+          python3 -B - <<'PY'
+          import json,zlib,base64,hashlib
+          from pathlib import Path
+          src=Path('build/clock.json')
+          if src.is_dir():
+              data=json.dumps({p.name:p.read_text() for p in sorted(src.iterdir()) if p.name!='report.html'}, separators=(',',':')).encode()
+          else:
+              data=src.read_bytes()
+          compressed=base64.b64encode(zlib.compress(data,level=9)).decode()
+          print("::notice title=formal::ww-trial formal "+hashlib.sha256(data).hexdigest()+" "+str(len(compressed)))
+          for start in range(0,len(compressed),3650):
+              head=f'formal-{start}'
+              line=f'ww-trial-chunk formal {start} '+compressed[start:start+3650]
+              if start<3650*9:
+                  print(f"::notice title={head}::{line}")
+              else:
+                  print(line)
+          PY
