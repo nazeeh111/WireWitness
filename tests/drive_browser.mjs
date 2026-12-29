@@ -48,7 +48,7 @@ async function exercise(frame, source, widths) {
     click("site-2");
     expect(text("verdict")==="1 fault fits","Undo failed");
     const menu=get("experiment-pick");
-    expect(menu.options.length===7,"Changed case list");
+    expect(menu.options.length===8,"Changed case list");
     const sizes=[];
     for(let i=0;i<menu.options.length;i++) {
       menu.selectedIndex=i;
@@ -72,6 +72,25 @@ async function exercise(frame, source, widths) {
       expect(text("cursor").startsWith("Edge "+count),"Edge navigation failed");
       sizes.push(visited.size);
     }
+    // The 32-bank case combines the low triple and denial. Removing
+    // the triple also frees the denial response, even with the high kept.
+    click("price-0");
+    expect(text("verdict")==="14 faults fit" && text("word-32")==="100000?","Hidden denial lost");
+    geometry();
+    get("take-split").focus();
+    click("take-split");
+    expect(text("word-32")==="1000001" && doc.activeElement===get("price-0"),"Split lost selection or focus");
+    get("word-32").focus();
+    click("word-32");
+    expect(text("cursor")==="Edge 5" && doc.activeElement===get("edge-5"),"Word jump failed");
+    expect(text("pins")==="100000" && text("result")==="Conclusive","Inspecting a word changed readings");
+    click("clear");
+    expect(text("verdict")==="8,589,934,591 faults fit","Large count truncated");
+    geometry();
+    menu.selectedIndex=6;
+    menu.dispatchEvent(new Event("change"));
+    click("all");
+    click("edge-18");
     expect(text("price-result")==="13 of 13 points · all priced errors ruled out","Bad total");
     get("price-1").focus();
     click("price-1");
@@ -185,7 +204,7 @@ document.currentScript.remove();
   assert.ok(!answer.error,answer.error);
   assert.deepEqual(answer.result.map(x=>x.width),widths);
   for(const row of answer.result){
-    assert.deepEqual(row.clocks,[7,17,21,9,5,6,18]);
+    assert.deepEqual(row.clocks,[7,17,21,9,5,6,18,44]);
     console.log("Viewport",row.width,"reachable edges",row.clocks.join("/"));
   }
 } finally {

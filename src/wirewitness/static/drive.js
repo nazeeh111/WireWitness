@@ -4,12 +4,12 @@
 // receipt contains a different surviving classifier for each deletion.
 // Count all survivors when the alphabet or number of positive samples is small.
 const Drive = (() => {
-  // A low sample rules out every word in its support. A high sample
-  // requires at least one of its words. Count violations of selected
-  // high samples by inclusion-exclusion, never visiting the 2^n tables.
-  function wideBoolean(r) {
+  // Low samples force their entire support to zero. Each high reading
+  // needs a one somewhere in its support. Inclusion-exclusion on the
+  // failing high readings counts tables without enumerating them.
+  function booleanModel(r) {
     const words=r.legal_words;
-    if(r.alarm_family!=="boolean" || words.length>256)return null;
+    if(words.length>256)return null;
     const bits=new Map(words.map((w,i)=>[w,1n<<BigInt(i)]));
     let prefix=0n;
     const rows=r.steps.map(step=>{
@@ -21,10 +21,11 @@ const Drive = (() => {
     const questions=r.readings.map(({edge,signal})=>({
       support:rows[edge-1][signal], high:r.steps[edge-1][signal]
     }));
-    // Bound the work per click even on an edited, nearly empty test.
-    if(questions.filter(q=>q.high).length>12)return null;
+    // Cost grows with the number of positive readings, even on edits.
+    const positives=questions.filter(q=>q.high).length;
+    if(positives>12)return null;
     const total=1n<<BigInt(words.length);
-    function matches(chosen) {
+    function restrictions(chosen){
       let zeros=0n;
       const clauses=[];
       for(const i of chosen){
@@ -32,25 +33,57 @@ const Drive = (() => {
         if(high)clauses.push(support);
         else zeros|=support;
       }
+      return {zeros,clauses};
+    }
+    function matches(chosen) {
+      const {zeros,clauses}=restrictions(chosen);
       function count(i,off){
         if(i===clauses.length){
           let free=words.length;
           for(let mask=off;mask;mask&=mask-1n)free--;
           return 1n<<BigInt(free);
         }
-        // Subtract all assignments which fail this OR. Forced zeros
-        // can overlap across reads, between resets and at repeated words.
         return count(i+1,off)-count(i+1,off|clauses[i]);
       }
       return count(0,zeros);
     }
-    return {total,matches};
+    // After deleting forced zeros, a singleton clause forces a one.
+    // Any other free bit may be either value: set all other free bits
+    // to one. This only holds for independent Boolean truth-table cells.
+    function cells(chosen){
+      const {zeros,clauses}=restrictions(chosen);
+      let ones=0n;
+      for(const support of clauses){
+        const left=support & ~zeros;
+        if((left & (left-1n))===0n)ones|=left;
+      }
+      return words.map(w=>zeros & bits.get(w)?0:ones & bits.get(w)?1:null);
+    }
+    // One omitted reading, two possible answers. Minimize the larger
+    // surviving class. Ties keep the earliest scheduled reading.
+    function split(chosen){
+      if(positives>6 || questions.length>24 || chosen.size===questions.length)return null;
+      const current=matches(chosen);
+      let best=null;
+      for(let i=0;i<questions.length;i++)if(!chosen.has(i)){
+        const agree=matches(new Set([...chosen,i]));
+        const differ=current-agree;
+        const worst=agree>differ?agree:differ;
+        if(!best||worst<best.worst)best={i,agree,differ,worst};
+      }
+      return best;
+    }
+    return {total,matches,cells,split};
   }
 
   function counter(r) {
     const words = r.legal_words;
     if (r.readings.length > 128) return null;
-    if (words.length > 16) return wideBoolean(r);
+    if(r.alarm_family==="boolean"){
+      const model=booleanModel(r);
+      if(model)return model;
+    }
+    if (words.length > 16) return null;
     const count = 1 << words.length;
     const domain = count - 1;
     let family;
@@ -216,7 +249,8 @@ const Drive = (() => {
 
   function capacity() {
     const width = get("edges").clientWidth || 692;
-    const px = width<335?34:width<480?42:53;
+    const wide=r.pins_lsb.length>4||r.inputs_lsb.length>4;
+    const px = wide?68:width<335?34:width<480?42:53;
     return Math.max(1,Math.min(r.clocks,Math.floor(width/px)));
   }
 
@@ -280,6 +314,7 @@ const Drive = (() => {
         into.append(el);
       }
     }
+    markWord?.();
     get("left").disabled=cursor===0;
     get("right").disabled=cursor===r.clocks-1;
   }
@@ -299,7 +334,7 @@ const Drive = (() => {
     const samples=[];
     for(let i=start; i<start+span; i++) {
       const step=rows[i], value=step?step[field]:bus?"":0;
-      const text=bus?step?value.length>4?"…"+value.slice(-3):shown(value):field==="word"?"RST":"—":value;
+      const text=bus?step?value.length>6?"…"+value.slice(-4):shown(value):field==="word"?"RST":"—":value;
       const el=cell("span",i,text);
       el.title=label+" · edge "+(i+1)+" · "+(step?shown(String(value)):"reset");
       el.setAttribute("aria-label",el.title);
@@ -413,7 +448,7 @@ const Drive = (() => {
     set("simulate","Save experiment.sv beside the evidence/ directory. It contains the displayed fault and your current reading choices. These commands use Icarus to write trial.vcd in the working directory. Use a fresh folder.");
   }
 
-  function update() {plot();edgeInfo();outcome();refreshPrices?.();}
+  function update() {plot();edgeInfo();outcome();refreshPrices?.();refreshWords?.();}
 
   function download(name,content,type) {
     const a=make("a");
@@ -464,6 +499,75 @@ const Drive = (() => {
       area.append(button);
     }
     score();
+  }
+
+  // A pin word may still go either way even when the test detects its
+  // single flip. Several other bits can change at once to hide that flip.
+  let refreshWords,markWord;
+  function wordPanel(){
+    const panel=get("pin-map"), grid=get("word-grid");
+    clear(grid);
+    refreshWords=markWord=null;
+    panel.hidden=!(r.read_prices && stats?.cells && r.pins_lsb.length<=8);
+    if(panel.hidden)return;
+    const words=r.legal_words;
+    const cells=words.map((word,j)=>{
+      const edge=r.steps.findIndex(step=>step?.word===word);
+      const button=make("button"), value=make("b");
+      button.id="word-"+j;
+      button.tabIndex=j===0?0:-1;
+      button.append(make("span","",shown(word)),value);
+      button.addEventListener("click",()=>{move(edge);focusCursor();});
+      button.addEventListener("keydown",e=>{
+        const next={ArrowRight:j+1,ArrowLeft:j-1,Home:0,End:words.length-1}[e.key];
+        if(next===undefined)return;
+        e.preventDefault();
+        if(!cells[next])return;
+        button.tabIndex=-1;
+        cells[next].button.tabIndex=0;
+        cells[next].button.focus();
+      });
+      grid.append(button);
+      return {button,value,edge};
+    });
+    markWord=()=>{
+      const active=words.indexOf(r.steps[cursor]?.word);
+      cells.forEach(({button},i)=>{
+        button.setAttribute("aria-current",String(active===i));
+        button.tabIndex=i===Math.max(0,active)?0:-1;
+      });
+    };
+    const suggest=get("take-split");
+    let proposed;
+    suggest.onclick=()=>{
+      const index=proposed.i;
+      toggle(index,false);
+      get("price-"+index).focus();
+    };
+    refreshWords=()=>{
+      const values=stats.cells(chosen);
+      const free=values.filter(v=>v===null).length;
+      set("word-title",free===0?"Alarm known on all "+words.length+" words":
+        "Alarm uncertain on "+free+" of "+words.length+" words");
+      cells.forEach(({button,value,edge},i)=>{
+        const v=values[i];
+        value.textContent=v===null?"?":String(v);
+        button.classList.toggle("open",v===null);
+        button.setAttribute("aria-label","Pin word "+shown(words[i])+". Alarm "+
+          (v===null?"can be zero or one":"must be "+v)+". Inspect edge "+(edge+1));
+      });
+      proposed=stats.split(chosen);
+      get("split").hidden=!proposed;
+      if(proposed){
+        const {i,agree,differ}=proposed;
+        const x=r.readings[i];
+        const ref=r.steps[x.edge-1][x.signal];
+        set("split-hint","Among omitted readings, this one minimizes the larger group left by either answer. "+
+          "Reading "+ref+" leaves "+num(agree)+(agree===1n?" behavior":" behaviors")+
+          ". Reading "+(1-ref)+" leaves "+num(differ)+".");
+        set("take-split","Use "+site(x)+" = "+ref);
+      }
+    };
   }
 
   // Prices bound one reading on *any* drive. The groups below are
@@ -533,7 +637,9 @@ const Drive = (() => {
       "Even unlimited sticky readings can miss a fault.";
     cover();
     pricePanel();
-    const labTitle=item.slug==="wide-boolean"?"Eleven banks, seven readings":
+    wordPanel();
+    const labTitle=item.slug==="burst-boolean"?"32 banks, twelve readings":
+      item.slug==="wide-boolean"?"Eleven banks, seven readings":
       item.slug==="window-boolean"?"Two slots, three readings":
       item.slug==="short"||item.slug==="long"?"Spend a read, save four clocks":
       item.slug==="quiet-cube"?"When sticky stays high":"What can hide after a hit?";
@@ -596,7 +702,7 @@ const Drive = (() => {
     stats=Drive.counter(r);
     chosen=all();
     const raw=r.readings.findIndex(x=>x.signal==="alarm");
-    const first=raw<0?r.readings.length-1:raw;
+    const first=item.slug==="burst-boolean"?0:raw<0?r.readings.length-1:raw;
     if(lab)chosen.delete(first);
     cursor=r.readings[first].edge-1;
     center();

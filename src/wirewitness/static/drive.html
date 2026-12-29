@@ -96,6 +96,16 @@
       <p id="price-hint"></p>
       <p id="price-math"></p>
       <p id="price-result" role="status" aria-atomic="true"></p>
+      <section id="pin-map" aria-labelledby="word-title" hidden>
+        <h3 id="word-title"></h3>
+        <p>Each word shows its possible alarm value. A ? allows either value there. Choices can depend on each other. Select a word to see its first edge.</p>
+        <div id="word-grid" role="group" aria-label="Inspect pin words" aria-description="Use Left and Right to move, Home for the first word, End for the last."></div>
+        <div id="split" hidden>
+          <h3>Next reading</h3>
+          <p id="split-hint"></p>
+          <button id="take-split"></button>
+        </div>
+      </section>
     </div>
     <div>
       <div class="price-head" aria-hidden="true"><span>Reading</span><span>Pin words</span><span>Price</span></div>
