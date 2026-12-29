@@ -76,6 +76,36 @@ const Drive = (() => {
     return {total,matches,cells,split};
   }
 
+  // Follow only words known low. A first visit to an unresolved word
+  // then exposes that word on sticky. If no such path exists, the
+  // largest matching table and its deletion agree on every sticky site.
+  function identify(r,values) {
+    const {start,moves}=r.followup;
+    const arcs=new Map();
+    for(const [s,i,t,drive] of moves){
+      if(!arcs.has(s))arcs.set(s,[]);
+      arcs.get(s).push({i,t,drive});
+    }
+    function routes(zeroOnly){
+      const at=new Map([[start,[]]]), paths=new Map();
+      for(const [s,prefix] of at){
+        for(const move of arcs.get(s)||[]){
+          const {i,t}=move;
+          if(!paths.has(i))paths.set(i,[...prefix,move]);
+          if(!at.has(t) && (!zeroOnly || values[i]===0))at.set(t,[...prefix,move]);
+        }
+      }
+      return paths;
+    }
+    const sticky=routes(true), any=routes(false);
+    const tests=[];
+    values.forEach((value,i)=>{
+      if(value!==null)return;
+      tests.push({i,raw:!sticky.has(i),steps:sticky.get(i)||any.get(i)});
+    });
+    return tests;
+  }
+
   function counter(r) {
     const words = r.legal_words;
     if (r.readings.length > 128) return null;
@@ -214,7 +244,7 @@ const Drive = (() => {
       throw new Error("Unexpected simulation template");
     return banner+code+"\n"+selected.monitor;
   }
-  return {counter,rival,path,experiment};
+  return {counter,rival,path,experiment,identify};
 })();
 
 (() => {
@@ -508,7 +538,7 @@ const Drive = (() => {
     const panel=get("pin-map"), grid=get("word-grid");
     clear(grid);
     refreshWords=markWord=null;
-    panel.hidden=!(r.read_prices && stats?.cells && r.pins_lsb.length<=8);
+    panel.hidden=!(r.followup && stats?.cells);
     if(panel.hidden)return;
     const words=r.legal_words;
     const cells=words.map((word,j)=>{
@@ -530,8 +560,54 @@ const Drive = (() => {
       grid.append(button);
       return {button,value,edge};
     });
+    const target=get("read-word");
+    let tests=[];
+    function showRoute(){
+      const test=tests[target.selectedIndex]||tests[0];
+      const list=get("route-steps");
+      clear(list);
+      if(!test)return;
+      const edge=test.steps.length+1;
+      set("route-action",(test.raw?"Read alarm before":"Read sticky after")+" edge "+edge);
+      set("route-why",test.raw?
+        "Every path to this word crosses an earlier word that could fire. Sticky can hide the answer, so read the alarm directly.":
+        edge===2?"The word is reachable immediately after reset. Its alarm determines the first sticky value.":
+        "The earlier words on this path are known low. Sticky will report the alarm on the final word.");
+      const add=(n,drive,pins)=>{
+        const row=make("tr");
+        for(const x of [n,drive,pins])row.append(make("td","",x));
+        list.append(row);
+      };
+      add(1,"Reset","—");
+      test.steps.forEach(({i,drive},j)=>add(j+2,shown(drive),shown(words[i])));
+    }
+    target.onchange=showRoute;
+    function chooseWord(index){
+      const j=tests.findIndex(x=>x.i===index);
+      if(j>=0)target.selectedIndex=j;
+      showRoute();
+    }
+    function identify(values){
+      tests=Drive.identify(r,values);
+      clear(target);
+      for(const test of tests){
+        const caption=shown(words[test.i])+" · "+(test.raw?"direct":"sticky");
+        target.append(make("option","",caption));
+      }
+      get("route").hidden=tests.length===0;
+      const direct=tests.filter(x=>x.raw).length;
+      const sticky=tests.length-direct;
+      set("plan-total",tests.length?tests.length+(tests.length===1?" further reading":" further readings"):"All outputs determined");
+      set("plan-cost",tests.length?sticky+" sticky · "+direct+" direct":"No further readings needed");
+      set("plan-explain",tests.length?
+        "To identify any alarm that still fits, each uncertain word needs a separate reading in the worst case. These counts assume repeatable reset and a reliable sticky bit.":
+        "The selected readings determine the alarm on every legal word. Omit a reading to plan another measurement.");
+      if(tests.length)target.selectedIndex=0;
+      chooseWord(words.indexOf(r.steps[cursor]?.word));
+    }
     markWord=()=>{
       const active=words.indexOf(r.steps[cursor]?.word);
+      if(tests.length)chooseWord(active);
       cells.forEach(({button},i)=>{
         button.setAttribute("aria-current",String(active===i));
         button.tabIndex=i===Math.max(0,active)?0:-1;
@@ -542,7 +618,7 @@ const Drive = (() => {
     suggest.onclick=()=>{
       const index=proposed.i;
       toggle(index,false);
-      get("price-"+index).focus();
+      (get("price-"+index)||get("site-"+index))?.focus();
     };
     refreshWords=()=>{
       const values=stats.cells(chosen);
@@ -556,13 +632,15 @@ const Drive = (() => {
         button.setAttribute("aria-label","Pin word "+shown(words[i])+". Alarm "+
           (v===null?"can be zero or one":"must be "+v)+". Inspect edge "+(edge+1));
       });
+      identify(values);
       proposed=stats.split(chosen);
       get("split").hidden=!proposed;
       if(proposed){
         const {i,agree,differ}=proposed;
         const x=r.readings[i];
         const ref=r.steps[x.edge-1][x.signal];
-        set("split-hint","Among omitted readings, this one minimizes the larger group left by either answer. "+
+        set("split-hint",(chosen.size+1===r.readings.length?
+          "One reading is missing. ":"This omitted reading minimizes the larger group left by either answer. ")+
           "Reading "+ref+" leaves "+num(agree)+(agree===1n?" behavior":" behaviors")+
           ". Reading "+(1-ref)+" leaves "+num(differ)+".");
         set("take-split","Use "+site(x)+" = "+ref);
@@ -638,7 +716,8 @@ const Drive = (() => {
     cover();
     pricePanel();
     wordPanel();
-    const labTitle=item.slug==="burst-boolean"?"32 banks, twelve readings":
+    const labTitle=item.slug==="grant-boolean"?"One lost reading, 1,023 alarms":
+      item.slug==="burst-boolean"?"32 banks, twelve readings":
       item.slug==="wide-boolean"?"Eleven banks, seven readings":
       item.slug==="window-boolean"?"Two slots, three readings":
       item.slug==="short"||item.slug==="long"?"Spend a read, save four clocks":
@@ -693,6 +772,7 @@ const Drive = (() => {
       "Extract the ZIP. Run these commands with the installed wheel, both native programs and the pinned EDA tools. For a source checkout, substitute the path to its ww executable.":
       "Extract the test ZIP into a fresh evidence/ directory. Use your original project path and any history override. With a source checkout, replace wirewitness with the path to ww.");
     set("commands","wirewitness trial project.json --replay evidence\nwirewitness replay evidence/closed.ww");
+    get("learn").hidden=cube;
     set("simulation","iverilog -g2012 -s ww_trial -o experiment.vvp evidence/instrumented.sv experiment.sv\nvvp experiment.vvp +waves\nwirewitness trial-wave evidence/report.json trial.vcd"+(item.clock && item.clock!=="clk" ? " --clock '"+item.clock+"'":""));
   }
 
@@ -702,7 +782,7 @@ const Drive = (() => {
     stats=Drive.counter(r);
     chosen=all();
     const raw=r.readings.findIndex(x=>x.signal==="alarm");
-    const first=item.slug==="burst-boolean"?0:raw<0?r.readings.length-1:raw;
+    const first=(item.slug==="burst-boolean"||item.slug==="grant-boolean")?0:raw<0?r.readings.length-1:raw;
     if(lab)chosen.delete(first);
     cursor=r.readings[first].edge-1;
     center();

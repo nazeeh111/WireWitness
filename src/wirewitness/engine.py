@@ -457,7 +457,9 @@ def verify_artifacts(result, data, timeout, *, measurements=False, viewer=False)
                 else None
             )
             if "trial.json" in expected:
-                if trial_viewer.earlier_view(data["report.html"], page, result.record):
+                if trial_viewer.earlier_view(
+                    data["report.html"], result.render(expected, legacy=True), result.record
+                ):
                     page = data["report.html"]
             elif compatible and compatible(data["report.html"], page):
                 page = data["report.html"]
