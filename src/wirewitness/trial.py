@@ -17,6 +17,7 @@ from . import (
     trial_reset,
     trial_separation,
     trial_viewer,
+    trial_visits,
 )
 from .common import Budget, ProcessFailure, canonical, execute, tool
 from .engine import (
@@ -39,6 +40,7 @@ from .trial_claims import (
     clock_question,
     cover_bound,
     separation,
+    visits_bound,
     witnesses,
 )
 from .trial_model import Campaign
@@ -138,25 +140,27 @@ def _read_bound(c, packing, achieved, record, budget, candidate=None):
     methods = (
         ("prefix_cover", trial_cover, cover_bound),
         ("read_capacity", trial_capacity, capacity_bound),
+        ("distinct_words", trial_visits, visits_bound),
     )
     if record is not None:
         require(sum(key in record for key, _, _ in methods) <= 1, "Conflicting reading certificates")
+    elif candidate is not None:
+        # Try the constructive method first. If its circuit is too large,
+        # the same drive can still be certified by a different method.
+        methods = sorted(methods, key=lambda row: row[0] not in candidate)
     for key, method, question in methods:
-        if record is None:
-            if lower >= achieved:
-                break
-            if candidate is not None:
-                if method is not trial_capacity:
-                    continue
-                data = candidate
-            else:
-                data = method.propose(c, lower, budget)
-            if data is None:
-                continue
-        else:
+        if record is not None:
             if key not in record:
                 continue
             data = record[key]
+        elif candidate is not None and key in candidate:
+            data = candidate[key]
+        else:
+            if lower >= achieved:
+                break
+            data = method.propose(c, lower, budget)
+            if data is None:
+                continue
         checked = method.check(c, data)
         require(lower < checked.lower <= achieved, "Inconsistent reading bound")
         try:
@@ -179,9 +183,15 @@ def _discover(c, packing, budget, limit, allowance):
         if proposed is not None:
             route, lower, data = proposed
             try:
-                return route, clock_question(c, route, lower), data
+                return route, clock_question(c, route, lower), {"read_capacity": data}
             except QuestionLimit:
                 pass
+        # A cyclic word may contribute only once per segment. Try the
+        # structural bound before exploring subsets of outstanding words.
+        result = trial_visits.attain(c, len(packing["groups"]), budget, allowance)
+        if result is not None:
+            route, data = result
+            return route, None, {"distinct_words": data}
     return plan(c, budget, limit, allowance)[0], None, None
 
 
@@ -224,7 +234,7 @@ class Trial:
         if record is not None:
             require(
                 isinstance(record, dict)
-                and set(record) - {"keep_pins", "prefix_cover", "read_capacity"}
+                and set(record) - {"keep_pins", "prefix_cover", "read_capacity", "distinct_words"}
                 == {
                     "format",
                     "family",
@@ -281,6 +291,13 @@ class Trial:
                 len(self.steps),
                 extra.get("read_capacity") if record is None else None,
             )
+        self.visits = None
+        if "distinct_words" in extra:
+            # The ordinary clock question above retains its own price.
+            # Only a checked additional question can raise the reported bound.
+            self.visits = trial_visits.decode(c, extra["distinct_words"])
+            require(self.visits.clocks <= len(self.steps), "Invalid reset lower bound")
+            self.lower = max(self.lower, self.visits.clocks)
         self.read_method = next(iter(extra), None)
         self.record = {
             **extra,
@@ -364,6 +381,15 @@ class Trial:
             "requested_raw": allowance,
             "clock_bound_at_raw": max(allowance or 0, minimum),
             "clock_lower": self.lower,
+            **(
+                {
+                    "segment_capacity": self.visits.cap,
+                    "reset_lower": self.visits.groups,
+                    "unrestricted_clock_lower": self.visits.clocks,
+                }
+                if self.visits
+                else {}
+            ),
             "corrected_states": len(schedule["corrections"]),
             **(
                 {"clock_scale": schedule["scale"], "clock_direct_debit": schedule["weight"]}
@@ -534,6 +560,11 @@ def run(args):
     print(
         f"  {r['clocks']} clocks including reset ({length} at up to {r['clock_bound_at_raw']} raw readings)"
     )
+    if "segment_capacity" in r:
+        print(
+            f"  Each reset interval can visit at most {r['segment_capacity']} distinct non-alarm words."
+            f" At least {r['reset_lower']} resets are needed, even with unlimited direct reads."
+        )
     for field, what in (("raw_edges", "Read alarm before"), ("sticky_edges", "Read sticky after")):
         if r[field]:
             print(f"  {what} edges  " + ", ".join(map(str, r[field])))
