@@ -1,0 +1,312 @@
+-- Diagnose a recorded run of a combinational Boolean alarm. A row is a
+-- raw or sticky site in a reset segment. A record is two finite lists of
+-- sites, split by observed bit. A site may repeat, even in both lists.
+from std.Bool use Bool, false, true, false≢true, true≢false, ◌||◌
+from std.List use List, [], ◌∷◌, drop
+from std.Logic use inl, inr, ◌⊎◌, ◌↔◌
+from std.Path use refl, ap, sym, subst, ◌≡◌, ◌∙◌
+from firsthit use Listed, latched
+from disjoint use Site, level, reading
+
+cases : (b : Bool) → (b ≡ false) ⊎ (b ≡ true)
+cases false = inl refl
+cases true = inr refl
+
+quiet : (a b : Bool) → (a || b) ≡ false → (a ≡ false) × (b ≡ false)
+quiet false b off = (refl,off)
+quiet true b off = absurd (true≢false off)
+
+-- A sticky sample sees every word since the clear, including repeats.
+-- A direct sample sees only the newest word. Empty prefixes read zero.
+mod _ {W : Type 0} where
+    abbrev slice : List W → Bool → List W
+    slice xs false = xs
+    slice [] true = []
+    slice (x ∷ xs) true = [ x ]
+
+    raw-or-sticky : (g : W → Bool) (xs : List W) (raw : Bool) →
+        level g xs raw ≡ latched g (slice xs raw)
+    raw-or-sticky g xs false = refl
+    raw-or-sticky g [] true = refl
+    raw-or-sticky g (x ∷ xs) true = refl
+
+    extract : (g : W → Bool) (xs : List W) → latched g xs ≡ false →
+        (x : W) → Listed x xs → g x ≡ false
+    extract g [] off x at = absurd at
+    extract g (y ∷ ys) off x (inl eq) = ap g eq ∙ (quiet (latched g ys) (g y) off).1
+    extract g (y ∷ ys) off x (inr rest) =
+        extract g ys (quiet (latched g ys) (g y) off).0 x rest
+
+    assemble : (g : W → Bool) (xs : List W) →
+        ((x : W) → Listed x xs → g x ≡ false) → latched g xs ≡ false
+    assemble g [] all = refl
+    assemble g (y ∷ ys) all = ap (λ b. b || g y)
+        (assemble g ys (λ x at. all x (inr at))) ∙ all y (inl refl)
+
+mod _ {D W : Type 0} (drive : D → List W) where
+    abbrev pub support : Site D → List W
+    support s = slice (drop s.1 (drive s.0)) s.2
+
+    pub reading-support : (g : W → Bool) (s : Site D) →
+        reading drive g s ≡ latched g (support s)
+    reading-support g s = raw-or-sticky g (drop s.1 (drive s.0)) s.2
+
+    pub zero-iff : (g : W → Bool) (s : Site D) →
+        (reading drive g s ≡ false) ↔ ((x : W) → Listed x (support s) → g x ≡ false)
+    zero-iff g s = (λ off. extract g (support s) (sym (reading-support g s) ∙ off),
+        λ all. reading-support g s ∙ assemble g (support s) all)
+
+    abbrev pub Rows : (W → Bool) → Bool → List (Site D) → Type 0
+    Rows g b [] = Unit {0}
+    Rows g b (s ∷ ss) = (reading drive g s ≡ b) × Rows g b ss
+
+    at-site : (g : W → Bool) (b : Bool) (ss : List (Site D)) → Rows g b ss →
+        (s : Site D) → Listed s ss → reading drive g s ≡ b
+    at-site g b [] ok s at = absurd at
+    at-site g b (u ∷ us) ok s (inl eq) = ap (reading drive g) eq ∙ ok.0
+    at-site g b (u ∷ us) ok s (inr at) = at-site g b us ok.1 s at
+
+    off-rows : (g : W → Bool) (ss : List (Site D)) →
+        ((s : Site D) → Listed s ss → reading drive g s ≡ false) → Rows g false ss
+    off-rows g [] all = tt
+    off-rows g (s ∷ ss) all = (all s (inl refl),off-rows g ss (λ u at. all u (inr at)))
+
+    -- Inspect every positive row or return a specific unsatisfied one.
+    scan : (g : W → Bool) (ss : List (Site D)) →
+        Rows g true ss ⊎ ((s : Site D) × Listed s ss × (reading drive g s ≡ false))
+    scan g [] = inl tt
+    scan g (s ∷ ss) = elim (cases (reading drive g s)) [
+        inl off ↦ inr (s,inl refl,off)
+      | inr on ↦ elim (scan g ss) [
+            inl rest ↦ inl (on,rest)
+          | inr bad ↦ inr (bad.0,inr bad.1,bad.2) ] ]
+
+    mod _ (lows highs : List (Site D)) where
+        abbrev pub Matches : (W → Bool) → Type 0
+        Matches g = Rows g false lows × Rows g true highs
+
+        abbrev pub Possible : Type 0
+        Possible = (g : W → Bool) × Matches g
+
+        -- Explanations name actual rows. For a forced high all surviving
+        -- positions of one positive row must name the same pin word.
+        abbrev pub Low : W → Type 0
+        Low x = (s : Site D) × Listed s lows × Listed x (support s)
+
+        abbrev pub Conflict : Type 0
+        Conflict = (s : Site D) × Listed s highs ×
+            ((y : W) → Listed y (support s) → Low y)
+
+        abbrev pub High : W → Type 0
+        High x = (s : Site D) × Listed s highs × Listed x (support s) ×
+            ((y : W) → Listed y (support s) → (y ≡ x) ⊎ Low y)
+
+        abbrev pub Forced : W → Bool → Type 0
+        Forced x b = (g : W → Bool) → Matches g → g x ≡ b
+
+        abbrev pub Flexible : W → Type 0
+        Flexible x = (g : W → Bool) × (h : W → Bool) × Matches g × Matches h ×
+            (g x ≡ false) × (h x ≡ true)
+
+        pub forced-low : (x : W) → Low x → Forced x false
+        forced-low x why g ok =
+            (zero-iff g why.0).0 (at-site g false lows ok.0 why.0 why.1) x why.2
+
+        pub inconsistent : Conflict → Possible → ⊥
+        inconsistent bad model = false≢true
+            (sym ((zero-iff model.0 bad.0).1
+                (λ y at. forced-low y (bad.2 y at) model.0 model.1)) ∙
+             at-site model.0 true highs model.1.1 bad.0 bad.1)
+
+        pub forced-high : (x : W) → High x → Forced x true
+        forced-high x why g ok = elim (cases (g x)) [
+            inr on ↦ on
+          | inl off ↦ absurd (false≢true (sym ((zero-iff g why.0).1
+                (λ y at. elim (why.3 y at) [
+                    inl eq ↦ ap g eq ∙ off
+                  | inr low ↦ forced-low y low g ok ])) ∙
+                at-site g true highs ok.1 why.0 why.1)) ]
+
+        -- The decision procedure asks for word equality only. No
+        -- enumeration or decidable equality of drive identifiers is used.
+        mod _ (eq : (x y : W) → Dec (x ≡ y)) where
+            abbrev member : (x : W) (xs : List W) → Dec (Listed x xs)
+            member x [] = no (λ bad. bad)
+            member x (y ∷ ys) = elim (eq x y) [
+                yes same ↦ yes (inl same)
+              | no apart ↦ elim (member x ys) [
+                    yes later ↦ yes (inr later)
+                  | no miss ↦ no (λ p. elim p [ inl here ↦ apart here | inr far ↦ miss far ]) ] ]
+
+            abbrev find : (x : W) (ss : List (Site D)) →
+                Dec ((s : Site D) × Listed s ss × Listed x (support s))
+            find x [] = no (λ p. p.1)
+            find x (s ∷ ss) = elim (member x (support s)) [
+                yes here ↦ yes (s,inl refl,here)
+              | no absent ↦ elim (find x ss) [
+                    yes far ↦ yes (far.0,inr far.1,far.2)
+                  | no miss ↦ no (λ p. elim p.1 [
+                        inl same ↦ absent (subst (λ u. Listed x (support u)) same p.2)
+                      | inr tail ↦ miss (p.0,tail,p.2) ]) ] ]
+
+            abbrev erase : {A : Type 0} → Dec A → Bool → Bool
+            erase (yes h) b = false
+            erase (no h) b = b
+
+            erased : {A : Type 0} (d : Dec A) (b : Bool) → A → erase d b ≡ false
+            erased (yes h) b at = refl
+            erased (no h) b at = absurd (h at)
+
+            explain : {A : Type 0} (d : Dec A) (b : Bool) →
+                erase d b ≡ false → A ⊎ (b ≡ false)
+            explain (yes h) b off = inl h
+            explain (no h) b off = inr off
+
+            preserve : {A : Type 0} (d : Dec A) (b : Bool) → b ≡ false → erase d b ≡ false
+            preserve (yes h) b off = refl
+            preserve (no h) b off = off
+
+            abbrev pub maximum : W → Bool
+            maximum x = erase (find x lows) true
+
+            abbrev pub without : W → W → Bool
+            without x y = erase (eq y x) (maximum y)
+
+            pub dropped : (x : W) → without x x ≡ false
+            dropped x = erased (eq x x) (maximum x) refl
+
+            pub maximum-low : (x : W) → (maximum x ≡ false) ↔ Low x
+            maximum-low x = (λ off. elim (explain (find x lows) true off) [
+                    inl why ↦ why | inr bad ↦ absurd (true≢false bad) ],
+                erased (find x lows) true)
+
+            negatives : (g : W → Bool) → ((x : W) → Low x → g x ≡ false) → Rows g false lows
+            negatives g ok = off-rows g lows
+                (λ s at. (zero-iff g s).1 (λ x here. ok x (s,at,here)))
+
+            pub greatest : (g : W → Bool) → Matches g → (x : W) → g x ≡ true → maximum x ≡ true
+            greatest g ok x on = elim (cases (maximum x)) [
+                inr high ↦ high
+              | inl off ↦ absurd (false≢true
+                    (sym (forced-low x ((maximum-low x).0 off) g ok) ∙ on)) ]
+
+            pub solve : Matches maximum ⊎ Conflict
+            solve = elim (scan maximum highs) [
+                inl ok ↦ inl (negatives maximum (λ x. (maximum-low x).1),ok)
+              | inr bad ↦ inr (bad.0,bad.1,λ x at. (maximum-low x).0
+                    ((zero-iff maximum bad.0).0 bad.2 x at)) ]
+
+            pub maximum-iff : Possible ↔ Matches maximum
+            maximum-iff = (λ model. elim solve [
+                inl ok ↦ ok | inr bad ↦ absurd (inconsistent bad model) ], λ ok. (maximum,ok))
+
+            pub conflict-iff : Conflict ↔ (Possible → ⊥)
+            conflict-iff = (inconsistent,λ impossible. elim solve [
+                inl ok ↦ absurd (impossible (maximum,ok)) | inr bad ↦ bad ])
+
+            pub low-iff : Possible → (x : W) → Low x ↔ Forced x false
+            low-iff model x = (forced-low x,λ always. (maximum-low x).0
+                (always maximum (maximum-iff.0 model)))
+
+            -- If deleting x kills a positive row, every other word in
+            -- that row was forced low. Feasibility ensures x occurs.
+            remaining : (x : W) (s : Site D) → reading drive (without x) s ≡ false →
+                (y : W) → Listed y (support s) → (y ≡ x) ⊎ Low y
+            remaining x s off y at = elim (explain (eq y x) (maximum y)
+                ((zero-iff (without x) s).0 off y at)) [
+                    inl same ↦ inl same
+                  | inr absent ↦ inr ((maximum-low y).0 absent) ]
+
+            necessary : Possible → (x : W) (s : Site D) → Listed s highs →
+                ((y : W) → Listed y (support s) → (y ≡ x) ⊎ Low y) → Listed x (support s)
+            necessary model x s at rest = elim (member x (support s)) [
+                yes present ↦ present
+              | no miss ↦ absurd (inconsistent
+                    (s,at,λ y here. elim (rest y here) [
+                        inl same ↦ absurd (miss (subst (λ z. Listed z (support s)) same here))
+                      | inr low ↦ low ]) model) ]
+
+            pub isolate : Possible → (x : W) → Matches (without x) ⊎ High x
+            isolate model x = elim (scan (without x) highs) [
+                inl ok ↦ inl (negatives (without x)
+                    (λ y low. preserve (eq y x) (maximum y) ((maximum-low y).1 low)),ok)
+              | inr bad ↦ let rest = remaining x bad.0 bad.2 in
+                    inr (bad.0,bad.1,necessary model x bad.0 bad.1 rest,rest) ]
+
+            pub high-iff : Possible → (x : W) → High x ↔ Forced x true
+            high-iff model x = (forced-high x,λ always. elim (isolate model x) [
+                inl ok ↦ absurd (false≢true (sym (dropped x) ∙ always (without x) ok))
+              | inr why ↦ why ])
+
+            abbrev pub Both : W → Type 0
+            Both x = Matches maximum × (maximum x ≡ true) ×
+                Matches (without x) × (without x x ≡ false)
+
+            pub classify : Possible → (x : W) → Low x ⊎ (High x ⊎ Both x)
+            classify model x = elim (cases (maximum x)) [
+                inl off ↦ inl ((maximum-low x).0 off)
+              | inr on ↦ inr (elim (isolate model x) [
+                    inr why ↦ inl why
+                  | inl ok ↦ inr (maximum-iff.0 model,on,ok,dropped x) ]) ]
+
+            pub free-iff : Possible → (x : W) →
+                Both x ↔ ((Low x → ⊥) × (High x → ⊥))
+            free-iff model x =
+                (λ pair. (λ low. false≢true (sym (forced-low x low maximum pair.0) ∙ pair.1),
+                    λ high. false≢true (sym pair.3 ∙ forced-high x high (without x) pair.2)),
+                 λ neither. elim (classify model x) [
+                    inl low ↦ absurd (neither.0 low)
+                  | inr rest ↦ elim rest [ inl high ↦ absurd (neither.1 high) | inr both ↦ both ] ])
+
+            -- Arbitrary opposite witnesses can always be replaced by the
+            -- maximum and that same table with just x switched off.
+            pub canonical-pair : (x : W) → Both x ↔ Flexible x
+            canonical-pair x =
+                (λ pair. (without x,maximum,pair.2,pair.0,pair.3,pair.1),
+                 λ ex. (free-iff (ex.0,ex.2) x).1
+                    (λ low. false≢true (sym (forced-low x low ex.1 ex.3) ∙ ex.5),
+                     λ high. false≢true (sym ex.4 ∙ forced-high x high ex.0 ex.2)))
+
+-- Newest first. Pin 1 was applied twice before pin 0. Both sites
+-- observe the final edge. Positions naming the same word are not
+-- separate unknowns.
+abbrev run : Bool → List Bool
+run d = [ false, true, true ]
+
+abbrev direct : Site Bool
+direct = (false,0,true)
+
+abbrev sticky : Site Bool
+sticky = (false,0,false)
+
+abbrev equal : (x y : Bool) → Dec (x ≡ y)
+equal false false = yes refl
+equal false true = no false≢true
+equal true false = no true≢false
+equal true true = yes refl
+
+survivor : (y : Bool) → Listed y (support run sticky) →
+    (y ≡ true) ⊎ Low run [ direct ] [ sticky ] y
+survivor y (inl same) = inr (direct,inl refl,inl same)
+survivor y (inr (inl same)) = inl same
+survivor y (inr (inr (inl same))) = inl same
+survivor y (inr (inr (inr missing))) = absurd missing
+
+-- Raw 0 and sticky 1 determine the entire table despite repetitions.
+pub repeated :
+    Matches run [ direct ] [ sticky ] (maximum run [ direct ] [ sticky ] equal) ×
+    Forced run [ direct ] [ sticky ] false false × Forced run [ direct ] [ sticky ] true true
+repeated = (((refl,tt),(refl,tt)),
+    forced-low run [ direct ] [ sticky ] false (direct,inl refl,inl refl),
+    forced-high run [ direct ] [ sticky ] true (sticky,inl refl,inr (inl refl),survivor))
+
+-- With only sticky 1, either word can fall, but not both at once.
+pub shared : Both run [] [ sticky ] equal false × Both run [] [ sticky ] equal true ×
+    (Matches run [] [ sticky ] (λ _. false) → ⊥)
+shared = (((tt,(refl,tt)),refl,(tt,(refl,tt)),refl),
+    ((tt,(refl,tt)),refl,(tt,(refl,tt)),refl),λ bad. false≢true bad.1.0)
+
+-- A reported high immediately after clear has empty support.
+pub impossible-empty : Possible run [] [ (false,3,false) ] → ⊥
+impossible-empty = inconsistent run [] [ (false,3,false) ]
+    ((false,3,false),inl refl,λ x at. absurd at)

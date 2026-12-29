@@ -68,6 +68,11 @@ VISITS = [
     ("Lib.antt", "joint", "q * k < total (bank f) cs", "q * k ≤ total (bank f) cs"),
 ]
 
+DIAGNOSE = [
+    ("Lib.antt", "raw-or-sticky", "slice (x ∷ xs) true = [ x ]", "slice (x ∷ xs) true = x ∷ xs"),
+    ("Lib.antt", "dropped", "without x y = erase (eq y x) (maximum y)", "without x y = maximum y"),
+]
+
 ELEVEN = [
     ("Lib.antt", "seven", "(first,1,false)", "(first,0,false)"),
 ]
@@ -136,4 +141,5 @@ if __name__ == "__main__":
         check(Path(name), "capacity", CAPACITY)
         check(Path(name), "cycles", CYCLES)
         check(Path(name), "visits", VISITS)
+        check(Path(name), "diagnose", DIAGNOSE)
         check(Path(name), "eleven", ELEVEN)

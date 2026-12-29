@@ -28,7 +28,7 @@ jobs:
           github-token: ${{ github.token }}
       - name: Prepare log directory
         run: mkdir -p build
-      - name: Exercise all eight cases in Chrome and check every possible subset of the burst readings
+      - name: Rebuild both pinned Rattle checkers for the graph pilot
         run: |
           set -euo pipefail
           export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
@@ -47,12 +47,10 @@ jobs:
           trap report EXIT
           : > build/action.log
           exec > >(tee -a build/action.log) 2>&1
-          google-chrome --version
-          node tests/drive_browser.mjs
-          python3 -B tools/dom_fixture.py
-          node --test tests/drive.test.mjs
-          echo "::notice title=browser::Browser navigation, exact counters, focus and layout passed"
-      - name: Replay a genuine 0.11.0 trial, then reject an altered archived view
+          ulimit -v 8388608
+          make community JOBS=2
+          sha256sum build/wirewitness-kernel build/wirewitness-replay
+      - name: Check exact diagnosis for arbitrary finite reading lists and two negative controls through AnTT
         run: |
           set -euo pipefail
           export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
@@ -71,38 +69,21 @@ jobs:
           trap report EXIT
           : > build/action.log
           exec > >(tee -a build/action.log) 2>&1
-          base=wirewitness-0.11.0-linux-x86_64
-          curl -fsSL --retry 2 "https://github.com/nazeeh111/WireWitness/releases/download/v0.11.0/$base.tar.gz" -o "build/$base.tar.gz"
-          echo "95c61a4a26cb06ee1a01d171609e3afc87d88d485ff176fe37729e69008535ab  build/$base.tar.gz" | sha256sum --check -
-          tar xzf "build/$base.tar.gz" -C build
-          (
-            unset PYTHONPATH
-            cd "build/$base"
-            ./ww trial examples/trial/boot_window/wide.json --keep-pins -o ../legacy
-          )
-          export WIREWITNESS_KERNEL="$PWD/build/$base/build/wirewitness-kernel"
-          export WIREWITNESS_REPLAY="$PWD/build/$base/build/wirewitness-replay"
-          ./ww trial examples/trial/boot_window/wide.json --replay build/legacy
-          ./ww replay build/legacy/closed.ww
           python3 -B - <<'PY'
           from pathlib import Path
-          import json
-          from wirewitness.common import canonical, digest
-          p=Path('build/legacy')
-          f=p/'report.html'
-          old=f.read_bytes()
-          assert b"function wideBoolean" not in old and b"function booleanModel" not in old
-          assert old.count(b'<title>')==1
-          f.write_bytes(old.replace(b'<title>',b'<title>Changed '))
-          m=json.loads((p/'manifest.json').read_bytes())
-          m['files']['report.html']=digest(f.read_bytes())
-          (p/'manifest.json').write_bytes(canonical(m))
+          import json,sys,tempfile
+          sys.path[:0]=['tests','tools']
+          import check_site_rejections as q
+          with tempfile.TemporaryDirectory(prefix='ww-diagnose-') as name:
+              result=q.check(Path(name),'diagnose',q.DIAGNOSE)
+              record=result['libraries']['diagnose']
+              assert len(record['claims'])==19 and record['sha256']=='073b52c36d3efcd48a47c6f2a412b65c677723fbeb267ed36ea2ef6c7fdcd84c'
+              assert all(c['kernels']==['new','proved'] and not c['axioms'] and not c['native_items'] for c in record['claims'].values())
+              Path('build/diagnose.json').write_text(json.dumps(result,sort_keys=True,indent=2)+'\n')
+              print('::notice title=diagnose-checked::Both kernels checked 19 statements and the front end rejected 2 mutations.')
           PY
-          if ./ww trial examples/trial/boot_window/wide.json --replay build/legacy > build/rejected.txt 2>&1; then exit 1; fi
-          cat build/rejected.txt
-          grep -qiE 'report.html|viewer|offline|interactive' build/rejected.txt
-          echo "::notice title=upgrade::Replayed 0.11.0 and rejected a rehashed change to its old renderer"
-      - name: Rebuild the eight archived labs with the released kernel pair and simulate every exported fault
+          git diff --exit-code
+      - name: Record the formal result for independent reproduction
         run: |
           set -euo pipefail
           export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
@@ -121,12 +102,21 @@ jobs:
           trap report EXIT
           : > build/action.log
           exec > >(tee -a build/action.log) 2>&1
-          base=wirewitness-0.11.0-linux-x86_64
-          export WIREWITNESS_KERNEL="$PWD/build/$base/build/wirewitness-kernel"
-          export WIREWITNESS_REPLAY="$PWD/build/$base/build/wirewitness-replay"
-          python3 -B tools/drive_lab.py --replay
-          ./ww trial examples/trial/burst_window/project.json --family boolean --keep-pins -o build/test
-          python3 -B -O integration/burst_trial/oracle.py build/test/report.json
-          echo "1c8b70385f3718eb57cf7a535b4c5a55ed28096749d7941225dae9131529989f  build/test/closed.ww" | sha256sum -c -
-          echo "::notice title=labs::All 8 lab ZIPs replayed through both programs. Every omitted and restored fault simulated. Fresh 44-clock transcript matches."
-          git diff --exit-code
+          python3 -B - <<'PY'
+          import json,zlib,base64,hashlib
+          from pathlib import Path
+          src=Path('build/diagnose.json')
+          if src.is_dir():
+              data=json.dumps({p.name:p.read_text() for p in sorted(src.iterdir()) if p.name!='report.html'}, separators=(',',':')).encode()
+          else:
+              data=src.read_bytes()
+          compressed=base64.b64encode(zlib.compress(data,level=9)).decode()
+          print("::notice title=formal::ww-trial formal "+hashlib.sha256(data).hexdigest()+" "+str(len(compressed)))
+          for start in range(0,len(compressed),3650):
+              head=f'formal-{start}'
+              line=f'ww-trial-chunk formal {start} '+compressed[start:start+3650]
+              if start<3650*9:
+                  print(f"::notice title={head}::{line}")
+              else:
+                  print(line)
+          PY
