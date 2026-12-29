@@ -4,8 +4,10 @@ The VCD parser and the translation of the validated trial remain trusted.
 Recompute support, fixed cells, one-bit witnesses and accessibility here.
 """
 
+from .horizon_claims import less
 from .spec import require
-from .trial_claims import _Network
+from .trial_claims import _add, _Network
+from .trial_inference import clock_bound
 from .trial_separation import states
 
 
@@ -135,9 +137,14 @@ def isolates(c, result, reachable, plan):
             # A sticky measurement distinguishing the single deletion
             # would need a first occurrence from inside the closed set.
             checks.append(n.nand(reach[s], raw[w]))
+    at = start
     for q in plan:
         require(q.path, "Empty identification experiment")
-        at = start
+        if q.reset:
+            at = start
+        else:
+            require(q is not plan[0], "Missing initial reset")
+            checks.append(raw[q.word])
         for j, k in enumerate(q.path):
             require(0 <= k < len(c.moves), "Unknown identification move")
             s, w, _, t, _ = c.moves[k]
@@ -155,9 +162,67 @@ def isolates(c, result, reachable, plan):
     )
 
 
+def setup_clocks(c, result, plan, bound):
+    """Check distance labels, each charged prefix and their exact sum."""
+    sticky = {q.word for q in plan if not q.raw}
+    require(bound.sticky == bool(sticky) and plan, "Missing clock targets")
+    targets = sticky or result.free
+    offsets = bound.before
+    if sticky:
+        require(set(offsets) == sticky, "Missing sticky setup cost")
+    else:
+        require(offsets and set(offsets) <= targets, "Missing first access")
+    depth = bound.levels
+    start = c.start // 2
+    require(
+        start in depth
+        and all(type(v) is int and 0 <= v < 128 for v in [*depth.values(), *offsets.values()]),
+        "Invalid setup distances",
+    )
+    require(type(bound.lower) is int and len(plan) < bound.lower <= 65535, "Invalid clock claim")
+    charges = offsets if sticky else {"first": min(offsets.values())}
+    values = {**{f"d:{s}": v for s, v in depth.items()}, **{f"p:{w}": v for w, v in charges.items()}}
+    seeds = {f"{name}:{j}": v >> j & 1 for name, v in values.items() for j in range(8)}
+    seeds.update(_cells(c, result))
+    n = _Network(seeds)
+
+    def bits(name):
+        return [n.wire[f"{name}:{j}"] for j in range(8)]
+
+    def const(v, width):
+        return [v >> j & 1 for j in range(width)]
+
+    checks = [n.all(n.inv(v) for v in bits(f"d:{start}"))]
+    for s, w, _, t, _ in c.moves:
+        if s not in depth:
+            continue
+        source = bits(f"d:{s}")
+        if w in targets:
+            key = w if sticky else "first"
+            checks.append(n.inv(less(n, source, bits(f"p:{key}"))))
+        # A shortest prefix may use any forced bit before a direct-only
+        # campaign. Sticky isolation can only traverse forced zeros.
+        via = n.wire[f"low:{w}"]
+        if not sticky:
+            via = n.nand(n.inv(via), n.inv(n.wire[f"high:{w}"]))
+        if t not in depth:
+            checks.append(n.inv(via))
+        else:
+            step = _add(n, source, const(1, 8), checks=checks)
+            checks.append(n.nand(via, less(n, step, bits(f"d:{t}"))))
+    total = const(len(plan) + len(charges), 16)
+    for w in charges:
+        total = _add(n, total, bits(f"p:{w}") + [0] * 8, checks=checks)
+    checks.extend(n.inv(n.xor(x, y)) for x, y in zip(total, const(bound.lower, 16), strict=True))
+    return n.problem(
+        f"Setup distances force {bound.lower} clocks at minimum direct access", n.inv(n.all(checks))
+    )
+
+
 def claims(c, steps, rows, result, reachable, plan):
     yield consequences(c, steps, rows, result)
     if result.conflict is None:
         yield alternatives(c, steps, rows, result)
         if result.free:
             yield isolates(c, result, reachable, plan)
+            yield setup_clocks(c, result, plan, clock_bound(c, result, plan))

@@ -1,0 +1,182 @@
+[
+  {
+    "alarm_words_reference_then_fault": [
+      [
+        8
+      ],
+      [
+        8,
+        12
+      ]
+    ],
+    "omitted": 10,
+    "recovery": {
+      "clock_lower": 12,
+      "clock_optimal": true,
+      "clocks": 12,
+      "first_split": {
+        "if_high": "512",
+        "if_low": "511"
+      },
+      "minimum_direct": 8,
+      "minimum_readings": 10,
+      "reachable_through_zero": [
+        0
+      ],
+      "tests": [
+        {
+          "edge": 2,
+          "moves": [
+            0
+          ],
+          "reset": true,
+          "signal": "sticky",
+          "word": 0
+        },
+        {
+          "edge": 4,
+          "moves": [
+            6
+          ],
+          "reset": true,
+          "signal": "sticky",
+          "word": 1
+        },
+        {
+          "edge": 5,
+          "moves": [
+            10
+          ],
+          "reset": false,
+          "signal": "alarm",
+          "word": 8
+        },
+        {
+          "edge": 6,
+          "moves": [
+            12
+          ],
+          "reset": false,
+          "signal": "alarm",
+          "word": 9
+        },
+        {
+          "edge": 7,
+          "moves": [
+            17
+          ],
+          "reset": false,
+          "signal": "alarm",
+          "word": 10
+        },
+        {
+          "edge": 8,
+          "moves": [
+            24
+          ],
+          "reset": false,
+          "signal": "alarm",
+          "word": 11
+        },
+        {
+          "edge": 9,
+          "moves": [
+            39
+          ],
+          "reset": false,
+          "signal": "alarm",
+          "word": 12
+        },
+        {
+          "edge": 10,
+          "moves": [
+            43
+          ],
+          "reset": false,
+          "signal": "alarm",
+          "word": 13
+        },
+        {
+          "edge": 11,
+          "moves": [
+            29
+          ],
+          "reset": false,
+          "signal": "alarm",
+          "word": 14
+        },
+        {
+          "edge": 12,
+          "moves": [
+            31
+          ],
+          "reset": false,
+          "signal": "alarm",
+          "word": 15
+        }
+      ]
+    },
+    "samples": [
+      [
+        11,
+        "sticky",
+        1
+      ]
+    ],
+    "separate_clocks": 28,
+    "signatures": 1023,
+    "survivors": 1023
+  },
+  {
+    "alarm_words_reference_then_fault": [
+      [
+        8
+      ],
+      []
+    ],
+    "omitted": 11,
+    "recovery": {
+      "clock_lower": 3,
+      "clock_optimal": true,
+      "clocks": 3,
+      "first_split": {
+        "if_high": "1",
+        "if_low": "1"
+      },
+      "minimum_direct": 0,
+      "minimum_readings": 1,
+      "reachable_through_zero": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "tests": [
+        {
+          "edge": 3,
+          "moves": [
+            1,
+            10
+          ],
+          "reset": true,
+          "signal": "sticky",
+          "word": 8
+        }
+      ]
+    },
+    "samples": [
+      [
+        10,
+        "sticky",
+        0
+      ]
+    ],
+    "separate_clocks": 3,
+    "signatures": 2,
+    "survivors": 2
+  }
+]
