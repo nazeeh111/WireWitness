@@ -182,6 +182,44 @@ class InferenceTests(unittest.TestCase):
         with self.assertRaisesRegex(Error, "path"):
             cert.isolates(c, f, reach, [old[0], plan[1]])
 
+    def test_extra_direct_read_and_first_split(self):
+        # The perfectly balanced first split asks for word 2. At the
+        # minimum direct budget that order costs seven clocks, not five.
+        moves = [(0, 0, 0), (0, 1, 1), (1, 2, 0), (1, 0, 0)]
+        c = Campaign(2, [0], [(s, w, 0, t, i) for i, (s, w, t) in enumerate(moves)], "boolean")
+        steps = c.play([[-1, 0], [0, 0], [1, 0], [-1, 0], [1, 0], [2, 0]])
+        rows = inf.samples(steps, [[(3, "sticky", 1)]])
+        f = inf.classify(set(c.table), rows)
+        total, low = inf.count(rows, f)
+        self.assertEqual((total, low), (6, {0: 2, 1: 2, 2: 3}))
+        reach, base = inf.recovery(c, f, low)
+        for cap, clocks in [(1, 5), (2, 4), (3, 4)]:
+            proposal = inf.with_access(c, f, base, cap)
+            self.assertEqual(len(inf.commands(c, proposal)), clocks)
+            self.assertLessEqual(sum(q.raw for q in proposal), cap)
+            self.assertEqual(inf.clock_bound(c, f, base, cap).lower, clocks)
+            for q in cert.tradeoff(c, f, reach, base, proposal, cap):
+                self.assertTrue(closes(q))
+
+    def test_nonuniform_prefix_prices_and_all_direct_case(self):
+        # A short target at reset and two reachable only after a low 0.
+        c = Campaign(
+            2, [0], [(0, 1, 0, 0, 1), (0, 0, 0, 1, 0), (1, 2, 1, 1, 2), (1, 3, 0, 0, 3)], "boolean"
+        )
+        f = inf.Findings({0: 0}, {}, frozenset([1, 2, 3]))
+        reach, base = inf.recovery(c, f, None)
+        for cap, price in enumerate([8, 6, 4, 4]):
+            bound = inf.clock_bound(c, f, base, cap)
+            self.assertEqual(bound.lower, price)
+            self.assertTrue(closes(cert.setup_clocks(c, f, base, bound, cap)))
+            fake = replace(bound, lower=price + 1)
+            self.assertFalse(closes(cert.setup_clocks(c, f, base, fake, cap)))
+            plan = inf.with_access(c, f, base, cap)
+            self.assertGreaterEqual(len(inf.commands(c, plan)), price)
+            self.assertTrue(all(closes(q) for q in cert.tradeoff(c, f, reach, base, plan, cap)))
+        forged = replace(inf.clock_bound(c, f, base, 1), before={1: 1, 2: 1, 3: 1}, lower=7)
+        self.assertFalse(closes(cert.setup_clocks(c, f, base, forged, 1)))
+
     def test_readback_binding(self):
         c, _, _, f = _pair()
         steps = inf.commands(c, inf.recovery(c, f, None)[1])

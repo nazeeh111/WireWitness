@@ -8,7 +8,7 @@ The ones we cannot clear are exactly the remaining singleton clauses.
 from __future__ import annotations
 
 from collections import defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from heapq import heappop, heappush
 
 from .common import Limit
@@ -265,13 +265,46 @@ def recovery(c, result, low, *, separate=False):
     # then sticky, then a short prefix. This is not a clock optimum.
     plan.sort(key=lambda q: (-low[q.word] if low else 0, q.raw, len(q.path), q.word))
     if not separate and raw and len(plan) > 1:
-        # Preserve the best first split. Group remaining direct readings
-        # together so that they can reuse a grant or a protocol prefix.
-        grouped = [plan[0], *sorted(plan[1:], key=lambda x: (x.raw, x.word))]
-        orders = [plan] if grouped == plan else [plan, grouped]
-        _, best = min((_weave(c, result.zero, order) for order in orders), key=lambda x: x[0])
-        plan = list(best)
+        plan = _shorten(c, result, plan)
     return reachable, plan
+
+
+def _shorten(c, result, plan):
+    # Prefer the balanced first split on ties. Starting with a direct
+    # measurement can require an extra reset before the next sticky one.
+    def key(q):
+        return q.raw, q.word
+
+    orders = [plan]
+    for order in ([plan[0], *sorted(plan[1:], key=key)], sorted(plan, key=key)):
+        if order not in orders:
+            orders.append(order)
+    _, best = min((_weave(c, result.zero, o) for o in orders), key=lambda x: x[0])
+    return list(best)
+
+
+def with_access(c, result, minimum, limit):
+    """Try buying direct access for words with expensive sticky prefixes.
+
+    Always keep the original solution available. The lower bound below
+    holds irrespective of this ordering heuristic.
+    """
+    extra = limit - sum(q.raw for q in minimum)
+    if not minimum or extra <= 0:
+        return minimum
+    sticky = sorted((q for q in minimum if not q.raw), key=lambda q: (len(q.path), q.word))
+    choices = [minimum]
+    # Even if every word may be read directly, prefer a free initial
+    # sticky sample when it costs no more clocks.
+    for k in dict.fromkeys((max(1, len(sticky) - extra), max(0, len(sticky) - extra))):
+        if k >= len(sticky):
+            continue
+        buy = {q.word for q in sticky[k:]}
+        trial = [replace(q, raw=q.raw or q.word in buy) for q in minimum]
+        choices.append(_shorten(c, result, trial))
+    return min(
+        choices, key=lambda plan: (sum(len(q.path) + q.reset for q in plan), sum(q.raw for q in plan))
+    )
 
 
 @dataclass(frozen=True)
@@ -282,7 +315,7 @@ class ClockBound:
     lower: int
 
 
-def clock_bound(c, result, plan):
+def clock_bound(c, result, plan, limit=None):
     """Charge mandatory setup moves at the minimum direct-reading budget.
 
     Each sticky target needs a distinct reset and its own known-zero
@@ -290,6 +323,10 @@ def clock_bound(c, result, plan):
     to the first free word. No setup move can itself test a free word.
     """
     sticky = {q.word for q in plan if not q.raw}
+    required = len(sticky) if limit is None else max(0, len(plan) - limit)
+    require(required <= len(sticky), "Insufficient direct access")
+    if not required:
+        sticky.clear()
     via = result.zero if sticky else set(c.table) - result.free
     targets = sticky or result.free
     arcs = defaultdict(list)
@@ -307,7 +344,9 @@ def clock_bound(c, result, plan):
                 queue.append(t)
     if sticky:
         require(set(before) == sticky, "No isolating path to a sticky target")
-        overhead = len(sticky) + sum(before.values())
+        # At most limit distinct targets can use a direct reading.
+        # Pay the cheapest remaining sticky setup costs (clock.tradeoff).
+        overhead = required + sum(sorted(before.values())[:required])
     else:
         overhead = 1 + min(before.values()) if plan else 0
     return ClockBound(levels, before, bool(sticky), len(plan) + overhead)

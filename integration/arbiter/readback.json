@@ -11,9 +11,11 @@
     ],
     "omitted": 10,
     "recovery": {
+      "clock_bound_at_direct": 8,
       "clock_lower": 12,
       "clock_optimal": true,
       "clocks": 12,
+      "direct_readings": 8,
       "first_split": {
         "if_high": "512",
         "if_low": "511"
@@ -114,7 +116,8 @@
           "signal": "alarm",
           "word": 15
         }
-      ]
+      ],
+      "within_budget": true
     },
     "samples": [
       [
@@ -136,9 +139,11 @@
     ],
     "omitted": 11,
     "recovery": {
+      "clock_bound_at_direct": 0,
       "clock_lower": 3,
       "clock_optimal": true,
       "clocks": 3,
+      "direct_readings": 0,
       "first_split": {
         "if_high": "1",
         "if_low": "1"
@@ -166,7 +171,8 @@
           "signal": "sticky",
           "word": 8
         }
-      ]
+      ],
+      "within_budget": true
     },
     "samples": [
       [

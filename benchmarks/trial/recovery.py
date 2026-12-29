@@ -1,0 +1,121 @@
+"""Compare the production follow-up planner with exact pair separation.
+
+The physical enumerator in clocks.py is independent of WireWitness. It can
+observe either or both signals on a single edge, and charges a reset for
+each run. All costs are integral. The input here is the set of surviving
+tables, so this study does not test the waveform decoder.
+"""
+
+import json
+import sys
+from collections import Counter
+from pathlib import Path
+
+from clocks import Experiment, estimates, plants, require
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "src"))
+from wirewitness import trial_inference as infer
+from wirewitness.trial_model import Campaign
+
+
+def observations(n, belief):
+    tables = [t for t in range(1 << n) if belief >> t & 1]
+    zero = {}
+    one = {}
+    free = set()
+    low = {}
+    for w in range(n):
+        off = sum(not (t >> w & 1) for t in tables)
+        if off == len(tables):
+            zero[w] = 0
+        elif off == 0:
+            one[w] = 0
+        else:
+            low[w] = off
+            free.add(w)
+    # Only the partition and branch counts enter the planner. No
+    # reading explanations or proof objects are supplied to it here.
+    return tables, infer.Findings(zero, one, frozenset(free)), low
+
+
+def responses(arcs, steps, tables):
+    signatures = set()
+    for table in tables:
+        reply = []
+        for step in steps:
+            if step is None:
+                state = sticky = 0
+                continue
+            s, w, state_next = arcs[step["drive"]]
+            require((s, w) == (state, step["word"]), "Infeasible follow-up move")
+            state = state_next
+            alarm = table >> w & 1
+            sticky |= alarm
+            if step["raw"]:
+                reply.append(alarm)
+            if step["read"]:
+                reply.append(sticky)
+        signatures.add(tuple(reply))
+    require(len(signatures) == len(tables), "Two surviving tables have identical answers")
+
+
+def audit():
+    rows = {2: Counter(), 3: Counter()}
+    for states, n, arcs in plants():
+        row = rows[states]
+        row["controllers"] += 1
+        e = Experiment(states, n, arcs)
+        c = Campaign(
+            (n - 1).bit_length(), [0], [(s, w, 0, t, i) for i, (s, w, t) in enumerate(arcs)], "boolean"
+        )
+        for belief in e.evidence():
+            tables, f, low = observations(n, belief)
+            if not f.free:
+                continue
+            row["ambiguous"] += 1
+            k = len(f.free)
+            zeros = sum(1 << j for j in f.zero)
+            free = sum(1 << j for j in f.free)
+            direct, base, _, _ = estimates(n, arcs, free, zeros)
+            _, plan = infer.recovery(c, f, low)
+            require(sum(q.raw for q in plan) == direct and len(plan) == k, "Bad reading budgets")
+            _, separate = infer.recovery(c, f, low, separate=True)
+            naive = len(infer.commands(c, separate))
+            common = e.unresolved(belief)
+            adversary = e.unresolved(belief, max(tables))
+            previous = None
+            for cap in range(direct, k + 1):
+                candidate = infer.with_access(c, f, plan, cap)
+                require(len(candidate) == k and sum(t.raw for t in candidate) <= cap, "Overspent")
+                steps = infer.commands(c, candidate)
+                responses(arcs, steps, tables)
+                price = infer.clock_bound(c, f, plan, cap).lower
+                best = e.optimum(common, cap, k)
+                adaptive = e.optimum(adversary, cap)
+                require(
+                    price <= adaptive == best <= len(steps) <= naive,
+                    (arcs, belief, cap, price, best, len(steps)),
+                )
+                if cap == direct:
+                    require(base == price, "Prefix mismatch")
+                    row["shorter_than_separate"] += int(len(steps) < naive)
+                    row["separate_clocks"] += naive
+                    row["fixed_clocks"] += len(steps)
+                    row["optimal_clocks"] += best
+                    row["certifiable_at_minimum_direct"] += int(price == len(steps))
+                    row["shortest_at_minimum_direct"] += int(best == len(steps))
+                elif cap == direct + 1:
+                    row["extra_direct_can_help"] += int(best < previous)
+                row["comparisons"] += 1
+                row["certifiable"] += int(price == len(steps))
+                row["tight_lower"] += int(price == best)
+                row["shortest_proposed"] += int(best == len(steps))
+                row["max_extra_clocks"] = max(row["max_extra_clocks"], len(steps) - best)
+                previous = best
+        e.close()
+    return rows
+
+
+if __name__ == "__main__":
+    print(json.dumps(audit(), sort_keys=True, indent=2))
