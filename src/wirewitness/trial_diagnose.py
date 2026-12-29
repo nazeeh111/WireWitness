@@ -1,0 +1,283 @@
+"""Identify a memoryless Boolean alarm from selected, possibly incomplete trials."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+from . import capture, proof, trial_rtl, trial_wave
+from . import trial_inference as infer
+from .common import Error, Limit, canonical, digest
+from .engine import Project, read_files, read_record, verify_artifacts, write_files
+from .spec import load_project, require
+from .trial import Trial
+from .trial_inference_claims import claims
+
+FORMAT = "wirewitness.trial-diagnosis/1"
+
+
+def readback(data, identity, width, steps):
+    """Accept exactly one result per request, in the generated order."""
+    lines = data.decode("ascii").splitlines()
+    expected = []
+    for i, row in enumerate(steps, 1):
+        if row and (row["raw"] or row["read"]):
+            signal = "alarm" if row["raw"] else "sticky"
+            word = format(row["word"], f"0{max(1, width)}b")
+            expected.append((i, signal, f"WW_READ {i} {signal} {word} "))
+    require(
+        len(lines) == len(expected) + 2
+        and lines[0] == f"WW_BEGIN {identity}"
+        and lines[-1] == f"WW_END {identity}",
+        "Wrong or incomplete readback for these captures",
+    )
+    answers = []
+    for (edge, signal, prefix), line in zip(expected, lines[1:-1], strict=True):
+        require(
+            line in (prefix + "0", prefix + "1"), f"Missing, unknown or changed reading at edge {edge}"
+        )
+        answers.append((edge, signal, int(line[-1])))
+    return answers
+
+
+def _label(result):
+    if result.conflict is not None:
+        return "inconsistent"
+    return "ambiguous" if result.free else "identified"
+
+
+def _reference(c, rows):
+    return all(any(c.table[w] for w in row.support) == row.value for row in rows)
+
+
+def _schedule(plan, steps, total, low):
+    order = []
+    for i, step in enumerate(steps, 1):
+        if step and (step["raw"] or step["read"]):
+            q = plan[len(order)]
+            order.append({"edge": i, "signal": q.signal, "word": q.word, "moves": list(q.path)})
+    out = {
+        "minimum_readings": len(plan),
+        "minimum_direct": sum(q.raw for q in plan),
+        "clocks": len(steps),
+        "tests": order,
+        "steps": steps,
+    }
+    if plan and total is not None:
+        # Counts and the first-split ranking are host arithmetic.
+        a = low[plan[0].word]
+        out["first_split"] = {"if_low": str(a), "if_high": str(total - a)}
+    return out
+
+
+class Diagnosis:
+    """Recompute every question from a replayed trial and original captures."""
+
+    def __init__(self, trial, waves, answers=None):
+        c = trial.c
+        require(c.family == "boolean", "Use a --family boolean trial for diagnosis")
+        require(bool(waves), "Supply at least one trial VCD")
+        self.trial = trial
+        steps = trial.steps
+        expected = trial.report()
+        captures = []
+        metadata = []
+        for data in waves:
+            try:
+                readings, tick = trial_wave.measurements(expected, data, trial.project.spec.clock)
+            except (StopIteration, KeyError, TypeError, IndexError) as exc:
+                raise Error("Incomplete trial waveform") from exc
+            captures.append(readings)
+            metadata.append(
+                {"vcd_sha256": digest(data), "enabled": len(readings), "terminal_mismatch_ps": tick}
+            )
+        rows = infer.samples(steps, captures)
+        words = set(c.table)
+        before = result = infer.classify(words, rows)
+        total, low = infer.count(rows, result)
+        self.binding = {
+            "format": FORMAT,
+            "project": trial.project.binding,
+            "trial_sha256": digest(canonical(trial.record)),
+            "vcd_sha256": [item["vcd_sha256"] for item in metadata],
+        }
+        self.extra = {}
+        self.problems = []
+        summary = {
+            "format": FORMAT,
+            "pins_lsb": trial.pins,
+            "legal_words": sorted(words),
+            "captures": metadata,
+            "initial_status": _label(before),
+            "initial_tables": None if total is None else str(total),
+        }
+        plan = []
+        if result.conflict is None:
+            reach, plan = infer.recovery(c, result, low)
+            follow = infer.commands(c, plan)
+            summary["recovery"] = _schedule(plan, follow, total, low)
+        else:
+            reach = frozenset()
+        self.problems.extend(claims(c, steps, rows, result, reach, plan))
+        if plan:
+            identity = digest(canonical([self.binding, follow]))
+            summary["recovery"]["test_sha256"] = identity
+            summary["recovery"]["reachable_through_zero"] = sorted(reach)
+            self.extra["readback.sv"] = trial_rtl.readback(
+                trial.project, trial.plant.inputs, trial.pins, follow, identity
+            ).encode()
+        if answers is not None:
+            require(bool(plan), "No readback is needed for these observations")
+            observed = readback(answers, identity, len(trial.pins), follow)
+            self.binding["readback_sha256"] = digest(answers)
+            combined = steps + follow
+            captures.append([(len(steps) + i, pin, y) for i, pin, y in observed])
+            rows = infer.samples(combined, captures)
+            result = infer.classify(words, rows)
+            require(not result.free, "Readback did not resolve every free word")
+            self.problems.extend(claims(c, combined, rows, result, (), ()))
+            total = int(result.conflict is None)
+        summary.update(
+            status=_label(result),
+            matching_tables=None if total is None else str(total),
+            reference_fits=_reference(c, rows),
+            observations=[
+                {
+                    "source": r.capture if r.capture <= len(waves) else "readback",
+                    "edge": r.edge if r.capture <= len(waves) else r.edge - len(steps),
+                    "signal": r.signal,
+                    "value": r.value,
+                    "words": sorted(r.support),
+                }
+                for r in rows
+            ],
+            **result.reasons(rows),
+        )
+        if result.conflict is None:
+
+            def monitor(ones):
+                return trial_rtl.fault_monitor(len(trial.pins), (), ones).encode()
+
+            positives = result.maximum
+            if result.free:
+                q = plan[0]
+                summary["witnesses"] = {"maximal_ones": sorted(positives), "clear_word": q.word}
+                self.extra["maximum.sv"] = monitor(positives)
+                self.extra["without.sv"] = monitor(positives - {q.word})
+            else:
+                summary["alarm_words"] = sorted(positives)
+                self.extra["recovered.sv"] = monitor(positives)
+        self.summary = summary
+        self.trees = None
+
+    def report(self):
+        return {
+            **self.summary,
+            "proof": "rattle" if self.trees else "unchecked",
+            "counting": "host",
+            "binding": self.binding,
+        }
+
+    def certify(self, trees=None, timeout=120):
+        checked = proof.check(self.problems, trees, timeout=timeout)
+        require(checked.replay_hash, "Diagnosis requires the confined replay checker")
+        self.trees = checked
+
+    def files(self):
+        return {
+            **self.extra,
+            "report.json": canonical(self.report()),
+            **proof.artifacts(self.problems, self.trees),
+        }
+
+
+def describe(r):
+    state = r["status"]
+    print(f"{state.upper()}  ·  {len(r['observations'])} distinct recorded readings")
+    count = r["matching_tables"]
+    if count is not None:
+        print(f"  Compatible Boolean tables on legal pin words  {count}")
+    else:
+        print("  Count unavailable. More than 12 connected residual positive clauses.")
+    if state == "inconsistent":
+        reasons = r["conflict"]
+        print(
+            f"  Positive reading {reasons['positive']} conflicts with negative readings {reasons['negative']}."
+        )
+        return
+    print("  Reference " + ("fits" if r["reference_fits"] else "excluded"))
+    print(
+        f"  Known zero {len(r['forced_zero'])}  ·  known one {len(r['forced_one'])}  ·  free {len(r['free'])}"
+    )
+    if state == "identified":
+        print("  Alarm high on " + (str(r["alarm_words"]) if r["alarm_words"] else "no legal words"))
+        return
+    p = r["recovery"]
+    print(
+        f"  Identify with {p['minimum_readings']} readings, {p['minimum_direct']} direct. Both are worst-case minima."
+    )
+    first = p["tests"][0]
+    print(
+        f"  Next test  {first['signal']} at edge {first['edge']} on word {first['word']} after reset"
+    )
+    if "first_split" in p:
+        split = p["first_split"]
+        print(f"  Remaining tables if low {split['if_low']}, if high {split['if_high']} (host count)")
+
+
+def run(args):
+    if len(args.vcd) > 16 or sum(f.stat().st_size for f in args.vcd) > capture.MAX_BYTES:
+        raise Limit("Use at most 16 VCDs totaling 32 MiB")
+    if args.readback and args.readback.stat().st_size > 1 << 20:
+        raise Limit("Use a readback of at most 1 MiB")
+    cfg, sources = load_project(args.project)
+    if args.history is not None:
+        cfg["history"] = args.history
+    project = Project(cfg, sources, seconds=args.timeout, port_aliases=True)
+    origin = Trial.replay(project, args.trial, args.timeout)
+    diagnosis = Diagnosis(
+        origin,
+        [capture.read_bytes(p) for p in args.vcd],
+        args.readback.read_bytes() if args.readback else None,
+    )
+    if args.replay:
+        files = read_files(args.replay, diagnosis.binding)
+        require(
+            "replay_sha256" in read_record(files, "proof.json"), "Missing diagnosis replay checker"
+        )
+        verify_artifacts(diagnosis, files, args.timeout)
+    else:
+        diagnosis.certify(timeout=args.timeout)
+    if args.out:
+        write_files(args.out, diagnosis.binding, diagnosis.files())
+    r = diagnosis.report()
+    if args.json:
+        print(json.dumps(r, sort_keys=True))
+    else:
+        describe(r)
+        if r["status"] == "ambiguous":
+            print(
+                f"  Run {args.out / 'readback.sv'} with the same monitor."
+                if args.out
+                else "  Use -o to export the follow-up test."
+            )
+    return int(r["status"] == "inconsistent")
+
+
+def add_parser(sub):
+    p = sub.add_parser("trial-diagnose", help="identify a Boolean alarm from partial trial VCDs")
+    p.set_defaults(run=run)
+    p.add_argument("project", type=Path)
+    p.add_argument("trial", type=Path, help="original trial evidence directory")
+    p.add_argument(
+        "vcd", nargs="+", type=Path, help="browser +waves captures of the same fixed monitor"
+    )
+    p.add_argument(
+        "--history", type=int, choices=(0,), help="same history override used for the trial"
+    )
+    p.add_argument("--readback", type=Path, help="output of ww_readback on the same monitor")
+    mode = p.add_mutually_exclusive_group()
+    mode.add_argument("-o", "--out", type=Path, help="fresh evidence and hardware directory")
+    mode.add_argument("--replay", type=Path, help="rebuild and check a diagnosis from the same inputs")
+    p.add_argument("--timeout", type=int, default=120, help="seconds per native check or tool")
+    p.add_argument("--json", action="store_true", help="print the full report")

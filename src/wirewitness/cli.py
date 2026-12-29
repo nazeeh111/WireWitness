@@ -499,6 +499,7 @@ def parser():
         scan,
         tracking,
         trial,
+        trial_diagnose,
         trial_wave,
         variants,
     )
@@ -692,6 +693,7 @@ def parser():
     tracking.add_parser(sub)
     trial.add_parser(sub)
     trial_wave.add_parser(sub)
+    trial_diagnose.add_parser(sub)
     horizon.add_parser(sub)
     allocation_cli.add_parser(sub)
     qualify.add_parser(sub)

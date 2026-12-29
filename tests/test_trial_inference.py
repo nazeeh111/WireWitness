@@ -1,0 +1,179 @@
+"""Check partial Boolean inference independently of graph search and native replay."""
+
+import itertools
+import subprocess
+import unittest
+from dataclasses import replace
+
+from test_trial import PAIR, closes
+
+from wirewitness import proof, replay
+from wirewitness import trial_inference as inf
+from wirewitness import trial_inference_claims as cert
+from wirewitness.common import Error
+from wirewitness.trial_diagnose import readback
+from wirewitness.trial_model import Campaign
+
+
+def _row(w):
+    return {"raw": True, "read": True, "word": w, "drive": w}
+
+
+def _pair():
+    c = Campaign(1, [0], [(0, 0, 0, 1, 0), (1, 1, 1, 1, 1)], "boolean")
+    steps = [None, _row(0), _row(1)]
+    rows = inf.samples(steps, [[(3, "sticky", 1)]])
+    return c, steps, rows, inf.classify(set(c.table), rows)
+
+
+def _mutations():
+    c, steps, rows, f = _pair()
+    reach, plan = inf.recovery(c, f, None)
+    yield "invented zero", cert.consequences(c, steps, rows, inf.Findings({0: 0}, {}, frozenset({1})))
+    yield "invented one", cert.consequences(c, steps, rows, inf.Findings({}, {1: 0}, frozenset({0})))
+    yield "wrong conflict", cert.consequences(c, steps, rows, inf.Findings({}, {}, frozenset(), 0))
+    off = inf.samples(steps, [[(2, "alarm", 0)]])
+    yield "false witness", cert.alternatives(c, steps, off, f)
+    yield "missed state", cert.isolates(c, f, frozenset(), plan)
+    yield "unnecessary raw", cert.isolates(c, f, reach, [replace(plan[0], raw=True), plan[1]])
+    yield "masked sticky", cert.isolates(c, f, reach, [plan[0], replace(plan[1], raw=False)])
+    g = inf.classify(set(c.table), off)
+    _, tests = inf.recovery(c, g, None)
+    yield "open cut", cert.isolates(c, g, reach, tests)
+
+
+class InferenceTests(unittest.TestCase):
+    def test_exhaustive_records_with_repetition_clear_and_unknowns(self):
+        # Generate observations directly by stepping eight literal tables.
+        # Independent of the production support construction.
+        words = [None, 1, 1, 0, None, 2]
+        sites = [
+            (i, pin) for i, w in enumerate(words, 1) if w is not None for pin in ("alarm", "sticky")
+        ]
+        steps = [None if w is None else _row(w) for w in words]
+        histories = []
+        for t in range(8):
+            trace = []
+            for word in words:
+                if word is None:
+                    sticky = 0
+                else:
+                    bit = t >> word & 1
+                    sticky |= bit
+                    trace.extend((bit, sticky))
+            histories.append(trace)
+        consistent = 0
+        for values in itertools.product((0, 1, None), repeat=8):
+            known = [(j, x) for j, x in enumerate(values) if x is not None]
+            tables = [t for t, h in enumerate(histories) if all(h[j] == x for j, x in known)]
+            rows = inf.samples(steps, [[(*sites[j], x) for j, x in known]])
+            f = inf.classify({0, 1, 2}, rows)
+            total, low = inf.count(rows, f)
+            self.assertEqual(total, len(tables))
+            self.assertEqual(f.conflict is None, bool(tables))
+            if not tables:
+                reasons = f.reasons(rows)["conflict"]
+                negative = [rows[k - 1] for k in reasons["negative"]]
+                self.assertTrue(all(r.value == 0 for r in negative))
+                high = rows[reasons["positive"] - 1]
+                self.assertTrue(
+                    high.value and high.support <= set().union(*(r.support for r in negative))
+                )
+                continue
+            consistent += 1
+            maximum = sum(1 << w for w in f.maximum)
+            self.assertIn(maximum, tables)
+            for w in range(3):
+                zeros = sum(1 for t in tables if not (t >> w & 1))
+                self.assertEqual(w in f.zero, zeros == total)
+                self.assertEqual(w in f.one, zeros == 0)
+                self.assertEqual(w in f.free, 0 < zeros < total)
+                if w in f.free:
+                    self.assertEqual(low[w], zeros)
+                    self.assertIn(maximum ^ (1 << w), tables)
+        self.assertEqual(consistent, 1421)
+
+    def test_disjoint_counts_and_connected_limit(self):
+        def positive(a, b):
+            return inf.Sample(1, 2, "sticky", 1, frozenset([a, b]))
+
+        rows = [positive(2 * j, 2 * j + 1) for j in range(64)]
+        f = inf.classify(set(range(256)), rows)
+        total, low = inf.count(rows * 2, f)
+        self.assertEqual(total, 3**64 * 2**128)
+        self.assertEqual(low[0], total // 3)
+        self.assertEqual(low[255], total // 2)
+        connected = [positive(0, j) for j in range(1, 14)]
+        f = inf.classify(set(range(14)), connected)
+        self.assertEqual(inf.count(connected, f), (None, None))
+        self.assertEqual(len(f.free), 14)
+        # Eliminating one high bit satisfies all thirteen clauses.
+        connected.append(positive(0, 0))
+        f = inf.classify(set(range(14)), connected)
+        self.assertEqual(inf.count(connected, f)[0], 2**13)
+
+    def test_reading_choice_depends_on_forced_zeros(self):
+        c, steps, rows, f = _pair()
+        total, low = inf.count(rows, f)
+        self.assertEqual((total, low), (3, {0: 1, 1: 1}))
+        reach, plan = inf.recovery(c, f, low)
+        self.assertEqual(reach, {0})
+        self.assertEqual([(q.word, q.signal) for q in plan], [(0, "sticky"), (1, "alarm")])
+        for q in cert.claims(c, steps, rows, f, reach, plan):
+            self.assertTrue(closes(q))
+        for bit in (0, 1):
+            seen = inf.samples(steps, [[(2, "alarm", bit)]])
+            f = inf.classify(set(c.table), seen)
+            reach, plan = inf.recovery(c, f, None)
+            self.assertEqual(len(plan), 1)
+            self.assertEqual(plan[0].raw, bool(bit))
+            self.assertTrue(closes(cert.isolates(c, f, reach, plan)))
+        with self.assertRaisesRegex(Error, "Boolean"):
+            inf.recovery(Campaign(1, [0], c.moves, "cube"), f, None)
+        with self.assertRaisesRegex(Error, "support"):
+            cert.consequences(c, steps, [replace(rows[0], support=frozenset([1]))], f)
+
+    def test_bad_bounds_and_classifications(self):
+        for name, q in _mutations():
+            with self.subTest(name=name):
+                self.assertFalse(closes(q))
+
+    def test_readback_binding(self):
+        c, _, _, f = _pair()
+        steps = inf.commands(c, inf.recovery(c, f, None)[1])
+        text = b"WW_BEGIN run\nWW_READ 2 sticky 0 1\nWW_READ 5 alarm 1 0\nWW_END run\n"
+        self.assertEqual(readback(text, "run", 1, steps), [(2, "sticky", 1), (5, "alarm", 0)])
+        for bad in [
+            text[:-4],
+            text * 2,
+            text.replace(b"run", b"other"),
+            text.replace(b" 1 0", b" 1 x"),
+            text.replace(b" 2 ", b" 3 "),
+            text.replace(b"sticky", b"alarm"),
+            text.replace(b"alarm 1", b"alarm 0"),
+        ]:
+            with self.subTest(bad=bad), self.assertRaises(Error):
+                readback(bad, "run", 1, steps)
+
+    @unittest.skipUnless(PAIR, "requires both native Rattle programs")
+    def test_native_rejection(self):
+        binary = replay.executable(proof.executable())
+        for name, q in _mutations():
+            with self.subTest(name=name):
+                # Supply a complete enumeration to the replay process, so
+                # a rejection cannot be explained by unfinished search.
+                tree = [0]
+                for i in reversed(range(len(q.seeds))):
+                    if q.seeds[i] == 2:
+                        tree = [1, i, *tree, *tree]
+
+                with self.assertRaisesRegex(Error, "did not close"):
+                    proof.check([q])
+                r = subprocess.run(
+                    [binary],
+                    input=proof.frame([q], [tree]),
+                    capture_output=True,
+                    timeout=90,
+                    check=False,
+                )
+                self.assertEqual((r.returncode, r.stdout, r.stderr), (1, b"", b""))

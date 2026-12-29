@@ -1,0 +1,163 @@
+"""Native obligations for partial readings and a fixed identification plan.
+
+The VCD parser and the translation of the validated trial remain trusted.
+Recompute support, fixed cells, one-bit witnesses and accessibility here.
+"""
+
+from .spec import require
+from .trial_claims import _Network
+from .trial_separation import states
+
+
+def _cells(c, result):
+    return {
+        **{f"low:{w}": int(w in result.zero) for w in sorted(c.table)},
+        **{f"high:{w}": int(w in result.one) for w in sorted(c.table)},
+    }
+
+
+def consequences(c, steps, rows, result):
+    """Check named explanations, including a positive covered by low readings."""
+    require(c.family == "boolean", "A partial diagnosis requires independent Boolean cells")
+    seeds = _cells(c, result)
+    seeds.update({f"read:{i}": r.value for i, r in enumerate(rows)})
+    n = _Network(seeds)
+    bits = [n.wire[f"read:{i}"] for i in range(len(rows))]
+    low = {w: n.wire[f"low:{w}"] for w in c.table}
+    high = {w: n.wire[f"high:{w}"] for w in c.table}
+    # Construct the union from the schedule, independently of discovery's sets.
+    supports = {}
+    for i, r in enumerate(rows):
+        require(1 <= r.edge <= len(steps) and r.signal in ("alarm", "sticky"), "Bad sample site")
+        key = r.edge, r.signal
+        if key not in supports:
+            j = r.edge - 1
+            step = steps[j]
+            require(
+                step is not None and step["raw" if r.signal == "alarm" else "read"],
+                "Unscheduled sample",
+            )
+            pool = {step["word"]}
+            if r.signal == "sticky":
+                while j and steps[j - 1] is not None:
+                    j -= 1
+                    pool.add(steps[j]["word"])
+            supports[key] = pool
+        require(r.support == supports[key], "Changed sample support")
+
+    checks = []
+    for w in c.table:
+        i = result.zero.get(w)
+        if i is not None:
+            require(w in rows[i].support, "Missing low explanation")
+            checks.append(n.inv(bits[i]))
+        # Seeded readings with low results force every word in the pool.
+        allowed = n.all(bits[j] for j, r in enumerate(rows) if w in r.support)
+        checks.append(n.xor(low[w], allowed))
+    if result.conflict is not None:
+        i = result.conflict
+        checks.append(bits[i])
+        checks.extend(low[w] for w in rows[i].support)
+        return n.problem("A positive reading covered by negative readings", n.inv(n.all(checks)))
+
+    require(
+        set(c.table) == result.free.union(result.zero, result.one)
+        and len(c.table) == len(result.free) + len(result.zero) + len(result.one),
+        "Bad partition",
+    )
+    for w, i in result.one.items():
+        require(w in rows[i].support, "Missing high explanation")
+        checks.extend([bits[i], high[w], n.inv(low[w])])
+        checks.extend(low[v] for v in rows[i].support if v != w)
+    return n.problem("Every fixed alarm bit follows from the recorded readings", n.inv(n.all(checks)))
+
+
+def alternatives(c, steps, rows, result):
+    """One free selector covers the maximum and all single deletions.
+
+    Its zero code selects the maximum. Codes 1 through k each clear one
+    free word. Unused codes also select the maximum. Compare chronological
+    raw and sticky levels, without folding them into pool constraints.
+    """
+    free = sorted(result.free)
+    width = len(free).bit_length()
+    seeds = {f"choose:{j}": 2 for j in range(width)}
+    seeds.update({f"max:{w}": int(w in result.maximum) for w in sorted(c.table)})
+    seeds.update({f"read:{j}": r.value for j, r in enumerate(rows)})
+    n = _Network(seeds)
+    selector = [n.wire[f"choose:{j}"] for j in reversed(range(width))]
+    signal = {w: n.wire[f"max:{w}"] for w in c.table}
+    checks = []
+    for j, w in enumerate(free, 1):
+        choose = n.matches(selector, j)
+        checks.append(signal[w])
+        signal[w] = n.land(signal[w], n.inv(choose))
+    for w in result.zero:
+        checks.append(n.inv(signal[w]))
+    for w in result.one:
+        checks.append(signal[w])
+    sticky = 0
+    levels = {}
+    for edge, step in enumerate(steps, 1):
+        if step is None:
+            sticky = 0
+            continue
+        alarm = signal[step["word"]]
+        sticky = n.nand(n.inv(sticky), n.inv(alarm))
+        levels[edge, "alarm"] = alarm
+        levels[edge, "sticky"] = sticky
+    for i, r in enumerate(rows):
+        checks.append(n.inv(n.xor(levels[r.edge, r.signal], n.wire[f"read:{i}"])))
+    return n.problem(
+        f"Maximum and {len(free)} single-deletion alarms reproduce all enabled readings",
+        n.inv(n.all(checks)),
+    )
+
+
+def isolates(c, result, reachable, plan):
+    """Check the closed set and one legal, isolating experiment per free word."""
+    vertices = states(c)
+    seeds = _cells(c, result)
+    seeds.update({f"reach:{s}": int(s in reachable) for s in vertices})
+    seeds.update({f"raw:{q.word}": int(q.raw) for q in plan})
+    require(
+        sorted(q.word for q in plan) == sorted(result.free), "Missing or repeated identification test"
+    )
+    n = _Network(seeds)
+    low = {w: n.wire[f"low:{w}"] for w in c.table}
+    reach = {s: n.wire[f"reach:{s}"] for s in vertices}
+    raw = {w: n.wire[f"raw:{w}"] for w in result.free}
+    start = c.start // 2
+    checks = [reach[start]]
+    for s, w, _, t, _ in c.moves:
+        checks.append(n.nand(n.land(reach[s], low[w]), n.inv(reach[t])))
+        if w in raw:
+            # A sticky measurement distinguishing the single deletion
+            # would need a first occurrence from inside the closed set.
+            checks.append(n.nand(reach[s], raw[w]))
+    for q in plan:
+        require(q.path, "Empty identification experiment")
+        at = start
+        for j, k in enumerate(q.path):
+            require(0 <= k < len(c.moves), "Unknown identification move")
+            s, w, _, t, _ = c.moves[k]
+            require(s == at, "Invalid identification path")
+            at = t
+            if j == len(q.path) - 1:
+                require(w == q.word, "Wrong target in identification experiment")
+            else:
+                # An early high before a sticky test would mask its answer.
+                checks.append(n.nand(n.inv(raw[q.word]), n.inv(low[w])))
+        checks.extend([n.inv(low[q.word]), n.inv(n.wire[f"high:{q.word}"])])
+    direct = sum(q.raw for q in plan)
+    return n.problem(
+        f"Isolate {len(plan)} free words with {direct} necessary direct readings", n.inv(n.all(checks))
+    )
+
+
+def claims(c, steps, rows, result, reachable, plan):
+    yield consequences(c, steps, rows, result)
+    if result.conflict is None:
+        yield alternatives(c, steps, rows, result)
+        if result.free:
+            yield isolates(c, result, reachable, plan)
