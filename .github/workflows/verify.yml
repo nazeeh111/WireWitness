@@ -28,6 +28,27 @@ jobs:
           github-token: ${{ github.token }}
       - name: Prepare log directory
         run: mkdir -p build
+      - name: Compile Rattle using the default CI settings
+        run: |
+          set -euo pipefail
+          export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
+          export PYTHONPATH="$GITHUB_WORKSPACE/src"
+          report() {
+            rc=$?
+            if [ "$rc" -ne 0 ];then
+              python3 -B - <<'ERROR_NOTE'
+          from pathlib import Path
+          txt=Path("build/action.log").read_text(errors="replace")[-3050:]
+          print("::error::"+txt.replace("%","%25").replace("\n","%0A").replace("\r","%0D"))
+          ERROR_NOTE
+            fi
+            exit "$rc"
+          }
+          trap report EXIT
+          : > build/action.log
+          exec > >(tee -a build/action.log) 2>&1
+          make community JOBS=2
+          sha256sum build/wirewitness-kernel build/wirewitness-replay
       - name: Verify and unpack the two identical 0.12.0 Rattle binaries
         run: |
           set -euo pipefail
@@ -70,12 +91,7 @@ jobs:
           trap report EXIT
           : > build/action.log
           exec > >(tee -a build/action.log) 2>&1
-          base=wirewitness-0.12.0-linux-x86_64
-          export WIREWITNESS_KERNEL="$PWD/build/$base/build/wirewitness-kernel"
-          export WIREWITNESS_REPLAY="$PWD/build/$base/build/wirewitness-replay"
-
-          cp "$WIREWITNESS_KERNEL" build/wirewitness-kernel
-          cp "$WIREWITNESS_REPLAY" build/wirewitness-replay
+          python3 -B -m unittest discover -s tests -p test_trial_entry.py -v
           python3 -B tools/recovery_lab.py
           echo "::notice title=page::Recovered both reports, rechecked native proofs including published ZIP"
       - name: Compare all 36 retained-site budgets on the external AXI and arbiter controllers
@@ -97,10 +113,6 @@ jobs:
           trap report EXIT
           : > build/action.log
           exec > >(tee -a build/action.log) 2>&1
-          base=wirewitness-0.12.0-linux-x86_64
-          export WIREWITNESS_KERNEL="$PWD/build/$base/build/wirewitness-kernel"
-          export WIREWITNESS_REPLAY="$PWD/build/$base/build/wirewitness-replay"
-
           /usr/bin/time -f "%e %M" -o build/time.txt python3 -B benchmarks/trial/retained.py --native > build/retained.json
           cmp benchmarks/trial/retained.json build/retained.json
           echo "::notice title=screen::Retained screening in seconds and KiB $(cat build/time.txt)"
@@ -126,4 +138,30 @@ jobs:
           base=wirewitness-0.12.0-linux-x86_64
           python3 -B tests/check_trial_upgrade.py "build/$base.tar.gz"
           git diff --exit-code
-          echo "::notice title=two::Both original and shorter drives recovered the same alarms on quiet and free AXI"
+          echo "::notice title=two::Both original and shorter drives recovered the same alarms on all three AXI tests"
+      - name: Check alternate and release builds for every archive in the CI compatibility job
+        run: |
+          set -euo pipefail
+          export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
+          export PYTHONPATH="$GITHUB_WORKSPACE/src"
+          report() {
+            rc=$?
+            if [ "$rc" -ne 0 ];then
+              python3 -B - <<'ERROR_NOTE'
+          from pathlib import Path
+          txt=Path("build/action.log").read_text(errors="replace")[-3050:]
+          print("::error::"+txt.replace("%","%25").replace("\n","%0A").replace("\r","%0D"))
+          ERROR_NOTE
+            fi
+            exit "$rc"
+          }
+          trap report EXIT
+          : > build/action.log
+          exec > >(tee -a build/action.log) 2>&1
+          for version in 0.10.0 0.11.0; do
+            curl --retry 3 -fsSL "https://github.com/nazeeh111/WireWitness/releases/download/v$version/wirewitness-$version-linux-x86_64.tar.gz" -o "build/trial-$version.tar.gz"
+            python3 -B tests/check_trial_upgrade.py "build/trial-$version.tar.gz"
+          done
+          python3 -B -m unittest discover -s tests -p test_trial_diagnose.py -v
+          git diff --exit-code
+          echo "::notice title=regression::All three public upgrades and the diagnosis tests passed under CI compiler settings"

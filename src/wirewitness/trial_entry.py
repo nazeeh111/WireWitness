@@ -6,6 +6,8 @@ nearest distinct origins at each state. Discovery proposes the labels;
 the independent question checks local inequalities on all moves.
 """
 
+from __future__ import annotations
+
 from collections import defaultdict, deque
 from dataclasses import dataclass
 
@@ -33,11 +35,13 @@ class Prices:
     fees: dict[int, int]
     surcharge: int
     lower: int
+    carry: int | None = None
 
     def record(self, limit):
         return {
             "format": "wirewitness.entry/1",
             "direct_limit": limit,
+            **({"carry_state": self.carry} if self.carry is not None else {}),
             "direct_surcharge": self.surcharge,
             "lower": self.lower,
             "prices": [[w, self.fees[w]] for w in sorted(self.fees)],
@@ -45,7 +49,7 @@ class Prices:
         }
 
 
-def propose(c, result, limit):
+def propose(c, result, limit, *, strengthen=False):
     """Compute all distances from a previous distinct word in one traversal."""
     free = sorted(result.free)
     require(free and result.conflict is None and c.family == "boolean", "Need free Boolean words")
@@ -84,14 +88,33 @@ def propose(c, result, limit):
         peak = base if key is None else max(costs.values())
         ranks[s] = Rank(base, free[0] if peak == base else key, peak, quiet.get(s, 0))
 
+    price = _price(c, result, limit, free, quiet, ranks.copy(), None)
+    if strengthen:
+        # A visit can leave one unit for the next target, provided every
+        # target entering that state gives the unit up. Raising a zero
+        # level to one preserves growth, and quiet levels are at least one.
+        destinations = sorted({t for _, w, _, t, _ in c.moves if w in result.free})
+        for t in destinations[: infer.MAX_ROUTE_ARCS // len(c.moves)]:
+            r = ranks[t]
+            if r.base:
+                continue
+            raised = ranks | {t: Rank(1, r.key, max(1, r.peak), r.quiet)}
+            other = _price(c, result, limit, free, quiet, raised, t)
+            if other.lower > price.lower:
+                price = other
+    return price
+
+
+def _price(c, result, limit, free, quiet, ranks, carry):
+    """Charge each word for its cheapest occurrence, including any credit left behind."""
     direct = {}
     sticky = {}
-    for s, w, _, _, _ in c.moves:
+    for s, w, _, t, _ in c.moves:
         if w in result.free:
-            fee = ranks[s].at(w) + 1
+            fee = ranks[s].at(w) + 1 - int(t == carry)
             direct[w] = min(fee, direct.get(w, fee))
             if s in quiet:
-                cost = quiet[s] + 1
+                cost = quiet[s] + 1 - int(t == carry)
                 sticky[w] = min(cost, sticky.get(w, cost))
     k = len(free) - limit
     premiums = sorted(v - direct[w] for w, v in sticky.items())
@@ -100,11 +123,11 @@ def propose(c, result, limit):
     fees = {w: min(direct[w] + surcharge, sticky.get(w, direct[w] + surcharge)) for w in free}
     # Quiet states outside the closure have no finite shortest prefix.
     # A common finite cap suffices even there for unconditional local checks.
-    cap = max(max(fees.values()), len(best) + 1)
+    cap = max(max(fees.values()), len(ranks) + 1)
     for s, r in ranks.items():
         if s not in quiet:
             ranks[s] = Rank(r.base, r.key, r.peak, cap)
-    return Prices(ranks, fees, surcharge, sum(fees.values()) - limit * surcharge)
+    return Prices(ranks, fees, surcharge, sum(fees.values()) - limit * surcharge, carry)
 
 
 def question(c, result, limit, proposal):
@@ -116,6 +139,8 @@ def question(c, result, limit, proposal):
     require(set(ranks) == set(vertices) and set(fees) == set(free), "Incomplete entry prices")
     integer(limit, "direct allowance", 0, len(free))
     integer(proposal.lower, "clock bound", 1, 65536)
+    if proposal.carry is not None:
+        require(type(proposal.carry) is int and proposal.carry in ranks, "Invalid carry state")
     values = {"direct": integer(proposal.surcharge, "surcharge", 0, 256)}
     for s in vertices:
         r = ranks[s]
@@ -123,7 +148,7 @@ def question(c, result, limit, proposal):
         for field in ("base", "peak", "quiet"):
             values[f"{field}:{s}"] = integer(getattr(r, field), field, 0, 512)
     for w in free:
-        values[f"fee:{w}"] = integer(fees[w], "word price", 1, 512)
+        values[f"fee:{w}"] = integer(fees[w], "word price", 0, 512)
 
     # The problem is fully seeded. Enforce every carry and the final sum.
     width = max(2, max(values.values()).bit_length() + 1)
@@ -163,10 +188,15 @@ def question(c, result, limit, proposal):
         quiet = add(bits(f"quiet:{s}"), one)
         checks.append(n.nand(n.wire[f"low:{w}"], n.inv(le(bits(f"quiet:{t}"), quiet))))
         if w in result.free:
-            # Crediting w consumes the prefix. No other word can carry
-            # any part of that credit across the transition.
-            checks.append(zero(bits(f"base:{t}" if ranks[t].key == w else f"peak:{t}")))
+            # Pay for the largest level any other target can retain.
+            # The original all-zero case keeps its compact transcript.
+            remaining = bits(f"base:{t}" if ranks[t].key == w else f"peak:{t}")
             fee = bits(f"fee:{w}")
+            if t == proposal.carry:
+                checks.append(le(remaining, one))
+                fee = add(fee, one)
+            else:
+                checks.append(zero(remaining))
             checks.append(le(fee, quiet))
             checks.append(le(fee, add(add(at(s, w), one), bits("direct"))))
 
@@ -226,11 +256,45 @@ def chain(c, result, low, limit):
     return route
 
 
+def _relocate(c, result, plan, lower):
+    """Move one test to shorten a detour before a direct reading.
+
+    _weave scans the graph once to index edges and at most once per
+    reading. Cap total edge visits across trials. Each order uses the
+    same direct targets. Only a strict improvement replaces the plan.
+    """
+    size = len(plan)
+    remaining = infer.MAX_ROUTE_ARCS // ((size + 1) * len(c.moves))
+    cost = infer._clocks(plan)
+    while remaining and cost > lower:
+        gaps = {i for i, q in enumerate(plan) if q.raw and (q.reset or len(q.path) > 1)}
+        chosen = plan
+        for i, q in enumerate(plan):
+            rest = plan[:i] + plan[i + 1 :]
+            for j in range(size):
+                # Moving i breaks the links into i and i+1. Inserting
+                # at j breaks the link into j in the shortened order.
+                if i == j or gaps.isdisjoint((i, i + 1, j + (i < j))):
+                    continue
+                order = [*rest[:j], q, *rest[j:]]
+                score, candidate = infer._weave(c, result.zero, order)
+                if score < cost:
+                    cost, chosen = score, list(candidate)
+                remaining -= 1
+                if not remaining or cost == lower:
+                    return chosen
+        if chosen is plan:
+            break
+        plan = chosen
+    return plan
+
+
 def refine(c, result, low, plan, limit, lower):
     """Keep the old answer on ties. Return only a claim that strengthens its lower bound."""
-    prices = propose(c, result, limit)
+    prices = propose(c, result, limit, strengthen=True)
     trial = chain(c, result, low, limit)
-    best = min([plan, trial], key=lambda p: sum(len(q.path) + q.reset for q in p))
+    best = min([plan, trial], key=infer._clocks)
+    best = _relocate(c, result, best, max(lower, prices.lower))
     if prices.lower <= lower:
         return best, None
     try:
