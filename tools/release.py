@@ -152,6 +152,7 @@ def files(root=ROOT, notices=None):
         "docs/deep.html",
         "docs/trial.html",
         "docs/drive.html",
+        "docs/recover.html",
         "kernel/src/main.rt",
         "LICENSE",
         "NOTICE",
