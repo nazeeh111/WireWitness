@@ -1,0 +1,578 @@
+-- A finite exploration gives a lower bound on every exact adaptive
+-- identification strategy. A query may read either side of an edge.
+-- The cover mask persists across resets. The quiet flag does not.
+from std.Bool use Bool, false, true, false≢true, true≢false, cond, not, ◌||◌
+from std.List use List, [], ◌∷◌, length, drop
+from std.Logic use inl, inr, ◌⊎◌
+from std.Nat use ℕ, zero, suc, ◌+◌, ◌≤◌, zero-le, le_refl, le_step, le_trans, le_of_eq
+from std.Nat use not-suc-le-zero, le-add_left, add-le-add, suc-le-suc, suc-add
+from std.Path use refl, sym, ap, subst, ◌≡◌, ◌∙◌
+from firsthit use Listed, Occurs, Tested, latched, total
+from disjoint use Site
+from packing use Trace
+from diagnose use Flexible, maximum, maximum-low, Low, support, Matches, maximum-iff
+from strategy use Strategy, Exact, necessary, isolates, sticky-necessary, hit, path, direct, recover, decoder
+from clock use Paid, clocks
+
+cases : (b : Bool) → (b ≡ false) ⊎ (b ≡ true)
+cases false = inl refl
+cases true = inr refl
+
+mod _ {A : Type 0} where
+    witness : (p : A → Bool) (xs : List A) → Occurs p xs →
+        (x : A) × Listed x xs × (p x ≡ true)
+    witness p [] h = absurd h
+    witness p (x ∷ xs) (inl here) = (x,inl refl,here)
+    witness p (x ∷ xs) (inr later) =
+        let r = witness p xs later in (r.0,inr r.1,r.2)
+
+mod _ {W : Type 0} where
+    abbrev pub Empty : W → Bool
+    Empty x = false
+
+    abbrev pub Includes : (W → Bool) → (W → Bool) → Type 0
+    Includes a b = (x : W) → a x ≡ true → b x ≡ true
+
+    -- Each move can grant its own word only. Others retain their value.
+    abbrev add : {A : Type 0} → Dec A → Bool → Bool
+    add (yes here) b = true
+    add (no miss) b = b
+
+    keep : {A : Type 0} (d : Dec A) (b : Bool) → b ≡ true → add d b ≡ true
+    keep (yes here) b on = refl
+    keep (no miss) b on = on
+
+    gain : {A : Type 0} (d : Dec A) → A → (b : Bool) → add d b ≡ true
+    gain (yes here) a b = refl
+    gain (no miss) a b = absurd (miss a)
+
+    mod _ (eq : (x y : W) → Dec (x ≡ y)) (goal : W → Bool) where
+        abbrev pub grant : (W → Bool) → W → Bool → Bool → W → Bool
+        grant mask w quiet raw x =
+            cond (goal w) (cond (quiet || raw) (add (eq x w) (mask x)) (mask x)) (mask x)
+
+        retain : (mask : W → Bool) (w : W) (quiet raw : Bool) →
+            Includes mask (grant mask w quiet raw)
+        retain mask w quiet raw x on =
+            let b = add (eq x w) (mask x) in
+            let k = keep (eq x w) (mask x) on in
+            elim (cases (goal w)) [
+                inl skip ↦ ap (λ v. cond v (cond (quiet || raw) b (mask x)) (mask x)) skip ∙ on
+              | inr target ↦ ap (λ v. cond v (cond (quiet || raw) b (mask x)) (mask x)) target ∙
+                    elim (cases (quiet || raw)) [
+                      inl off ↦ ap (λ v. cond v b (mask x)) off ∙ on
+                    | inr hit ↦ ap (λ v. cond v b (mask x)) hit ∙ k ] ]
+
+        earn : (mask : W → Bool) (w : W) (quiet raw : Bool) →
+            goal w ≡ true → (quiet || raw) ≡ true → grant mask w quiet raw w ≡ true
+        earn mask w quiet raw target take =
+            let b = add (eq w w) (mask w) in
+            ap (λ v. cond v (cond (quiet || raw) b (mask w)) (mask w)) target ∙
+                ap (λ v. cond v b (mask w)) take ∙ gain (eq w w) refl (mask w)
+
+-- One charge per raw query whose observed word has yet to be covered.
+-- This potential is computed on the original, fixed maximum branch.
+-- No search or equality of drive identifiers enters the induction.
+mod _ {D W : Type 0} (drive : D → List W) where
+    abbrev peek : (W → Bool) → List W → ℕ
+    peek mask [] = 0
+    peek mask (w ∷ ws) = cond (mask w) 0 1
+
+    abbrev due : (W → Bool) → Site D → ℕ
+    due mask s = cond s.2 (peek mask (drop s.1 (drive s.0))) 0
+
+    available : (ws : List W) → peek Empty ws ≤ 1
+    available [] = zero-le
+    available (w ∷ ws) = le_refl 1
+
+    one : (b : Bool) → cond b 0 1 ≤ 1
+    one false = le_refl 1
+    one true = zero-le
+
+    initial : (s : Site D) → due Empty s ≤ direct s
+    initial (d,n,false) = zero-le
+    initial (d,n,true) = available (drop n (drive d))
+
+    start : (ss : List (Site D)) → total (due Empty) ss ≤ total direct ss
+    start [] = zero-le
+    start (s ∷ ss) = add-le-add (start ss) (initial s)
+
+    no-increase : (a b : W → Bool) → Includes a b →
+        (ws : List W) → peek b ws ≤ peek a ws
+    no-increase a b inc [] = zero-le
+    no-increase a b inc (w ∷ ws) = elim (cases (a w)) [
+        inr old ↦ le_trans (le_of_eq (ap (λ v. cond v 0 1) (inc w old))) zero-le
+      | inl off ↦ le_trans (one (b w)) (le_of_eq (sym (ap (λ v. cond v 0 1) off))) ]
+
+    cheaper : (a b : W → Bool) → Includes a b → (s : Site D) → due b s ≤ due a s
+    cheaper a b inc (d,n,false) = zero-le
+    cheaper a b inc (d,n,true) = no-increase a b inc (drop n (drive d))
+
+    loose : (a b : W → Bool) → Includes a b →
+        (ss : List (Site D)) → total (due b) ss ≤ total (due a) ss
+    loose a b inc [] = zero-le
+    loose a b inc (s ∷ ss) = add-le-add (loose a b inc ss) (cheaper a b inc s)
+
+    strict : (a b : W → Bool) → Includes a b → (ss : List (Site D)) →
+        (s : Site D) → Listed s ss → due a s ≡ 1 → due b s ≡ 0 →
+        suc (total (due b) ss) ≤ total (due a) ss
+    strict a b inc [] s at before after = absurd at
+    strict a b inc (u ∷ ss) s (inl same) before after =
+        le_trans (suc-le-suc (add-le-add (loose a b inc ss)
+            (le_of_eq (ap (due b) (sym same) ∙ after))))
+            (le_of_eq (sym (ap (λ v. total (due a) ss + v)
+                (ap (due a) (sym same) ∙ before))))
+    strict a b inc (u ∷ ss) s (inr later) before after =
+        le_trans (le_of_eq (sym (suc-add (total (due b) ss) (due b u))))
+            (add-le-add (strict a b inc ss s later before after) (cheaper a b inc u))
+
+    -- A direct reading sees exactly its nonempty prefix's newest word.
+    abbrev head : List W → List W
+    head [] = []
+    head (x ∷ xs) = [ x ]
+
+    head-cost : (x : W) (c : W → Bool) (ws : List W) →
+        Listed x (head ws) → peek c ws ≡ cond (c x) 0 1
+    head-cost x c [] at = absurd at
+    head-cost x c (w ∷ ws) (inl same) = sym (ap (λ y. cond (c y) 0 1) same)
+    head-cost x c (w ∷ ws) (inr bad) = absurd bad
+
+    head-member : (x : W) (ws : List W) → Listed x (head ws) → Listed x ws
+    head-member x [] at = absurd at
+    head-member x (w ∷ ws) (inl same) = inl same
+    head-member x (w ∷ ws) (inr bad) = absurd bad
+
+    prefix : (x : W) (ws : List W) (n : ℕ) → Listed x (drop n ws) → Listed x ws
+    prefix x ws zero at = at
+    prefix x [] (suc n) at = absurd at
+    prefix x (w ∷ ws) (suc n) at = inr (prefix x ws n at)
+
+    direct-cost : (x : W) (c : W → Bool) (s : Site D) →
+        s.2 ≡ true → Listed x (support drive s) → due c s ≡ cond (c x) 0 1
+    direct-cost x c (d,n,false) raw at = absurd (false≢true raw)
+    direct-cost x c (d,n,true) raw at = head-cost x c (drop n (drive d)) at
+
+    mod _ (lows highs : List (Site D)) (eq : (x y : W) → Dec (x ≡ y))
+          (ss : List (Site D)) where
+        abbrev top : W → Bool
+        top = maximum drive lows highs eq
+
+        abbrev mark : W → Site D → Bool
+        mark = hit drive lows highs eq
+
+        abbrev Raw : W → List (Site D) → Type 0
+        Raw x us = (s : Site D) × Listed s us × (s.2 ≡ true) × (mark x s ≡ true)
+
+        search : (x : W) (us : List (Site D)) → Dec (Raw x us)
+        search x [] = no (λ bad. bad.1)
+        search x (s ∷ us) = elim (search x us) [
+            yes later ↦ yes (later.0,inr later.1,later.2,later.3)
+          | no miss ↦ elim (cases s.2) [
+                inl sticky ↦ no (λ h. elim h.1 [
+                    inl here ↦ true≢false (sym h.2 ∙ ap (λ u. u.2) here ∙ sticky)
+                  | inr tail ↦ miss (h.0,tail,h.2,h.3) ])
+              | inr raw ↦ elim (cases (mark x s)) [
+                    inr on ↦ yes (s,inl refl,raw,on)
+                  | inl off ↦ no (λ h. elim h.1 [
+                        inl here ↦ true≢false (sym h.3 ∙ ap (mark x) here ∙ off)
+                      | inr tail ↦ miss (h.0,tail,h.2,h.3) ]) ] ] ]
+
+        abbrev Seen : W → List W → Type 0
+        Seen x ws = Tested top ws x ⊎ (Listed x ws × Raw x ss)
+
+        -- A sticky reading may be arbitrarily later than the first hit.
+        -- That earlier isolating occurrence exists on this same segment.
+        pub origin : (x : W) (s : Site D) → Listed s ss → mark x s ≡ true →
+            Seen x (drive s.0)
+        origin x (d,n,false) at on = inl (sticky-necessary drive lows highs eq x d n on)
+        origin x (d,n,true) at on =
+            let member = (isolates drive lows highs eq x (d,n,true) on).0 in
+            inr (prefix x (drive d) n (head-member x (drop n (drive d)) member),
+                ((d,n,true),at,refl,on))
+
+        pay : (a b : W → Bool) → Includes a b → (x : W) → Raw x ss →
+            a x ≡ false → b x ≡ true → suc (total (due b) ss) ≤ total (due a) ss
+        pay a b inc x token off on =
+            let p = (isolates drive lows highs eq x token.0 token.3).0 in
+            strict a b inc ss token.0 token.1
+                (direct-cost x a token.0 token.2 p ∙ ap (λ v. cond v 0 1) off)
+                (direct-cost x b token.0 token.2 p ∙ ap (λ v. cond v 0 1) on)
+
+abbrev pub quiet : Bool → Bool → Bool
+quiet true forced = forced
+quiet false forced = false
+
+abbrev pub debit : ℕ → Bool → ℕ
+debit n false = n
+debit n true = suc n
+
+abbrev pub Genuine : {W : Type 0} → (W → Bool) → (W → Bool) → W → Bool → Bool → Type 0
+Genuine goal mask w q raw = raw ≡ true → (q ≡ false) × (goal w ≡ true) × (mask w ≡ false)
+
+mod _ {S W : Type 0} (arc : S → W → S → Type 0) (root : S)
+      (eq : (x y : W) → Dec (x ≡ y)) (goal forced : W → Bool)
+      (limit cap : ℕ) (rank : S → Bool → (W → Bool) → ℕ → ℕ) where
+    -- The omitted rows may be assigned rank cap. They have no
+    -- obligation beyond what is already true at the cap.
+    abbrev pub Cut : Type 0
+    Cut = (rank root true Empty 0 ≤ 1) ×
+        ((s : S) (q : Bool) (mask : W → Bool) (i : ℕ) → i ≤ limit →
+            rank root true mask i ≤ suc (rank s q mask i)) ×
+        ((s : S) (w : W) (t : S) → arc s w t → (q : Bool) (mask : W → Bool)
+            (i : ℕ) (raw : Bool) → Genuine goal mask w q raw → debit i raw ≤ limit →
+            rank t (quiet q (forced w)) (grant eq goal mask w q raw) (debit i raw) ≤
+                suc (rank s q mask i)) ×
+        ((s : S) (q : Bool) (mask : W → Bool) (i : ℕ) → i ≤ limit →
+            Includes goal mask → cap ≤ rank s q mask i)
+
+    mod _ (cut : Cut) {D : Type 0} (drive : D → List W) (lows highs : List (Site D))
+          (ss : List (Site D)) where
+        abbrev high : W → Bool
+        high = maximum drive lows highs eq
+
+        abbrev need : W → Type 0
+        need x = Raw drive lows highs eq ss x ss
+
+        abbrev supply : (W → Bool) → ℕ
+        supply c = total (due drive c) ss
+
+        abbrev Fuel : (W → Bool) → ℕ → Type 0
+        Fuel mask i = supply mask + i ≤ limit
+
+        balance : (mask : W → Bool) (i : ℕ) → Fuel mask i → i ≤ limit
+        balance mask i h = le_trans (le-add_left i (supply mask)) h
+
+        abbrev Choice : (W → Bool) → W → Bool → Bool → Type 0
+        Choice mask w q raw =
+            Genuine goal mask w q raw × (raw ≡ true → need w) ×
+            (goal w ≡ true → (q ≡ true) ⊎ need w → grant eq goal mask w q raw w ≡ true)
+
+        choose : (mask : W → Bool) (w : W) (q : Bool) →
+            (raw : Bool) × Choice mask w q raw
+        choose mask w true =
+            (false,(λ h. absurd (false≢true h),λ h. absurd (false≢true h),
+                λ on _. earn eq goal mask w true false on refl))
+        choose mask w false = elim (cases (goal w)) [
+            inl skip ↦ (false,(λ h. absurd (false≢true h),λ h. absurd (false≢true h),
+                λ on _. absurd (false≢true (sym skip ∙ on))))
+          | inr target ↦ elim (cases (mask w)) [
+                inr done ↦ (false,(λ h. absurd (false≢true h),λ h. absurd (false≢true h),
+                    λ _ _. retain eq goal mask w false false w done))
+              | inl fresh ↦ elim (search drive lows highs eq ss w ss) [
+                    yes token ↦ (true,(λ _. (refl,target,fresh),λ _. token,
+                        λ on _. earn eq goal mask w false true on refl))
+                  | no miss ↦ (false,(λ h. absurd (false≢true h),λ h. absurd (false≢true h),
+                        λ _ wanted. elim wanted [
+                            inl clean ↦ absurd (false≢true clean)
+                          | inr token ↦ absurd (miss token) ])) ] ] ]
+
+        pub consume : (mask : W → Bool) (i : ℕ) → Fuel mask i →
+            (w : W) (q raw : Bool) → Choice mask w q raw →
+            Fuel (grant eq goal mask w q raw) (debit i raw)
+        consume mask i h w q false ok =
+            le_trans (add-le-add (loose drive mask (grant eq goal mask w q false)
+                (retain eq goal mask w q false) ss) (le_refl i)) h
+        consume mask i h w q true ok =
+            let a = ok.0 refl in
+            let on = ok.2 a.1 (inr (ok.1 refl)) in
+            let u = grant eq goal mask w q true in
+            let cost = pay drive lows highs eq ss mask u
+                (retain eq goal mask w q true) w (ok.1 refl) a.2 on in
+            le_trans (le_of_eq (sym (suc-add (supply u) i)))
+                (le_trans (add-le-add cost (le_refl i)) h)
+
+        abbrev ready : List W → Bool
+        ready ws = not (latched high ws)
+
+        boolean : (a b : Bool) → not (a || b) ≡ quiet (not a) (not b)
+        boolean false b = refl
+        boolean true b = refl
+
+        advance : ((w : W) → forced w ≡ not (high w)) → (w : W) (ws : List W) →
+            ready (w ∷ ws) ≡ quiet (ready ws) (forced w)
+        advance reset w ws =
+            boolean (latched high ws) (high w) ∙ ap (quiet (ready ws)) (sym (reset w))
+
+        abbrev earned : List W → (W → Bool) → Type 0
+        earned ws mask = (x : W) → goal x ≡ true →
+            Seen drive lows highs eq ss x ws → mask x ≡ true
+
+        -- Either channel can witness a word. A late sticky sample
+        -- grants credit on the first hit, even if that edge was unread.
+        extend : (ws : List W) (w : W) (mask : W → Bool) → earned ws mask →
+            (raw : Bool) → Choice mask w (ready ws) raw →
+            earned (w ∷ ws) (grant eq goal mask w (ready ws) raw)
+        extend ws w mask old raw ok x target (inl (inl here)) =
+            let next = grant eq goal mask w (ready ws) raw in
+            ap next here.0 ∙ ok.2 (sym (ap goal here.0) ∙ target) (inl (ap not here.1))
+        extend ws w mask old raw ok x target (inl (inr past)) =
+            retain eq goal mask w (ready ws) raw x (old x target (inl past))
+        extend ws w mask old raw ok x target (inr direct) = elim direct.0 [
+            inl same ↦
+                let next = grant eq goal mask w (ready ws) raw in
+                ap next same ∙ ok.2 (sym (ap goal same) ∙ target)
+                    (inr (subst need same direct.1))
+          | inr past ↦ retain eq goal mask w (ready ws) raw x
+                (old x target (inr (past,direct.1))) ]
+
+        abbrev Root : S → Type 0
+        Root s = s ≡ root
+
+        mod _ (reset : (w : W) → forced w ≡ not (high w)) where
+            -- The plan enters after paying the reset of this segment.
+            -- A move can keep the remaining direct budget or spend one
+            -- unit. Every earlier grant persists in either case.
+            pub segment : (base : ℕ) (a : W → Bool) (n : ℕ) → Fuel a n →
+                rank root true a n ≤ base →
+                (t : S) (ws : List W) → Trace arc Root t ws →
+                (b : W → Bool) × (j : ℕ) × Fuel b j × Includes a b × earned ws b ×
+                    (rank t (ready ws) b j ≤ base + length ws)
+            segment base a n bank init t [] at =
+                (a,n,bank,(λ x on. on),
+                    (λ x on seen. elim seen [ inl bad ↦ absurd bad | inr bad ↦ absurd bad.0 ]),
+                    le_trans (le_of_eq (ap (λ s. rank s true a n) at)) init)
+            segment base a n bank init t (w ∷ ws) tr =
+                let p = segment base a n bank init tr.0 ws tr.2 in
+                let q = ready ws in
+                let choice = choose p.0 w q in
+                let r = choice.0 in
+                let b = grant eq goal p.0 w q r in
+                let j = debit p.1 r in
+                let fuel = consume p.0 p.1 p.2 w q r choice.1 in
+                let step = cut.2 tr.0 w t tr.1 q p.0 p.1 r choice.1.0 (balance b j fuel) in
+                (b,j,fuel,(λ x on. retain eq goal p.0 w q r x (p.3 x on)),
+                    extend ws w p.0 p.4 r choice.1,
+                    le_trans (le_of_eq (ap (λ v. rank t v b j) (advance reset w ws)))
+                        (le_trans step (suc-le-suc p.5)))
+
+            abbrev gathered : List D → (W → Bool) → Type 0
+            gathered ds c = (d : D) → Listed d ds → earned (drive d) c
+
+            combine : (ds : List D) (d : D) (a b : W → Bool) → gathered ds a →
+                Includes a b → earned (drive d) b → gathered (d ∷ ds) b
+            combine ds d a b earlier inc last e (inl same) =
+                subst (λ u. earned (drive u) b) (sym same) last
+            combine ds d a b earlier inc last e (inr past) =
+                λ x on seen. inc x (earlier e past x on seen)
+
+            -- Each represented physical segment pays for exactly one
+            -- reset. Sites may be shared, reordered or repeated.
+            pub campaign : ((d : D) → (t : S) × Trace arc Root t (drive d)) →
+                total direct ss ≤ limit → (x : W) → goal x ≡ true →
+                (ds : List D) →
+                (c : W → Bool) × (j : ℕ) × Fuel c j × gathered ds c ×
+                (rank root true c j ≤ suc (clocks drive ds)) ×
+                (Includes goal c → cap ≤ clocks drive ds)
+            campaign runs budget x on [] =
+                (Empty,0,le_trans (start drive ss) budget,
+                    (λ d bad. absurd bad),cut.0,λ full. absurd (false≢true (full x on)))
+            campaign runs budget x on (d ∷ ds) =
+                let p = campaign runs budget x on ds in
+                let tr = runs d in
+                let result = segment (suc (clocks drive ds)) p.0 p.1 p.2 p.4 tr.0 (drive d) tr.1 in
+                let c = result.0 in
+                let j = result.1 in
+                let ok = balance c j result.2 in
+                let end = le_trans result.5 (le_of_eq (suc-add (clocks drive ds) (length (drive d)))) in
+                (c,j,result.2,combine ds d p.0 c p.3 result.3 result.4,
+                    le_trans (cut.1 tr.0 (ready (drive d)) c j ok) (suc-le-suc end),
+                    λ full. le_trans (cut.3 tr.0 (ready (drive d)) c j ok full) end)
+
+            pub complete : ((d : D) → (t : S) × Trace arc Root t (drive d)) →
+                total direct ss ≤ limit → (x : W) → goal x ≡ true →
+                (ds : List D) → Paid drive ss ds →
+                ((y : W) → goal y ≡ true → Occurs (hit drive lows highs eq y) ss) →
+                cap ≤ clocks drive ds
+            complete runs budget x on ds paid covers =
+                let p = campaign runs budget x on ds in
+                p.5 (λ y target.
+                    let site = witness (hit drive lows highs eq y) ss (covers y target) in
+                    p.3 site.0.0 (paid site.0 site.1) y target
+                        (origin drive lows highs eq ss y site.0 site.1 site.2))
+
+    mod _ (cut : Cut) {D : Type 0} (drive : D → List W) (lows highs : List (Site D)) where
+        -- The state bit called quiet is the complement of the sticky
+        -- value on the maximum matching table. Forced zero must be
+        -- established on the recorded samples before using this cut.
+        pub polarity : ((w : W) → forced w ≡ true → Low drive lows highs w) →
+            ((w : W) → Low drive lows highs w → forced w ≡ true) →
+            (w : W) → forced w ≡ not (maximum drive lows highs eq w)
+        polarity sound full w =
+            let law = maximum-low drive lows highs eq w in
+            elim (cases (maximum drive lows highs eq w)) [
+                inl off ↦ full w (law.0 off) ∙ sym (ap not off)
+              | inr on ↦ elim (cases (forced w)) [
+                    inl no-zero ↦ no-zero ∙ sym (ap not on)
+                  | inr yes-zero ↦ absurd (true≢false (sym on ∙ law.1 (sound w yes-zero))) ] ]
+
+        abbrev Tree : Type 0
+        Tree = Strategy D W
+
+        abbrev best : W → Bool
+        best = maximum drive lows highs eq
+
+        -- Every successful adaptive tree must pay this much on the
+        -- same surviving input, regardless of how other replies branch.
+        pub adaptive : ((w : W) → forced w ≡ not (best w)) →
+            ((d : D) → (s : S) × Trace arc (λ z. z ≡ root) s (drive d)) →
+            (legal : W → Type 0) →
+            ((w : W) → goal w ≡ true → legal w × Flexible drive lows highs w) →
+            (x : W) → goal x ≡ true →
+            (t : Tree) → Exact drive lows highs eq legal t →
+            total direct (path drive t best) ≤ limit →
+            (ds : List D) → Paid drive (path drive t best) ds → cap ≤ clocks drive ds
+        adaptive reset runs legal targets x on t exact budget ds paid =
+            complete cut drive lows highs (path drive t best) reset runs budget x on ds paid
+                (λ y target. necessary drive lows highs eq legal t exact y
+                    (targets y target).0 (targets y target).1)
+
+        pub worst-case : ((w : W) → forced w ≡ not (best w)) →
+            ((d : D) → (s : S) × Trace arc (λ z. z ≡ root) s (drive d)) →
+            (legal : W → Type 0) →
+            ((w : W) → goal w ≡ true → legal w × Flexible drive lows highs w) →
+            (x : W) → goal x ≡ true →
+            (t : Tree) → Exact drive lows highs eq legal t →
+            (run : (W → Bool) → List D) → (k : ℕ) →
+            ((g : W → Bool) → Matches drive lows highs g →
+                Paid drive (path drive t g) (run g) ×
+                (total direct (path drive t g) ≤ limit) × (clocks drive (run g) ≤ k)) →
+            cap ≤ k
+        worst-case reset runs legal targets x on t exact run k promise =
+            let pair = (targets x on).1 in
+            let valid = (maximum-iff drive lows highs eq).0 (pair.0,pair.2) in
+            let arm = promise best valid in
+            le_trans (adaptive reset runs legal targets x on t exact arm.1 (run best) arm.0) arm.2
+
+-- A sharp two-word example. Every transition is physically possible.
+-- Before the first word there is one reset clock. A single covered
+-- word costs two clocks if dirty, three after resetting.
+abbrev equal : (x y : Bool) → Dec (x ≡ y)
+equal false false = yes refl
+equal false true = no false≢true
+equal true false = no true≢false
+equal true true = yes refl
+
+abbrev arc : Bool → Bool → Bool → Type 0
+arc s w t = Unit {0}
+
+abbrev rank : Bool → Bool → Bool → ℕ
+rank false false q = 1
+rank true true q = 4
+rank false true q = cond q 3 2
+rank true false q = cond q 3 2
+
+abbrev dist : Bool → Bool → (Bool → Bool) → ℕ → ℕ
+dist s q c i = rank (c false) (c true) q
+
+abbrev goal : Bool → Bool
+goal x = true
+
+abbrev off : Bool → Bool
+off x = false
+
+reset-ok : (a b q : Bool) → rank a b true ≤ suc (rank a b q)
+reset-ok false false q = suc-le-suc zero-le
+reset-ok false true false = le_refl 3
+reset-ok false true true = suc-le-suc (suc-le-suc (suc-le-suc zero-le))
+reset-ok true false false = le_refl 3
+reset-ok true false true = suc-le-suc (suc-le-suc (suc-le-suc zero-le))
+reset-ok true true q = suc-le-suc (suc-le-suc (suc-le-suc (suc-le-suc zero-le)))
+
+left-ok : (a b : Bool) → rank true b false ≤ suc (rank a b true)
+left-ok false false = le_refl 2
+left-ok false true = le_refl 4
+left-ok true false = suc-le-suc (suc-le-suc zero-le)
+left-ok true true = suc-le-suc (suc-le-suc (suc-le-suc (suc-le-suc zero-le)))
+
+right-ok : (a b : Bool) → rank a true false ≤ suc (rank a b true)
+right-ok false false = le_refl 2
+right-ok false true = suc-le-suc (suc-le-suc zero-le)
+right-ok true false = le_refl 4
+right-ok true true = suc-le-suc (suc-le-suc (suc-le-suc (suc-le-suc zero-le)))
+
+move-ok : (w q : Bool) (c : Bool → Bool) (i : ℕ) (raw : Bool) → debit i raw ≤ 0 →
+    dist false (quiet q (off w)) (grant equal goal c w q raw) (debit i raw) ≤ suc (dist false q c i)
+move-ok w q c i true ok = absurd (not-suc-le-zero ok)
+move-ok w false c i false ok = le_step (le_refl (dist false false c i))
+move-ok false true c i false ok = left-ok (c false) (c true)
+move-ok true true c i false ok = right-ok (c false) (c true)
+
+terminal : (c : Bool → Bool) → Includes goal c → (q : Bool) → 4 ≤ rank (c false) (c true) q
+terminal c full q = le_of_eq (sym (ap (λ a. rank a (c true) q) (full false refl) ∙
+    ap (λ b. rank true b q) (full true refl)))
+
+pub four : Cut arc false equal goal off 0 4 dist
+four = (le_refl 1,λ s q c i budget. reset-ok (c false) (c true) q,
+    λ s w t edge q c i raw genuine budget. move-ok w q c i raw budget,
+    λ s q c i budget full. terminal c full q)
+
+abbrev Index : Type 0
+Index = Bool × Bool
+
+abbrev pair : Index → List Bool
+pair (x,false) = [ x ]
+pair (x,true) = [ x,false ]
+
+legal-run : (d : Index) → (s : Bool) × Trace arc (λ z. z ≡ false) s (pair d)
+legal-run (x,false) = (false,(false,tt,refl))
+legal-run (x,true) = (false,(false,tt,(false,tt,refl)))
+
+abbrev domain : Bool → Type 0
+domain x = Unit {0}
+
+targets : (x : Bool) → goal x ≡ true → domain x × Flexible pair [] [] x
+targets x on = (tt,((λ _. false),(λ _. true),(tt,tt),(tt,tt),refl,refl))
+
+abbrev sticky : List (Site Index)
+sticky = [ ((false,false),0,false), ((true,false),0,false) ]
+
+abbrev mixed : List (Site Index)
+mixed = [ ((true,true),1,false), ((true,true),0,true) ]
+
+no-raw : (x : Bool) → Occurs (hit pair [] [] equal x) sticky
+no-raw false = inl refl
+no-raw true = inr (inl refl)
+
+with-raw : (x : Bool) → Occurs (hit pair [] [] equal x) mixed
+with-raw false = inl refl
+with-raw true = inr (inl refl)
+
+abbrev two : List Index
+two = [ (false,false), (true,false) ]
+
+abbrev single : List Index
+single = [ (true,true) ]
+
+no-raw-paid : Paid pair sticky two
+no-raw-paid s (inl here) = inl (ap (λ (u : Site Index). u.0) here)
+no-raw-paid s (inr (inl here)) = inr (inl (ap (λ (u : Site Index). u.0) here))
+no-raw-paid s (inr (inr bad)) = absurd bad
+
+with-raw-paid : Paid pair mixed single
+with-raw-paid s (inl here) = inl (ap (λ (u : Site Index). u.0) here)
+with-raw-paid s (inr (inl here)) = inl (ap (λ (u : Site Index). u.0) here)
+with-raw-paid s (inr (inr bad)) = absurd bad
+
+pub late :
+    (hit pair [] [] equal false ((false,true),0,false) ≡ true) ×
+    (Tested (maximum pair [] [] equal) (pair (false,true)) false) ×
+    (latched (maximum pair [] [] equal) [ false ] ≡ true)
+late = (refl,sticky-necessary pair [] [] equal false (false,true) 0 refl,refl)
+
+pub sharp :
+    Exact pair [] [] equal domain (decoder pair [] [] equal sticky) ×
+    Paid pair sticky two × (total direct sticky ≡ 0) × (clocks pair two ≡ 4) ×
+    ((t : Strategy Index Bool) → Exact pair [] [] equal domain t →
+        total direct (path pair t (maximum pair [] [] equal)) ≤ 0 →
+        (ds : List Index) → Paid pair (path pair t (maximum pair [] [] equal)) ds →
+        4 ≤ clocks pair ds)
+sharp =
+    (recover pair [] [] equal domain sticky (λ x ok free. no-raw x),no-raw-paid,refl,refl,
+     adaptive arc false equal goal off 0 4 dist four pair [] []
+        (λ x. refl) legal-run domain targets false refl)
+
+pub cheaper-drive :
+    Exact pair [] [] equal domain (decoder pair [] [] equal mixed) ×
+    Paid pair mixed single × (total direct mixed ≡ 1) × (clocks pair single ≡ 3)
+cheaper-drive =
+    (recover pair [] [] equal domain mixed (λ x ok free. with-raw x),with-raw-paid,refl,refl)

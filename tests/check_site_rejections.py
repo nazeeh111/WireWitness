@@ -109,6 +109,29 @@ CLOCK = [
     ("Lib.antt", "simultaneous", "(clocks pair [ false ] ≡ 3)", "(clocks pair [ false ] ≡ 4)"),
 ]
 
+CUTOFF = [
+    (
+        "Lib.antt",
+        "four",
+        "pub four : Cut arc false equal goal off 0 4 dist",
+        "pub four : Cut arc false equal goal off 0 5 dist",
+    ),
+    (
+        "Lib.antt",
+        "sharp",
+        "total direct (path pair t (maximum pair [] [] equal)) ≤ 0",
+        "total direct (path pair t (maximum pair [] [] equal)) ≤ 1",
+    ),
+    (
+        "Lib.antt",
+        "late",
+        "hit pair [] [] equal false ((false,true),0,false)",
+        "hit pair [] [] equal false ((true,true),0,false)",
+    ),
+    ("Lib.antt", "move-ok", "debit n true = suc n", "debit n true = n"),
+    ("Lib.antt", "cheaper-drive", "clocks pair single ≡ 3", "clocks pair single ≡ 4"),
+]
+
 ELEVEN = [
     ("Lib.antt", "seven", "(first,1,false)", "(first,0,false)"),
 ]
@@ -180,4 +203,5 @@ if __name__ == "__main__":
         check(Path(name), "diagnose", DIAGNOSE)
         check(Path(name), "strategy", STRATEGY)
         check(Path(name), "clock", CLOCK)
+        check(Path(name), "cutoff", CUTOFF)
         check(Path(name), "eleven", ELEVEN)
