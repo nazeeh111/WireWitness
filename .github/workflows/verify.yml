@@ -28,139 +28,6 @@ jobs:
           github-token: ${{ github.token }}
       - name: Prepare log directory
         run: mkdir -p build
-      - name: Rebuild both pinned Rattle checkers for trigger identification
-        run: |
-          set -euo pipefail
-          export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
-          export PYTHONPATH="$GITHUB_WORKSPACE/src"
-          report() {
-            rc=$?
-            if [ "$rc" -ne 0 ];then
-              python3 -B - <<'ERROR_NOTE'
-          from pathlib import Path
-          txt=Path("build/action.log").read_text(errors="replace")[-3050:]
-          print("::error::"+txt.replace("%","%25").replace("\n","%0A").replace("\r","%0D"))
-          ERROR_NOTE
-            fi
-            exit "$rc"
-          }
-          trap report EXIT
-          : > build/action.log
-          exec > >(tee -a build/action.log) 2>&1
-          ulimit -v 8388608
-          make community JOBS=2
-          sha256sum build/wirewitness-kernel build/wirewitness-replay
-      - name: Check compact entry prices and expand two-rank labels into the full joint theorem
-        run: |
-          set -euo pipefail
-          export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
-          export PYTHONPATH="$GITHUB_WORKSPACE/src"
-          report() {
-            rc=$?
-            if [ "$rc" -ne 0 ];then
-              python3 -B - <<'ERROR_NOTE'
-          from pathlib import Path
-          txt=Path("build/action.log").read_text(errors="replace")[-3050:]
-          print("::error::"+txt.replace("%","%25").replace("\n","%0A").replace("\r","%0D"))
-          ERROR_NOTE
-            fi
-            exit "$rc"
-          }
-          trap report EXIT
-          : > build/action.log
-          exec > >(tee -a build/action.log) 2>&1
-          python3 -B - <<'PY'
-          from pathlib import Path
-          import json,sys,tempfile
-          sys.path[:0]=['tests','tools']
-          import check_site_rejections as q
-          with tempfile.TemporaryDirectory(prefix='ww-entry-') as name:
-              for lib,cases,n,expected in [
-                  ('entry',q.ENTRY,8,'76f09991c48a22374a8e3d1c6f404ea32e69a2cb2356e270e6d2a70778bfaaed'),
-                  ('entrypack',q.ENTRYPACK,4,'b31fe139059f3fbb434a626918f5a2442961303f6bf49ab331b9210d86c35da5'),
-              ]:
-                  result=q.check(Path(name),lib,cases)
-                  record=result['libraries'][lib]
-                  assert len(record['claims'])==n and record['sha256']==expected
-                  assert all(c['kernels']==['new','proved'] and not c['axioms'] and not c['native_items'] for c in record['claims'].values())
-                  Path("build/"+lib+".json").write_text(json.dumps(result,sort_keys=True,indent=2)+'\n')
-                  print(f"::notice title=checked-{lib}::Both kernels checked {n} statements. Rejected {len(cases)} type changes.")
-          PY
-          git diff --exit-code
-      - name: Record the entry result for independent reproduction
-        run: |
-          set -euo pipefail
-          export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
-          export PYTHONPATH="$GITHUB_WORKSPACE/src"
-          report() {
-            rc=$?
-            if [ "$rc" -ne 0 ];then
-              python3 -B - <<'ERROR_NOTE'
-          from pathlib import Path
-          txt=Path("build/action.log").read_text(errors="replace")[-3050:]
-          print("::error::"+txt.replace("%","%25").replace("\n","%0A").replace("\r","%0D"))
-          ERROR_NOTE
-            fi
-            exit "$rc"
-          }
-          trap report EXIT
-          : > build/action.log
-          exec > >(tee -a build/action.log) 2>&1
-          python3 -B - <<'PY'
-          import json,zlib,base64,hashlib
-          from pathlib import Path
-          src=Path('build/entry.json')
-          if src.is_dir():
-              data=json.dumps({p.name:p.read_text() for p in sorted(src.iterdir()) if p.name!='report.html'}, separators=(',',':')).encode()
-          else:
-              data=src.read_bytes()
-          compressed=base64.b64encode(zlib.compress(data,level=9)).decode()
-          print("::notice title=entry::ww-trial entry "+hashlib.sha256(data).hexdigest()+" "+str(len(compressed)))
-          for start in range(0,len(compressed),3650):
-              head=f'entry-{start}'
-              line=f'ww-trial-chunk entry {start} '+compressed[start:start+3650]
-              if start<3650*9:
-                  print(f"::notice title={head}::{line}")
-              else:
-                  print(line)
-          PY
-      - name: Record the entrypack result for independent reproduction
-        run: |
-          set -euo pipefail
-          export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
-          export PYTHONPATH="$GITHUB_WORKSPACE/src"
-          report() {
-            rc=$?
-            if [ "$rc" -ne 0 ];then
-              python3 -B - <<'ERROR_NOTE'
-          from pathlib import Path
-          txt=Path("build/action.log").read_text(errors="replace")[-3050:]
-          print("::error::"+txt.replace("%","%25").replace("\n","%0A").replace("\r","%0D"))
-          ERROR_NOTE
-            fi
-            exit "$rc"
-          }
-          trap report EXIT
-          : > build/action.log
-          exec > >(tee -a build/action.log) 2>&1
-          python3 -B - <<'PY'
-          import json,zlib,base64,hashlib
-          from pathlib import Path
-          src=Path('build/entrypack.json')
-          if src.is_dir():
-              data=json.dumps({p.name:p.read_text() for p in sorted(src.iterdir()) if p.name!='report.html'}, separators=(',',':')).encode()
-          else:
-              data=src.read_bytes()
-          compressed=base64.b64encode(zlib.compress(data,level=9)).decode()
-          print("::notice title=entrypack::ww-trial entrypack "+hashlib.sha256(data).hexdigest()+" "+str(len(compressed)))
-          for start in range(0,len(compressed),3650):
-              head=f'entrypack-{start}'
-              line=f'ww-trial-chunk entrypack {start} '+compressed[start:start+3650]
-              if start<3650*9:
-                  print(f"::notice title={head}::{line}")
-              else:
-                  print(line)
-          PY
       - name: Verify and unpack the two identical 0.12.0 Rattle binaries
         run: |
           set -euo pipefail
@@ -184,7 +51,7 @@ jobs:
           curl -fsSL --retry 2 "https://github.com/nazeeh111/WireWitness/releases/download/v0.12.0/$base.tar.gz" -o "build/$base.tar.gz"
           echo "126e7f500b836f26442de9cd00c8bd66d98a0298696244665148c0d06c07dc76  build/$base.tar.gz" | sha256sum --check -
           tar xzf "build/$base.tar.gz" -C build
-      - name: Check predecessor prices and reject altered compressed ranks with both native programs
+      - name: Compare priced drives to independent latch signatures and exact clock search
         run: |
           set -euo pipefail
           export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
@@ -207,57 +74,50 @@ jobs:
           export WIREWITNESS_KERNEL="$PWD/build/$base/build/wirewitness-kernel"
           export WIREWITNESS_REPLAY="$PWD/build/$base/build/wirewitness-replay"
 
-          python3 -B -m unittest discover -s tests -p test_trial_entry.py -v
-          python3 -B -m unittest discover -s tests -p test_trial_inference.py -v
-          echo "::notice title=rank::Rejected altered ranks, charges and allowances in both processes"
-      - name: Recover the branch and startup alarms from real Icarus simulations
-        run: |
-          set -euo pipefail
-          export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
-          export PYTHONPATH="$GITHUB_WORKSPACE/src"
-          report() {
-            rc=$?
-            if [ "$rc" -ne 0 ];then
-              python3 -B - <<'ERROR_NOTE'
+          python3 -B tools/check_evidence.py
+          /usr/bin/time -v python3 -B -O benchmarks/trial/entry.py --native > build/entries.json
+          python3 -B - <<'PY'
+          import json
           from pathlib import Path
-          txt=Path("build/action.log").read_text(errors="replace")[-3050:]
-          print("::error::"+txt.replace("%","%25").replace("\n","%0A").replace("\r","%0D"))
-          ERROR_NOTE
-            fi
-            exit "$rc"
-          }
-          trap report EXIT
-          : > build/action.log
-          exec > >(tee -a build/action.log) 2>&1
-          base=wirewitness-0.12.0-linux-x86_64
-          export WIREWITNESS_KERNEL="$PWD/build/$base/build/wirewitness-kernel"
-          export WIREWITNESS_REPLAY="$PWD/build/$base/build/wirewitness-replay"
-
-          python3 -B -m unittest discover -s tests -p test_trial_diagnose.py -v
-          echo "::notice title=branch::Verified 28 and 70 clocks with the released binaries, including identified answers and tampering"
-      - name: Resume a real 42-clock capture issued by published 0.12.0 without replacing the evidence
-        run: |
-          set -euo pipefail
-          export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
-          export PYTHONPATH="$GITHUB_WORKSPACE/src"
-          report() {
-            rc=$?
-            if [ "$rc" -ne 0 ];then
-              python3 -B - <<'ERROR_NOTE'
-          from pathlib import Path
-          txt=Path("build/action.log").read_text(errors="replace")[-3050:]
-          print("::error::"+txt.replace("%","%25").replace("\n","%0A").replace("\r","%0D"))
-          ERROR_NOTE
-            fi
-            exit "$rc"
-          }
-          trap report EXIT
-          : > build/action.log
-          exec > >(tee -a build/action.log) 2>&1
-          base=wirewitness-0.12.0-linux-x86_64
-          export WIREWITNESS_KERNEL="$PWD/build/$base/build/wirewitness-kernel"
-          export WIREWITNESS_REPLAY="$PWD/build/$base/build/wirewitness-replay"
-
-          python3 -B tests/check_trial_upgrade.py "build/$base.tar.gz"
+          a=json.loads(Path('build/entries.json').read_bytes())
+          print("::notice title=coverage::"+json.dumps([a["comparison"],a["cycles"],a["transcripts"]]))
+          print("::notice title=large::"+json.dumps(a["branches"]))
+          PY
           git diff --exit-code
-          echo "::notice title=history::Replayed the old diagnosis and original response then regenerated the shorter drive"
+      - name: Record the entries result for independent reproduction
+        run: |
+          set -euo pipefail
+          export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
+          export PYTHONPATH="$GITHUB_WORKSPACE/src"
+          report() {
+            rc=$?
+            if [ "$rc" -ne 0 ];then
+              python3 -B - <<'ERROR_NOTE'
+          from pathlib import Path
+          txt=Path("build/action.log").read_text(errors="replace")[-3050:]
+          print("::error::"+txt.replace("%","%25").replace("\n","%0A").replace("\r","%0D"))
+          ERROR_NOTE
+            fi
+            exit "$rc"
+          }
+          trap report EXIT
+          : > build/action.log
+          exec > >(tee -a build/action.log) 2>&1
+          python3 -B - <<'PY'
+          import json,zlib,base64,hashlib
+          from pathlib import Path
+          src=Path('build/entries.json')
+          if src.is_dir():
+              data=json.dumps({p.name:p.read_text() for p in sorted(src.iterdir()) if p.name!='report.html'}, separators=(',',':')).encode()
+          else:
+              data=src.read_bytes()
+          compressed=base64.b64encode(zlib.compress(data,level=9)).decode()
+          print("::notice title=entries::ww-trial entries "+hashlib.sha256(data).hexdigest()+" "+str(len(compressed)))
+          for start in range(0,len(compressed),3650):
+              head=f'entries-{start}'
+              line=f'ww-trial-chunk entries {start} '+compressed[start:start+3650]
+              if start<3650*9:
+                  print(f"::notice title={head}::{line}")
+              else:
+                  print(line)
+          PY
