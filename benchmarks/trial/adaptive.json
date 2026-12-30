@@ -2,9 +2,11 @@
   "counts": {
     "ambiguous": 236,
     "budgets": 639,
+    "carry_stronger": 30,
+    "carry_tight": 478,
     "chain_long": 107,
     "coupled_priors": 62,
-    "memoized_states": 36405,
+    "memoized_states": 36445,
     "positive_surcharge": 321,
     "price_loose": 178
   },

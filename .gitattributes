@@ -3,3 +3,5 @@ integration/spi/SPI_Master.v -text whitespace=-trailing-space
 integration/spi/LICENSE -text
 integration/arbiter/arbiter.v -text
 integration/arbiter/priority_encoder.v -text
+integration/fanout/axisbroadcast.v -text whitespace=-trailing-space
+integration/fanout/skidbuffer.v -text

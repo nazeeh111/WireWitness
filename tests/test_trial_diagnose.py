@@ -10,7 +10,7 @@ from pathlib import Path
 
 from test_trial import EDA, PAIR, ROOT, closes
 
-from wirewitness import trial_wave
+from wirewitness import recovery_viewer, trial_wave
 from wirewitness.common import Error, canonical, digest
 from wirewitness.engine import Project
 from wirewitness.spec import load_project
@@ -239,6 +239,41 @@ class TrialDiagnosisTests(unittest.TestCase):
                 self.assertEqual(original, {p.name: p.read_bytes() for p in (folder / d).iterdir()})
             self.assertEqual(json.loads(run(folder, *get, "--replay", "learned")), result)
             self.assertEqual(bench.read_text() + fault.read_text(), pairs[0][0])
+
+    def test_recovery_viewer_preserves_enabled_sites_and_pre_edge_stop(self):
+        root = ROOT / "examples/trial/branch_test"
+        cfg, sources = load_project(root / "project.json")
+        project = Project(cfg, sources, port_aliases=True)
+        trial = Trial(project, keep_pins=True, limit=0)
+        wave = (root / "capture.vcd").read_bytes()
+        twice = Diagnosis(trial, [wave, wave])
+        view = recovery_viewer.model(twice)
+        self.assertTrue(view["history"])
+        self.assertEqual(len(view["observations"]), 1)
+        self.assertEqual([x["samples"] for x in view["captures"]], [[(31, "alarm", 1)]] * 2)
+        self.assertEqual(view["initial"]["count"], "16384")
+        self.assertEqual(view["steps"][-1][1], "1110")
+        self.assertNotIn("final", view)
+        empty = wave.replace(b"#300000\n1+", b"#300000\n0+")
+        dropped = recovery_viewer.model(Diagnosis(trial, [empty]))
+        self.assertEqual(dropped["captures"][0]["samples"], [])
+        self.assertEqual(len(dropped["initial"]["free"]), 15)
+        stop = wave.replace(b"#295000\n1$", b"#295000\n0$").split(b"#305000")[0] + b"#304000\n"
+        early = recovery_viewer.model(Diagnosis(trial, [stop]))
+        self.assertEqual(early["captures"][0]["terminal_mismatch_ps"], 304000)
+        self.assertEqual(early["initial"]["off"], {"1110": 1})
+        conflict = recovery_viewer.model(Diagnosis(trial, [wave, stop]))
+        self.assertEqual(conflict["initial"]["conflict"], {"positive": 1, "negative": [2]})
+        self.assertNotIn("follow", conflict)
+        answers = (root / "readings.txt").read_bytes()
+        final = recovery_viewer.model(Diagnosis(trial, [wave], answers))
+        self.assertEqual(final["initial"], view["initial"])
+        self.assertEqual(final["final"]["count"], "1")
+        self.assertEqual(final["answer"], digest(answers))
+        self.assertEqual([row["source"] for row in final["observations"]], [1] + ["readback"] * 14)
+        self.assertEqual(len(final["follow"]), 28)
+        self.assertEqual(final["final"]["free"], [])
+        self.assertEqual(final["final"]["off"]["0000"], 2)
 
     def test_omitted_and_failing_measurements(self):
         with tempfile.TemporaryDirectory(prefix="ww diagnosis ") as tmp:

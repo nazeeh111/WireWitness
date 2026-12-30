@@ -10,7 +10,9 @@ from unittest.mock import Mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
+import check_lanes
 import drive_lab as lab
+import recovery_lab
 from trial_receipts import compare_cases, compare_lab, read_receipts
 
 from wirewitness.common import Error
@@ -62,6 +64,31 @@ class ProducerTests(unittest.TestCase):
                     )
                 with self.assertRaisesRegex(ValueError, "binding"):
                     compare_lab(old, {**fresh, "manifest.json": b'{"binding":{}}'}, (ARCHIVED, OTHER))
+
+    def test_actual_readback_and_answer_bytes(self):
+        page = recovery_lab.PAGE.read_bytes()
+        files = recovery_lab.archived_files(page)
+        calls = files["readback.sv"]
+        replies = (recovery_lab.EXAMPLE / "readings.txt").read_bytes()
+        quote = (ROOT / "theory/lanes/Bytes.antt").read_bytes()
+        receipt = check_lanes.compare(calls, replies, quote)
+        self.assertEqual(receipt["commands"]["block_bytes"], 1559)
+        self.assertEqual(receipt["responses"]["block_bytes"], 339)
+        for body in (calls, replies):
+            for i in (0, len(body) // 2, len(body) - 1):
+                changed = body[:i] + bytes([body[i] ^ 1]) + body[i + 1 :]
+                with self.subTest(n=len(body), index=i), self.assertRaises(ValueError):
+                    if body is calls:
+                        check_lanes.compare(changed, replies, quote)
+                    else:
+                        check_lanes.compare(calls, changed, quote)
+        with self.assertRaises(ValueError):
+            check_lanes.compare(calls, replies, quote + b" ")
+        changed = page.replace(b'"readback.sv":"', b'"readback.sv":"AAAA', 1)
+        self.assertNotEqual(page, changed)
+        with self.assertRaisesRegex(Error, "Displayed SystemVerilog"):
+            recovery_lab.archived_files(changed)
+        self.assertEqual(check_lanes.verify()["commands"], receipt["commands"])
 
     def test_duplicate_fields_are_not_comparable(self):
         for key in ("replay", "kernel", "closed_sha256", "clocks", "compile_ns"):
