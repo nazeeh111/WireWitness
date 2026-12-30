@@ -71,19 +71,19 @@ class ProducerTests(unittest.TestCase):
         calls = files["readback.sv"]
         replies = (recovery_lab.EXAMPLE / "readings.txt").read_bytes()
         quote = (ROOT / "theory/lanes/Bytes.antt").read_bytes()
-        receipt = check_lanes.compare(calls, replies, quote)
+        sources = [calls, replies, files["recovered.sv"]]
+        receipt = check_lanes.compare(*sources, quote)
         self.assertEqual(receipt["commands"]["block_bytes"], 1559)
         self.assertEqual(receipt["responses"]["block_bytes"], 339)
-        for body in (calls, replies):
+        self.assertEqual(len(sources[2]), 470)
+        for j, body in enumerate(sources):
             for i in (0, len(body) // 2, len(body) - 1):
-                changed = body[:i] + bytes([body[i] ^ 1]) + body[i + 1 :]
+                changed = sources.copy()
+                changed[j] = body[:i] + bytes([body[i] ^ 1]) + body[i + 1 :]
                 with self.subTest(n=len(body), index=i), self.assertRaises(ValueError):
-                    if body is calls:
-                        check_lanes.compare(changed, replies, quote)
-                    else:
-                        check_lanes.compare(calls, changed, quote)
+                    check_lanes.compare(*changed, quote)
         with self.assertRaises(ValueError):
-            check_lanes.compare(calls, replies, quote + b" ")
+            check_lanes.compare(*sources, quote + b" ")
         changed = page.replace(b'"readback.sv":"', b'"readback.sv":"AAAA', 1)
         self.assertNotEqual(page, changed)
         with self.assertRaisesRegex(Error, "Displayed SystemVerilog"):

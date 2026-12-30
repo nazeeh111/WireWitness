@@ -1,0 +1,110 @@
+{
+  "fault": {
+    "alarm_words": [
+      7,
+      13
+    ],
+    "followup_clocks": 25,
+    "hardware": {
+      "flops": 10,
+      "graph": "fc1589266c0817b0eaa74fce594b74d795ad67dd551804c77078dee85039e2fc",
+      "lut4": 20,
+      "pins": 11,
+      "ram": 0,
+      "routes": [
+        {
+          "global_buffers": 1,
+          "logic_cells": 24,
+          "mhz": 183.251,
+          "seed": 1
+        },
+        {
+          "global_buffers": 1,
+          "logic_cells": 24,
+          "mhz": 189.072,
+          "seed": 7
+        },
+        {
+          "global_buffers": 1,
+          "logic_cells": 24,
+          "mhz": 188.076,
+          "seed": 29
+        }
+      ],
+      "script": "9a1bd2455a68ee6ab43c365f2d2ccf6033121eee8621eddebf3ef8f024c6ab2b",
+      "top": "fanout_instrumented"
+    },
+    "post_reset_steps": 12,
+    "recovered_sha256": "e999e9cd450825c7f149f123738b05a9520e05329af4b6e2dcab05e5445fa6b5",
+    "remaining_tables": 49152,
+    "sticky_at_39": 1
+  },
+  "original": {
+    "flops": 9,
+    "graph": "f38390393cd5f3722445849c7091235a9dbf6181e28d65c3ccfb9fd59ca1c5d0",
+    "lut4": 17,
+    "pins": 8,
+    "ram": 0,
+    "routes": [
+      {
+        "global_buffers": 1,
+        "logic_cells": 20,
+        "mhz": 226.552,
+        "seed": 1
+      },
+      {
+        "global_buffers": 1,
+        "logic_cells": 20,
+        "mhz": 196.078,
+        "seed": 7
+      },
+      {
+        "global_buffers": 1,
+        "logic_cells": 20,
+        "mhz": 188.076,
+        "seed": 29
+      }
+    ],
+    "script": "c340072c66b85dae3f1fc2e0bc7da81068dcd74d3760b24f6b1189bd6af78285",
+    "top": "fanout_test"
+  },
+  "reference": {
+    "alarm_words": [
+      13
+    ],
+    "followup_clocks": 25,
+    "hardware": {
+      "flops": 10,
+      "graph": "1610d7f5810d008d5d4ba83ccdfd5cec9401474e8f78eab7dc862c6af1ba6219",
+      "lut4": 20,
+      "pins": 11,
+      "ram": 0,
+      "routes": [
+        {
+          "global_buffers": 1,
+          "logic_cells": 24,
+          "mhz": 196.078,
+          "seed": 1
+        },
+        {
+          "global_buffers": 1,
+          "logic_cells": 24,
+          "mhz": 208.986,
+          "seed": 7
+        },
+        {
+          "global_buffers": 1,
+          "logic_cells": 24,
+          "mhz": 196.078,
+          "seed": 29
+        }
+      ],
+      "script": "93169bbfb39cc5fb6b4aa84fe37b9a2fb84dd4337a77d76af7869542bb67a6de",
+      "top": "fanout_instrumented"
+    },
+    "post_reset_steps": 12,
+    "recovered_sha256": "9634e1d1c336ea04b4d296fe0faeeea865df6c13ebdcc085ddfaa43204e2dde6",
+    "remaining_tables": 49152,
+    "sticky_at_39": 1
+  }
+}

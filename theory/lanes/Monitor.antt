@@ -1,0 +1,113 @@
+-- An OR of four-bit equalities in most significant bit first order.
+-- Both the text and the arithmetic interpretation consume the very
+-- same bits. The template fixes the interface, valid guard and sticky
+-- update. Interpreting the template as SystemVerilog remains external.
+from lanes.Bytes use recovered, responses
+from lanes.Model use equal, truth, prior, drive, sites, signature, identified, device, legal, Every
+from std.Bool use Bool, true, false, cond, not, ◌||◌
+from std.List use List, [], ◌∷◌, ◌++◌
+from std.Nat use ℕ, ◌+◌
+from std.Path use refl, sym, ap, ◌≡◌, ◌∙◌
+from diagnose use Matches
+from firsthit use latch, latched
+
+abbrev Nibble : Type 0
+Nibble = Bool × Bool × Bool × Bool
+
+abbrev OrList : Type 0
+OrList = Nibble × List Nibble
+
+abbrev pub terms : OrList
+terms = ((false,false,false,true), [
+    (false,false,true,true), (false,true,false,true), (false,true,true,true),
+    (true,false,false,true), (true,false,true,true), (true,true,false,true),
+    (true,true,true,false) ])
+
+abbrev digit : Bool → ℕ
+digit b = cond b 49 48
+
+-- probe == 4'b followed by the four literal digits.
+abbrev term : Nibble → List ℕ
+term t = [ 112,114,111,98,101,32,61,61,32,52,39,98 ] ++
+    [ digit t.0, digit t.1, digit t.2, digit t.3 ]
+
+abbrev more : List Nibble → List ℕ
+more [] = []
+more (t ∷ ts) = [ 32,124,124,32 ] ++ term t ++ more ts
+
+-- Emit the complete file as LF-terminated ASCII lines. Only the
+-- disjunction is variable in this monitor template.
+abbrev emit : OrList → List (List ℕ)
+emit expr = [
+    [ 109,111,100,117,108,101,32,119,119,95,109,111,110,105,116,111,114,32,40,10 ],
+    [ 32,32,32,32,105,110,112,117,116,32,119,105,114,101,32,99,108,107,44,32,99,108,101,97,114,44,10 ],
+    [ 32,32,32,32,105,110,112,117,116,32,119,105,114,101,32,91,51,58,48,93,32,112,114,111,98,101,44,10 ],
+    [ 32,32,32,32,111,117,116,112,117,116,32,119,105,114,101,32,118,97,108,105,100,44,32,97,108,97,114,109,44,10 ],
+    [ 32,32,32,32,111,117,116,112,117,116,32,114,101,103,32,115,116,105,99,107,121,10 ],
+    [ 41,59,10 ],
+    [ 32,32,32,32,97,115,115,105,103,110,32,118,97,108,105,100,32,61,32,33,99,108,101,97,114,59,10 ],
+    [ 32,32,32,32,97,115,115,105,103,110,32,97,108,97,114,109,32,61,32,118,97,108,105,100,32,38,38,32,40 ] ++
+        term expr.0 ++ more expr.1 ++ [ 41,59,10 ],
+    [ 32,32,32,32,97,108,119,97,121,115,32,64,40,112,111,115,101,100,103,101,32,99,108,107,41,32,98,101,103,105,110,10 ],
+    [ 32,32,32,32,32,32,32,32,105,102,32,40,99,108,101,97,114,41,32,115,116,105,99,107,121,32,60,61,32,49,39,98,48,59,10 ],
+    [ 32,32,32,32,32,32,32,32,101,108,115,101,32,105,102,32,40,97,108,97,114,109,41,32,115,116,105,99,107,121,32,60,61,32,49,39,98,49,59,10 ],
+    [ 32,32,32,32,101,110,100,10 ],
+    [ 101,110,100,109,111,100,117,108,101,10 ] ]
+
+pub source : emit terms ≡ recovered
+source = refl
+
+abbrev value : Nibble → ℕ
+value t = cond t.0 8 0 + cond t.1 4 0 + cond t.2 2 0 + cond t.3 1 0
+
+abbrev matches : List Nibble → ℕ → Bool
+matches [] x = false
+matches (t ∷ ts) x = truth (equal x (value t)) || matches ts x
+
+abbrev pub alarm : Bool → ℕ → Bool
+alarm clear x = cond (not clear) (matches (terms.0 ∷ terms.1) x) false
+
+-- Alarm is sampled before the rising edge. At the edge, clear takes
+-- precedence. An alarm sets sticky, and otherwise the old bit holds.
+abbrev pub update : Bool → Bool → ℕ → Bool
+update clear old x = cond clear false (cond (alarm clear x) true old)
+
+pub reset : (old : Bool) (x : ℕ) → (alarm true x ≡ false) × (update true old x ≡ false)
+reset old x = (refl,refl)
+
+-- The model actually reproduces both the original measurement and
+-- every byte of the fourteen reply rows, including the sticky readings.
+abbrev pub Fits : (ℕ → Bool) → Type 0
+Fits g = Matches drive [] prior g × (signature g 2 sites ≡ responses)
+
+pub replay : Fits (alarm false)
+replay = ((tt,(refl,tt)),refl)
+
+pub table : (x : ℕ) → legal x → alarm false x ≡ device x
+table = identified (alarm false) replay.0 replay.1
+
+pub exact : (g : ℕ → Bool) → Fits g → (x : ℕ) → legal x → alarm false x ≡ g x
+exact g ok x valid = table x valid ∙ sym (identified g ok.0 ok.1 x valid)
+
+hold : (old a : Bool) → cond a true old ≡ (old || a)
+hold false false = refl
+hold false true = refl
+hold true false = refl
+hold true true = refl
+
+pub edge : (g : ℕ → Bool) → Fits g → (old : Bool) (x : ℕ) → legal x →
+    update false old x ≡ latch false old (g x)
+edge g ok old x valid =
+    hold old (alarm false x) ∙ ap (λ b. old || b) (exact g ok x valid)
+
+-- As in firsthit.latched, words since the common clear are newest first.
+abbrev pub sticky : List ℕ → Bool
+sticky [] = false
+sticky (x ∷ xs) = update false (sticky xs) x
+
+pub history : (g : ℕ → Bool) → Fits g → (xs : List ℕ) → Every legal xs →
+    sticky xs ≡ latched g xs
+history g ok [] valid = refl
+history g ok (x ∷ xs) valid =
+    edge g ok (sticky xs) x valid.0 ∙
+    ap (λ old. latch false old (g x)) (history g ok xs valid.1)

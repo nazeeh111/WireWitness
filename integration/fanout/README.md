@@ -34,6 +34,27 @@ The wrapper uses two two-entry FIFOs, an incoming skid buffer and an 8-bit const
 
 The [comparison](../../benchmarks/trial/retained.py) simulates forced and missing observations as bit vectors over all 65,536 Boolean alarm tables. It checks that each planned reading isolates the intended word on every survivor. These are hypothetical retained values from the reference. The `--native` flag additionally checks the follow-up isolation and price questions through both Rattle programs. The original trial has its own separate CLI proof. The tests do not establish equivalence of arbitrary RTL translations or physical board behavior.
 
+## From the simulated alarm to a second implementation
+
+Both the reference monitor and an alternative that also fires at `0111` pass the sole sticky comparison at edge 39. A fresh diagnosis allows 49,152 tables. Sixteen further readings including twelve direct identify each implementation. The 25-clock follow-up has a lower bound of 20. Both new monitors reproduce the complete readback of their respective devices.
+
+The [hardware check](verify.py) replays each diagnosis before compiling `recovered.sv`. The [miter](check.sv) compares the three user outputs, valid, alarm and sticky with the original RTL and an independent specification of the expected alarm. Yosys SAT checks twelve steps after a common initial reset, with defined binary inputs and later resets allowed. Demanding that the second device fire only at `1101` produces a counterexample. This is a bounded check of the control wrapper. It omits variable payloads and does not establish unbounded equivalence of the imported RTL.
+
+| HX8K, CT256 | Pins | LUT4 | Flops | Placed cells | Estimated MHz, seeds 1 / 7 / 29 |
+| --- | ---: | ---: | ---: | ---: | --- |
+| Original | 8 | 17 | 9 | 20 | 226.552 / 196.078 / 188.076 |
+| Recovered reference | 11 | 20 | 10 | 24 | 196.078 / 208.986 / 196.078 |
+| Recovered alternative | 11 | 20 | 10 | 24 | 183.251 / 189.072 / 188.076 |
+
+Each monitored build uses the compiler's exposed netlist, the recovered monitor and three observation outputs. The [raw report](physical.json) binds the synthesis commands, mapped graphs and emitted monitors. The [paired placement routine](../width_trial/route.py) uses nextpnr-ice40 with a 48 MHz target, unconstrained pin locations and no board-specific constraints. These are routing estimates. A faster route in one seed is no evidence that the monitor improves timing. The [recorded run](https://github.com/nazeeh111/WireWitness/actions/runs/52857082415) took 14.09 seconds at 89,120 KiB peak resident memory for both recoveries, SAT checks and nine routes on one Ubuntu runner.
+
+```sh
+python3 -B integration/fanout/verify.py --out build/fanout-hardware > build/fanout-physical.json
+cmp integration/fanout/physical.json build/fanout-physical.json
+```
+
+Use a fresh output directory. Omit `--out` to keep only the JSON. In the retained directory, open `reference/report.html` and `fault/report.html` to inspect each capture and its follow-up. The saved netlist is the last mapping. Separate placement reports remain for all nine runs.
+
 ## Sources
 
 [Dan Gisselquist’s upstream broadcaster](https://github.com/ZipCPU/wb2axip/blob/2e8d3bc2d26ddc33d1881022a2a2b9d3f0c16b9b/rtl/axisbroadcast.v) and [skid buffer](https://github.com/ZipCPU/wb2axip/blob/2e8d3bc2d26ddc33d1881022a2a2b9d3f0c16b9b/rtl/skidbuffer.v) retain their original copyright notices for Gisselquist Technology, LLC, 2019–2025, and [Apache 2.0 license](../../LICENSE). The [synchronous FIFO](../stream_fifo/sfifo.v) is dedicated to the public domain in its header. All three are unmodified from the [same pinned revision](upstream.json).

@@ -151,6 +151,8 @@ trial-study:
 	cmp benchmarks/trial/pairs.json build/trial-pairs.json
 	$(PYTHON) -B integration/fanout/study.py --native > build/fanout.json
 	cmp integration/fanout/measured.json build/fanout.json
+	$(PYTHON) -B integration/fanout/verify.py > build/fanout-physical.json
+	cmp integration/fanout/physical.json build/fanout-physical.json
 	$(PYTHON) -B benchmarks/trial/frontier.py --compare > build/trial-frontier.json
 	cmp benchmarks/trial/frontier.json build/trial-frontier.json
 	$(PYTHON) -B benchmarks/trial/run.py --native --compare --receipts build/trial-native.json
