@@ -28,7 +28,7 @@ jobs:
           github-token: ${{ github.token }}
       - name: Prepare log directory
         run: mkdir -p build
-      - name: Rebuild both pinned Rattle checkers for trigger identification
+      - name: Verify and unpack the two identical 0.11.0 Rattle binaries
         run: |
           set -euo pipefail
           export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
@@ -47,10 +47,11 @@ jobs:
           trap report EXIT
           : > build/action.log
           exec > >(tee -a build/action.log) 2>&1
-          ulimit -v 8388608
-          make community JOBS=2
-          sha256sum build/wirewitness-kernel build/wirewitness-replay
-      - name: Check sparse distance bounds on adaptive strategies and reject five false claims
+          base=wirewitness-0.11.0-linux-x86_64
+          curl -fsSL --retry 2 "https://github.com/nazeeh111/WireWitness/releases/download/v0.11.0/$base.tar.gz" -o "build/$base.tar.gz"
+          echo "95c61a4a26cb06ee1a01d171609e3afc87d88d485ff176fe37729e69008535ab  build/$base.tar.gz" | sha256sum --check -
+          tar xzf "build/$base.tar.gz" -C build
+      - name: Verify both recovery tutorials on unmodified third party controllers
         run: |
           set -euo pipefail
           export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
@@ -69,54 +70,51 @@ jobs:
           trap report EXIT
           : > build/action.log
           exec > >(tee -a build/action.log) 2>&1
+          base=wirewitness-0.11.0-linux-x86_64
+          export WIREWITNESS_KERNEL="$PWD/build/$base/build/wirewitness-kernel"
+          export WIREWITNESS_REPLAY="$PWD/build/$base/build/wirewitness-replay"
           python3 -B - <<'PY'
           from pathlib import Path
-          import json,sys,tempfile
-          sys.path[:0]=['tests','tools']
-          import check_site_rejections as q
-          with tempfile.TemporaryDirectory(prefix='ww-cutoff-') as name:
-              result=q.check(Path(name),'cutoff',q.CUTOFF)
-              record=result['libraries']['cutoff']
-              assert len(record['claims'])==12 and record['sha256']=='44442cb455f9ff3cfc17a417b296018433089ec662bf88e9fb17c3d9747cdd77'
-              assert all(c['kernels']==['new','proved'] and not c['axioms'] and not c['native_items'] for c in record['claims'].values())
-              Path('build/cutoff.json').write_text(json.dumps(result,sort_keys=True,indent=2)+'\n')
-              print('::notice title=cutoff-checked::Both kernels checked 12 statements and the front end rejected 5 mutations.')
+          import re,subprocess,json
+          def read(path):
+              return json.loads(Path(path,'report.json').read_text())
+          blocks=re.findall(r"```sh\n(.*?)```", Path("docs/identify.md").read_text(), re.S)
+          assert len(blocks)==5
+          subprocess.run(["bash","-euo","pipefail","-c","\n".join(blocks)],check=True)
+          r=read("next")
+          assert r["matching_tables"]=="1023" and r["recovery"]["clocks"]==12
+          assert read("faster")["recovery"]["clocks"]==11
+          assert read("learned")["alarm_words"]==[8,12]
+          a=read("axis-plan")
+          assert a["matching_tables"]=="4" and a["free"]==[1,10]
+          assert a["recovery"]["setup_lower"]==3 and a["recovery"]["clock_lower"]==5 and a["recovery"]["distance_rows"]==9
+          print("::notice title=guide::Ran all five shell blocks verbatim including the nine-row AXI price certificate")
           PY
+      - name: Reject changed clock evidence and retain the measured search limit
+        run: |
+          set -euo pipefail
+          export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
+          export PYTHONPATH="$GITHUB_WORKSPACE/src"
+          report() {
+            rc=$?
+            if [ "$rc" -ne 0 ];then
+              python3 -B - <<'ERROR_NOTE'
+          from pathlib import Path
+          txt=Path("build/action.log").read_text(errors="replace")[-3050:]
+          print("::error::"+txt.replace("%","%25").replace("\n","%0A").replace("\r","%0D"))
+          ERROR_NOTE
+            fi
+            exit "$rc"
+          }
+          trap report EXIT
+          : > build/action.log
+          exec > >(tee -a build/action.log) 2>&1
+          base=wirewitness-0.11.0-linux-x86_64
+          export WIREWITNESS_KERNEL="$PWD/build/$base/build/wirewitness-kernel"
+          export WIREWITNESS_REPLAY="$PWD/build/$base/build/wirewitness-replay"
+          python3 -B -m unittest discover -s tests -p test_trial_diagnose.py -v
+          python3 -B -m unittest discover -s tests -p test_trial_wave.py -v
+          python3 -B -O benchmarks/trial/frontier.py --compare | cmp benchmarks/trial/frontier.json -
+          python3 -B tools/check_evidence.py
           git diff --exit-code
-      - name: Record the formal result for independent reproduction
-        run: |
-          set -euo pipefail
-          export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
-          export PYTHONPATH="$GITHUB_WORKSPACE/src"
-          report() {
-            rc=$?
-            if [ "$rc" -ne 0 ];then
-              python3 -B - <<'ERROR_NOTE'
-          from pathlib import Path
-          txt=Path("build/action.log").read_text(errors="replace")[-3050:]
-          print("::error::"+txt.replace("%","%25").replace("\n","%0A").replace("\r","%0D"))
-          ERROR_NOTE
-            fi
-            exit "$rc"
-          }
-          trap report EXIT
-          : > build/action.log
-          exec > >(tee -a build/action.log) 2>&1
-          python3 -B - <<'PY'
-          import json,zlib,base64,hashlib
-          from pathlib import Path
-          src=Path('build/cutoff.json')
-          if src.is_dir():
-              data=json.dumps({p.name:p.read_text() for p in sorted(src.iterdir()) if p.name!='report.html'}, separators=(',',':')).encode()
-          else:
-              data=src.read_bytes()
-          compressed=base64.b64encode(zlib.compress(data,level=9)).decode()
-          print("::notice title=formal::ww-trial formal "+hashlib.sha256(data).hexdigest()+" "+str(len(compressed)))
-          for start in range(0,len(compressed),3650):
-              head=f'formal-{start}'
-              line=f'ww-trial-chunk formal {start} '+compressed[start:start+3650]
-              if start<3650*9:
-                  print(f"::notice title={head}::{line}")
-              else:
-                  print(line)
-          PY
+          echo "::notice title=mutations::Rank deletion with a fresh manifest, measurement changes, and search limit controls passed"

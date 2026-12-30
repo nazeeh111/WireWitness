@@ -1,0 +1,76 @@
+{
+  "families": [
+    {
+      "branches": 5,
+      "direct": 5,
+      "fixed_clocks": 20,
+      "tables": 1024
+    },
+    {
+      "branches": 6,
+      "direct": 6,
+      "fixed_clocks": 24,
+      "tables": 4096
+    },
+    {
+      "branches": 7,
+      "direct": 7,
+      "fixed_clocks": 28,
+      "tables": 16384
+    }
+  ],
+  "host_sha256": "10b0494966fc56397b516a0b97bb285f1c9da006a8ec81ab7ce3010c675a2fa2",
+  "mutant": {
+    "credited": 8,
+    "physical": 8,
+    "without_skip": 10
+  },
+  "physical": {
+    "cases": 1280,
+    "unreachable": 272
+  },
+  "planner": {
+    "5": {
+      "0": {
+        "clocks": 30,
+        "setup_bound": 15
+      },
+      "50000": {
+        "clocks": 20,
+        "setup_bound": 15
+      },
+      "250000": {
+        "clocks": 20,
+        "setup_bound": 15
+      }
+    },
+    "6": {
+      "0": {
+        "clocks": 36,
+        "setup_bound": 18
+      },
+      "50000": {
+        "clocks": 24,
+        "setup_bound": 18
+      },
+      "250000": {
+        "clocks": 24,
+        "setup_bound": 18
+      }
+    },
+    "7": {
+      "0": {
+        "clocks": 42,
+        "setup_bound": 21
+      },
+      "50000": {
+        "clocks": 42,
+        "setup_bound": 21
+      },
+      "250000": {
+        "clocks": 28,
+        "setup_bound": 21
+      }
+    }
+  }
+}

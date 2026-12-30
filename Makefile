@@ -140,6 +140,8 @@ trial-study:
 	cmp benchmarks/trial/clocks.json build/trial-clocks.json
 	$(PYTHON) -B benchmarks/trial/recovery.py --native > build/trial-recovery.json
 	cmp benchmarks/trial/recovery.json build/trial-recovery.json
+	$(PYTHON) -B benchmarks/trial/frontier.py --compare > build/trial-frontier.json
+	cmp benchmarks/trial/frontier.json build/trial-frontier.json
 	$(PYTHON) -B benchmarks/trial/run.py --native --compare --receipts build/trial-native.json
 	$(PYTHON) -B benchmarks/trial/audit.py --receipts build/trial-native.json
 	$(PYTHON) -B integration/axis_scan/trial/study.py --out build/traffic-study
