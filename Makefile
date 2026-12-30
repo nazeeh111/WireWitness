@@ -138,7 +138,7 @@ trial-study:
 	cmp benchmarks/trial/identification.json build/trial-identification.json
 	$(PYTHON) -B benchmarks/trial/clocks.py > build/trial-clocks.json
 	cmp benchmarks/trial/clocks.json build/trial-clocks.json
-	$(PYTHON) -B benchmarks/trial/recovery.py > build/trial-recovery.json
+	$(PYTHON) -B benchmarks/trial/recovery.py --native > build/trial-recovery.json
 	cmp benchmarks/trial/recovery.json build/trial-recovery.json
 	$(PYTHON) -B benchmarks/trial/run.py --native --compare --receipts build/trial-native.json
 	$(PYTHON) -B benchmarks/trial/audit.py --receipts build/trial-native.json

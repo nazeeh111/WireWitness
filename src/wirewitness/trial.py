@@ -442,6 +442,7 @@ class Trial:
 
     def experiment(self, omit):
         """Keep the certified drive intact. Remove only named sample enables."""
+        require(len(self.steps) <= 8192, "A +waves experiment supports at most 8192 clocks")
         sites = {f"{row['signal']}@{row['edge']}": row for row in self.examples}
         require(len(set(omit)) == len(omit), "Repeated --omit reading")
         for site in omit:
