@@ -8,7 +8,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "src"))
+sys.path[:0] = [str(ROOT), str(ROOT / "src")]
 
 from wirewitness.common import canonical, digest, parse_json
 from wirewitness.engine import read_files, write_files
@@ -80,6 +80,84 @@ def check_build(work, release, version):
     run(ROOT, "verify", MAILBOX, forged, "--no-eda", reject="Regenerated report.json does not match")
 
 
+def simulate(work, trial, top, bench, device):
+    subprocess.run(
+        [
+            "iverilog",
+            "-g2012",
+            "-s",
+            top,
+            "-o",
+            "run.vvp",
+            trial / "instrumented.sv",
+            device,
+            bench,
+        ],
+        cwd=work,
+        check=True,
+        timeout=60,
+    )
+    flags = ["+waves"] if top == "ww_trial" else []
+    return subprocess.check_output(["vvp", "run.vvp", *flags], cwd=work, timeout=60)
+
+
+def check_axis(work, release):
+    """Directly compare 0.12.0 and this checkout on the same external RTL, VCD and allowance."""
+    from integration.axis_scan.trial.study import projects
+
+    inputs = projects(work / "protocol")
+    for case, cap, cost in (("quiet", 13, 15), ("free", 15, 19)):
+        out = work / case
+        out.mkdir()
+        trial, capture = out / "trial", out / "capture"
+        project = inputs[case]
+        old = run(release, "trial", project, "-o", trial)
+        run(ROOT, "trial", project, "--replay", trial, "--experiment", capture, "--only", "alarm@11")
+        device = trial / "monitor.sv"
+        log = simulate(out, trial, "ww_trial", capture / "experiment.sv", device)
+        require(b"EXPERIMENT MATCH" in log, "Changed reference response")
+        args = ("trial-diagnose", project, trial, out / "trial.vcd", "--raw-budget", str(cap))
+        first = run(release, *args, "-o", out / "previous")
+        require(
+            first["recovery"]["clocks"] == cost + 4 and first["recovery"]["clock_lower"] == cap + 1,
+            "Unexpected 0.12.0 result",
+        )
+        require(first == run(ROOT, *args, "--replay", out / "previous"), "Changed AXI diagnosis")
+        second = run(ROOT, *args, "-o", out / "current")
+        plan = second["recovery"]
+        require(
+            second["matching_tables"] == first["matching_tables"] == str(1 << cap)
+            and second["observations"] == first["observations"]
+            and len(second["observations"]) == 1
+            and second["observations"][0]["value"] == 0
+            and second["observations"][0]["words"] == [3]
+            and plan["minimum_readings"] == cap
+            and plan["clocks"] == plan["clock_lower"] == cost
+            and plan["prior_clocks"] == cost + 4
+            and plan["entry_states"] > 0
+            and plan["direct_readings"] == plan["minimum_direct"] == 11,
+            f"Changed AXI price or calibration on {case}",
+        )
+        for folder in ("previous", "current"):
+            bench = out / folder / "readback.sv"
+            answers = simulate(out, trial, "ww_readback", bench, device)
+            path = out / (folder + ".txt")
+            path.write_bytes(answers)
+            saved = out / (folder + "-learned")
+            know = run(ROOT, *args, "--readback", path, "-o", saved)
+            require(
+                know["alarm_words"] == old["alarm_words"]
+                and know["reference_fits"]
+                and know["recovery"]["clocks"]
+                == (first if folder == "previous" else second)["recovery"]["clocks"]
+                and simulate(out, trial, "ww_readback", bench, saved / "recovered.sv") == answers,
+                "Recovered AXI alarm differs from the reference",
+            )
+        print(
+            f"AXI {case}, {1 << cap} tables. Both drives identify the same alarm in {cost + 4} and {cost} clocks."
+        )
+
+
 def check_diagnosis(work, release):
     """Replay an old longer route and accept answers saved before the planner changed."""
     project = ROOT / "examples/trial/branch_test/project.json"
@@ -102,26 +180,9 @@ def check_diagnosis(work, release):
             "Different enabled subset",
         )
 
-    def simulate(top, test):
-        subprocess.run(
-            [
-                "iverilog",
-                "-g2012",
-                "-s",
-                top,
-                "-o",
-                "run.vvp",
-                out / "instrumented.sv",
-                enabled / "fault.sv",
-                test,
-            ],
-            cwd=work,
-            check=True,
-            timeout=60,
-        )
-        return subprocess.check_output(["vvp", "run.vvp", "+waves"], cwd=work, timeout=60)
-
-    require(b"EXPERIMENT MATCH" in simulate("ww_trial", enabled / "experiment.sv"), "Changed trial")
+    device = enabled / "fault.sv"
+    log = simulate(work, out, "ww_trial", enabled / "experiment.sv", device)
+    require(b"EXPERIMENT MATCH" in log, "Changed trial")
     args = ("trial-diagnose", project, out, work / "trial.vcd")
     prior = work / "first"
     reported = run(release, *args, "-o", prior)
@@ -135,7 +196,7 @@ def check_diagnosis(work, release):
         "Missing improvement",
     )
     answer = work / "original.txt"
-    answer.write_bytes(simulate("ww_readback", prior / "readback.sv"))
+    answer.write_bytes(simulate(work, out, "ww_readback", prior / "readback.sv", device))
     args = (*args, "--readback", answer)
     learned = run(release, *args, "-o", work / "learned")
     require(learned == run(ROOT, *args), "Legacy response changed")
@@ -181,6 +242,7 @@ def check(body, work):
     if version == "0.12.0":
         require(shell == (after / "report.html").read_bytes(), "Changed the 0.12.0 viewer")
         check_diagnosis(work, release)
+        check_axis(work, release)
         return
     # Earlier scripts cannot describe the pin map.
     # Grafting one onto a new data payload must fail even with fresh hashes.

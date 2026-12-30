@@ -145,6 +145,8 @@ trial-study:
 	cmp benchmarks/trial/entry.json build/trial-entry.json
 	$(PYTHON) -B benchmarks/trial/adaptive.py > build/trial-adaptive.json
 	cmp benchmarks/trial/adaptive.json build/trial-adaptive.json
+	$(PYTHON) -B benchmarks/trial/retained.py --native > build/trial-retained.json
+	cmp benchmarks/trial/retained.json build/trial-retained.json
 	$(PYTHON) -B benchmarks/trial/frontier.py --compare > build/trial-frontier.json
 	cmp benchmarks/trial/frontier.json build/trial-frontier.json
 	$(PYTHON) -B benchmarks/trial/run.py --native --compare --receipts build/trial-native.json
