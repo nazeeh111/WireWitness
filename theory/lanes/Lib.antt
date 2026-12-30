@@ -3,6 +3,7 @@
 -- other phases consults the input. Only active edges have word labels.
 pub mod Bytes
 pub mod Model
+pub mod Monitor
 from std.Bool use true, cond
 from std.List use List, [], ◌∷◌, get_or
 from std.Logic use inl, inr

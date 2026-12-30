@@ -210,6 +210,20 @@ LANES = [
     ),
     ("Bytes.antt", "recorded", "48,48,48,48,32,48,10", "48,48,48,48,32,49,10"),
     ("Lib.antt", "aligned", "cond t.2 (Aligned select ts)", "cond t.2 (Aligned (hold 0) ts)"),
+    (
+        "Bytes.antt",
+        "source",
+        "32,61,32,33,99,108,101,97,114,59,10",
+        "32,61,32,33,99,108,101,97,114,59,13",
+    ),
+    (
+        "Monitor.antt",
+        "reset",
+        "update clear old x = cond clear false",
+        "update clear old x = cond clear true",
+    ),
+    ("Monitor.antt", "replay", "cond t.0 8 0", "cond t.0 4 0"),
+    ("Monitor.antt", "edge", "cond (alarm clear x) true old", "cond (alarm clear x) true false"),
 ]
 
 ELEVEN = [

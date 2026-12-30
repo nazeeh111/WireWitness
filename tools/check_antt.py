@@ -352,6 +352,13 @@ JOBS = [
             "Model.issued",
             "Model.recorded",
             "Model.identified",
+            "Monitor.source",
+            "Monitor.reset",
+            "Monitor.replay",
+            "Monitor.table",
+            "Monitor.exact",
+            "Monitor.edge",
+            "Monitor.history",
             "step",
             "follow",
             "aligned",
@@ -1992,7 +1999,7 @@ def check(args, folder):
         if name == "envelope":
             bindings["Residual.antt"] = "theory/envelope/Residual.antt"
         if name == "lanes":
-            for sub in ("Model.antt", "Bytes.antt"):
+            for sub in ("Model.antt", "Bytes.antt", "Monitor.antt"):
                 bindings[sub] = f"theory/lanes/{sub}"
         if name == "wide":
             bindings["Bytes.antt"] = "theory/wide/Bytes.antt"

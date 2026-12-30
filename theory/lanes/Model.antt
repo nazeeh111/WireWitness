@@ -478,7 +478,7 @@ label i s =
     (cond s.2 [ 32,97,108,97,114,109,32 ] [ 32,115,116,105,99,107,121,32 ]) ++
     binary (get_or (drive s.0) s.1 0) ++ [ 32 ]
 
-abbrev signature : (ℕ → Bool) → ℕ → List (Site Run) → List (List ℕ)
+abbrev pub signature : (ℕ → Bool) → ℕ → List (Site Run) → List (List ℕ)
 signature g i [] = []
 signature g i (s ∷ ss) =
     (label i s ++ [ digit (reading drive g s),10 ]) ∷ signature g (suc (suc i)) ss
