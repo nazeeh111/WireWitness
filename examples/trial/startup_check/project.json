@@ -1,0 +1,11 @@
+{
+  "top": "startup_check",
+  "sources": ["startup_check.sv"],
+  "clock": "clk",
+  "reset": {"signal": "rst", "active": 1},
+  "start": "any",
+  "event": "mismatch",
+  "observed": ["status"],
+  "delay": 0,
+  "history": 0
+}

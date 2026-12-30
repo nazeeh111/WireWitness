@@ -441,13 +441,19 @@ class Trial:
             files["report.html"] = self.render(files)
         write_files(out, self.project.binding, files)
 
-    def experiment(self, omit):
+    def experiment(self, omit, *, only=()):
         """Keep the certified drive intact. Remove only named sample enables."""
         require(len(self.steps) <= 8192, "A +waves experiment supports at most 8192 clocks")
         sites = {f"{row['signal']}@{row['edge']}": row for row in self.examples}
-        require(len(set(omit)) == len(omit), "Repeated --omit reading")
-        for site in omit:
-            require(site in sites, f"Unscheduled --omit {site}. Choose from " + ", ".join(sites))
+        require(not (only and omit), "Use either --omit or --only")
+        requested = only or omit
+        flag = "--only" if only else "--omit"
+        selected = set(requested)
+        require(len(selected) == len(requested), f"Repeated {flag} reading")
+        for site in requested:
+            require(site in sites, f"Unscheduled {flag} {site}. Choose from " + ", ".join(sites))
+        if only:
+            omit = [site for site in sites if site not in selected]
         sample = sites[omit[0]] if omit else self.examples[0]
         steps = [dict(s) if s else None for s in self.steps]
         for site in omit:
@@ -522,6 +528,7 @@ class Trial:
 
 def run(args):
     require(not args.omit or args.experiment, "--omit requires --experiment DIR")
+    require(not args.only or args.experiment, "--only requires --experiment DIR")
     if args.experiment:
         dest = args.experiment
         require(not dest.is_symlink() and not dest.exists(), "Use a fresh experiment directory")
@@ -561,7 +568,7 @@ def run(args):
             timeout=args.timeout,
         )
         result.certify(timeout=args.timeout)
-    extra = result.experiment(args.omit) if args.experiment else None
+    extra = result.experiment(args.omit, only=args.only) if args.experiment else None
     if not args.no_eda:
         result.validate(args.timeout)
     if args.out:
@@ -649,12 +656,20 @@ def add_parser(sub):
         metavar="DIR",
         help="export a separate +waves testbench and a known faulty monitor",
     )
-    p.add_argument(
+    observe = p.add_mutually_exclusive_group()
+    observe.add_argument(
         "--omit",
         action="append",
         default=[],
         metavar="SIGNAL@EDGE",
         help="drop an experiment reading, e.g. sticky@10 or alarm@3 (repeatable)",
+    )
+    observe.add_argument(
+        "--only",
+        action="append",
+        default=[],
+        metavar="SIGNAL@EDGE",
+        help="keep only the named experiment readings, e.g. alarm@31 (repeatable)",
     )
     mode = p.add_mutually_exclusive_group()
     mode.add_argument("--from-build", type=Path, help="use a checked zero-age ww build monitor")

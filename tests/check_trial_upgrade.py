@@ -1,4 +1,4 @@
-"""Linux integration tests against byte-pinned 0.10.0 and 0.11.0 distributions."""
+"""Linux integration tests against byte-pinned 0.10.0, 0.11.0 and 0.12.0 distributions."""
 
 import argparse
 import os
@@ -17,6 +17,7 @@ from wirewitness.spec import require
 RELEASES = {
     "f32a6b45519ed491c90f84ce01ffd8205669d56f81c73df3538cc686f866ad08": "0.10.0",
     "95c61a4a26cb06ee1a01d171609e3afc87d88d485ff176fe37729e69008535ab": "0.11.0",
+    "126e7f500b836f26442de9cd00c8bd66d98a0298696244665148c0d06c07dc76": "0.12.0",
 }
 MAILBOX = ROOT / "src/wirewitness/examples/mailbox.json"
 
@@ -79,9 +80,73 @@ def check_build(work, release, version):
     run(ROOT, "verify", MAILBOX, forged, "--no-eda", reject="Regenerated report.json does not match")
 
 
+def check_diagnosis(work, release):
+    """Replay an old longer route and accept answers saved before the planner changed."""
+    project = ROOT / "examples/trial/branch_test/project.json"
+    out, enabled = work / "original", work / "capture"
+    old = run(release, "trial", project, "--keep-pins", "--drive-limit", "0", "-o", out)
+    keep = ("alarm", 31)
+    sites = [(q["signal"], q["edge"]) for q in old["readings"]]
+    require(keep in sites, "Changed calibration site")
+    omit = [
+        arg
+        for signal, edge in sites
+        if (signal, edge) != keep
+        for arg in ("--omit", f"{signal}@{edge}")
+    ]
+    run(release, "trial", project, "--replay", out, "--experiment", enabled, *omit)
+    run(ROOT, "trial", project, "--replay", out, "--experiment", work / "new", "--only", "alarm@31")
+    for file in ("experiment.sv", "fault.sv"):
+        require(
+            (enabled / file).read_bytes() == (work / "new" / file).read_bytes(),
+            "Different enabled subset",
+        )
+
+    def simulate(top, test):
+        subprocess.run(
+            [
+                "iverilog",
+                "-g2012",
+                "-s",
+                top,
+                "-o",
+                "run.vvp",
+                out / "instrumented.sv",
+                enabled / "fault.sv",
+                test,
+            ],
+            cwd=work,
+            check=True,
+            timeout=60,
+        )
+        return subprocess.check_output(["vvp", "run.vvp", "+waves"], cwd=work, timeout=60)
+
+    require(b"EXPERIMENT MATCH" in simulate("ww_trial", enabled / "experiment.sv"), "Changed trial")
+    args = ("trial-diagnose", project, out, work / "trial.vcd")
+    prior = work / "first"
+    reported = run(release, *args, "-o", prior)
+    previous = {f.name: f.read_bytes() for f in prior.iterdir()}
+    require(reported["recovery"]["clocks"] == 42, "Expected the earlier schedule")
+    require(run(ROOT, *args, "--replay", prior) == reported, "Could not replay the earlier recovery")
+    require(previous == {f.name: f.read_bytes() for f in prior.iterdir()}, "Modified the original")
+    current = run(ROOT, *args, "-o", work / "second")
+    require(
+        current["recovery"]["clocks"] == 28 and current["recovery"]["clock_optimal"],
+        "Missing improvement",
+    )
+    answer = work / "original.txt"
+    answer.write_bytes(simulate("ww_readback", prior / "readback.sv"))
+    args = (*args, "--readback", answer)
+    learned = run(release, *args, "-o", work / "learned")
+    require(learned == run(ROOT, *args), "Legacy response changed")
+    require(learned == run(ROOT, *args, "--replay", work / "learned"), "Legacy response replay failed")
+    require(learned["alarm_words"] == [0, 1, 2, 3, 4, 5, 14], "Changed alarm")
+    print("Replayed original 42-clock result and answers. New plan needs 28 clocks.")
+
+
 def check(body, work):
     version = RELEASES.get(digest(body))
-    require(version, "Expected a pinned 0.10.0 or 0.11.0 Linux archive")
+    require(version, "Expected a pinned 0.10.0, 0.11.0 or 0.12.0 Linux archive")
     release = work / f"wirewitness-{version}-linux-x86_64"
     project = (
         ROOT / "examples/trial/boot_window" / ("project.json" if version == "0.10.0" else "wide.json")
@@ -113,7 +178,11 @@ def check(body, work):
         require(saved[name] == (after / name).read_bytes(), f"Changed {name}")
     shell = saved["report.html"]
     tamper(work, project, before, shell + b"\n", "altered")
-    # Previously released scripts cannot describe the new pin map.
+    if version == "0.12.0":
+        require(shell == (after / "report.html").read_bytes(), "Changed the 0.12.0 viewer")
+        check_diagnosis(work, release)
+        return
+    # Earlier scripts cannot describe the pin map.
     # Grafting one onto a new data payload must fail even with fresh hashes.
     marker = b'id="experiment">'
     start, tail = shell.split(marker)
