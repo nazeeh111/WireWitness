@@ -12,6 +12,7 @@ A WireWitness result is relative to a specific project, a two-state interpretati
 | `hidden` | One legal failing execution and one legal clear execution agree on every available observation, including every offered action. |
 | `constant` | At least one legal execution exists. All legal executions give the same answer. Check the assumptions, reachability model and target time. |
 | [`trial`](trial-proof.md) | Every passing combinational alarm in the chosen family agrees on the legal pin words. Direct access, clock count at a stated allowance and total readings have distinct bounds. |
+| [`trial-diagnose`](identify.md) | Compatible Boolean alarms on fixed pins agree on each forced word. A conflict excludes every table. Recovery checks the worst-case reading minima and a clock lower bound at a stated allowance. [The formal note](identification-proof.md) separates graph assumptions, hardware and host counting. |
 | `diagnose` | The declared probe readings permit exactly the reported set of outcomes. A supplied decisive subset is irredundant under deletion. |
 | [`horizon`](horizon.md) | Each interval gives the minimum fixed price of observing a transition D clocks later for every legal history with enough future samples, or an all-menu obstruction. |
 | [`allocate`](allocation.md) | Each displayed interval certifies a minimum probe price at a fixed delay and data capacity. A partial curve can leave smaller capacities unresolved. |

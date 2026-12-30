@@ -6,6 +6,8 @@ The [prefix cover study](prefix.md) separately measures the lower bound for tota
 
 [Single-word prices](capacity.md) bound how much a reading can reveal. The same calculation suggests a drive and a clock proof. See the 127-word graph, small exhaustive controls and examples where the bound is loose.
 
+For the inverse question, [identify a trigger from incomplete measurements](identification.md). Recovering a whole table can take more readings than testing a single reference. The comparison includes adaptive queries, legal drive lengths and a case where bounded search stops early.
+
 ## Independent results
 
 Each pair is **direct alarm readings / clocks**. Minimize direct readings first, then clocks including the mandatory first clear and every later clear. A direct reading sees the alarm just before an active edge. A sticky reading sees the updated latch just after it. The mixed test permits any number of sticky readings at zero cost. The direct-only baseline also chooses when to sample and can skip arbitrary edges. It has no access to sticky.

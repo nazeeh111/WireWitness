@@ -428,6 +428,56 @@ class TrialDiagnosisTests(unittest.TestCase):
                 cli(folder, "grant.vcd", "--raw-budget", bad, code=2)
 
     @unittest.skipUnless(PAIR, "requires both native programs")
+    def test_axi_distance_certificate(self):
+        with tempfile.TemporaryDirectory(prefix="ww axis distance ") as tmp:
+            folder = Path(tmp)
+            setup(folder, "free-boolean")
+            run(
+                folder,
+                sys.executable,
+                "-B",
+                ROOT / "ww",
+                "trial",
+                "project.json",
+                "--replay",
+                "evidence",
+                "--experiment",
+                "two",
+                "--omit",
+                "alarm@7",
+                "--omit",
+                "sticky@19",
+            )
+            pair = "".join(
+                (folder / "two" / name).read_text() for name in ("experiment.sv", "fault.sv")
+            )
+            wave(folder, "missing", pair)
+            r = json.loads(cli(folder, "missing.vcd", "-o", "price"))
+            self.assertEqual((r["matching_tables"], r["free"]), ("4", [1, 10]))
+            plan = r["recovery"]
+            self.assertEqual((plan["clocks"], plan["clock_lower"], plan["setup_lower"]), (5, 5, 3))
+            self.assertEqual((plan["minimum_direct"], plan["minimum_readings"]), (1, 2))
+            self.assertTrue(plan["clock_optimal"])
+            self.assertEqual(plan["distance_rows"], 9)
+            self.assertEqual(r, json.loads(cli(folder, "missing.vcd", "--replay", "price")))
+            output = answers(folder, "two/fault.sv", "price/readback.sv")
+            (folder / "reply.txt").write_bytes(output)
+            learned = json.loads(cli(folder, "missing.vcd", "--readback", "reply.txt"))
+            self.assertEqual(learned["alarm_words"], [10, 14])
+            out = folder / "price"
+            cut = json.loads((out / "clock.json").read_bytes())
+            self.assertEqual(cut["free_words"], [1, 10])
+            self.assertEqual(len(cut["ranks"]), plan["distance_rows"])
+            cut["ranks"].pop()
+            body = canonical(cut)
+            (out / "clock.json").write_bytes(body)
+            index = out / "manifest.json"
+            manifest = json.loads(index.read_bytes())
+            manifest["files"]["clock.json"] = digest(body)
+            index.write_bytes(canonical(manifest))
+            cli(folder, "missing.vcd", "--replay", "price", code=2)
+
+    @unittest.skipUnless(PAIR, "requires both native programs")
     def test_direct_alarm_on_real_axi(self):
         with tempfile.TemporaryDirectory(prefix="ww diagnosis ") as tmp:
             folder = Path(tmp)

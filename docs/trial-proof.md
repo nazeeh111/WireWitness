@@ -9,8 +9,8 @@ WireWitness asks whether observations of a candidate alarm force it to agree wit
 | Would any wrong alarm pass? | A Boolean refutation over **all** candidates in the chosen family, using exactly the retained readings |
 | Would removing this reading matter? | A legal rival that disagrees at that reading and passes all the others |
 | How many direct reads are unavoidable? | An invariant of low sticky prefixes, explicit hidden disagreements and a lower bound for hitting every hidden group |
-| How many clocks are unavoidable at that budget? | Prices on required events, credit at each control state and a finite table of stronger local bounds |
-| Could a different test use fewer readings in total? | A set of wrong alarms, plus an invariant proving one observation can expose at most one of them |
+| How many clocks are unavoidable at that budget? | Prices on required events, credit at each control state, local corrections or a lower bound on reset segments |
+| Could a different test use fewer readings in total? | Wrong alarms and a bound on which of them any one reading can expose |
 
 ## One circuit, two sampling phases
 
@@ -109,7 +109,7 @@ For all drives, charge several rivals such that one alarm word can contradict at
 | Mixed | Different histories may have seen different rivals |
 | Outside | The state cannot be reached while the reference remains low |
 
-A quiet edge must propagate all previous possibilities and any new charged mistake. If it introduces a mistake, the source can allow only that same rival or none. A mixed mark at a merge does not imply two rivals have fired on one history. [The tag proof](../theory/tag/Lib.antt) and [packing proof](../theory/packing/Lib.antt) turn these checks into a bound for any finite drive. The [independent width oracle](../integration/width_trial/README.md#count-readings-without-the-compiler) checks the same objective by enumerating reachable word sets and solving a cover over all rival tables. The selected packing need not be maximum. Even the largest such packing can be weaker than the true minimum, as [this three-word example](drive.md#what-an-optimum-means) shows.
+A quiet edge must propagate all previous possibilities and any new charged mistake. If it introduces a mistake, the source can allow only that same rival or none. A mixed mark at a merge does not imply two rivals have fired on one history. [The tag proof](../theory/tag/Lib.antt) and [packing proof](../theory/packing/Lib.antt) turn these checks into a bound for any finite drive. The [independent width oracle](../integration/width_trial/README.md#count-readings-without-the-compiler) checks the same objective by enumerating reachable word sets and solving a cover over all rival tables. The selected packing need not be maximum. Even the largest such packing can be weaker than the true minimum, as [this three-word example](#one-reading-can-expose-several-faults) shows.
 
 ## One reading can expose several faults
 
@@ -146,6 +146,42 @@ For a scaled certificate, each step after the mandatory initial reset supplies `
 For an eleven-bank example `q = 2`. Each bank word has clock fee three, denial has fee two and the extra first-rise obligation has fee zero. A quiet state with one unit already used has one left. This credit also works after the first rise, even with no extra debit. Sixteen more clocks after reset can pay at most `2 × 16 + 2 = 34`, short of the required `11 × 3 + 2 = 35`. Eighteen clocks suffice.
 
 A fresh search can try to attain the prices directly. It chooses a new quiet word first, preferring a successor with more credit, and resets when no fresh word is available. Above eight groups this shortcut can avoid the search over subsets. It must reach both bounds. Otherwise the ordinary planner runs. The host can still use a better scaled clock price on an existing drive. Exhausting the optional question size budget leaves the earlier method available. Replay requires the exact declared proof. Scaled proofs and sparse corrections cannot be combined. A replayed `read_capacity` does not rely on discovering the same prices again.
+
+## Distinct words on cycles
+
+[Run the 32-bank example](drive.md#thirty-two-banks-and-no-time-limit) · [AnTT induction](../theory/cycles/Lib.antt) · [Joint theorem](../theory/visits/Lib.antt) · [Host proposal](../src/wirewitness/trial_visits.py) · [Native question builder](../src/wirewitness/trial_claims.py)
+
+Repeating a non-alarm word a million times adds no new single-word fault to a sticky test. Yet a positive charge for each occurrence on a reachable quiet loop eventually exceeds any finite allowance. For Boolean alarms we can instead bound the number of **distinct** non-alarm words seen between resets. The bound also limits what direct access can save in clocks.
+
+### What the checker needs
+
+Write `low(w)` for the singleton set containing the current word if its reference alarm is zero, or the empty set otherwise. For each control state `s`, record a set `W(s)` of reserved non-alarm words and an integer level `h(s)` between zero and the proposed cap `q`. A reserve counts against the cap in advance. Let `size` count distinct elements. Check these two inequalities.
+
+```text
+size(W(start)) ≤ h(start)
+h(s) + size((W(t) ∪ low(w)) ∖ W(s)) ≤ h(t)     for every ordinary move s → t labeled w
+```
+
+The second line counts only destination reservations and current words outside the source reserve. After any prefix reaching `s`, the set of non-alarm words already seen, **together with** `W(s)`, has size at most `h(s)`. The first line starts the induction. The second line pays for everything that could be added at the next move. It can count a word twice across moves if a reservation expires. That weakens the bound safely. Reset starts the argument again.
+
+The rule includes the edge that raises sticky and all later moves. A quiet-prefix argument alone would miss words that require direct sampling after an alarm. In a [regression](../tests/test_trial_visits.py), reset followed by words 0, 1, 3 and 2 suffices in five clocks. Word 3 raises sticky and word 2 is checked directly. Ignoring the transition on word 3 would allow a false claim of six clocks.
+
+### Two prices from one invariant
+
+Suppose there are `L` non-alarm words and `P` alarm words on the legal domain. Let `G = ceil(L / q)`, the least number of groups of size at most `q` that can hold all non-alarm words. Each word has a rival that flips only that word.
+
+- **Readings ≥ P + G.** A low sticky reading can catch at most `q` extra-alarm rivals. A high sticky reading can catch only the rival that missed the first hit, and a direct reading can catch only the rival for its word. Each alarm word therefore needs its own reading, separate from the readings that catch extra alarms.
+- **Clocks ≥ L + P + G.** Every word must occur or its rival would pass. Each ordinary clock visits one word. At least `G` segments are needed to visit the non-alarm words, each beginning with a reset clock. No direct-access allowance enters this bound.
+
+In the [burst controller](../examples/trial/burst_window/burst_window.sv), the first bank takes one unit. Entering a locked pair reserves both of its members at once. The second bank belongs to the pair, so this transition adds only two units. Repeating either bank now adds zero. Denial adds zero and permits no further banks. Thus `L = 32`, `P = 1`, `q = 3` give 12 readings and 44 clocks. The emitted test attains both. The [independent oracle](../integration/burst_trial/README.md) finds 32 singleton, 496 pair and 480 triple bank sets.
+
+### What is proved and what is proposed
+
+The [cycles library](../theory/cycles/Lib.antt) proves the set invariant and its consequences for arbitrary finite traces. Its `minimum` is a separate constructive four-word example with three readings and six clocks. Its `no-scalar` rules out the earlier occurrence-based certificate for those particular prices. The [visits library](../theory/visits/Lib.antt) specializes the invariant to single-word Boolean flips. Given the tag, transition, reset and local certificate hypotheses, `joint` derives both bounds for any sufficient set of reading positions on legal segments. It uses separate strict comparisons `q × r < L` and `q × k < L` to derive at least `P + r + 1` readings and `L + P + k + 1` clocks. Neither library parses a particular RTL file or a trial archive.
+
+The Python host supplies the graph, word order, rival encoding and correspondence to those hypotheses. It reconstructs a fixed-input NAND question checking each rival, the initial reserve, all transitions, level caps, arithmetic carries and both strict comparisons. The two native Rattle programs check the refutation. [Tests](../tests/test_trial_visits.py) alter levels, reservations, the cap and each lower bound separately. Replay requires the recorded proof even if discovery could find a different one.
+
+**Limits.** The `distinct_words` certificate supports Boolean alarms with at least one non-alarm word, at most 128 legal words and at most 1,024 distinct moves. The proposer reserves words internal to each strongly connected component of the graph without reset edges, then propagates levels. It may overcount across components or fail to improve the existing reading bound. On more than eight disagreement groups, the planner can try a drive attaining both bounds before searching subsets. Failing to construct such a drive leaves other methods available. The [controller screen](../benchmarks/trial/identification.md) includes designs where the method buys nothing.
 
 ## From downloaded commands to a minimum
 
@@ -225,7 +261,7 @@ With Yosys, a [separate relation](../tests/wide_relation.sv) compares the source
 
 - The Python host reconstructs the source detector, projects the circuit, builds the graph, checks paths and reads, generates [Boolean questions](../src/wirewitness/trial_claims.py) and regenerates exported files. A replay takes the trusted source project separately.
 - Native Rattle checks the encoded refutations. They include the monitor and plant questions, the low-prefix invariant, any cheaper hidden cover, goal prices and local corrections, the exact surviving-alarm test, the advertised deletion faults and separation checks. The confined reader rechecks the completed byte stream. Replaying that stream alone establishes no RTL provenance.
-- AnTT checks the reusable mathematics, the [hand-written AXI drive](../theory/readcount/Lib.antt) and the [distinct downloaded drive](../theory/issued/Lib.antt). Both attain the same three minima on the unrestricted graph. Other designs do not inherit those numbers.
+- AnTT checks the reusable mathematics, the [hand-written AXI drive](../theory/readcount/Lib.antt) and the [distinct downloaded drive](../theory/issued/Lib.antt). Both attain the same three minima on the unrestricted graph. Other designs do not inherit those numbers. [Identifying an unknown alarm](identify.md) has a separate objective and proof.
 - Yosys and Icarus independently check generated hardware, including a passing reference and a failing replacement. Synthesis, placement and simulation are external evidence. The RTL front end, host translation and binding, compiler toolchain, test delivery, binary settling and physical sampling are trust boundaries. These results do not cover arbitrary faulty storage, feedback, asynchronous acquisition or physical board timing.
 
 Run `make check-logic` for the [general proof records](evidence/antt.json), `make trial-study` for the studies, or [a single trial](drive.md#compile-the-experiment) for both forms of native replay. See [the verification model](verification.md) for the rest of the toolchain.
