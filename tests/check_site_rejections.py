@@ -132,6 +132,84 @@ CUTOFF = [
     ("Lib.antt", "cheaper-drive", "clocks pair single ≡ 3", "clocks pair single ≡ 4"),
 ]
 
+ENTRY = [
+    (
+        "Lib.antt",
+        "settle",
+        "b - (d + t) ≤ suc (a - d)",
+        "b - d ≤ suc (a - d)",
+    ),
+    (
+        "Lib.antt",
+        "stay",
+        "forced w ≡ true → q t ≤ suc (q s)",
+        "forced w ≡ true → q t ≤ suc (suc (q s))",
+    ),
+    (
+        "Lib.antt",
+        "affordable",
+        "p x ≤ suc (h x s) + tax",
+        "p x ≤ suc (suc (h x s)) + tax",
+    ),
+    (
+        "Lib.antt",
+        "paid-step",
+        "(x ≡ w → ⊥) → h x t ≡ 0",
+        "(x ≡ w → ⊥) → h x t ≡ 1",
+    ),
+    (
+        "Lib.antt",
+        "net-step",
+        "(grant eq goal a w clean raw) (debit i raw) ≤",
+        "(grant eq goal a w clean raw) i ≤",
+    ),
+    (
+        "Lib.antt",
+        "joint-cut",
+        "Tariff = (q root ≤ 1)",
+        "Tariff = (q root ≤ 2)",
+    ),
+    (
+        "Lib.antt",
+        "joint",
+        "total p xs - tax * limit ≤ k",
+        "total p xs ≤ k",
+    ),
+]
+
+ENTRYPACK = [
+    (
+        "Lib.antt",
+        "cap",
+        "→ peak s ≤ n → (w : W)",
+        "→ base s ≤ n → (w : W)",
+    ),
+    (
+        "Lib.antt",
+        "grow",
+        "peak t ≤ suc (level (key t) s) → (w : W)",
+        "peak t ≤ suc (peak s) → (w : W)",
+    ),
+    (
+        "Lib.antt",
+        "grow",
+        "(s t : S) → base t ≤ suc (base s)",
+        "(s t : S) → base t ≤ suc (suc (base s))",
+    ),
+    (
+        "Lib.antt",
+        "clear",
+        "choose (eq (key t) x) (peak t) (base t) ≡ 0",
+        "base t ≡ 0",
+    ),
+    (
+        "Lib.antt",
+        "expand",
+        "(p w ≤ suc (level w s) + tax)",
+        "(p w ≤ suc (level w s) + suc tax)",
+    ),
+]
+
 ELEVEN = [
     ("Lib.antt", "seven", "(first,1,false)", "(first,0,false)"),
 ]
@@ -204,4 +282,6 @@ if __name__ == "__main__":
         check(Path(name), "strategy", STRATEGY)
         check(Path(name), "clock", CLOCK)
         check(Path(name), "cutoff", CUTOFF)
+        check(Path(name), "entry", ENTRY)
+        check(Path(name), "entrypack", ENTRYPACK)
         check(Path(name), "eleven", ELEVEN)
