@@ -8,7 +8,7 @@ from pathlib import Path
 from . import capture, proof, trial_cutoff, trial_rtl, trial_wave
 from . import trial_inference as infer
 from .common import Error, Limit, canonical, digest
-from .engine import Project, read_files, read_record, verify_artifacts, write_files
+from .engine import Project, outside_evidence, read_files, read_record, verify_artifacts, write_files
 from .spec import integer, load_project, require
 from .trial import Trial
 from .trial_inference_claims import claims, tradeoff
@@ -273,6 +273,8 @@ def describe(r):
 
 
 def run(args):
+    if args.out:
+        outside_evidence(args.out)
     if len(args.vcd) > 16 or sum(f.stat().st_size for f in args.vcd) > capture.MAX_BYTES:
         raise Limit("Use at most 16 VCDs totaling 32 MiB")
     if args.readback and args.readback.stat().st_size > 1 << 20:

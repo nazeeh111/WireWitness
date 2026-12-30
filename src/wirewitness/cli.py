@@ -13,7 +13,7 @@ from tempfile import TemporaryDirectory
 
 from . import __version__, proof, replay
 from .common import Budget, Error, Limit
-from .engine import MAX_FILE_BYTES, Project, verify_bundle, write_bundle
+from .engine import MAX_FILE_BYTES, Project, outside_evidence, verify_bundle, write_bundle
 from .spec import load_project
 
 EXAMPLES = Path(__file__).with_name("examples")
@@ -132,6 +132,7 @@ def load(args):
 
 def example(args):
     cfg, sources = load_project(EXAMPLES / (args.example + ".json"))
+    outside_evidence(args.out)
     args.out.mkdir(parents=True, exist_ok=True)
     data = {"project.json": json.dumps(cfg, indent=2) + "\n", **sources}
     if any((args.out / name).exists() or (args.out / name).is_symlink() for name in data):

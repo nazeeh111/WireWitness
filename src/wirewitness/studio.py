@@ -9,7 +9,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from . import proof
 from .common import Budget, Error, canonical, parse_json
-from .engine import Project
+from .engine import Project, outside_evidence
 from .rtl import Circuit, lower
 from .spec import Spec, load_project, require
 from .viewer import STATIC, capture_case, case, entry, reading_case, render
@@ -148,6 +148,7 @@ def serve(project=None, port=0, timeout=120, offline=None):
         cfg, src = load_project(project)
         items.insert(0, analyze(cfg, src, checked=bool(proof.executable()), seconds=timeout))
     if offline is not None:
+        outside_evidence(offline.parent)
         with offline.open("xb") as stream:
             stream.write(render(items))
         print(f"Offline studio saved to {offline}")

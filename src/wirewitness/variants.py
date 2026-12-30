@@ -11,6 +11,7 @@ from .common import Budget, Limit, canonical, digest
 from .engine import (
     Project,
     Result,
+    outside_evidence,
     read_files,
     read_record,
     verify_artifacts,
@@ -220,6 +221,7 @@ class Comparison:
 
 def build(project, out, *, limit=DEFAULT_LIMIT, route=False, timeout=120):
     require(not out.exists() and not out.is_symlink(), "Choose a fresh comparison directory")
+    outside_evidence(out)
     plan, selections, complete = enumerate_plans(project.window, Budget(timeout), limit)
     out.mkdir(mode=0o700, parents=True)
 

@@ -22,6 +22,7 @@ from . import (
 from .common import Budget, ProcessFailure, canonical, execute, tool
 from .engine import (
     Project,
+    outside_evidence,
     read_files,
     read_record,
     verify_artifacts,
@@ -524,6 +525,7 @@ def run(args):
     if args.experiment:
         dest = args.experiment
         require(not dest.is_symlink() and not dest.exists(), "Use a fresh experiment directory")
+        outside_evidence(dest)
         base = (args.out or args.replay).resolve()
         target = dest.resolve()
         require(
