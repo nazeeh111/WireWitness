@@ -396,7 +396,7 @@ class TrialDiagnosisTests(unittest.TestCase):
                 json.loads(cli(folder, "complete.vcd", "mismatch.vcd", "--replay", "bad", code=1)),
                 conflict,
             )
-            for filename in ("report.json", "readback.sv"):
+            for filename in ("report.json", "readback.sv", "report.html"):
                 out = folder / "next"
                 target = out / filename
                 original = target.read_bytes()
