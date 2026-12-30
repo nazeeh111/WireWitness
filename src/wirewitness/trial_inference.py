@@ -16,6 +16,7 @@ from .spec import integer, require
 
 MAX_ACTIVE_CLAUSES = 12
 MAX_SITES = 4096
+MAX_ROUTE_ARCS = 50000
 
 
 @dataclass(frozen=True)
@@ -242,7 +243,7 @@ def _weave(c, zero, order):
     return min(done.values(), key=lambda x: x[0])
 
 
-def recovery(c, result, low, *, separate=False):
+def recovery(c, result, low, *, separate=False, work=MAX_ROUTE_ARCS):
     """One isolating reading per free word. Each sticky target needs a fresh reset.
 
     On the largest surviving table, separating its single deletion at w
@@ -266,6 +267,7 @@ def recovery(c, result, low, *, separate=False):
     plan.sort(key=lambda q: (-low[q.word] if low else 0, q.raw, len(q.path), q.word))
     if not separate and raw and len(plan) > 1:
         plan = _shorten(c, result, plan)
+        plan = _improve(c, result, plan, sum(q.raw for q in plan), plan, work)
     return reachable, plan
 
 
@@ -283,7 +285,86 @@ def _shorten(c, result, plan):
     return list(best)
 
 
-def with_access(c, result, minimum, limit):
+def _clocks(plan):
+    return sum(len(q.path) + q.reset for q in plan)
+
+
+def _decode(c, parent, end):
+    """Fold a walk back into the same checked query format as the order heuristic."""
+    actions = []
+    while parent[end] is not None:
+        end, move, raw = parent[end]
+        actions.append((move, raw))
+    plan = []
+    prefix = []
+    reset = True
+    for move, raw in reversed(actions):
+        if move is None:
+            require(not prefix, "Unused recovery moves before reset")
+            reset = True
+            continue
+        prefix.append(move)
+        if raw is not None:
+            plan.append(Query(c.moves[move][1], raw, tuple(prefix), reset))
+            prefix = []
+            reset = False
+    return plan
+
+
+def _improve(c, result, minimum, allowance, incumbent, work):
+    """Explore orders jointly without enumerating the surviving tables.
+
+    On the largest surviving table, a segment is quiet until the first
+    nonzero-capable word. If it is still needed, take sticky there for
+    free. Delaying that reading cannot isolate a second word. On a dirty
+    segment try both spending direct access and saving it for later.
+    No proof claim depends on how much of this graph we visit.
+    """
+    ceiling = _clocks(incumbent)
+    if not work or ceiling == clock_bound(c, result, minimum, allowance).lower:
+        return incumbent
+    start = c.start // 2
+    # State after one mandatory reset. Each arc costs exactly one clock.
+    initial = (start, True, 0, 0)
+    queue = [(initial, 1)]
+    parent = {initial: None}
+    bits = {q.word: 1 << i for i, q in enumerate(minimum)}
+    goal = (1 << len(bits)) - 1
+    arcs = defaultdict(list)
+    for i, (s, w, _, t, _) in enumerate(c.moves):
+        arcs[s].append((i, t, bits.get(w, 0), w in result.zero))
+    for node, cost in queue:
+        s, quiet, seen, used = node
+        left = (goal ^ seen).bit_count()
+        # At most one remaining sticky target can use this segment.
+        if cost + left + max(0, left - (allowance - used) - quiet) >= ceiling:
+            continue
+        work -= len(arcs[s]) + 1
+        if work < 0:
+            break
+        restart = (start, True, seen, used)
+        if restart not in parent:
+            parent[restart] = (node, None, None)
+            queue.append((restart, cost + 1))
+        for move, t, bit, zero in arcs[s]:
+            new = bit and not (seen & bit)
+            if new and (quiet or used < allowance):
+                sampled = (t, False, seen | bit, used + int(not quiet))
+                if sampled not in parent:
+                    parent[sampled] = (node, move, not quiet)
+                    if seen | bit == goal:
+                        return _decode(c, parent, sampled)
+                    queue.append((sampled, cost + 1))
+                if quiet:
+                    continue
+            skip = (t, quiet and zero, seen, used)
+            if skip not in parent:
+                parent[skip] = (node, move, None)
+                queue.append((skip, cost + 1))
+    return incumbent
+
+
+def with_access(c, result, minimum, limit, *, work=MAX_ROUTE_ARCS):
     """Try buying direct access for words with expensive sticky prefixes.
 
     Always keep the original solution available. The lower bound below
@@ -302,9 +383,8 @@ def with_access(c, result, minimum, limit):
         buy = {q.word for q in sticky[k:]}
         trial = [replace(q, raw=q.raw or q.word in buy) for q in minimum]
         choices.append(_shorten(c, result, trial))
-    return min(
-        choices, key=lambda plan: (sum(len(q.path) + q.reset for q in plan), sum(q.raw for q in plan))
-    )
+    best = min(choices, key=lambda plan: (_clocks(plan), sum(q.raw for q in plan)))
+    return _improve(c, result, minimum, limit, best, work)
 
 
 @dataclass(frozen=True)
