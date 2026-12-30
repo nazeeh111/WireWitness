@@ -6,6 +6,8 @@ each run. All costs are integral. The input here is the set of surviving
 tables, so this study does not test the waveform decoder.
 """
 
+import argparse
+import hashlib
 import json
 import sys
 from collections import Counter
@@ -15,7 +17,9 @@ from clocks import Experiment, estimates, plants, require
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
+from wirewitness import proof, trial_cutoff
 from wirewitness import trial_inference as infer
+from wirewitness import trial_inference_claims as checks
 from wirewitness.trial_model import Campaign
 
 
@@ -60,7 +64,47 @@ def responses(arcs, steps, tables):
     require(len(signatures) == len(tables), "Two surviving tables have identical answers")
 
 
-def audit():
+class Receipts:
+    """Batch fixed questions. The sweep supplies the free partition independently."""
+
+    def __init__(self, native):
+        self.native = native
+        self.summary = Counter()
+        self.stream = hashlib.sha256()
+        self.pending = []
+        self.gates = 0
+
+    def add(self, question):
+        require(2 not in question.seeds, "A fixed obligation must have no free wires")
+        self.pending.append(question)
+        self.gates += len(question.gates)
+        if len(self.pending) >= 256 or self.gates >= 100000:
+            self.flush()
+
+    def flush(self):
+        if not self.pending:
+            return
+        trees = [[0] for _ in self.pending]
+        frame = proof.frame(self.pending, trees)
+        if self.native:
+            checked = proof.check(self.pending, trees)
+            require(checked.replay_hash and checked == trees, "Missing native acceptance")
+        self.stream.update(frame)
+        self.summary.update(batches=1, questions=len(trees), gates=self.gates, bytes=len(frame))
+        self.pending = []
+        self.gates = 0
+
+    def report(self):
+        self.flush()
+        if self.native:
+            print(
+                f"Both native programs checked {self.summary['questions']} questions", file=sys.stderr
+            )
+        return {**self.summary, "frames_sha256": self.stream.hexdigest()}
+
+
+def audit(*, native=False):
+    receipts = Receipts(native)
     rows = {2: Counter(), 3: Counter()}
     # Keep the previous ordering heuristic as a control on the same tasks.
     ordered = {2: Counter(), 3: Counter()}
@@ -80,7 +124,8 @@ def audit():
             zeros = sum(1 << j for j in f.zero)
             free = sum(1 << j for j in f.free)
             direct, base, _, _ = estimates(n, arcs, free, zeros)
-            _, plan = infer.recovery(c, f, low)
+            reachable, plan = infer.recovery(c, f, low)
+            receipts.add(checks.isolates(c, f, reachable, plan))
             _, old_plan = infer.recovery(c, f, low, work=0)
             require(sum(q.raw for q in plan) == direct and len(plan) == k, "Bad reading budgets")
             _, separate = infer.recovery(c, f, low, separate=True)
@@ -98,6 +143,18 @@ def audit():
                 responses(arcs, before, tables)
                 responses(arcs, steps, tables)
                 price = infer.clock_bound(c, f, plan, cap).lower
+                for q in checks.tradeoff(c, f, reachable, plan, candidate, cap):
+                    receipts.add(q)
+                if price < len(steps):
+                    cut = trial_cutoff.refine(c, f, cap, len(steps))
+                    if cut:
+                        q, doc = cut
+                        receipts.add(q)
+                        row["distance_certificates"] += 1
+                        row["max_distance_rows"] = max(row["max_distance_rows"], len(doc["ranks"]))
+                        row["distance_at_minimum_direct"] += int(cap == direct)
+                    else:
+                        row["unproved_clock_minima"] += 1
                 best = e.optimum(common, cap, k)
                 adaptive = e.optimum(adversary, cap)
                 require(
@@ -131,8 +188,13 @@ def audit():
                 row["max_extra_clocks"] = max(row["max_extra_clocks"], len(steps) - best)
                 previous = best
         e.close()
-    return {"planner": rows, "ordered": ordered}
+    return {"planner": rows, "ordered": ordered, "transcripts": receipts.report()}
 
 
 if __name__ == "__main__":
-    print(json.dumps(audit(), sort_keys=True, indent=2))
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--native", action="store_true", help="check all frames in both native programs"
+    )
+    args = parser.parse_args()
+    print(json.dumps(audit(native=args.native), sort_keys=True, indent=2))

@@ -7,7 +7,7 @@ from dataclasses import replace
 
 from test_trial import PAIR, closes
 
-from wirewitness import proof, replay
+from wirewitness import proof, replay, trial_cutoff
 from wirewitness import trial_inference as inf
 from wirewitness import trial_inference_claims as cert
 from wirewitness.common import Error
@@ -24,6 +24,12 @@ def _pair():
     steps = [None, _row(0), _row(1)]
     rows = inf.samples(steps, [[(3, "sticky", 1)]])
     return c, steps, rows, inf.classify(set(c.table), rows)
+
+
+def _fork():
+    # The high branch selector forces a fresh reset per absorbing branch.
+    arcs = [(0, 0, 1, 1, 0), (0, 0, 1, 2, 1), (1, 1, 0, 1, 0), (2, 2, 0, 2, 0)]
+    return Campaign(2, [0], arcs, "boolean"), inf.Findings({}, {0: 0}, frozenset([1, 2]))
 
 
 def _mutations():
@@ -45,6 +51,20 @@ def _mutations():
     yield "padded prefix", cert.setup_clocks(c, g, tests, replace(bound, before={1: 2}, lower=4))
     yield "wrong reset rank", cert.setup_clocks(c, g, tests, replace(bound, levels={0: 1, 1: 1}))
     yield "absent successor", cert.setup_clocks(c, g, tests, replace(bound, levels={0: 0}))
+    c, g = _fork()
+    cut = trial_cutoff.propose(c, g, 2, 6)
+
+    def change(node, depth):
+        return trial_cutoff.question(c, g, 2, 6, dict(cut) | {node: depth})
+
+    yield "padded reset", change((0, True, 0, 0), 2)
+    yield "missing branch", change((2, False, 0, 0), 3)
+    yield "omitted direct", change((1, False, 1, 1), 4)
+    yield "restart ignored", change((0, True, 2, 1), 5)
+    yield "early goal", change((1, False, 3, 2), 5)
+    yield "seven clocks", trial_cutoff.question(c, g, 2, 7, cut)
+    cheaper = inf.Findings({0: 0}, {}, g.free)
+    yield "quiet credit lost", trial_cutoff.question(c, cheaper, 2, 6, cut)
 
 
 class InferenceTests(unittest.TestCase):
@@ -160,13 +180,18 @@ class InferenceTests(unittest.TestCase):
             self.assertTrue(all(closes(q) for q in cert.claims(c, steps, rows, f, reachable, plan)))
         # Two disjoint branches lead to blocked words. A restart is
         # essential, so the initial-prefix bound of four need not be tight.
-        c = Campaign(
-            2, [0], [(0, 0, 1, 1, 0), (0, 0, 1, 2, 1), (1, 1, 0, 1, 0), (2, 2, 0, 2, 0)], "boolean"
-        )
-        f = inf.Findings({}, {0: 0}, frozenset([1, 2]))
+        c, f = _fork()
         _, plan = inf.recovery(c, f, None)
         self.assertEqual((inf.clock_bound(c, f, plan).lower, len(inf.commands(c, plan))), (4, 6))
         self.assertEqual(sum(q.reset for q in plan), 2)
+        claim, doc = trial_cutoff.refine(c, f, 2, 6)
+        self.assertEqual(len(doc["ranks"]), 9)
+        self.assertTrue(closes(claim))
+        self.assertIsNone(trial_cutoff.refine(c, f, 2, 7))
+        for missing in trial_cutoff.propose(c, f, 2, 6):
+            cut = trial_cutoff.propose(c, f, 2, 6)
+            del cut[missing]
+            self.assertFalse(closes(trial_cutoff.question(c, f, 2, 6, cut)))
         # Same first word, different successors. Preserve the prefix
         # that also leads to the following direct sample.
         c = Campaign(

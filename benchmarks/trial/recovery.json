@@ -1,34 +1,60 @@
 {
-  "2": {
-    "ambiguous": 7183,
-    "certifiable": 14246,
-    "certifiable_at_minimum_direct": 6826,
-    "comparisons": 17167,
-    "controllers": 244,
-    "extra_direct_can_help": 2760,
-    "fixed_clocks": 25401,
-    "max_extra_clocks": 2,
-    "optimal_clocks": 25194,
-    "separate_clocks": 29976,
-    "shorter_than_separate": 2166,
-    "shortest_at_minimum_direct": 6976,
-    "shortest_proposed": 15140,
-    "tight_lower": 16252
+  "ordered": {
+    "2": {
+      "certifiable": 14246,
+      "certifiable_at_minimum_direct": 6826,
+      "fixed_clocks": 25401,
+      "longer": 2027,
+      "max_extra_clocks": 2,
+      "shorter": 0,
+      "shorter_than_separate": 2166,
+      "shortest_at_minimum_direct": 6976,
+      "shortest_proposed": 15140
+    },
+    "3": {
+      "certifiable": 11277,
+      "certifiable_at_minimum_direct": 6483,
+      "fixed_clocks": 38219,
+      "longer": 2615,
+      "max_extra_clocks": 5,
+      "shorter": 0,
+      "shorter_than_separate": 5297,
+      "shortest_at_minimum_direct": 7877,
+      "shortest_proposed": 15737
+    }
   },
-  "3": {
-    "ambiguous": 8886,
-    "certifiable": 11277,
-    "certifiable_at_minimum_direct": 6483,
-    "comparisons": 18352,
-    "controllers": 84,
-    "extra_direct_can_help": 1534,
-    "fixed_clocks": 38219,
-    "max_extra_clocks": 5,
-    "optimal_clocks": 36584,
-    "separate_clocks": 53764,
-    "shorter_than_separate": 5297,
-    "shortest_at_minimum_direct": 7877,
-    "shortest_proposed": 15737,
-    "tight_lower": 13124
+  "planner": {
+    "2": {
+      "ambiguous": 7183,
+      "certifiable": 16252,
+      "certifiable_at_minimum_direct": 7033,
+      "comparisons": 17167,
+      "controllers": 244,
+      "extra_direct_can_help": 2760,
+      "fixed_clocks": 25194,
+      "max_extra_clocks": 0,
+      "optimal_clocks": 25194,
+      "separate_clocks": 29976,
+      "shorter_than_separate": 2166,
+      "shortest_at_minimum_direct": 7183,
+      "shortest_proposed": 17167,
+      "tight_lower": 16252
+    },
+    "3": {
+      "ambiguous": 8886,
+      "certifiable": 13124,
+      "certifiable_at_minimum_direct": 7214,
+      "comparisons": 18352,
+      "controllers": 84,
+      "extra_direct_can_help": 1534,
+      "fixed_clocks": 36584,
+      "max_extra_clocks": 0,
+      "optimal_clocks": 36584,
+      "separate_clocks": 53764,
+      "shorter_than_separate": 5378,
+      "shortest_at_minimum_direct": 8886,
+      "shortest_proposed": 18352,
+      "tight_lower": 13124
+    }
   }
 }
