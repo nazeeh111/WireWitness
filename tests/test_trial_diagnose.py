@@ -202,11 +202,23 @@ class TrialDiagnosisTests(unittest.TestCase):
             run(folder, *replay, "--experiment", "again", *omit)
             self.assertEqual(bench.read_bytes(), (folder / "again/experiment.sv").read_bytes())
             (folder / "link").symlink_to("missing", target_is_directory=True)
+            (folder / "alias").symlink_to("fresh", target_is_directory=True)
+            snapshots = {
+                d: {p.name: p.read_bytes() for p in (folder / d).iterdir()}
+                for d in ("fresh", "learned", "follow")
+            }
             for args in (
                 (*replay, *omit),
                 (*replay, "--experiment", "capture"),
                 (*replay, "--experiment", "link"),
                 (*replay, "--experiment", "fresh/nested"),
+                (*replay, "--experiment", "learned/after"),
+                (*diagnose, "-o", "fresh/next"),
+                (*diagnose, "-o", "alias/bin/next"),
+                (*diagnose, "-o", "follow/more"),
+                (*diagnose, "-o", "fresh/missing/../../unexpected"),
+                (sys.executable, "-B", ROOT / "ww", "init", "learned"),
+                (sys.executable, "-B", ROOT / "ww", "studio", "--offline", "follow/extra.html"),
                 (*cmd, "-o", "same", "--experiment", "same"),
                 (*cmd, "-o", "same/sub", "--experiment", "same"),
                 (*replay, "--experiment", "same", "--omit", "sticky@1"),
@@ -216,6 +228,10 @@ class TrialDiagnosisTests(unittest.TestCase):
             self.assertFalse((folder / "missing").exists())
             self.assertFalse((folder / "same").exists())
             self.assertFalse((folder / "fresh/nested").exists())
+            self.assertFalse((folder / "unexpected").exists())
+            for d, original in snapshots.items():
+                self.assertEqual(original, {p.name: p.read_bytes() for p in (folder / d).iterdir()})
+            self.assertEqual(json.loads(run(folder, *get, "--replay", "learned")), result)
             self.assertEqual(bench.read_text() + fault.read_text(), pairs[0][0])
 
     def test_omitted_and_failing_measurements(self):

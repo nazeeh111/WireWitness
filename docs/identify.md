@@ -26,7 +26,7 @@ iverilog -g2012 -s ww_trial -o capture/run.vvp \
 vvp capture/run.vvp +waves
 ```
 
-Expect `EXPERIMENT MATCH steps=11 reads=1`. This means just the enabled comparison passed. The generated bench writes `trial.vcd` in the current directory. Preserve this file for replay.
+Expect `EXPERIMENT MATCH steps=11 reads=1`. This means just the enabled comparison passed. The generated bench writes `trial.vcd` in the current directory. Preserve this file for replay. Keep experimental outputs beside the evidence directory. Even one extra file or subdirectory inside the bundle changes its inventory.
 
 The original `evidence/trial.sv` still tests both readings. The two files in `capture/` are outside that bundle. Repeat `--omit` to disable more scheduled checks. WireWitness constructs a fault for the first omission, or the first scheduled reading if none were omitted. To test another implementation, replace only `capture/fault.sv` with a trusted `ww_monitor` that has the same ports, reset and sticky behavior. Use that same monitor for every follow-up.
 
