@@ -33,7 +33,7 @@ def _ports(project, inputs):
     return ports, drive, connections
 
 
-def testbench(project, inputs, pins, steps):
+def testbench(project, inputs, pins, steps, *, waves=False):
     """Only selected pre-edge alarm and settled sticky readings judge the trial.
 
     With WW_REFERENCE, audit the entire drive including unselected readings.
@@ -44,9 +44,30 @@ def testbench(project, inputs, pins, steps):
     require(steps and steps[0] is None, "A trial starts with a reset edge")
     ports, drive, connections = _ports(project, inputs)
     clk = spec.clock
+    trace = []
+    samples = []
+    verdict = "TRIAL PASS"
+    if waves:
+        verdict = "EXPERIMENT MATCH"
+        trace = [
+            "    integer ww_sample_number;",
+            f"    wire [{max(1, len(pins)) - 1}:0] ww_probe_word = ww_unit.ww_taps;",
+            "    reg ww_sample_alarm, ww_sample_sticky;",
+            "    reg ww_expected_alarm, ww_expected_sticky;",
+            '    initial if ($test$plusargs("waves")) begin',
+            '        $dumpfile("trial.vcd");',
+            "        $dumpvars(1, ww_trial);",
+            "    end",
+        ]
+        samples = [
+            "            ww_sample_number = ww_edge;",
+            "            ww_sample_alarm = ww_raw; ww_sample_sticky = ww_read;",
+            "            ww_expected_alarm = ww_hit; ww_expected_sticky = ww_hold;",
+        ]
     code = [
         "`timescale 1ns/1ps",
         "module ww_trial;",
+        *trace,
         *(f"    reg {shape(p)}{k};" for k, p in ports.items()),
         "    wire ww_valid, ww_alarm, ww_sticky;",
         f"    ww_instrumented ww_unit({connections});",
@@ -64,6 +85,7 @@ def testbench(project, inputs, pins, steps):
         "        begin",
         f"            {spec.reset} = {'' if spec.active else '!'}ww_reset;",
         *drive,
+        *samples,
         "            #4;",
         "`ifdef WW_REFERENCE",
         "            if (!ww_reset && ww_unit.ww_taps !== ww_word)",
@@ -93,7 +115,7 @@ def testbench(project, inputs, pins, steps):
         args = [_bits(reset, 1), _bits(data, len(inputs)), _bits(word, len(pins))]
         code.append(f"        ww_tick({edge}, {', '.join(args + [_bits(x, 1) for x in flags])});")
     code += [
-        f'        $display("WIREWITNESS TRIAL PASS steps={len(steps)} reads={reads}");',
+        f'        $display("WIREWITNESS {verdict} steps={len(steps)} reads={reads}");',
         "        $finish;",
         "    end",
         "endmodule",
