@@ -1,0 +1,24 @@
+{
+  "top": "fanout_test",
+  "sources": [
+    "axisbroadcast.v",
+    "skidbuffer.v",
+    "sfifo.v",
+    "fanout_test.sv"
+  ],
+  "clock": "clk",
+  "reset": {
+    "signal": "rst",
+    "active": 1
+  },
+  "start": "reachable",
+  "history": 0,
+  "delay": 0,
+  "event": "valid0 && ready0 && valid1 && !ready1",
+  "observed": [
+    "valid0",
+    "ready0",
+    "valid1",
+    "ready1"
+  ]
+}

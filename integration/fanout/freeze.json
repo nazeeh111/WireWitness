@@ -1,0 +1,20 @@
+{
+  "base": "2492d86246b93605dbbc6fb5f0bbc2ef474e7721",
+  "frozen": "2026-12-30T21:50:37.221300+00:00",
+  "planning": {
+    "trial.py": "14bc3607a5d7bdd81492887bef36b1df2688b213a531943fb6a710892b84dca1",
+    "trial_cutoff.py": "4be4fe8cb297d6c99c4a9b52401d7b1d9da67499714d29ee364c3a81325376d0",
+    "trial_diagnose.py": "c6a0ba5e001643f9bf75f0e1cf8f49552994a8092bb2bb989c20cd8d6c5c5eea",
+    "trial_entry.py": "c53b8adad3d6dcdb7e7295e9e3aea4fdf47a5f901a6b7dc6f0fac6600a204c8e",
+    "trial_inference.py": "10b0494966fc56397b516a0b97bb285f1c9da006a8ec81ab7ce3010c675a2fa2"
+  },
+  "sources": {
+    "PROTOCOL.md": "a10e205eed4a9eb5d3e44d5535226dbc95be34186e723f03aa2f79c553eee7c4",
+    "axisbroadcast.v": "19bdebda63f6f040e57ec4ede84654c5656d60a85ed302e862fa234e7dff52f2",
+    "fanout_test.sv": "802fbe4386439941e4aff27685257f37a3b904219fe3bc39e37005bbcf97f878",
+    "project.json": "05ea0712a20f006d88ee507cc20f594f1bb6874dcd0146ae56edba0d232bc6bc",
+    "sfifo.v": "76a653781f1ecca1c1da92c4e5105ecd5d0f832b13cbfd31300ec88d9947e0c1",
+    "skidbuffer.v": "ed1fda9192563fd7fd7033b564e8cf47ad6cb63ba4f578ed2c302037d47a5389",
+    "upstream.json": "938ea71a67540d94152a3a8e76d98f38aeceefb2b64baa9b28463356d073e153"
+  }
+}
