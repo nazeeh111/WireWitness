@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from . import capture, proof, trial_cutoff, trial_entry, trial_rtl, trial_wave
+from . import capture, proof, recovery_viewer, trial_cutoff, trial_entry, trial_rtl, trial_wave
 from . import trial_inference as infer
 from .common import Error, Limit, canonical, digest
 from .engine import Project, outside_evidence, read_files, read_record, verify_artifacts, write_files
@@ -134,6 +134,8 @@ class Diagnosis:
         rows = infer.samples(steps, captures)
         words = set(c.table)
         before = result = infer.classify(words, rows)
+        self.captured = tuple(captures)
+        self.initial = {**before.reasons(rows), "reference_fits": _reference(c, rows)}
         total, low = infer.count(rows, result)
         self.binding = {
             "format": FORMAT,
@@ -259,6 +261,9 @@ class Diagnosis:
         require(checked.replay_hash, "Diagnosis requires the confined replay checker")
         self.trees = checked
 
+    def render(self, files):
+        return recovery_viewer.render(self, files)
+
     def files(self):
         return {
             **self.extra,
@@ -342,16 +347,21 @@ def run(args):
         require(
             "replay_sha256" in read_record(files, "proof.json"), "Missing diagnosis replay checker"
         )
-        verify_artifacts(diagnosis, files, args.timeout)
+        verify_artifacts(diagnosis, files, args.timeout, viewer=True)
     else:
         diagnosis.certify(timeout=args.timeout)
     if args.out:
-        write_files(args.out, diagnosis.binding, diagnosis.files())
+        files = diagnosis.files()
+        if recovery_viewer.printable(origin, diagnosis.summary, files):
+            files["report.html"] = diagnosis.render(files)
+        write_files(args.out, diagnosis.binding, files)
     r = diagnosis.report()
     if args.json:
         print(json.dumps(r, sort_keys=True))
     else:
         describe(r)
+        if args.out and "report.html" in files:
+            print(f"  Inspect the readings in {args.out / 'report.html'}")
         if r["status"] == "ambiguous":
             print(
                 f"  Run {args.out / 'readback.sv'} with the same monitor."
