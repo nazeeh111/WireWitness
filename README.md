@@ -35,6 +35,16 @@ The event itself can change the price. A [Project F line drawer](integration/lin
 
 [**Try the eleven-bank controller**](https://nazeeh111.github.io/WireWitness/drive.html?case=wide-boolean). Each reset gives you two setup slots. Can six readings catch every wrong alarm? Toggle a reading to see which errors it excludes. The [price proof](docs/drive.md#eleven-banks-in-eighteen-clocks) shows why even an arbitrarily long test needs seven. The [proof for the downloaded commands](docs/trial-proof.md#the-eleven-bank-download) shows that 18 clocks are also minimal. Move one sticky read a clock earlier and three alarm tables pass.
 
+## What if the trigger itself is unknown?
+
+[Open the four-port arbiter](https://nazeeh111.github.io/WireWitness/drive.html?case=grant-boolean). The trigger should fire on an unacknowledged grant to port 0. Omit the sticky reading at edge 10. **A trigger that also fires on port 2 now passes.** So do 1,022 other behaviors.
+
+[Recover the trigger from an Icarus capture](docs/identify.md). WireWitness finds the words the waveform settles, generates two monitors that disagree on a remaining word and compiles a follow-up test. On this arbiter, ten more readings are necessary in the worst case. Independent tests would take 28 clocks. Sharing one drive takes **12 clocks with eight direct samples** or **11 with nine**. Both lengths meet their bounds at those budgets.
+
+The [argument for adaptive tests](docs/identification-proof.md) applies to an unknown memoryless Boolean alarm on fixed pins with a reliable reset and latch. The [independent evaluation](benchmarks/trial/identification.md) compares against exhaustive search and includes a larger controller where the planner misses a shorter test.
+
+For a different challenge, [try 32 banks](https://nazeeh111.github.io/WireWitness/drive.html?case=burst-boolean). A controller can revisit a bank forever. [Counting distinct words](docs/trial-proof.md) proves that checking a proposed alarm still requires at least 12 readings and 44 clocks. One download tests all 2³³ possible tables without storing a list of them.
+
 ## Compile your first monitor
 
 [Install](docs/install.md) Python 3.10+ and [OSS CAD Suite 2026-10-25](https://github.com/YosysHQ/oss-cad-suite-build/releases/tag/2026-10-25) for Yosys, Z3 and Icarus Verilog. The [Linux x86-64-v3 archive](https://github.com/nazeeh111/WireWitness/releases/latest) includes both native [Rattle](https://github.com/anthropics/rattle) programs. Start in the extracted archive or a built checkout. Use fresh output directories.
@@ -98,6 +108,7 @@ These [place-and-route estimates](benchmarks/residual/hand.md) compare the same 
 | See why a missing beat became certain four clocks later | [Replay a VCD](https://nazeeh111.github.io/WireWitness/scan.html) · [`ww scan`](docs/scan.md) |
 | Tolerate flagged losses and audit the recorded bus | [Pulse lab](https://nazeeh111.github.io/WireWitness/loss.html) · [`ww allocate --pipeline`](docs/pipeline.md) |
 | Check a recorded trigger against its inputs | [Find the flipped Known bit](https://nazeeh111.github.io/WireWitness/scan.html#flags) · [Audit a VCD](docs/flag-audit.md) |
+| Identify an unknown alarm and plan the next drive | [Arbiter lab](https://nazeeh111.github.io/WireWitness/drive.html?case=grant-boolean) · [`ww trial-diagnose`](docs/identify.md) |
 | Design a short test and find a fault each reading rules out | [Seven clocks](https://nazeeh111.github.io/WireWitness/drive.html) · [`ww trial`](docs/drive.md) |
 | See why two reads cannot test three banks and denial | [Setup window](docs/drive.md#two-setup-slots-three-readings) · [Cost study](benchmarks/trial/prefix.md) |
 | Reverse a width converter and compare the same twelve words | [Four direct reads or none](integration/width_trial/README.md) |

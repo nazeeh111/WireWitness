@@ -2,6 +2,16 @@
 
 This is an index of decisions that affect interpretation of evidence. For commands, start at [installation](install.md) and [replay](verification.md). Each receipt describes one run. Build locally to check it again.
 
+## 2026-12-30 · Price follow-up drives without trusting the route search
+
+For [Boolean alarm identification](identify.md), keep the maximum surviving table and every single free-word deletion. A segment can isolate one sticky target. Raw samples can continue on the same drive. Earlier ordered search lost up to five clocks in small comparisons. Bounded joint search [matched the independent oracle](../benchmarks/trial/identification.md) in those families and missed a 28-clock solution on a larger graph. Keep the feasible schedule on a search limit. Require a setup or [distance bound](identification-proof.md) before claiming shortest at a specified direct allowance.
+
+Store experimental enable edits outside the original evidence. Bind readback to the exact project, trial, captures, direct budget and schedule. An omitted site carries no evidence, a known mismatch may terminate at that sample, and an enabled unresolved value invalidates the capture. The VCD and SystemVerilog interfaces remain trusted translations.
+
+## 2026-12-29 · Count a word once, even when the controller loops
+
+[Local reserves](trial-proof.md) account for distinct non-alarm words across cycles. They make the 32-bank test priceable on arbitrary reset segments. The new bound gave no improvement on the four supported reused controllers. Keep the less expensive bounds and allow this extra search to decline a refinement.
+
 ## 2026-12-28 · Rebuild both checkers without taking library proof archives
 
 The original Bazel command built the discovery kernel alone. A fresh installation then failed `doctor` because the confined reader was absent. [The two-target build](install.md#build-from-source) creates the replay target from the same assembled Rattle and AnTT units as the release driver. Keep the compiler bootstrap and the dependency check distinct. A [clean compilation](https://github.com/nazeeh111/WireWitness/actions/runs/52391000672) produced the same two theorems through Bazel and reproduced both published binaries through the memory-limited driver. The first-stage executable digests differ. Keep both sets of hashes and refuse stale or partial comparisons.

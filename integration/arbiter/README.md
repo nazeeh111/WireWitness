@@ -23,3 +23,9 @@ The [Icarus testbench](checker_tb.sv) builds all eight states with actual input 
 ## A lowering corner case
 
 For this configuration, Yosys emits X-valued data on contradictory paths of nested multiplexers. For example, a path might require the exact same selector to be both zero and one at one time. [The importer](../../src/wirewitness/rtl.py) follows a repeated selector's already chosen branch within the same mux tree. It never fills an unknown with a guessed value. The restriction stops at state boundaries and does not enter the unconditional cache. [Regression tests](../../tests/test_mux_paths.py) require acceptance of the guarded path and rejection of a real X or Z, including a selector from another sample.
+
+## Recover the alarm itself
+
+The [fixed connector](trial.json) keeps valid, the two encoded grant bits and port 0's acknowledgement. The [lab](https://nazeeh111.github.io/WireWitness/drive.html?case=grant-boolean) and [CLI walkthrough](../../docs/identify.md) use the same RTL. A low sticky sample at edge 10 rules out nine possible firing words. Losing it leaves 1,023 tables, including a fault that also fires on port 2.
+
+Run `python3 -B integration/arbiter/readout.py --native` from the repository root with Node, Icarus, Yosys, Z3 and both native programs. The [driver](readout.py) checks the third-party bytes, simulates both omitted sites on the reference and the corresponding faulty monitors, enumerates compatible tables and checks the answer signatures of the generated drives. [Recorded results](readback.json) include the recovered tables in both cases. This is a simulation and formal check on a reset-reachable, single-clock model.
