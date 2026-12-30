@@ -1,0 +1,27 @@
+{
+  "commit": "2e8d3bc2d26ddc33d1881022a2a2b9d3f0c16b9b",
+  "repository": "ZipCPU/wb2axip",
+  "upstream": {
+    "axisbroadcast.v": {
+      "bytes": 5662,
+      "git_blob": "8529fbbfed36d03b1c037685e37b6ac279d2dae6",
+      "license": "Apache-2.0",
+      "sha256": "19bdebda63f6f040e57ec4ede84654c5656d60a85ed302e862fa234e7dff52f2",
+      "url": "https://github.com/ZipCPU/wb2axip/blob/2e8d3bc2d26ddc33d1881022a2a2b9d3f0c16b9b/rtl/axisbroadcast.v"
+    },
+    "sfifo.v": {
+      "bytes": 11292,
+      "git_blob": "3886872c8a0dc6b9d7f0479b0ba2ba35eb1d138c",
+      "license": "public domain dedication",
+      "sha256": "76a653781f1ecca1c1da92c4e5105ecd5d0f832b13cbfd31300ec88d9947e0c1",
+      "url": "https://github.com/ZipCPU/wb2axip/blob/2e8d3bc2d26ddc33d1881022a2a2b9d3f0c16b9b/rtl/sfifo.v"
+    },
+    "skidbuffer.v": {
+      "bytes": 12571,
+      "git_blob": "0e567844d98a66fa489930a03bf214308faa8535",
+      "license": "Apache-2.0",
+      "sha256": "ed1fda9192563fd7fd7033b564e8cf47ad6cb63ba4f578ed2c302037d47a5389",
+      "url": "https://github.com/ZipCPU/wb2axip/blob/2e8d3bc2d26ddc33d1881022a2a2b9d3f0c16b9b/rtl/skidbuffer.v"
+    }
+  }
+}

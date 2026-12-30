@@ -82,6 +82,12 @@ WireWitness is an independent project.
 Source-only RTL fixtures
 ------------------------
 
+The unmodified AXI Stream broadcaster and skid buffer in
+integration/fanout/axisbroadcast.v and integration/fanout/skidbuffer.v
+are by Dan Gisselquist, copyright (C) 2019-2025 Gisselquist Technology, LLC.
+Apache License 2.0. Both retain their original notices.
+https://github.com/ZipCPU/wb2axip/tree/2e8d3bc2d26ddc33d1881022a2a2b9d3f0c16b9b/rtl
+
 The unmodified line drawer in integration/line_trial/draw_line_1d.sv
 is copyright 2021 Will Green, Project F. The full upstream MIT license
 and its 2023 copyright notice accompany it in integration/line_trial/LICENSE.
