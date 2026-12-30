@@ -8,7 +8,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path[:0] = [str(ROOT), str(ROOT / "src")]
+sys.path[:0] = [str(ROOT), str(ROOT / "src"), str(ROOT / "tools")]
 
 from wirewitness.common import canonical, digest, parse_json
 from wirewitness.engine import read_files, write_files
@@ -106,13 +106,27 @@ def check_axis(work, release):
     from integration.axis_scan.trial.study import projects
 
     inputs = projects(work / "protocol")
-    for case, cap, cost in (("quiet", 13, 15), ("free", 15, 19)):
-        out = work / case
+    for case, edge, word, cap, cost in (
+        ("quiet", 11, 3, 13, 15),
+        ("free", 11, 3, 15, 19),
+        ("free", 7, 10, 15, 20),
+    ):
+        out = work / f"{case}-{edge}"
         out.mkdir()
         trial, capture = out / "trial", out / "capture"
         project = inputs[case]
         old = run(release, "trial", project, "-o", trial)
-        run(ROOT, "trial", project, "--replay", trial, "--experiment", capture, "--only", "alarm@11")
+        run(
+            ROOT,
+            "trial",
+            project,
+            "--replay",
+            trial,
+            "--experiment",
+            capture,
+            "--only",
+            f"alarm@{edge}",
+        )
         device = trial / "monitor.sv"
         log = simulate(out, trial, "ww_trial", capture / "experiment.sv", device)
         require(b"EXPERIMENT MATCH" in log, "Changed reference response")
@@ -130,7 +144,7 @@ def check_axis(work, release):
             and second["observations"] == first["observations"]
             and len(second["observations"]) == 1
             and second["observations"][0]["value"] == 0
-            and second["observations"][0]["words"] == [3]
+            and second["observations"][0]["words"] == [word]
             and plan["minimum_readings"] == cap
             and plan["clocks"] == plan["clock_lower"] == cost
             and plan["prior_clocks"] == cost + 4
@@ -138,6 +152,9 @@ def check_axis(work, release):
             and plan["direct_readings"] == plan["minimum_direct"] == 11,
             f"Changed AXI price or calibration on {case}",
         )
+        if edge == 7:
+            price = parse_json((out / "current/entry.json").read_text())["certificate"]
+            require(price["carry_state"] == 3 and [14, 0] in price["prices"], "Missing repeat")
         for folder in ("previous", "current"):
             bench = out / folder / "readback.sv"
             answers = simulate(out, trial, "ww_readback", bench, device)
@@ -154,7 +171,7 @@ def check_axis(work, release):
                 "Recovered AXI alarm differs from the reference",
             )
         print(
-            f"AXI {case}, {1 << cap} tables. Both drives identify the same alarm in {cost + 4} and {cost} clocks."
+            f"AXI {case} at edge {edge}, {1 << cap} tables. Both drives identify the same alarm in {cost + 4} and {cost} clocks."
         )
 
 
@@ -240,7 +257,17 @@ def check(body, work):
     shell = saved["report.html"]
     tamper(work, project, before, shell + b"\n", "altered")
     if version == "0.12.0":
-        require(shell == (after / "report.html").read_bytes(), "Changed the 0.12.0 viewer")
+        from drive_lab import load
+        from trial_receipts import compare_lab, producers
+
+        # An unconstrained build can produce different checker bytes. Check
+        # each rendered page against its own ZIP before comparing all content
+        # except the two independently validated producer identities.
+        identities = producers()
+        require((after / "report.html").is_file(), "Missing viewer")
+        compare_lab(load(before), load(after), identities)
+        if identities[0] == identities[1]:
+            require(shell == (after / "report.html").read_bytes(), "Changed the 0.12.0 viewer")
         check_diagnosis(work, release)
         check_axis(work, release)
         return

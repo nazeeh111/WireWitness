@@ -3,7 +3,7 @@
 from std.Bool use Bool, true
 from std.List use List
 from firsthit use Listed
-from entry use Tariff
+from entry use Tariff, Residual
 from std.Nat use ℕ, ◌+◌, suc, ◌≤◌, zero-le, suc-le-suc, le_refl, le_trans, le_of_eq, le_antisymm
 from std.Path use ◌≡◌, sym, subst, ◌∙◌
 
@@ -20,14 +20,13 @@ cap-of (yes here) a b n small large = large here
 cap-of (no away) a b n small large = small
 
 -- If the exception is the newly credited word, test the base for
--- zero. Otherwise test the peak. This covers every other word.
-clear-of : {A B : Type 0} (d : Dec A) (e : Dec B) (a b : ℕ) → a ≤ b →
-    (A → B → ⊥) → choose e b a ≡ 0 → choose d a b ≡ 0
-clear-of (yes here) (yes match) a b ordered other z = absurd (other here match)
-clear-of (yes here) (no miss) a b ordered other z = z
-clear-of (no away) (yes match) a b ordered other z = z
-clear-of (no away) (no miss) a b ordered other z =
-    le_antisymm (le_trans ordered (le_of_eq z)) zero-le
+-- the residual allowance. Otherwise test the peak.
+remain-of : {A B : Type 0} (d : Dec A) (e : Dec B) (a b n : ℕ) → a ≤ b →
+    (A → B → ⊥) → choose e b a ≤ n → choose d a b ≤ n
+remain-of (yes here) (yes match) a b n ordered other z = absurd (other here match)
+remain-of (yes here) (no miss) a b n ordered other z = z
+remain-of (no away) (yes match) a b n ordered other z = z
+remain-of (no away) (no miss) a b n ordered other z = le_trans ordered z
 
 mod _ {S W : Type 0} (eq : (x y : W) → Dec (x ≡ y))
       (base : S → ℕ) (key : S → W) (peak : S → ℕ) where
@@ -47,10 +46,16 @@ mod _ {S W : Type 0} (eq : (x y : W) → Dec (x ≡ y))
             (le_trans low (suc-le-suc (floor-of (eq w (key s)) (base s) (peak s) (ordered s))))
             (λ same. subst (λ x. peak t ≤ suc (level x s)) (sym same) high)
 
+        pub remain : (t : S) (x : W) (n : ℕ) →
+            choose (eq (key t) x) (peak t) (base t) ≤ n →
+            (w : W) → (w ≡ x → ⊥) → level w t ≤ n
+        remain t x n bound w distinct = remain-of (eq w (key t)) (eq (key t) x)
+            (base t) (peak t) n (ordered t) (λ left right. distinct (left ∙ right)) bound
+
         pub clear : (t : S) (x : W) → choose (eq (key t) x) (peak t) (base t) ≡ 0 →
             (w : W) → (w ≡ x → ⊥) → level w t ≡ 0
-        clear t x zeroed w distinct = clear-of (eq w (key t)) (eq (key t) x)
-            (base t) (peak t) (ordered t) (λ left right. distinct (left ∙ right)) zeroed
+        clear t x zeroed w distinct =
+            le_antisymm (remain t x 0 (le_of_eq zeroed) w distinct) zero-le
 
         -- Each premise here is checked once per state or edge.
         -- Tariff needs the per-target statements for every state and move.
@@ -71,4 +76,25 @@ mod _ {S W : Type 0} (eq : (x y : W) → Dec (x ≡ y))
                 ((λ s. cap s (q s) (under s) x),
                  (λ s w t edge. grow s t (step s w t edge) (special s w t edge) x),
                  (λ s w t edge paid. clear t w (reset s w t edge paid) x),
+                 (λ s t edge. price s x t edge at)))
+
+        -- A credit can leave distance for the next word only when
+        -- both payment inequalities include that same residual.
+        pub expand-residual : (arc : S → W → S → Type 0) (root : S) (xs : List W)
+            (p : W → ℕ) (q : S → ℕ) (tax : ℕ) (forced : W → Bool) (r : S → W → ℕ) →
+            q root ≤ 1 →
+            ((s : S) → peak s ≤ q s) →
+            ((s : S) (w : W) (t : S) → arc s w t → base t ≤ suc (base s)) →
+            ((s : S) (w : W) (t : S) → arc s w t → peak t ≤ suc (level (key t) s)) →
+            ((s : S) (w : W) (t : S) → arc s w t → forced w ≡ true → q t ≤ suc (q s)) →
+            ((s : S) (w : W) (t : S) → arc s w t → Listed w xs →
+                choose (eq (key t) w) (peak t) (base t) ≤ r t w) →
+            ((s : S) (w : W) (t : S) → arc s w t → Listed w xs →
+                (p w + r t w ≤ suc (q s)) × (p w + r t w ≤ suc (level w s) + tax)) →
+            Residual arc root xs p level q tax forced r
+        expand-residual arc root xs p q tax forced r start under step special quiet carry price =
+            (start, quiet, λ x at.
+                ((λ s. cap s (q s) (under s) x),
+                 (λ s w t edge. grow s t (step s w t edge) (special s w t edge) x),
+                 (λ s w t edge paid. remain t w (r t w) (carry s w t edge paid) x),
                  (λ s t edge. price s x t edge at)))
