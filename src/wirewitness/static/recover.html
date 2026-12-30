@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="@policy@">
+<meta name="description" content="Find which alarm bits follow from a partial capture, inspect the next measurement and compare a recovered FPGA trigger against its specification.">
+<title>Alarm recovery · WireWitness</title>
+<style>@css@</style>
+</head>
+<body>
+<a class="skip" href="#scope">Skip to traces</a>
+<header>
+  <div class="page bar">
+    <a class="brand" href="https://nazeeh111.github.io/WireWitness/" aria-label="WireWitness studio" rel="noreferrer">
+      <svg viewBox="0 0 56 36" width="38" height="26" fill="none" stroke-linejoin="round" stroke-width="4" aria-hidden="true">
+        <path d="M2 3H10V32H22V3H34V32H46V3H54" stroke="currentColor"/>
+        <path d="M2 14H10V32H22V14H34V21H46V14H54" stroke="var(--mint)"/>
+      </svg>WireWitness
+    </a>
+    <span id="design"></span>
+    <a href="#evidence">Evidence</a>
+    <button id="zip" title="Download the complete diagnosis without this page">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M8 1v9m-4-4 4 4 4-4M2 10v4h12v-4"/></svg>
+      <span>Save ZIP</span>
+    </button>
+  </div>
+</header>
+<main class="page">
+  <noscript>Open report.json to inspect the readings, or enable JavaScript for the offline trace.</noscript>
+  <div class="heading">
+    <div>
+      <h1 id="title">Alarm recovery</h1>
+      <p id="finding" role="status"></p>
+    </div>
+    <div class="tabs" id="stages" role="group" aria-label="Evidence to include" hidden>
+      <button id="initial">Capture only</button>
+      <button id="final">With readback</button>
+    </div>
+  </div>
+  <p id="assume" hidden></p>
+  <div class="bench">
+    <section id="scope" class="panel" aria-label="Edge inspector" tabindex="-1">
+      <div class="toolbar">
+        <label class="source"><span class="sr">Trace</span><select id="source"></select></label>
+        <div class="arrows">
+          <button id="prev" aria-label="Previous edge">←</button>
+          <span id="cursor"></span>
+          <button id="next" aria-label="Next edge">→</button>
+        </div>
+      </div>
+      <div id="trace" role="group" aria-label="Select an edge. Move with left and right arrows.">
+        <div id="lines"></div>
+      </div>
+      <div id="seek">
+        <input id="position" type="range" min="1" value="1" aria-label="Edge">
+        <button id="jump">Next reading</button>
+      </div>
+      <div id="readout" aria-live="polite">
+        <h2 id="reading"></h2>
+        <p id="sample"></p>
+      </div>
+      <div class="foot">
+        <p id="phase"></p>
+        <p id="trace-note"></p>
+      </div>
+    </section>
+    <section id="map" class="panel" aria-labelledby="table-title">
+      <div class="toolbar">
+        <h2 id="table-title">Alarm table</h2>
+        <span id="settled"></span>
+      </div>
+      <div id="table" role="group" aria-label="Inspect a legal pin word"></div>
+      <p id="key"></p>
+      <div class="why">
+        <h2 id="decision"></h2>
+        <p id="reason"></p>
+        <div id="support"></div>
+      </div>
+    </section>
+  </div>
+  <div class="bench lower">
+    <section id="plan" aria-labelledby="plan-title">
+      <div class="toolbar">
+        <h2 id="plan-title">Follow-up test</h2>
+        <button id="drive">View test</button>
+      </div>
+      <p id="budget" hidden></p>
+      <dl id="costs"></dl>
+      <p id="bound"></p>
+      <p id="split"></p>
+    </section>
+    <section id="output" aria-labelledby="result">
+      <div class="toolbar"><h2 id="result"></h2><button id="save"></button></div>
+      <p id="explain"></p>
+      <div id="downloads"></div>
+    </section>
+  </div>
+  <details id="pins">
+    <summary>Pin order and sampling</summary>
+    <dl id="mapping"></dl>
+    <p>The leftmost bit has the highest index. Alarm is sampled before the active edge. Sticky is the OR since reset, including this edge, sampled after it. A reset starts a new segment. A dash on a sample row means no reading.</p>
+  </details>
+  <details id="evidence">
+    <summary>Evidence and replay</summary>
+    <p id="checked"></p>
+    <p>WireWitness assumes one fixed Boolean alarm on the legal pin words, known drives, common sampled reset, a reliable sticky bit and no feedback. The checks depend on the imported circuit and decoded readings. They do not authenticate the device, prove the RTL translation or verify the traces drawn here.</p>
+    <p>The ZIP contains the final diagnosis and proof. Keep the same project, trial, original VCD files in order and any readback alongside it. Extract it into an empty directory. Replace the example paths below with your own. Keep any history override and the direct reading allowance.</p>
+    <pre id="command"></pre>
+    <dl id="hashes"></dl>
+    <a href="https://github.com/nazeeh111/WireWitness/blob/main/docs/identify.md" rel="noreferrer">Capture and replay guide ↗</a>
+  </details>
+</main>
+<script type="application/json" id="experiment">@payload@</script>
+<script>@app@</script>
+<!-- @licenses@ -->
+</body>
+</html>
