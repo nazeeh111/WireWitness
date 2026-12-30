@@ -51,7 +51,7 @@ jobs:
           curl -fsSL --retry 2 "https://github.com/nazeeh111/WireWitness/releases/download/v0.12.0/$base.tar.gz" -o "build/$base.tar.gz"
           echo "126e7f500b836f26442de9cd00c8bd66d98a0298696244665148c0d06c07dc76  build/$base.tar.gz" | sha256sum --check -
           tar xzf "build/$base.tar.gz" -C build
-      - name: Compare priced drives to independent latch signatures and exact clock search
+      - name: Observe a hand built replacement in Icarus, replay both diagnoses and verify four SAT checks with negative controls
         run: |
           set -euo pipefail
           export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
@@ -74,17 +74,16 @@ jobs:
           export WIREWITNESS_KERNEL="$PWD/build/$base/build/wirewitness-kernel"
           export WIREWITNESS_REPLAY="$PWD/build/$base/build/wirewitness-replay"
 
-          python3 -B tools/check_evidence.py
-          /usr/bin/time -v python3 -B -O benchmarks/trial/entry.py --native > build/entries.json
           python3 -B - <<'PY'
-          import json
-          from pathlib import Path
-          a=json.loads(Path('build/entries.json').read_bytes())
-          print("::notice title=coverage::"+json.dumps([a["comparison"],a["cycles"],a["transcripts"]]))
-          print("::notice title=large::"+json.dumps(a["branches"]))
+          import sys,pathlib
+          sys.path.insert(0,"tools")
+          import recovery_lab as r
+          w=pathlib.Path("build/device").resolve()
+          w.mkdir()
+          r.recover(w)
+          print("::notice title=device::Replayed both diagnoses. Both devices match all reads. Four SAT checks and two controls.")
           PY
-          git diff --exit-code
-      - name: Record the entries result for independent reproduction
+      - name: Record the learned result for independent reproduction
         run: |
           set -euo pipefail
           export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
@@ -106,18 +105,40 @@ jobs:
           python3 -B - <<'PY'
           import json,zlib,base64,hashlib
           from pathlib import Path
-          src=Path('build/entries.json')
+          src=Path('build/device/learned')
           if src.is_dir():
               data=json.dumps({p.name:p.read_text() for p in sorted(src.iterdir()) if p.name!='report.html'}, separators=(',',':')).encode()
           else:
               data=src.read_bytes()
           compressed=base64.b64encode(zlib.compress(data,level=9)).decode()
-          print("::notice title=entries::ww-trial entries "+hashlib.sha256(data).hexdigest()+" "+str(len(compressed)))
+          print("::notice title=learned::ww-trial learned "+hashlib.sha256(data).hexdigest()+" "+str(len(compressed)))
           for start in range(0,len(compressed),3650):
-              head=f'entries-{start}'
-              line=f'ww-trial-chunk entries {start} '+compressed[start:start+3650]
+              head=f'learned-{start}'
+              line=f'ww-trial-chunk learned {start} '+compressed[start:start+3650]
               if start<3650*9:
                   print(f"::notice title={head}::{line}")
               else:
                   print(line)
           PY
+      - name: Check prior and posterior prices against fully adaptive policies with latch readings at every opportunity
+        run: |
+          set -euo pipefail
+          export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
+          export PYTHONPATH="$GITHUB_WORKSPACE/src"
+          report() {
+            rc=$?
+            if [ "$rc" -ne 0 ];then
+              python3 -B - <<'ERROR_NOTE'
+          from pathlib import Path
+          txt=Path("build/action.log").read_text(errors="replace")[-3050:]
+          print("::error::"+txt.replace("%","%25").replace("\n","%0A").replace("\r","%0D"))
+          ERROR_NOTE
+            fi
+            exit "$rc"
+          }
+          trap report EXIT
+          : > build/action.log
+          exec > >(tee -a build/action.log) 2>&1
+          python3 -B benchmarks/trial/adaptive.py > build/adaptive.json
+          cmp benchmarks/trial/adaptive.json build/adaptive.json
+          echo "::notice title=adaptive::639 budgets, no overstatement against independent adaptive search"

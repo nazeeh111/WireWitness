@@ -1,0 +1,13 @@
+read_verilog -sv device.sv learned.sv compare.sv
+prep -flatten -top compare
+# Both latches are zero just after a common reset, whatever their initial values.
+sat -verify -seq 2 -set-def-inputs -set-at 1 clear 1 -prove-skip 1 -prove cleared 1
+# From any pair of equal latch bits, one legal step preserves equality.
+sat -verify -seq 2 -set-def-inputs -set legal 1 -set-at 1 same_sticky 1 -prove-skip 1 -prove same_outputs 1
+# There is an intentional difference outside this domain.
+sat -verify -seq 1 -set-def-inputs -set probe 15 -set clear 0 -prove different_alarm 1
+# Check the domain independently of either monitor.
+design -reset
+read_verilog -sv branch_test.sv compare.sv
+prep -flatten -top controller_domain
+sat -verify -seq 1 -set-def-inputs -set-init-def -prove legal 1
