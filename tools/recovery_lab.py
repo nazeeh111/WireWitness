@@ -5,12 +5,18 @@ import json
 import re
 import subprocess
 import sys
+from base64 import b64decode
+from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from zipfile import ZIP_STORED, ZipFile
 
 from deps import ROOT
+from trial_receipts import compare_lab, producers
 
 sys.path.insert(0, str(ROOT / "src"))
+from wirewitness.common import canonical
+from wirewitness.engine import manifest, write_files
 from wirewitness.spec import require
 
 EXAMPLE = ROOT / "examples/trial/branch_test"
@@ -127,6 +133,57 @@ def recover(work):
     print("Replayed both diagnoses, matched both devices, passed four SAT checks and two controls.")
 
 
+def check_page(work, page):
+    """Replay the original ZIP and compare against a separately generated diagnosis."""
+    payload = json.loads(page.split(b'id="experiment">', 1)[1].split(b"</script>", 1)[0])
+    names = {
+        "manifest.json",
+        "proof.json",
+        "report.json",
+        "readback.sv",
+        "recovered.sv",
+        "closed.ww",
+        "entry.json",
+    }
+    with ZipFile(BytesIO(b64decode(payload["bundle"], validate=True))) as z:
+        require(
+            len(z.infolist()) == len(names)
+            and set(z.namelist()) == names
+            and all(x.compress_type == ZIP_STORED and x.file_size < 1 << 20 for x in z.infolist()),
+            "Unexpected files in recovery lab",
+        )
+        archived = {k: z.read(k) for k in names}
+    fresh = {
+        p.name: p.read_bytes()
+        for p in (work / "learned").iterdir()
+        if p.name not in ("manifest.json", "report.html")
+    }
+    fresh["manifest.json"] = canonical(manifest(json.loads(fresh["report.json"])["binding"], fresh))
+    compare_lab(archived, fresh, producers())
+    files = archived.copy()
+    document = files.pop("manifest.json")
+    binding = json.loads(files["report.json"])["binding"]
+    require(document == canonical(manifest(binding, files)), "Changed ZIP manifest")
+    # Rebuild the page using the recorded producer identities and check
+    # every other byte against regeneration with the installed programs.
+    write_files(work / "published", binding, {**files, "report.html": page})
+    run(
+        work,
+        sys.executable,
+        "-B",
+        ROOT / "ww",
+        "trial-diagnose",
+        "project.json",
+        "evidence",
+        EXAMPLE / "capture.vcd",
+        "--readback",
+        EXAMPLE / "readings.txt",
+        "--replay",
+        "published",
+    )
+    print("Replayed the published report and the original ZIP.")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
@@ -138,7 +195,8 @@ def main():
         recover(work)
         if args.check_hardware:
             return
-        report = (work / "learned/report.html").read_bytes()
+        report = (work / "learned/report.html").read_bytes() if args.render else PAGE.read_bytes()
+        check_page(work, report)
     if args.render:
         require(not PAGE.is_symlink(), "Refusing to overwrite a linked page")
         PAGE.write_bytes(report)
