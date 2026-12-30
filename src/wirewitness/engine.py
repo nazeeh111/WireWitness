@@ -288,6 +288,37 @@ def manifest(binding, files):
     }
 
 
+def outside_evidence(directory: Path):
+    """Creating even one subdirectory invalidates a bundle's file inventory."""
+    # Find where the first entry would actually be created. Evidence bundles
+    # are flat. A variants root also has an exact list of child directories.
+    parent = directory
+    while not parent.exists():
+        require(
+            parent.name != ".." and not parent.is_symlink() and parent != parent.parent,
+            f"Cannot create an output through a missing or linked directory at {parent}",
+        )
+        parent = parent.parent
+    parent = parent.resolve(strict=True)
+
+    def marked(file, kind):
+        if file.is_symlink() or not file.is_file() or file.stat().st_size > MAX_FILE_BYTES:
+            return False
+        try:
+            data = parse_json(file.read_text(encoding="utf-8"))
+        except (Error, ValueError, RecursionError):
+            return False
+        return isinstance(data, dict) and data.get("format") == kind
+
+    index = parent / "index"
+    if marked(parent / "manifest.json", "wirewitness.bundle/1") or (
+        not index.is_symlink()
+        and marked(index / "manifest.json", "wirewitness.bundle/1")
+        and marked(index / "report.json", "wirewitness.variants/1")
+    ):
+        raise Error(f"Choose an output outside the existing evidence directory {parent}")
+
+
 def write_bundle(out: Path, result, extra=None):
     """Reserve a fresh directory. The manifest is the completion marker, written last."""
     if out.exists() or out.is_symlink():
@@ -302,6 +333,7 @@ def write_bundle(out: Path, result, extra=None):
 def write_files(out: Path, binding, data, *, max_files=MAX_BUNDLE_FILES):
     if out.exists() or out.is_symlink():
         raise Error(f"Output already exists at {out}. Choose a fresh directory with --out.")
+    outside_evidence(out)
     # Only create a bundle the reader could accept. Reserve the manifest
     # for the final completion marker and bound payloads before any write.
     if len(data) > max_files or sum(map(len, data.values())) > MAX_BUNDLE_BYTES:

@@ -112,9 +112,10 @@ jobs:
           base=wirewitness-0.11.0-linux-x86_64
           export WIREWITNESS_KERNEL="$PWD/build/$base/build/wirewitness-kernel"
           export WIREWITNESS_REPLAY="$PWD/build/$base/build/wirewitness-replay"
+          python3 -B -m unittest discover -s tests -p test_output_paths.py -v
           python3 -B -m unittest discover -s tests -p test_trial_diagnose.py -v
           python3 -B -m unittest discover -s tests -p test_trial_wave.py -v
           python3 -B -O benchmarks/trial/frontier.py --compare | cmp benchmarks/trial/frontier.json -
           python3 -B tools/check_evidence.py
           git diff --exit-code
-          echo "::notice title=mutations::Rank deletion with a fresh manifest, measurement changes, and search limit controls passed"
+          echo "::notice title=mutations::Rejected nested writes via missing and aliased parents, replayed all original files and rejected a missing rank"
