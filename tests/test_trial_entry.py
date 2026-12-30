@@ -100,6 +100,12 @@ def controls():
     f = infer.Findings({}, {}, frozenset([0, 1]))
     p = entry.Prices({0: entry.Rank(1, 0, 1, 1), 1: entry.Rank(0, 1, 1, 1)}, {0: 2, 1: 2}, 0, 4)
     yield "carry over distinct peak", entry.question(c, f, 2, p)
+    c = plant([(0, 0, 1), (1, 1, 2), (2, 2, 1), (2, 3, 1)])
+    f = infer.Findings({}, {}, frozenset(range(4)))
+    p = entry.propose(c, f, 4, strengthen=True)
+    yield "unpaid residual", entry.question(c, f, 4, replace(p, carry=None))
+    bad = replace(p, lower=p.lower + 1, fees=p.fees | {1: p.fees[1] + 1})
+    yield "charged repeated entry twice", entry.question(c, f, 4, bad)
 
 
 class EntryTests(unittest.TestCase):
@@ -125,6 +131,10 @@ class EntryTests(unittest.TestCase):
                 trial = entry.chain(c, f, None, cap)
                 price = entry.propose(c, f, cap)
                 self.assertEqual(price.lower, explicit(c, f, cap))
+                raised = entry.propose(c, f, cap, strengthen=True)
+                self.assertTrue(closes(entry.question(c, f, cap, raised)))
+                self.assertLessEqual(price.lower, raised.lower)
+                self.assertLessEqual(raised.lower, len(infer.commands(c, trial)))
                 self.assertLessEqual(price.lower, len(infer.commands(c, trial)))
                 self.assertTrue(closes(entry.question(c, f, cap, price)))
                 self.assertTrue(
@@ -142,6 +152,21 @@ class EntryTests(unittest.TestCase):
         # The cheapest incoming edge can be a cycle with no first move.
         self.assertEqual(len(infer.commands(c, entry.chain(c, f, None, 3))), 5)
         self.assertEqual(infer.clock_bound(c, f, infer.recovery(c, f, None)[1], 3).lower, 5)
+
+    def test_repeat_is_a_paid_clock_even_with_unlimited_direct_access(self):
+        # Word 1 must precede each of 2 and 3. It can count as a new
+        # target only once. The best drive is reset, 0, 1, 2, 1, 3.
+        c = plant([(0, 0, 1), (1, 1, 2), (2, 2, 1), (2, 3, 1)])
+        f = infer.Findings({}, {}, frozenset(range(4)))
+        for cap in (3, 4):
+            plain = entry.propose(c, f, cap)
+            p = entry.propose(c, f, cap, strengthen=True)
+            self.assertEqual((plain.lower, p.lower, p.carry), (5, 6, 2))
+            self.assertEqual(p.fees[1], 0)
+            self.assertTrue(closes(entry.question(c, f, cap, p)))
+            self.assertEqual(len(infer.commands(c, entry.chain(c, f, None, cap))), p.lower)
+            with self.assertRaisesRegex(Error, "carry state"):
+                entry.question(c, f, cap, replace(p, carry=7))
 
     def test_large_branch_and_optional_proof_limit(self):
         for n in (7, 15, 60):

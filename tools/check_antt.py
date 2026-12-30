@@ -319,6 +319,8 @@ JOBS = [
             "accrual",
             "net-step",
             "joint-cut",
+            "zero-residual",
+            "joint-residual",
             "joint",
         ),
     ),
@@ -329,8 +331,30 @@ JOBS = [
         (
             "cap",
             "grow",
+            "remain",
             "clear",
             "expand",
+            "expand-residual",
+        ),
+    ),
+    (
+        "lanes",
+        "theory/lanes/Lib.antt",
+        (),
+        (
+            "Model.distinct",
+            "Model.price",
+            "Model.flexible",
+            "Model.minimum",
+            "Model.paid",
+            "Model.optimal",
+            "Model.enabled",
+            "Model.issued",
+            "Model.recorded",
+            "Model.identified",
+            "step",
+            "follow",
+            "aligned",
         ),
     ),
     (
@@ -1799,6 +1823,17 @@ def check(args, folder):
                 "cutoff",
                 "entry",
             ),
+            "lanes": (
+                "firsthit",
+                "disjoint",
+                "packing",
+                "diagnose",
+                "strategy",
+                "clock",
+                "cutoff",
+                "entry",
+                "entrypack",
+            ),
             "eleven": ("firsthit", "disjoint", "packing", "capacity"),
             "wide": ("firsthit", "disjoint", "packing", "capacity", "eleven", "commands"),
             "disjoint": ("firsthit",),
@@ -1956,6 +1991,9 @@ def check(args, folder):
         bindings = {"Lib.antt": source}
         if name == "envelope":
             bindings["Residual.antt"] = "theory/envelope/Residual.antt"
+        if name == "lanes":
+            for sub in ("Model.antt", "Bytes.antt"):
+                bindings[sub] = f"theory/lanes/{sub}"
         if name == "wide":
             bindings["Bytes.antt"] = "theory/wide/Bytes.antt"
         if name == "issued":
@@ -1996,6 +2034,10 @@ def check(args, folder):
             from check_issued import SLUG, WIDE, verify
 
             entry["download"] = verify(src / "Bytes.antt", slug=WIDE if name == "wide" else SLUG)
+        if name == "lanes":
+            from check_lanes import verify as verify_lanes
+
+            entry["download"] = verify_lanes(src / "Bytes.antt")
         summary["libraries"][name] = entry
         allow = [word for ext in extensions for word in ("--allow-native-ext", ext)]
         names = [f"{name}.{claim}" for claim in claims]

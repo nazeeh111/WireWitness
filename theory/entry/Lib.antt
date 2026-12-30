@@ -1,7 +1,7 @@
 -- Charge distinct targets against one shared direct budget.
 -- In a quiet segment q bounds elapsed clocks from reset. Afterwards
 -- the available credit is the largest uncollected target distance.
--- Every new target clears that distance for all remaining targets.
+-- A new target must pay for the distance left to other targets.
 -- This gives a Cut without enumerating the set of covered words.
 from std.Bool use Bool, true, false, cond, not, false≢true, ◌||◌
 from std.List use List, [], ◌∷◌
@@ -161,6 +161,24 @@ mod _ {S W : Type 0} (arc : S → W → S → Type 0) (root : S)
             ((s : S) (w : W) (t : S) → arc s w t → Listed w xs → (x ≡ w → ⊥) → h x t ≡ 0) ×
             ((s t : S) → arc s x t → (p x ≤ suc (q s)) × (p x ≤ suc (h x s) + tax)))
 
+    -- A transition that first credits w may leave some room. Its
+    -- destination t and w determine an upper bound on what is left.
+    -- Price and remainder together must fit both modes.
+    abbrev pub Residual : (S → W → ℕ) → Type 0
+    Residual r = (q root ≤ 1) ×
+        ((s : S) (w : W) (t : S) → arc s w t → forced w ≡ true → q t ≤ suc (q s)) ×
+        ((x : W) → Listed x xs →
+            ((s : S) → h x s ≤ q s) ×
+            ((s : S) (w : W) (t : S) → arc s w t → h x t ≤ suc (h x s)) ×
+            ((s : S) (w : W) (t : S) → arc s w t → Listed w xs → (x ≡ w → ⊥) → h x t ≤ r t w) ×
+            ((s t : S) → arc s x t → (p x + r t x ≤ suc (q s)) × (p x + r t x ≤ suc (h x s) + tax)))
+
+    pub zero-residual : Tariff → Residual (λ _ _. 0)
+    zero-residual valid =
+        (valid.0, valid.1, λ x at.
+            let v = valid.2 x at in
+            (v.0, v.1, λ s w t edge paid apart. le_of_eq (v.2 s w t edge paid apart), v.3))
+
     abbrev room : S → Bool → (W → Bool) → ℕ
     room s true mask = q s
     room s false mask = peak (λ x. h x s) mask xs
@@ -172,131 +190,9 @@ mod _ {S W : Type 0} (arc : S → W → S → Type 0) (root : S)
     net s clean mask i = gross s clean mask - tax * i
 
     mod _ (eq : (x y : W) → Dec (x ≡ y)) (goal : W → Bool)
-          (unique : Unique xs) (valid : Tariff) where
-        -- Without a new credit, either the quiet prefix continues or
-        -- every uncollected distance grows by at most one.
-        pub stay : (s : S) (w : W) (t : S) → arc s w t → (clean : Bool) →
-            (a b : W → Bool) → ((x : W) → Listed x xs → b x ≡ a x) →
-            room t (quiet clean (forced w)) b ≤ suc (room s clean a)
-        stay s w t edge false a b same =
-            above (λ x. h x t) b xs (suc (room s false a)) (λ x at fresh.
-                le_trans ((valid.2 x at).1 s w t edge) (suc-le-suc
-                    (below (λ y. h y s) a xs x at (sym (same x at) ∙ fresh))))
-        stay s w t edge true a b same = elim (cases (forced w)) [
-            inr low ↦ le_trans (le_of_eq (ap (λ flag. room t flag b) low))
-                (valid.1 s w t edge low)
-          | inl high ↦ le_trans (le_of_eq (ap (λ flag. room t flag b) high))
-                (above (λ x. h x t) b xs (suc (q s)) (λ x at _.
-                    le_trans ((valid.2 x at).1 s w t edge)
-                        (suc-le-suc ((valid.2 x at).0 s)))) ]
-
-        -- A quiet occurrence can use the entire reset prefix.
-        -- Otherwise a fresh credit spends exactly one direct token.
-        pub affordable : (s : S) (w : W) (t : S) → arc s w t → Listed w xs →
-            (clean raw : Bool) (a : W → Bool) → a w ≡ false → (clean || raw) ≡ true →
-            p w ≤ suc (room s clean a) + extra tax raw
-        affordable s w t edge at true raw a fresh take =
-            le_trans (((valid.2 w at).3 s t edge).0)
-                (le-add_right (suc (q s)) (extra tax raw))
-        affordable s w t edge at false false a fresh take = absurd (false≢true take)
-        affordable s w t edge at false true a fresh take =
-            le_trans (((valid.2 w at).3 s t edge).1)
-                (add-le-add (suc-le-suc (below (λ x. h x s) a xs w at fresh))
-                    (le_refl tax))
-
-        dirty : (clean flag : Bool) → flag ≡ false → quiet clean flag ≡ false
-        dirty true flag off = off
-        dirty false flag off = refl
-
-        -- The next quiet bit is false. The new price fits the available
-        -- room, one move and any surcharge. All other new ranks are zero.
-        pub paid-step : (s : S) (w : W) (t : S) → arc s w t → Listed w xs →
-            forced w ≡ false → (clean raw : Bool) (a b : W → Bool) →
-            a w ≡ false → b w ≡ true → (clean || raw) ≡ true →
-            ((x : W) → Listed x xs → (x ≡ w → ⊥) → b x ≡ a x) →
-            gross t (quiet clean (forced w)) b ≤ suc (gross s clean a) + extra tax raw
-        paid-step s w t edge member off clean raw a b fresh seen take away =
-            let clear = le_trans (le_of_eq
-                    (ap (λ flag. room t flag b) (dirty clean (forced w) off)))
-                    (above (λ x. h x t) b xs 0 (λ x at unmarked.
-                        le_of_eq ((valid.2 x at).2 s w t edge member (λ same.
-                            false≢true (sym unmarked ∙ ap b same ∙ seen))))) in
-            let price = affordable s w t edge member clean raw a fresh take in
-            let paid = charge eq (earned p a) (earned p b) xs unique w
-                    (suc (room s clean a) + extra tax raw)
-                    (λ x at other. ap (λ z. cond z (p x) 0) (away x at other))
-                    (λ x at same. le_trans (le_of_eq (ap (earned p b) same ∙
-                        ap (λ z. cond z (p w) 0) seen)) price) in
-            le_trans (add-le-add (le_refl (total (earned p b) xs)) clear)
-                (le_trans paid (le_of_eq (sym
-                    (add_assoc (total (earned p a) xs) (suc (room s clean a)) (extra tax raw)))))
-
-        skip-step : (s : S) (w : W) (t : S) → arc s w t →
-            (clean raw : Bool) (a b : W → Bool) →
-            ((x : W) → Listed x xs → b x ≡ a x) →
-            gross t (quiet clean (forced w)) b ≤ suc (gross s clean a) + extra tax raw
-        skip-step s w t edge clean raw a b fixed =
-            let paid = same (earned p a) (earned p b) xs
-                    (λ x at. ap (λ v. cond v (p x) 0) (fixed x at)) in
-            le_trans (add-le-add (le_of_eq paid) (stay s w t edge clean a b fixed))
-                (le-add_right (suc (gross s clean a)) (extra tax raw))
-
-        pub accrual : ((w : W) → goal w ≡ true → Listed w xs) →
-            ((w : W) → Listed w xs → forced w ≡ false) →
-            (s : S) (w : W) (t : S) → arc s w t →
-            (clean raw : Bool) (a : W → Bool) →
-            gross t (quiet clean (forced w)) (grant eq goal a w clean raw) ≤
-                suc (gross s clean a) + extra tax raw
-        accrual covered free s w t edge clean raw a =
-            let b = grant eq goal a w clean raw in
-            elim (change (eq w w) (a w) (goal w) (clean || raw)) [
-                inl fixed ↦ skip-step s w t edge clean raw a b
-                    (λ x at. elim (eq x w) [
-                        yes same ↦ ap b same ∙ fixed ∙ sym (ap a same)
-                      | no apart ↦ other eq goal a w clean raw x apart ])
-              | inr taken ↦
-                let at = covered w taken.1 in
-                let selected = requested (goal w) (clean || raw) (a w)
-                        (add (eq w w) (a w)) taken.2 taken.3 in
-                paid-step s w t edge at (free w at) clean raw a b taken.2 taken.3 selected
-                    (λ x member. other eq goal a w clean raw x) ]
-
-        pub net-step : ((w : W) → goal w ≡ true → Listed w xs) →
-            ((w : W) → Listed w xs → forced w ≡ false) →
-            (s : S) (w : W) (t : S) → arc s w t →
-            (clean raw : Bool) (a : W → Bool) (i : ℕ) →
-            net t (quiet clean (forced w)) (grant eq goal a w clean raw) (debit i raw) ≤
-                suc (net s clean a i)
-        net-step covered free s w t edge clean raw a i =
-            let after = gross t (quiet clean (forced w)) (grant eq goal a w clean raw) in
-            le_trans (le_of_eq (ap (λ d. after - d) (meter tax i raw)))
-                (settle (gross s clean a) after (tax * i) (extra tax raw)
-                    (accrual covered free s w t edge clean raw a))
-
-        pub joint-cut : ((w : W) → goal w ≡ true → Listed w xs) →
-            ((w : W) → Listed w xs → goal w ≡ true) →
-            ((w : W) → Listed w xs → forced w ≡ false) → (limit : ℕ) →
-            Cut arc root eq goal forced limit (total p xs - tax * limit) net
-        joint-cut covered active free limit =
-            (le_trans (add-le-add (le_of_eq (blank p xs)) valid.0) (le_of_eq (zero-add 1)),
-             λ s clean a i _.
-                settle (gross s clean a) (gross root true a) (tax * i) 0
-                    (add-le-add (le_refl (total (earned p a) xs))
-                        (le_trans valid.0 (suc-le-suc zero-le))),
-             λ s w t edge clean a i raw _ _. net-step covered free s w t edge clean raw a i,
-             λ s clean a i budget full.
-                let earned-all = sym (same p (earned p a) xs
-                        (λ x at. ap (λ v. cond v (p x) 0) (full x (active x at)))) in
-                let score = le_trans (le_of_eq earned-all)
-                        (le-add_right (total (earned p a) xs) (room s clean a)) in
-                le_trans (subtract (total p xs) (gross s clean a) score (tax * limit))
-                    (sub-le-sub_left (mul-le-mul_left tax budget) (gross s clean a)))
-
-        -- On every exact policy, the maximum surviving table supplies
-        -- one branch for which each free target needs a distinguishing site.
-        pub joint : ((w : W) → goal w ≡ true → Listed w xs) →
-            ((w : W) → Listed w xs → goal w ≡ true) →
-            {D : Type 0} (drive : D → List W) (lows highs : List (Site D)) →
+          (unique : Unique xs) where
+        abbrev Guarantee : Type 0 → Type 1
+        Guarantee D = (drive : D → List W) (lows highs : List (Site D)) →
             ((w : W) → forced w ≡ not (maximum drive lows highs eq w)) →
             ((d : D) → (s : S) × Trace arc (λ z. z ≡ root) s (drive d)) →
             (legal : W → Type 0) →
@@ -308,11 +204,146 @@ mod _ {S W : Type 0} (arc : S → W → S → Type 0) (root : S)
                 Paid drive (path drive t g) (run g) ×
                 (total direct (path drive t g) ≤ limit) × (clocks drive (run g) ≤ k)) →
             total p xs - tax * limit ≤ k
-        joint covered active drive lows highs accuracy traces legal targets x at t exact run limit k promise =
-            let free = λ (w : W) (member : Listed w xs).
-                    let high = (targets w member).1 in
-                    accuracy w ∙ ap not (greatest drive lows highs eq high.1 high.3 w high.5) in
-            worst-case arc root eq goal forced limit (total p xs - tax * limit) net
-                (joint-cut covered active free limit) drive lows highs
-                accuracy traces legal (λ w target. targets w (covered w target))
-                x (active x at) t exact run k promise
+
+        mod _ (r : S → W → ℕ) (valid : Residual r) where
+            -- Without a new credit, either the quiet prefix continues or
+            -- every uncollected distance grows by at most one.
+            pub stay : (s : S) (w : W) (t : S) → arc s w t → (clean : Bool) →
+                (a b : W → Bool) → ((x : W) → Listed x xs → b x ≡ a x) →
+                room t (quiet clean (forced w)) b ≤ suc (room s clean a)
+            stay s w t edge false a b same =
+                above (λ x. h x t) b xs (suc (room s false a)) (λ x at fresh.
+                    le_trans ((valid.2 x at).1 s w t edge) (suc-le-suc
+                        (below (λ y. h y s) a xs x at (sym (same x at) ∙ fresh))))
+            stay s w t edge true a b same = elim (cases (forced w)) [
+                inr low ↦ le_trans (le_of_eq (ap (λ flag. room t flag b) low))
+                    (valid.1 s w t edge low)
+              | inl high ↦ le_trans (le_of_eq (ap (λ flag. room t flag b) high))
+                    (above (λ x. h x t) b xs (suc (q s)) (λ x at _.
+                        le_trans ((valid.2 x at).1 s w t edge)
+                            (suc-le-suc ((valid.2 x at).0 s)))) ]
+
+            -- A quiet occurrence can use the entire reset prefix.
+            -- Otherwise a fresh credit spends exactly one direct token.
+            pub affordable : (s : S) (w : W) (t : S) → arc s w t → Listed w xs →
+                (clean raw : Bool) (a : W → Bool) → a w ≡ false → (clean || raw) ≡ true →
+                p w + r t w ≤ suc (room s clean a) + extra tax raw
+            affordable s w t edge at true raw a fresh take =
+                le_trans (((valid.2 w at).3 s t edge).0)
+                    (le-add_right (suc (q s)) (extra tax raw))
+            affordable s w t edge at false false a fresh take = absurd (false≢true take)
+            affordable s w t edge at false true a fresh take =
+                le_trans (((valid.2 w at).3 s t edge).1)
+                    (add-le-add (suc-le-suc (below (λ x. h x s) a xs w at fresh))
+                        (le_refl tax))
+
+            dirty : (clean flag : Bool) → flag ≡ false → quiet clean flag ≡ false
+            dirty true flag off = off
+            dirty false flag off = refl
+
+            -- The next quiet bit is false. Charge the new target once.
+            -- Its residual bounds every rank left among unpaid targets.
+            pub paid-step : (s : S) (w : W) (t : S) → arc s w t → Listed w xs →
+                forced w ≡ false → (clean raw : Bool) (a b : W → Bool) →
+                a w ≡ false → b w ≡ true → (clean || raw) ≡ true →
+                ((x : W) → Listed x xs → (x ≡ w → ⊥) → b x ≡ a x) →
+                gross t (quiet clean (forced w)) b ≤ suc (gross s clean a) + extra tax raw
+            paid-step s w t edge member off clean raw a b fresh seen take away =
+                let leftover = le_trans (le_of_eq
+                        (ap (λ flag. room t flag b) (dirty clean (forced w) off)))
+                        (above (λ x. h x t) b xs (r t w) (λ x at unmarked.
+                            (valid.2 x at).2 s w t edge member (λ same.
+                                false≢true (sym unmarked ∙ ap b same ∙ seen)))) in
+                let price = affordable s w t edge member clean raw a fresh take in
+                let paid = charge eq (earned p a) (earned p b) xs unique w
+                        (p w)
+                        (λ x at other. ap (λ z. cond z (p x) 0) (away x at other))
+                        (λ x at same. le_of_eq (ap (earned p b) same ∙
+                            ap (λ z. cond z (p w) 0) seen)) in
+                let old = total (earned p a) xs in
+                le_trans (add-le-add paid leftover)
+                    (le_trans (le_of_eq (add_assoc old (p w) (r t w)))
+                        (le_trans (add-le-add (le_refl old) price)
+                            (le_of_eq (sym (add_assoc old (suc (room s clean a)) (extra tax raw))))))
+
+            skip-step : (s : S) (w : W) (t : S) → arc s w t →
+                (clean raw : Bool) (a b : W → Bool) →
+                ((x : W) → Listed x xs → b x ≡ a x) →
+                gross t (quiet clean (forced w)) b ≤ suc (gross s clean a) + extra tax raw
+            skip-step s w t edge clean raw a b fixed =
+                let paid = same (earned p a) (earned p b) xs
+                        (λ x at. ap (λ v. cond v (p x) 0) (fixed x at)) in
+                le_trans (add-le-add (le_of_eq paid) (stay s w t edge clean a b fixed))
+                    (le-add_right (suc (gross s clean a)) (extra tax raw))
+
+            pub accrual : ((w : W) → goal w ≡ true → Listed w xs) →
+                ((w : W) → Listed w xs → forced w ≡ false) →
+                (s : S) (w : W) (t : S) → arc s w t →
+                (clean raw : Bool) (a : W → Bool) →
+                gross t (quiet clean (forced w)) (grant eq goal a w clean raw) ≤
+                    suc (gross s clean a) + extra tax raw
+            accrual covered free s w t edge clean raw a =
+                let b = grant eq goal a w clean raw in
+                elim (change (eq w w) (a w) (goal w) (clean || raw)) [
+                    inl fixed ↦ skip-step s w t edge clean raw a b
+                        (λ x at. elim (eq x w) [
+                            yes same ↦ ap b same ∙ fixed ∙ sym (ap a same)
+                          | no apart ↦ other eq goal a w clean raw x apart ])
+                  | inr taken ↦
+                    let at = covered w taken.1 in
+                    let selected = requested (goal w) (clean || raw) (a w)
+                            (add (eq w w) (a w)) taken.2 taken.3 in
+                    paid-step s w t edge at (free w at) clean raw a b taken.2 taken.3 selected
+                        (λ x member. other eq goal a w clean raw x) ]
+
+            pub net-step : ((w : W) → goal w ≡ true → Listed w xs) →
+                ((w : W) → Listed w xs → forced w ≡ false) →
+                (s : S) (w : W) (t : S) → arc s w t →
+                (clean raw : Bool) (a : W → Bool) (i : ℕ) →
+                net t (quiet clean (forced w)) (grant eq goal a w clean raw) (debit i raw) ≤
+                    suc (net s clean a i)
+            net-step covered free s w t edge clean raw a i =
+                let after = gross t (quiet clean (forced w)) (grant eq goal a w clean raw) in
+                le_trans (le_of_eq (ap (λ d. after - d) (meter tax i raw)))
+                    (settle (gross s clean a) after (tax * i) (extra tax raw)
+                        (accrual covered free s w t edge clean raw a))
+
+            pub joint-cut : ((w : W) → goal w ≡ true → Listed w xs) →
+                ((w : W) → Listed w xs → goal w ≡ true) →
+                ((w : W) → Listed w xs → forced w ≡ false) → (limit : ℕ) →
+                Cut arc root eq goal forced limit (total p xs - tax * limit) net
+            joint-cut covered active free limit =
+                (le_trans (add-le-add (le_of_eq (blank p xs)) valid.0) (le_of_eq (zero-add 1)),
+                 λ s clean a i _.
+                    settle (gross s clean a) (gross root true a) (tax * i) 0
+                        (add-le-add (le_refl (total (earned p a) xs))
+                            (le_trans valid.0 (suc-le-suc zero-le))),
+                 λ s w t edge clean a i raw _ _. net-step covered free s w t edge clean raw a i,
+                 λ s clean a i budget full.
+                    let earned-all = sym (same p (earned p a) xs
+                            (λ x at. ap (λ v. cond v (p x) 0) (full x (active x at)))) in
+                    let score = le_trans (le_of_eq earned-all)
+                            (le-add_right (total (earned p a) xs) (room s clean a)) in
+                    le_trans (subtract (total p xs) (gross s clean a) score (tax * limit))
+                        (sub-le-sub_left (mul-le-mul_left tax budget) (gross s clean a)))
+
+            -- On every exact policy, the maximum surviving table supplies
+            -- one branch for which each free target needs a distinguishing site.
+            pub joint-residual : ((w : W) → goal w ≡ true → Listed w xs) →
+                ((w : W) → Listed w xs → goal w ≡ true) →
+                {D : Type 0} → Guarantee D
+            joint-residual covered active drive lows highs accuracy traces legal targets x at t exact run limit k promise =
+                let free = λ (w : W) (member : Listed w xs).
+                        let high = (targets w member).1 in
+                        accuracy w ∙ ap not (greatest drive lows highs eq high.1 high.3 w high.5) in
+                worst-case arc root eq goal forced limit (total p xs - tax * limit) net
+                    (joint-cut covered active free limit) drive lows highs
+                    accuracy traces legal (λ w target. targets w (covered w target))
+                    x (active x at) t exact run k promise
+
+        -- Retain the original theorem for zero-remainder certificates.
+        pub joint : Tariff → ((w : W) → goal w ≡ true → Listed w xs) →
+            ((w : W) → Listed w xs → goal w ≡ true) →
+            {D : Type 0} → Guarantee D
+        joint valid covered active drive =
+            joint-residual (λ _ _. 0) (zero-residual valid) covered active drive

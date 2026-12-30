@@ -1,0 +1,130 @@
+-- A behavioral model of branch_test.sv. The reset edge selects the
+-- initial phase. A SELECT input of 7 aliases lane 6. Neither of the
+-- other phases consults the input. Only active edges have word labels.
+pub mod Bytes
+pub mod Model
+from std.Bool use true, cond
+from std.List use List, [], ◌∷◌, get_or
+from std.Logic use inl, inr
+from std.Nat use ℕ, zero, suc, ◌+◌
+from std.Path use refl, ◌≡◌
+from firsthit use Listed
+from packing use Trace
+from lanes.Model use Edge, arc, edges, Tick, ticks, drive, order
+from lanes.Model use Every, on, truth, member, equal, decided
+
+pub data Controller : Type 0 where
+    select : Controller
+    calibrate : ℕ → Controller
+    hold : ℕ → Controller
+
+abbrev panel : List ℕ
+panel = [ 0,1,2,3,4,5,6,7 ]
+
+abbrev channels : List ℕ
+channels = [ 0,1,2,3,4,5,6 ]
+
+abbrev pub Safe : Controller → Type 0
+Safe select = Unit {0}
+Safe (calibrate x) = Listed x channels
+Safe (hold x) = Listed x channels
+
+abbrev choice : ℕ → ℕ
+choice d = cond (truth (equal d 7)) 6 d
+
+abbrev pub pulse : Controller → ℕ → ℕ × Controller
+pulse select d = (choice d,calibrate (choice d))
+pulse (calibrate x) d = (14,hold x)
+pulse (hold x) d = (7 + x,hold x)
+
+abbrev pub code : Controller → ℕ
+code select = 0
+code (calibrate x) = get_or [ 6,5,3,1,7,9,8 ] x 0
+code (hold x) = get_or [ 10,14,4,2,11,12,13 ] x 0
+
+abbrev Position : ℕ → Edge → List Edge → Type 0
+Position k e [] = ⊥
+Position zero e (x ∷ xs) = e ≡ x
+Position (suc k) e (x ∷ xs) = Position k e xs
+
+locate : (k : ℕ) (e : Edge) (es : List Edge) → Position k e es → Listed e es
+locate k e [] bad = absurd bad
+locate zero e (x ∷ xs) p = inl p
+locate (suc k) e (x ∷ xs) p = inr (locate k e xs p)
+
+abbrev Moves : Controller → ℕ → Type 0
+Moves s d = arc (code s) (pulse s d).0 (code (pulse s d).1)
+
+choices : Every (λ d. Safe (pulse select d).1 × Moves select d) panel
+choices =
+    ((decided (member 0 channels) refl,locate 0 (0,0,6) edges refl),
+    ((decided (member 1 channels) refl,locate 3 (0,1,5) edges refl),
+    ((decided (member 2 channels) refl,locate 6 (0,2,3) edges refl),
+    ((decided (member 3 channels) refl,locate 9 (0,3,1) edges refl),
+    ((decided (member 4 channels) refl,locate 12 (0,4,7) edges refl),
+    ((decided (member 5 channels) refl,locate 15 (0,5,9) edges refl),
+    ((decided (member 6 channels) refl,locate 18 (0,6,8) edges refl),
+    ((decided (member 6 channels) refl,locate 18 (0,6,8) edges refl),
+    tt))))))))
+
+stages : Every (λ i. Moves (calibrate i) 0 × Moves (hold i) 0) channels
+stages =
+    ((locate 1 (6,14,10) edges refl,locate 2 (10,7,10) edges refl),
+    ((locate 4 (5,14,14) edges refl,locate 5 (14,8,14) edges refl),
+    ((locate 7 (3,14,4) edges refl,locate 8 (4,9,4) edges refl),
+    ((locate 10 (1,14,2) edges refl,locate 11 (2,10,2) edges refl),
+    ((locate 13 (7,14,11) edges refl,locate 14 (11,11,11) edges refl),
+    ((locate 16 (9,14,12) edges refl,locate 17 (12,12,12) edges refl),
+    ((locate 19 (8,14,13) edges refl,locate 20 (13,13,13) edges refl),
+    tt)))))))
+
+-- Every legal three-bit input is covered at every legal phase.
+pub step : (s : Controller) → Safe s → (d : ℕ) → Listed d panel →
+    Safe (pulse s d).1 × Moves s d
+step select ok d valid =
+    on (λ u. Safe (pulse select u).1 × Moves select u) panel choices d valid
+step (calibrate i) ok d valid =
+    (ok,(on (λ x. Moves (calibrate x) 0 × Moves (hold x) 0) channels stages i ok).0)
+step (hold i) ok d valid =
+    (ok,(on (λ x. Moves (calibrate x) 0 × Moves (hold x) 0) channels stages i ok).1)
+
+abbrev initial : ℕ → Type 0
+initial s = s ≡ 0
+
+pub follow : (s : Controller) → Safe s → (xs : List ℕ) → Trace arc initial (code s) xs →
+    (d : ℕ) → Listed d panel →
+    Safe (pulse s d).1 × Trace arc initial (code (pulse s d).1) ((pulse s d).0 ∷ xs)
+follow s ok xs history d valid =
+    let next = step s ok d valid in (next.0,(code s,next.1,history))
+
+abbrev pub Aligned : Controller → List Tick → Type 0
+Aligned s [] = Unit {0}
+Aligned s (t ∷ ts) = cond t.2 (Aligned select ts)
+    (((truth (member t.3 panel) ≡ true) × (get_or (drive t.0) t.1 0 ≡ (pulse s t.3).0)) ×
+        Aligned (pulse s t.3).1 ts)
+
+-- The concrete command block realizes the asserted words cycle by cycle.
+pub aligned : Aligned select (ticks order)
+aligned =
+    ((refl,refl),
+    ((refl,refl),
+    ((refl,refl),
+    ((refl,refl),
+    ((refl,refl),
+    ((refl,refl),
+    ((refl,refl),
+    ((refl,refl),
+    ((refl,refl),
+    ((refl,refl),
+    ((refl,refl),
+    ((refl,refl),
+    ((refl,refl),
+    ((refl,refl),
+    ((refl,refl),
+    ((refl,refl),
+    ((refl,refl),
+    ((refl,refl),
+    ((refl,refl),
+    ((refl,refl),
+    ((refl,refl),
+    tt)))))))))))))))))))))

@@ -15,7 +15,7 @@ from deps import ROOT
 from trial_receipts import compare_lab, producers
 
 sys.path.insert(0, str(ROOT / "src"))
-from wirewitness.common import canonical
+from wirewitness.common import canonical, parse_json
 from wirewitness.engine import manifest, write_files
 from wirewitness.spec import require
 
@@ -133,9 +133,10 @@ def recover(work):
     print("Replayed both diagnoses, matched both devices, passed four SAT checks and two controls.")
 
 
-def check_page(work, page):
-    """Replay the original ZIP and compare against a separately generated diagnosis."""
-    payload = json.loads(page.split(b'id="experiment">', 1)[1].split(b"</script>", 1)[0])
+def archived_files(page):
+    marker = b'id="experiment">'
+    require(page.count(marker) == 1, "Expected one recovery payload")
+    payload = parse_json(page.split(marker)[1].split(b"</script>", 1)[0].decode("utf-8"))
     names = {
         "manifest.json",
         "proof.json",
@@ -153,6 +154,21 @@ def check_page(work, page):
             "Unexpected files in recovery lab",
         )
         archived = {k: z.read(k) for k in names}
+    members = archived.copy()
+    index = members.pop("manifest.json")
+    binding = parse_json(members["report.json"].decode())["binding"]
+    require(index == canonical(manifest(binding, members)), "Changed ZIP manifest")
+    require(
+        {k: b64decode(v, validate=True) for k, v in payload["sv"].items()}
+        == {k: v for k, v in members.items() if k.endswith(".sv")},
+        "Displayed SystemVerilog differs from the ZIP",
+    )
+    return archived
+
+
+def check_page(work, page):
+    """Replay the original ZIP and compare against a separately generated diagnosis."""
+    archived = archived_files(page)
     fresh = {
         p.name: p.read_bytes()
         for p in (work / "learned").iterdir()
@@ -161,9 +177,7 @@ def check_page(work, page):
     fresh["manifest.json"] = canonical(manifest(json.loads(fresh["report.json"])["binding"], fresh))
     compare_lab(archived, fresh, producers())
     files = archived.copy()
-    document = files.pop("manifest.json")
-    binding = json.loads(files["report.json"])["binding"]
-    require(document == canonical(manifest(binding, files)), "Changed ZIP manifest")
+    binding = json.loads(files.pop("manifest.json"))["binding"]
     # Rebuild the page using the recorded producer identities and check
     # every other byte against regeneration with the installed programs.
     write_files(work / "published", binding, {**files, "report.html": page})
