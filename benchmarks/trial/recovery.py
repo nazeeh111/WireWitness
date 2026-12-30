@@ -62,6 +62,8 @@ def responses(arcs, steps, tables):
 
 def audit():
     rows = {2: Counter(), 3: Counter()}
+    # Keep the previous ordering heuristic as a control on the same tasks.
+    ordered = {2: Counter(), 3: Counter()}
     for states, n, arcs in plants():
         row = rows[states]
         row["controllers"] += 1
@@ -79,6 +81,7 @@ def audit():
             free = sum(1 << j for j in f.free)
             direct, base, _, _ = estimates(n, arcs, free, zeros)
             _, plan = infer.recovery(c, f, low)
+            _, old_plan = infer.recovery(c, f, low, work=0)
             require(sum(q.raw for q in plan) == direct and len(plan) == k, "Bad reading budgets")
             _, separate = infer.recovery(c, f, low, separate=True)
             naive = len(infer.commands(c, separate))
@@ -89,6 +92,10 @@ def audit():
                 candidate = infer.with_access(c, f, plan, cap)
                 require(len(candidate) == k and sum(t.raw for t in candidate) <= cap, "Overspent")
                 steps = infer.commands(c, candidate)
+                prior = infer.with_access(c, f, old_plan, cap, work=0)
+                before = infer.commands(c, prior)
+                require(len(prior) == k and sum(t.raw for t in prior) <= cap, "Old plan overspent")
+                responses(arcs, before, tables)
                 responses(arcs, steps, tables)
                 price = infer.clock_bound(c, f, plan, cap).lower
                 best = e.optimum(common, cap, k)
@@ -97,8 +104,18 @@ def audit():
                     price <= adaptive == best <= len(steps) <= naive,
                     (arcs, belief, cap, price, best, len(steps)),
                 )
+                control = ordered[states]
+                control["shortest_proposed"] += int(best == len(before))
+                control["certifiable"] += int(price == len(before))
+                control["max_extra_clocks"] = max(control["max_extra_clocks"], len(before) - best)
+                control["longer"] += int(len(before) > len(steps))
+                control["shorter"] += int(len(before) < len(steps))
                 if cap == direct:
                     require(base == price, "Prefix mismatch")
+                    control["shortest_at_minimum_direct"] += int(best == len(before))
+                    control["certifiable_at_minimum_direct"] += int(price == len(before))
+                    control["shorter_than_separate"] += int(len(before) < naive)
+                    control["fixed_clocks"] += len(before)
                     row["shorter_than_separate"] += int(len(steps) < naive)
                     row["separate_clocks"] += naive
                     row["fixed_clocks"] += len(steps)
@@ -114,7 +131,7 @@ def audit():
                 row["max_extra_clocks"] = max(row["max_extra_clocks"], len(steps) - best)
                 previous = best
         e.close()
-    return rows
+    return {"planner": rows, "ordered": ordered}
 
 
 if __name__ == "__main__":
