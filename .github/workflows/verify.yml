@@ -10,7 +10,7 @@ jobs:
   research:
     if: github.event_name == 'workflow_dispatch' && github.repository == 'nazeeh111/WireWitness' && github.ref == 'refs/heads/codex/trial-check-b' && github.actor == 'nazeeh111'
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -26,9 +26,9 @@ jobs:
         with:
           version: "2026-10-25"
           github-token: ${{ github.token }}
-      - name: Prepare log directory
+      - name: Prepare work directory
         run: mkdir -p build
-      - name: Verify and unpack the two identical 0.12.0 Rattle binaries
+      - name: Reproduce both releases using just compiler bytes and freshly checked dependencies
         run: |
           set -euo pipefail
           export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
@@ -47,82 +47,46 @@ jobs:
           trap report EXIT
           : > build/action.log
           exec > >(tee -a build/action.log) 2>&1
-          base=wirewitness-0.12.0-linux-x86_64
-          curl -fsSL --retry 2 "https://github.com/nazeeh111/WireWitness/releases/download/v0.12.0/$base.tar.gz" -o "build/$base.tar.gz"
-          echo "126e7f500b836f26442de9cd00c8bd66d98a0298696244665148c0d06c07dc76  build/$base.tar.gz" | sha256sum --check -
-          tar xzf "build/$base.tar.gz" -C build
-      - name: Reproduce the published recovery report byte for byte with both native programs
-        run: |
           set -euo pipefail
-          export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
-          export PYTHONPATH="$GITHUB_WORKSPACE/src"
-          report() {
-            rc=$?
-            if [ "$rc" -ne 0 ];then
-              python3 -B - <<'ERROR_NOTE'
+          test ! -e build/community
+          test ! -e build/downloads
+          df -h .
+          date -u
+          make reprove-release JOBS=2
+          test ! -e build/downloads/checked.tar.gz
+          test ! -e build/community
+          test ! -e build/rattle/rattle/build/rattle
+          du -sh build/reproved build/downloads build/rattle
+          export WIREWITNESS_KERNEL="$PWD/build/reproved/wirewitness-kernel" WIREWITNESS_REPLAY="$PWD/build/reproved/wirewitness-replay"
+          ./ww doctor
+          ./ww trial examples/trial/boot_window/wide.json --keep-pins --drive-limit 0 -o test
+          ./ww trial examples/trial/boot_window/wide.json --replay test --json |jq -e '.read_lower==7 and .clock_lower==18 and .read_optimal and .clock_optimal'
+          ./ww replay test/closed.ww --json |jq -e '.status=="accepted"'
+          python3 -B - <<'PY'
+          import json,hashlib
           from pathlib import Path
-          txt=Path("build/action.log").read_text(errors="replace")[-3050:]
-          print("::error::"+txt.replace("%","%25").replace("\n","%0A").replace("\r","%0D"))
-          ERROR_NOTE
-            fi
-            exit "$rc"
-          }
-          trap report EXIT
-          : > build/action.log
-          exec > >(tee -a build/action.log) 2>&1
-          base=wirewitness-0.12.0-linux-x86_64
-          export WIREWITNESS_KERNEL="$PWD/build/$base/build/wirewitness-kernel"
-          export WIREWITNESS_REPLAY="$PWD/build/$base/build/wirewitness-replay"
-
-          python3 -B tools/recovery_lab.py
-          echo "::notice title=page::Generated exact page from fresh simulation and native proofs"
-      - name: Compare the original drive test with the shared viewport harness
-        run: |
-          set -euo pipefail
-          export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
-          export PYTHONPATH="$GITHUB_WORKSPACE/src"
-          report() {
-            rc=$?
-            if [ "$rc" -ne 0 ];then
-              python3 -B - <<'ERROR_NOTE'
-          from pathlib import Path
-          txt=Path("build/action.log").read_text(errors="replace")[-3050:]
-          print("::error::"+txt.replace("%","%25").replace("\n","%0A").replace("\r","%0D"))
-          ERROR_NOTE
-            fi
-            exit "$rc"
-          }
-          trap report EXIT
-          : > build/action.log
-          exec > >(tee -a build/action.log) 2>&1
-          google-chrome --version
-          node tests/drive_browser.mjs
-          echo "::notice title=drive::All nine old experiments pass five viewports"
-      - name: Render the actual offline page at desktop tablet and phone widths for review
-        run: |
-          set -euo pipefail
-          export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
-          export PYTHONPATH="$GITHUB_WORKSPACE/src"
-          report() {
-            rc=$?
-            if [ "$rc" -ne 0 ];then
-              python3 -B - <<'ERROR_NOTE'
-          from pathlib import Path
-          txt=Path("build/action.log").read_text(errors="replace")[-3050:]
-          print("::error::"+txt.replace("%","%25").replace("\n","%0A").replace("\r","%0D"))
-          ERROR_NOTE
-            fi
-            exit "$rc"
-          }
-          trap report EXIT
-          : > build/action.log
-          exec > >(tee -a build/action.log) 2>&1
-          for size in 1440,1000 768,1320 390,1520; do
-            width=${size%,*}
-            google-chrome --headless --no-first-run --disable-background-networking --user-data-dir="$RUNNER_TEMP/ww-$width" --virtual-time-budget=5000 --hide-scrollbars --window-size="$size" --screenshot="$PWD/build/r$width.png" "file://$PWD/docs/recover.html"
-            test -s "build/r$width.png"
-          done
-      - name: Record the r1440 result for independent reproduction
+          p=Path("build/reproved")
+          r=json.loads((p/"reprove.json").read_bytes())
+          assert r['release_comparison'] and r['compiler_source']=='community'
+          for k in ('kernel','replay'):
+           f=p/("wirewitness-"+k)
+           assert hashlib.sha256(f.read_bytes()).hexdigest()==r["executables"][k]
+           print("::notice title="+k+"::"+r["executables"][k])
+          print("::notice title=time::Fresh Bazel project and both direct verdicts complete, caches absent")
+          PY
+          python3 -B - <<'PY'
+          import json, hashlib, pathlib
+          p=pathlib.Path
+          prior=json.loads(p('docs/evidence/reprove.json').read_bytes())
+          fresh=json.loads(p('build/reproved/reprove.json').read_bytes())
+          assert prior["bazel_files"]["MODULE.bazel"]!=fresh["bazel_files"]["MODULE.bazel"]
+          assert fresh["bazel_files"]["MODULE.bazel"]==hashlib.sha256(p("MODULE.bazel").read_bytes()).hexdigest()
+          before=prior["bazel_files"].pop("MODULE.bazel")
+          after=fresh["bazel_files"].pop("MODULE.bazel")
+          assert prior==fresh
+          print("::notice title=module::Both builds, every dependency theorem and the compiler still match. New module "+after)
+          PY
+      - name: Record the fresh result for independent reproduction
         run: |
           set -euo pipefail
           export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
@@ -144,22 +108,22 @@ jobs:
           python3 -B - <<'PY'
           import json,zlib,base64,hashlib
           from pathlib import Path
-          src=Path('build/r1440.png')
+          src=Path('build/reproved/reprove.json')
           if src.is_dir():
               data=json.dumps({p.name:p.read_text() for p in sorted(src.iterdir()) if p.name!='report.html'}, separators=(',',':')).encode()
           else:
               data=src.read_bytes()
           compressed=base64.b64encode(zlib.compress(data,level=9)).decode()
-          print("::notice title=r1440::ww-trial r1440 "+hashlib.sha256(data).hexdigest()+" "+str(len(compressed)))
+          print("::notice title=fresh::ww-trial fresh "+hashlib.sha256(data).hexdigest()+" "+str(len(compressed)))
           for start in range(0,len(compressed),3650):
-              head=f'r1440-{start}'
-              line=f'ww-trial-chunk r1440 {start} '+compressed[start:start+3650]
+              head=f'fresh-{start}'
+              line=f'ww-trial-chunk fresh {start} '+compressed[start:start+3650]
               if start<3650*9:
                   print(f"::notice title={head}::{line}")
               else:
                   print(line)
           PY
-      - name: Record the r768 result for independent reproduction
+      - name: Verify the exact new build record, refusal on repeat, and both recovery paths
         run: |
           set -euo pipefail
           export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
@@ -178,109 +142,33 @@ jobs:
           trap report EXIT
           : > build/action.log
           exec > >(tee -a build/action.log) 2>&1
-          python3 -B - <<'PY'
-          import json,zlib,base64,hashlib
-          from pathlib import Path
-          src=Path('build/r768.png')
-          if src.is_dir():
-              data=json.dumps({p.name:p.read_text() for p in sorted(src.iterdir()) if p.name!='report.html'}, separators=(',',':')).encode()
-          else:
-              data=src.read_bytes()
-          compressed=base64.b64encode(zlib.compress(data,level=9)).decode()
-          print("::notice title=r768::ww-trial r768 "+hashlib.sha256(data).hexdigest()+" "+str(len(compressed)))
-          for start in range(0,len(compressed),3650):
-              head=f'r768-{start}'
-              line=f'ww-trial-chunk r768 {start} '+compressed[start:start+3650]
-              if start<3650*9:
-                  print(f"::notice title={head}::{line}")
-              else:
-                  print(line)
-          PY
-      - name: Record the r390 result for independent reproduction
-        run: |
-          set -euo pipefail
-          export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
-          export PYTHONPATH="$GITHUB_WORKSPACE/src"
-          report() {
-            rc=$?
-            if [ "$rc" -ne 0 ];then
-              python3 -B - <<'ERROR_NOTE'
-          from pathlib import Path
-          txt=Path("build/action.log").read_text(errors="replace")[-3050:]
-          print("::error::"+txt.replace("%","%25").replace("\n","%0A").replace("\r","%0D"))
-          ERROR_NOTE
-            fi
-            exit "$rc"
-          }
-          trap report EXIT
-          : > build/action.log
-          exec > >(tee -a build/action.log) 2>&1
-          python3 -B - <<'PY'
-          import json,zlib,base64,hashlib
-          from pathlib import Path
-          src=Path('build/r390.png')
-          if src.is_dir():
-              data=json.dumps({p.name:p.read_text() for p in sorted(src.iterdir()) if p.name!='report.html'}, separators=(',',':')).encode()
-          else:
-              data=src.read_bytes()
-          compressed=base64.b64encode(zlib.compress(data,level=9)).decode()
-          print("::notice title=r390::ww-trial r390 "+hashlib.sha256(data).hexdigest()+" "+str(len(compressed)))
-          for start in range(0,len(compressed),3650):
-              head=f'r390-{start}'
-              line=f'ww-trial-chunk r390 {start} '+compressed[start:start+3650]
-              if start<3650*9:
-                  print(f"::notice title={head}::{line}")
-              else:
-                  print(line)
-          PY
-      - name: Check both recovery stages, every pin, all 59 edges, keyboard and three downloads
-        run: |
-          set -euo pipefail
-          export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
-          export PYTHONPATH="$GITHUB_WORKSPACE/src"
-          report() {
-            rc=$?
-            if [ "$rc" -ne 0 ];then
-              python3 -B - <<'ERROR_NOTE'
-          from pathlib import Path
-          txt=Path("build/action.log").read_text(errors="replace")[-3050:]
-          print("::error::"+txt.replace("%","%25").replace("\n","%0A").replace("\r","%0D"))
-          ERROR_NOTE
-            fi
-            exit "$rc"
-          }
-          trap report EXIT
-          : > build/action.log
-          exec > >(tee -a build/action.log) 2>&1
-          node tests/recover_browser.mjs
-          echo "::notice title=viewport::Every edge and download passed five widths"
-      - name: Prove the initial and final diagnoses and reject changed pages after rehashing
-        run: |
-          set -euo pipefail
-          export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
-          export PYTHONPATH="$GITHUB_WORKSPACE/src"
-          report() {
-            rc=$?
-            if [ "$rc" -ne 0 ];then
-              python3 -B - <<'ERROR_NOTE'
-          from pathlib import Path
-          txt=Path("build/action.log").read_text(errors="replace")[-3050:]
-          print("::error::"+txt.replace("%","%25").replace("\n","%0A").replace("\r","%0D"))
-          ERROR_NOTE
-            fi
-            exit "$rc"
-          }
-          trap report EXIT
-          : > build/action.log
-          exec > >(tee -a build/action.log) 2>&1
-          base=wirewitness-0.12.0-linux-x86_64
-          export WIREWITNESS_KERNEL="$PWD/build/$base/build/wirewitness-kernel"
-          export WIREWITNESS_REPLAY="$PWD/build/$base/build/wirewitness-replay"
-
-          python3 -B -m unittest discover -s tests -p test_trial_diagnose.py -v
-          cp "$WIREWITNESS_KERNEL" build/wirewitness-kernel
-          cp "$WIREWITNESS_REPLAY" build/wirewitness-replay
-          unset WIREWITNESS_KERNEL WIREWITNESS_REPLAY
-          python3 -B tests/check_trial_upgrade.py "build/$base.tar.gz"
+          export WIREWITNESS_KERNEL="$PWD/build/reproved/wirewitness-kernel" WIREWITNESS_REPLAY="$PWD/build/reproved/wirewitness-replay"
+          cp docs/evidence/reprove.json build/original-receipt.json
+          cp build/reproved/reprove.json docs/evidence/reprove.json
+          python3 -B tests/test_reprove.py -v
+          python3 -B tools/check_evidence.py
+          cp build/original-receipt.json docs/evidence/reprove.json
           git diff --exit-code
-          echo "::notice title=replay::Confirmed 0.12.0 answer compatibility and new evidence including negative tests"
+          ./ww trial integration/arbiter/trial.json --keep-pins -o build/fresh-grant
+          ./ww replay build/fresh-grant/closed.ww --json |jq -e '.status=="accepted"'
+          python3 -B integration/arbiter/readout.py --native
+          python3 -B tools/recovery_lab.py
+          python3 -B -m unittest discover -s tests -p test_trial_wave.py -v
+          python3 -B -m unittest discover -s tests -p test_trial_diagnose.py -v
+          python3 -B -m unittest discover -s tests -p test_trial_inference.py -v
+          sha256sum build/reproved/* > build/before.txt
+          python3 -B - <<'PY'
+          from pathlib import Path
+          guide=Path('docs/install.md').read_text()
+          [sample]=[s.split('```')[0] for s in guide.split('```sh\n') if 'make reprove-release JOBS=2' in s.split('```')[0]]
+          Path('build/repeat.sh').write_text(sample)
+          PY
+          if bash -x build/repeat.sh > build/repeat.log 2>&1; then
+              cat build/repeat.log
+              exit 1
+          fi
+          cat build/repeat.log
+          grep -q "Keep the existing output" build/repeat.log
+          if grep -E '\./ww|Confined replay passed' build/repeat.log; then exit 1;fi
+          sha256sum -c build/before.txt
+          echo '::notice title=repeat::Refused an existing pair before doctor. Both executables and their receipt remained byte-identical.'

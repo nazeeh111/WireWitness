@@ -130,6 +130,7 @@ replay-rejections:
 trial-study:
 	$(PYTHON) -B tools/drive_lab.py --build
 	$(PYTHON) -B tools/drive_lab.py --replay
+	$(PYTHON) -B tools/recovery_lab.py
 	$(WW) trial examples/trial/burst_window/project.json --keep-pins -o build/burst
 	$(PYTHON) -B integration/burst_trial/oracle.py build/burst/report.json
 	$(PYTHON) -B integration/arbiter/readout.py --native
@@ -140,6 +141,10 @@ trial-study:
 	cmp benchmarks/trial/clocks.json build/trial-clocks.json
 	$(PYTHON) -B benchmarks/trial/recovery.py --native > build/trial-recovery.json
 	cmp benchmarks/trial/recovery.json build/trial-recovery.json
+	$(PYTHON) -B benchmarks/trial/entry.py --native > build/trial-entry.json
+	cmp benchmarks/trial/entry.json build/trial-entry.json
+	$(PYTHON) -B benchmarks/trial/adaptive.py > build/trial-adaptive.json
+	cmp benchmarks/trial/adaptive.json build/trial-adaptive.json
 	$(PYTHON) -B benchmarks/trial/frontier.py --compare > build/trial-frontier.json
 	cmp benchmarks/trial/frontier.json build/trial-frontier.json
 	$(PYTHON) -B benchmarks/trial/run.py --native --compare --receipts build/trial-native.json
@@ -158,6 +163,7 @@ line-study:
 
 test-browser:
 	node tests/drive_browser.mjs
+	node tests/recover_browser.mjs
 
 conformance:
 	$(PYTHON) tests/frames/conformance.py --icarus --out build/conformance.json
