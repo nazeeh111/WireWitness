@@ -220,6 +220,29 @@ class InferenceTests(unittest.TestCase):
         forged = replace(inf.clock_bound(c, f, base, 1), before={1: 1, 2: 1, 3: 1}, lower=7)
         self.assertFalse(closes(cert.setup_clocks(c, f, base, forged, 1)))
 
+    def test_price_before_irreversible_exit(self):
+        # The only way to cover 3 before leaving its loop is to defer 2.
+        arcs = [(0, 0, 2), (1, 1, 1), (2, 2, 1), (2, 3, 2)]
+        c = Campaign(2, [0], [(s, w, 0, t, i) for i, (s, w, t) in enumerate(arcs)], "boolean")
+        # Abstract prior pool constraints on two legal prefixes, as in clocks.py.
+        steps = [None, _row(0), _row(2), None, _row(0), _row(3)]
+        rows = inf.samples(steps, [[(3, "sticky", 1), (6, "sticky", 1)]])
+        f = inf.classify(set(c.table), rows)
+        total, low = inf.count(rows, f)
+        self.assertEqual(total, 10)
+        reach, base = inf.recovery(c, f, low)
+        _, ordered = inf.recovery(c, f, low, work=0)
+        old = inf.with_access(c, f, ordered, 3, work=0)
+        self.assertEqual(len(inf.commands(c, old)), 10)
+        self.assertEqual(sum(q.raw for q in base), 3)
+        self.assertEqual(inf.recovery(c, f, low, work=1)[1], old)
+        plan = inf.with_access(c, f, base, 3)
+        self.assertEqual([q.word for q in plan], [0, 3, 2, 1])
+        self.assertEqual([q.raw for q in plan], [False, True, True, True])
+        self.assertEqual(len(inf.commands(c, plan)), 5)
+        for q in cert.tradeoff(c, f, reach, base, plan, 3):
+            self.assertTrue(closes(q))
+
     def test_readback_binding(self):
         c, _, _, f = _pair()
         steps = inf.commands(c, inf.recovery(c, f, None)[1])

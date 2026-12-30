@@ -51,7 +51,7 @@ jobs:
           curl -fsSL --retry 2 "https://github.com/nazeeh111/WireWitness/releases/download/v0.11.0/$base.tar.gz" -o "build/$base.tar.gz"
           echo "95c61a4a26cb06ee1a01d171609e3afc87d88d485ff176fe37729e69008535ab  build/$base.tar.gz" | sha256sum --check -
           tar xzf "build/$base.tar.gz" -C build
-      - name: Recreate and replay the capture from the grant fixture in Icarus
+      - name: Verify both search paths against the native checks and the FPGA examples
         run: |
           set -euo pipefail
           export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
@@ -73,11 +73,11 @@ jobs:
           base=wirewitness-0.11.0-linux-x86_64
           export WIREWITNESS_KERNEL="$PWD/build/$base/build/wirewitness-kernel"
           export WIREWITNESS_REPLAY="$PWD/build/$base/build/wirewitness-replay"
+          python3 -B -m unittest discover -s tests -p test_trial_inference.py -v
           python3 -B -m unittest discover -s tests -p test_trial_diagnose.py -v
-          ./ww trial examples/trial/burst_window/project.json --keep-pins -o build/burst
-          python3 -B integration/burst_trial/oracle.py build/burst/report.json
-          echo "::notice title=experiment::Matched CLI and web and completed diagnosis and replay"
-      - name: Measure reset capacity on all five real controller projects
+          python3 -B integration/arbiter/readout.py --native
+          echo "::notice title=inference::Exploration, budget, rejection and readback checks passed"
+      - name: Compare search with the previous heuristic and unrestricted measurement oracle
         run: |
           set -euo pipefail
           export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
@@ -96,6 +96,52 @@ jobs:
           trap report EXIT
           : > build/action.log
           exec > >(tee -a build/action.log) 2>&1
-          python3 -B benchmarks/trial/controllers.py
+          /usr/bin/time -v python3 -B benchmarks/trial/recovery.py >build/recovery.json
+          python3 -B - <<'PY'
+          import json
+          from pathlib import Path
+          old=json.loads(Path("benchmarks/trial/recovery.json").read_text())
+          now=json.loads(Path("build/recovery.json").read_text())
+          for k,v in now["ordered"].items():
+              for field in old[k].keys() & v.keys():
+                  assert old[k][field]==v[field], (k,field,old[k][field],v[field])
+          print('::notice title=recovery::'+json.dumps(now,sort_keys=True))
+          PY
           git diff --exit-code
-          echo "::notice title=control::Reproduced every controller"
+      - name: Record the recovery result for independent reproduction
+        run: |
+          set -euo pipefail
+          export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
+          export PYTHONPATH="$GITHUB_WORKSPACE/src"
+          report() {
+            rc=$?
+            if [ "$rc" -ne 0 ];then
+              python3 -B - <<'ERROR_NOTE'
+          from pathlib import Path
+          txt=Path("build/action.log").read_text(errors="replace")[-3050:]
+          print("::error::"+txt.replace("%","%25").replace("\n","%0A").replace("\r","%0D"))
+          ERROR_NOTE
+            fi
+            exit "$rc"
+          }
+          trap report EXIT
+          : > build/action.log
+          exec > >(tee -a build/action.log) 2>&1
+          python3 -B - <<'PY'
+          import json,zlib,base64,hashlib
+          from pathlib import Path
+          src=Path('build/recovery.json')
+          if src.is_dir():
+              data=json.dumps({p.name:p.read_text() for p in sorted(src.iterdir()) if p.name!='report.html'}, separators=(',',':')).encode()
+          else:
+              data=src.read_bytes()
+          compressed=base64.b64encode(zlib.compress(data,level=9)).decode()
+          print("::notice title=recovery::ww-trial recovery "+hashlib.sha256(data).hexdigest()+" "+str(len(compressed)))
+          for start in range(0,len(compressed),3650):
+              head=f'recovery-{start}'
+              line=f'ww-trial-chunk recovery {start} '+compressed[start:start+3650]
+              if start<3650*9:
+                  print(f"::notice title={head}::{line}")
+              else:
+                  print(line)
+          PY
