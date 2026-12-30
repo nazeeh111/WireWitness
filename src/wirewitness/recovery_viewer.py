@@ -11,8 +11,10 @@ from .viewer import STATIC, archive, document, encoded
 
 
 def printable(trial, report, files):
+    clocks = len(trial.steps) + report.get("recovery", {}).get("clocks", 0)
     return (
-        sum(map(len, files.values())) <= MAX_DISPLAY_BYTES
+        clocks * (len(trial.pins) + len(trial.plant.inputs)) <= MAX_DISPLAY_BYTES
+        and sum(map(len, files.values())) <= MAX_DISPLAY_BYTES
         and len(trial.steps) <= MAX_DISPLAY_EDGES
         and report.get("recovery", {}).get("clocks", 0) <= MAX_DISPLAY_EDGES
     )
@@ -59,7 +61,11 @@ def model(diagnosis):
             for info, samples in zip(report["captures"], diagnosis.captured, strict=True)
         ],
         "steps": steps(trial["steps"]),
-        "observations": [{**r, "words": list(map(word, r["words"]))} for r in report["observations"]],
+        "observations": [
+            {k: r[k] for k in ("source", "edge", "signal", "value")} for r in report["observations"]
+        ],
+        "history": "history" in diagnosis.trial.project.cfg,
+        "answer": report["binding"].get("readback_sha256"),
         "initial": {
             **reasons(diagnosis.initial),
             "fits": diagnosis.initial["reference_fits"],

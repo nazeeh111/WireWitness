@@ -32,12 +32,24 @@ async function examine(frame, source, widths) {
     expect(text("title")==="Alarm recovered","missing identified result");
     expect(text("settled")==="15 / 15 known","wrong known count");
     expect(doc.querySelectorAll("#table .diff").length===8,"wrong number of differences");
-    const table=get("table").children;
+    const table=get("table").querySelectorAll("button");
+    expect(get("table").querySelector(".outside").textContent==="1111—","unreachable word");
+    expect(!text("lines").includes("…"),"clipped connector");
+    expect(text("command").includes("--history 0"),"missing history override");
     expect([...table].map(n=>n.lastChild.textContent[0]).join("")==="010101010101011","changed table");
     const selected=()=>get("lines").querySelector('button[aria-pressed="true"]');
     geometry();
     const downloads=[];
     const blobs=new Map();
+    // Inspect the bytes synchronously. Reading a Blob asynchronously can
+    // lose a race against headless Chrome's virtual time deadline.
+    const byBlob=new WeakMap();
+    win.Blob=class extends win.Blob {
+      constructor(parts,options) {
+        super(parts,options);
+        byBlob.set(this,parts[0]);
+      }
+    };
     win.URL.createObjectURL=blob=>{
       blobs.set(String(blobs.size),blob);
       return String(blobs.size-1);
@@ -56,9 +68,9 @@ async function examine(frame, source, widths) {
     for(const [i,name] of ["recovered.sv","diagnosis.zip","readback.sv"].entries()) {
       const [filename,blob]=downloads[i];
       const base64=i===1 ? data.bundle : data.sv[name];
-      const bytes=new Uint8Array(await blob.arrayBuffer());
+      const bytes=byBlob.get(blob);
       const original=atob(base64);
-      expect(filename===name && bytes.length===original.length &&
+      expect(filename===name && blob.size===original.length && bytes.length===original.length &&
         bytes.every((x,j)=>x===original.charCodeAt(j)),"changed file "+name);
     }
     for(let i=0;i<14;i++) {

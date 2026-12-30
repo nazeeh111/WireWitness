@@ -115,6 +115,7 @@ function panel() {
     "A single fixed alarm cannot explain these measurements." :
     "Pin word above, alarm bit below." + (k ? " ? means either value." : "") +
     (data.legal.some(differs) ? " ≠ marks a difference from the reference." : "") +
+    (domain.length>n ? " A dash marks an unreachable word." : "") +
     (data.pins.length ? "" : " ∅ is the empty input.");
   if(!facts.conflict) {
     for(const w of data.legal) {
@@ -126,6 +127,7 @@ function panel() {
     }
   }
   $("save").hidden = !!facts.conflict;
+  $("save").classList.add("primary");
   $("downloads").replaceChildren();
   let headline, message;
   if(facts.conflict) {
@@ -133,9 +135,9 @@ function panel() {
     message = "Verify reset, timing and pin order. Use the same device and configuration for every run. No monitor can be recovered from this evidence.";
   } else if(k) {
     headline = "Measure the missing bits";
-    message = "Run readback.sv on the same monitor. Its answers distinguish the remaining tables. The two example monitors agree with all initial readings and differ at the first test word.";
+    message = "Run readback.sv on the same monitor. Its answers distinguish the remaining tables. The example files agree on the capture. They differ only on " + label(planned.keys().next().value) + ". The trace follows your selection.";
     if(revealed) throw new Error("Incomplete readback");
-    if(data.final) message = "Switch to With readback to include the answers from the same monitor.";
+    if(data.final) message = "Choose With readback to include the recorded answers from the same monitor.";
     $("save").textContent = "Save readback.sv";
     $("save").onclick = () => download("readback.sv",data.sv["readback.sv"]);
     for(const file of ["maximum.sv","without.sv"]) {
@@ -151,7 +153,17 @@ function panel() {
   $("explain").textContent = message;
 }
 const words = new Map();
-for(const w of data.legal) {
+const dense = data.pins.length===4 && data.legal.length>=12;
+const domain = dense ? Array.from({length:16},(_,j)=>j.toString(2).padStart(4,"0")) : data.legal;
+$("table").classList.toggle("dense",dense);
+for(const w of domain) {
+  if(dense && !data.legal.includes(w)) {
+    const outside = el("div",undefined,"outside");
+    outside.append(el("span",w),el("span","—"));
+    outside.setAttribute("aria-label",w+", unreachable");
+    $("table").append(outside);
+    continue;
+  }
   const node = button($("table"),"",() => showWord(w));
   node.append(el("span",label(w)),el("strong"));
   words.set(w,node);
@@ -217,13 +229,13 @@ function draw(focus=false) {
     for(const [i] of trace.samples) desired.add(i);
   }
   const count = steps.length;
-  const slot = count < 100 ? 34 : count < 1000 ? 39 : 45;
+  const slot = Math.max(44,10 + Math.min(8,Math.max(data.pins.length,data.inputs.length))*8);
   const lines = $("lines");
   const space = lines.clientWidth - parseFloat(getComputedStyle(lines).getPropertyValue("--label"));
   const size = Math.max(1,Math.min(count,Math.floor(space / slot)));
   const start = Math.max(0,Math.min(edge-1-Math.floor(size/2),count-size));
   const indices = Array.from({length:size},(_,j) => start+j+1);
-  const textWidth = Math.max(3,Math.floor(space/size/8)-1);
+  const textWidth = Math.max(3,Math.floor((space/size-6)/8));
   const retainFocus = focus || lines.contains(document.activeElement);
   $("source").selectedIndex = source;
   $("cursor").textContent = `${edge} / ${count}`;
@@ -264,7 +276,8 @@ function draw(focus=false) {
     row(name,(i,s) => el("span",s ? bits(s[k],textWidth) : k===0 ? "rst" : "—",!s ? "blank" : ""));
   }
   const separator = () => lines.append(el("span",undefined,"boundary"));
-  function curve(name,values,other) {
+  const beforeRise = trace.end !== null && trace.end%10000===4000;
+  function curve(name,values,other,post) {
     const track = row(name,() => el("span"),other ? "compare" : "");
     const svg = document.createElementNS("http://www.w3.org/2000/svg","svg");
     const path = document.createElementNS(svg.namespaceURI,"path");
@@ -273,7 +286,8 @@ function draw(focus=false) {
     svg.setAttribute("preserveAspectRatio","none");
     svg.setAttribute("aria-hidden","true");
     if(other) svg.classList.add("other");
-    const d = indices.map((i,j) => `${j===0 ? "M0 " : "V"}${y(i)}H${(j+1)*32}`).join(" ");
+    const timed = post && beforeRise ? indices.filter(i => i<count) : indices;
+    const d = timed.map((i,j) => `${j===0 ? "M0 " : "V"}${y(i)}H${(j+1)*32}`).join(" ");
     path.setAttribute("d",d);
     path.setAttribute("vector-effect","non-scaling-stroke");
     svg.append(path);
@@ -293,7 +307,10 @@ function draw(focus=false) {
   }
   for(const [signal,k,suffix,phase] of [["alarm",2,"alarm","pre"],["sticky",3,"sticky","post"]]) {
     separator();
-    models.forEach((m,j) => curve(m.name + " " + suffix,m[signal],j===1));
+    for(const [j,m] of models.entries()) {
+      const tag = {Reference:"Ref", Recovered:"Learned"}[m.name] ?? m.name;
+      curve(tag + " " + suffix,m[signal],j===1,k===3);
+    }
     row((request ? "Ask " : "Read ") + phase,(i,s) => {
       const value = events.get(i+signal);
       if(value === undefined) return request && s && s[k] ? el("span","?","mark") : el("span","—","blank");
@@ -316,18 +333,18 @@ function draw(focus=false) {
   let detail = !s ? "Reset clears sticky for the next segment." :
     (s[0] ? "Drive " + s[0] + " · " : "") + "Pins " + label(s[1]) + ".";
   if(s && models.length) {
-    const before = trace.end !== null && edge===count && trace.end%10000===4000;
+    const before = beforeRise && edge===count;
     const predictions = models.map(m => m.name+" "+m.alarm[edge-1]+(before ? "" : "/"+m.sticky[edge-1]));
     detail += ` Predicted ${before ? "alarm" : "alarm/sticky"} · ${predictions.join(" · ")}.`;
   }
   $("sample").textContent = detail;
   $("phase").textContent = trace.end !== null ?
-    `Capture stopped at the first mismatch, ${number(trace.end)} ps. Only enabled readings count.` :
+    `Capture stopped at the first mismatch, ${number(trace.end)} ps${beforeRise ? ", before the rising edge" : ""}. Only enabled readings count.` :
     request ? "Proposed drive. ? marks a requested reading. No answer is used here." :
     `${number(trace.samples.length)} recorded ${trace.samples.length===1 ? "reading" : "readings"}. Alarm before the edge, sticky after it. A dash means unobserved.`;
   $("trace-note").textContent = facts.conflict ? "Conflicting evidence prevents a consistent prediction." :
     twin ? `Simulated A and B differ only on ${label(word)}. Select another ? in the table to change the pair.` :
-    "Lines are model predictions. Only the sample rows show readings.";
+    "Traces show model predictions. Only the sample rows show readings.";
   if(retainFocus) $("edge-"+edge).focus({preventScroll:true});
 }
 function refresh(focus=false) {
@@ -429,11 +446,13 @@ $("checked").textContent = `Both native Rattle programs checked ${data.questions
 const captures = data.captures.map((c,i) => `capture-${i+1}.vcd`);
 $("command").textContent = [
   "./ww trial-diagnose project.json trial",...captures,
+  ...(data.history ? ["--history","0"] : []),
   ...(data.budget === null ? [] : ["--raw-budget",data.budget]),
   ...(data.final ? ["--readback","readings.txt"] : []),
   "--replay diagnosis"
 ].join(" ");
 pair("hashes","Transcript SHA-256",data.transcript);
+if(data.answer) pair("hashes","Answers SHA-256",data.answer);
 data.captures.forEach((c,i) => pair("hashes",`VCD ${i+1} SHA-256`,c.vcd_sha256));
 selectStage(!!data.final);
 let width = $("lines").clientWidth;
