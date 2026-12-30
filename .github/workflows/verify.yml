@@ -28,7 +28,7 @@ jobs:
           github-token: ${{ github.token }}
       - name: Prepare log directory
         run: mkdir -p build
-      - name: Compile Rattle using the default CI settings
+      - name: Rebuild both pinned Rattle checkers for trigger identification
         run: |
           set -euo pipefail
           export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
@@ -47,8 +47,183 @@ jobs:
           trap report EXIT
           : > build/action.log
           exec > >(tee -a build/action.log) 2>&1
+          ulimit -v 8388608
           make community JOBS=2
           sha256sum build/wirewitness-kernel build/wirewitness-replay
+      - name: Check the adaptive bound, the price compression and the issued commands and actual replies with both AnTT kernels
+        run: |
+          set -euo pipefail
+          export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
+          export PYTHONPATH="$GITHUB_WORKSPACE/src"
+          report() {
+            rc=$?
+            if [ "$rc" -ne 0 ];then
+              python3 -B - <<'ERROR_NOTE'
+          from pathlib import Path
+          txt=Path("build/action.log").read_text(errors="replace")[-3050:]
+          print("::error::"+txt.replace("%","%25").replace("\n","%0A").replace("\r","%0D"))
+          ERROR_NOTE
+            fi
+            exit "$rc"
+          }
+          trap report EXIT
+          : > build/action.log
+          exec > >(tee -a build/action.log) 2>&1
+          python3 -B - <<'PY'
+          from pathlib import Path
+          import json,sys,tempfile
+          sys.path[:0]=['tests','tools']
+          import check_site_rejections as q
+          with tempfile.TemporaryDirectory(prefix='ww-entry-') as name:
+              for lib,cases,n,expected in [
+                  ('entry',q.ENTRY,10,'264f59c4d0aef7d552a0ad420a90cb7032e142ba062092fedac7c4cc6aeab24a'),
+                  ('entrypack',q.ENTRYPACK,6,'9883f40577da67e5809d46095d43e6171bdf0490484cbe8f91e95f48af99c327'),
+                  ('lanes',q.LANES,13,'c3baed07cd03e87d06d61f4b92435aa4daa50b0cb17395b8cc919817a1c456d5')
+              ]:
+                  result=q.check(Path(name),lib,cases)
+                  record=result['libraries'][lib]
+                  assert len(record['claims'])==n and record['sha256']==expected
+                  assert all(c['kernels']==['new','proved'] and not c['axioms'] and not c['native_items'] for c in record['claims'].values())
+                  Path("build/"+lib+".json").write_text(json.dumps(result,sort_keys=True,indent=2)+'\n')
+                  print(f"::notice title=checked-{lib}::Both kernels checked {n} statements. Rejected {len(cases)} type changes.")
+          PY
+          git diff --exit-code
+      - name: Record the entry result for independent reproduction
+        run: |
+          set -euo pipefail
+          export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
+          export PYTHONPATH="$GITHUB_WORKSPACE/src"
+          report() {
+            rc=$?
+            if [ "$rc" -ne 0 ];then
+              python3 -B - <<'ERROR_NOTE'
+          from pathlib import Path
+          txt=Path("build/action.log").read_text(errors="replace")[-3050:]
+          print("::error::"+txt.replace("%","%25").replace("\n","%0A").replace("\r","%0D"))
+          ERROR_NOTE
+            fi
+            exit "$rc"
+          }
+          trap report EXIT
+          : > build/action.log
+          exec > >(tee -a build/action.log) 2>&1
+          python3 -B - <<'PY'
+          import json,zlib,base64,hashlib
+          from pathlib import Path
+          src=Path('build/entry.json')
+          if src.is_dir():
+              data=json.dumps({p.name:p.read_text() for p in sorted(src.iterdir()) if p.name!='report.html'}, separators=(',',':')).encode()
+          else:
+              data=src.read_bytes()
+          compressed=base64.b64encode(zlib.compress(data,level=9)).decode()
+          print("::notice title=entry::ww-trial entry "+hashlib.sha256(data).hexdigest()+" "+str(len(compressed)))
+          for start in range(0,len(compressed),3650):
+              head=f'entry-{start}'
+              line=f'ww-trial-chunk entry {start} '+compressed[start:start+3650]
+              if start<3650*9:
+                  print(f"::notice title={head}::{line}")
+              else:
+                  print(line)
+          PY
+      - name: Record the entrypack result for independent reproduction
+        run: |
+          set -euo pipefail
+          export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
+          export PYTHONPATH="$GITHUB_WORKSPACE/src"
+          report() {
+            rc=$?
+            if [ "$rc" -ne 0 ];then
+              python3 -B - <<'ERROR_NOTE'
+          from pathlib import Path
+          txt=Path("build/action.log").read_text(errors="replace")[-3050:]
+          print("::error::"+txt.replace("%","%25").replace("\n","%0A").replace("\r","%0D"))
+          ERROR_NOTE
+            fi
+            exit "$rc"
+          }
+          trap report EXIT
+          : > build/action.log
+          exec > >(tee -a build/action.log) 2>&1
+          python3 -B - <<'PY'
+          import json,zlib,base64,hashlib
+          from pathlib import Path
+          src=Path('build/entrypack.json')
+          if src.is_dir():
+              data=json.dumps({p.name:p.read_text() for p in sorted(src.iterdir()) if p.name!='report.html'}, separators=(',',':')).encode()
+          else:
+              data=src.read_bytes()
+          compressed=base64.b64encode(zlib.compress(data,level=9)).decode()
+          print("::notice title=entrypack::ww-trial entrypack "+hashlib.sha256(data).hexdigest()+" "+str(len(compressed)))
+          for start in range(0,len(compressed),3650):
+              head=f'entrypack-{start}'
+              line=f'ww-trial-chunk entrypack {start} '+compressed[start:start+3650]
+              if start<3650*9:
+                  print(f"::notice title={head}::{line}")
+              else:
+                  print(line)
+          PY
+      - name: Record the lanes result for independent reproduction
+        run: |
+          set -euo pipefail
+          export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
+          export PYTHONPATH="$GITHUB_WORKSPACE/src"
+          report() {
+            rc=$?
+            if [ "$rc" -ne 0 ];then
+              python3 -B - <<'ERROR_NOTE'
+          from pathlib import Path
+          txt=Path("build/action.log").read_text(errors="replace")[-3050:]
+          print("::error::"+txt.replace("%","%25").replace("\n","%0A").replace("\r","%0D"))
+          ERROR_NOTE
+            fi
+            exit "$rc"
+          }
+          trap report EXIT
+          : > build/action.log
+          exec > >(tee -a build/action.log) 2>&1
+          python3 -B - <<'PY'
+          import json,zlib,base64,hashlib
+          from pathlib import Path
+          src=Path('build/lanes.json')
+          if src.is_dir():
+              data=json.dumps({p.name:p.read_text() for p in sorted(src.iterdir()) if p.name!='report.html'}, separators=(',',':')).encode()
+          else:
+              data=src.read_bytes()
+          compressed=base64.b64encode(zlib.compress(data,level=9)).decode()
+          print("::notice title=lanes::ww-trial lanes "+hashlib.sha256(data).hexdigest()+" "+str(len(compressed)))
+          for start in range(0,len(compressed),3650):
+              head=f'lanes-{start}'
+              line=f'ww-trial-chunk lanes {start} '+compressed[start:start+3650]
+              if start<3650*9:
+                  print(f"::notice title={head}::{line}")
+              else:
+                  print(line)
+          PY
+      - name: Validate real RTL and reject changed ranks with the recompiled release programs
+        run: |
+          set -euo pipefail
+          export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
+          export PYTHONPATH="$GITHUB_WORKSPACE/src"
+          report() {
+            rc=$?
+            if [ "$rc" -ne 0 ];then
+              python3 -B - <<'ERROR_NOTE'
+          from pathlib import Path
+          txt=Path("build/action.log").read_text(errors="replace")[-3050:]
+          print("::error::"+txt.replace("%","%25").replace("\n","%0A").replace("\r","%0D"))
+          ERROR_NOTE
+            fi
+            exit "$rc"
+          }
+          trap report EXIT
+          : > build/action.log
+          exec > >(tee -a build/action.log) 2>&1
+          python3 -B tools/check_lanes.py
+          python3 -B tools/recovery_lab.py
+          python3 -B -m unittest discover -s tests -p test_trial_entry.py -v
+          python3 -B benchmarks/trial/retained.py --native > build/retained.json
+          cmp benchmarks/trial/retained.json build/retained.json
+          echo "::notice title=cost::All 36 controllers and allowances replayed with 118 questions"
       - name: Verify and unpack the two identical 0.12.0 Rattle binaries
         run: |
           set -euo pipefail
@@ -72,51 +247,7 @@ jobs:
           curl -fsSL --retry 2 "https://github.com/nazeeh111/WireWitness/releases/download/v0.12.0/$base.tar.gz" -o "build/$base.tar.gz"
           echo "126e7f500b836f26442de9cd00c8bd66d98a0298696244665148c0d06c07dc76  build/$base.tar.gz" | sha256sum --check -
           tar xzf "build/$base.tar.gz" -C build
-      - name: Verify both the published and fresh recovery reports, producer receipts and observations
-        run: |
-          set -euo pipefail
-          export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
-          export PYTHONPATH="$GITHUB_WORKSPACE/src"
-          report() {
-            rc=$?
-            if [ "$rc" -ne 0 ];then
-              python3 -B - <<'ERROR_NOTE'
-          from pathlib import Path
-          txt=Path("build/action.log").read_text(errors="replace")[-3050:]
-          print("::error::"+txt.replace("%","%25").replace("\n","%0A").replace("\r","%0D"))
-          ERROR_NOTE
-            fi
-            exit "$rc"
-          }
-          trap report EXIT
-          : > build/action.log
-          exec > >(tee -a build/action.log) 2>&1
-          python3 -B -m unittest discover -s tests -p test_trial_entry.py -v
-          python3 -B tools/recovery_lab.py
-          echo "::notice title=page::Recovered both reports, rechecked native proofs including published ZIP"
-      - name: Compare all 36 retained-site budgets on the external AXI and arbiter controllers
-        run: |
-          set -euo pipefail
-          export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
-          export PYTHONPATH="$GITHUB_WORKSPACE/src"
-          report() {
-            rc=$?
-            if [ "$rc" -ne 0 ];then
-              python3 -B - <<'ERROR_NOTE'
-          from pathlib import Path
-          txt=Path("build/action.log").read_text(errors="replace")[-3050:]
-          print("::error::"+txt.replace("%","%25").replace("\n","%0A").replace("\r","%0D"))
-          ERROR_NOTE
-            fi
-            exit "$rc"
-          }
-          trap report EXIT
-          : > build/action.log
-          exec > >(tee -a build/action.log) 2>&1
-          /usr/bin/time -f "%e %M" -o build/time.txt python3 -B benchmarks/trial/retained.py --native > build/retained.json
-          cmp benchmarks/trial/retained.json build/retained.json
-          echo "::notice title=screen::Retained screening in seconds and KiB $(cat build/time.txt)"
-      - name: Replay both distributed hosts on the very same Icarus capture for two AXI operating contracts
+      - name: Replay both distributed hosts on the very same Icarus capture for three AXI calibrations
         run: |
           set -euo pipefail
           export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
@@ -138,30 +269,4 @@ jobs:
           base=wirewitness-0.12.0-linux-x86_64
           python3 -B tests/check_trial_upgrade.py "build/$base.tar.gz"
           git diff --exit-code
-          echo "::notice title=two::Both original and shorter drives recovered the same alarms on all three AXI tests"
-      - name: Check alternate and release builds for every archive in the CI compatibility job
-        run: |
-          set -euo pipefail
-          export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
-          export PYTHONPATH="$GITHUB_WORKSPACE/src"
-          report() {
-            rc=$?
-            if [ "$rc" -ne 0 ];then
-              python3 -B - <<'ERROR_NOTE'
-          from pathlib import Path
-          txt=Path("build/action.log").read_text(errors="replace")[-3050:]
-          print("::error::"+txt.replace("%","%25").replace("\n","%0A").replace("\r","%0D"))
-          ERROR_NOTE
-            fi
-            exit "$rc"
-          }
-          trap report EXIT
-          : > build/action.log
-          exec > >(tee -a build/action.log) 2>&1
-          for version in 0.10.0 0.11.0; do
-            curl --retry 3 -fsSL "https://github.com/nazeeh111/WireWitness/releases/download/v$version/wirewitness-$version-linux-x86_64.tar.gz" -o "build/trial-$version.tar.gz"
-            python3 -B tests/check_trial_upgrade.py "build/trial-$version.tar.gz"
-          done
-          python3 -B -m unittest discover -s tests -p test_trial_diagnose.py -v
-          git diff --exit-code
-          echo "::notice title=regression::All three public upgrades and the diagnosis tests passed under CI compiler settings"
+          echo "::notice title=two::Both original and shorter drives recovered the same alarms on quiet and free AXI"

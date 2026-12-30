@@ -133,30 +133,16 @@ CUTOFF = [
 ]
 
 ENTRY = [
-    (
-        "Lib.antt",
-        "settle",
-        "b - (d + t) ≤ suc (a - d)",
-        "b - d ≤ suc (a - d)",
-    ),
+    ("Lib.antt", "settle", "b - (d + t) ≤ suc (a - d)", "b - d ≤ suc (a - d)"),
     (
         "Lib.antt",
         "stay",
-        "forced w ≡ true → q t ≤ suc (q s)",
-        "forced w ≡ true → q t ≤ suc (suc (q s))",
+        "room t (quiet clean (forced w)) b ≤ suc (room s clean a)",
+        "room t (quiet clean (forced w)) b ≤ room s clean a",
     ),
-    (
-        "Lib.antt",
-        "affordable",
-        "p x ≤ suc (h x s) + tax",
-        "p x ≤ suc (suc (h x s)) + tax",
-    ),
-    (
-        "Lib.antt",
-        "paid-step",
-        "(x ≡ w → ⊥) → h x t ≡ 0",
-        "(x ≡ w → ⊥) → h x t ≡ 1",
-    ),
+    ("Lib.antt", "affordable", "p x + r t x ≤ suc (q s)", "p x ≤ suc (q s)"),
+    ("Lib.antt", "affordable", "p x + r t x ≤ suc (h x s)", "p x ≤ suc (h x s)"),
+    ("Lib.antt", "paid-step", "h x t ≤ r t w", "h x t ≤ suc (r t w)"),
     (
         "Lib.antt",
         "net-step",
@@ -166,15 +152,10 @@ ENTRY = [
     (
         "Lib.antt",
         "joint-cut",
-        "Tariff = (q root ≤ 1)",
-        "Tariff = (q root ≤ 2)",
+        "Cut arc root eq goal forced limit (total p xs - tax * limit) net",
+        "Cut arc root eq goal forced limit (suc (total p xs - tax * limit)) net",
     ),
-    (
-        "Lib.antt",
-        "joint",
-        "total p xs - tax * limit ≤ k",
-        "total p xs ≤ k",
-    ),
+    ("Lib.antt", "joint-residual", "total p xs - tax * limit ≤ k", "total p xs ≤ k"),
 ]
 
 ENTRYPACK = [
@@ -208,6 +189,27 @@ ENTRYPACK = [
         "(p w ≤ suc (level w s) + tax)",
         "(p w ≤ suc (level w s) + suc tax)",
     ),
+    ("Lib.antt", "remain", "choose (eq (key t) x) (peak t) (base t) ≤ n", "base t ≤ n"),
+    ("Lib.antt", "expand-residual", "(p w + r t w ≤ suc (q s))", "(p w ≤ suc (q s))"),
+    (
+        "Lib.antt",
+        "expand-residual",
+        "(p w + r t w ≤ suc (level w s) + tax)",
+        "(p w ≤ suc (level w s) + tax)",
+    ),
+]
+
+LANES = [
+    ("Model.antt", "minimum", "28 ≤ k\nminimum t", "29 ≤ k\nminimum t"),
+    ("Model.antt", "optimal", "(total direct sites ≡ 7)", "(total direct sites ≡ 6)"),
+    (
+        "Bytes.antt",
+        "issued",
+        "40,50,44,32,49,39,98,48,44,32,51,39,98,48,48,48,44,32,52,39,98,48,48,48,48,44,32,49,39,98,48,44,32,49,39,98,49,41,59,10 ],",
+        "40,50,44,32,49,39,98,48,44,32,51,39,98,48,48,48,44,32,52,39,98,48,48,48,48,44,32,49,39,98,48,44,32,49,39,98,48,41,59,10 ],",
+    ),
+    ("Bytes.antt", "recorded", "48,48,48,48,32,48,10", "48,48,48,48,32,49,10"),
+    ("Lib.antt", "aligned", "cond t.2 (Aligned select ts)", "cond t.2 (Aligned (hold 0) ts)"),
 ]
 
 ELEVEN = [
@@ -284,4 +286,5 @@ if __name__ == "__main__":
         check(Path(name), "cutoff", CUTOFF)
         check(Path(name), "entry", ENTRY)
         check(Path(name), "entrypack", ENTRYPACK)
+        check(Path(name), "lanes", LANES)
         check(Path(name), "eleven", ELEVEN)

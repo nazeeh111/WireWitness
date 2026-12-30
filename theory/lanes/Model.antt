@@ -1,0 +1,520 @@
+from lanes.Bytes use commands, responses
+-- A concrete sharp bound for the controller with seven diagnostic lanes.
+-- State identifiers and distance rows follow the checked entry certificate.
+from std.Bool use Bool, true, false, cond, not, false≢true, true≢false
+from std.List use List, [], ◌∷◌, length, get_or, ◌++◌, cons-eq-cons, append_cancel_left
+from std.Logic use inl, inr
+from std.Nat use ℕ, zero, suc, pred, beq, ◌-◌, zero-mul, ◌≤◌, le_refl, zero-le, suc-le-suc
+from std.Path use refl, sym, subst, ap, ◌≡◌, ◌∙◌
+from firsthit use Listed, total
+from disjoint use Site, reading
+from packing use Trace
+from diagnose use Matches, Flexible, maximum
+from strategy use Unique, Strategy, Exact, path, direct, Plan, schedule, certify, decoder, Agree, Identifies, fixed-path, fixed
+from clock use Paid, clocks
+from entry use Tariff, joint
+from entrypack use choose, level, expand
+
+abbrev stop : ℕ → Bool
+stop zero = false
+stop (suc n) = true
+
+abbrev lift : (m n : ℕ) → Dec (m ≡ n) → Dec (suc m ≡ suc n)
+lift m n (yes here) = yes (ap suc here)
+lift m n (no miss) = no (λ eq. miss (ap pred eq))
+
+abbrev pub equal : (m n : ℕ) → Dec (m ≡ n)
+equal zero zero = yes refl
+equal zero (suc n) = no (λ eq. false≢true (ap stop eq))
+equal (suc m) zero = no (λ eq. true≢false (ap stop eq))
+equal (suc m) (suc n) = lift m n (equal m n)
+
+mod _ {A : Type 0} where
+    abbrev pub Every : (A → Type 0) → List A → Type 0
+    Every p [] = Unit {0}
+    Every p (x ∷ xs) = p x × Every p xs
+
+    pub on : (p : A → Type 0) (xs : List A) → Every p xs → (x : A) → Listed x xs → p x
+    on p [] all x bad = absurd bad
+    on p (y ∷ ys) all x (inl here) = subst p (sym here) all.0
+    on p (y ∷ ys) all x (inr rest) = on p ys all.1 x rest
+
+    at-row : (p : A → Type 0) (xs : List A) → Every p xs →
+        (n : ℕ) (d : A) → p d → p (get_or xs n d)
+    at-row p [] all n d valid = valid
+    at-row p (x ∷ xs) all zero d valid = all.0
+    at-row p (x ∷ xs) all (suc n) d valid = at-row p xs all.1 n d valid
+
+abbrev pub member : (x : ℕ) (xs : List ℕ) → Dec (Listed x xs)
+member x [] = no (λ bad. bad)
+member x (y ∷ ys) = elim (equal x y) [
+    yes here ↦ yes (inl here)
+  | no apart ↦ elim (member x ys) [
+        yes rest ↦ yes (inr rest)
+      | no miss ↦ no (λ at. elim at [ inl same ↦ apart same | inr found ↦ miss found ]) ] ]
+
+abbrev pub truth : {A : Type 0} → Dec A → Bool
+truth (yes here) = true
+truth (no miss) = false
+
+pub decided : {A : Type 0} (d : Dec A) → truth d ≡ true → A
+decided (yes here) ok = here
+decided (no miss) ok = absurd (false≢true ok)
+
+holds : {A : Type 0} (d : Dec A) → A → truth d ≡ true
+holds (yes here) ok = refl
+holds (no miss) ok = absurd (miss ok)
+
+abbrev Fresh : List ℕ → Type 0
+Fresh [] = Unit {0}
+Fresh (x ∷ xs) = (truth (member x xs) ≡ false) × Fresh xs
+
+unique : (xs : List ℕ) → Fresh xs → Unique xs
+unique [] ok = tt
+unique (x ∷ xs) ok = (λ at. false≢true (sym ok.0 ∙ holds (member x xs) at), unique xs ok.1)
+
+abbrev pub words : List ℕ
+words = [ 0,7,1,8,2,9,3,10,4,11,5,12,6,13 ]
+
+abbrev goal : ℕ → Bool
+goal w = truth (member w words)
+
+listed : (w : ℕ) → goal w ≡ true → Listed w words
+listed w = decided (member w words)
+
+active : (w : ℕ) → Listed w words → goal w ≡ true
+active w = holds (member w words)
+
+pub distinct : Unique words
+distinct = unique words
+    (refl,(refl,(refl,(refl,(refl,(refl,(refl,
+    (refl,(refl,(refl,(refl,(refl,(refl,(refl,tt))))))))))))))
+
+-- The initial controller state is zero. Each lane has two more states.
+-- The first edge chooses a lane, the second emits 14, and the third
+-- repeats its terminal word. There are no other non-reset edges.
+abbrev pub Edge : Type 0
+Edge = ℕ × ℕ × ℕ
+
+abbrev pub edges : List Edge
+edges = [
+    (0,0,6), (6,14,10), (10,7,10),
+    (0,1,5), (5,14,14), (14,8,14),
+    (0,2,3), (3,14,4), (4,9,4),
+    (0,3,1), (1,14,2), (2,10,2),
+    (0,4,7), (7,14,11), (11,11,11),
+    (0,5,9), (9,14,12), (12,12,12),
+    (0,6,8), (8,14,13), (13,13,13) ]
+
+abbrev pub arc : ℕ → ℕ → ℕ → Type 0
+arc s w t = Listed (s,w,t) edges
+
+-- Rank row fields are base, exceptional word, peak and quiet rank.
+abbrev Row : Type 0
+Row = ℕ × ℕ × ℕ × ℕ
+
+abbrev pub ranks : List Row
+ranks = [
+    (1,0,1,1), (0,3,2,16), (0,10,1,16), (0,2,2,16), (0,9,1,16),
+    (0,1,2,16), (0,0,2,16), (0,4,2,16), (0,6,2,16), (0,5,2,16),
+    (0,7,1,16), (0,11,1,16), (0,12,1,16), (0,13,1,16), (0,8,1,16) ]
+
+abbrev row : ℕ → Row
+row n = get_or ranks n (0,0,0,0)
+
+abbrev base : ℕ → ℕ
+base s = (row s).0
+
+abbrev key : ℕ → ℕ
+key s = (row s).1
+
+abbrev peak : ℕ → ℕ
+peak s = (row s).2
+
+abbrev quiet : ℕ → ℕ
+quiet s = (row s).3
+
+abbrev ordered : Row → Type 0
+ordered r = (r.0 ≤ r.2) × (r.2 ≤ r.3)
+
+first : 1 ≤ 16
+first = suc-le-suc zero-le
+
+second : 2 ≤ 16
+second = suc-le-suc (suc-le-suc zero-le)
+
+all-rows : Every ordered ranks
+all-rows = ((le_refl 1,le_refl 1),
+    ((zero-le,second),((zero-le,first),((zero-le,second),((zero-le,first),
+    ((zero-le,second),((zero-le,second),((zero-le,second),((zero-le,second),
+    ((zero-le,second),((zero-le,first),((zero-le,first),((zero-le,first),
+    ((zero-le,first),((zero-le,first),tt)))))))))))))))
+
+at-state : (s : ℕ) → ordered (row s)
+at-state s = at-row ordered ranks all-rows s (0,0,0,0) (zero-le,zero-le)
+
+abbrev fee : ℕ → ℕ
+fee w = 2
+
+abbrev off : ℕ → Bool
+off w = false
+
+abbrev gap : ℕ → ℕ → ℕ
+gap = level equal base key peak
+
+abbrev Local : Edge → Type 0
+Local (s,w,t) =
+    (base t ≤ suc (base s)) × (peak t ≤ suc (gap (key t) s)) ×
+    (Listed w words → (choose (equal (key t) w) (peak t) (base t) ≡ 0) ×
+        (fee w ≤ suc (quiet s)) × (fee w ≤ suc (gap w s)))
+
+no-cal : Listed 14 words → ⊥
+no-cal at = false≢true (active 14 at)
+
+all-moves : Every Local edges
+all-moves =
+    ((zero-le,le_refl 2,λ _. (refl,le_refl 2,le_refl 2)),
+    ((zero-le,le_refl 1,λ at. absurd (no-cal at)),
+    ((zero-le,suc-le-suc zero-le,λ _. (refl,suc-le-suc (suc-le-suc zero-le),le_refl 2)),
+    ((zero-le,le_refl 2,λ _. (refl,le_refl 2,le_refl 2)),
+    ((zero-le,le_refl 1,λ at. absurd (no-cal at)),
+    ((zero-le,suc-le-suc zero-le,λ _. (refl,suc-le-suc (suc-le-suc zero-le),le_refl 2)),
+    ((zero-le,le_refl 2,λ _. (refl,le_refl 2,le_refl 2)),
+    ((zero-le,le_refl 1,λ at. absurd (no-cal at)),
+    ((zero-le,suc-le-suc zero-le,λ _. (refl,suc-le-suc (suc-le-suc zero-le),le_refl 2)),
+    ((zero-le,le_refl 2,λ _. (refl,le_refl 2,le_refl 2)),
+    ((zero-le,le_refl 1,λ at. absurd (no-cal at)),
+    ((zero-le,suc-le-suc zero-le,λ _. (refl,suc-le-suc (suc-le-suc zero-le),le_refl 2)),
+    ((zero-le,le_refl 2,λ _. (refl,le_refl 2,le_refl 2)),
+    ((zero-le,le_refl 1,λ at. absurd (no-cal at)),
+    ((zero-le,suc-le-suc zero-le,λ _. (refl,suc-le-suc (suc-le-suc zero-le),le_refl 2)),
+    ((zero-le,le_refl 2,λ _. (refl,le_refl 2,le_refl 2)),
+    ((zero-le,le_refl 1,λ at. absurd (no-cal at)),
+    ((zero-le,suc-le-suc zero-le,λ _. (refl,suc-le-suc (suc-le-suc zero-le),le_refl 2)),
+    ((zero-le,le_refl 2,λ _. (refl,le_refl 2,le_refl 2)),
+    ((zero-le,le_refl 1,λ at. absurd (no-cal at)),
+    ((zero-le,suc-le-suc zero-le,λ _. (refl,suc-le-suc (suc-le-suc zero-le),le_refl 2)),
+    tt)))))))))))))))))))))
+
+priced : (s w t : ℕ) → arc s w t → Local (s,w,t)
+priced s w t = on Local edges all-moves (s,w,t)
+
+pub price : Tariff arc 0 words fee gap quiet 0 off
+price = expand equal base key peak (λ s. (at-state s).0) arc 0 words fee quiet 0 off
+    (le_refl 1) (λ s. (at-state s).1)
+    (λ s w t e. (priced s w t e).0)
+    (λ s w t e. (priced s w t e).1)
+    (λ s w t e never. absurd (false≢true never))
+    (λ s w t e at. ((priced s w t e).2 at).0)
+    (λ s w t e at. (((priced s w t e).2 at).1, ((priced s w t e).2 at).2))
+
+-- Quantifying over traces includes every repeat count in HOLD and every
+-- prefix ending before HOLD. The third field witnesses the reset source.
+abbrev pub Run : Type 0
+Run = (xs : List ℕ) × (s : ℕ) × Trace arc (λ z. z ≡ 0) s xs
+
+abbrev pub drive : Run → List ℕ
+drive d = d.0
+
+traces : (d : Run) → (t : ℕ) × Trace arc (λ z. z ≡ 0) t (drive d)
+traces d = (d.1,d.2)
+
+-- Edge 31 of the original drive ends the prefix 0,14.
+-- Its only enabled reading is a direct high, on 14.
+abbrev sample : Run
+sample = ([ 14,0 ],10,(6,inr (inl refl),(0,inl refl,refl)))
+
+abbrev pub prior : List (Site Run)
+prior = [ (sample,0,true) ]
+
+abbrev pub legal : ℕ → Type 0
+legal w = Listed w (14 ∷ words)
+
+pub flexible : (w : ℕ) → Listed w words → legal w × Flexible drive [] prior w
+flexible w at = (inr at,((λ x. not (goal x)),(λ x. true),
+    (tt,(refl,tt)),(tt,(refl,tt)),ap not (active w at),refl))
+
+free-listed : (w : ℕ) → legal w → Flexible drive [] prior w → Listed w words
+free-listed w (inl here) free = absurd (false≢true
+    (sym free.4 ∙ ap free.0 here ∙ free.2.1.0))
+free-listed w (inr at) free = at
+
+abbrev pub Correct : Strategy Run ℕ → Type 0
+Correct = Exact drive [] prior equal legal
+
+-- The surcharge vanishes on this controller. More direct access
+-- than seven therefore cannot buy a shorter exact identification.
+pub minimum : (t : Strategy Run ℕ) → Correct t →
+    (run : (ℕ → Bool) → List Run) (limit k : ℕ) →
+    ((g : ℕ → Bool) → Matches drive [] prior g →
+        Paid drive (path drive t g) (run g) ×
+        (total direct (path drive t g) ≤ limit) × (clocks drive (run g) ≤ k)) →
+    28 ≤ k
+minimum t exact run limit k promise =
+    let bound = joint arc 0 words fee gap quiet 0 off equal goal distinct price
+            listed active drive [] prior (λ w. refl) traces legal flexible
+            0 (inl refl) t exact run limit k promise in
+    subst (λ n. 28 - n ≤ k) (zero-mul limit) bound
+
+-- A complete follow-up: reset, sample the first word through sticky,
+-- pass calibration and sample the terminal word directly.
+abbrev lane : (a b x y : ℕ) → arc 0 a x → arc x 14 y → arc y b y → Run
+lane a b x y one two three = ([ b,14,a ],y,(y,three,(x,two,(0,one,refl))))
+
+abbrev r0 : Run
+r0 = lane 0 7 6 10
+    (inl refl)
+    (inr (inl refl))
+    (inr (inr (inl refl)))
+
+abbrev r1 : Run
+r1 = lane 1 8 5 14
+    (inr (inr (inr (inl refl))))
+    (inr (inr (inr (inr (inl refl)))))
+    (inr (inr (inr (inr (inr (inl refl))))))
+
+abbrev r2 : Run
+r2 = lane 2 9 3 4
+    (inr (inr (inr (inr (inr (inr (inl refl)))))))
+    (inr (inr (inr (inr (inr (inr (inr (inl refl))))))))
+    (inr (inr (inr (inr (inr (inr (inr (inr (inl refl)))))))))
+
+abbrev r3 : Run
+r3 = lane 3 10 1 2
+    (inr (inr (inr (inr (inr (inr (inr (inr (inr (inl refl))))))))))
+    (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inl refl)))))))))))
+    (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inl refl))))))))))))
+
+abbrev r4 : Run
+r4 = lane 4 11 7 11
+    (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inl refl)))))))))))))
+    (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inl refl))))))))))))))
+    (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inl refl)))))))))))))))
+
+abbrev r5 : Run
+r5 = lane 5 12 9 12
+    (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inl refl))))))))))))))))
+    (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inl refl)))))))))))))))))
+    (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inl refl))))))))))))))))))
+
+abbrev r6 : Run
+r6 = lane 6 13 8 13
+    (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inl refl)))))))))))))))))))
+    (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inl refl))))))))))))))))))))
+    (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inl refl)))))))))))))))))))))
+
+abbrev pub order : List Run
+order = [ r0,r1,r2,r3,r4,r5,r6 ]
+
+abbrev pick : ℕ → Site Run
+pick w = get_or [
+    (r0,2,false), (r1,2,false), (r2,2,false), (r3,2,false), (r4,2,false), (r5,2,false), (r6,2,false),
+    (r0,0,true), (r1,0,true), (r2,0,true), (r3,0,true), (r4,0,true), (r5,0,true), (r6,0,true) ] w (r0,0,true)
+
+abbrev pub sites : List (Site Run)
+sites = schedule drive [] prior equal pick words
+
+pub paid : Paid drive sites order
+paid = on (λ (s : Site Run). Listed s.0 order) sites
+    (inl refl,
+    (inl refl,
+    (inr (inl refl),
+    (inr (inl refl),
+    (inr (inr (inl refl)),
+    (inr (inr (inl refl)),
+    (inr (inr (inr (inl refl))),
+    (inr (inr (inr (inl refl))),
+    (inr (inr (inr (inr (inl refl)))),
+    (inr (inr (inr (inr (inl refl)))),
+    (inr (inr (inr (inr (inr (inl refl))))),
+    (inr (inr (inr (inr (inr (inl refl))))),
+    (inr (inr (inr (inr (inr (inr (inl refl)))))),
+    (inr (inr (inr (inr (inr (inr (inl refl)))))),
+    tt))))))))))))))
+
+plans : Every (λ x. Plan drive [] prior equal x (pick x)) words
+plans =
+    (([],refl,λ low w at. absurd at),
+    (([ 14,0 ],refl,λ bad. absurd (true≢false bad)),
+    (([],refl,λ low w at. absurd at),
+    (([ 14,1 ],refl,λ bad. absurd (true≢false bad)),
+    (([],refl,λ low w at. absurd at),
+    (([ 14,2 ],refl,λ bad. absurd (true≢false bad)),
+    (([],refl,λ low w at. absurd at),
+    (([ 14,3 ],refl,λ bad. absurd (true≢false bad)),
+    (([],refl,λ low w at. absurd at),
+    (([ 14,4 ],refl,λ bad. absurd (true≢false bad)),
+    (([],refl,λ low w at. absurd at),
+    (([ 14,5 ],refl,λ bad. absurd (true≢false bad)),
+    (([],refl,λ low w at. absurd at),
+    (([ 14,6 ],refl,λ bad. absurd (true≢false bad)),
+    tt))))))))))))))
+
+abbrev Silent : Edge → Type 0
+Silent (s,w,t) = (s ≡ 0) → (pick w).2 ≡ false
+
+later : {s : ℕ} → (suc s ≡ 0) → {A : Type 0} → A
+later bad = absurd (true≢false (ap stop bad))
+
+start-only : Every Silent edges
+start-only =
+    ((λ _. refl),
+    ((λ bad. later bad),
+    ((λ bad. later bad),
+    ((λ _. refl),
+    ((λ bad. later bad),
+    ((λ bad. later bad),
+    ((λ _. refl),
+    ((λ bad. later bad),
+    ((λ bad. later bad),
+    ((λ _. refl),
+    ((λ bad. later bad),
+    ((λ bad. later bad),
+    ((λ _. refl),
+    ((λ bad. later bad),
+    ((λ bad. later bad),
+    ((λ _. refl),
+    ((λ bad. later bad),
+    ((λ bad. later bad),
+    ((λ _. refl),
+    ((λ bad. later bad),
+    ((λ bad. later bad),
+    tt)))))))))))))))))))))
+
+abbrev start : ℕ → Type 0
+start s = s ≡ 0
+
+-- Direct sites have no outgoing edge at reset. After one move,
+-- sticky on the maximum survivor is already high.
+blocked : (x : ℕ) → Listed x words → (pick x).2 ≡ true →
+    (s u : ℕ) → start s → arc s x u → ⊥
+blocked x at raw s u live edge =
+    false≢true (sym (on Silent edges start-only (s,x,u) edge live) ∙ raw)
+
+pub optimal :
+    Correct (decoder drive [] prior equal sites) × Paid drive sites order ×
+    (length sites ≡ 14) × (total direct sites ≡ 7) × (clocks drive order ≡ 28) ×
+    ((t : Strategy Run ℕ) → Correct t →
+        (14 ≤ length (path drive t (λ _. true))) ×
+        (7 ≤ total direct (path drive t (λ _. true))))
+optimal =
+    let ok = certify drive [] prior equal arc start start (λ s h. h)
+            (λ s w t live edge low. absurd low.1) traces pick legal words distinct
+            flexible free-listed (on (λ x. Plan drive [] prior equal x (pick x)) words plans)
+            blocked in
+    (ok.0,paid,refl,refl,refl,ok.2)
+
+-- Emit exactly the rows in the readback task. All histories are
+-- newest first. A row records the run, remaining cycles, reset,
+-- three-bit drive, and the raw and sticky enables in this order.
+abbrev pub Tick : Type 0
+Tick = Run × ℕ × Bool × ℕ × Bool × Bool
+
+abbrev slot : ℕ → ℕ
+slot x = cond (truth (equal x 6)) 7 x
+
+abbrev pub ticks : List Run → List Tick
+ticks [] = []
+ticks (r ∷ rs) =
+    (r,3,true,0,false,false) ∷
+    (r,2,false,slot (get_or (drive r) 2 0),false,true) ∷
+    (r,1,false,3,false,false) ∷
+    (r,0,false,3,true,false) ∷ ticks rs
+
+abbrev selection : List Tick → List (Site Run)
+selection [] = []
+selection (t ∷ ts) =
+    cond t.4 ((t.0,t.1,true) ∷ selection ts)
+        (cond t.5 ((t.0,t.1,false) ∷ selection ts) (selection ts))
+
+pub enabled : selection (ticks order) ≡ sites
+enabled = refl
+
+abbrev decimal : ℕ → List ℕ
+decimal n = get_or [
+    [ 48 ],[ 49 ],[ 50 ],[ 51 ],[ 52 ],[ 53 ],[ 54 ],
+    [ 55 ],[ 56 ],[ 57 ],[ 49,48 ],[ 49,49 ],[ 49,50 ],[ 49,51 ],
+    [ 49,52 ],[ 49,53 ],[ 49,54 ],[ 49,55 ],[ 49,56 ],[ 49,57 ],[ 50,48 ],
+    [ 50,49 ],[ 50,50 ],[ 50,51 ],[ 50,52 ],[ 50,53 ],[ 50,54 ],[ 50,55 ],
+    [ 50,56 ] ] n []
+
+abbrev binary : ℕ → List ℕ
+binary n = get_or [
+    [ 48,48,48,48 ],[ 48,48,48,49 ],[ 48,48,49,48 ],[ 48,48,49,49 ],
+    [ 48,49,48,48 ],[ 48,49,48,49 ],[ 48,49,49,48 ],[ 48,49,49,49 ],
+    [ 49,48,48,48 ],[ 49,48,48,49 ],[ 49,48,49,48 ],[ 49,48,49,49 ],
+    [ 49,49,48,48 ],[ 49,49,48,49 ],[ 49,49,49,48 ],[ 49,49,49,49 ] ] n []
+
+abbrev input : ℕ → List ℕ
+input n = get_or [
+    [ 48,48,48 ],[ 48,48,49 ],[ 48,49,48 ],[ 48,49,49 ],
+    [ 49,48,48 ],[ 49,48,49 ],[ 49,49,48 ],[ 49,49,49 ] ] n []
+
+abbrev digit : Bool → ℕ
+digit false = 48
+digit true = 49
+
+abbrev bit : Bool → List ℕ
+bit b = [ 44,32,49,39,98 ] ++ [ digit b ]
+
+abbrev call : ℕ → Tick → List ℕ
+call i t =
+    [ 32,32,32,32,32,32,32,32,119,119,95,114,101,97,100,40 ] ++ decimal i ++ bit t.2 ++
+    [ 44,32,51,39,98 ] ++ input t.3 ++ [ 44,32,52,39,98 ] ++
+    binary (get_or (drive t.0) t.1 0) ++ bit t.4 ++ bit t.5 ++ [ 41,59,10 ]
+
+abbrev serialize : ℕ → List Tick → List (List ℕ)
+serialize i [] = []
+serialize i (t ∷ ts) = call i t ∷ serialize (suc i) ts
+
+pub issued : serialize 1 (ticks order) ≡ commands
+issued = refl
+
+-- A transcript records the edge, channel, word and one answer bit.
+-- Equality to a printed transcript implies agreement at every site.
+abbrev label : ℕ → Site Run → List ℕ
+label i s =
+    [ 87,87,95,82,69,65,68,32 ] ++ decimal i ++
+    (cond s.2 [ 32,97,108,97,114,109,32 ] [ 32,115,116,105,99,107,121,32 ]) ++
+    binary (get_or (drive s.0) s.1 0) ++ [ 32 ]
+
+abbrev signature : (ℕ → Bool) → ℕ → List (Site Run) → List (List ℕ)
+signature g i [] = []
+signature g i (s ∷ ss) =
+    (label i s ++ [ digit (reading drive g s),10 ]) ∷ signature g (suc (suc i)) ss
+
+different : (a b : Bool) → digit a ≡ digit b → a ≡ b
+unfolding beq
+different false false eq = refl
+different false true eq = absurd (false≢true (ap (beq true false 49) eq))
+different true false eq = absurd (false≢true (ap (beq true false 49) (sym eq)))
+different true true eq = refl
+
+agreement : (g h : ℕ → Bool) (i : ℕ) (ss : List (Site Run)) →
+    signature g i ss ≡ signature h i ss → Agree drive g h ss
+agreement g h i [] eq x bad = absurd bad
+agreement g h i (s ∷ ss) eq x (inl here) =
+    let p = append_cancel_left (label i s) _ _ (cons-eq-cons.0 eq).0 in
+    ap (reading drive g) here ∙
+    different (reading drive g s) (reading drive h s) (cons-eq-cons.0 p).0 ∙
+    sym (ap (reading drive h) here)
+agreement g h i (s ∷ ss) eq x (inr rest) =
+    agreement g h (suc (suc i)) ss (cons-eq-cons.0 eq).1 x rest
+
+abbrev pub device : ℕ → Bool
+device x = truth (member x [ 1,3,5,7,9,11,13,14 ])
+
+pub recorded : Matches drive [] prior device × (signature device 2 sites ≡ responses)
+recorded = ((tt,(refl,tt)),refl)
+
+identifies : (ss : List (Site Run)) → Correct (decoder drive [] prior equal ss) →
+    Identifies drive [] prior equal legal ss
+identifies ss ok = subst (Identifies drive [] prior equal legal)
+    (fixed-path drive [] prior equal ss (maximum drive [] prior equal))
+    (fixed drive [] prior equal legal (decoder drive [] prior equal ss) ok)
+
+pub identified : (g : ℕ → Bool) → Matches drive [] prior g →
+    signature g 2 sites ≡ responses → (x : ℕ) → legal x → g x ≡ device x
+identified g ok eq =
+    identifies sites optimal.0 g device ok recorded.0
+        (agreement g device 2 sites (eq ∙ sym recorded.1))
