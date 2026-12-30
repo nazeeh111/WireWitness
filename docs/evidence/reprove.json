@@ -15,7 +15,7 @@
   },
   "bazel_files": {
     ".bazelversion": "ea5c03ac72d50565d704d4bb619237f8cdbd0f1f72f91c49762e66521e9a6126",
-    "MODULE.bazel": "707a3d1ddbd1715b3883368441632c89489bdc778ad67eeb4da31f2990f421db",
+    "MODULE.bazel": "ce31c0f15fbdd688d151689f06af86cb10b334c4958525a594a61f3b7f780104",
     "kernel/BUILD.bazel": "6de19b7e6c60fa9a35384974f520540e2e698d266892d29d2b05d7208974b8b1"
   },
   "bazel_theorems": {

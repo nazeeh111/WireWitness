@@ -14,19 +14,19 @@ The measured EDA environment was [OSS CAD Suite 2026-10-25](https://github.com/Y
 
 Run `./ww` directly from this checkout. The host uses the Python standard library. A wheel or `python3 -m pip install .` gives the `wirewitness` command. The wheel contains the host, offline studio, fonts and examples. Install the native checker separately.
 
-[Download the latest release](https://github.com/nazeeh111/WireWitness/releases/latest). These instructions target the 0.12.0 distribution. The Linux archive includes both native executables. The wheel and a plain source checkout require the [checker package](#wheel-and-standalone-checker) or a local build. For earlier releases use the instructions at the corresponding tag.
+[Download the latest release](https://github.com/nazeeh111/WireWitness/releases/latest). These instructions target the 0.13.0 distribution. The Linux archive includes both native executables. The wheel and a plain source checkout require the [checker package](#wheel-and-standalone-checker) or a local build. For earlier releases use the instructions at the corresponding tag.
 
 ## Linux download with native checker
 
-The [0.12.0 Linux release](https://github.com/nazeeh111/WireWitness/releases/tag/v0.12.0) includes a compact source archive with the two checked x86-64 Linux programs, redistribution notices and build receipts. Use an [x86-64-v3 Linux host](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/docs/THREAT_MODEL.md) with Python 3.10+ and the EDA tools above. The archive omits the bootstrap kit and proof caches. The separate wheel contains the Python host only. GitHub's automatic source snapshots omit both executables.
+The [0.13.0 Linux release](https://github.com/nazeeh111/WireWitness/releases/tag/v0.13.0) includes a compact source archive with the two checked x86-64 Linux programs, redistribution notices and build receipts. Use an [x86-64-v3 Linux host](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/docs/THREAT_MODEL.md) with Python 3.10+ and the EDA tools above. The archive omits the bootstrap kit and proof caches. The separate wheel contains the Python host only. GitHub's automatic source snapshots omit both executables.
 
-Each release identifies its source commit. The [release checks](../RELEASING.md) exercise the extracted archive and a clean wheel installation. For a run starting with the previous published build, see the [0.11.0 installation check](https://github.com/nazeeh111/WireWitness/actions/runs/52429530934).
+Each release identifies its source commit. The [release checks](../RELEASING.md) exercise the extracted archive and a clean wheel installation. For a run starting with the previous published build, see the [0.12.0 installation check](https://github.com/nazeeh111/WireWitness/actions/runs/52715371219).
 
 Start in an empty directory. This example verifies the download against the published checksum, selects both included executables explicitly and replays a generated mailbox trigger. It needs `curl`, `sha256sum` and `tar`.
 
 ```sh
 set -eu
-version=0.12.0
+version=0.13.0
 base=https://github.com/nazeeh111/WireWitness/releases/download/v$version
 pkg=wirewitness-$version-linux-x86_64
 curl -fLO "$base/$pkg.tar.gz"
@@ -53,7 +53,7 @@ On the same Linux platform you can also install the Python host in an environmen
 
 ```sh
 set -eu
-version=0.12.0
+version=0.13.0
 base=https://github.com/nazeeh111/WireWitness/releases/download/v$version
 wheel=wirewitness-$version-py3-none-any.whl
 checker=wirewitness-kernel-linux-x86_64
@@ -84,6 +84,8 @@ wirewitness trial lab/project.json --history 0 --replay five
 Expect five clocks and two sticky readings. The history override selects a combinational trigger. Preserve it on replay.
 
 ### Upgrades
+
+**From 0.12.0** · The native programs are unchanged. Keep the original captures and answer files. The [upgrade test](../tests/check_trial_upgrade.py) replays a 42-clock diagnosis and the answers from that exact drive. A fresh diagnosis now takes 28 clocks on the same controller. Use a fresh directory and use the answers from the drive you actually ran. The [offline report](recover.html) is optional on replay. If present, it must match regeneration.
 
 **From 0.11.0** · The two native programs are unchanged. Keep your earlier evidence intact. The [upgrade checks](../tests/check_trial_upgrade.py) run the published 0.10.0 and 0.11.0 distributions, replay ordinary builds and trigger tests with 0.12.0, and reject modified reports. Use a new output directory for [trigger identification](identify.md). The partial test and VCD go outside the original evidence.
 
@@ -158,6 +160,7 @@ Use fresh output directories in the release archive or source checkout. The firs
 | FIFO | `make recurrence` compares three monitors with the bare design | `make tracking-proof` and `make tape-proof` |
 | OpenTitan filters | `make filters` checks both resets and the original RTL | `make restart-proof` |
 | Recorded triggers | `python3 -B tools/check_scan.py` replays two 900-edge traces and simulates four histories | `make flag-proof` checks [both AnTT statements](verification.md#checking-the-900-edge-opentitan-trace) and 17 negative controls |
+| Alarm recovery | [Inspect the trigger](recover.html) or run `python3 -B tools/recovery_lab.py` | `make trial-study` checks drive prices, adaptive references and native replay |
 | Waveform diagnosis | [Inspect the missing beat](scan.md) | `make scan-proof` or [quote a short capture](scan.md#prove-a-short-capture-in-antt) |
 
 For the local web server, `make test-live` checks origin rejection, compiles RTL and exercises both capture operations. The [arbiter exercise](../integration/arbiter/README.md) compares original and wrapped third-party RTL.
