@@ -132,6 +132,12 @@ class TrialDiagnosisTests(unittest.TestCase):
                 for i, site in enumerate(sites):
                     experiment = trial.experiment([site])
                     self.assertEqual(experiment["experiment.sv"] + experiment["fault.sv"], pairs[i][0])
+                kept = trial.experiment([], only=sites[1:])
+                self.assertEqual(kept, trial.experiment(sites[:1]))
+                self.assertEqual(trial.experiment([], only=sites), trial.experiment([]))
+                for bad in (["sticky@1"], [sites[0], sites[0]]):
+                    with self.assertRaises(Error):
+                        trial.experiment([], only=bad)
                 full = trial.experiment([])
                 self.assertEqual(full["experiment.sv"] + full["fault.sv"], pairs[0][1])
                 dropped = trial.experiment(sites)
@@ -442,6 +448,51 @@ class TrialDiagnosisTests(unittest.TestCase):
                 self.assertEqual(r, json.loads(cli(folder, *args, "--replay", out)))
             for bad in ("-1", "257"):
                 cli(folder, "grant.vcd", "--raw-budget", bad, code=2)
+
+    @unittest.skipUnless(PAIR, "requires both native programs")
+    def test_branch_and_startup_prices(self):
+        for example, selection, cap, old, lower, clocks, states, table in [
+            ("branch_test", ["alarm@31"], 7, 42, 21, 28, 15, [0, 1, 2, 3, 4, 5, 14]),
+            ("startup_check", ["sticky@35", "sticky@80"], 14, 70, 18, 70, 49, [18, 31]),
+        ]:
+            with self.subTest(example=example), tempfile.TemporaryDirectory(prefix="ww gaps ") as tmp:
+                folder = Path(tmp)
+                for source in (ROOT / "examples/trial" / example).iterdir():
+                    shutil.copy(source, folder)
+                cmd = (sys.executable, "-B", ROOT / "ww", "trial", "project.json")
+                enable = [item for name in selection for item in ("--only", name)]
+                run(folder, *cmd, "--keep-pins", "-o", "evidence", "--experiment", "single", *enable)
+                parts = [
+                    (folder / "single" / name).read_text() for name in ("experiment.sv", "fault.sv")
+                ]
+                wave(folder, "partial", "".join(parts))
+                args = ("partial.vcd", "--raw-budget", str(cap))
+                r = json.loads(cli(folder, *args, "-o", "next"))
+                self.assertEqual((r["matching_tables"], r["proof"]), ("16384", "rattle"))
+                plan = r["recovery"]
+                self.assertEqual((plan["prior_clocks"], plan["setup_lower"]), (old, lower))
+                self.assertEqual((plan["clocks"], plan["clock_lower"]), (clocks, clocks))
+                self.assertTrue(plan["clock_optimal"])
+                self.assertEqual(plan["entry_states"], states)
+                self.assertEqual(len(plan["tests"]), 14)
+                self.assertEqual(r, json.loads(cli(folder, *args, "--replay", "next")))
+                data = answers(folder, "single/fault.sv", "next/readback.sv")
+                (folder / "answer.txt").write_bytes(data)
+                args2 = (*args, "--readback", "answer.txt")
+                final = json.loads(cli(folder, *args2, "-o", "done"))
+                self.assertEqual(final["alarm_words"], table)
+                self.assertEqual(answers(folder, "done/recovered.sv", "next/readback.sv"), data)
+                self.assertEqual(final, json.loads(cli(folder, *args2, "--replay", "done")))
+                body = folder / "next/entry.json"
+                ledger = json.loads(body.read_bytes())
+                self.assertEqual(len(ledger["certificate"]["ranks"]), states)
+                ledger["certificate"]["lower"] += 1
+                body.write_bytes(canonical(ledger))
+                index = folder / "next/manifest.json"
+                manifest = json.loads(index.read_bytes())
+                manifest["files"][body.name] = digest(body.read_bytes())
+                index.write_bytes(canonical(manifest))
+                cli(folder, *args, "--replay", "next", code=2)
 
     @unittest.skipUnless(PAIR, "requires both native programs")
     def test_axi_distance_certificate(self):
