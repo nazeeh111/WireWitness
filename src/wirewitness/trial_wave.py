@@ -1,4 +1,4 @@
-"""Compare a browser +waves Icarus VCD with the original evidence/report.json.
+"""Compare a +waves Icarus VCD with the original evidence/report.json.
 
 Use the generated bench's 1 ps timebase and predetermined sampling phases.
 The schedule is trusted independently. Never take an expected value from the dump.
@@ -48,7 +48,7 @@ def schedule(r):
     require(isinstance(reset, str) and re.fullmatch(ID, reset), "Invalid reset name")
     active = integer(r["reset"]["active"], "active level", 0, 1)
     steps = r["steps"]
-    size = integer(r["clocks"], "browser clocks", 1, 8192)
+    size = integer(r["clocks"], "trial clocks", 1, 8192)
     require(isinstance(steps, list) and len(steps) == size and steps[0] is None, "Bad reset or length")
     reads = []
     sticky = 0
@@ -88,7 +88,7 @@ def channels(data, clock, reset, inputs, width, *, expected=True):
             scales.append("".join(fields))
         if tag == "$enddefinitions":
             break
-    require(scales == ["1ps"], "Expected the browser harness with a 1 ps VCD timescale")
+    require(scales == ["1ps"], "Expected the trial harness with a 1 ps VCD timescale")
     require(re.fullmatch(ID, clock), "Use the bare trial clock port name")
     levels = [
         clock,
@@ -227,7 +227,7 @@ def _scan(report, data, clock, *, audit_fault=None, measured=None):
             if measured is not None:
                 measured.append((i, pin, int(got)))
                 if got != str(wanted):
-                    # The browser's two discrepancy checks call $fatal
+                    # The harness's two discrepancy checks call $fatal
                     # immediately. A suffix cannot belong to this run.
                     require(
                         pending is None and last == base + offset,
@@ -307,7 +307,7 @@ def run(args):
 
 
 def add_parser(sub):
-    p = sub.add_parser("trial-wave", help="compare a browser +waves VCD with a trusted trial schedule")
+    p = sub.add_parser("trial-wave", help="compare a +waves VCD with a trusted trial schedule")
     p.set_defaults(run=run)
     p.add_argument("report", type=Path, help="original report.json from a replayed trial")
     p.add_argument("vcd", type=Path, help="trial.vcd produced by the exported experiment")

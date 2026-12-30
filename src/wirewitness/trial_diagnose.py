@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from . import capture, proof, trial_rtl, trial_wave
+from . import capture, proof, trial_cutoff, trial_rtl, trial_wave
 from . import trial_inference as infer
 from .common import Error, Limit, canonical, digest
 from .engine import Project, read_files, read_record, verify_artifacts, write_files
@@ -142,6 +142,18 @@ class Diagnosis:
                 c, result, minimum, plan, follow, total, low, limit
             )
             schedule["within_budget"] = raw_budget is None or raw_budget >= floor
+            if not schedule["clock_optimal"]:
+                evidence = trial_cutoff.refine(c, result, limit, len(follow))
+                if evidence:
+                    problem, cut = evidence
+                    self.problems.append(problem)
+                    self.extra["clock.json"] = canonical(cut)
+                    schedule.update(
+                        setup_lower=schedule["clock_lower"],
+                        clock_lower=len(follow),
+                        clock_optimal=True,
+                        distance_rows=len(cut["ranks"]),
+                    )
         else:
             self.problems.extend(claims(c, steps, rows, result, (), ()))
         if plan:
@@ -246,6 +258,11 @@ def describe(r):
     print(
         f"  Follow-up length  {p['clocks']} clocks including resets ({reason} at up to {p['clock_bound_at_direct']} direct)"
     )
+    if "distance_rows" in p:
+        print(
+            f"  Distance certificate  {p['distance_rows']} rows, "
+            f"improving the setup bound of {p['setup_lower']} clocks"
+        )
     first = p["tests"][0]
     print(
         f"  Next test  {first['signal']} at edge {first['edge']} on word {first['word']} after reset"
@@ -300,9 +317,7 @@ def add_parser(sub):
     p.set_defaults(run=run)
     p.add_argument("project", type=Path)
     p.add_argument("trial", type=Path, help="original trial evidence directory")
-    p.add_argument(
-        "vcd", nargs="+", type=Path, help="trial +waves captures of the same fixed monitor"
-    )
+    p.add_argument("vcd", nargs="+", type=Path, help="trial +waves captures of the same fixed monitor")
     p.add_argument(
         "--history", type=int, choices=(0,), help="same history override used for the trial"
     )

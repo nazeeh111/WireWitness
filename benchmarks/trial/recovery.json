@@ -30,8 +30,11 @@
       "certifiable_at_minimum_direct": 7033,
       "comparisons": 17167,
       "controllers": 244,
+      "distance_at_minimum_direct": 150,
+      "distance_certificates": 915,
       "extra_direct_can_help": 2760,
       "fixed_clocks": 25194,
+      "max_distance_rows": 17,
       "max_extra_clocks": 0,
       "optimal_clocks": 25194,
       "separate_clocks": 29976,
@@ -46,8 +49,11 @@
       "certifiable_at_minimum_direct": 7214,
       "comparisons": 18352,
       "controllers": 84,
+      "distance_at_minimum_direct": 1672,
+      "distance_certificates": 5228,
       "extra_direct_can_help": 1534,
       "fixed_clocks": 36584,
+      "max_distance_rows": 30,
       "max_extra_clocks": 0,
       "optimal_clocks": 36584,
       "separate_clocks": 53764,
@@ -56,5 +62,12 @@
       "shortest_proposed": 18352,
       "tight_lower": 13124
     }
+  },
+  "transcripts": {
+    "batches": 293,
+    "bytes": 210600759,
+    "frames_sha256": "18d0e9e787528d9b820efe43385ef3e59a81000071364314d5981f7ca2bcb2ee",
+    "gates": 28468303,
+    "questions": 66723
   }
 }
