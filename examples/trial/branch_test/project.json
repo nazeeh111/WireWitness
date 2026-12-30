@@ -1,0 +1,11 @@
+{
+  "top": "branch_test",
+  "sources": ["branch_test.sv"],
+  "clock": "clk",
+  "reset": {"signal": "rst", "active": 1},
+  "start": "reachable",
+  "event": "busy",
+  "observed": ["status"],
+  "history": 0,
+  "delay": 0
+}

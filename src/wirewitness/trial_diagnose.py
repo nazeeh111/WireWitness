@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from . import capture, proof, trial_cutoff, trial_rtl, trial_wave
+from . import capture, proof, trial_cutoff, trial_entry, trial_rtl, trial_wave
 from . import trial_inference as infer
 from .common import Error, Limit, canonical, digest
 from .engine import Project, outside_evidence, read_files, read_record, verify_artifacts, write_files
@@ -84,10 +84,34 @@ def _schedule(c, result, minimum, plan, steps, total, low, limit):
     return out
 
 
+def _route(c, result, minimum, plan, limit, low, binding, answers, legacy):
+    """Leave previously solved cases alone. Strengthen unresolved prices and drives."""
+    steps = infer.commands(c, plan)
+    setup = infer.clock_bound(c, result, minimum, limit).lower
+    if setup == len(steps):
+        return plan, steps, None
+    cut = trial_cutoff.refine(c, result, limit, len(steps))
+    if cut:
+        return plan, steps, ("clock.json", *cut)
+    # A readback identifies the exact drive used by the previous compiler.
+    # The parser below still checks every word, edge, signal and answer.
+    if legacy or (
+        answers is not None
+        and answers.startswith(b"WW_BEGIN " + digest(canonical([binding, steps])).encode())
+    ):
+        return plan, steps, None
+    best, checked = trial_entry.refine(c, result, low, plan, limit, setup)
+    if checked is None and best == plan:
+        return plan, steps, None
+    claim, prices = checked if checked else (None, None)
+    report = {"prior_clocks": len(steps), "certificate": prices}
+    return best, infer.commands(c, best), ("entry.json", claim, report)
+
+
 class Diagnosis:
     """Recompute every question from a replayed trial and original captures."""
 
-    def __init__(self, trial, waves, answers=None, *, raw_budget=None):
+    def __init__(self, trial, waves, answers=None, *, raw_budget=None, legacy=False):
         if raw_budget is not None:
             integer(raw_budget, "raw budget", 0, 256)
         c = trial.c
@@ -133,27 +157,42 @@ class Diagnosis:
             reach, minimum = infer.recovery(c, result, low)
             floor = sum(q.raw for q in minimum)
             limit = min(len(minimum), max(floor, raw_budget or 0))
-            self.problems.extend(claims(c, steps, rows, result, reach, minimum))
             plan = infer.with_access(c, result, minimum, limit)
+            plan, follow, evidence = _route(
+                c, result, minimum, plan, limit, low, self.binding, answers, legacy
+            )
+            if limit == floor:
+                minimum = plan
+            self.problems.extend(claims(c, steps, rows, result, reach, minimum))
             if limit > floor:
                 self.problems.extend(tradeoff(c, result, reach, minimum, plan, limit))
-            follow = infer.commands(c, plan)
             schedule = summary["recovery"] = _schedule(
                 c, result, minimum, plan, follow, total, low, limit
             )
             schedule["within_budget"] = raw_budget is None or raw_budget >= floor
-            if not schedule["clock_optimal"]:
-                evidence = trial_cutoff.refine(c, result, limit, len(follow))
-                if evidence:
-                    problem, cut = evidence
+            if evidence:
+                filename, problem, record = evidence
+                self.extra[filename] = canonical(record)
+                if problem:
                     self.problems.append(problem)
-                    self.extra["clock.json"] = canonical(cut)
+                if filename == "clock.json":
                     schedule.update(
                         setup_lower=schedule["clock_lower"],
                         clock_lower=len(follow),
                         clock_optimal=True,
-                        distance_rows=len(cut["ranks"]),
+                        distance_rows=len(record["ranks"]),
                     )
+                else:
+                    self.binding["routing"] = "entry/1"
+                    schedule["prior_clocks"] = record["prior_clocks"]
+                    if price := record["certificate"]:
+                        require(price["lower"] <= len(follow), "Entry prices exceed drive length")
+                        schedule.update(
+                            setup_lower=schedule["clock_lower"],
+                            clock_lower=price["lower"],
+                            clock_optimal=price["lower"] == len(follow),
+                            entry_states=len(price["ranks"]),
+                        )
         else:
             self.problems.extend(claims(c, steps, rows, result, (), ()))
         if plan:
@@ -263,6 +302,11 @@ def describe(r):
             f"  Distance certificate  {p['distance_rows']} rows, "
             f"improving the setup bound of {p['setup_lower']} clocks"
         )
+    if "entry_states" in p:
+        print(
+            f"  Entry prices  {p['entry_states']} controller states, "
+            f"improving the setup bound of {p['setup_lower']} clocks"
+        )
     first = p["tests"][0]
     print(
         f"  Next test  {first['signal']} at edge {first['edge']} on word {first['word']} after reset"
@@ -289,6 +333,9 @@ def run(args):
         [capture.read_bytes(p) for p in args.vcd],
         args.readback.read_bytes() if args.readback else None,
         raw_budget=args.raw_budget,
+        # Only choose the historic route, never take a price from the bundle.
+        # Binding, report, proof and exported files must all match regeneration.
+        legacy=args.replay is not None and not (args.replay / "entry.json").is_file(),
     )
     if args.replay:
         files = read_files(args.replay, diagnosis.binding)
