@@ -147,6 +147,10 @@ trial-study:
 	cmp benchmarks/trial/adaptive.json build/trial-adaptive.json
 	$(PYTHON) -B benchmarks/trial/retained.py --native > build/trial-retained.json
 	cmp benchmarks/trial/retained.json build/trial-retained.json
+	$(PYTHON) -B benchmarks/trial/retained.py --pairs --native > build/trial-pairs.json
+	cmp benchmarks/trial/pairs.json build/trial-pairs.json
+	$(PYTHON) -B integration/fanout/study.py --native > build/fanout.json
+	cmp integration/fanout/measured.json build/fanout.json
 	$(PYTHON) -B benchmarks/trial/frontier.py --compare > build/trial-frontier.json
 	cmp benchmarks/trial/frontier.json build/trial-frontier.json
 	$(PYTHON) -B benchmarks/trial/run.py --native --compare --receipts build/trial-native.json
