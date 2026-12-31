@@ -74,6 +74,49 @@ def improve(c, result, limit, previous, timeout):
     return proposal if proposal["lower"] > previous else None
 
 
+def trace(c, steps, zero, claim):
+    """Evaluate the proved rank along the displayed drive for inspection.
+
+    A quiet opportunity can count before the user samples the word. Resets
+    clear the sticky bit, preserving both earned credit and the phase.
+    """
+    fees = dict(claim["prices"])
+    levels = {s: v for s, *v in claim["levels"]}
+    targets = {(s, w, d): t for s, w, _, t, d in c.moves}
+    seen = set()
+    earned = used = last = 0
+    quiet = True
+    state = c.start // 2
+    change = None
+    rows = []
+    for edge, step in enumerate(steps, 1):
+        credit = None
+        if step is None:
+            state = c.start // 2
+            quiet = True
+        else:
+            w = step["word"]
+            state = targets[state, w, step["drive"]]
+            used += int(step["raw"])
+            if (quiet or step["raw"]) and w in fees and w not in seen:
+                credit = fees[w]
+                seen.add(w)
+                earned += credit
+                if w == claim["anchor"]:
+                    change = edge
+            quiet = quiet and w in zero
+        reserve = levels[state][2 * int(quiet) + int(change is not None)]
+        rank = max(0, earned + reserve - used * claim["direct_surcharge"])
+        require(rank <= last + 1, "Clock score rose by more than one")
+        rows.append([state, credit, earned, reserve, used, rank])
+        last = rank
+    require(
+        change and seen == fees.keys() and used <= claim["direct_limit"] and last >= claim["lower"],
+        "Clock score did not reach the bound",
+    )
+    return {"switch": change, "tax": claim["direct_surcharge"], "total": earned, "rows": rows}
+
+
 def _values(c, result, limit, claim):
     """Bind every row to exactly one expected vertex or free pin word."""
     free = sorted(result.free)

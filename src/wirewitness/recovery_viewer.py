@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 
+from . import trial_anchor
 from .common import digest
 from .spec import require
 from .trial_viewer import MAX_DISPLAY_BYTES, MAX_DISPLAY_EDGES
@@ -80,6 +81,15 @@ def model(diagnosis):
             for k, v in plan.items()
             if k not in ("tests", "steps", "reachable_through_zero", "test_sha256")
         }
+    if "anchor_word" in plan:
+        data["price"]["anchor_word"] = word(plan["anchor_word"])
+        record = json.loads(diagnosis.extra["tighten.json"])
+        data["clock"] = trial_anchor.trace(
+            diagnosis.trial.c,
+            plan["steps"],
+            {r["word"] for r in diagnosis.initial["forced_zero"]},
+            record["certificate"],
+        )
     if "readback_sha256" in report["binding"]:
         data["final"] = {
             **reasons(report),
@@ -98,12 +108,24 @@ def render(diagnosis, files):
         and digest(files["closed.ww"]) == receipt["transcript_sha256"],
         "Missing native diagnosis or transcript",
     )
+    view = model(diagnosis)
+    css = (STATIC / "recover.css").read_text(encoding="utf-8")
+    js = (STATIC / "recover.js").read_text(encoding="utf-8")
+    # Omit the two optional insertions byte for byte on historical reports.
+    panel = call = ""
+    if "clock" in view:
+        css += (STATIC / "score.css").read_text(encoding="utf-8")
+        panel = (STATIC / "score.js").read_text(encoding="utf-8")
+        call = "  showPrice(row,separator);\n"
+    for slot, content in (("// @score-panel@\n", panel), ("  // @score-row@\n", call)):
+        require(js.count(slot) == 1, "Missing recovery template slot")
+        js = js.replace(slot, content)
     return document(
         "recover.html",
-        (STATIC / "recover.css").read_text(encoding="utf-8"),
-        (STATIC / "recover.js").read_text(encoding="utf-8"),
+        css,
+        js,
         {
-            **model(diagnosis),
+            **view,
             "sv": {name: encoded(b) for name, b in files.items() if name.endswith(".sv")},
             "bundle": encoded(archive(files)),
             "questions": len(receipt["questions"]),
