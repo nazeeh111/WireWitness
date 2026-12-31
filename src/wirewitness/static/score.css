@@ -1,0 +1,9 @@
+#clock-score{border-top:1px solid var(--rule);padding:11px 0 13px}
+.score-math{font:14px/1.6 var(--mono);color:var(--mint);overflow-wrap:anywhere}
+#clock-score p{margin-top:5px;color:var(--soft);font-size:13px;overflow-wrap:anywhere}
+.track>.cost-cell{color:var(--mint)}
+#cost-proof{padding:0;border:0;margin-top:6px;overflow-wrap:anywhere}
+#cost-proof summary{padding:9px 0;color:var(--mint)}
+#cost-proof .score-math{font-size:18px}
+#cost-buttons{display:flex;gap:8px;flex-wrap:wrap}
+@media(max-width:600px){#cost-proof summary{min-height:44px}.score-math{font-size:13px}}

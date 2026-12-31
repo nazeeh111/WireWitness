@@ -133,7 +133,7 @@ def recover(work):
     print("Replayed both diagnoses, matched both devices, passed four SAT checks and two controls.")
 
 
-def archived_files(page):
+def archived_files(page, *, prices="entry.json"):
     marker = b'id="experiment">'
     require(page.count(marker) == 1, "Expected one recovery payload")
     payload = parse_json(page.split(marker)[1].split(b"</script>", 1)[0].decode("utf-8"))
@@ -144,13 +144,17 @@ def archived_files(page):
         "readback.sv",
         "recovered.sv",
         "closed.ww",
-        "entry.json",
+        prices,
     }
     with ZipFile(BytesIO(b64decode(payload["bundle"], validate=True))) as z:
         require(
             len(z.infolist()) == len(names)
             and set(z.namelist()) == names
-            and all(x.compress_type == ZIP_STORED and x.file_size < 1 << 20 for x in z.infolist()),
+            and all(
+                x.compress_type == ZIP_STORED
+                and x.file_size < (8 if prices == "tighten.json" else 1) << 20
+                for x in z.infolist()
+            ),
             "Unexpected files in recovery lab",
         )
         archived = {k: z.read(k) for k in names}
@@ -166,9 +170,9 @@ def archived_files(page):
     return archived
 
 
-def check_page(work, page):
+def check_page(work, page, *, example=EXAMPLE, prices="entry.json"):
     """Replay the original ZIP and compare against a separately generated diagnosis."""
-    archived = archived_files(page)
+    archived = archived_files(page, prices=prices)
     fresh = {
         p.name: p.read_bytes()
         for p in (work / "learned").iterdir()
@@ -189,9 +193,9 @@ def check_page(work, page):
         "trial-diagnose",
         "project.json",
         "evidence",
-        EXAMPLE / "capture.vcd",
+        example / "capture.vcd",
         "--readback",
-        EXAMPLE / "readings.txt",
+        example / "readings.txt",
         "--replay",
         "published",
     )

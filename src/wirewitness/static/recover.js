@@ -320,6 +320,7 @@ function draw(focus=false) {
       return box;
     },"record");
   }
+  // @score-row@
   const s = steps[edge-1];
   const describe = (signal,k) => {
     const y = events.get(edge+signal);
@@ -454,6 +455,7 @@ $("command").textContent = [
 pair("hashes","Transcript SHA-256",data.transcript);
 if(data.answer) pair("hashes","Answers SHA-256",data.answer);
 data.captures.forEach((c,i) => pair("hashes",`VCD ${i+1} SHA-256`,c.vcd_sha256));
+// @score-panel@
 selectStage(!!data.final);
 let width = $("lines").clientWidth;
 new ResizeObserver(() => {
