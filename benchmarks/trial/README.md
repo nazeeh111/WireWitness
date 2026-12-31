@@ -8,6 +8,8 @@ The [prefix cover study](prefix.md) separately measures the lower bound for tota
 
 For the inverse question, [identify a trigger from incomplete measurements](identification.md). Recovering a whole table can take more readings than testing a single reference. The comparison includes adaptive queries, legal drive lengths and a case where bounded search stops early.
 
+[How much can the follow-up cost?](entry.md) compares measured captures across releases, every pair of retained readings on the three external labs and a new two-sink broadcaster. The held-out graph remains difficult.
+
 ## Independent results
 
 Each pair is **direct alarm readings / clocks**. Minimize direct readings first, then clocks including the mandatory first clear and every later clear. A direct reading sees the alarm just before an active edge. A sticky reading sees the updated latch just after it. The mixed test permits any number of sticky readings at zero cost. The direct-only baseline also chooses when to sample and can skip arbitrary edges. It has no access to sticky.

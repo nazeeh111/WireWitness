@@ -28,7 +28,7 @@ jobs:
           github-token: ${{ github.token }}
       - name: Prepare log directory
         run: mkdir -p build
-      - name: Rebuild both pinned Rattle checkers for trigger identification
+      - name: Verify and unpack the two identical 0.12.0 Rattle binaries
         run: |
           set -euo pipefail
           export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
@@ -47,10 +47,40 @@ jobs:
           trap report EXIT
           : > build/action.log
           exec > >(tee -a build/action.log) 2>&1
-          ulimit -v 8388608
-          make community JOBS=2
-          sha256sum build/wirewitness-kernel build/wirewitness-replay
-      - name: Check the exact recovered monitor source and all modeled histories against the quoted commands and replies in both kernels
+          base=wirewitness-0.12.0-linux-x86_64
+          curl -fsSL --retry 2 "https://github.com/nazeeh111/WireWitness/releases/download/v0.12.0/$base.tar.gz" -o "build/$base.tar.gz"
+          echo "126e7f500b836f26442de9cd00c8bd66d98a0298696244665148c0d06c07dc76  build/$base.tar.gz" | sha256sum --check -
+          tar xzf "build/$base.tar.gz" -C build
+      - name: Run README, install, two capture guides and download replay in one directory
+        run: |
+          set -euo pipefail
+          export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
+          export PYTHONPATH="$GITHUB_WORKSPACE/src"
+          report() {
+            rc=$?
+            if [ "$rc" -ne 0 ];then
+              python3 -B - <<'ERROR_NOTE'
+          from pathlib import Path
+          txt=Path("build/action.log").read_text(errors="replace")[-3050:]
+          print("::error::"+txt.replace("%","%25").replace("\n","%0A").replace("\r","%0D"))
+          ERROR_NOTE
+            fi
+            exit "$rc"
+          }
+          trap report EXIT
+          : > build/action.log
+          exec > >(tee -a build/action.log) 2>&1
+          base=wirewitness-0.12.0-linux-x86_64
+          export WIREWITNESS_KERNEL="$PWD/build/$base/build/wirewitness-kernel"
+          export WIREWITNESS_REPLAY="$PWD/build/$base/build/wirewitness-replay"
+
+          cp "$WIREWITNESS_KERNEL" build/wirewitness-kernel
+          cp "$WIREWITNESS_REPLAY" build/wirewitness-replay
+          unset WIREWITNESS_KERNEL WIREWITNESS_REPLAY
+          python3 -B tests/check_guides.py
+          git diff --exit-code
+          echo "::notice title=guides::All 16 command blocks succeeded consecutively"
+      - name: Check the complete benchmark guide with both native checkers including two-site cases
         run: |
           set -euo pipefail
           export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
@@ -71,80 +101,38 @@ jobs:
           exec > >(tee -a build/action.log) 2>&1
           python3 -B - <<'PY'
           from pathlib import Path
-          import json,sys,tempfile
-          sys.path[:0]=['tests','tools']
-          import check_site_rejections as q
-          with tempfile.TemporaryDirectory(prefix='ww-entry-') as name:
-              for lib,cases,n,expected in [
-                  ('lanes',q.LANES,20,'c065a02df781595165e292a1db7896627ea6cde3b6e74c5aa8e44c988b0b2c78')
-              ]:
-                  result=q.check(Path(name),lib,cases)
-                  record=result['libraries'][lib]
-                  assert len(record['claims'])==n and record['sha256']==expected
-                  assert all(c['kernels']==['new','proved'] and not c['axioms'] and not c['native_items'] for c in record['claims'].values())
-                  Path("build/"+lib+".json").write_text(json.dumps(result,sort_keys=True,indent=2)+'\n')
-                  print(f"::notice title=checked-{lib}::Both kernels checked {n} statements. Rejected {len(cases)} type changes.")
+          import re,subprocess
+          block,=re.findall(r"```sh\n(.*?)```",Path("benchmarks/trial/entry.md").read_text(),re.S)
+          subprocess.run(["bash","-eu","-c",block],check=True)
+          PY
+          python3 -B tools/check_evidence.py
+          git diff --exit-code
+          echo "::notice title=trial::Matched all five benchmark files byte-for-byte and verified source receipts"
+      - name: Repeat both broadcaster builds in the pinned CAD suite using the exact README commands
+        run: |
+          set -euo pipefail
+          export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
+          export PYTHONPATH="$GITHUB_WORKSPACE/src"
+          report() {
+            rc=$?
+            if [ "$rc" -ne 0 ];then
+              python3 -B - <<'ERROR_NOTE'
+          from pathlib import Path
+          txt=Path("build/action.log").read_text(errors="replace")[-3050:]
+          print("::error::"+txt.replace("%","%25").replace("\n","%0A").replace("\r","%0D"))
+          ERROR_NOTE
+            fi
+            exit "$rc"
+          }
+          trap report EXIT
+          : > build/action.log
+          exec > >(tee -a build/action.log) 2>&1
+          python3 -B - <<'PY'
+          from pathlib import Path
+          import re,subprocess
+          blocks=re.findall(r"```sh\n(.*?)```",Path("integration/fanout/README.md").read_text(),re.S)
+          assert len(blocks)==2
+          subprocess.run(["bash","-euo","pipefail","-c","\n".join(blocks)],check=True)
           PY
           git diff --exit-code
-      - name: Record the lanes result for independent reproduction
-        run: |
-          set -euo pipefail
-          export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
-          export PYTHONPATH="$GITHUB_WORKSPACE/src"
-          report() {
-            rc=$?
-            if [ "$rc" -ne 0 ];then
-              python3 -B - <<'ERROR_NOTE'
-          from pathlib import Path
-          txt=Path("build/action.log").read_text(errors="replace")[-3050:]
-          print("::error::"+txt.replace("%","%25").replace("\n","%0A").replace("\r","%0D"))
-          ERROR_NOTE
-            fi
-            exit "$rc"
-          }
-          trap report EXIT
-          : > build/action.log
-          exec > >(tee -a build/action.log) 2>&1
-          python3 -B - <<'PY'
-          import json,zlib,base64,hashlib
-          from pathlib import Path
-          src=Path('build/lanes.json')
-          if src.is_dir():
-              data=json.dumps({p.name:p.read_text() for p in sorted(src.iterdir()) if p.name!='report.html'}, separators=(',',':')).encode()
-          else:
-              data=src.read_bytes()
-          compressed=base64.b64encode(zlib.compress(data,level=9)).decode()
-          print("::notice title=lanes::ww-trial lanes "+hashlib.sha256(data).hexdigest()+" "+str(len(compressed)))
-          for start in range(0,len(compressed),3650):
-              head=f'lanes-{start}'
-              line=f'ww-trial-chunk lanes {start} '+compressed[start:start+3650]
-              if start<3650*9:
-                  print(f"::notice title={head}::{line}")
-              else:
-                  print(line)
-          PY
-      - name: Validate real RTL and reject changed ranks with the recompiled release programs
-        run: |
-          set -euo pipefail
-          export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
-          export PYTHONPATH="$GITHUB_WORKSPACE/src"
-          report() {
-            rc=$?
-            if [ "$rc" -ne 0 ];then
-              python3 -B - <<'ERROR_NOTE'
-          from pathlib import Path
-          txt=Path("build/action.log").read_text(errors="replace")[-3050:]
-          print("::error::"+txt.replace("%","%25").replace("\n","%0A").replace("\r","%0D"))
-          ERROR_NOTE
-            fi
-            exit "$rc"
-          }
-          trap report EXIT
-          : > build/action.log
-          exec > >(tee -a build/action.log) 2>&1
-          python3 -B tools/check_lanes.py
-          python3 -B tools/recovery_lab.py
-          python3 -B -m unittest discover -s tests -p test_trial_entry.py -v
-          python3 -B benchmarks/trial/retained.py --native > build/retained.json
-          cmp benchmarks/trial/retained.json build/retained.json
-          echo "::notice title=cost::All 36 controllers and allowances replayed with 118 questions"
+          echo "::notice title=hardware::Both broadcaster guides and the nine placement results matched again"

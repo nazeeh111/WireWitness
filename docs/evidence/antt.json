@@ -7373,6 +7373,104 @@
           "native_items": 0,
           "statement": "82c679b3cec4f75713ef2e4fc5113f6eb722f9a3f281706be851538333a28a97"
         },
+        "Monitor.edge": {
+          "axioms": [],
+          "content": {
+            "lines": 74,
+            "sha256": "97e947ef68d8362b1ee2d6d67af86661754ad09e8ddb76ddf47fa34bd286c1a3"
+          },
+          "dependencies": 488,
+          "kernels": [
+            "new",
+            "proved"
+          ],
+          "native_items": 0,
+          "statement": "1b6e2b2c326a41d72b9609868a2bb7b19f1d9f08c579bf34b1c4a4dd0443e02c"
+        },
+        "Monitor.exact": {
+          "axioms": [],
+          "content": {
+            "lines": 73,
+            "sha256": "15f60e7745373f2b90278b7798e65f7f11e7e129719df91269fb204de97d97c6"
+          },
+          "dependencies": 481,
+          "kernels": [
+            "new",
+            "proved"
+          ],
+          "native_items": 0,
+          "statement": "46524e5d6cf92a5eb28aad6478d4c406f8edb1389b5c415b9eff476de4b0df53"
+        },
+        "Monitor.history": {
+          "axioms": [],
+          "content": {
+            "lines": 76,
+            "sha256": "2eff439b3ef86ff4b4b8b5eee20b0e571c9af151481e5b9dde88f523a90a6bbc"
+          },
+          "dependencies": 492,
+          "kernels": [
+            "new",
+            "proved"
+          ],
+          "native_items": 0,
+          "statement": "9de6f3b96a5885542460d200ba699a148931acc00da580dd059475dd6c9548a5"
+        },
+        "Monitor.replay": {
+          "axioms": [],
+          "content": {
+            "lines": 72,
+            "sha256": "92e47bb716ec40057a610b6f90d528f8ea71281ba868c6f0a2a97d0535747fb3"
+          },
+          "dependencies": 73,
+          "kernels": [
+            "new",
+            "proved"
+          ],
+          "native_items": 0,
+          "statement": "9973136c0685ec43a0867ca47199df0edb0af349dbdb6c6fe338dba8eb4da9bb"
+        },
+        "Monitor.reset": {
+          "axioms": [],
+          "content": {
+            "lines": 34,
+            "sha256": "6d1223449227f93c50179f355801029b58a0a49a14bc6b87b69d0ec929816a2f"
+          },
+          "dependencies": 35,
+          "kernels": [
+            "new",
+            "proved"
+          ],
+          "native_items": 0,
+          "statement": "e38b4bd8e551b2587eb6404b787b9f376dc1cfbf723664d72fc565c7ef565397"
+        },
+        "Monitor.source": {
+          "axioms": [],
+          "content": {
+            "lines": 15,
+            "sha256": "3f8260725a14ff345ad7c6de3ed964206351b7beb0cb492b814557fd12fc67e0"
+          },
+          "dependencies": 17,
+          "kernels": [
+            "new",
+            "proved"
+          ],
+          "native_items": 0,
+          "statement": "c7308065f2ad5ab5b5d299fedde0a6d87d15bd2936d41c083a16a155c17c0874"
+        },
+        "Monitor.table": {
+          "axioms": [],
+          "content": {
+            "lines": 39,
+            "sha256": "165387a5b64e7e972d84031cc6aa2bc6a7dc9fd83485a39ae4f4aab5e6eba85d"
+          },
+          "dependencies": 478,
+          "kernels": [
+            "new",
+            "proved"
+          ],
+          "native_items": 0,
+          "statement": "1f6ddb48857da59395fb3bc86788319b1f1eaadac6d21266d89ca9708d43e460"
+        },
         "aligned": {
           "axioms": [],
           "content": {
@@ -7416,7 +7514,7 @@
           "statement": "a5d1d83cc8920506b49680f2f314e93b54dd2937b4cd1849f75938f0bec3b0b7"
         }
       },
-      "declarations": 109,
+      "declarations": 131,
       "download": {
         "capture_sha256": "ce03edd6942adab0ac2155b9c426287132653d493ee9f7da29c2575371a7e9c7",
         "commands": {
@@ -7427,6 +7525,7 @@
         "controller_sha256": "e1137b6aeb8d04e692bd07d502350487fa31c1e371aa01b0dced1d663327883f",
         "device_sha256": "0de97081a7fc37901ca3eef119294067efde9a16db119ddf3e8d9d8e57997542",
         "entry_sha256": "cee035a7f1ba96b740ed76afe74d54cc815949932c6d545ad1f99deb3fdfee08",
+        "recovered_bytes": 470,
         "recovered_sha256": "f499eb3fce3ad2c0a02a6a24a58d50d615838d3c1c4e748647d5eb34f36ae196",
         "responses": {
           "block_bytes": 339,
@@ -7443,12 +7542,13 @@
         "theory/entry/Lib.antt": "264f59c4d0aef7d552a0ad420a90cb7032e142ba062092fedac7c4cc6aeab24a",
         "theory/entrypack/Lib.antt": "9883f40577da67e5809d46095d43e6171bdf0490484cbe8f91e95f48af99c327",
         "theory/firsthit/Lib.antt": "5f3cc2bcfbd653112da0b8677e50891f86bc4228bfbf1c00c25bc90d0ea70197",
-        "theory/lanes/Bytes.antt": "62e02a4d8cd95ea765c98c7b5cf9338843ec584dd70992de02358ebab8f26625",
-        "theory/lanes/Model.antt": "85a2448a731fdca96f87468a30f03058dc386f3b0c53bf5792e3f1906c0de0bf",
+        "theory/lanes/Bytes.antt": "ba1cc29974048efb82635ba3737194c0aa8176ae179e40f44b3a4a7391afc569",
+        "theory/lanes/Model.antt": "fa4ca18a6bcd394cd572c0bc215e91ce28251fda51304413d77e89015cb1b030",
+        "theory/lanes/Monitor.antt": "159b2cb1f5775d740ad5bb65ff8c8c5ac54c1bfa37273aa2818d64aaa048950c",
         "theory/packing/Lib.antt": "221dae7ebf085adbaba0aa6bf426366cd079e372a2813930fd613b449a306798",
         "theory/strategy/Lib.antt": "b310a56a4a123372e15184c5da19b25e653c6da23c3cea85769263bc05f65ade"
       },
-      "sha256": "c3baed07cd03e87d06d61f4b92435aa4daa50b0cb17395b8cc919817a1c456d5",
+      "sha256": "c065a02df781595165e292a1db7896627ea6cde3b6e74c5aa8e44c988b0b2c78",
       "source": "theory/lanes/Lib.antt"
     },
     "market": {

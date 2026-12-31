@@ -2,7 +2,7 @@
 
 | Goal | What you need |
 | --- | --- |
-| Explore the examples or inspect an export | A current browser. Open [the trigger lab](drive.html), [demo.html](demo.html), [the pulse lab](loss.html) or [the long-delay planner](deep.html). New compilations run locally. |
+| Explore the examples or inspect an export | A current browser. Open [alarm recovery](recover.html), [the trigger lab](drive.html), [demo.html](demo.html), [the pulse lab](loss.html) or [the long-delay planner](deep.html). New compilations run locally. |
 | Inspect a netlist | Python 3.10+ and Yosys |
 | Explore a plan | Add Z3. Default validation also needs Icarus Verilog and `vvp`. |
 | Check a saved `closed.ww` only | Use `wirewitness-replay` on Linux. The `ww replay` command also needs Python 3.10+. |
@@ -135,9 +135,9 @@ python3 ww studio --offline studio.html
 Open `studio.html` locally. To try your own trusted sources before building the checker, use the EDA tools above and run the following from the checkout root.
 
 ```sh
-./ww init lab
-./ww inspect lab/project.json
-./ww build lab/project.json --explore -o trial
+./ww init tour-lab
+./ww inspect tour-lab/project.json
+./ww build tour-lab/project.json --explore -o tour-result
 ```
 
 The result is explicitly unchecked. The generated files include pending native questions. A checked bundle requires a fresh build with the checker.

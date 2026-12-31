@@ -1,6 +1,6 @@
 # Can a faulty trigger pass this test?
 
-[Try the seven-clock experiment](https://nazeeh111.github.io/WireWitness/drive.html) · [AXI source and rules](../integration/axis_scan/trial/README.md) · [Identify an unknown alarm](identify.md) · [Held-out width converters](../integration/width_trial/README.md) · [Measurements](../benchmarks/trial/README.md)
+[Try the seven-clock experiment](https://nazeeh111.github.io/WireWitness/drive.html) · [AXI source and rules](../integration/axis_scan/trial/README.md) · [Inspect a measured alarm](recovery.md) · [Identify an unknown alarm](identify.md) · [Held-out width converters](../integration/width_trial/README.md) · [Measurements](../benchmarks/trial/README.md)
 
 A sticky bit remembers that an event happened. Once it is high, a second event cannot change it. **A trigger can be wrong on exactly the cycles when nobody can see the error.**
 
