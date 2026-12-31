@@ -172,7 +172,7 @@ mod _ {S W : Type 0} (arc : S → W → S → Type 0) (root : S)
                 le_trans (subtract (total p xs) (gross s clean a) score (tax * limit))
                     (sub-le-sub_left (mul-le-mul_left tax budget) (gross s clean a)))
 
-        -- The worst-case branch is the maximum surviving table.
+        -- The maximum surviving table supplies a branch that lower-bounds worst-case cost.
         -- An exact adaptive policy must identify the anchor too.
         pub joint : ((w : W) → goal w ≡ true → Listed w xs) →
             ((w : W) → Listed w xs → goal w ≡ true) →

@@ -3,15 +3,15 @@
 -- The arithmetic checker inspects all rows, including both outcomes
 -- of a repeated label when they have different destinations.
 from std.Bool use Bool, true, false, not, false≢true, true≢false, ◌&&◌
-from std.List use List, [], ◌∷◌, length, get_or
+from std.List use List, [], ◌∷◌, length, get_or, drop
 from std.Logic use inl, inr
 from std.Nat use ℕ, zero, suc, pred, ◌+◌, ◌≤◌, zero-le, le_refl, dec_le
 from std.Path use refl, sym, ap, subst, ◌≡◌, ◌∙◌
 from firsthit use Listed, total
 from disjoint use Site
 from packing use Trace
-from diagnose use Matches, Flexible
-from strategy use Unique, Strategy, Exact, path, direct
+from diagnose use Matches, Flexible, maximum
+from strategy use Unique, Strategy, Exact, path, direct, readings, raw, Blocked, excluded
 from clock use Paid, clocks
 from anchor use Tariff, Price, joint
 
@@ -280,3 +280,46 @@ minimum t exact run k promise =
         (λ w. decided (member w words)) (λ w. holds (member w words))
         drive [] prior (λ w. refl) (λ d. (d.1,d.2)) legal flexible
         t exact run 12 k promise
+
+-- With no negative observations the largest surviving table is high
+-- everywhere. Sticky can isolate a word only if it labels the first
+-- active edge after reset. This limits sticky to the first four words.
+abbrev later : List ℕ
+later = drop 4 words
+
+abbrev First : Edge → Type 0
+First (s,w,t) = s ≡ 0 → Listed w later → ⊥
+
+abbrev check-first : (e : Edge) → Dec (First e)
+check-first (s,w,t) = elim (equal s 0) [
+    no away ↦ yes (λ reset _. away reset)
+  | yes reset ↦ elim (member w later) [
+        no absent ↦ yes (λ _. absent)
+      | yes found ↦ no (λ rule. rule reset found) ] ]
+
+pub first-four : all First check-first edges ≡ true
+first-four = refl
+
+-- State zero alone is closed under forced-zero moves. A forced zero
+-- would need membership in the empty list of negative observations.
+pub blocked : (w : ℕ) → Listed w later → Blocked drive [] prior equal w
+blocked w found =
+    excluded drive [] prior equal arc (λ s. s ≡ 0) (λ s. s ≡ 0)
+        (λ _ start. start) (λ s x t live edge low. absurd low.1)
+        (λ d. (d.1,d.2)) w
+        (λ s t start edge. at First check-first edges first-four (s,w,t) edge start found)
+
+abbrev pub largest : ℕ → Bool
+largest = maximum drive [] prior equal
+
+-- Both prices apply to the same possible branch, even for adaptive plans.
+pub access : (t : Strategy Run ℕ) → Exact drive [] prior equal legal t →
+    Matches drive [] prior largest ×
+    (16 ≤ length (path drive t largest)) × (12 ≤ total direct (path drive t largest))
+access t exact =
+    ((tt,(refl,tt)),
+     readings drive [] prior equal legal t exact words distinct flexible,
+     raw drive [] prior equal legal t exact later distinct.1.1.1.1
+        (λ w found.
+            let pair = flexible w (inr (inr (inr (inr found)))) in
+            (pair.0,pair.1,blocked w found)))
