@@ -96,10 +96,31 @@ class PhaseTests(unittest.TestCase):
             ask.assert_not_called()
         with patch.object(trial_anchor, "propose", side_effect=Limit("timeout")):
             self.assertIsNone(trial_anchor.improve(c, f, 3, 4, 1))
+        with patch.object(trial_packed, "MAX_ARCS", 1):
+            self.assertIsNone(trial_packed.solve(c, f, 3, 5))
         for size in (16, 17):
             c = plant([(i, i, (i + 1) % size) for i in range(size)])
             f = infer.Findings({}, {}, frozenset(range(size)))
             self.assertIsNone(trial_packed.solve(c, f, size, 256))
+
+    def test_full_byte_fee_and_wide_total(self):
+        # A known high on entry forces all 255 optional alarms to be read directly.
+        c = plant([(0, 255, 1), *((1, w, 1) for w in range(255))])
+        f = infer.Findings({}, {255: 0}, frozenset(range(255)))
+        p = {
+            "format": trial_anchor.FORMAT,
+            "anchor": 254,
+            "direct_limit": 255,
+            "direct_surcharge": 254,
+            "lower": 255,
+            "prices": [[w, 255] for w in sorted(f.free)],
+            "levels": [[0, 0, 0, 1, 0], [1, 1, 1, 255, 255]],
+        }
+        self.assertTrue(closes(trial_anchor.question(c, f, 255, p)))
+        # The right side now exceeds 16 bits. Dropping that bit would
+        # hide an overclaim when the tax is raised to the full price.
+        bad = p | {"direct_surcharge": 255, "lower": 65536}
+        self.assertFalse(closes(trial_anchor.question(c, f, 255, bad)))
 
     def test_record_shape_and_types(self):
         c, f, p = fork()
@@ -112,7 +133,7 @@ class PhaseTests(unittest.TestCase):
             ("levels", [[0, 1, 0, 1, 1]] * 2),
             ("prices", p["prices"][:-1]),
             ("prices", [[False, 0], *p["prices"][1:]]),
-            ("direct_surcharge", 32),
+            ("direct_surcharge", 256),
             ("lower", 0),
             ("extra", 4),
         ]:
