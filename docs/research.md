@@ -41,6 +41,14 @@ The [site-to-clock theorem](../theory/sites/Lib.antt) derives required coverage 
 
 [The experiment](../benchmarks/trial/README.md) compares an independent search over surviving functions, direct-only testing and a pricing ablation under the same input and fault model. A familiar number of distinct words can hide very different test costs, as the [width-conversion experiment](../integration/width_trial/README.md) demonstrates.
 
+### Identifying the alarm after partial measurements
+
+[The adaptive argument](identification-proof.md) uses an especially permissive prior, all Boolean tables on the legal connector. A largest compatible table and each of its one-word deletions expose a single branch that must isolate every free bit. Different priors can favor adaptive choices. The [one-hot control](../benchmarks/trial/identification.md) is an example.
+
+Choosing cheap incoming edges has a precedent in [minimum directed spanning tree algorithms, section 4](https://drops.dagstuhl.de/storage/00lipics/lipics-vol146-disc2019/LIPIcs.DISC.2019.16/LIPIcs.DISC.2019.16.pdf#page=5). Here the credit is for entering a previously unmeasured word from any distinct target or a reset. A second rank covers a quiet path for sticky. The [compressed proof](../theory/entrypack/Lib.antt) checks two levels per state and permits a paid remainder after an entry. It does not contract cycles. Locally cheap predecessors can still be impossible to realize together.
+
+The proposed contribution is the connection between this observation model, a fixed decoder that inherits worst-case budgets and small executable price certificates. We use known search, local improvement and shortest-path methods. The [comparison](../benchmarks/trial/entry.md) tests these combinations and records failures. It makes no claim of priority for the ingredients.
+
 ## Observing continuously from reset
 
 In the eight-entry SFIFO experiment, fill the queue in one run and leave it empty in another. Let both sit idle for as long as you like, then request a write with no read. The last several request samples agree. Only the full FIFO rejects the write. A monitor watching every read and write request from reset can keep the occupancy if it uses the FIFO’s acceptance rules at both endpoints. Nine counts suffice. Any two counts can be distinguished by writing until the larger one is full, then trying one more write.

@@ -7,7 +7,7 @@
 
 **WireWitness compiles FPGA debug monitors from RTL, a Boolean event and a probe budget.** Find the cheapest signals that settle a question, trade probes for memory or delay, and export synthesizable SystemVerilog. When the signals leave room for doubt, see two legal executions that look identical and give opposite answers.
 
-[**Catch a hidden fault**](https://nazeeh111.github.io/WireWitness/drive.html) · [**Plan probes**](https://nazeeh111.github.io/WireWitness/allocation.html) · [**Download**](docs/install.md#linux-download-with-native-checker) · [Bring your RTL](docs/projects.md) · [Proof guide](docs/verification.md) · [Benchmarks](benchmarks/README.md)
+[**Recover an unknown alarm**](https://nazeeh111.github.io/WireWitness/recover.html) · [**Catch a fault**](https://nazeeh111.github.io/WireWitness/drive.html) · [**Plan probes**](https://nazeeh111.github.io/WireWitness/allocation.html) · [**Download**](docs/install.md#linux-download-with-native-checker) · [Bring your RTL](docs/projects.md) · [Proof guide](docs/verification.md) · [Benchmarks](benchmarks/README.md)
 
 [![At edge six both triggers fire. At edge seven a stalled input fools just one trigger. Both sticky bits stay high.](docs/media/drive.svg)](https://nazeeh111.github.io/WireWitness/drive.html)
 
@@ -37,11 +37,17 @@ The event itself can change the price. A [Project F line drawer](integration/lin
 
 ## What if the trigger itself is unknown?
 
+[**Inspect a real simulation**](https://nazeeh111.github.io/WireWitness/recover.html). A replacement monitor passes the one comparison you can make. Choose **Capture only** and select `0000`. Two alarms agree with the recording but disagree on the proposed test. Choose **With readback** to see what the device actually did.
+
+One measurement leaves **16,384 possible alarms**. Fourteen more readings over **28 clocks** recover the table. The [AnTT proof](docs/identification-proof.md#the-seven-lane-download) establishes the worst-case minimum and checks the command and reply rows and reproduces the emitted monitor bytes from a proved expression. [Run the example](docs/recovery.md) to generate SystemVerilog and find the input where the recovered monitor and the original disagree outside the legal domain.
+
+[On an AXI Stream skid buffer](benchmarks/trial/entry.md), the new follow-up takes 20 clocks where version 0.12.0 took 24. A repeated word explains the twentieth clock. On a [held-out broadcaster](integration/fanout/README.md) seven schedules shortened and **none** of the 28 comparisons reached a proved minimum.
+
 [Open the four-port arbiter](https://nazeeh111.github.io/WireWitness/drive.html?case=grant-boolean). The trigger should fire on an unacknowledged grant to port 0. Omit the sticky reading at edge 10. **A trigger that also fires on port 2 now passes.** So do 1,022 other behaviors.
 
 [Recover the trigger from an Icarus capture](docs/identify.md). WireWitness finds the words the waveform settles, generates two monitors that disagree on a remaining word and compiles a follow-up test. On this arbiter, ten more readings are necessary in the worst case. Independent tests would take 28 clocks. Sharing one drive takes **12 clocks with eight direct samples** or **11 with nine**. Both lengths meet their bounds at those budgets.
 
-The [argument for adaptive tests](docs/identification-proof.md) applies to an unknown memoryless Boolean alarm on fixed pins with a reliable reset and latch. The [independent evaluation](benchmarks/trial/identification.md) compares against exhaustive search and includes a larger controller where the planner misses a shorter test.
+The [argument for adaptive tests](docs/identification-proof.md) applies to an unknown memoryless Boolean alarm on fixed pins with a reliable reset and latch. The [independent evaluation](benchmarks/trial/identification.md) compares the planner against exhaustive search. The [new measurements](benchmarks/trial/entry.md) report where the clock bounds are still loose.
 
 For a different challenge, [try 32 banks](https://nazeeh111.github.io/WireWitness/drive.html?case=burst-boolean). A controller can revisit a bank forever. [Counting distinct words](docs/trial-proof.md) proves that checking a proposed alarm still requires at least 12 readings and 44 clocks. One download tests all 2³³ possible tables without storing a list of them.
 
@@ -53,14 +59,14 @@ For a different challenge, [try 32 banks](https://nazeeh111.github.io/WireWitnes
 export WIREWITNESS_KERNEL="$PWD/build/wirewitness-kernel"
 export WIREWITNESS_REPLAY="$PWD/build/wirewitness-replay"
 ./ww doctor
-./ww init lab
-./ww sweep lab/project.json --through 2
-./ww build lab/project.json --delay 1 --full-model --synth -o result
-./ww verify lab/project.json result --delay 1 --full-model
+./ww init mailbox-demo
+./ww sweep mailbox-demo/project.json --through 2
+./ww build mailbox-demo/project.json --delay 1 --full-model --synth -o result
+./ww verify mailbox-demo/project.json result --delay 1 --full-model
 ./ww replay result/closed.ww --json
 ```
 
-The mailbox costs two extra probes at delay zero and none after one clock. Open `result/report.html` to compare histories and inspect the hardware. Run `./ww studio lab/project.json` to change the design locally. The [offline studio](https://nazeeh111.github.io/WireWitness/) includes six recorded projects. Treat RTL and EDA inputs as trusted local code.
+The mailbox costs two extra probes at delay zero and none after one clock. Open `result/report.html` to compare histories and inspect the hardware. Run `./ww studio mailbox-demo/project.json` to change the design locally. The [offline studio](https://nazeeh111.github.io/WireWitness/) includes six recorded projects. Treat RTL and EDA inputs as trusted local code.
 
 To test the monitor on an actual converter, run
 

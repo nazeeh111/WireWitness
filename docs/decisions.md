@@ -2,6 +2,14 @@
 
 This is an index of decisions that affect interpretation of evidence. For commands, start at [installation](install.md) and [replay](verification.md). Each receipt describes one run. Build locally to check it again.
 
+## 2026-12-30 · Charge a repeated visit once per entrance
+
+The AXI buffer can require the same connector word on the way to two distinct exits. A [reserve at one state](identification-proof.md#finding-small-certificates) can pay for that return. Try the extra price only on unresolved instances. Keep the earlier route on ties and preserve the old schedule for already issued measurements. The native checks validate the finite prices independently of route discovery.
+
+On [36 development cases](../benchmarks/trial/entry.md), the new drive and price now agree. Two-site answers still leave four open cases. All 28 [held-out broadcaster](../integration/fanout/README.md) comparisons have gaps. Keep these results and the frozen inputs. Require new controls before expanding the discovery procedure.
+
+A diagnosis report now draws only enabled readings as measurements. Its ZIP and individual hardware downloads must agree. The [seven-lane instance](recovery.md) additionally quotes the issued commands, answers and complete recovered monitor in AnTT. The same list of constants drives serialization and modeled execution. The controller is transcribed by hand. Parsing the capture, interpreting HDL and timing a board remain outside this proof.
+
 ## 2026-12-30 · Price follow-up drives without trusting the route search
 
 For [Boolean alarm identification](identify.md), keep the maximum surviving table and every single free-word deletion. A segment can isolate one sticky target. Raw samples can continue on the same drive. Earlier ordered search lost up to five clocks in small comparisons. Bounded joint search [matched the independent oracle](../benchmarks/trial/identification.md) in those families and missed a 28-clock solution on a larger graph. Keep the feasible schedule on a search limit. Require a setup or [distance bound](identification-proof.md) before claiming shortest at a specified direct allowance.

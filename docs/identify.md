@@ -1,6 +1,6 @@
 # Learn a trigger from a partial capture
 
-[Try the four-port arbiter](https://nazeeh111.github.io/WireWitness/drive.html?case=grant-boolean) · [Source and license](../integration/arbiter/README.md) · [Why the bounds hold](identification-proof.md) · [Measurements](../benchmarks/trial/identification.md)
+[See a completed recovery](recovery.md) · [Try the four-port arbiter](https://nazeeh111.github.io/WireWitness/drive.html?case=grant-boolean) · [Source and license](../integration/arbiter/README.md) · [Why the bounds hold](identification-proof.md) · [Measurements](../benchmarks/trial/identification.md)
 
 You can read the sticky status of an unknown trigger. You know which signals feed it. Does it fire only when port 0 holds an unacknowledged grant?
 
@@ -28,7 +28,7 @@ vvp capture/run.vvp +waves
 
 Expect `EXPERIMENT MATCH steps=11 reads=1`. This means just the enabled comparison passed. The generated bench writes `trial.vcd` in the current directory. Preserve this file for replay. Keep experimental outputs beside the evidence directory. Even one extra file or subdirectory inside the bundle changes its inventory.
 
-The original `evidence/trial.sv` still tests both readings. The two files in `capture/` are outside that bundle. Repeat `--omit` to disable more scheduled checks. WireWitness constructs a fault for the first omission, or the first scheduled reading if none were omitted. To test another implementation, replace only `capture/fault.sv` with a trusted `ww_monitor` that has the same ports, reset and sticky behavior. Use that same monitor for every follow-up.
+The original `evidence/trial.sv` still tests both readings. The two files in `capture/` are outside that bundle. Repeat `--omit` to disable more scheduled checks. To keep a short list instead, use `--only sticky@11` here. The options are mutually exclusive. WireWitness constructs a fault for the first omission, or the first scheduled reading if none were omitted. To test another implementation, replace only `capture/fault.sv` with a trusted `ww_monitor` that has the same ports, reset and sticky behavior. Use that same monitor for every follow-up.
 
 ## 2. Ask what the dump determines
 
@@ -105,6 +105,10 @@ Four tables agree on the seven enabled readings. Words `0001` and `1010` are fre
 - A budget below `minimum_direct` gives `within_budget: false` and shows the least sufficient access. The cap applies to the new drive. `clock_optimal` means the proposed length meets the checked lower bound at `clock_bound_at_direct`. A gap leaves optimality open. A bounded ordering search can return a longer valid drive.
 
 ## Read the evidence
+
+Open `report.html` to inspect the pin table, compare two possible alarms and trace each forced word back to its measurements. A diagnosis with readback can switch between the original evidence and the combined result. The ZIP contains the diagnosis and its native proof. Preserve the original inputs separately. Replaying an export with a page checks the exact HTML bytes. Older exports and ZIPs without a page remain valid.
+
+The page is omitted if the diagnosis files exceed 8 MiB, either schedule exceeds 8,192 clocks or the combined clocks times the total input and probe widths exceeds 8,388,608. Machine-readable results and hardware remain available. `entry.json` records a changed route or a stronger price. A null certificate in that file means only the route changed. `clock.json` holds a sparse distance proof.
 
 Use `--json` or inspect `report.json`. Row numbers in explanations start at one. Repeated identical observations at the same site count once. For a sticky reading, `words` lists the distinct connector words since the last reset.
 

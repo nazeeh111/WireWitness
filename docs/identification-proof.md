@@ -91,7 +91,54 @@ In `clock.json` each row is `[state, quiet, mask, used, distance]`, with bit zer
 
 [`cutoff.adaptive` and `cutoff.worst-case`](../theory/cutoff/Lib.antt) connect these inequalities to the actual exact strategy and paid reset segments. The proof allows a direct and sticky observation on the same edge. The host assigns the finite indices, bit positions, allowance and transitions. The NAND circuit checks the supplied ranks against reset, ordinary successors, the initial state and the target condition. Its inputs are rebuilt on replay. The theorem does not check that the host emitted this circuit from the RTL.
 
-For a loose setup price the host tries at most 1,024 rows and 4,096 outgoing moves including resets for the distance certificate. A size limit on this optional construction leaves the earlier bound in force. Claiming the larger price still requires both native checkers. Discovery uses an independent 50,000-move limit and keeps a feasible schedule when interrupted. [The seven-branch example](../benchmarks/trial/identification.md#where-planning-stops-short) shows why a gap matters.
+For a loose setup price the host tries at most 1,024 rows and 4,096 outgoing moves including resets for the distance certificate. If the distance certificate exceeds its limit the compiler tries compressed prices. Both native checkers must still accept any stronger price. The 50,000-move limit on the original joint search is independent of certificate size. [The seven-branch example](../benchmarks/trial/entry.md#large-branching-controllers) shows why a second approach helps.
+
+## Pricing the next distinct word
+
+A reset or a detour can cost more than the sampling edge. When the setup price leaves a gap and the distance table is too large, [entry prices](../src/wirewitness/trial_entry.py) use the previous **distinct** target to bound the cost of reaching the next one. They also account for a visit that several targets need to repeat.
+
+For each free word `w`, let `h(w,s)` be a credit at controller state `s`. Before the latch could have risen, use a common credit `Q(s)`. A word earns its price `p(w)` the first time it is credited on the maximum table's branch. The local conditions for each transition from `s` to `t` carrying word `w` are as follows.
+
+- All credits, prices, reserves and the direct surcharge `T` are nonnegative. At reset `Q` is at most one. The reset itself costs one clock.
+- At every state `h(x,s) ≤ Q(s)`. Each `h` increases by at most one per move. Along a forced-zero edge `Q` also grows by at most one.
+- If `w` is a target, `R(t,w)` bounds what any **other** target can retain at `t`. Require `h(x,t) ≤ R(t,w)` for each such `x`. Both inequalities below must hold on **every** edge carrying `w`.
+
+```text
+p(w) + R(t,w) ≤ Q(s) + 1
+p(w) + R(t,w) ≤ h(w,s) + 1 + T
+```
+
+The first inequality covers a quiet prefix. The second covers direct access after a possible hit. Take the sum of earned prices plus `Q` if still quiet, or the maximum credit of an uncollected target otherwise (zero for an empty set). A move that adds no new word increases this quantity by at most one. A new word earns `p(w)`, and the next maximum is at most `R(t,w)` because every remaining target differs from `w`. Subtract the accumulated direct surcharges, saturating at zero. The resulting score increases by at most one per clock, including resets.
+
+[`entry.joint-cut`](../theory/entry/Lib.antt) and [`cutoff.adaptive`](../theory/cutoff/Lib.antt) therefore give **C ≥ max(0, Σ p(w) − T D)** on the maximum-table branch under the earlier assumptions. For a nonempty target list, `entry.joint-residual` gives the same lower bound on a common worst-case clock budget for an exact adaptive strategy. The strategy may pass an unread word, or use both channels at one edge.
+
+### Finding small certificates
+
+Start with `R = 0`. Seed each free edge's destination with cost zero and the name of its word. Seed reset with cost one and a separate name. A breadth-first traversal keeps the two nearest **different** names at each state. For target `w`, take the first distance whose origin is not `w`. A third arrival cannot help because at most one origin is excluded. A second traversal follows only forced-zero words for `Q`. A sufficiently high finite rank represents an unreachable quiet state.
+
+Only the nearest origin's own word can need a larger distance. A row therefore stores a base, one exceptional word, its peak and the quiet rank. Check the destination base against the source base and the destination peak against **the source level for the destination's exceptional word**. To bound the remaining credit, use the peak unless the entering word is the exception, in which case use the base. [`entrypack.expand-residual`](../theory/entrypack/Lib.antt) proves that these comparisons imply the per-word conditions.
+
+The compiler also tries letting one destination retain a unit of credit after **every** paid entry into it. Raise its base and peak to at least one. This preserves growth because each incoming edge costs one. Deduct the retained unit when pricing each incoming occurrence. A word can now have price zero. Its repeated visits can support several exits without paying twice for the same clock. Discovery tries a bounded set of states and keeps the stronger price. The theorem permits more general reserves.
+
+Take the cheapest direct price before surcharge and the cheapest sticky price over quiet-reachable sources for each target, accounting for the reserve. For `k = F − D` required sticky readings choose the kth cheapest finite difference between sticky and direct prices as `T`, or zero when k is zero. Each target pays the smaller of its sticky price and its direct price plus `T`. D surcharges cancel the budget debit. This maximizes the bound for those per-word costs. It need not give the best ranks or a tight bound.
+
+[The AXI example](../benchmarks/trial/entry.md) illustrates why a repeat can be unavoidable. Discovery separately tries to continue from a sticky test to nearby direct targets before restarting. If needed it moves one test at a time around expensive gaps and recomputes a shortest path for that order. Only equality between a valid drive and a checked bound warrants `clock_optimal`.
+
+## The seven-lane download
+
+[Try the recorded investigation](recovery.md) or [open the report](recover.html). The [model](../theory/lanes/Model.antt) assumes a direct high on 14 after the prefix 0,14. It lists 21 ordinary transitions, the 14 still-free words and 15 compressed rank rows. The statements use all finite traces starting at reset, including arbitrary repetitions in the terminal state. They run independently of the host's search and NAND generator.
+
+| Checked statements | What follows |
+| --- | --- |
+| `lanes.step`, `follow`, `aligned` | From every safe phase of the [controller model](../theory/lanes/Lib.antt), every 3-bit input preserves a legal trace. Inputs 6 and 7 select the same lane. The issued active words and resets agree with that model. |
+| `lanes.Model.price` and `minimum` | The local prices force at least 28 clocks in the worst case for any exact adaptive strategy, regardless of direct allowance. |
+| `optimal`, `paid` and `enabled` | A decoder identifies every legal bit in 28 clocks with 14 readings, seven direct. The all-high branch forces both reading minima. The issued schedule enables exactly these sites. |
+| `issued` | Serializing the schedule yields the 28 quoted `ww_read` rows byte for byte. |
+| `recorded` and `identified` | The model alarm fits the prior and prints the 14 recorded response rows. Every alarm matching those bytes and the prior agrees with it on all 15 legal words. |
+| `lanes.Monitor.source` and `replay` | A [single list of eight four-bit constants](../theory/lanes/Monitor.antt) generates all 470 bytes of `recovered.sv` in a fixed template. Independently evaluating those same bits reproduces the prior and all reply rows. |
+| `table`, `exact`, `reset`, `edge` and `history` | The modeled expression agrees with every surviving alarm at every legal word. Its latch clears on reset and agrees with the specified sticky update on every finite sequence of legal words since clear. |
+
+[The host check](../tools/check_lanes.py) compares the [AnTT literals](../theory/lanes/Bytes.antt) to the downloaded `readback.sv` and [readings.txt](../examples/trial/branch_test/readings.txt). The blocks contain 1,559 and 339 bytes respectively including line endings. The host pins the surrounding wrapper and framing by digest and checks the individual download against the ZIP. The host also compares every byte of the recovered file with the quoted source. The AnTT argument concerns the serialized rows, the explicit controller and the modeled monitor expression. The serializer fixes the ports and wrapper. The proof does not parse arbitrary HDL or verify a SystemVerilog compiler. Interpreting SystemVerilog and the VCD, establishing that the physical machine implements this model and attributing the measurements to one device remain external. [Four Yosys checks](recovery.md#check-the-hardware-independently) test the implementation boundary separately.
 
 ## What the executable evidence checks
 
@@ -103,7 +150,8 @@ For a loose setup price the host tries at most 1,024 rows and 4,096 outgoing mov
 | `alternatives` | A selector ranges over M and every individual free-word deletion. Chronological sticky updates and direct levels must reproduce the observed bits. |
 | `isolates` | The host checks path indices, connectivity and unique targets. The circuit checks closure, exclusion for mandatory direct targets and forced-zero setup for sticky sites. |
 | `setup_clocks`, `tradeoff` | The host selects the graph, targets and allowance. The circuits check rank inequalities, prefix charges, ordering when selecting a subset, and the sum. An optional direct purchase also needs a valid plan. |
+| `entry.question` | Given the host-selected exceptional word per state and optional reserve state, the circuit checks rank order, both growth constraints, the remaining credit, both affordability inequalities, arithmetic carries and the sum after charging the direct allowance. |
 
-[Both native Rattle programs](../src/wirewitness/proof.py) must accept the completed Boolean evidence. Replaying `closed.ww` checks those questions alone. Use `trial-diagnose --replay` with the original inputs to also rebuild the questions and artifacts. The [AnTT receipt](evidence/antt.json) records 19 diagnosis, 24 strategy, 16 clock and 12 distance claims in both kernels, with zero axioms and zero native items for those claims. [The check driver](../tools/check_antt.py) selects the statements.
+[Both native Rattle programs](../src/wirewitness/proof.py) must accept the completed Boolean evidence. Replaying `closed.ww` checks those questions alone. Use `trial-diagnose --replay` with the original inputs to also rebuild the questions and artifacts. The [AnTT receipt](evidence/antt.json) records 19 diagnosis, 24 strategy, 16 clock, 12 distance, 16 entry-price and 20 seven-lane claims in both kernels, with zero axioms and zero native items for those claims. [The check driver](../tools/check_antt.py) selects the statements.
 
 These are separate checks. The host still binds RTL, legal words, reset semantics, capture bytes, graph, sites and prices to the questions. No theorem verifies that entire translation, the [generated readback RTL](../src/wirewitness/trial_rtl.py), the origin of a measurement or electrical timing. Survivor counts and first-split estimates are host calculations. The [end-to-end tests](../tests/test_trial_diagnose.py) exercise replay, mismatches and modified artifacts. A failed or resource-limited check gives no new certified verdict.

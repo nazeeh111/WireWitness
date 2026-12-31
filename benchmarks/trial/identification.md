@@ -42,9 +42,11 @@ At B, separate tests cost 83,740 clocks in total, the ordered heuristic 63,620 a
 
 The input partition into fixed and free words comes from the independent table enumerator. No VCD, RTL elaboration, assumption translation or physical measurement is verified in this sweep. In the JSON, `certifiable` counts equality with the setup price alone. `distance_certificates` counts additional closed gaps. The largest distance table here has 30 rows.
 
-**A research bound.** At B the clock reference also prices the cheapest intervening moves before each direct target, from reset or another target's destination. This raises tight cases from 14,247 to 15,447 after subtracting solved cases from both JSON counts. It remains outside the production bound. In the `mutual_predecessors` control two loops each claim the other as predecessor, ignoring the cost of entering the loop state. Both bounds give four clocks and the minimum is six.
+**An earlier experiment.** At B the clock reference also prices the cheapest intervening moves before each direct target, from reset or another target's destination. This raises tight cases from 14,247 to 15,447 after subtracting solved cases from both JSON counts. The production [entry price](entry.md) now includes this case and also permits carrying credit through a paid visit. In the `mutual_predecessors` control two loops each claim the other as predecessor, ignoring the cost of entering the loop state. Both bounds give four clocks and the minimum is six.
 
 ## Where planning stops short
+
+The table below freezes the 0.12.0 planner. The [subsequent comparison](entry.md#large-branching-controllers) checks the shorter production drive and its lower bound.
 
 [Independent tests](frontier.py) track the physical sticky bit of the largest possible table and each one-word deletion. They compare that simulation to the smaller graph used for crediting words. On 64 three-state graphs with five words, four assignments of forced bits and all direct allowances, both searches agreed on 1,280 cases. The 272 cases with insufficient direct access have no solution at the tested allowance.
 
@@ -52,7 +54,7 @@ A useful negative control has paths `x y a` and `y x b`. At two direct readings,
 
 For the [larger comparison](frontier.json), each reset picks one of n branches. Branch i presents a free word Aᵢ, a known high and then a repeating free word Bᵢ. Every Bᵢ requires direct access. No segment can visit two branches. Every branch therefore costs at least four clocks including reset. Sticky on Aᵢ and direct on Bᵢ attain this price. A separate simulator distinguishes all compatible tables on that drive.
 
-| Branches | Tables | Minimum by argument | Setup lower bound | Ordered | Default budget | 250,000 moves |
+| Branches | Tables | Minimum by argument | Setup lower bound | Ordered | 0.12.0 default | 250,000 moves |
 |---|---:|---:|---:|---:|---:|---:|
 | 5 | 1,024 | 20 | 15 | 30 | 20 | 20 |
 | 6 | 4,096 | 24 | 18 | 36 | 24 | 24 |

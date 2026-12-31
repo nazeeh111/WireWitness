@@ -155,7 +155,7 @@ if __name__ == "__main__":
     )
     args = parser.parse_args()
     if args.out:
-        result = evaluate(args.out.resolve())
+        result = evaluate(args.out.absolute())
     else:
         with TemporaryDirectory(prefix="ww broadcaster ") as tmp:
             result = evaluate(Path(tmp) / "measured")
