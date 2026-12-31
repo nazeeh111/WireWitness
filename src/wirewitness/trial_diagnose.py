@@ -5,12 +5,23 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from . import capture, proof, recovery_viewer, trial_cutoff, trial_entry, trial_rtl, trial_wave
+from . import (
+    capture,
+    proof,
+    recovery_viewer,
+    trial_anchor,
+    trial_cutoff,
+    trial_entry,
+    trial_packed,
+    trial_rtl,
+    trial_wave,
+)
 from . import trial_inference as infer
 from .common import Error, Limit, canonical, digest
 from .engine import Project, outside_evidence, read_files, read_record, verify_artifacts, write_files
 from .spec import integer, load_project, require
 from .trial import Trial
+from .trial_claims import QuestionLimit
 from .trial_inference_claims import claims, tradeoff
 
 FORMAT = "wirewitness.trial-diagnosis/1"
@@ -84,6 +95,12 @@ def _schedule(c, result, minimum, plan, steps, total, low, limit):
     return out
 
 
+def _issued(answers, binding, steps):
+    return answers is not None and answers.startswith(
+        b"WW_BEGIN " + digest(canonical([binding, steps])).encode()
+    )
+
+
 def _route(c, result, minimum, plan, limit, low, binding, answers, legacy):
     """Leave previously solved cases alone. Strengthen unresolved prices and drives."""
     steps = infer.commands(c, plan)
@@ -95,10 +112,7 @@ def _route(c, result, minimum, plan, limit, low, binding, answers, legacy):
         return plan, steps, ("clock.json", *cut)
     # A readback identifies the exact drive used by the previous compiler.
     # The parser below still checks every word, edge, signal and answer.
-    if legacy or (
-        answers is not None
-        and answers.startswith(b"WW_BEGIN " + digest(canonical([binding, steps])).encode())
-    ):
+    if legacy or _issued(answers, binding, steps):
         return plan, steps, None
     best, checked = trial_entry.refine(c, result, low, plan, limit, setup)
     if checked is None and best == plan:
@@ -111,7 +125,7 @@ def _route(c, result, minimum, plan, limit, low, binding, answers, legacy):
 class Diagnosis:
     """Recompute every question from a replayed trial and original captures."""
 
-    def __init__(self, trial, waves, answers=None, *, raw_budget=None, legacy=False):
+    def __init__(self, trial, waves, answers=None, *, raw_budget=None, legacy=False, tighten=False):
         if raw_budget is not None:
             integer(raw_budget, "raw budget", 0, 256)
         c = trial.c
@@ -146,6 +160,7 @@ class Diagnosis:
         }
         self.extra = {}
         self.problems = []
+        self.pending_price = None
         summary = {
             "format": FORMAT,
             "pins_lsb": trial.pins,
@@ -163,6 +178,24 @@ class Diagnosis:
             plan, follow, evidence = _route(
                 c, result, minimum, plan, limit, low, self.binding, answers, legacy
             )
+            if evidence and evidence[0] == "entry.json":
+                self.binding["routing"] = "entry/1"
+            # Recover a previously issued route from its header before
+            # changing the drive. The full readback is still checked below.
+            if answers is not None:
+                tighten = not _issued(answers, self.binding, follow)
+            previous = len(follow)
+            if tighten and plan and (not evidence or evidence[0] != "clock.json"):
+                lower = infer.clock_bound(c, result, minimum, limit).lower
+                if evidence and evidence[2]["certificate"]:
+                    lower = evidence[2]["certificate"]["lower"]
+                if lower < previous:
+                    shorter = trial_packed.solve(c, result, limit, previous - 1)
+                    if shorter:
+                        plan = shorter
+                        follow = infer.commands(c, plan)
+                    self.binding["tightening"] = "packed/1"
+                    self.pending_price = (result, limit, previous)
             if limit == floor:
                 minimum = plan
             self.problems.extend(claims(c, steps, rows, result, reach, minimum))
@@ -185,7 +218,6 @@ class Diagnosis:
                         distance_rows=len(record["ranks"]),
                     )
                 else:
-                    self.binding["routing"] = "entry/1"
                     schedule["prior_clocks"] = record["prior_clocks"]
                     if price := record["certificate"]:
                         require(price["lower"] <= len(follow), "Entry prices exceed drive length")
@@ -248,6 +280,44 @@ class Diagnosis:
         self.summary = summary
         self.trees = None
 
+    def price(self, timeout, *, replay=None):
+        """Price the deterministic drive separately. Never run Z3 on replay."""
+        if self.pending_price is None:
+            return
+        result, limit, previous = self.pending_price
+        c = self.trial.c
+        plan = self.summary["recovery"]
+        before = plan["clock_lower"]
+        eligible = before < plan["clocks"] and len(c.moves) <= trial_anchor.MAX_MOVES
+        cert = None
+        if replay is not None:
+            cert = read_record(replay, "tighten.json").get("certificate")
+            require(eligible or cert is None, "Unexpected two-phase price")
+        elif eligible:
+            cert = trial_anchor.improve(c, result, limit, before, timeout)
+        if cert is not None:
+            try:
+                question = trial_anchor.question(c, result, limit, cert)
+            except QuestionLimit:
+                if replay is not None:
+                    raise
+                cert = None
+            else:
+                require(before < cert["lower"] <= plan["clocks"], "Invalid two-phase lower bound")
+                self.problems.append(question)
+                plan.pop("entry_states", None)
+                plan.update(
+                    anchor_word=cert["anchor"],
+                    anchor_states=len(cert["levels"]),
+                    clock_lower=cert["lower"],
+                    clock_optimal=cert["lower"] == plan["clocks"],
+                )
+        plan.update(prior_clocks=previous, prior_lower=before)
+        self.extra["tighten.json"] = canonical(
+            {"prior_clocks": previous, "prior_lower": before, "certificate": cert}
+        )
+        self.pending_price = None
+
     def report(self):
         return {
             **self.summary,
@@ -257,6 +327,9 @@ class Diagnosis:
         }
 
     def certify(self, trees=None, timeout=120):
+        if self.pending_price:
+            require(trees is None, "Missing two-phase replay data")
+            self.price(timeout)
         checked = proof.check(self.problems, trees, timeout=timeout)
         require(checked.replay_hash, "Diagnosis requires the confined replay checker")
         self.trees = checked
@@ -312,6 +385,11 @@ def describe(r):
             f"  Entry prices  {p['entry_states']} controller states, "
             f"improving the setup bound of {p['setup_lower']} clocks"
         )
+    if "prior_lower" in p:
+        print(f"  Previous interval  {p['prior_lower']} to {p['prior_clocks']} clocks")
+        if "anchor_states" in p:
+            word = format(p["anchor_word"], f"0{max(1, len(r['pins_lsb']))}b")
+            print(f"  Two-phase prices  {p['anchor_states']} states, switching on credit for {word}")
     first = p["tests"][0]
     print(
         f"  Next test  {first['signal']} at edge {first['edge']} on word {first['word']} after reset"
@@ -341,12 +419,14 @@ def run(args):
         # Only choose the historic route, never take a price from the bundle.
         # Binding, report, proof and exported files must all match regeneration.
         legacy=args.replay is not None and not (args.replay / "entry.json").is_file(),
+        tighten=args.tighten if args.replay is None else (args.replay / "tighten.json").is_file(),
     )
     if args.replay:
         files = read_files(args.replay, diagnosis.binding)
         require(
             "replay_sha256" in read_record(files, "proof.json"), "Missing diagnosis replay checker"
         )
+        diagnosis.price(args.timeout, replay=files)
         verify_artifacts(diagnosis, files, args.timeout, viewer=True)
     else:
         diagnosis.certify(timeout=args.timeout)
@@ -382,6 +462,11 @@ def add_parser(sub):
     )
     p.add_argument(
         "--raw-budget", type=int, help="permit additional direct readings for a shorter test"
+    )
+    p.add_argument(
+        "--tighten",
+        action="store_true",
+        help="try a shorter drive and two-phase prices on open clock gaps (Z3 for discovery)",
     )
     p.add_argument("--readback", type=Path, help="output of ww_readback on the same monitor")
     mode = p.add_mutually_exclusive_group()
