@@ -19,6 +19,7 @@ from check_access_quote import subjects as bank_subjects
 from check_adaptive import source
 from check_antt import JOBS, sha
 from check_axis import CLAIMS as AXIS_CLAIMS
+from check_broadcaster import verify as phase_download
 from check_cells import source as cell_source
 from check_channel import source as channel_source
 from check_erasure_quote import LIBRARIES as ERASURE_LIBRARIES
@@ -338,6 +339,8 @@ def check(compared=None):
     )
     for name, file, extensions, claims in JOBS:
         entry = theory["libraries"][name]
+        if name == "instrument":
+            ensure(entry.get("download") == phase_download(), "Changed two-phase download")
         if name == "lanes":
             ensure(entry.get("download") == lane_download(), "Changed recovery download")
         if name == "issued":

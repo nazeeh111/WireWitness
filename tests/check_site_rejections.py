@@ -189,6 +189,31 @@ FORK = [
     ("Lib.antt", "one-phase", "total fee words - tax * 3 ≤ 4", "total fee words - tax * 3 ≤ 3"),
 ]
 
+BROADCASTER = [
+    ("Lib.antt", "checked", "(29,15,22)", "(29,15,24)"),
+    ("Lib.antt", "flexible", "(first,0,false)", "(first,0,true)"),
+    ("Lib.antt", "minimum", "23 ≤ k", "24 ≤ k"),
+]
+
+INSTRUMENT = [
+    ("Lib.antt", "program", "(5,skip), (0,sticky)", "(4,skip), (0,sticky)"),
+    ("Lib.antt", "counts", "clocks drive order ≡ 23", "clocks drive order ≡ 22"),
+    ("Lib.antt", "counts", "total direct sites ≡ 12", "total direct sites ≡ 11"),
+    (
+        "Lib.antt",
+        "recorded",
+        "alarm w = truth (member w [ 7,13 ])",
+        "alarm w = truth (member w [ 13 ])",
+    ),
+    (
+        "Bytes.antt",
+        "issued",
+        "51,39,98,49,49,49,44,32,52,39,98,48,48,49,49",
+        "51,39,98,49,49,48,44,32,52,39,98,48,48,49,49",
+    ),
+    ("Bytes.antt", "recorded", "48,49,49,49,32,49,10", "48,49,49,49,32,48,10"),
+]
+
 ENTRYPACK = [
     (
         "Lib.antt",
@@ -332,6 +357,8 @@ if __name__ == "__main__":
         check(Path(name), "entry", ENTRY)
         check(Path(name), "anchor", ANCHOR)
         check(Path(name), "fork", FORK)
+        check(Path(name), "broadcaster", BROADCASTER)
+        check(Path(name), "instrument", INSTRUMENT)
         check(Path(name), "entrypack", ENTRYPACK)
         check(Path(name), "lanes", LANES)
         check(Path(name), "eleven", ELEVEN)

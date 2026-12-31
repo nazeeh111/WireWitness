@@ -1,0 +1,282 @@
+-- A concrete lower bound for the fanout alarm after one high sticky reading.
+-- The graph lists (source, pin word, destination) in controller order.
+-- The arithmetic checker inspects all rows, including both outcomes
+-- of a repeated label when they have different destinations.
+from std.Bool use Bool, true, false, not, false≢true, true≢false, ◌&&◌
+from std.List use List, [], ◌∷◌, length, get_or
+from std.Logic use inl, inr
+from std.Nat use ℕ, zero, suc, pred, ◌+◌, ◌≤◌, zero-le, le_refl, dec_le
+from std.Path use refl, sym, ap, subst, ◌≡◌, ◌∙◌
+from firsthit use Listed, total
+from disjoint use Site
+from packing use Trace
+from diagnose use Matches, Flexible
+from strategy use Unique, Strategy, Exact, path, direct
+from clock use Paid, clocks
+from anchor use Tariff, Price, joint
+
+abbrev pub Edge : Type 0
+Edge = ℕ × ℕ × ℕ
+
+abbrev pub edges : List Edge
+edges = [
+    (0,0,1), (0,1,1), (0,2,1), (0,3,1), (1,0,1), (1,0,2), (1,1,1),
+    (1,1,2), (1,2,1), (1,2,2), (1,3,1), (1,3,2), (2,12,2), (2,12,6),
+    (2,13,4), (2,13,5), (2,14,3), (2,14,7), (2,15,1), (2,15,2), (3,4,3),
+    (3,4,7), (3,5,1), (3,5,2), (3,6,3), (3,6,7), (3,7,1), (3,7,2),
+    (4,8,4), (4,8,5), (4,9,4), (4,9,5), (4,10,1), (4,10,2), (4,11,1),
+    (4,11,2), (5,12,5), (5,12,16), (5,13,18), (5,13,19), (5,14,2), (5,14,12),
+    (5,15,4), (5,15,13), (6,12,6), (6,12,20), (6,13,5), (6,13,16), (6,14,7),
+    (6,14,21), (6,15,2), (6,15,12), (7,12,7), (7,12,21), (7,13,2), (7,13,12),
+    (7,14,8), (7,14,23), (7,15,3), (7,15,9), (8,4,8), (8,4,25), (8,5,9),
+    (8,5,26), (8,6,8), (8,6,25), (8,7,9), (8,7,26), (9,4,7), (9,4,11),
+    (9,5,2), (9,5,10), (9,6,7), (9,6,11), (9,7,2), (9,7,10), (10,12,6),
+    (10,13,5), (10,14,7), (10,15,2), (11,12,21), (11,13,12), (11,14,8), (11,15,9),
+    (12,12,6), (12,12,15), (12,13,5), (12,13,14), (12,14,7), (12,14,11), (12,15,2),
+    (12,15,10), (13,8,5), (13,8,14), (13,9,5), (13,9,14), (13,10,2), (13,10,10),
+    (13,11,2), (13,11,10), (14,12,16), (14,13,19), (14,14,12), (14,15,13), (15,12,20),
+    (15,13,16), (15,14,21), (15,15,12), (16,12,16), (16,12,17), (16,13,19), (16,13,28),
+    (16,14,12), (16,14,22), (16,15,13), (16,15,27), (17,12,17), (17,13,28), (17,14,22),
+    (17,15,27), (18,8,18), (18,8,19), (18,9,18), (18,9,19), (18,10,4), (18,10,13),
+    (18,11,4), (18,11,13), (19,8,19), (19,8,28), (19,9,19), (19,9,28), (19,10,13),
+    (19,10,27), (19,11,13), (19,11,27), (20,12,20), (20,12,29), (20,13,16), (20,13,17),
+    (20,14,21), (20,14,24), (20,15,12), (20,15,22), (21,12,21), (21,12,24), (21,13,12),
+    (21,13,22), (21,14,8), (21,14,25), (21,15,9), (21,15,26), (22,12,15), (22,13,14),
+    (22,14,11), (22,15,10), (23,4,8), (23,4,23), (23,5,3), (23,5,9), (23,6,8),
+    (23,6,23), (23,7,3), (23,7,9), (24,12,24), (24,13,22), (24,14,25), (24,15,26),
+    (25,4,25), (25,5,26), (25,6,25), (25,7,26), (26,4,11), (26,5,10), (26,6,11),
+    (26,7,10), (27,8,14), (27,9,14), (27,10,10), (27,11,10), (28,8,28), (28,9,28),
+    (28,10,27), (28,11,27), (29,12,29), (29,13,17), (29,14,24), (29,15,22) ]
+
+abbrev pub arc : ℕ → ℕ → ℕ → Type 0
+arc s w t = Listed (s,w,t) edges
+
+-- State rows contain ordinary levels before and after the anchor,
+-- followed by quiet levels in the same order.
+abbrev Row : Type 0
+Row = ℕ × ℕ × ℕ × ℕ
+
+abbrev pub levels : List Row
+levels = [
+    (0,0,1,1), (0,0,2,1), (1,0,3,2), (2,1,4,3), (2,1,4,3), (2,1,4,3),
+    (1,0,3,2), (2,1,4,3), (3,2,5,4), (2,1,4,3), (1,0,3,2), (2,1,4,3),
+    (1,0,3,2), (2,1,4,3), (2,1,4,3), (1,0,3,2), (2,1,4,3), (2,1,4,3),
+    (3,2,5,4), (3,2,5,4), (1,0,3,2), (2,1,4,3), (1,0,3,2), (3,2,5,4),
+    (2,1,4,3), (3,2,5,4), (2,1,4,3), (2,1,4,3), (3,2,5,4), (1,0,3,2) ]
+
+abbrev pub words : List ℕ
+words = [ 0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15 ]
+
+abbrev pub prices : List ℕ
+prices = [ 2,2,2,2,3,4,3,4,3,3,4,4,3,2,2,4 ]
+
+abbrev fee : ℕ → ℕ
+fee w = get_or prices w 0
+
+abbrev anchor-word : ℕ
+anchor-word = 15
+
+abbrev tax : ℕ
+tax = 2
+
+pub edge-count : length edges ≡ 188
+edge-count = refl
+
+pub gross : total fee words ≡ 47
+gross = refl
+
+abbrev stop : ℕ → Bool
+stop zero = false
+stop (suc n) = true
+
+abbrev lift : (m n : ℕ) → Dec (m ≡ n) → Dec (suc m ≡ suc n)
+lift m n (yes here) = yes (ap suc here)
+lift m n (no miss) = no (λ eq. miss (ap pred eq))
+
+abbrev pub equal : (m n : ℕ) → Dec (m ≡ n)
+equal zero zero = yes refl
+equal zero (suc n) = no (λ eq. false≢true (ap stop eq))
+equal (suc m) zero = no (λ eq. true≢false (ap stop eq))
+equal (suc m) (suc n) = lift m n (equal m n)
+
+abbrev pair : {A B : Type 0} → Dec A → Dec B → Dec (A × B)
+pair (no miss) b = no (λ p. miss p.0)
+pair (yes here) (no miss) = no (λ p. miss p.1)
+pair (yes a) (yes b) = yes (a,b)
+
+abbrev pub truth : {A : Type 0} → Dec A → Bool
+truth (yes here) = true
+truth (no miss) = false
+
+decided : {A : Type 0} (d : Dec A) → truth d ≡ true → A
+decided (yes here) ok = here
+decided (no miss) ok = absurd (false≢true ok)
+
+holds : {A : Type 0} (d : Dec A) → A → truth d ≡ true
+holds (yes here) ok = refl
+holds (no miss) ok = absurd (miss ok)
+
+abbrev pub member : (x : ℕ) (xs : List ℕ) → Dec (Listed x xs)
+member x [] = no (λ bad. bad)
+member x (y ∷ ys) = elim (equal x y) [
+    yes here ↦ yes (inl here)
+  | no apart ↦ elim (member x ys) [
+        yes rest ↦ yes (inr rest)
+      | no miss ↦ no (λ at. elim at [ inl same ↦ apart same | inr found ↦ miss found ]) ] ]
+
+abbrev Fresh : List ℕ → Type 0
+Fresh [] = Unit {0}
+Fresh (x ∷ xs) = (truth (member x xs) ≡ false) × Fresh xs
+
+unique : (xs : List ℕ) → Fresh xs → Unique xs
+unique [] ok = tt
+unique (x ∷ xs) ok = (λ at. false≢true (sym ok.0 ∙ holds (member x xs) at), unique xs ok.1)
+
+pub distinct : Unique words
+distinct = unique words
+    (refl,(refl,(refl,(refl,(refl,(refl,(refl,(refl,
+    (refl,(refl,(refl,(refl,(refl,(refl,(refl,(refl,tt))))))))))))))))
+
+split : (a b : Bool) → (a && b) ≡ true → (a ≡ true) × (b ≡ true)
+split true b yes-b = (refl,yes-b)
+split false b bad = absurd (false≢true bad)
+
+-- The decision procedures are ordinary AnTT definitions. A checked
+-- true result yields a proof of the original dependent property.
+mod _ {A : Type 0} (P : A → Type 0) (test : (x : A) → Dec (P x)) where
+    abbrev all : List A → Bool
+    all [] = true
+    all (x ∷ xs) = truth (test x) && all xs
+
+    at : (xs : List A) → all xs ≡ true → (x : A) → Listed x xs → P x
+    at [] ok x bad = absurd bad
+    at (y ∷ ys) ok x (inl e) =
+        subst P (sym e) (decided (test y) (split (truth (test y)) (all ys) ok).0)
+    at (y ∷ ys) ok x (inr later) =
+        at ys (split (truth (test y)) (all ys) ok).1 x later
+
+    pick : (xs : List A) → all xs ≡ true →
+        (i : ℕ) (d : A) → P d → P (get_or xs i d)
+    pick [] ok i d valid = valid
+    pick (x ∷ xs) ok zero d valid = decided (test x) (split (truth (test x)) (all xs) ok).0
+    pick (x ∷ xs) ok (suc i) d valid =
+        pick xs (split (truth (test x)) (all xs) ok).1 i d valid
+
+abbrev row : ℕ → Row
+row s = get_or levels s (0,0,0,0)
+
+abbrev h : Bool → ℕ → ℕ
+h false s = (row s).0
+h true s = (row s).1
+
+abbrev q : Bool → ℕ → ℕ
+q false s = (row s).2
+q true s = (row s).3
+
+abbrev Under : Row → Type 0
+Under r = (r.0 ≤ r.2) × (r.1 ≤ r.3)
+
+abbrev check-row : (r : Row) → Dec (Under r)
+check-row r = pair (dec_le r.0 r.2) (dec_le r.1 r.3)
+
+ordered : (s : ℕ) → Under (row s)
+ordered s = pick Under check-row levels refl s (0,0,0,0) (zero-le,zero-le)
+
+under : (b : Bool) (s : ℕ) → h b s ≤ q b s
+under false s = (ordered s).0
+under true s = (ordered s).1
+
+abbrev off : ℕ → Bool
+off w = false
+
+abbrev cost : ℕ → ℕ → ℕ → Bool → Bool → Type 0
+cost = Price arc 0 words fee h q tax off anchor-word
+
+abbrev invoice : (s w t : ℕ) (a b : Bool) → Dec (cost s w t a b)
+invoice s w t a b =
+    let left = fee w + h b t in
+    pair (dec_le left (suc (q a s))) (dec_le left (suc (h a s) + tax))
+
+abbrev Fare : ℕ → ℕ → ℕ → Type 0
+Fare s w t =
+    ((anchor-word ≡ w → ⊥) → (b : Bool) → cost s w t b b) ×
+    (anchor-word ≡ w → cost s w t false true)
+
+abbrev route : (s w t : ℕ) → Dec (anchor-word ≡ w) → Dec (Fare s w t)
+route s w t (yes hit) = elim (invoice s w t false true) [
+    yes ok ↦ yes ((λ apart _. absurd (apart hit)), λ _. ok)
+  | no miss ↦ no (λ z. miss (z.1 hit)) ]
+route s w t (no apart) = elim (pair (invoice s w t false false) (invoice s w t true true)) [
+    yes ok ↦ yes ((λ _ b. elim b as (λ v. cost s w t v v) [ false ↦ ok.0 | true ↦ ok.1 ]),
+                  λ hit. absurd (apart hit))
+  | no miss ↦ no (λ z. miss (z.0 apart false,z.0 apart true)) ]
+
+abbrev Local : Edge → Type 0
+Local (s,w,t) =
+    ((h false t ≤ suc (h false s)) × (h true t ≤ suc (h true s))) × Fare s w t
+
+abbrev check-edge : (e : Edge) → Dec (Local e)
+check-edge (s,w,t) = pair
+    (pair (dec_le (h false t) (suc (h false s))) (dec_le (h true t) (suc (h true s))))
+    (route s w t (equal anchor-word w))
+
+pub checked : all Local check-edge edges ≡ true
+checked = refl
+
+priced : (s w t : ℕ) → arc s w t → Local (s,w,t)
+priced s w t = at Local check-edge edges checked (s,w,t)
+
+growth : (b : Bool) (s w t : ℕ) → arc s w t → h b t ≤ suc (h b s)
+growth false s w t e = (priced s w t e).0.0
+growth true s w t e = (priced s w t e).0.1
+
+initial : (b : Bool) → q b 0 ≤ 1
+initial false = le_refl 1
+initial true = le_refl 1
+
+pub tariff : Tariff arc 0 words fee h q tax off anchor-word
+tariff = (initial, under, growth, (λ b s w t e low. absurd (false≢true low)),
+    λ s w t e _. (priced s w t e).1)
+
+-- Drives and the captured prefix are stored newest first.
+abbrev pub Run : Type 0
+Run = (xs : List ℕ) × (s : ℕ) × Trace arc (λ z. z ≡ 0) s xs
+
+abbrev pub drive : Run → List ℕ
+drive d = d.0
+
+abbrev first : Run
+first = ([ 13,0,0 ],4,
+    (2,inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inr (inl refl)))))))))))))),
+    (1,inr (inr (inr (inr (inr (inl refl))))),
+    (0,inl refl,refl))))
+
+abbrev pub prior : List (Site Run)
+prior = [ (first,0,false) ]
+
+abbrev pub legal : ℕ → Type 0
+legal w = Listed w words
+
+abbrev goal : ℕ → Bool
+goal w = truth (member w words)
+
+-- Choose the table high only on zero, or its complement. Both
+-- explain the high sticky sample at the end of 0, 0, 13.
+pub flexible : (w : ℕ) → Listed w words → legal w × Flexible drive [] prior w
+flexible zero yes-zero =
+    (yes-zero,(stop,(λ _. true),(tt,(refl,tt)),(tt,(refl,tt)),refl,refl))
+flexible (suc w) yes-word =
+    (yes-word,((λ x. not (stop x)),(λ _. true),(tt,(refl,tt)),(tt,(refl,tt)),refl,refl))
+
+pub minimum : (t : Strategy Run ℕ) → Exact drive [] prior equal legal t →
+    (run : (ℕ → Bool) → List Run) (k : ℕ) →
+    ((g : ℕ → Bool) → Matches drive [] prior g →
+        Paid drive (path drive t g) (run g) ×
+        (total direct (path drive t g) ≤ 12) × (clocks drive (run g) ≤ k)) →
+    23 ≤ k
+minimum t exact run k promise =
+    joint arc 0 words fee h q tax off anchor-word equal goal distinct
+        (decided (member anchor-word words) refl) tariff
+        (λ w. decided (member w words)) (λ w. holds (member w words))
+        drive [] prior (λ w. refl) (λ d. (d.1,d.2)) legal flexible
+        t exact run 12 k promise

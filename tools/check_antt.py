@@ -337,6 +337,18 @@ JOBS = [
         ("prices", "five", "skipped", "credited", "lower", "route", "upper", "one-phase"),
     ),
     (
+        "broadcaster",
+        "theory/broadcaster/Lib.antt",
+        (),
+        ("edge-count", "gross", "distinct", "checked", "tariff", "flexible", "minimum"),
+    ),
+    (
+        "instrument",
+        "theory/instrument/Lib.antt",
+        (),
+        ("trace", "coverage", "paid", "exact", "counts", "upper", "issued", "recorded", "identified"),
+    ),
+    (
         "entrypack",
         "theory/entrypack/Lib.antt",
         (),
@@ -1853,6 +1865,29 @@ def check(args, folder):
                 "entry",
                 "anchor",
             ),
+            "broadcaster": (
+                "firsthit",
+                "disjoint",
+                "packing",
+                "diagnose",
+                "strategy",
+                "clock",
+                "cutoff",
+                "entry",
+                "anchor",
+            ),
+            "instrument": (
+                "firsthit",
+                "disjoint",
+                "packing",
+                "diagnose",
+                "strategy",
+                "clock",
+                "cutoff",
+                "entry",
+                "anchor",
+                "broadcaster",
+            ),
             "entrypack": (
                 "firsthit",
                 "disjoint",
@@ -2031,6 +2066,8 @@ def check(args, folder):
         bindings = {"Lib.antt": source}
         if name == "envelope":
             bindings["Residual.antt"] = "theory/envelope/Residual.antt"
+        if name == "instrument":
+            bindings["Bytes.antt"] = "theory/instrument/Bytes.antt"
         if name == "lanes":
             for sub in ("Model.antt", "Bytes.antt", "Monitor.antt"):
                 bindings[sub] = f"theory/lanes/{sub}"
@@ -2078,6 +2115,10 @@ def check(args, folder):
             from check_lanes import verify as verify_lanes
 
             entry["download"] = verify_lanes(src / "Bytes.antt")
+        if name == "instrument":
+            from check_broadcaster import verify as verify_broadcaster
+
+            entry["download"] = verify_broadcaster(src / "Bytes.antt")
         summary["libraries"][name] = entry
         allow = [word for ext in extensions for word in ("--allow-native-ext", ext)]
         names = [f"{name}.{claim}" for claim in claims]
