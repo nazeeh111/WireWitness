@@ -10,6 +10,8 @@ from collections import defaultdict
 from . import trial_inference as infer
 from .spec import require
 
+MAX_ARCS = 500_000
+
 
 def solve(c, result, limit, ceiling):
     """Return a schedule of at most ceiling clocks or decline the search."""
@@ -32,7 +34,7 @@ def solve(c, result, limit, ceiling):
     vertices = {m[0] for m in c.moves} | {m[3] for m in c.moves}
     size = len(vertices) * levels
     # Charge even unreachable controller rows at maximum bit width.
-    if size * (128 + n // 7) > 64 << 20 or (2 * len(c.moves) + len(vertices)) * levels > 500000:
+    if size * (128 + n // 7) > 64 << 20:
         return None
     bits = {w: 1 << i for i, w in enumerate(free)}
     # Bit m of low[b] is one exactly when subset m lacks word bit b.
@@ -55,9 +57,15 @@ def solve(c, result, limit, ceiling):
             arcs[s, quiet].append(((start, True), 0, 0, None))
     layers = [{((start, True), spare): 1}]
     reached = defaultdict(int, layers[0])
+    # Only visited frontiers consume work. Unwinding scans each such
+    # frontier at most once again, including move and reset alternatives.
+    remaining = MAX_ARCS
     for _ in range(1, ceiling):
         after = defaultdict(int)
         for (state, budget), masks in layers[-1].items():
+            remaining -= len(arcs[state])
+            if remaining < 0:
+                return None
             for dest, b, cost, _ in arcs[state]:
                 if cost > budget:
                     continue

@@ -18,7 +18,7 @@ from .trial_search import _plus, _solve
 from .trial_separation import states
 
 FORMAT = "wirewitness.anchor/1"
-MAX_LEVEL = 31
+MAX_LEVEL = 255
 MAX_MOVES = 1024
 
 
@@ -155,7 +155,7 @@ def question(c, result, limit, claim):
             checks.append(le(due, clean))
             checks.append(le(due, add(normal, bits("tax"))))
 
-    # At most 256 fees and 256 surcharges, each at most 31, with
+    # At most 256 fees and 256 surcharges, each at most 255, with
     # a claimed bound up to 65536. Check every carry as well.
     def wide(xs):
         return xs + [0] * (17 - width)
