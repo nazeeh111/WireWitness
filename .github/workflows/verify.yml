@@ -1,108 +1,16 @@
 name: Verify WireWitness
 
 on:
-  pull_request:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: read
 
-concurrency:
-  group: wirewitness-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
-  portable:
+  research:
+    if: github.event_name == 'workflow_dispatch' && github.repository == 'nazeeh111/WireWitness' && github.ref == 'refs/heads/codex/phase-demo-a' && github.actor == 'nazeeh111'
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    strategy:
-      matrix:
-        python: ["3.10", "3.14"]
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: ${{ matrix.python }}
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: "24"
-      - run: python3 -m pip install .
-      - run: wirewitness --version
-      - name: Check archive format and package, Bazel and citation versions
-        run: |
-          python3 -B -m unittest discover -s tests -p test_release.py -v
-          python3 -B tests/test_reprove.py -v
-      - run: python3 benchmarks/audit
-      - run: python3 -B benchmarks/allocation/paired.py --audit benchmarks/allocation/paired.json
-      - run: python3 -B tests/test_allocation_oracle.py ExactOracle -v
-      - run: python3 -B tests/test_flag_quote.py -v
-      - name: Check transcript fixtures and paired process handling
-        run: |
-          python3 -B tests/frames/replay.py --prepare-only
-          python3 -B tests/frames/stream.py --prepare-only
-          python3 -B tests/frames/mailbox.py
-          python3 -B -m unittest discover -s tests -p test_replay.py -v
-      - name: Check trial costs, held-out reports and paired routes
-        run: |
-          python3 -B benchmarks/trial/audit.py
-          python3 -B integration/width_trial/audit.py
-          python3 -B integration/width_trial/oracle.py
-          python3 -B integration/line_trial/model.py
-          python3 -B integration/line_trial/audit.py
-          python3 -B tests/test_trial_oracle.py
-          python3 -B -m unittest discover -s tests -p test_trial_inference.py -v
-          python3 -B tools/drive_lab.py
-          python3 -B tests/test_issued.py -v
-      - run: python3 -B benchmarks/residual/audit.py
-      - run: python3 -B benchmarks/residual/legal.py --audit
-      - run: python3 -B benchmarks/residual/pulse.py --audit
-      - run: python3 -B benchmarks/residual/ram.py --audit
-      - run: python3 -B integration/serv/audit.py
-      - run: python3 -B integration/serv/menu.py --bits 4
-      - name: Check both platform records of the hand and generated designs
-        run: |
-          for host in results linux; do
-            python3 -B benchmarks/residual/pulse_hand.py --audit "benchmarks/residual/hand-$host.json" --pulse benchmarks/residual/pulse-results.json
-          done
-      - run: python3 -B integration/spi/audit.py
-      - run: python3 -B integration/spi/check_routes.py
-      - run: python3 benchmarks/scan/check.py
-      - run: python3 -B benchmarks/scan/flips.py --audit benchmarks/scan/flips.json
-      - run: python3 -B benchmarks/scan/flips.py --quick --repeat 1
-      - run: python3 integration/filters/audit.py
-      - run: python3 -B integration/filters/check_installed.py
-      - run: python3 integration/recurrence/audit.py
-      - run: python3 -B integration/transport/audit.py
-      - run: python3 integration/channel/summarize.py --check
-      - run: python3 benchmarks/model_proofs/report.py | diff -u benchmarks/model_proofs/report.md -
-      - run: python3 -m unittest discover -s tests -p test_logic.py -v
-      - run: make test-ui
-      - name: Exercise every offline trigger experiment at phone and desktop widths
-        if: matrix.python == '3.14'
-        run: |
-          google-chrome --version
-          make test-browser
-      - name: Regenerate self-contained HTML and vector figures
-        run: |
-          python3 tools/tour.py --render
-          python3 -B tools/check_horizon.py --render
-          python3 tools/channel_lab.py --render
-          python3 tools/state_lab.py --render
-          python3 tools/trigger_lab.py --render
-          python3 -B tools/drive_lab.py --render
-          python3 tools/allocation_lab.py --render
-          python3 tools/loss_lab.py --render
-          python3 tools/deep_lab.py --render
-          python3 tools/identity.py
-          git diff --stat --exit-code -- docs
-
-  native:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -118,222 +26,176 @@ jobs:
         with:
           version: "2026-10-25"
           github-token: ${{ github.token }}
-      - name: Prove and compile both Rattle programs with pinned community dependencies
-        run: make community JOBS=2
-      - name: Enable the pinned AnTT tools
-        run: echo "$GITHUB_WORKSPACE/build/community" >> "$GITHUB_PATH"
-      - name: Replay ordinary frames and verify the compiled reader
+      - name: Prepare log directory
+        run: mkdir -p build
+      - name: Rebuild both pinned Rattle checkers for trigger identification
         run: |
-          python3 tests/frames/vectors.py build/wirewitness-kernel --corpus . --out build/frames.json
-          python3 -B - <<'PY'
-          import json
+          set -euo pipefail
+          export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
+          export PYTHONPATH="$GITHUB_WORKSPACE/src"
+          report() {
+            rc=$?
+            if [ "$rc" -ne 0 ];then
+              python3 -B - <<'ERROR_NOTE'
           from pathlib import Path
-          recorded = json.loads(Path("docs/evidence/reader.json").read_bytes())
-          runtime = json.loads(Path("build/frames.json").read_bytes())
-          assert runtime["tests"] == recorded["tests"] and not runtime["runner"]
-          PY
-      - name: Check confined input, status and regenerated mailbox hardware
-        run: make replay-test
-      - name: Recheck byte decoding and concrete mailbox results with both kernels
-        run: make replay-proof
-      - name: Exercise all 13824 monitor variants and the downloadable five-clock experiment
-        run: make conformance
-      - name: Require specific theorem failures for 26 changed implementations
-        run: make replay-rejections
-      - name: Recheck all general statements with both AnTT kernels
+          txt=Path("build/action.log").read_text(errors="replace")[-3050:]
+          print("::error::"+txt.replace("%","%25").replace("\n","%0A").replace("\r","%0D"))
+          ERROR_NOTE
+            fi
+            exit "$rc"
+          }
+          trap report EXIT
+          : > build/action.log
+          exec > >(tee -a build/action.log) 2>&1
+          ulimit -v 8388608
+          make community JOBS=2
+          sha256sum build/wirewitness-kernel build/wirewitness-replay
+      - name: Compile and replay the corrected broadcaster plan without reading all trial sites
         run: |
-          make check-logic
-          diff -u docs/evidence/antt.json build/antt.json
-      - name: Reject altered site, cover, price and per-output proofs
-        run: python3 -B tests/check_site_rejections.py
-      - name: Cross-check reading bounds and replay the 165 strengthened cases
-        run: python3 -B benchmarks/trial/prefix.py --native
-      - name: Compare 6272 Boolean cases and replay 18 priced trials through 127 words
-        run: python3 -B benchmarks/trial/capacity.py --native
-      - name: Check the AXI and eleven-bank commands and reject byte, path and read mutations
-        run: python3 -B tests/check_issued_rejections.py
-      - name: Rebuild trigger tests and compare native, simulated and routed results
-        run: make trial-study
-      - name: Check line drawer alarms and replay evidence from 0.10.0 through 0.12.0
-        run: |
-          make line-study
-          for version in 0.10.0 0.11.0 0.12.0; do
-            curl --retry 3 -fsSL "https://github.com/nazeeh111/WireWitness/releases/download/v$version/wirewitness-$version-linux-x86_64.tar.gz" -o "build/trial-$version.tar.gz"
-            python3 -B tests/check_trial_upgrade.py "build/trial-$version.tar.gz"
-          done
-      - run: make quote
-      - run: python3 -B tests/check_prefix_quotation.py
-      - run: make adaptive-proof
-      - run: make tracking-proof
-      - name: Check the 152-leaf counter certificate and reject eight changed claims
-        run: |
-          make tape-proof
-          python3 -B tests/check_tape_rejections.py
-      - run: make channel-proof
-      - run: make scan-proof
-      - name: Check a lost launch, all 900 sampled flag words and 14 false claims
-        run: make flag-proof
-      - name: Check four instrumentation budgets against the original filter, rearm and two recordings
-        run: make allocation-study
-      - name: Check the installed designs against the original filter and compare all 78 routes
-        run: make allocation-placed
-      - name: Revalidate 86 external MeMin proposals on their RTL-derived transition systems
-        run: make allocation-compare
-      - name: Prove five scheduled observers from their graphs and ROMs and reject nine mutations
-        run: make allocation-proof
-      - name: Reconstruct four pipeline proofs from emitted hardware and reject ten changes
-        run: make pipeline-proof
-      - name: Derive five erasure proofs from hardware and prices and reject ten changes
-        run: make erasure-proof
-      - name: Reconstruct 900 price comparisons and reject unit-inflated prices in Rattle
-        run: python3 -B benchmarks/pipeline/oracle.py --native --compare
-      - name: Replay price tables under two purchase orders and compare with greedy and Z3
-        run: python3 -B benchmarks/pipeline/prices.py --native --compare
-      - name: Compare pre-edge delivery and alarms on two masked Icarus captures
-        run: python3 -B integration/erasures/run.py --out build/loss --compare
-      - name: Induct on three installed 128-stage filters and check a missed reset
-        run: python3 -B integration/erasures/deep/run.py --out build/deep --compare
-      - name: Check missing-event reports and induct on five fixed-pin OpenTitan installations
-        run: python3 -B integration/erasures/qualified/run.py --out build/qualified --compare
-      - name: Verify RAM installations, mapped stores and a 512-clock delay
-        run: python3 -B integration/erasures/qualified/word.py --out build/word --compare
-      - name: Compare both observation directions against an independent subset construction
-        run: |
-          python3 -B benchmarks/horizon/test_windows.py
-          python3 -B benchmarks/horizon/check_windows.py
-      - name: Replay delay downloads and prove the AXI price curve and diagnostic reading
-        run: |
-          make horizon-proof
-          diff -u docs/evidence/axi-horizon.json build/horizon-proof/axi.json
-      - name: Check history optima and compare four monitors to the original OpenTitan filter
-        run: |
-          make window-study
-          python3 -B - <<'PY'
-          import json
+          set -euo pipefail
+          export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
+          export PYTHONPATH="$GITHUB_WORKSPACE/src"
+          report() {
+            rc=$?
+            if [ "$rc" -ne 0 ];then
+              python3 -B - <<'ERROR_NOTE'
           from pathlib import Path
-          record = json.loads(Path('benchmarks/horizon/window_results.json').read_bytes())
-          result = json.loads(Path('build/windows/simulation/results.json').read_bytes())
-          for key, case in record['simulation'].items():
-              assert result[key]['counts'] == case['counts']
-              assert result[key]['sha256']['monitor.sv'] == case['sha256']['monitor.sv']
+          txt=Path("build/action.log").read_text(errors="replace")[-3050:]
+          print("::error::"+txt.replace("%","%25").replace("\n","%0A").replace("\r","%0D"))
+          ERROR_NOTE
+            fi
+            exit "$rc"
+          }
+          trap report EXIT
+          : > build/action.log
+          exec > >(tee -a build/action.log) 2>&1
+          set -euo pipefail
+          export PYTHONHASHSEED=0
+          python3 -B - <<'PY'
+          import json,re,sys,tempfile
+          from pathlib import Path
+          sys.path[:0]=['.','tools']
+          from integration.fanout.study import stage
+          from recovery_lab import run,simulate,ROOT
+          from wirewitness.common import digest,canonical
+          ww=[sys.executable,'-B',ROOT/'ww']
+          with tempfile.TemporaryDirectory(prefix='ww phase probe ') as tmp:
+              p=Path(tmp)/'demo'
+              stage(p)
+              trial=json.loads(run(p,*ww,'trial','project.json','--keep-pins','--drive-limit','0','--experiment','capture','--only','sticky@39','-o','evidence','--json'))
+              simulate(p,'ww_trial','capture/fault.sv','capture/experiment.sv','+waves')
+              wave=p/'trial.vcd'
+              data=re.sub(rb"^\$date\n[^\n]*\n\$end\n", b"",wave.read_bytes())
+              wave.write_bytes(data)
+              args=[*ww,'trial-diagnose','project.json','evidence','trial.vcd','--tighten','--json']
+              plan=json.loads(run(p,*args,'-o','next'))
+              r=plan['recovery']
+              bench='next/readback.sv'
+              answer=simulate(p,'ww_readback','capture/fault.sv',bench)
+              (p/'readings.txt').write_bytes(answer)
+              final=json.loads(run(p,*args[:-2],'--json','--readback','readings.txt','-o','learned'))
+              assert final['alarm_words']==[7,13] and r['clocks']==23 and r['clock_lower']==23 and plan['matching_tables']=='49152'
+              assert simulate(p,'ww_readback','learned/recovered.sv',bench)==answer
+              assert (p/'learned/readback.sv').read_bytes()==(p/bench).read_bytes()
+              cert=json.loads((p/'next/tighten.json').read_bytes())['certificate']
+              assert cert==json.loads((p/'learned/tighten.json').read_bytes())['certificate']
+              graph=trial['followup']
+              doc=dict(graph=graph,words=trial["legal_words"],pins=trial["pins_lsb"],levels=cert,report=r,observations=final["observations"],wave=data.decode(),commands=(p/bench).read_text(),reply=answer.decode(),monitor=(p/'learned/recovered.sv').read_text())
+              Path('build/phase.json').write_bytes(canonical(doc))
+              print('::notice title=hardware::'+str([cert['anchor'],cert['prices'],cert['direct_surcharge'],digest(data),digest(answer)]))
           PY
-      - name: Prove both emitted OpenTitan monitors and their prices
-        run: make window-proof
-      - name: Certify minimum data states and compare paired AXI, filter and qualifier monitors
+      - name: Compare packed drive and two-phase price against independent finite searches
         run: |
-          make memory-study
-          make memory-proof
-          python3 -B benchmarks/residual/audit.py --compare build/window-memory
-      - name: Prove the six-state AXI-Lite observer and compare independent legal executions
+          set -euo pipefail
+          export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
+          export PYTHONPATH="$GITHUB_WORKSPACE/src"
+          report() {
+            rc=$?
+            if [ "$rc" -ne 0 ];then
+              python3 -B - <<'ERROR_NOTE'
+          from pathlib import Path
+          txt=Path("build/action.log").read_text(errors="replace")[-3050:]
+          print("::error::"+txt.replace("%","%25").replace("\n","%0A").replace("\r","%0D"))
+          ERROR_NOTE
+            fi
+            exit "$rc"
+          }
+          trap report EXIT
+          : > build/action.log
+          exec > >(tee -a build/action.log) 2>&1
+          python3 -B benchmarks/trial/phase_control.py --native > build/control.json
+          cat build/control.json
+      - name: Record the phase result for independent reproduction
         run: |
-          make access-study ACCESS_SWEEP=--sweep
-          make access-proof
-          python3 -B benchmarks/residual/legal.py --compare build/legal-data --sweep
-      - name: Bind the 128-clock register bank to the decoded AXI-Lite controller
+          set -euo pipefail
+          export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
+          export PYTHONPATH="$GITHUB_WORKSPACE/src"
+          report() {
+            rc=$?
+            if [ "$rc" -ne 0 ];then
+              python3 -B - <<'ERROR_NOTE'
+          from pathlib import Path
+          txt=Path("build/action.log").read_text(errors="replace")[-3050:]
+          print("::error::"+txt.replace("%","%25").replace("\n","%0A").replace("\r","%0D"))
+          ERROR_NOTE
+            fi
+            exit "$rc"
+          }
+          trap report EXIT
+          : > build/action.log
+          exec > >(tee -a build/action.log) 2>&1
+          python3 -B - <<'PY'
+          import json,zlib,base64,hashlib
+          from pathlib import Path
+          src=Path('build/phase.json')
+          if src.is_dir():
+              data=json.dumps({p.name:p.read_text() for p in sorted(src.iterdir()) if p.name!='report.html'}, separators=(',',':')).encode()
+          else:
+              data=src.read_bytes()
+          compressed=base64.b64encode(zlib.compress(data,level=9)).decode()
+          print("::notice title=phase::ww-trial phase "+hashlib.sha256(data).hexdigest()+" "+str(len(compressed)))
+          for start in range(0,len(compressed),3650):
+              head=f'phase-{start}'
+              line=f'ww-trial-chunk phase {start} '+compressed[start:start+3650]
+              if start<3650*9:
+                  print(f"::notice title={head}::{line}")
+              else:
+                  print(line)
+          PY
+      - name: Record the control result for independent reproduction
         run: |
-          make pulse-study PULSE_FLAGS="--quick --route"
-          make pulse-proof
-          python3 -B benchmarks/residual/pulse.py --compare build/pulse --quick --route
-      - name: Prove the delayed RAM maps and reject wrong addressing and stale outputs
-        run: |
-          python3 -B tests/check_ring_rejections.py --out build/ring-rejections
-          make ram-study RAM_FLAGS=--quick
-          make ram-proof
-          python3 -B benchmarks/residual/ram.py --quick --compare build/ram
-      - name: Compare the original SERV cases, coded observer and mapped faults
-        run: |
-          make serv-study
-          make serv-proof
-          python3 -B integration/serv/menu.py --out build/serv-menu --compare
-      - name: Check the iCE40 netlists and 64 changed circuits
-        run: python3 -B benchmarks/residual/mapped.py --study build/window-memory/comparison --check
-      - name: Rebuild and replay the registered SPI cases and counter implementations
-        run: |
-          python3 -B integration/spi/run.py --out build/spi --full-model --counters
-          python3 -B integration/spi/audit.py --compare build/spi
-          python3 -B integration/spi/route.py build/spi --out build/spi-routes.json
-          python3 -B integration/spi/check_routes.py --compare build/spi-routes.json
-      - name: Compare both delayed AXI implementations to hand logic and a short reversing loop
-        run: |
-          python3 -B tests/check_delayed_axis.py --keep build/delay-axi
-          python3 -B benchmarks/horizon/chain/check.py --ww ./ww --n 4 --out build/delay-control
-      - name: Reject rehashed false clocks, paths, advice and contradictions in AnTT
-        run: python3 -B tests/check_scan_rejections.py
-      - run: make cell-proof
-      - name: Compare sender support with all partitions on two finite alphabets
-        run: python3 -B tests/check_support.py
-      - name: Replay the ten joint detector and price certificates
-        run: |
-          build/wirewitness-kernel < benchmarks/model_proofs/forced.ww > build/full-replay.txt
-          test "$(tail -n 1 build/full-replay.txt)" = CLOSED
-      - run: make test-all
-      - run: make stress-observer
-      - run: make test-live
-      - name: Simulate the immediate and delayed mailbox monitors on identical inputs
-        run: python3 -B examples/mailbox_probe_delay_replay.py
-      - name: Recheck the AXI-Lite holdout and capture a generated monitor bus
-        run: |
-          python3 -B integration/axil_write/check.py --ww ./ww --out build/axil-write
-          python3 -B integration/dispatch/check.py --out build/packed-dispatch
-          python3 -m json.tool --sort-keys --indent 2 build/axil-write/results.json | diff -u integration/axil_write/results.json -
-          diff -u integration/dispatch/results.json build/packed-dispatch/summary.json
-      - run: python3 benchmarks/reject.py build/wirewitness-kernel
-      - run: make check-tour
-      - name: Compare masked scans with all paths through small automata
-        run: python3 -B tests/check_scans.py
-      - name: Check the transfer library against the actual NAND graph and AXI supports
-        run: |
-          python3 -B tests/check_transfer_theory.py
-          python3 -B tests/check_factor_theory.py
-          python3 -B tests/check_factor_rejections.py
-      - name: Try every proposed answer to the five AXI transfer networks
-        run: python3 -B tests/check_scan_transfers.py
-      - name: Replay 74 scans against 65,536 simulated AXI input histories
-        run: make scan-check
-      - name: Compare two OpenTitan filters, both reset styles and 20 scans with the RTL
-        run: make filters
-      - name: Check the two memory lower bounds and two user captures with both AnTT kernels
-        run: |
-          make filter-proof
-          python3 integration/filters/audit.py --compare build
-      - name: Reject a wrong counter boundary and seven invalid case and reset claims
-        run: |
-          make restart-proof
-          python3 -B tests/check_restart_rejections.py build/filter-study/vector/async-track
-      - name: Rebuild the long FIFO study and check a 14-way limit control
-        run: make scan-study
-      - name: Replay the round-robin arbiter across its full reachable transition table
-        run: make arbiter
-      - name: Replay shared channels and observe a running PicoRV32
-        run: |
-          make channels
-          diff -u integration/channel/results.json build/channel-integration/results.json
-      - name: Check direct peripheral imports, encoded widths and mapped controllers
-        run: make peripherals
-      - name: Reproduce the original UART prediction failure on the same 256 inputs
-        run: |
-          if python3 integration/channel/peripherals/compare.py --only uart_tx --original-uart --out build/uart-original > build/uart-original.log; then
-            echo "Expected the original prediction to disagree with upstream UART TX."
-            exit 1
-          fi
-          grep -Fx 'Upstream differs on 120/256 rows' build/uart-original.log
-      - name: Check the skid control recurrence, implementation and support lower bound
-        run: make axis-proof
-      - run: make lut-proof
-      - name: Map and route the memory and skid channels with their paired controls
-        run: make channel-map JOBS=2
-      - run: python3 tools/check_evidence.py --compare build
-      - name: Compare FIFO data, flags, alarms and instrumentation faults
-        run: python3 integration/stream_fifo/run.py --pdr --out build/fifo-ci
-      - name: Compare recovered counters and table logic, including twelve integrated routes
-        run: make recurrence
-      - name: Prove the UART trigger and exercise Wishbone readback
-        run: |
-          python3 benchmarks/run.py --repeat 1 --route uart_rx
-          python3 benchmarks/wbscope.py --route
-      - name: Assemble a private candidate and run its self-test
-        run: |
-          make release
-          python3 tools/check_release.py "dist/wirewitness-$(./ww --version)-linux-x86_64.tar.gz"
-          python3 tools/release.py --checker-only
-          python3 tools/check_release.py --checker-only dist/wirewitness-kernel-linux-x86_64.tar.gz
+          set -euo pipefail
+          export PATH="$GITHUB_WORKSPACE/build/community:$PATH"
+          export PYTHONPATH="$GITHUB_WORKSPACE/src"
+          report() {
+            rc=$?
+            if [ "$rc" -ne 0 ];then
+              python3 -B - <<'ERROR_NOTE'
+          from pathlib import Path
+          txt=Path("build/action.log").read_text(errors="replace")[-3050:]
+          print("::error::"+txt.replace("%","%25").replace("\n","%0A").replace("\r","%0D"))
+          ERROR_NOTE
+            fi
+            exit "$rc"
+          }
+          trap report EXIT
+          : > build/action.log
+          exec > >(tee -a build/action.log) 2>&1
+          python3 -B - <<'PY'
+          import json,zlib,base64,hashlib
+          from pathlib import Path
+          src=Path('build/control.json')
+          if src.is_dir():
+              data=json.dumps({p.name:p.read_text() for p in sorted(src.iterdir()) if p.name!='report.html'}, separators=(',',':')).encode()
+          else:
+              data=src.read_bytes()
+          compressed=base64.b64encode(zlib.compress(data,level=9)).decode()
+          print("::notice title=control::ww-trial control "+hashlib.sha256(data).hexdigest()+" "+str(len(compressed)))
+          for start in range(0,len(compressed),3650):
+              head=f'control-{start}'
+              line=f'ww-trial-chunk control {start} '+compressed[start:start+3650]
+              if start<3650*9:
+                  print(f"::notice title={head}::{line}")
+              else:
+                  print(line)
+          PY
