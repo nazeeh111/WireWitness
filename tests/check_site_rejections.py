@@ -158,6 +158,37 @@ ENTRY = [
     ("Lib.antt", "joint-residual", "total p xs - tax * limit ≤ k", "total p xs ≤ k"),
 ]
 
+ANCHOR = [
+    ("Lib.antt", "switch", "g ≡ w → Price s w t false true", "g ≡ w → Price s w t false false"),
+    (
+        "Lib.antt",
+        "stay",
+        "level t (quiet clean (forced w)) b ≤",
+        "level t (quiet clean (forced w)) true ≤",
+    ),
+    ("Lib.antt", "affordable", "p w + h after t ≤ suc (q before s)", "p w ≤ suc (q before s)"),
+    (
+        "Lib.antt",
+        "affordable",
+        "p w + h after t ≤ suc (h before s) + tax",
+        "p w + h after t ≤ suc (h after s) + tax",
+    ),
+    ("Lib.antt", "joint-cut", "((b : Bool) → q b root ≤ 1)", "((b : Bool) → q b root ≤ 2)"),
+    (
+        "Lib.antt",
+        "joint-cut",
+        "Cut arc root eq goal forced limit (total p xs - tax * limit) net",
+        "Cut arc root eq goal forced limit (total p xs) net",
+    ),
+]
+
+FORK = [
+    ("Lib.antt", "skipped", "Empty x false false x ≡ false", "Empty x false false x ≡ true"),
+    ("Lib.antt", "credited", "Empty x false true x ≡ true", "Empty x false true x ≡ false"),
+    ("Lib.antt", "upper", "clocks drive [ tt ] ≡ 5", "clocks drive [ tt ] ≡ 4"),
+    ("Lib.antt", "one-phase", "total fee words - tax * 3 ≤ 4", "total fee words - tax * 3 ≤ 3"),
+]
+
 ENTRYPACK = [
     (
         "Lib.antt",
@@ -299,6 +330,8 @@ if __name__ == "__main__":
         check(Path(name), "clock", CLOCK)
         check(Path(name), "cutoff", CUTOFF)
         check(Path(name), "entry", ENTRY)
+        check(Path(name), "anchor", ANCHOR)
+        check(Path(name), "fork", FORK)
         check(Path(name), "entrypack", ENTRYPACK)
         check(Path(name), "lanes", LANES)
         check(Path(name), "eleven", ELEVEN)

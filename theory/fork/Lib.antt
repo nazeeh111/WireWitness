@@ -1,0 +1,233 @@
+-- Two states. The only moves are A --gate--> B and B --x or y--> A.
+-- A is false and B is true. The anchor is x. All three words are free.
+from std.Bool use Bool, true, false, true≢false, false≢true
+from std.List use List, [], ◌∷◌
+from std.Logic use inl, inr
+from std.Nat use ℕ, suc, ◌+◌, ◌-◌, ◌*◌, ◌≤◌, zero-le, le_refl, le_step
+from std.Nat use le_trans, le_of_eq, add-le-add, add_comm, add_assoc, add_right_comm
+from std.Nat use zero-add, add-le-add_iff_right, add-sub_cancel
+from std.Path use refl, sym, ap, subst, ◌≡◌, ◌∙◌
+from firsthit use Listed, Occurs, total
+from disjoint use Site
+from packing use Trace
+from diagnose use Matches
+from strategy use Unique, Strategy, Exact, path, direct, decoder, hit, recover
+from clock use Paid, clocks
+from cutoff use Cut, Empty, grant
+from anchor use Tariff, Price, net, joint, joint-cut
+from entry use Residual, subtract
+
+pub data Word : Type 0 where
+    gate x y : Word
+
+abbrev start : Word → Bool
+start gate = false
+start x = true
+start y = true
+
+abbrev finish : Word → Bool
+finish gate = true
+finish x = false
+finish y = false
+
+abbrev arc : Bool → Word → Bool → Type 0
+arc s w t = (s ≡ start w) × (t ≡ finish w)
+
+abbrev is-x : Word → Bool
+is-x gate = false
+is-x x = true
+is-x y = false
+
+abbrev eq : (u v : Word) → Dec (u ≡ v)
+eq gate gate = yes refl
+eq gate x = no (λ e. false≢true (ap start e))
+eq gate y = no (λ e. false≢true (ap start e))
+eq x gate = no (λ e. true≢false (ap start e))
+eq x x = yes refl
+eq x y = no (λ e. true≢false (ap is-x e))
+eq y gate = no (λ e. true≢false (ap start e))
+eq y x = no (λ e. false≢true (ap is-x e))
+eq y y = yes refl
+
+abbrev words : List Word
+words = [ gate,x,y ]
+
+abbrev goal : Word → Bool
+goal w = true
+
+abbrev forced : Word → Bool
+forced w = false
+
+unique : Unique words
+unique = ((λ h. elim h [
+    inl e ↦ false≢true (ap start e)
+  | inr b ↦ elim b [ inl e ↦ false≢true (ap start e) | inr bad ↦ bad ] ]),
+    ((λ h. elim h [ inl e ↦ true≢false (ap is-x e) | inr bad ↦ bad ]), ((λ bad. bad),tt)))
+
+at : (w : Word) → Listed w words
+at gate = inl refl
+at x = inr (inl refl)
+at y = inr (inr (inl refl))
+
+edges : (P : Bool → Word → Bool → Type 0) →
+    P false gate true → P true x false → P true y false →
+    (s : Bool) (w : Word) (t : Bool) → arc s w t → P s w t
+edges P a b c s w t e =
+    subst (P s w) (sym e.1)
+        (subst (λ z. P z w (finish w)) (sym e.0)
+            (elim w as (λ u. P (start u) u (finish u)) [ gate ↦ a | x ↦ b | y ↦ c ]))
+
+abbrev p : Word → ℕ
+p gate = 0
+p x = 3
+p y = 2
+
+abbrev h : Bool → Bool → ℕ
+h false false = 1
+h false true = 2
+h true false = 0
+h true true = 1
+
+abbrev q : Bool → Bool → ℕ
+q b false = 1
+q b true = 2
+
+under : (b s : Bool) → h b s ≤ q b s
+under false false = le_refl 1
+under false true = le_refl 2
+under true false = zero-le
+under true true = le_step (le_refl 1)
+
+grow : (b s : Bool) (w : Word) (t : Bool) → arc s w t → h b t ≤ suc (h b s)
+grow false = edges (λ s _ t. h false t ≤ suc (h false s))
+    (le_refl 2) (le_step (le_step (le_refl 1))) (le_step (le_step (le_refl 1)))
+grow true = edges (λ s _ t. h true t ≤ suc (h true s)) (le_refl 1) zero-le zero-le
+
+abbrev cost : Bool → Word → Bool → Bool → Bool → Type 0
+cost = Price arc false words p h q 0 forced x
+
+abbrev fare : Bool → Word → Bool → Type 0
+fare s w t = ((x ≡ w → ⊥) → (b : Bool) → cost s w t b b) ×
+    (x ≡ w → cost s w t false true)
+
+gate-price : (b : Bool) → cost false gate true b b
+gate-price false = (le_refl 2,le_refl 2)
+gate-price true = (le_step (le_refl 1),le_refl 1)
+
+y-price : (b : Bool) → cost true y false b b
+y-price false = (le_refl 3,le_refl 3)
+y-price true = (le_step (le_refl 2),le_refl 2)
+
+rates : (s : Bool) (w : Word) (t : Bool) → arc s w t → fare s w t
+rates = edges fare
+    ((λ _. gate-price), λ e. absurd (true≢false (ap start e)))
+    ((λ apart _. absurd (apart refl)), λ _. (le_refl 3,le_refl 3))
+    ((λ _. y-price), λ e. absurd (true≢false (ap is-x e)))
+
+pub prices : Tariff arc false words p h q 0 forced x
+prices = ((λ _. le_refl 1), under, grow,
+    (λ b s w t e impossible. absurd (false≢true impossible)), λ s w t e _. rates s w t e)
+
+pub five : Cut arc false eq goal forced 3 5 (net arc false words p h q 0 forced x)
+five = joint-cut arc false words p h q 0 forced x eq goal unique (at x) prices
+    (λ w _. at w) (λ _ _. refl) (λ _ _. refl) 3
+
+pub skipped : grant eq goal Empty x false false x ≡ false
+skipped = refl
+
+pub credited : grant eq goal Empty x false true x ≡ true
+credited = refl
+
+abbrev legal : Word → Type 0
+legal w = Unit {0}
+
+-- The bound holds for every permitted drive vocabulary.
+pub lower : {D : Type 0} (drive : D → List Word) →
+    ((d : D) → (s : Bool) × Trace arc (λ z. z ≡ false) s (drive d)) →
+    (t : Strategy D Word) → Exact drive [] [] eq legal t →
+    (run : (Word → Bool) → List D) (k : ℕ) →
+    ((f : Word → Bool) → Matches drive [] [] f →
+        Paid drive (path drive t f) (run f) ×
+        (total direct (path drive t f) ≤ 3) × (clocks drive (run f) ≤ k)) →
+    5 ≤ k
+lower drive traces t exact run k promise = joint arc false words p h q 0 forced x eq goal
+    unique (at x) prices (λ w _. at w) (λ _ _. refl) drive [] [] (λ w. refl) traces legal
+    (λ w _. (tt,((λ _. false),(λ _. true),(tt,tt),(tt,tt),refl,refl))) t exact run 3 k promise
+
+-- The list is newest first. Read gate, x, and y directly.
+abbrev D : Type 0
+D = Unit {0}
+
+abbrev drive : D → List Word
+drive d = [ y,gate,x,gate ]
+
+pub route : Trace arc (λ z. z ≡ false) false (drive tt)
+route = (true,(refl,refl),(false,(refl,refl),(true,(refl,refl),(false,(refl,refl),refl))))
+
+abbrev reads : List (Site D)
+reads = [ (tt,3,true),(tt,2,true),(tt,0,true) ]
+
+observe : (w : Word) → Occurs (hit drive [] [] eq w) reads
+observe gate = inl refl
+observe x = inr (inl refl)
+observe y = inr (inr (inl refl))
+
+paid : Paid drive reads [ tt ]
+paid s (inl e) = inl (ap (λ (u : Site D). u.0) e)
+paid s (inr (inl e)) = inl (ap (λ (u : Site D). u.0) e)
+paid s (inr (inr (inl e))) = inl (ap (λ (u : Site D). u.0) e)
+paid s (inr (inr (inr bad))) = absurd bad
+
+pub upper :
+    Exact drive [] [] eq legal (decoder drive [] [] eq reads) ×
+    Paid drive reads [ tt ] × (total direct reads ≡ 3) × (clocks drive [ tt ] ≡ 5)
+upper = (recover drive [] [] eq legal reads (λ w _ _. observe w),paid,refl,refl)
+
+-- Compose two residual inequalities and cancel the intermediate level.
+link : (a b i j k l m : ℕ) → a + j ≤ i + l → b + k ≤ j + m →
+    a + b + k ≤ i + (l + m)
+link a b i j k l m first second =
+    let left = le_trans (le_of_eq (add_assoc a b k)) (add-le-add (le_refl a) second) in
+    let right = le_trans (le_of_eq (sym (add_assoc a j m))) (add-le-add first (le_refl m)) in
+    le_trans left (le_trans right (le_of_eq (add_assoc i l m)))
+
+shuffle : (a b c d : ℕ) → a + b + (c + d) ≡ a + c + (b + d)
+shuffle a b c d = sym (add_assoc (a + b) c d) ∙
+    ap (λ z. z + d) (add_right_comm a b c) ∙ add_assoc (a + c) b d
+
+amount : (tax : ℕ) → 1 + tax + (2 + tax) + (1 + tax) ≡ 4 + tax * 3
+amount tax = ap (λ z. z + (1 + tax)) (shuffle 1 tax 2 tax) ∙
+    shuffle 3 (tax + tax) 1 tax ∙ ap (λ z. 4 + (z + tax + tax)) (sym (zero-add tax))
+
+-- Even arbitrary target levels and nonnegative residuals cannot
+-- certify five with this earlier phase-independent relaxation.
+pub one-phase : (fee : Word → ℕ) (height : Word → Bool → ℕ) (reset : Bool → ℕ)
+    (tax : ℕ) (r : Bool → Word → ℕ) →
+    Residual arc false words fee height reset tax forced r → total fee words - tax * 3 ≤ 4
+one-phase fee height reset tax r valid =
+    let a = valid.2 gate (at gate) in
+    let b = valid.2 x (at x) in
+    let c = valid.2 y (at y) in
+    let i = height y true in
+    let j = height x false in
+    let k = height gate false in
+    let l = 1 + tax in
+    let m = 2 + tax in
+    let y-rate = le_trans (add-le-add (le_refl (fee y))
+            (b.2 true y false (refl,refl) (at y) (λ e. true≢false (ap is-x e))))
+            (le_trans (c.3 true false (refl,refl)).1 (le_of_eq (add_assoc i 1 tax))) in
+    let x-rate = le_trans (add-le-add (le_refl (fee x))
+            (a.2 true x false (refl,refl) (at x) (λ e. false≢true (ap start e))))
+            (le_trans (b.3 true false (refl,refl)).1
+                (le_trans (add-le-add (add-le-add (b.1 false gate true (refl,refl)) (le_refl 1))
+                        (le_refl tax)) (le_of_eq (add_assoc j 2 tax)))) in
+    let gate-rate = le_trans (add-le-add (le_refl (fee gate))
+            (c.2 false gate true (refl,refl) (at gate) (λ e. true≢false (ap start e))))
+            (le_trans (a.3 false true (refl,refl)).1 (le_of_eq (add_assoc k 1 tax))) in
+    let path = link (fee y) (fee x) i j k l m y-rate x-rate in
+    let cycle = link (fee y + fee x) (fee gate) i k i (l + m) l path gate-rate in
+    let bound = (add-le-add_iff_right i {n = fee y + fee x + fee gate} {m = 4 + tax * 3}).0
+            (le_trans cycle (le_of_eq (add_comm i (l + m + l) ∙ ap (λ z. z + i) (amount tax)))) in
+    let evaluated = le_of_eq (ap (λ z. z + fee x + fee gate) (zero-add (fee y))) in
+    le_trans (subtract (total fee words) (4 + tax * 3) (le_trans evaluated bound) (tax * 3))
+        (le_of_eq (add-sub_cancel 4 (tax * 3)))

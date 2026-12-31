@@ -20,16 +20,16 @@ from strategy use Unique, Strategy, Exact, path, direct
 from clock use Paid, clocks
 from cutoff use Cut, Empty, grant, worst-case, quiet, debit
 
-cases : (b : Bool) → (b ≡ false) ⊎ (b ≡ true)
+pub cases : (b : Bool) → (b ≡ false) ⊎ (b ≡ true)
 cases false = inl refl
 cases true = inr refl
 
 -- A grant changes only the matching word, and only from false to true.
-abbrev add : {A : Type 0} → Dec A → Bool → Bool
+abbrev pub add : {A : Type 0} → Dec A → Bool → Bool
 add (yes here) b = true
 add (no miss) b = b
 
-change : {A : Type 0} (d : Dec A) (b active take : Bool) →
+pub change : {A : Type 0} (d : Dec A) (b active take : Bool) →
     (cond active (cond take (add d b) b) b ≡ b) ⊎
     (A × (active ≡ true) × (b ≡ false) × (cond active (cond take (add d b) b) b ≡ true))
 change d b false take = inl refl
@@ -41,14 +41,14 @@ change (yes here) false true true = inr (here,refl,refl,refl)
 mod _ {W : Type 0} where
     -- A sum can grow by at most one item's allowance. The unique
     -- list is what prevents repeated names from padding the price.
-    same : (a b : W → ℕ) (xs : List W) →
+    pub same : (a b : W → ℕ) (xs : List W) →
         ((x : W) → Listed x xs → b x ≡ a x) → total b xs ≡ total a xs
     same a b [] ok = refl
     same a b (x ∷ xs) ok = ap (λ n. n + b x) (same a b xs (λ y at. ok y (inr at))) ∙
         ap (λ n. total a xs + n) (ok x (inl refl))
 
     -- The changed cell was previously unpaid. Its new price fits n.
-    charge : (eq : (x y : W) → Dec (x ≡ y)) (a b : W → ℕ)
+    pub charge : (eq : (x y : W) → Dec (x ≡ y)) (a b : W → ℕ)
         (xs : List W) → Unique xs → (w : W) (n : ℕ) →
         ((x : W) → Listed x xs → (x ≡ w → ⊥) → b x ≡ a x) →
         ((x : W) → Listed x xs → x ≡ w → b x ≤ n) →
@@ -96,15 +96,15 @@ mod _ {W : Type 0} where
           | inl fresh ↦ le_trans (le_of_eq (ap (λ b. cond b tail (max (f x) tail)) fresh))
                 (max-le (cap x (inl refl) fresh) rest) ]
 
-    abbrev earned : (W → ℕ) → (W → Bool) → W → ℕ
+    abbrev pub earned : (W → ℕ) → (W → Bool) → W → ℕ
     earned p seen x = cond (seen x) (p x) 0
 
-    blank : (p : W → ℕ) (xs : List W) → total (earned p Empty) xs ≡ 0
+    pub blank : (p : W → ℕ) (xs : List W) → total (earned p Empty) xs ≡ 0
     blank p [] = refl
     blank p (x ∷ xs) = blank p xs
 
     mod _ (eq : (x y : W) → Dec (x ≡ y)) (goal : W → Bool) where
-        other : (a : W → Bool) (w : W) (q raw : Bool) (x : W) →
+        pub other : (a : W → Bool) (w : W) (q raw : Bool) (x : W) →
             (x ≡ w → ⊥) → grant eq goal a w q raw x ≡ a x
         other a w q raw x apart = elim (change (eq x w) (a x) (goal w) (q || raw)) [
             inl unchanged ↦ unchanged
@@ -113,7 +113,7 @@ mod _ {W : Type 0} where
 -- A quiet prefix and a direct observation can carry different prices.
 -- A direct credit incurs the same surcharge every time. The proof
 -- allows the amount spent so far to exceed the current gross score.
-subtract : (a b : ℕ) → a ≤ b → (d : ℕ) → a - d ≤ b - d
+pub subtract : (a b : ℕ) → a ≤ b → (d : ℕ) → a - d ≤ b - d
 subtract a b ok zero = ok
 subtract a b ok (suc d) = pred-le-pred (subtract a b ok d)
 
@@ -133,15 +133,15 @@ settle a b d t cap =
     le_trans (le_of_eq split)
         (le_trans (subtract (b - t) (suc a) after d) (increase a d))
 
-abbrev extra : ℕ → Bool → ℕ
+abbrev pub extra : ℕ → Bool → ℕ
 extra tax false = 0
 extra tax true = tax
 
-meter : (tax i : ℕ) (raw : Bool) → tax * debit i raw ≡ tax * i + extra tax raw
+pub meter : (tax i : ℕ) (raw : Bool) → tax * debit i raw ≡ tax * i + extra tax raw
 meter tax i false = refl
 meter tax i true = refl
 
-requested : (active take old raised : Bool) → old ≡ false →
+pub requested : (active take old raised : Bool) → old ≡ false →
     cond active (cond take raised old) old ≡ true → take ≡ true
 requested false take old raised fresh now = absurd (false≢true (sym fresh ∙ now))
 requested true false old raised fresh now = absurd (false≢true (sym fresh ∙ now))
