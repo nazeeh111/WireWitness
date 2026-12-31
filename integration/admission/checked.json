@@ -1,0 +1,8 @@
+{
+  "control_samples": 136,
+  "initial_sites": 10,
+  "legal": 12,
+  "moves": 136,
+  "mutant_rejected": true,
+  "states": 34
+}

@@ -1,0 +1,22 @@
+{
+  "top": "spi_admission",
+  "sources": [
+    "SPI_Master.v",
+    "spi_admission.sv"
+  ],
+  "clock": "clk",
+  "reset": {
+    "signal": "reset_n",
+    "active": 0
+  },
+  "start": "reachable",
+  "history": 0,
+  "delay": 0,
+  "event": "request && !ready && !done && miso",
+  "observed": [
+    "request",
+    "ready",
+    "done",
+    "miso"
+  ]
+}

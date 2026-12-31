@@ -1,0 +1,9 @@
+# Frozen SPI admission experiment
+
+Nandland SPI_Master is already pinned and distributed in integration/spi with its MIT license. The earlier SPI exercises asked about prior MISO values and elapsed time. This exercise uses a separate admission wrapper and a new four-pin, current-edge event. No prior trial diagnosis comparison was found for this module in v0.13.0.
+
+The controller transmits a fixed byte in mode zero with two fabric ticks per half bit. Request and MISO are arbitrary binary inputs on each fabric tick. A request launches only when the transmitter is ready. There is no queue. Capture a rejected request on a tick with no receive strobe and MISO high. This includes the first released tick if those conditions hold. It does not classify MISO edges as received data or claim a protocol fault. A shared active-low reset must be sampled across a fabric edge before each test segment. A pulse between clock edges is outside this experiment.
+
+Use WireWitness v0.13.0, Boolean trial, --keep-pins and --drive-limit 0 for the original drive. Eligibility requires 8–16 distinct reachable connector words, a nonconstant event and a bounded graph with 5–60 states and under 450 moves. Only the original trial, graph and transition simulation are allowed before unblinding.
+
+After the planner is frozen, keep one scheduled reading at its reference value, separately for every original reading. Do not merge sites with duplicate evidence. For each site, include every integer direct allowance from the minimum feasible through the number of unresolved words, endpoints included. Keep solved sites once and count them separately. Compare plans and certified bounds on the same legal moves, reset semantics and survivor set. Record all results including ties, open gaps, timeouts and unsupported inputs. Changes informed by this sample require a separate evaluation.
