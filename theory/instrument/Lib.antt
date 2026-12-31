@@ -1,0 +1,277 @@
+pub mod Bytes
+-- The concrete path and queries for the fanout experiment. Each
+-- active clock names an edge index and the channel sampled there.
+-- One reset precedes each run. Histories are stored newest first.
+from instrument.Bytes use inputs, calls, answers
+from broadcaster use Edge, edges, arc, words, Run, drive, prior, legal, equal, truth, member
+from std.Bool use Bool, true, false, cond, false≢true
+from std.List use List, [], ◌∷◌, ◌++◌, length, get_or, cons-eq-cons, append_cancel_left
+from std.Logic use inl, inr, ◌⊎◌
+from std.Nat use ℕ, zero, suc, beq, ◌≤◌, le_refl
+from std.Path use refl, sym, subst, ap, ◌≡◌, ◌∙◌
+from firsthit use Listed, Occurs, total
+from disjoint use Site, reading
+from packing use Trace
+from diagnose use Matches
+from strategy use Strategy, Exact, path, hit, direct, recover, decoder, fixed-path, Agree, sufficient
+from clock use Paid, clocks
+
+-- Looking up a tuple is insufficient on its own, because get_or
+-- defaults beyond the end. Require the index to exist in the graph.
+abbrev Position : ℕ → Edge → List Edge → Type 0
+Position k e [] = ⊥
+Position zero e (x ∷ xs) = e ≡ x
+Position (suc k) e (x ∷ xs) = Position k e xs
+
+locate : (k : ℕ) (e : Edge) (es : List Edge) → Position k e es → Listed e es
+locate k e [] bad = absurd bad
+locate zero e (x ∷ xs) p = inl p
+locate (suc k) e (x ∷ xs) p = inr (locate k e xs p)
+
+pub data Mode : Type 0 where
+    skip : Mode
+    raw : Mode
+    sticky : Mode
+
+abbrev Move : Type 0
+Move = ℕ × Mode
+
+abbrev edge : Move → Edge
+edge a = get_or edges a.0 (0,0,0)
+
+abbrev labels : List Move → List ℕ
+labels [] = []
+labels (a ∷ rest) = (edge a).1 ∷ labels rest
+
+abbrev end : List Move → ℕ
+end [] = 0
+end (a ∷ rest) = (edge a).2
+
+abbrev Walk : List Move → Type 0
+Walk [] = Unit {0}
+Walk (a ∷ rest) =
+    Position a.0 (end rest,(edge a).1,(edge a).2) edges × Walk rest
+
+pub trace : (moves : List Move) → Walk moves →
+    Trace arc (λ z. z ≡ 0) (end moves) (labels moves)
+trace [] ok = refl
+trace (a ∷ rest) ok =
+    (end rest,locate a.0 (end rest,(edge a).1,(edge a).2) edges ok.0,
+        trace rest ok.1)
+
+abbrev Segment : Type 0
+Segment = (ms : List Move) × Walk ms
+
+abbrev run : Segment → Run
+run p = (labels p.0,end p.0,trace p.0 p.1)
+
+abbrev pub program : List Segment
+program = [
+    ([ (3,sticky) ],(refl,tt)),
+    ([ (2,sticky) ],(refl,tt)),
+    ([ (1,sticky) ],(refl,tt)),
+    ([ (12,raw), (19,raw), (33,raw), (14,skip),
+       (35,raw), (28,raw), (30,raw), (14,raw),
+       (23,raw), (16,skip), (27,raw), (20,raw),
+       (24,raw), (16,raw), (5,skip), (0,sticky) ],
+        (refl,(refl,(refl,(refl,(refl,(refl,(refl,(refl,
+        (refl,(refl,(refl,(refl,(refl,(refl,(refl,(refl,tt))))))))))))))))) ]
+
+abbrev runs : List Segment → List Run
+runs [] = []
+runs (p ∷ ps) = run p ∷ runs ps
+
+abbrev pub order : List Run
+order = runs program
+
+-- Run, omitted trailing words, reset, drive and channel.
+abbrev Tick : Type 0
+Tick = Run × ℕ × Bool × ℕ × Mode
+
+abbrev segment : Run → ℕ → List Move → List Tick
+segment r n [] = [ (r,n,true,0,skip) ]
+segment r n (a ∷ rest) = segment r (suc n) rest ++
+    [ (r,n,false,get_or inputs a.0 8,a.1) ]
+
+abbrev commands : List Segment → List Tick
+commands [] = []
+commands (p ∷ ps) = segment (run p) 0 p.0 ++ commands ps
+
+abbrev Row : Type 0
+Row = ℕ × Site Run
+
+abbrev sample : Mode → ℕ → Run → ℕ → List Row → List Row
+sample skip i r n rest = rest
+sample raw i r n rest = (i,(r,n,true)) ∷ rest
+sample sticky i r n rest = (i,(r,n,false)) ∷ rest
+
+abbrev select : ℕ → List Tick → List Row
+select i [] = []
+select i (t ∷ ts) = sample t.4 i t.0 t.1 (select (suc i) ts)
+
+abbrev queries : List Row → List (Site Run)
+queries [] = []
+queries (p ∷ ps) = p.1 ∷ queries ps
+
+abbrev pub rows : List Row
+rows = select 1 (commands program)
+
+abbrev pub sites : List (Site Run)
+sites = queries rows
+
+cases : (b : Bool) → (b ≡ true) ⊎ (b ≡ false)
+cases true = inl refl
+cases false = inr refl
+
+mod _ {A : Type 0} where
+    abbrev Every : (A → Type 0) → List A → Type 0
+    Every p [] = Unit {0}
+    Every p (x ∷ xs) = p x × Every p xs
+
+    on : (p : A → Type 0) (xs : List A) → Every p xs → (x : A) → Listed x xs → p x
+    on p [] all x bad = absurd bad
+    on p (y ∷ ys) all x (inl here) = subst p (sym here) all.0
+    on p (y ∷ ys) all x (inr rest) = on p ys all.1 x rest
+
+    abbrev found : (A → Bool) → List A → Bool
+    found p [] = false
+    found p (x ∷ xs) = cond (p x) true (found p xs)
+
+    decide : (p : A → Bool) (xs : List A) → found p xs ≡ true → Occurs p xs
+    decide p [] bad = absurd (false≢true bad)
+    decide p (x ∷ xs) ok = elim (cases (p x)) [
+        inl here ↦ inl here
+      | inr low ↦ inr (decide p xs
+            (subst (λ b. cond b true (found p xs) ≡ true) low ok)) ]
+
+-- A single site in the common query list isolates each legal word.
+abbrev seen : ℕ → Type 0
+seen w = found (hit drive [] prior equal w) sites ≡ true
+
+pub coverage : (w : ℕ) → legal w → Occurs (hit drive [] prior equal w) sites
+coverage w valid = decide (hit drive [] prior equal w) sites
+    (on seen words
+        (refl,(refl,(refl,(refl,(refl,(refl,(refl,(refl,
+        (refl,(refl,(refl,(refl,(refl,(refl,(refl,(refl,tt))))))))))))))))
+        w valid)
+
+pub paid : Paid drive sites order
+paid = on (λ (s : Site Run). Listed s.0 order) sites
+    (inl refl,(inr (inl refl),(inr (inr (inl refl)),
+    (inr (inr (inr (inl refl))),
+    (inr (inr (inr (inl refl))),
+    (inr (inr (inr (inl refl))),
+    (inr (inr (inr (inl refl))),
+    (inr (inr (inr (inl refl))),
+    (inr (inr (inr (inl refl))),
+    (inr (inr (inr (inl refl))),
+    (inr (inr (inr (inl refl))),
+    (inr (inr (inr (inl refl))),
+    (inr (inr (inr (inl refl))),
+    (inr (inr (inr (inl refl))),
+    (inr (inr (inr (inl refl))),
+    (inr (inr (inr (inl refl))),
+    tt))))))))))))))))
+
+abbrev pub tree : Strategy Run ℕ
+tree = decoder drive [] prior equal sites
+
+pub exact : Exact drive [] prior equal legal tree
+exact = recover drive [] prior equal legal sites (λ w valid _. coverage w valid)
+
+pub counts : (length order ≡ 4) × (length sites ≡ 16) ×
+    (total direct sites ≡ 12) × (clocks drive order ≡ 23)
+counts = (refl,refl,refl,refl)
+
+abbrev Budget : List (Site Run) → Type 0
+Budget ss = Paid drive ss order × (total direct ss ≤ 12) × (clocks drive order ≤ 23)
+
+pub upper : (g : ℕ → Bool) → Matches drive [] prior g → Budget (path drive tree g)
+upper g ok = subst Budget (sym (fixed-path drive [] prior equal sites g))
+    (paid,le_refl 12,le_refl 23)
+
+-- Verbatim ww_read statements, including leading spaces and final LF.
+abbrev decimal : ℕ → List ℕ
+decimal n = get_or [
+    [ 48 ],[ 49 ],[ 50 ],[ 51 ],[ 52 ],[ 53 ],
+    [ 54 ],[ 55 ],[ 56 ],[ 57 ],[ 49,48 ],[ 49,49 ],
+    [ 49,50 ],[ 49,51 ],[ 49,52 ],[ 49,53 ],[ 49,54 ],[ 49,55 ],
+    [ 49,56 ],[ 49,57 ],[ 50,48 ],[ 50,49 ],[ 50,50 ],[ 50,51 ] ] n []
+
+abbrev binary : ℕ → List ℕ
+binary n = get_or [
+    [ 48,48,48,48 ],[ 48,48,48,49 ],[ 48,48,49,48 ],[ 48,48,49,49 ],
+    [ 48,49,48,48 ],[ 48,49,48,49 ],[ 48,49,49,48 ],[ 48,49,49,49 ],
+    [ 49,48,48,48 ],[ 49,48,48,49 ],[ 49,48,49,48 ],[ 49,48,49,49 ],
+    [ 49,49,48,48 ],[ 49,49,48,49 ],[ 49,49,49,48 ],[ 49,49,49,49 ] ] n []
+
+abbrev input : ℕ → List ℕ
+input n = get_or [
+    [ 48,48,48 ],[ 48,48,49 ],[ 48,49,48 ],[ 48,49,49 ],
+    [ 49,48,48 ],[ 49,48,49 ],[ 49,49,48 ],[ 49,49,49 ] ] n []
+
+abbrev digit : Bool → ℕ
+digit false = 48
+digit true = 49
+
+abbrev bit : Bool → List ℕ
+bit b = [ 44,32,49,39,98 ] ++ [ digit b ]
+
+abbrev flags : Mode → List ℕ
+flags skip = bit false ++ bit false
+flags raw = bit true ++ bit false
+flags sticky = bit false ++ bit true
+
+abbrev call : ℕ → Tick → List ℕ
+call i t =
+    [ 32,32,32,32,32,32,32,32,119,119,95,114,101,97,100,40 ] ++ decimal i ++ bit t.2 ++
+    [ 44,32,51,39,98 ] ++ input t.3 ++ [ 44,32,52,39,98 ] ++
+    binary (get_or (drive t.0) t.1 0) ++ flags t.4 ++ [ 41,59,10 ]
+
+abbrev serialize : ℕ → List Tick → List (List ℕ)
+serialize i [] = []
+serialize i (t ∷ ts) = call i t ∷ serialize (suc i) ts
+
+pub issued : serialize 1 (commands program) ≡ calls
+issued = refl
+
+-- The selected rows retain their actual edge numbers, including gaps.
+abbrev label : Row → List ℕ
+label r =
+    [ 87,87,95,82,69,65,68,32 ] ++ decimal r.0 ++
+    (cond r.1.2 [ 32,97,108,97,114,109,32 ] [ 32,115,116,105,99,107,121,32 ]) ++
+    binary (get_or (drive r.1.0) r.1.1 0) ++ [ 32 ]
+
+abbrev pub signature : (ℕ → Bool) → List Row → List (List ℕ)
+signature g [] = []
+signature g (r ∷ rs) = (label r ++ [ digit (reading drive g r.1),10 ]) ∷ signature g rs
+
+different : (a b : Bool) → digit a ≡ digit b → a ≡ b
+unfolding beq
+different false false eq = refl
+different false true eq = absurd (false≢true (ap (beq true false 49) eq))
+different true false eq = absurd (false≢true (ap (beq true false 49) (sym eq)))
+different true true eq = refl
+
+agreement : (g h : ℕ → Bool) (rs : List Row) →
+    signature g rs ≡ signature h rs → Agree drive g h (queries rs)
+agreement g h [] eq x bad = absurd bad
+agreement g h (r ∷ rs) eq x (inl here) =
+    let p = append_cancel_left (label r) _ _ (cons-eq-cons.0 eq).0 in
+    ap (reading drive g) here ∙
+    different (reading drive g r.1) (reading drive h r.1) (cons-eq-cons.0 p).0 ∙
+    sym (ap (reading drive h) here)
+agreement g h (r ∷ rs) eq x (inr rest) =
+    agreement g h rs (cons-eq-cons.0 eq).1 x rest
+
+abbrev pub alarm : ℕ → Bool
+alarm w = truth (member w [ 7,13 ])
+
+pub recorded : Matches drive [] prior alarm × (signature alarm rows ≡ answers)
+recorded = ((tt,(refl,tt)),refl)
+
+pub identified : (g : ℕ → Bool) → Matches drive [] prior g →
+    signature g rows ≡ answers → (x : ℕ) → legal x → g x ≡ alarm x
+identified g ok eq = sufficient drive [] prior equal legal sites
+    (λ w valid _. coverage w valid) g alarm ok recorded.0
+    (agreement g alarm rows (eq ∙ sym recorded.1))
