@@ -1,0 +1,65 @@
+{
+  "counterexample": {
+    "arcs": [
+      [
+        0,
+        0,
+        1
+      ],
+      [
+        0,
+        0,
+        2
+      ],
+      [
+        1,
+        1,
+        1
+      ],
+      [
+        1,
+        2,
+        1
+      ],
+      [
+        2,
+        3,
+        2
+      ],
+      [
+        2,
+        4,
+        2
+      ]
+    ],
+    "cap": 4,
+    "entry": 4,
+    "optimum": 8,
+    "phase": 6,
+    "positive_mask": 10,
+    "setup": 6,
+    "zero_mask": 1
+  },
+  "physical": {
+    "budgets": 35519,
+    "graphs": 328,
+    "interior": 5280
+  },
+  "seed": 73129,
+  "synthetic": {
+    "budgets": 248,
+    "graphs": 84,
+    "joint_tight": 234,
+    "phase_tight": 232,
+    "prior_tight": 217,
+    "stronger": 17,
+    "weaker": 2
+  },
+  "transcripts": {
+    "batches": 17,
+    "bytes": 13890323,
+    "frames_sha256": "1b88ee8c046b6df577cd218a5dc9a9a85688198fc584f44f263f16135e8ef1cf",
+    "gates": 1625858,
+    "questions": 1245
+  }
+}
