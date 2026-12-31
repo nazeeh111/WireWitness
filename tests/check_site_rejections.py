@@ -193,6 +193,14 @@ BROADCASTER = [
     ("Lib.antt", "checked", "(29,15,22)", "(29,15,24)"),
     ("Lib.antt", "flexible", "(first,0,false)", "(first,0,true)"),
     ("Lib.antt", "minimum", "23 ≤ k", "24 ≤ k"),
+    ("Lib.antt", "first-four", "(0,3,1)", "(0,13,1)"),
+    ("Lib.antt", "access", "16 ≤ length (path drive t largest)", "17 ≤ length (path drive t largest)"),
+    (
+        "Lib.antt",
+        "access",
+        "12 ≤ total direct (path drive t largest)",
+        "13 ≤ total direct (path drive t largest)",
+    ),
 ]
 
 INSTRUMENT = [
