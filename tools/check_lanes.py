@@ -1,4 +1,4 @@
-"""Check exact calls and transcript bytes. This never decodes a command field."""
+"""Check calls, replies and the entire monitor source without decoding command fields."""
 
 import json
 from hashlib import sha256
@@ -39,13 +39,15 @@ def block(name, data):
 
 
 def literal(name, rows):
+    if not rows.endswith(b"\n"):
+        raise ValueError(f"Missing final LF in {name}")
     values = ",\n    ".join(
         "[ " + ",".join(map(str, line + b"\n")) + " ]" for line in rows[:-1].split(b"\n")
     )
     return f"\nabbrev pub {name} : List (List ℕ)\n{name} = [\n    {values} ]\n"
 
 
-def compare(commands, responses, quoted):
+def compare(commands, responses, monitor, quoted):
     expected = (
         "-- tools/check_lanes.py compares each row including the final LF.\n"
         "from std.List use List, [], ◌∷◌\n"
@@ -60,6 +62,7 @@ def compare(commands, responses, quoted):
             "block_sha256": digest(body),
             "block_bytes": len(body),
         }
+    expected += literal("recovered", monitor)
     if expected.encode() != quoted:
         raise ValueError("AnTT quotations differ from literal bytes")
     return receipt
@@ -71,7 +74,7 @@ def verify(quote=None):
         quote = ROOT / "theory/lanes/Bytes.antt"
     files = archived_files(PAGE.read_bytes())
     answers = (EXAMPLE / "readings.txt").read_bytes()
-    result = compare(files["readback.sv"], answers, quote.read_bytes())
+    result = compare(files["readback.sv"], answers, files["recovered.sv"], quote.read_bytes())
     report = json.loads(files["report.json"])
     binding = report["binding"]
     if (
@@ -87,6 +90,7 @@ def verify(quote=None):
         "capture_sha256": binding["vcd_sha256"][0],
         "entry_sha256": digest(files["entry.json"]),
         "recovered_sha256": digest(files["recovered.sv"]),
+        "recovered_bytes": len(files["recovered.sv"]),
         "controller_sha256": digest((EXAMPLE / "branch_test.sv").read_bytes()),
         "device_sha256": digest((EXAMPLE / "device.sv").read_bytes()),
     }
