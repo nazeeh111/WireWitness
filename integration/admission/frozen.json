@@ -1,0 +1,23 @@
+{
+  "base": "9eec954cfc65861cefd3eaafddc73076c014727c",
+  "selected": "2026-12-31T13:02:43.198153+00:00",
+  "sources": {
+    "LICENSE": "48bb6b06b9973cb687ebee134c2490fed477305aa656e73ed53a7f1bab8212d1",
+    "PROTOCOL.md": "3ef3d32e7336d91247103a072700d72a68630f80aff87229d99da5713c6578df",
+    "SPI_Master.v": "61bcaf5c4f81ef1f6bb247114ac51155e32ed714eca371f207a0793928771842",
+    "project.json": "e63c5160a7a0ee1681552767b05a9491b606279a02898ce03c961f6fbb316123",
+    "protocol.json": "535a1e9b8f7cd4129fc72620bf7e827711b8bd4c86858842b91b6ac40e28811f",
+    "spi_admission.sv": "2591a268c74352f1d6ac2bc0d60e85d884afca82350c49b8a9351e5bea42be42"
+  },
+  "upstream": {
+    "commit": "1ab581969f8ea2f794072a144b55cd74e5a54f34",
+    "license": "MIT, copyright (c) 2019 russell-merrick. Keep upstream source and full license unmodified together.",
+    "notice": "LICENSE",
+    "notice_git_blob": "a09cd3ff6af0142ed829e52b7254bf89e854d53b",
+    "notice_sha256": "48bb6b06b9973cb687ebee134c2490fed477305aa656e73ed53a7f1bab8212d1",
+    "repository": "https://github.com/nandland/spi-master",
+    "rtl": "Verilog/source/SPI_Master.v",
+    "rtl_git_blob": "d03e7d123f38d4458f357e46b16f1587445c5c91",
+    "rtl_sha256": "61bcaf5c4f81ef1f6bb247114ac51155e32ed714eca371f207a0793928771842"
+  }
+}
