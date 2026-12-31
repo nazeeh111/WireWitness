@@ -131,6 +131,7 @@ trial-study:
 	$(PYTHON) -B tools/drive_lab.py --build
 	$(PYTHON) -B tools/drive_lab.py --replay
 	$(PYTHON) -B tools/recovery_lab.py
+	$(PYTHON) -B tests/check_guides.py
 	$(WW) trial examples/trial/burst_window/project.json --keep-pins -o build/burst
 	$(PYTHON) -B integration/burst_trial/oracle.py build/burst/report.json
 	$(PYTHON) -B integration/arbiter/readout.py --native
