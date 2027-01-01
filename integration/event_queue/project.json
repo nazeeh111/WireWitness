@@ -1,0 +1,11 @@
+{
+  "top": "dispatch",
+  "sources": ["soc_event_queue.sv", "soc_event_arbiter.sv", "dispatch.sv"],
+  "clock": "clk",
+  "reset": {"signal": "rst_n", "active": 0},
+  "start": "reset",
+  "history": 4,
+  "delay": 0,
+  "event": "(err0 && !ack0) || (err1 && !ack1)",
+  "observed": ["ready", "valid", "tag", "warning"]
+}
