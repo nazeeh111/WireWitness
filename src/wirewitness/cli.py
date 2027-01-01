@@ -642,7 +642,7 @@ def parser():
             c.add_argument(
                 "--full-model",
                 action="store_true",
-                help="require a joint native optimum or obstruction for the explanation model",
+                help="require a joint native optimum or obstruction when the full capture excludes an outcome",
             )
         if name == "resolve":
             c.add_argument(

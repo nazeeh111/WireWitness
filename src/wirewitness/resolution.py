@@ -8,7 +8,7 @@ import re
 from . import adaptive, cuts, proof, reach
 from .capture import sample
 from .common import Budget, canonical, digest
-from .diagnosis import witness
+from .diagnosis import guide, witness
 from .engine import read_files, read_record, verify_artifacts, write_files
 from .model_claim import observation_model
 from .obligations import Network, equivalence, materialize, prepare, select_cut
@@ -62,20 +62,21 @@ def condition(w, capture, menu):
 def propose(w, budget):
     plan = find_plan(w, budget)
     d = synthesize(w, plan, budget)
-    static, _, cost, _ = prepare(w, plan, d, budget)
+    static, _, cost, problems = prepare(w, plan, d, budget)
     if cost is None:
-        return static, None
+        return static, None, cost, problems
     tree, rows, nodes = adaptive.learn(w, static, budget)
     policy, _ = adaptive.detector(w, tree)
     depth = select_cut(w, policy, budget)
     query = equivalence(w, policy, depth)
-    return static, {
+    advice = {
         "tree": tree,
         "rows": rows,
         "adversary": nodes,
         "cut": depth,
         "rewrites": cuts.suggest(query) if query.seeds.count(2) > 8 else [],
     }
+    return static, advice, cost, problems
 
 
 def check_rows(w, rows, tree):
@@ -121,8 +122,7 @@ def check_rows(w, rows, tree):
     return problems
 
 
-def reconstruct(w, static, advice):
-    _, fixed, problems = materialize(w, static)
+def check_policy(w, fixed, problems, advice):
     if fixed is None:
         require(advice is None, "A surviving collision rules out an adaptive solution too")
         return fixed, None, problems
@@ -153,8 +153,10 @@ class Resolution:
         }
         self.capture = sample(project.window, data, copy.deepcopy(settings))
         self.w = w = condition(project.window, self.capture, self.menu)
-        if record is None:
-            static, advice = propose(w, Budget(timeout))
+        search = record is None
+        if search:
+            budget = Budget(timeout)
+            static, advice, fixed, problems = propose(w, budget)
             record = {"format": FORMAT, "fixed": static, "adaptive": advice}
         require(
             isinstance(record, dict)
@@ -163,7 +165,13 @@ class Resolution:
             "Unsupported resolution format",
         )
         self._record = copy.deepcopy(record)
-        self.fixed, self.worst, self.problems = reconstruct(w, record["fixed"], record["adaptive"])
+        # prepare already materialized the fixed questions. Keep its branch
+        # suggestions, which are absent from the search-independent record.
+        if not search:
+            _, fixed, problems = materialize(w, record["fixed"])
+        self.fixed, self.worst, self.problems = check_policy(w, fixed, problems, record["adaptive"])
+        if search:
+            guide(self.problems, budget)
         self.trees = None
 
     @property
