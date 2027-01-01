@@ -243,7 +243,17 @@ def changes(tokens, widths, needed):
     yield time, pending
 
 
-def edges(w, data: bytes, settings, *, after_reset=False, window=False, presence=None, audit=None):
+def edges(
+    w,
+    data: bytes,
+    settings,
+    *,
+    after_reset=False,
+    window=False,
+    presence=None,
+    audit=None,
+    distinct=False,
+):
     """Yield raw pre-edge data without unrolling a graph for every clock.
 
     A bounded caller stops at the last requested sample. A stream caller
@@ -300,6 +310,11 @@ def edges(w, data: bytes, settings, *, after_reset=False, window=False, presence
             # The VCD identifier, not its path spelling, owns the data.
             # Aliased declarations may name one source bit more than once.
             # That cannot justify two electrically distinct DUT readings.
+            if distinct:
+                require(
+                    (key, pos) not in source_wires,
+                    "Minimum explanations require a distinct VCD bit for each mapped pin",
+                )
             old_wire, old_label = source_wires.setdefault((key, pos), (wire, label))
             require(
                 old_wire == wire,
@@ -412,10 +427,12 @@ def edges(w, data: bytes, settings, *, after_reset=False, window=False, presence
         previous.update((key, words[-1]) for key, words in updates.items())
 
 
-def sample(w, data: bytes, settings):
+def sample(w, data: bytes, settings, *, distinct=False):
     times, facts = [], []
     missing = 0
-    stream = edges(w, data, settings, after_reset=w.spec.start == "reset", window=True)
+    stream = edges(
+        w, data, settings, after_reset=w.spec.start == "reset", window=True, distinct=distinct
+    )
     for t, (at, row) in enumerate(stream):
         times.append(at)
         for label, wire, value in row:

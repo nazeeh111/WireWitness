@@ -22,6 +22,12 @@ ROOT = Path(__file__).resolve().parents[1]
 REVISION = "3237c1496bb7566637d2bacf51c67d8c984d4e56"
 JOBS = [
     (
+        "reason",
+        "theory/reason/Lib.antt",
+        (),
+        ("upper", "necessary", "reduction", "minimum", "hidden", "distinct", "one-iff"),
+    ),
+    (
         "firsthit",
         "theory/firsthit/Lib.antt",
         (),

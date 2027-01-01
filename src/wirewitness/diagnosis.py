@@ -7,12 +7,12 @@ a separate legal execution demonstrates necessity in that subset.
 
 from __future__ import annotations
 
-from . import cuts, proof, reach
+from . import cuts, proof, proposal, reach
 from .capture import sample
 from .common import Budget, Error, Limit, canonical, digest
 from .engine import read_files, read_record, verify_artifacts, write_files
 from .logic import Graph
-from .obligations import Network, boundary, concrete
+from .obligations import Network, Problem, boundary, concrete
 from .solver import Oracle
 from .spec import require
 from .traces import runs, vcd
@@ -173,15 +173,33 @@ def reconstruct(w, capture, record):
     return problems
 
 
+def guide(problems, budget):
+    """Suggest splits on the active cone. Native replay checks every branch."""
+    for question in problems:
+        if not isinstance(question, Problem) or not 12 <= question.seeds.count(2) <= 512:
+            continue
+        n = len(question.seeds)
+        network = n, question.gates, (question.root, 0, 1)
+        question.advice = proposal.propose(
+            network, proposal.priority(network), budget, n + len(question.gates), fixed=question.seeds
+        )
+
+
 class Diagnosis:
-    def __init__(self, project, data, settings, *, timeout=120, record=None):
+    def __init__(
+        self, project, data, settings, *, timeout=120, record=None, distinct=False, budget=None
+    ):
         self.project = project = project.fresh()
         self.binding = {**project.binding, "capture": digest(data)}
         w = project.window
-        self.capture = sample(w, data, settings)
-        if record is None:
-            record = propose(w, self.capture, Budget(timeout))
+        self.capture = sample(w, data, settings, distinct=distinct)
+        search = record is None
+        if search:
+            budget = budget or Budget(timeout)
+            record = propose(w, self.capture, budget)
         self.problems = reconstruct(w, self.capture, record)
+        if search:
+            guide(self.problems, budget)
         self.record = record
         self.status = NAMES[classification(record["samples"])]
         self.traces = runs(w, {"samples": record["samples"], "pairs": []}, extra=settings["map"])
