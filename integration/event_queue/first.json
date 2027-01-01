@@ -1,0 +1,955 @@
+{
+  "source": "8e27f4510f141aaeab4426be0c1d6d23cd82e605",
+  "workflow_commit": "7207343d73903cf93632b59bb8dfc9b273d1c3b7",
+  "run": 53216174806,
+  "job": 164796014870,
+  "calibration": "One measured CLI invocation on a Linux Actions runner with the stated version, 120 seconds per analysis or check and default fuel of 100,000 search nodes per question. Wall times exclude replay. The current executable here is the frozen development commit based on 0.14.0. Previous uses the released 0.14.0 archive. An unsupported original import produced no evidence.",
+  "conditions": {
+    "previous": {
+      "bytes": 151760,
+      "cmd": [
+        "build/wirewitness-0.14.0-linux-x86_64/ww",
+        "resolve",
+        "integration/event_queue/adapted.json",
+        "integration/event_queue/dispatch.vcd",
+        "--scope",
+        "bench.scope",
+        "--skip",
+        "1",
+        "--reset-net",
+        "bench.scope.rst_n",
+        "--timeout",
+        "120",
+        "--json",
+        "--read",
+        "pulse0@0=1",
+        "--read",
+        "pulse1@0=1",
+        "--read",
+        "pulse0@1=1",
+        "--read",
+        "pulse1@1=1",
+        "--read",
+        "pulse0@2=1",
+        "--read",
+        "pulse1@2=1",
+        "--read",
+        "pulse0@3=1",
+        "--read",
+        "pulse1@3=1",
+        "--read",
+        "pulse0@4=1",
+        "--read",
+        "pulse1@4=1"
+      ],
+      "code": 0,
+      "fixed_cost": 5,
+      "fixed_readings": [
+        1,
+        3,
+        5,
+        7,
+        9
+      ],
+      "known_bits": 20,
+      "ms": 965,
+      "path": [],
+      "proof": "rattle",
+      "questions": 173,
+      "replay": true,
+      "sha": "2565adae22635a0b4dbf94e2033900effa550aedf6b4088e21168a3b811b4965",
+      "spent": 0,
+      "status": "ask",
+      "tree": [
+        1,
+        [
+          3,
+          false,
+          [
+            5,
+            false,
+            [
+              7,
+              false,
+              [
+                9,
+                false,
+                true
+              ]
+            ]
+          ]
+        ],
+        [
+          3,
+          [
+            5,
+            false,
+            [
+              7,
+              false,
+              [
+                9,
+                false,
+                true
+              ]
+            ]
+          ],
+          [
+            5,
+            [
+              7,
+              false,
+              [
+                9,
+                false,
+                true
+              ]
+            ],
+            [
+              9,
+              false,
+              true
+            ]
+          ]
+        ]
+      ],
+      "worst_cost": 5
+    },
+    "wire": {
+      "bytes": 214943,
+      "certificate_path": "cover_and_miter",
+      "cmd": [
+        "./ww",
+        "diagnose",
+        "integration/event_queue/adapted.json",
+        "integration/event_queue/dispatch.vcd",
+        "--scope",
+        "bench.scope",
+        "--skip",
+        "1",
+        "--reset-net",
+        "bench.scope.rst_n",
+        "--timeout",
+        "120",
+        "--json",
+        "--probe",
+        "ready=bench.scope.ready",
+        "--probe",
+        "valid=bench.scope.valid",
+        "--probe",
+        "tag=bench.scope.tag",
+        "--probe",
+        "warning=bench.scope.warning",
+        "--probe",
+        "pulse0=bench.scope.pulse0",
+        "--probe",
+        "pulse1=bench.scope.pulse1",
+        "--survive",
+        "wire"
+      ],
+      "code": 0,
+      "known_bits": 30,
+      "ms": 899,
+      "proof": "rattle",
+      "questions": 137,
+      "reason": [
+        {
+          "cycle": 0,
+          "signal": "pulse0",
+          "value": 1
+        },
+        {
+          "cycle": 0,
+          "signal": "pulse1",
+          "value": 1
+        },
+        {
+          "cycle": 1,
+          "signal": "pulse0",
+          "value": 0
+        },
+        {
+          "cycle": 1,
+          "signal": "pulse1",
+          "value": 1
+        },
+        {
+          "cycle": 1,
+          "signal": "ready",
+          "value": 0
+        },
+        {
+          "cycle": 2,
+          "signal": "pulse0",
+          "value": 0
+        },
+        {
+          "cycle": 2,
+          "signal": "pulse1",
+          "value": 1
+        },
+        {
+          "cycle": 2,
+          "signal": "ready",
+          "value": 0
+        },
+        {
+          "cycle": 3,
+          "signal": "ready",
+          "value": 0
+        },
+        {
+          "cycle": 4,
+          "signal": "pulse1",
+          "value": 1
+        },
+        {
+          "cycle": 4,
+          "signal": "tag",
+          "value": 0
+        },
+        {
+          "cycle": 4,
+          "signal": "warning",
+          "value": 1
+        }
+      ],
+      "replay": true,
+      "selected": [
+        0,
+        1,
+        6,
+        7,
+        8,
+        12,
+        13,
+        14,
+        20,
+        25,
+        27,
+        29
+      ],
+      "sha": "0d75b7f20025ebc749376b124d0aefdd8edbaa8c257fdd25528a9519b1c3ba24",
+      "size": 12,
+      "status": "failure"
+    },
+    "edge": {
+      "bytes": 45234,
+      "certificate_path": "hidden",
+      "cmd": [
+        "./ww",
+        "diagnose",
+        "integration/event_queue/adapted.json",
+        "integration/event_queue/dispatch.vcd",
+        "--scope",
+        "bench.scope",
+        "--skip",
+        "1",
+        "--reset-net",
+        "bench.scope.rst_n",
+        "--timeout",
+        "120",
+        "--json",
+        "--probe",
+        "ready=bench.scope.ready",
+        "--probe",
+        "valid=bench.scope.valid",
+        "--probe",
+        "tag=bench.scope.tag",
+        "--probe",
+        "warning=bench.scope.warning",
+        "--probe",
+        "pulse0=bench.scope.pulse0",
+        "--probe",
+        "pulse1=bench.scope.pulse1",
+        "--survive",
+        "edge"
+      ],
+      "code": 0,
+      "known_bits": 30,
+      "loss": [
+        {
+          "different": [
+            24,
+            25,
+            26,
+            29
+          ],
+          "event": 0,
+          "lost": [
+            24,
+            25,
+            26,
+            27,
+            28,
+            29
+          ],
+          "omit": null,
+          "scope": "sample_loss"
+        }
+      ],
+      "ms": 438,
+      "proof": "rattle",
+      "questions": 67,
+      "reason": null,
+      "replay": true,
+      "selected": null,
+      "sha": "b56a8e66b0193e15decd56dec3e65ce6430e8299d7ba0d6fe162135536782e18",
+      "size": null,
+      "status": "failure"
+    },
+    "bit": {
+      "bytes": 244139,
+      "certificate_path": "cover_and_miter",
+      "cmd": [
+        "./ww",
+        "diagnose",
+        "integration/event_queue/adapted.json",
+        "integration/event_queue/dispatch.vcd",
+        "--scope",
+        "bench.scope",
+        "--skip",
+        "1",
+        "--reset-net",
+        "bench.scope.rst_n",
+        "--timeout",
+        "120",
+        "--json",
+        "--probe",
+        "ready=bench.scope.ready",
+        "--probe",
+        "valid=bench.scope.valid",
+        "--probe",
+        "tag=bench.scope.tag",
+        "--probe",
+        "warning=bench.scope.warning",
+        "--probe",
+        "pulse0=bench.scope.pulse0",
+        "--probe",
+        "pulse1=bench.scope.pulse1",
+        "--survive",
+        "bit"
+      ],
+      "code": 0,
+      "known_bits": 30,
+      "ms": 1016,
+      "proof": "rattle",
+      "questions": 135,
+      "reason": [
+        {
+          "cycle": 0,
+          "signal": "pulse1",
+          "value": 1
+        },
+        {
+          "cycle": 1,
+          "signal": "pulse0",
+          "value": 0
+        },
+        {
+          "cycle": 1,
+          "signal": "pulse1",
+          "value": 1
+        },
+        {
+          "cycle": 2,
+          "signal": "pulse0",
+          "value": 0
+        },
+        {
+          "cycle": 2,
+          "signal": "pulse1",
+          "value": 1
+        },
+        {
+          "cycle": 3,
+          "signal": "ready",
+          "value": 0
+        },
+        {
+          "cycle": 3,
+          "signal": "tag",
+          "value": 0
+        },
+        {
+          "cycle": 4,
+          "signal": "pulse1",
+          "value": 1
+        },
+        {
+          "cycle": 4,
+          "signal": "tag",
+          "value": 0
+        },
+        {
+          "cycle": 4,
+          "signal": "warning",
+          "value": 1
+        }
+      ],
+      "replay": true,
+      "selected": [
+        1,
+        6,
+        7,
+        12,
+        13,
+        20,
+        21,
+        25,
+        27,
+        29
+      ],
+      "sha": "17439e7e16dbfeb29582e9a1379f70ebe717a91f76ec8f59e1d97f3b2f621d3c",
+      "size": 10,
+      "status": "failure"
+    },
+    "none": {
+      "bytes": 130543,
+      "certificate_path": "cover_and_miter",
+      "cmd": [
+        "./ww",
+        "diagnose",
+        "integration/event_queue/adapted.json",
+        "integration/event_queue/dispatch.vcd",
+        "--scope",
+        "bench.scope",
+        "--skip",
+        "1",
+        "--reset-net",
+        "bench.scope.rst_n",
+        "--timeout",
+        "120",
+        "--json",
+        "--probe",
+        "ready=bench.scope.ready",
+        "--probe",
+        "valid=bench.scope.valid",
+        "--probe",
+        "tag=bench.scope.tag",
+        "--probe",
+        "warning=bench.scope.warning",
+        "--probe",
+        "pulse0=bench.scope.pulse0",
+        "--probe",
+        "pulse1=bench.scope.pulse1",
+        "--minimum"
+      ],
+      "code": 0,
+      "known_bits": 30,
+      "ms": 703,
+      "proof": "rattle",
+      "questions": 125,
+      "reason": [
+        {
+          "cycle": 1,
+          "signal": "pulse0",
+          "value": 0
+        },
+        {
+          "cycle": 2,
+          "signal": "pulse0",
+          "value": 0
+        },
+        {
+          "cycle": 4,
+          "signal": "tag",
+          "value": 0
+        },
+        {
+          "cycle": 4,
+          "signal": "warning",
+          "value": 1
+        }
+      ],
+      "replay": true,
+      "selected": [
+        6,
+        12,
+        27,
+        29
+      ],
+      "sha": "3302569c440af358fabbcec1c2ad8f13da8bc0e2d0bdedf51f291694205ccf33",
+      "size": 4,
+      "status": "failure"
+    },
+    "deletion": {
+      "bytes": 22909,
+      "cmd": [
+        "./ww",
+        "diagnose",
+        "integration/event_queue/adapted.json",
+        "integration/event_queue/dispatch.vcd",
+        "--scope",
+        "bench.scope",
+        "--skip",
+        "1",
+        "--reset-net",
+        "bench.scope.rst_n",
+        "--timeout",
+        "120",
+        "--json",
+        "--probe",
+        "ready=bench.scope.ready",
+        "--probe",
+        "valid=bench.scope.valid",
+        "--probe",
+        "tag=bench.scope.tag",
+        "--probe",
+        "warning=bench.scope.warning",
+        "--probe",
+        "pulse0=bench.scope.pulse0",
+        "--probe",
+        "pulse1=bench.scope.pulse1"
+      ],
+      "code": 0,
+      "known_bits": 30,
+      "ms": 373,
+      "proof": "rattle",
+      "questions": 62,
+      "reason": [
+        {
+          "cycle": 1,
+          "signal": "pulse0",
+          "value": 0
+        },
+        {
+          "cycle": 2,
+          "signal": "pulse0",
+          "value": 0
+        },
+        {
+          "cycle": 4,
+          "signal": "tag",
+          "value": 0
+        },
+        {
+          "cycle": 4,
+          "signal": "warning",
+          "value": 1
+        }
+      ],
+      "replay": true,
+      "sha": "f6ec9f5a289b41e682dcf229491091cfd1625657b8966280828499f808eb095b",
+      "status": "failure"
+    },
+    "recorded": {
+      "all_readings_status": "failure",
+      "bytes": 171913,
+      "cmd": [
+        "./ww",
+        "resolve",
+        "integration/event_queue/adapted.json",
+        "integration/event_queue/dispatch.vcd",
+        "--scope",
+        "bench.scope",
+        "--skip",
+        "1",
+        "--reset-net",
+        "bench.scope.rst_n",
+        "--timeout",
+        "120",
+        "--json",
+        "--available",
+        "pulse0=bench.scope.pulse0",
+        "--available",
+        "pulse1=bench.scope.pulse1"
+      ],
+      "code": 0,
+      "fixed_cost": 5,
+      "fixed_readings": [
+        1,
+        3,
+        5,
+        7,
+        9
+      ],
+      "known_bits": 20,
+      "ms": 963,
+      "path": [
+        [
+          1,
+          1
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          5,
+          1
+        ],
+        [
+          9,
+          1
+        ]
+      ],
+      "proof": "rattle",
+      "questions": 235,
+      "replay": true,
+      "sha": "de932bd65421be18f74690db3d5351f04ab1db7b8ed466e40c2644530185c42a",
+      "spent": 4,
+      "status": "failure",
+      "tree": [
+        1,
+        [
+          3,
+          false,
+          [
+            5,
+            false,
+            [
+              7,
+              false,
+              [
+                9,
+                false,
+                true
+              ]
+            ]
+          ]
+        ],
+        [
+          3,
+          [
+            5,
+            false,
+            [
+              7,
+              false,
+              [
+                9,
+                false,
+                true
+              ]
+            ]
+          ],
+          [
+            5,
+            [
+              7,
+              false,
+              [
+                9,
+                false,
+                true
+              ]
+            ],
+            [
+              9,
+              false,
+              true
+            ]
+          ]
+        ]
+      ],
+      "worst_cost": 5
+    },
+    "manual": {
+      "bytes": 149011,
+      "cmd": [
+        "./ww",
+        "resolve",
+        "integration/event_queue/adapted.json",
+        "integration/event_queue/dispatch.vcd",
+        "--scope",
+        "bench.scope",
+        "--skip",
+        "1",
+        "--reset-net",
+        "bench.scope.rst_n",
+        "--timeout",
+        "120",
+        "--json",
+        "--read",
+        "pulse0@0=1",
+        "--read",
+        "pulse1@0=1",
+        "--read",
+        "pulse0@1=1",
+        "--read",
+        "pulse1@1=1",
+        "--read",
+        "pulse0@2=1",
+        "--read",
+        "pulse1@2=1",
+        "--read",
+        "pulse0@3=1",
+        "--read",
+        "pulse1@3=1",
+        "--read",
+        "pulse0@4=1",
+        "--read",
+        "pulse1@4=1"
+      ],
+      "code": 0,
+      "fixed_cost": 5,
+      "fixed_readings": [
+        1,
+        3,
+        5,
+        7,
+        9
+      ],
+      "known_bits": 20,
+      "ms": 760,
+      "path": [],
+      "proof": "rattle",
+      "questions": 173,
+      "replay": true,
+      "sha": "2c247dd92792af972e3058c133f97c8d9a930af14cac64d80ae288f9a71fa6ad",
+      "spent": 0,
+      "status": "ask",
+      "tree": [
+        1,
+        [
+          3,
+          false,
+          [
+            5,
+            false,
+            [
+              7,
+              false,
+              [
+                9,
+                false,
+                true
+              ]
+            ]
+          ]
+        ],
+        [
+          3,
+          [
+            5,
+            false,
+            [
+              7,
+              false,
+              [
+                9,
+                false,
+                true
+              ]
+            ]
+          ],
+          [
+            5,
+            [
+              7,
+              false,
+              [
+                9,
+                false,
+                true
+              ]
+            ],
+            [
+              9,
+              false,
+              true
+            ]
+          ]
+        ]
+      ],
+      "worst_cost": 5
+    },
+    "panel": {
+      "bytes": 6560,
+      "cmd": [
+        "./ww",
+        "diagnose",
+        "integration/event_queue/adapted.json",
+        "integration/event_queue/dispatch.vcd",
+        "--scope",
+        "bench.scope",
+        "--skip",
+        "1",
+        "--reset-net",
+        "bench.scope.rst_n",
+        "--timeout",
+        "120",
+        "--json"
+      ],
+      "code": 0,
+      "known_bits": 20,
+      "ms": 232,
+      "proof": "rattle",
+      "questions": 2,
+      "reason": [],
+      "replay": true,
+      "samples": {
+        "bad": {
+          "ack0": "00001",
+          "ack1": "00000",
+          "err0": "00000",
+          "err1": "00001",
+          "pulse0": "11100",
+          "pulse1": "01111",
+          "ready": "00001",
+          "tag": "00000",
+          "valid": "01111",
+          "warning": "00001"
+        },
+        "clear": {
+          "ack0": "00001",
+          "ack1": "00000",
+          "err0": "00001",
+          "err1": "00000",
+          "pulse0": "11101",
+          "pulse1": "01110",
+          "ready": "00001",
+          "tag": "00000",
+          "valid": "01111",
+          "warning": "00001"
+        }
+      },
+      "sha": "97d6d9ab84b36c9800968ca83d3939268fee3e709986c36b1d3cbf25aef22ce0",
+      "status": "ambiguous"
+    },
+    "original": {
+      "cmd": [
+        "./ww",
+        "diagnose",
+        "integration/event_queue/project.json",
+        "integration/event_queue/dispatch.vcd",
+        "--scope",
+        "bench.scope",
+        "--skip",
+        "1",
+        "--reset-net",
+        "bench.scope.rst_n",
+        "--timeout",
+        "120",
+        "--json"
+      ],
+      "code": 2,
+      "error": "wirewitness — Unsupported cell $pow at input1.sv:68.15-68.27\n",
+      "ms": 1678
+    }
+  },
+  "comparison": {
+    "complete": {
+      "clear": 0,
+      "deficit": 1,
+      "examples": {
+        "1": "6487"
+      },
+      "readings": [
+        [
+          "pulse0",
+          0,
+          1
+        ],
+        [
+          "pulse0",
+          1,
+          0
+        ],
+        [
+          "pulse0",
+          2,
+          0
+        ],
+        [
+          "pulse0",
+          3,
+          0
+        ],
+        [
+          "pulse0",
+          4,
+          1
+        ],
+        [
+          "pulse1",
+          0,
+          1
+        ],
+        [
+          "pulse1",
+          1,
+          1
+        ],
+        [
+          "pulse1",
+          2,
+          1
+        ],
+        [
+          "pulse1",
+          3,
+          0
+        ],
+        [
+          "pulse1",
+          4,
+          1
+        ]
+      ]
+    },
+    "front": {
+      "clear": 78,
+      "deficit": 56,
+      "examples": {
+        "0": "4125",
+        "1": "4493"
+      },
+      "readings": []
+    },
+    "two_quiet_slots": {
+      "clear": 0,
+      "deficit": 16,
+      "examples": {
+        "1": "4493"
+      },
+      "readings": [
+        [
+          "pulse0",
+          1,
+          0
+        ],
+        [
+          "pulse0",
+          2,
+          0
+        ]
+      ]
+    },
+    "unserved_lane": {
+      "clear": 0,
+      "deficit": 14,
+      "examples": {
+        "1": "6483"
+      },
+      "readings": [
+        [
+          "pulse1",
+          0,
+          1
+        ],
+        [
+          "pulse1",
+          1,
+          1
+        ],
+        [
+          "pulse1",
+          2,
+          1
+        ],
+        [
+          "pulse1",
+          3,
+          0
+        ],
+        [
+          "pulse1",
+          4,
+          1
+        ]
+      ]
+    }
+  }
+}

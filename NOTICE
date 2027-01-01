@@ -82,6 +82,13 @@ WireWitness is an independent project.
 Source-only RTL fixtures
 ------------------------
 
+The CORE-V MCU event queue and arbiter in integration/event_queue/
+are copyright 2018 ETH Zurich and University of Bologna. The two
+upstream sources retain their headers. soc_event_arbiter_2.sv is a
+two-input specialization made for this experiment. The Solderpad
+Hardware License 0.51 accompanies the files in integration/event_queue/LICENSE.
+https://github.com/openhwgroup/core-v-mcu/tree/8a6d6812ee38e3b603311f9ee21ebc7010afb383/rtl/core-v-mcu/soc/soc_event_generator/rtl
+
 The unmodified AXI Stream broadcaster and skid buffer in
 integration/fanout/axisbroadcast.v and integration/fanout/skidbuffer.v
 are by Dan Gisselquist, copyright (C) 2019-2025 Gisselquist Technology, LLC.
