@@ -174,13 +174,15 @@ def reconstruct(w, capture, record):
 
 
 class Diagnosis:
-    def __init__(self, project, data, settings, *, timeout=120, record=None):
+    def __init__(
+        self, project, data, settings, *, timeout=120, record=None, distinct=False, budget=None
+    ):
         self.project = project = project.fresh()
         self.binding = {**project.binding, "capture": digest(data)}
         w = project.window
-        self.capture = sample(w, data, settings)
+        self.capture = sample(w, data, settings, distinct=distinct)
         if record is None:
-            record = propose(w, self.capture, Budget(timeout))
+            record = propose(w, self.capture, budget or Budget(timeout))
         self.problems = reconstruct(w, self.capture, record)
         self.record = record
         self.status = NAMES[classification(record["samples"])]

@@ -1,0 +1,166 @@
+-- A fact names a known bit of a fixed capture. An erasure hides a whole
+-- group of facts, such as all the bits sampled on one clock edge. The
+-- caller supplies the legal opposing runs and checks the reported outcome
+-- has a real witness. The synthetic positive point supplies no such witness.
+from std.Bool use Bool, false, true, false≢true, true≢false, not, beq, ◌&&◌
+from std.List use List, [], ◌∷◌, map, Memᴰ
+use std.List.Memᴰ as M
+from std.Logic use inl, inr, ◌⊎◌, ◌↔◌, ◌≢◌, ite
+from std.Nat use ℕ, ◌≤◌
+from std.Option use Option, none, some
+from std.Path use refl, ap, subst, sym, ◌≡◌, ◌∙◌
+
+abbrev pub nor : List Bool → Bool
+nor [] = true
+nor (false ∷ bs) = nor bs
+nor (true ∷ bs) = false
+
+abbrev pub mark : Bool → Bool → Bool → Bool
+mark lost a b = not lost && not (beq a b)
+
+test : (e a b : Bool) →
+    ((e ≡ false → a ≡ b) × (mark e a b ≡ false)) ⊎
+    ((e ≡ false) × (a ≢ b) × (mark e a b ≡ true))
+test true a b = inl ((λ h. absurd (true≢false h)),refl)
+test false false false = inl ((λ _. refl),refl)
+test false false true = inr (refl,false≢true,refl)
+test false true false = inr (refl,true≢false,refl)
+test false true true = inl ((λ _. refl),refl)
+
+abbrev pub One : {G : Type 0} → (G → Bool) → Type 0
+One {G} m = (g h : G) → m g ≡ true → m h ≡ true → g ≡ h
+
+forced : (b : Bool) → (b ≡ false → ⊥) → b ≡ true
+forced true h = refl
+forced false h = absurd (h refl)
+
+mod _ {I X G : Type 0} (seen : I → Bool) (value : X → I → Bool)
+      (group : I → G) (opposed : X → Type 0) where
+    abbrev agrees : X → (G → Bool) → I → Type 0
+    agrees x m i = m (group i) ≡ false → seen i ≡ value x i
+
+    abbrev pub Fits : X → (G → Bool) → List I → Type 0
+    Fits x m xs = (i : I) → Memᴰ i xs → agrees x m i
+
+    abbrev pub Hit : X → (G → Bool) → List I → Type 0
+    Hit x m xs = (i : I) × Memᴰ i xs × (m (group i) ≡ false) × (seen i ≢ value x i)
+
+    abbrev blank : List I → List Bool
+    blank xs = map (λ _. false) xs
+
+    reference : (xs : List I) → nor (blank xs) ≡ true
+    reference [] = refl
+    reference (i ∷ xs) = reference xs
+
+    abbrev port : X → (G → Bool) → I → Bool
+    port x m i = mark (m (group i)) (seen i) (value x i)
+
+    -- Construct either an actual collision with the reference or a
+    -- surviving disagreement. Repeated indices are harmless.
+    scan : (x : X) (m : G → Bool) (xs : List I) →
+        (Fits x m xs × (map (port x m) xs ≡ blank xs)) ⊎
+        (Hit x m xs × (nor (map (port x m) xs) ≡ false))
+    scan x m [] = inl ((λ i at. absurd (M.not-nil at)),refl)
+    scan x m (i ∷ xs) = elim (test (m (group i)) (seen i) (value x i)) [
+        inr d ↦ inr ((i,M.head refl,d.0,d.1),
+            ap (λ b. nor (b ∷ map (port x m) xs)) d.2)
+      | inl a ↦ elim (scan x m xs) [
+            inl s ↦ inl ((λ j at. elim (M.cases_cons at) [
+                inl same ↦ subst (agrees x m) (sym same) a.0
+              | inr later ↦ s.0 j later ]), λ t. a.1 t ∷ s.1 t)
+          | inr s ↦ inr ((s.0.0,M.tail s.0.1,s.0.2,s.0.3),
+                ap (λ b. nor (b ∷ map (port x m) xs)) a.1 ∙ s.1) ] ]
+
+    mod _ (allow : X → (G → Bool) → Type 0) where
+        abbrev pub Robust : List I → Type 0
+        Robust xs = (x : X) → opposed x → (m : G → Bool) → allow x m → Fits x m xs → ⊥
+
+        abbrev pub Point : Type 0
+        Point = Option ((x : X) × opposed x × (m : G → Bool) × allow x m)
+
+        abbrev pub label : Point → Bool
+        label none = true
+        label (some p) = false
+
+        abbrev pub project : List I → Point → List Bool
+        project xs none = blank xs
+        project xs (some p) = map (port p.0 p.2) xs
+
+        abbrev pub Exact : List I → (List Bool → Bool) → Type 0
+        Exact xs f = (p : Point) → f (project xs p) ≡ label p
+
+        pub upper : (xs : List I) → Robust xs → Exact xs nor
+        upper xs ok none = reference xs
+        upper xs ok (some p) = elim (scan p.0 p.2 xs) [
+            inl s ↦ absurd (ok p.0 p.1 p.2 p.3 s.0)
+          | inr s ↦ s.1 ]
+
+        pub necessary : (xs : List I) (f : List Bool → Bool) → Exact xs f → Robust xs
+        necessary xs f exact x bad m loss fits = elim (scan x m xs) [
+            inl s ↦ false≢true (sym (exact (some (x,bad,m,loss))) ∙
+                ap f s.1 ∙ exact none)
+          | inr s ↦ s.0.3 (fits s.0.0 s.0.1 s.0.2) ]
+
+        abbrev pub Separates : List I → Type 0
+        Separates xs = (f : List Bool → Bool) × Exact xs f
+
+        pub reduction : (xs : List I) → Robust xs ↔ Separates xs
+        reduction xs = (λ ok. (nor,upper xs ok), λ h. necessary xs h.0 h.1)
+
+        -- The competitor need not use NOR. The same quote and same
+        -- purchased menu are used for the two optimization problems.
+        pub minimum : {P : Type 0} (menu : P → List I) (quote : P → ℕ) (p : P) →
+            Separates (menu p) →
+            ((q : P) → Separates (menu q) → quote p ≤ quote q) →
+            Robust (menu p) × ((q : P) → Robust (menu q) → quote p ≤ quote q)
+        minimum menu quote p valid best = ((reduction (menu p)).1 valid,
+            λ q ok. best q ((reduction (menu q)).0 ok))
+
+        pub hidden : (x : X) → opposed x → (m : G → Bool) → allow x m →
+            ((i : I) → agrees x m i) → (xs : List I) → Separates xs → ⊥
+        hidden x bad m loss all xs h = (reduction xs).1 h x bad m loss (λ i _. all i)
+
+    -- Erase nothing, then erase the group of the first disagreement.
+    -- Each opposed run may require its own pair of disagreeing groups.
+    abbrev pub Pair : X → List I → Type 0
+    Pair x xs = (i j : I) × Memᴰ i xs × Memᴰ j xs ×
+        (seen i ≢ value x i) × (seen j ≢ value x j) × (group i ≢ group j)
+
+    witness : (xs : List I) → Robust (λ _. One) xs →
+        (x : X) → opposed x → (m : G → Bool) → One m → Hit x m xs
+    witness xs ok x bad m loss = elim (scan x m xs) [
+        inl s ↦ absurd (ok x bad m loss s.0)
+      | inr s ↦ s.0 ]
+
+    mod _ (eq : (g h : G) → Dec (g ≡ h)) where
+        abbrev drop : G → G → Bool
+        drop g h = ite (eq g h) true false
+
+        only : (g h : G) → drop g h ≡ true → g ≡ h
+        only g h = step (eq g h)
+          where
+            step : (d : Dec (g ≡ h)) → ite d true false ≡ true → g ≡ h
+            step (yes same) on = same
+            step (no absent) on = absurd (false≢true on)
+
+        erased : (g : G) → drop g g ≡ true
+        erased g = step (eq g g)
+          where
+            step : (d : Dec (g ≡ g)) → ite d true false ≡ true
+            step (yes same) = refl
+            step (no absent) = absurd (absent refl)
+
+        pub distinct : (xs : List I) → Robust (λ _. One) xs → (x : X) → opposed x → Pair x xs
+        distinct xs ok x bad =
+            let pick = witness xs ok x bad in
+            let a = pick (λ _. false) (λ g h on _. absurd (false≢true on)) in
+            let k = group a.0 in
+            let b = pick (drop k) (λ g h u v. sym (only k g u) ∙ only k h v) in
+            (a.0,b.0,a.1,b.1,a.3,b.3,λ same.
+                true≢false (sym (erased k) ∙ ap (drop k) same ∙ b.2))
+
+        pub one-iff : (xs : List I) → Robust (λ _. One) xs ↔ ((x : X) → opposed x → Pair x xs)
+        one-iff xs = (distinct xs, λ pairs x bad m loss fits.
+            let p = pairs x bad in p.6 (loss (group p.0) (group p.1)
+                (forced (m (group p.0)) (λ off. p.4 (fits p.0 p.2 off)))
+                (forced (m (group p.1)) (λ off. p.5 (fits p.1 p.3 off)))))

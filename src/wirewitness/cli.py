@@ -411,11 +411,19 @@ def resolve(args):
 def diagnose(args):
     from .diagnosis import Diagnosis
 
+    factory, options = Diagnosis, {}
+    if args.minimum or args.survive:
+        from .explanation import Explanation
+
+        factory = Explanation
+        options = {"loss": args.survive or "none", "full_model": args.full_model}
+    elif args.full_model:
+        raise Error("Use --full-model with --minimum or --survive")
     project, data, settings = capture_inputs(args)
     if args.replay:
-        result = Diagnosis.replay(project, data, settings, args.replay, args.timeout)
+        result = factory.replay(project, data, settings, args.replay, args.timeout, **options)
     else:
-        result = Diagnosis(project, data, settings, timeout=args.timeout)
+        result = factory(project, data, settings, timeout=args.timeout, **options)
         if not args.explore:
             result.certify(args.timeout)
         if args.out:
@@ -446,8 +454,13 @@ def diagnose(args):
     if project.spec.assume:
         print("  Conditional on " + " and ".join(project.spec.assume))
     if result.status != "ambiguous":
-        print("  Irredundant reason" if r["reason"] else "  The model alone fixes this outcome")
-        for f in r["reason"]:
+        if options:
+            from .explanation import describe
+
+            describe(r)
+        else:
+            print("  Irredundant reason" if r["reason"] else "  The model alone fixes this outcome")
+        for f in r["reason"] or []:
             print(f"    cycle {f['cycle']}  {f['signal']} = {f['value']}")
     if result.trees:
         print(f"  Rattle accepted {r['questions']} obligations")
@@ -616,6 +629,20 @@ def parser():
             )
             c.add_argument(
                 "--replay", type=Path, help="rebuild and verify a guard without projection search"
+            )
+        if name == "diagnose":
+            c.add_argument(
+                "--minimum", action="store_true", help="find a smallest decisive subset of known bits"
+            )
+            c.add_argument(
+                "--survive",
+                choices=["bit", "edge", "wire"],
+                help="find a smallest subset that still decides after any one loss of this kind",
+            )
+            c.add_argument(
+                "--full-model",
+                action="store_true",
+                help="require a joint native optimum or obstruction for the explanation model",
             )
         if name == "resolve":
             c.add_argument(
