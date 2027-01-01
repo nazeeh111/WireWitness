@@ -357,12 +357,19 @@ def capture_inputs(args):
 def resolve(args):
     from .resolution import Resolution
 
+    if args.available and args.answers is not None:
+        raise Error("--available takes the answers from this VCD. Omit --answers.")
     project, data, settings = capture_inputs(args)
+    factory, menu = Resolution, args.read
+    if args.available:
+        from .recorded import RecordedResolution
+
+        factory, menu = RecordedResolution, args.available
     if args.replay:
-        result = Resolution.replay(project, data, settings, args.read, args.replay, args.timeout)
+        result = factory.replay(project, data, settings, menu, args.replay, args.timeout)
     else:
-        result = Resolution(project, data, settings, args.read, timeout=args.timeout)
-    outcome = result.follow(args.answers)
+        result = factory(project, data, settings, menu, timeout=args.timeout)
+    outcome = {} if args.available else result.follow(args.answers or "")
     if not args.replay and not args.explore:
         result.certify(args.timeout)
     if args.out:
@@ -379,24 +386,37 @@ def resolve(args):
     print(
         f"  {report['event']} at cycle {report['target_cycle']}  ·  {report['known_bits']} known bits"
     )
-    if result.fixed is None:
-        print("  Two compatible executions disagree even with every offered reading")
+    if args.available:
+        print(
+            f"  {len(result.menu)} available bits  ·  {report['omitted_unknown']} extra X/Z samples omitted"
+        )
+    if report["status"] == "inconsistent":
+        print("  No legal execution fits the primary and extra measurements together")
+    elif result.fixed is None:
+        print("  No policy can guarantee a decision for every legal set of answers")
+        if args.available:
+            print(f"  Using all recorded answers here  {report['all_readings_status']}")
+        else:
+            print("  Two compatible executions disagree even with every offered reading")
     else:
         print(
             f"  Minimum fixed cost {result.fixed}  ·  Minimum worst-case adaptive cost {result.worst}"
         )
-        fixed = [args.read[q].split("=")[0] for q in report["fixed_readings"]]
+        fixed = [f"{result.menu[q][0]}@{result.menu[q][1]}" for q in report["fixed_readings"]]
         if fixed:
             print("  Fixed set  " + ", ".join(fixed))
         for q, bit in report["path"]:
             name, t, _ = result.menu[q]
-            print(f"  Read {name} at cycle {t} = {bit}")
+            print(
+                f"  Read {name} at cycle {t} = {bit}  ·  VCD time {report['edge_times'][t]} before the rising edge"
+            )
         if report["status"] == "ask":
             name, t, price = result.menu[report["next"]]
             print(
                 f"  Next  {name} at cycle {t}, immediately before the rising edge at VCD time {report['edge_times'][t]} (price {price})"
             )
-            print(f"  Continue with --answers {args.answers}0 or --answers {args.answers}1")
+            prefix = args.answers or ""
+            print(f"  Continue with --answers {prefix}0 or --answers {prefix}1")
         else:
             print(f"  Outcome  {report['status']}  ·  Spent {report['spent']}")
     print("  Read from this same execution. A new capture may have different hidden state.")
@@ -642,17 +662,23 @@ def parser():
             c.add_argument(
                 "--full-model",
                 action="store_true",
-                help="require a joint native optimum or obstruction for the explanation model",
+                help="require a joint native optimum or obstruction when the full capture excludes an outcome",
             )
         if name == "resolve":
-            c.add_argument(
+            offers = c.add_mutually_exclusive_group(required=True)
+            offers.add_argument(
+                "--available",
+                action="append",
+                metavar="NET=PATH",
+                help="offer every known bit on this extra VCD channel at unit cost and follow the policy",
+            )
+            offers.add_argument(
                 "--read",
                 action="append",
-                required=True,
                 metavar="BIT@CYCLE=PRICE",
                 help="offer one more bit from the same run, indexed from the first retained sample",
             )
-            c.add_argument("--answers", default="", help="answer prefix in policy order, e.g. 01")
+            c.add_argument("--answers", help="answer prefix for --read in policy order, e.g. 01")
         if name == "scan":
             c.add_argument("--at", type=int, help="target sample to explain, indexed from zero")
             c.add_argument(

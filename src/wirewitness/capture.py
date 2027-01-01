@@ -286,6 +286,7 @@ def edges(
         )
     seen = set()
     source_wires = {}
+    positions = set()
     for signal, path in sorted(settings["map"].items()):
         src = resolve(names, path)
         dest = w.circuit.expand([signal])
@@ -311,9 +312,12 @@ def edges(
             # Aliased declarations may name one source bit more than once.
             # That cannot justify two electrically distinct DUT readings.
             if distinct:
+                position = w.circuit.scalar_names.get(label, label)
+                require(position not in positions, f"Duplicate mapped RTL position {position}")
+                positions.add(position)
                 require(
                     (key, pos) not in source_wires,
-                    "Minimum explanations require a distinct VCD bit for each mapped pin",
+                    "A separate VCD bit is required for each mapped pin",
                 )
             old_wire, old_label = source_wires.setdefault((key, pos), (wire, label))
             require(

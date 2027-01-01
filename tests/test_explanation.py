@@ -143,6 +143,44 @@ class ExplanationTests(unittest.TestCase):
                     self.assertEqual(e.report()["reason"], [])
                     self.assertFalse(e.witnesses)
 
+    def test_channel_identity_and_replay_order(self):
+        # A one-bit RTL port and its explicit index refer to one pin, even
+        # if two VCD identifiers happen to carry the same value.
+        from test_capture import CFG, RTL, dump
+
+        p = Project(CFG, {"c.sv": RTL})
+        s = options(
+            p.spec,
+            clock="sim.clk",
+            skip=1,
+            reset="sim.reset",
+            mapping={"bad": "sim.fail", "bad[0]": "sim.data[2]"},
+        )
+        with self.assertRaisesRegex(Error, "Duplicate mapped"):
+            Explanation(p, dump(), s, loss="wire")
+        s["map"] = {"bad": "sim.fail", "d[2]": "sim.fail"}
+        with self.assertRaisesRegex(Error, "separate VCD"):
+            Explanation(p, dump(), s, loss="bit")
+        args = fixture(self.project(), "refill")
+        e = Explanation(*args, loss="edge")
+        recorded = e.files()
+        report = e.report()
+        report["witnesses"][0]["lost"].clear()
+        report["selected"].clear()
+        report["settings"]["map"].clear()
+        self.assertEqual(recorded, e.files())
+        cfg = deepcopy(args[2])
+        cfg["map"] = dict(reversed(list(cfg["map"].items())))
+        r = Explanation(
+            args[0],
+            args[1],
+            cfg,
+            loss="edge",
+            evidence=(e.record, json.loads(recorded["explanation.json"])),
+        )
+        for name in ("compatible.vcd", "opponents.vcd", "report.json"):
+            self.assertEqual(recorded[name], r.files()[name])
+
     def test_joint_optimum_and_model_obstruction(self):
         small = Explanation(*fixture(self.project(), "refill"), loss="edge", full_model=True)
         self.assertEqual(small.path, "optimum")
