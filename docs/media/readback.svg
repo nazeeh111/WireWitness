@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="title desc" viewBox="0 0 1200 496" width="1200" height="496">
+<title id="title">WireWitness finds a second alarm pulse on the AXI Stream broadcaster</title>
+<desc id="desc">Readback edges 10 to 17. At edge 13 the measured alarm fires on 0111, while the reference stays low. At 16 both fire. The extra pulse distinguishes the recovered trigger from the specified trigger.</desc>
+<rect width="1200" height="496" rx="20" fill="#10171b"/>
+<path d="M44 40H52V68H64V40H76V68H88V40H96" stroke="#f4f7f7" stroke-width="4" stroke-linejoin="round" fill="none"/>
+<path d="M44 50H52V68H64V50H76V60H88V50H96" stroke="#77e6c4" stroke-width="4" stroke-linejoin="round" fill="none"/>
+<text x="116" y="66" fill="#f4f7f7" font-size="31" font-family="Public Sans, Inter, Helvetica, Arial, sans-serif" font-weight="650" text-anchor="start">WireWitness</text>
+<text x="1156" y="66" fill="#adbbc4" font-size="23" font-family="IBM Plex Mono, ui-monospace, Menlo, monospace" font-weight="450" text-anchor="end">AXI Stream  /  trigger readback</text>
+<path d="M44 94H1156" stroke="#2a383e" stroke-width="2" stroke-linejoin="round" fill="none"/>
+<rect x="596" y="111" width="112" height="302" fill="#392e27" rx="6"/>
+<path d="M260 114V410" stroke="#2a383e" stroke-width="1.5" stroke-linejoin="round" fill="none"/>
+<path d="M372 114V410" stroke="#2a383e" stroke-width="1.5" stroke-linejoin="round" fill="none"/>
+<path d="M484 114V410" stroke="#2a383e" stroke-width="1.5" stroke-linejoin="round" fill="none"/>
+<path d="M596 114V410" stroke="#a27753" stroke-width="1.5" stroke-linejoin="round" fill="none"/>
+<path d="M708 114V410" stroke="#a27753" stroke-width="1.5" stroke-linejoin="round" fill="none"/>
+<path d="M820 114V410" stroke="#2a383e" stroke-width="1.5" stroke-linejoin="round" fill="none"/>
+<path d="M932 114V410" stroke="#2a383e" stroke-width="1.5" stroke-linejoin="round" fill="none"/>
+<path d="M1044 114V410" stroke="#2a383e" stroke-width="1.5" stroke-linejoin="round" fill="none"/>
+<path d="M1156 114V410" stroke="#2a383e" stroke-width="1.5" stroke-linejoin="round" fill="none"/>
+<text x="44" y="148" fill="#adbbc4" font-size="25" font-family="Public Sans, Inter, Helvetica, Arial, sans-serif" font-weight="450" text-anchor="start">Edge</text>
+<text x="44" y="202" fill="#adbbc4" font-size="25" font-family="Public Sans, Inter, Helvetica, Arial, sans-serif" font-weight="450" text-anchor="start">Probe word</text>
+<text x="44" y="274" fill="#f4f7f7" font-size="25" font-family="Public Sans, Inter, Helvetica, Arial, sans-serif" font-weight="450" text-anchor="start">Reference</text>
+<text x="44" y="343" fill="#77e6c4" font-size="25" font-family="Public Sans, Inter, Helvetica, Arial, sans-serif" font-weight="450" text-anchor="start">Recovered</text>
+<text x="44" y="397" fill="#adbbc4" font-size="25" font-family="Public Sans, Inter, Helvetica, Arial, sans-serif" font-weight="450" text-anchor="start">Direct read</text>
+<text x="316" y="148" fill="#adbbc4" font-size="24" font-family="IBM Plex Mono, ui-monospace, Menlo, monospace" font-weight="450" text-anchor="middle">10</text>
+<text x="316" y="202" fill="#f4f7f7" font-size="25" font-family="IBM Plex Mono, ui-monospace, Menlo, monospace" font-weight="450" text-anchor="middle">1110</text>
+<text x="316" y="397" fill="#f4f7f7" font-size="25" font-family="IBM Plex Mono, ui-monospace, Menlo, monospace" font-weight="450" text-anchor="middle">0</text>
+<text x="428" y="148" fill="#adbbc4" font-size="24" font-family="IBM Plex Mono, ui-monospace, Menlo, monospace" font-weight="450" text-anchor="middle">11</text>
+<text x="428" y="202" fill="#f4f7f7" font-size="25" font-family="IBM Plex Mono, ui-monospace, Menlo, monospace" font-weight="450" text-anchor="middle">0110</text>
+<text x="428" y="397" fill="#f4f7f7" font-size="25" font-family="IBM Plex Mono, ui-monospace, Menlo, monospace" font-weight="450" text-anchor="middle">0</text>
+<text x="540" y="148" fill="#adbbc4" font-size="24" font-family="IBM Plex Mono, ui-monospace, Menlo, monospace" font-weight="450" text-anchor="middle">12</text>
+<text x="540" y="202" fill="#f4f7f7" font-size="25" font-family="IBM Plex Mono, ui-monospace, Menlo, monospace" font-weight="450" text-anchor="middle">0100</text>
+<text x="540" y="397" fill="#f4f7f7" font-size="25" font-family="IBM Plex Mono, ui-monospace, Menlo, monospace" font-weight="450" text-anchor="middle">0</text>
+<text x="652" y="148" fill="#ffbe88" font-size="24" font-family="IBM Plex Mono, ui-monospace, Menlo, monospace" font-weight="450" text-anchor="middle">13</text>
+<text x="652" y="202" fill="#ffbe88" font-size="25" font-family="IBM Plex Mono, ui-monospace, Menlo, monospace" font-weight="450" text-anchor="middle">0111</text>
+<text x="652" y="397" fill="#ffbe88" font-size="25" font-family="IBM Plex Mono, ui-monospace, Menlo, monospace" font-weight="450" text-anchor="middle">1</text>
+<text x="764" y="148" fill="#adbbc4" font-size="24" font-family="IBM Plex Mono, ui-monospace, Menlo, monospace" font-weight="450" text-anchor="middle">14</text>
+<text x="764" y="202" fill="#f4f7f7" font-size="25" font-family="IBM Plex Mono, ui-monospace, Menlo, monospace" font-weight="450" text-anchor="middle">1110</text>
+<text x="764" y="397" fill="#adbbc4" font-size="25" font-family="IBM Plex Mono, ui-monospace, Menlo, monospace" font-weight="450" text-anchor="middle">—</text>
+<text x="876" y="148" fill="#adbbc4" font-size="24" font-family="IBM Plex Mono, ui-monospace, Menlo, monospace" font-weight="450" text-anchor="middle">15</text>
+<text x="876" y="202" fill="#f4f7f7" font-size="25" font-family="IBM Plex Mono, ui-monospace, Menlo, monospace" font-weight="450" text-anchor="middle">0101</text>
+<text x="876" y="397" fill="#f4f7f7" font-size="25" font-family="IBM Plex Mono, ui-monospace, Menlo, monospace" font-weight="450" text-anchor="middle">0</text>
+<text x="988" y="148" fill="#adbbc4" font-size="24" font-family="IBM Plex Mono, ui-monospace, Menlo, monospace" font-weight="450" text-anchor="middle">16</text>
+<text x="988" y="202" fill="#f4f7f7" font-size="25" font-family="IBM Plex Mono, ui-monospace, Menlo, monospace" font-weight="450" text-anchor="middle">1101</text>
+<text x="988" y="397" fill="#f4f7f7" font-size="25" font-family="IBM Plex Mono, ui-monospace, Menlo, monospace" font-weight="450" text-anchor="middle">1</text>
+<text x="1100" y="148" fill="#adbbc4" font-size="24" font-family="IBM Plex Mono, ui-monospace, Menlo, monospace" font-weight="450" text-anchor="middle">17</text>
+<text x="1100" y="202" fill="#f4f7f7" font-size="25" font-family="IBM Plex Mono, ui-monospace, Menlo, monospace" font-weight="450" text-anchor="middle">1001</text>
+<text x="1100" y="397" fill="#f4f7f7" font-size="25" font-family="IBM Plex Mono, ui-monospace, Menlo, monospace" font-weight="450" text-anchor="middle">0</text>
+<path d="M44 226H1156 M44 365H1156" stroke="#2a383e" stroke-width="1.4" stroke-linejoin="round" fill="none"/>
+<path d="M260 280h112V280h112V280h112V280h112V280h112V280h112V247h112V280h112" stroke="#f4f7f7" stroke-width="4" stroke-linejoin="round" fill="none"/>
+<path d="M260 348h112V348h112V348h112V315h112V348h112V348h112V315h112V348h112" stroke="#77e6c4" stroke-width="4" stroke-linejoin="round" fill="none"/>
+<path d="M652 415V442H681" stroke="#ffbe88" stroke-width="2.5" stroke-linejoin="round" fill="none"/>
+<circle cx="652" cy="415" r="4" fill="#ffbe88"/>
+<text x="694" y="452" fill="#ffbe88" font-size="29" font-family="Public Sans, Inter, Helvetica, Arial, sans-serif" font-weight="650" text-anchor="start">Extra hit on 0111</text>
+<text x="44" y="452" fill="#77e6c4" font-size="22" font-family="IBM Plex Mono, ui-monospace, Menlo, monospace" font-weight="450" text-anchor="start">23 clocks   /   12 direct readings</text>
+</svg>

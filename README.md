@@ -5,9 +5,23 @@
 [![Verify](https://github.com/nazeeh111/WireWitness/actions/workflows/verify.yml/badge.svg)](https://github.com/nazeeh111/WireWitness/actions/workflows/verify.yml)
 [![Studio](https://img.shields.io/badge/studio-offline%20demo-78e4ca.svg)](https://nazeeh111.github.io/WireWitness/)
 
-**WireWitness compiles FPGA debug monitors from RTL, a Boolean event and a probe budget.** Find the cheapest signals that settle a question, trade probes for memory or delay, and export synthesizable SystemVerilog. When the signals leave room for doubt, see two legal executions that look identical and give opposite answers.
+**WireWitness compiles FPGA debug monitors from RTL, a Boolean event and a probe budget.** Find signals that settle a question, trade probes for memory or delay, and export synthesizable SystemVerilog. If the observations are insufficient, inspect two legal executions that look identical and give opposite answers.
 
-[**Recover an unknown alarm**](https://nazeeh111.github.io/WireWitness/recover.html) · [**Catch a fault**](https://nazeeh111.github.io/WireWitness/drive.html) · [**Plan probes**](https://nazeeh111.github.io/WireWitness/allocation.html) · [**Download**](docs/install.md#linux-download-with-native-checker) · [Bring your RTL](docs/projects.md) · [Proof guide](docs/verification.md) · [Benchmarks](benchmarks/README.md)
+[**Try the waveform lab**](https://nazeeh111.github.io/WireWitness/phase.html) · [**Plan probes**](https://nazeeh111.github.io/WireWitness/allocation.html) · [**Download**](docs/install.md#linux-download-with-native-checker) · [Bring your RTL](docs/projects.md) · [Proof guide](docs/verification.md) · [Benchmarks](benchmarks/README.md)
+
+[![At edge 13 the recovered trigger fires on 0111 while the reference stays low. At edge 16 both fire.](docs/media/readback.svg)](https://nazeeh111.github.io/WireWitness/phase.html)
+
+## A passing trigger has a second pulse
+
+A replacement alarm passes your only comparison. Sticky went high during a broadcast to two AXI Stream sinks. **49,152 different alarms fit that one bit.** What should you measure next?
+
+1. [Open the recorded simulation](https://nazeeh111.github.io/WireWitness/phase.html). Choose **Capture only** and select `0111`. Two possible alarms disagree at edge 13 of the proposed test.
+2. Choose **With readback**. The extra pulse identifies a fault. Select the word again to inspect the direct sample, then save the recovered SystemVerilog.
+3. Open **Why at least 23 clocks?** to follow the score through the drive. Twelve direct readings and four sticky readings recover the whole table. With three more direct readings, the minimum falls to 19 clocks.
+
+[Run it locally](docs/phase.md) with `trial-diagnose --tighten`. [Two native Rattle programs](replay/README.md) check the evidence. [Both AnTT kernels](docs/identification-proof.md#the-broadcaster-download) check the 23-clock minimum at the 12-direct limit, the matching drive and the literal command and reply rows. An [independent hardware check](integration/fanout/README.md#check-all-continuations) compares this controller and the recovered monitor after reset.
+
+WireWitness is a research preview for binary, single-clock designs. The lab uses simulated hardware. [The measurements](benchmarks/trial/phase.md) include the first evaluation on a separate SPI task, where only five of 85 clock bounds met their drives, and the follow-up that closed all 85 after adjusting search limits.
 
 [![At edge six both triggers fire. At edge seven a stalled input fools just one trigger. Both sticky bits stay high.](docs/media/drive.svg)](https://nazeeh111.github.io/WireWitness/drive.html)
 
@@ -41,13 +55,13 @@ The event itself can change the price. A [Project F line drawer](integration/lin
 
 One measurement leaves **16,384 possible alarms**. Fourteen more readings over **28 clocks** recover the table. The [AnTT proof](docs/identification-proof.md#the-seven-lane-download) establishes the worst-case minimum and checks the command and reply rows and reproduces the emitted monitor bytes from a proved expression. [Run the example](docs/recovery.md) to generate SystemVerilog and find the input where the recovered monitor and the original disagree outside the legal domain.
 
-[On an AXI Stream skid buffer](benchmarks/trial/entry.md), the new follow-up takes 20 clocks where version 0.12.0 took 24. A repeated word explains the twentieth clock. On a [held-out broadcaster](integration/fanout/README.md) seven schedules shortened and **none** of the 28 comparisons reached a proved minimum.
+[On an AXI Stream skid buffer](benchmarks/trial/entry.md), the default follow-up takes 20 clocks where version 0.12.0 took 24. A repeated word explains the twentieth clock. The [original broadcaster experiment](integration/fanout/README.md) left all 28 endpoint comparisons open. It motivated the optional [two-phase price](docs/identification-proof.md#two-phase-prices).
 
 [Open the four-port arbiter](https://nazeeh111.github.io/WireWitness/drive.html?case=grant-boolean). The trigger should fire on an unacknowledged grant to port 0. Omit the sticky reading at edge 10. **A trigger that also fires on port 2 now passes.** So do 1,022 other behaviors.
 
 [Recover the trigger from an Icarus capture](docs/identify.md). WireWitness finds the words the waveform settles, generates two monitors that disagree on a remaining word and compiles a follow-up test. On this arbiter, ten more readings are necessary in the worst case. Independent tests would take 28 clocks. Sharing one drive takes **12 clocks with eight direct samples** or **11 with nine**. Both lengths meet their bounds at those budgets.
 
-The [argument for adaptive tests](docs/identification-proof.md) applies to an unknown memoryless Boolean alarm on fixed pins with a reliable reset and latch. The [independent evaluation](benchmarks/trial/identification.md) compares the planner against exhaustive search. The [new measurements](benchmarks/trial/entry.md) report where the clock bounds are still loose.
+The [argument for adaptive tests](docs/identification-proof.md) applies to an unknown memoryless Boolean alarm on fixed pins with a reliable reset and latch. The [independent evaluation](benchmarks/trial/identification.md) compares the planner against exhaustive search. The [two-phase comparison](benchmarks/trial/phase.md) includes a drive that needs eight clocks when the price can establish only six.
 
 For a different challenge, [try 32 banks](https://nazeeh111.github.io/WireWitness/drive.html?case=burst-boolean). A controller can revisit a bank forever. [Counting distinct words](docs/trial-proof.md) proves that checking a proposed alarm still requires at least 12 readings and 44 clocks. One download tests all 2³³ possible tables without storing a list of them.
 
@@ -96,7 +110,7 @@ The monitor here receives intact inputs. The recording loses a bit. If the monit
 
 A 128-clock delay on an AXI-Lite write controller needs at least **71 data bits**. Independent codebooks spanning at most three clocks raise the minimum to **86**. WireWitness can also use a shared RAM.
 
-| Installed on an iCE40 HX8K | Logic cells | Embedded RAM blocks |
+| iCE40 HX8K placement estimate | Logic cells | Embedded RAM blocks |
 | --- | ---: | ---: |
 | Original write controller | 83 | 0 |
 | With a hand-written shift register | 225 | 0 |
@@ -114,6 +128,7 @@ These [place-and-route estimates](benchmarks/residual/hand.md) compare the same 
 | See why a missing beat became certain four clocks later | [Replay a VCD](https://nazeeh111.github.io/WireWitness/scan.html) · [`ww scan`](docs/scan.md) |
 | Tolerate flagged losses and audit the recorded bus | [Pulse lab](https://nazeeh111.github.io/WireWitness/loss.html) · [`ww allocate --pipeline`](docs/pipeline.md) |
 | Check a recorded trigger against its inputs | [Find the flipped Known bit](https://nazeeh111.github.io/WireWitness/scan.html#flags) · [Audit a VCD](docs/flag-audit.md) |
+| Find out why a shorter readback cannot work | [23 clocks](https://nazeeh111.github.io/WireWitness/phase.html) · [`ww trial-diagnose --tighten`](docs/phase.md) |
 | Identify an unknown alarm and plan the next drive | [Arbiter lab](https://nazeeh111.github.io/WireWitness/drive.html?case=grant-boolean) · [`ww trial-diagnose`](docs/identify.md) |
 | Design a short test and find a fault each reading rules out | [Seven clocks](https://nazeeh111.github.io/WireWitness/drive.html) · [`ww trial`](docs/drive.md) |
 | See why two reads cannot test three banks and denial | [Setup window](docs/drive.md#two-setup-slots-three-readings) · [Cost study](benchmarks/trial/prefix.md) |

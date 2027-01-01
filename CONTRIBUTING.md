@@ -1,5 +1,7 @@
 # Contributing to WireWitness
 
+For a small end-to-end contribution, add a controller where [follow-up cost](benchmarks/trial/phase.md) stays open or an altered price that should be rejected. Include the shortest valid drive you found, its direct allowance and the reset and sampling rules. Run `make recovery-study` and keep post hoc results separate from frozen experiments.
+
 Start with a question you can reproduce. A tiny circuit where two executions ought to be distinguishable is as useful as a large design that times out.
 
 ## Report a case

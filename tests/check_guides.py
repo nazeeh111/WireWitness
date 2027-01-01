@@ -37,8 +37,16 @@ def run(folder):
     first = install[0].split('cd "$pkg"\n')[1]
     identify = blocks("docs/identify.md")
     recovery = blocks("docs/recovery.md")
-    require(len(identify) == len(recovery) == 5, "Changed tutorial sequence")
-    commands = [first, *blocks("README.md")[:2], *install[3:6], *identify, *recovery]
+    phase = blocks("docs/phase.md")
+    priced = (ROOT / "docs/phase.html").read_bytes()
+    archived_files(priced, prices="tighten.json")
+    other = json.loads(priced.split(b'id="experiment">', 1)[1].split(b"</script>", 1)[0])
+    # In the browser both downloads have the same suggested name. Keep
+    # the broadcaster ZIP with its own capture and commands.
+    (folder / "broadcast").mkdir()
+    (folder / "broadcast/diagnosis.zip").write_bytes(b64decode(other["bundle"], validate=True))
+    require(len(identify) == len(recovery) == len(phase) == 5, "Changed tutorial sequence")
+    commands = [first, *blocks("README.md")[:2], *install[3:6], *identify, *recovery, *phase]
     subprocess.run(
         ["bash", "-euo", "pipefail", "-c", "\n".join(commands)], cwd=folder, check=True, timeout=900
     )
@@ -50,15 +58,26 @@ def run(folder):
         "learned",
         "seven/next",
         "seven/learned",
+        "broadcast/plan",
+        "broadcast/learned",
+        "broadcast/faster",
     ):
         require((folder / name / "report.html").is_file(), f"Missing {name} report")
     for name, words in (
         ("learned", [8, 12]),
+        ("broadcast/learned", [7, 13]),
+        ("broadcast/download", [7, 13]),
         ("seven/learned", [1, 3, 5, 7, 9, 11, 13, 14]),
         ("seven/diagnosis", [1, 3, 5, 7, 9, 11, 13, 14]),
     ):
         report = json.loads((folder / name / "report.json").read_bytes())
         require(report["proof"] == "rattle" and report["alarm_words"] == words, "Changed trigger")
+    for name, clocks, reads in (("plan", 23, 12), ("faster", 19, 15)):
+        row = json.loads((folder / "broadcast" / name / "report.json").read_bytes())["recovery"]
+        require(
+            row["clocks"] == row["clock_lower"] == clocks and row["direct_readings"] == reads,
+            "Changed optimal cost for the broadcaster",
+        )
     print(f"Ran {len(commands)} shell blocks including the post-extraction installation steps.")
 
 

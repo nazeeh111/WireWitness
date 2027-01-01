@@ -124,6 +124,51 @@ Take the cheapest direct price before surcharge and the cheapest sticky price ov
 
 [The AXI example](../benchmarks/trial/entry.md) illustrates why a repeat can be unavoidable. Discovery separately tries to continue from a sticky test to nearby direct targets before restarting. If needed it moves one test at a time around expensive gaps and recomputes a shortest path for that order. Only equality between a valid drive and a checked bound warrants `clock_optimal`.
 
+## Two-phase prices
+
+[Run the broadcaster test](phase.md) · [Inspect the score](phase.html) · [Compare the methods](../benchmarks/trial/phase.md)
+
+The set of credited words survives a reset. Its full bit mask can be expensive to represent in a certificate. Keep **one bit** of this set to select between two price rules. Choose one free word `g`. The phase `b` is zero until `g` earns credit, then one forever. Even a visit to `g` need not change phase. A skipped visit after an earlier possible hit earns nothing.
+
+For each state `s` and phase `b` use nonnegative integer levels `H(b,s)` on an ordinary prefix and `Q(b,s)` on a quiet prefix. A quiet prefix contains only forced zeros since reset. Let `p(w)` be the one-time fee for free word `w`, `T` the direct surcharge and `D` the direct allowance. In either phase require
+
+```text
+Q(b,root) ≤ 1
+H(b,s) ≤ Q(b,s)
+H(b,t) ≤ H(b,s) + 1                     for every move s → w → t
+Q(b,t) ≤ Q(b,s) + 1                     when w is forced low
+```
+
+If a move first credits a free `w` it leaves an ordinary prefix. For `w` different from `g` use both phase pairs `(0,0)` and `(1,1)`. For `g` use only `(0,1)`. For each permitted pair `(b,c)` check both inequalities, even if a particular drive uses just one mode.
+
+```text
+p(w) + H(c,t) ≤ Q(b,s) + 1
+p(w) + H(c,t) ≤ H(b,s) + 1 + T
+```
+
+The score is the sum of fees for credited words plus the current level, minus `T` times the direct credits spent, saturating at zero. The ordinary growth inequality also covers a quiet prefix becoming dirty without earning credit, since `H ≤ Q`. A reset changes the level to at most one and preserves the credits. The two inequalities pay for both the fee and the new reserve on a first credit. Thus the score grows by at most one per clock. Covering every free word leaves a score at least `max(0, Σ p(w) − D T)`.
+
+[`anchor.joint-cut`](../theory/anchor/Lib.antt) supplies the distance invariant for [`cutoff.worst-case`](../theory/cutoff/Lib.antt). `anchor.joint` gives the lower bound on a common worst-case clock limit for an exact adaptive test. The maximum compatible table supplies a branch on which all the credits are necessary. Another branch may take longer. The proof covers deterministic strategies that choose their next measurements based on earlier answers.
+
+### A strict separation
+
+Start at A. A single gate word moves A to B. Either exit x or y returns B to A. With all three words free and three direct reads available, the drive **reset, gate, x, gate, y** takes five clocks. The setup bound gives four. Even arbitrary uncompressed levels and remainders satisfying the earlier `entry.Residual` rules give at most four after the budget debit. [`fork.one-phase`](../theory/fork/Lib.antt) proves that ceiling by canceling the levels on these three moves.
+
+Use x as the distinguished word. Set fees for gate, x and y to 0, 3 and 2. Before x, set ordinary levels on A and B to 1 and 2. Afterwards use 0 and 1. Quiet levels are always 1 and 2, with no direct surcharge. [`fork.five` and `fork.lower`](../theory/fork/Lib.antt) prove the new lower bound. `fork.route` and `fork.upper` exhibit the matching exact decoder. This separates two small certificate families. The full distance construction can also solve this small instance. A [two-branch example](../benchmarks/trial/phase.md#independent-checks-and-a-negative-example) shows the limit of a single distinguished word.
+
+### The broadcaster download
+
+On the [recorded high at edge 39](phase.md), the possible sticky causes are words 0 and 13. The graph has 30 controller states and 188 distinct labeled transitions. Each reset segment in the AnTT model records its words newest first. An empty segment has a reset cost. Direct alarm and post-edge sticky use distinct sites.
+
+| Native statements | Scope |
+| --- | --- |
+| [`broadcaster.flexible` and `access`](../theory/broadcaster/Lib.antt) | Every legal four-bit word can have either alarm value in some compatible table. One surviving table forces at least 16 readings including 12 direct in each exact strategy. |
+| [`broadcaster.checked`, `tariff` and `minimum`](../theory/broadcaster/Lib.antt) | The local conditions hold on the listed graph. A common budget allowing at most 12 direct readings must allow at least 23 clocks. |
+| [`instrument.trace`, `coverage`, `paid`, `exact`, `counts` and `upper`](../theory/instrument/Lib.antt) | The chosen graph edges connect in four reset segments. The decoder is exact and attains 23 clocks, 16 readings and 12 direct. |
+| [`instrument.issued`, `recorded` and `identified`](../theory/instrument/Lib.antt) | The serialized commands match the quoted calls. The alarm high at 7 and 13 fits the prior and prints the quoted replies. Any compatible table with those replies agrees on all 16 legal words. |
+
+[The host binding](../tools/check_broadcaster.py) compares the exact triples, levels, fees and pin order with the graph and download. [The input labels](../theory/instrument/Bytes.antt) cover indices 0 through 35, including every active move used by this drive. Wrapper bytes are checked by digest. The upper proof concerns these selected command and reply blocks. The VCD interpretation and SystemVerilog implementation are checked separately as described in [the hardware comparison](phase.md#how-far-does-the-evidence-reach).
+
 ## The seven-lane download
 
 [Try the recorded investigation](recovery.md) or [open the report](recover.html). The [model](../theory/lanes/Model.antt) assumes a direct high on 14 after the prefix 0,14. It lists 21 ordinary transitions, the 14 still-free words and 15 compressed rank rows. The statements use all finite traces starting at reset, including arbitrary repetitions in the terminal state. They run independently of the host's search and NAND generator.
@@ -150,6 +195,7 @@ Take the cheapest direct price before surcharge and the cheapest sticky price ov
 | `alternatives` | A selector ranges over M and every individual free-word deletion. Chronological sticky updates and direct levels must reproduce the observed bits. |
 | `isolates` | The host checks path indices, connectivity and unique targets. The circuit checks closure, exclusion for mandatory direct targets and forced-zero setup for sticky sites. |
 | `setup_clocks`, `tradeoff` | The host selects the graph, targets and allowance. The circuits check rank inequalities, prefix charges, ordering when selecting a subset, and the sum. An optional direct purchase also needs a valid plan. |
+| `trial_anchor.question` | The host binds state and word rows to the phase selector. The circuit checks both phase rules and resets, the exact sum and every carry. |
 | `entry.question` | Given the host-selected exceptional word per state and optional reserve state, the circuit checks rank order, both growth constraints, the remaining credit, both affordability inequalities, arithmetic carries and the sum after charging the direct allowance. |
 
 [Both native Rattle programs](../src/wirewitness/proof.py) must accept the completed Boolean evidence. Replaying `closed.ww` checks those questions alone. Use `trial-diagnose --replay` with the original inputs to also rebuild the questions and artifacts. The [AnTT receipt](evidence/antt.json) records 19 diagnosis, 24 strategy, 16 clock, 12 distance, 16 entry-price and 20 seven-lane claims in both kernels, with zero axioms and zero native items for those claims. [The check driver](../tools/check_antt.py) selects the statements.
