@@ -56,7 +56,15 @@ python3 -B benchmarks/trial/phase.py fanout --native --timings build/broadcast-t
 python3 -B benchmarks/trial/phase_control.py --native | cmp benchmarks/trial/phase/control.json -
 ```
 
-To reproduce the first comparison use [the preserved revision](https://github.com/nazeeh111/WireWitness/tree/dade9fc756afb2f3064b074d169ae7e554d67a9e), `phase/admission.json` and the same CLI with a fresh timing path. The broadcaster output was byte-identical across the two runs. Replaying a saved bundle checks its evidence. A new Z3 build may choose different coefficients for an equally strong price. Exact transcript comparisons use the pinned version.
+To reproduce the frozen SPI result, start at the root of [the preserved revision](https://github.com/nazeeh111/WireWitness/tree/dade9fc756afb2f3064b074d169ae7e554d67a9e). Run only the admission experiment there. The separate control script and the post hoc results were added later.
+
+```sh
+set -eo pipefail
+PYTHONPATH="$PWD/src" python3 -B benchmarks/trial/phase.py admission --native \
+  | cmp benchmarks/trial/phase/admission.json -
+```
+
+The broadcaster output was byte-identical across the two runs. Replaying a saved bundle checks its evidence. A new Z3 build may choose different coefficients for an equally strong price. Exact transcript comparisons use the pinned version.
 
 | Final run | Complete invocation | Baseline planning | Packed search and drive | Price proposal and construction | Peak child RSS through this run |
 | --- | ---: | ---: | ---: | ---: | ---: |
