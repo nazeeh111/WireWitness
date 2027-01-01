@@ -55,6 +55,7 @@ jobs:
           python3 -B integration/line_trial/audit.py
           python3 -B tests/test_trial_oracle.py
           python3 -B -m unittest discover -s tests -p test_trial_inference.py -v
+          python3 -B -m unittest discover -s tests -p test_trial_phase.py -v
           python3 -B tools/drive_lab.py
           python3 -B tests/test_issued.py -v
       - run: python3 -B benchmarks/residual/audit.py
@@ -154,10 +155,10 @@ jobs:
         run: python3 -B tests/check_issued_rejections.py
       - name: Rebuild trigger tests and compare native, simulated and routed results
         run: make trial-study
-      - name: Check line drawer alarms and replay evidence from 0.10.0 through 0.12.0
+      - name: Check line drawer alarms and replay evidence from 0.10.0 through 0.13.0
         run: |
           make line-study
-          for version in 0.10.0 0.11.0 0.12.0; do
+          for version in 0.10.0 0.11.0 0.12.0 0.13.0; do
             curl --retry 3 -fsSL "https://github.com/nazeeh111/WireWitness/releases/download/v$version/wirewitness-$version-linux-x86_64.tar.gz" -o "build/trial-$version.tar.gz"
             python3 -B tests/check_trial_upgrade.py "build/trial-$version.tar.gz"
           done

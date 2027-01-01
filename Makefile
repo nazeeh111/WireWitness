@@ -8,7 +8,7 @@ KIT = build/community
 export PYTHONDONTWRITEBYTECODE := 1
 export PYTHONPATH := $(CURDIR)/src
 
-.PHONY: help trial-study line-study test-browser pipeline-proof erasure-proof allocation-study allocation-proof allocation-placed allocation-compare ram-study ram-proof serv-study serv-proof pulse-study pulse-proof pulse-compare access-proof access-study memory-study memory-proof wide-axi window-proof window-study horizon-study horizon-proof tape-proof recurrence filters filter-proof restart-proof scan-study scan-proof flag-proof scan-check source bootstrap kernel reprove reprove-release community community-deps replay-checker replay-test replay-proof replay-rejections conformance check-logic quote adaptive-proof tracking-proof channel-proof axis-proof cell-proof channels peripherals channel-map lut-proof check-tour doctor test test-all test-ui test-live test-portable stress-observer demo studio tour bench integrated scaling scope arbiter fifo wheel release
+.PHONY: help recovery-study trial-study line-study test-browser pipeline-proof erasure-proof allocation-study allocation-proof allocation-placed allocation-compare ram-study ram-proof serv-study serv-proof pulse-study pulse-proof pulse-compare access-proof access-study memory-study memory-proof wide-axi window-proof window-study horizon-study horizon-proof tape-proof recurrence filters filter-proof restart-proof scan-study scan-proof flag-proof scan-check source bootstrap kernel reprove reprove-release community community-deps replay-checker replay-test replay-proof replay-rejections conformance check-logic quote adaptive-proof tracking-proof channel-proof axis-proof cell-proof channels peripherals channel-map lut-proof check-tour doctor test test-all test-ui test-live test-portable stress-observer demo studio tour bench integrated scaling scope arbiter fifo wheel release
 
 help:
 	@printf '%s\n' \
@@ -24,6 +24,7 @@ help:
 	  'make replay-proof  Check the pure replay spec and literal mailbox bytes with both kernels' \
 	  'make replay-rejections  Require named proof failures for 26 changes to the checker' \
 	  'make conformance    Run all 13824 two-gate monitors against Icarus' \
+	  'make recovery-study Check two-phase prices, both real controllers and the adaptive controls' \
 	  'make trial-study    Replay trigger tests, compare references and route both AXI adapters' \
 	  'make line-study     Repeat both Project F alarms and check the independent predictions' \
 	  'make test-browser   Exercise the offline lab in Chrome at five viewport widths' \
@@ -127,7 +128,19 @@ replay-rejections:
 	$(PYTHON) tests/frames/changes.py --out build/replay-changes.json
 	cmp docs/evidence/replay-changes.json build/replay-changes.json
 
-trial-study:
+recovery-study:
+	mkdir -p build
+	$(PYTHON) -B tools/check_broadcaster.py
+	$(PYTHON) -B tools/phase_lab.py --pdr
+	$(PYTHON) -B tests/check_spi_phase.py
+	$(PYTHON) -B benchmarks/trial/phase_control.py --native > build/phase-control.json
+	cmp benchmarks/trial/phase/control.json build/phase-control.json
+	$(PYTHON) -B benchmarks/trial/phase.py fanout --native > build/phase-fanout.json
+	cmp benchmarks/trial/phase/fanout.json build/phase-fanout.json
+	$(PYTHON) -B benchmarks/trial/phase.py admission --native > build/phase-spi.json
+	cmp benchmarks/trial/phase/admission-final.json build/phase-spi.json
+
+trial-study: recovery-study
 	$(PYTHON) -B tools/drive_lab.py --build
 	$(PYTHON) -B tools/drive_lab.py --replay
 	$(PYTHON) -B tools/recovery_lab.py
@@ -173,6 +186,7 @@ line-study:
 test-browser:
 	node tests/drive_browser.mjs
 	node tests/recover_browser.mjs
+	node tests/phase_browser.mjs
 
 conformance:
 	$(PYTHON) tests/frames/conformance.py --icarus --out build/conformance.json

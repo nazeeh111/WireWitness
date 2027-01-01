@@ -468,6 +468,7 @@ def verify_artifacts(result, data, timeout, *, measurements=False, viewer=False)
             "0.10.0",
             "0.11.0",
             "0.12.0",
+            "0.13.0",
         ):
             regenerated["version"] = saved["version"]
         expected["report.json"] = canonical(
