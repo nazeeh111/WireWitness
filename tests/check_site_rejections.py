@@ -68,6 +68,20 @@ VISITS = [
     ("Lib.antt", "joint", "q * k < total (bank f) cs", "q * k ≤ total (bank f) cs"),
 ]
 
+REASON = [
+    ("Lib.antt", "test", "not lost && not (beq a b)", "not (beq a b)"),
+    ("Lib.antt", "reference", "nor [] = true", "nor [] = false"),
+    ("Lib.antt", "upper", "label none = true", "label none = false"),
+    ("Lib.antt", "necessary", "fits s.0.0 s.0.1 s.0.2", "fits s.0.0 s.0.1 refl"),
+    (
+        "Lib.antt",
+        "minimum",
+        "Robust (menu q) → quote p ≤ quote q",
+        "Robust (menu q) → quote q ≤ quote p",
+    ),
+    ("Lib.antt", "one-iff", "loss (group p.0) (group p.1)", "loss (group p.0) (group p.0)"),
+]
+
 DIAGNOSE = [
     ("Lib.antt", "raw-or-sticky", "slice (x ∷ xs) true = [ x ]", "slice (x ∷ xs) true = x ∷ xs"),
     ("Lib.antt", "dropped", "without x y = erase (eq y x) (maximum y)", "without x y = maximum y"),
@@ -359,6 +373,7 @@ if __name__ == "__main__":
         check(Path(name), "cycles", CYCLES)
         check(Path(name), "visits", VISITS)
         check(Path(name), "diagnose", DIAGNOSE)
+        check(Path(name), "reason", REASON)
         check(Path(name), "strategy", STRATEGY)
         check(Path(name), "clock", CLOCK)
         check(Path(name), "cutoff", CUTOFF)
