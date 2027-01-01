@@ -12,6 +12,7 @@ from tempfile import TemporaryDirectory
 from recovery_lab import ROOT, check_page, run, simulate
 
 sys.path.insert(0, str(ROOT))
+from integration.fanout.refine import prove
 from integration.fanout.study import HERE, stage
 from wirewitness.common import canonical
 from wirewitness.engine import read_files, write_files
@@ -126,6 +127,9 @@ def generate(work):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--pdr", action="store_true", help="also check all post-reset continuations in ABC"
+    )
     parser.add_argument("--render", action="store_true", help="update docs/phase.html")
     args = parser.parse_args()
     with TemporaryDirectory(prefix="ww price ") as tmp:
@@ -133,6 +137,8 @@ def main():
         generate(work)
         page = (work / "learned/report.html").read_bytes() if args.render else PAGE.read_bytes()
         check_page(work, page, example=HERE, prices="tighten.json")
+        if args.pdr:
+            prove(work)
     if args.render:
         require(not PAGE.is_symlink(), "Refusing to replace a linked report")
         PAGE.write_bytes(page)

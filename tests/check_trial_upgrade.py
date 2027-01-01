@@ -1,4 +1,4 @@
-"""Linux integration tests against byte-pinned 0.10.0, 0.11.0 and 0.12.0 distributions."""
+"""Linux integration tests against byte-pinned 0.10.0 through 0.13.0 distributions."""
 
 import argparse
 import os
@@ -15,6 +15,7 @@ from wirewitness.engine import read_files, write_files
 from wirewitness.spec import require
 
 RELEASES = {
+    "c6b48dee6aff634435a175b070d01c0fcac26620782ea8d8df67521f0d5ab39e": "0.13.0",
     "f32a6b45519ed491c90f84ce01ffd8205669d56f81c73df3538cc686f866ad08": "0.10.0",
     "95c61a4a26cb06ee1a01d171609e3afc87d88d485ff176fe37729e69008535ab": "0.11.0",
     "126e7f500b836f26442de9cd00c8bd66d98a0298696244665148c0d06c07dc76": "0.12.0",
@@ -222,15 +223,77 @@ def check_diagnosis(work, release):
     print("Replayed original 42-clock result and answers. New plan needs 28 clocks.")
 
 
+def check_legacy_drive(work, release):
+    """An existing 25-clock answer must keep its meaning after a new search is available."""
+    from integration.fanout.study import stage
+
+    stage(work / "fanout")
+    project = work / "fanout/project.json"
+    trial, capture = work / "broadcast", work / "commands"
+    run(
+        release,
+        "trial",
+        project,
+        "--keep-pins",
+        "--drive-limit",
+        "0",
+        "--experiment",
+        capture,
+        "--only",
+        "sticky@39",
+        "-o",
+        trial,
+    )
+    device = capture / "fault.sv"
+    log = simulate(work, trial, "ww_trial", capture / "experiment.sv", device)
+    require(b"EXPERIMENT MATCH steps=54 reads=1" in log, "Changed original trigger capture")
+    args = ("trial-diagnose", project, trial, work / "trial.vcd")
+    previous = work / "old-plan"
+    first = run(release, *args, "-o", previous)
+    require(first["recovery"]["clocks"] == 25, "Expected the earlier 25-clock drive")
+    require(first == run(ROOT, *args, "--replay", previous), "Earlier plan did not replay")
+    current = run(ROOT, *args, "--tighten", "-o", work / "new-plan")
+    p = current["recovery"]
+    require(
+        p["clocks"] == p["clock_lower"] == 23 and p["direct_readings"] == 12,
+        "Expected the improved 23-clock drive",
+    )
+    old = work / "old.txt"
+    old.write_bytes(simulate(work, trial, "ww_readback", previous / "readback.sv", device))
+    actual = (*args, "--readback", old)
+    saved = work / "old-answers"
+    before = run(release, *actual, "-o", saved)
+    snapshots = {f.name: f.read_bytes() for f in saved.iterdir()}
+    require(
+        "report.html" in snapshots
+        and before["alarm_words"] == [7, 13]
+        and before == run(ROOT, *actual, "--replay", saved)
+        and before == run(ROOT, *actual, "--tighten")
+        and snapshots == {f.name: f.read_bytes() for f in saved.iterdir()},
+        "The old answers, page or evidence changed",
+    )
+    # Keep the old rows but give them the new identity. The physical schedule
+    # must still be checked in full, even if the user has repaired both hashes.
+    forged = work / "forged.txt"
+    forged.write_bytes(
+        old.read_bytes().replace(first["recovery"]["test_sha256"].encode(), p["test_sha256"].encode())
+    )
+    run(ROOT, *args, "--readback", forged, reject="changed reading at edge")
+    print("Replayed the 0.13.0 broadcaster report and its 25-clock answer. Rejected relabeled rows.")
+
+
 def check(body, work):
     version = RELEASES.get(digest(body))
-    require(version, "Expected a pinned 0.10.0, 0.11.0 or 0.12.0 Linux archive")
+    require(version, "Expected a pinned Linux release from 0.10.0 through 0.13.0")
     release = work / f"wirewitness-{version}-linux-x86_64"
     project = (
         ROOT / "examples/trial/boot_window" / ("project.json" if version == "0.10.0" else "wide.json")
     )
     subprocess.run(["tar", "-xzf", "-", "-C", work], input=body, check=True, timeout=120)
     check_build(work, release, version)
+    if version == "0.13.0":
+        check_legacy_drive(work, release)
+        return
     before, after = work / "previous", work / "current"
     old = run(release, "trial", project, "--keep-pins", "-o", before)
     saved = {f.name: f.read_bytes() for f in before.iterdir()}

@@ -34,7 +34,7 @@ def stage(folder):
         (folder / name).write_bytes(checked[name])
 
 
-def oracle(c, folder):
+def oracle(c, folder, *, expanded=False):
     """Drive each reachable source along a shortest prefix and then apply all inputs."""
     start = c.start // 2
     paths = {start: []}
@@ -69,6 +69,12 @@ def oracle(c, folder):
     for s, w, _, t, d in c.moves:
         word, tag = sampled[s, d]
         require((word, states[tag]) == (w, t), "Wrong representative drive")
+    if expanded:
+        # A single transition triple may stand for several physical inputs.
+        # The refinement miter must cover even the unlisted input choices.
+        return {s: tag for tag, s in states.items()}, {
+            key: (w, states[t]) for key, (w, t) in sampled.items()
+        }
     return {"states": len(states), "all_inputs": len(cases), "unique_transitions": len(actual)}
 
 
