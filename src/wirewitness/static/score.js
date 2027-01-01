@@ -14,7 +14,7 @@ const proof = el("details");
 proof.id = "cost-proof";
 const heading = el("summary","Why at least "+lower+" clocks?");
 const expression = el("p",clock.total+" − "+limit+" × "+clock.tax+" = "+lower,"score-math");
-const reason = el("p","Every exact test must distinguish one possible alarm from all its one-word variations on a worst-case run. Each unresolved word earns its price once. A direct read spends "+clock.tax+" units. The test can spend up to "+limit+" direct reads.");
+const reason = el("p","One possible alarm sets every unresolved word high. An exact test must distinguish it from every version with one of those words cleared. This gives a lower bound on worst-case cost. Each unresolved word earns its price once. A direct read spends "+clock.tax+" units. The allowance is "+limit+" direct reads.");
 const law = el("p","Start at zero. Add the prices earned and a reserve for the controller state, deduct direct spending, then round negative scores up to zero. The two native programs check the price inequalities on every move. Together with the reset rule, they limit the increase to one per clock.");
 const view = el("p","The score row follows the proposed drive. The reserve changes rules when "+proofWord+" first earns credit, at edge "+clock.switch+". A quiet prefix can earn credit even without a recorded reading. Only measured responses settle the alarm table.");
 proof.append(heading,expression,reason,law,view);
