@@ -1,0 +1,301 @@
+{
+  "notes": "The same VCD and measurement menus before and after preserving split suggestions. Each ms value measures one end-to-end invocation on a public Linux runner, excluding replay. Code 3 is an inconclusive resource limit. The x string consists of eight consecutive four-bit values. Idle x has no specified value.",
+  "initial": {
+    "source": "75cfb9d392850056a8d464fe0980ef48d7e58dc2",
+    "workflow_commit": "d9e21b6cb96bb755f4c53891bfc7e6ba36ec3c00",
+    "run": 53210626483,
+    "job": 164778417038,
+    "results": {
+      "same_recording": {
+        "bytes": 88774,
+        "code": 0,
+        "ms": 1049,
+        "proof": "rattle",
+        "questions": 96,
+        "reason": [
+          {
+            "cycle": 5,
+            "signal": "busy",
+            "value": 1
+          },
+          {
+            "cycle": 5,
+            "signal": "drawing",
+            "value": 0
+          },
+          {
+            "cycle": 7,
+            "signal": "busy",
+            "value": 0
+          }
+        ],
+        "replay": true,
+        "runs": {
+          "bad": {
+            "busy": "01111110",
+            "drawing": "01101010",
+            "oe": "01101010",
+            "req": "10111110",
+            "x": "00110000000100100010001100110011"
+          }
+        },
+        "status": "failure",
+        "transcript": "e4c0168cd8b34956655241d12857194029e4dbbf07eb726e322aae3195528863"
+      },
+      "real_menu": {
+        "code": 3,
+        "error": "Limit reached — Rattle exhausted the 100,000-node search budget for one obligation. No verdict.\n",
+        "ms": 1150
+      },
+      "with_enable": {
+        "code": 3,
+        "error": "Limit reached — Rattle exhausted the 100,000-node search budget for one obligation. No verdict.\n",
+        "ms": 1142
+      },
+      "one_read": {
+        "code": 3,
+        "error": "Limit reached — Rattle exhausted the 100,000-node search budget for one obligation. No verdict.\n",
+        "ms": 1151
+      },
+      "same_summary": {
+        "bytes": 15432,
+        "code": 0,
+        "ms": 221,
+        "proof": "rattle",
+        "questions": 2,
+        "reason": [],
+        "replay": true,
+        "runs": {
+          "bad": {
+            "busy": "01111110",
+            "done": "00000001",
+            "oe": "00111010",
+            "req": "10000001",
+            "x": "00110000000000010010001100110011"
+          },
+          "clear": {
+            "busy": "01111110",
+            "done": "00000001",
+            "oe": "00110110",
+            "req": "10000001",
+            "x": "00110000000000010010001000110011"
+          }
+        },
+        "status": "ambiguous",
+        "transcript": "5e09ed2dcd6796537f22e208fc7ac6ba302ca825a4270730be3ed46492929f79"
+      },
+      "look_at_done": {
+        "bytes": 38152,
+        "code": 0,
+        "fixed_cost": null,
+        "fixed_readings": null,
+        "ms": 288,
+        "proof": "rattle",
+        "questions": 4,
+        "replay": true,
+        "status": "hidden",
+        "transcript": "fb99244a68fd269a54d0a45e9757ac6399c64a01393017a90168726a20da8437",
+        "tree": null,
+        "worst_cost": null
+      },
+      "busy": {
+        "bytes": 13862,
+        "code": 0,
+        "ms": 497,
+        "proof": "rattle",
+        "questions": 2,
+        "reason": [],
+        "replay": true,
+        "runs": {
+          "bad": {
+            "busy": "01111110",
+            "oe": "00111010",
+            "req": "10111010",
+            "x": "00110000000000010010001100110011"
+          },
+          "clear": {
+            "busy": "01111110",
+            "oe": "00110110",
+            "req": "10111010",
+            "x": "00110000000000010010001000110011"
+          }
+        },
+        "status": "ambiguous",
+        "transcript": "160a26ae8e6374302b442af524760c2fbab355c2cbb3db2339d1a213b77fabc3"
+      }
+    }
+  },
+  "guided": {
+    "source": "75cfb9d392850056a8d464fe0980ef48d7e58dc2",
+    "workflow_commit": "dea949ae9944435add21a5cf40531931ac2c51cb",
+    "run": 53212479910,
+    "job": 164784345655,
+    "results": {
+      "same_recording": {
+        "bytes": 88774,
+        "code": 0,
+        "ms": 1004,
+        "proof": "rattle",
+        "questions": 96,
+        "reason": [
+          {
+            "cycle": 5,
+            "signal": "busy",
+            "value": 1
+          },
+          {
+            "cycle": 5,
+            "signal": "drawing",
+            "value": 0
+          },
+          {
+            "cycle": 7,
+            "signal": "busy",
+            "value": 0
+          }
+        ],
+        "replay": true,
+        "runs": {
+          "bad": {
+            "busy": "01111110",
+            "drawing": "01101010",
+            "oe": "01101010",
+            "req": "10111110",
+            "x": "00110000000100100010001100110011"
+          }
+        },
+        "status": "failure",
+        "transcript": "e4c0168cd8b34956655241d12857194029e4dbbf07eb726e322aae3195528863"
+      },
+      "real_menu": {
+        "bytes": 88435,
+        "code": 0,
+        "fixed_cost": 1,
+        "fixed_readings": [
+          2
+        ],
+        "ms": 962,
+        "next": 2,
+        "proof": "rattle",
+        "questions": 211,
+        "replay": true,
+        "status": "ask",
+        "transcript": "412559dffad57bb4d18579e2c586a13b56fab28383ffbfebe602130baf08e911",
+        "tree": [
+          2,
+          true,
+          false
+        ],
+        "worst_cost": 1
+      },
+      "with_enable": {
+        "bytes": 77509,
+        "code": 0,
+        "fixed_cost": 1,
+        "fixed_readings": [
+          0
+        ],
+        "ms": 945,
+        "next": 0,
+        "proof": "rattle",
+        "questions": 210,
+        "replay": true,
+        "status": "ask",
+        "transcript": "4e4b218d3656dd2ccda32925fd61bc9a4357d470848703c9eb1f3eeece000097",
+        "tree": [
+          0,
+          true,
+          false
+        ],
+        "worst_cost": 1
+      },
+      "one_read": {
+        "bytes": 80965,
+        "code": 0,
+        "fixed_cost": 1,
+        "fixed_readings": [
+          0
+        ],
+        "ms": 1001,
+        "next": 0,
+        "proof": "rattle",
+        "questions": 210,
+        "replay": true,
+        "status": "ask",
+        "transcript": "bc9de8bc55944cebf4eeba5baa9e01b646447f1414ab2b4717f8532bbf98cead",
+        "tree": [
+          0,
+          true,
+          false
+        ],
+        "worst_cost": 1
+      },
+      "same_summary": {
+        "bytes": 15432,
+        "code": 0,
+        "ms": 222,
+        "proof": "rattle",
+        "questions": 2,
+        "reason": [],
+        "replay": true,
+        "runs": {
+          "bad": {
+            "busy": "01111110",
+            "done": "00000001",
+            "oe": "00111010",
+            "req": "10000001",
+            "x": "00110000000000010010001100110011"
+          },
+          "clear": {
+            "busy": "01111110",
+            "done": "00000001",
+            "oe": "00110110",
+            "req": "10000001",
+            "x": "00110000000000010010001000110011"
+          }
+        },
+        "status": "ambiguous",
+        "transcript": "5e09ed2dcd6796537f22e208fc7ac6ba302ca825a4270730be3ed46492929f79"
+      },
+      "look_at_done": {
+        "bytes": 38152,
+        "code": 0,
+        "fixed_cost": null,
+        "fixed_readings": null,
+        "ms": 275,
+        "proof": "rattle",
+        "questions": 4,
+        "replay": true,
+        "status": "hidden",
+        "transcript": "fb99244a68fd269a54d0a45e9757ac6399c64a01393017a90168726a20da8437",
+        "tree": null,
+        "worst_cost": null
+      },
+      "busy": {
+        "bytes": 13862,
+        "code": 0,
+        "ms": 471,
+        "proof": "rattle",
+        "questions": 2,
+        "reason": [],
+        "replay": true,
+        "runs": {
+          "bad": {
+            "busy": "01111110",
+            "oe": "00111010",
+            "req": "10111010",
+            "x": "00110000000000010010001100110011"
+          },
+          "clear": {
+            "busy": "01111110",
+            "oe": "00110110",
+            "req": "10111010",
+            "x": "00110000000000010010001000110011"
+          }
+        },
+        "status": "ambiguous",
+        "transcript": "160a26ae8e6374302b442af524760c2fbab355c2cbb3db2339d1a213b77fabc3"
+      }
+    }
+  }
+}

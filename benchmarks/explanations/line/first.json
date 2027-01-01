@@ -1,0 +1,562 @@
+{
+  "source": "75cfb9d392850056a8d464fe0980ef48d7e58dc2",
+  "run": 53209882815,
+  "workflow_commit": "cbea2e4543e2981c2de3d965c69c3933334640c4",
+  "job": 164776037949,
+  "capture_sha256": "45b9c4a858851aec08eb180e1d41e38af9acb3203556247d566c263a5669c154",
+  "notes": "The ms field measures the first complete CLI invocation, excluding replay, on one GitHub Actions runner. Null certificate paths on ordinary deletion have no optimality claim.",
+  "results": {
+    "deletion": {
+      "bytes": 89750,
+      "certificate_path": null,
+      "code": 0,
+      "known_bits": 40,
+      "ms": 1514,
+      "proof": "rattle",
+      "questions": 96,
+      "reason": [
+        {
+          "cycle": 5,
+          "signal": "busy",
+          "value": 1
+        },
+        {
+          "cycle": 5,
+          "signal": "drawing",
+          "value": 0
+        },
+        {
+          "cycle": 7,
+          "signal": "busy",
+          "value": 0
+        }
+      ],
+      "replay": true,
+      "selected": null,
+      "status": "failure",
+      "transcript": "840b3863a38efbbaad1b3630e217c51cc7218fe6d8c0e9cb0b7142a76decc1f1",
+      "unknown_bits": 0,
+      "witnesses": null
+    },
+    "none": {
+      "bytes": 264777,
+      "certificate_path": "optimum",
+      "code": 0,
+      "known_bits": 40,
+      "ms": 1296,
+      "proof": "rattle",
+      "questions": 228,
+      "reason": [
+        {
+          "cycle": 5,
+          "signal": "drawing",
+          "value": 0
+        },
+        {
+          "cycle": 7,
+          "signal": "done",
+          "value": 1
+        }
+      ],
+      "replay": true,
+      "selected": [
+        27,
+        36
+      ],
+      "status": "failure",
+      "transcript": "36debf6229c8012f8e1f3a6dd03b64a4b6239b61c19ab65dc48ace38132b2486",
+      "unknown_bits": 0,
+      "witnesses": [
+        {
+          "different": [
+            22,
+            23,
+            27,
+            28
+          ],
+          "event": 0,
+          "lost": [],
+          "omit": 27,
+          "scope": "sample_omit_27"
+        },
+        {
+          "different": [
+            22,
+            23,
+            35,
+            36,
+            38
+          ],
+          "event": 0,
+          "lost": [],
+          "omit": 36,
+          "scope": "sample_omit_36"
+        }
+      ]
+    },
+    "bit": {
+      "bytes": 657917,
+      "certificate_path": "cover_and_miter",
+      "code": 0,
+      "known_bits": 40,
+      "ms": 2105,
+      "proof": "rattle",
+      "questions": 245,
+      "reason": [
+        {
+          "cycle": 5,
+          "signal": "busy",
+          "value": 1
+        },
+        {
+          "cycle": 5,
+          "signal": "drawing",
+          "value": 0
+        },
+        {
+          "cycle": 5,
+          "signal": "oe",
+          "value": 0
+        },
+        {
+          "cycle": 7,
+          "signal": "busy",
+          "value": 0
+        },
+        {
+          "cycle": 7,
+          "signal": "done",
+          "value": 1
+        }
+      ],
+      "replay": true,
+      "selected": [
+        25,
+        27,
+        28,
+        35,
+        36
+      ],
+      "status": "failure",
+      "transcript": "cc1b31970d06f0b2dd521bccdf8bb4f023f0894b887363af7f5f4025567ed2ec",
+      "unknown_bits": 0,
+      "witnesses": [
+        {
+          "different": [
+            17,
+            18,
+            25,
+            26,
+            30,
+            32,
+            36
+          ],
+          "event": 0,
+          "lost": [
+            36
+          ],
+          "omit": 25,
+          "scope": "sample_omit_25"
+        },
+        {
+          "different": [
+            12,
+            13,
+            27,
+            28
+          ],
+          "event": 0,
+          "lost": [
+            28
+          ],
+          "omit": 27,
+          "scope": "sample_omit_27"
+        },
+        {
+          "different": [
+            12,
+            13,
+            27,
+            28
+          ],
+          "event": 0,
+          "lost": [
+            27
+          ],
+          "omit": 28,
+          "scope": "sample_omit_28"
+        },
+        {
+          "different": [
+            22,
+            23,
+            35,
+            36,
+            37
+          ],
+          "event": 0,
+          "lost": [
+            36
+          ],
+          "omit": 35,
+          "scope": "sample_omit_35"
+        },
+        {
+          "different": [
+            22,
+            23,
+            35,
+            36,
+            37
+          ],
+          "event": 0,
+          "lost": [
+            35
+          ],
+          "omit": 36,
+          "scope": "sample_omit_36"
+        }
+      ]
+    },
+    "edge": {
+      "bytes": 351269,
+      "certificate_path": "optimum",
+      "code": 0,
+      "known_bits": 40,
+      "ms": 1353,
+      "proof": "rattle",
+      "questions": 235,
+      "reason": [
+        {
+          "cycle": 1,
+          "signal": "drawing",
+          "value": 1
+        },
+        {
+          "cycle": 2,
+          "signal": "drawing",
+          "value": 1
+        },
+        {
+          "cycle": 3,
+          "signal": "drawing",
+          "value": 0
+        },
+        {
+          "cycle": 4,
+          "signal": "drawing",
+          "value": 1
+        },
+        {
+          "cycle": 5,
+          "signal": "drawing",
+          "value": 0
+        },
+        {
+          "cycle": 7,
+          "signal": "done",
+          "value": 1
+        }
+      ],
+      "replay": true,
+      "selected": [
+        7,
+        12,
+        17,
+        22,
+        27,
+        36
+      ],
+      "status": "failure",
+      "transcript": "6f46a1fd27c8dba6f684c0690357025264a03951ad82c3a4689622ec65af4936",
+      "unknown_bits": 0,
+      "witnesses": [
+        {
+          "different": [
+            4,
+            5,
+            7,
+            9,
+            27,
+            28
+          ],
+          "event": 0,
+          "lost": [
+            25,
+            26,
+            27,
+            28,
+            29
+          ],
+          "omit": 7,
+          "scope": "sample_omit_7"
+        },
+        {
+          "different": [
+            12,
+            13,
+            35,
+            36,
+            38
+          ],
+          "event": 0,
+          "lost": [
+            35,
+            36,
+            37,
+            38,
+            39
+          ],
+          "omit": 12,
+          "scope": "sample_omit_12"
+        },
+        {
+          "different": [
+            17,
+            18,
+            25,
+            26,
+            29,
+            35,
+            36,
+            38
+          ],
+          "event": 0,
+          "lost": [
+            35,
+            36,
+            37,
+            38,
+            39
+          ],
+          "omit": 17,
+          "scope": "sample_omit_17"
+        },
+        {
+          "different": [
+            22,
+            23,
+            27,
+            28,
+            29
+          ],
+          "event": 0,
+          "lost": [
+            25,
+            26,
+            27,
+            28,
+            29
+          ],
+          "omit": 22,
+          "scope": "sample_omit_22"
+        },
+        {
+          "different": [
+            22,
+            23,
+            27,
+            28
+          ],
+          "event": 0,
+          "lost": [
+            20,
+            21,
+            22,
+            23,
+            24
+          ],
+          "omit": 27,
+          "scope": "sample_omit_27"
+        },
+        {
+          "different": [
+            27,
+            28,
+            29,
+            30,
+            31,
+            32,
+            36
+          ],
+          "event": 0,
+          "lost": [
+            25,
+            26,
+            27,
+            28,
+            29
+          ],
+          "omit": 36,
+          "scope": "sample_omit_36"
+        }
+      ]
+    },
+    "wire": {
+      "bytes": 464930,
+      "certificate_path": "cover_and_miter",
+      "code": 0,
+      "known_bits": 40,
+      "ms": 1542,
+      "proof": "rattle",
+      "questions": 240,
+      "reason": [
+        {
+          "cycle": 5,
+          "signal": "busy",
+          "value": 1
+        },
+        {
+          "cycle": 5,
+          "signal": "drawing",
+          "value": 0
+        },
+        {
+          "cycle": 5,
+          "signal": "oe",
+          "value": 0
+        },
+        {
+          "cycle": 7,
+          "signal": "busy",
+          "value": 0
+        },
+        {
+          "cycle": 7,
+          "signal": "done",
+          "value": 1
+        }
+      ],
+      "replay": true,
+      "selected": [
+        25,
+        27,
+        28,
+        35,
+        36
+      ],
+      "status": "failure",
+      "transcript": "18ed08ec86d16b64df2a3da500e91fb8b9fb9a76a65ad64be6ab0167411628b4",
+      "unknown_bits": 0,
+      "witnesses": [
+        {
+          "different": [
+            17,
+            18,
+            25,
+            26,
+            30,
+            32,
+            36
+          ],
+          "event": 0,
+          "lost": [
+            1,
+            6,
+            11,
+            16,
+            21,
+            26,
+            31,
+            36
+          ],
+          "omit": 25,
+          "scope": "sample_omit_25"
+        },
+        {
+          "different": [
+            22,
+            23,
+            27,
+            28,
+            38
+          ],
+          "event": 0,
+          "lost": [
+            3,
+            8,
+            13,
+            18,
+            23,
+            28,
+            33,
+            38
+          ],
+          "omit": 27,
+          "scope": "sample_omit_27"
+        },
+        {
+          "different": [
+            4,
+            5,
+            7,
+            10,
+            12,
+            14,
+            17,
+            18,
+            27,
+            28
+          ],
+          "event": 0,
+          "lost": [
+            2,
+            7,
+            12,
+            17,
+            22,
+            27,
+            32,
+            37
+          ],
+          "omit": 28,
+          "scope": "sample_omit_28"
+        },
+        {
+          "different": [
+            12,
+            13,
+            35,
+            36,
+            38
+          ],
+          "event": 0,
+          "lost": [
+            1,
+            6,
+            11,
+            16,
+            21,
+            26,
+            31,
+            36
+          ],
+          "omit": 35,
+          "scope": "sample_omit_35"
+        },
+        {
+          "different": [
+            12,
+            13,
+            35,
+            36,
+            38
+          ],
+          "event": 0,
+          "lost": [
+            0,
+            5,
+            10,
+            15,
+            20,
+            25,
+            30,
+            35
+          ],
+          "omit": 36,
+          "scope": "sample_omit_36"
+        }
+      ]
+    }
+  }
+}

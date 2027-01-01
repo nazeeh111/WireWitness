@@ -7,10 +7,11 @@ deletion. It has a synthetic reference point. No synthetic run is exported.
 
 from __future__ import annotations
 
-from copy import copy
+from copy import copy, deepcopy
 from dataclasses import replace
 
 from . import obligations
+from .capture import validate
 from .common import Budget, Limit, canonical, digest
 from .diagnosis import Diagnosis, classification, guide, predicate, witness
 from .engine import read_files, read_record, verify_artifacts
@@ -170,6 +171,10 @@ class Explanation(Diagnosis):
                 "Invalid explanation or changed loss setting",
             )
             plan = obj["plan"]
+        validate(settings)
+        # The mapping is a set of channel bindings. Its insertion order
+        # must not change either regenerated waveform on replay.
+        settings = {**settings, "map": dict(sorted(settings["map"].items()))}
         super().__init__(project, data, settings, record=record, distinct=True, budget=budget)
         self.binding = binding(project, data, settings, loss)
         self.loss = loss
@@ -214,18 +219,20 @@ class Explanation(Diagnosis):
         report = super().report()
         known = [x.report() for x in self.capture.facts]
         selected = self.plan["selected"] if self.plan is not None else None
-        return {
-            **report,
-            "format": FORMAT,
-            "loss": self.loss,
-            "known": known,
-            "deletion": self.record["reason"],
-            "reason": None if selected is None else [known[i] for i in selected],
-            "selected": selected,
-            "size": self.cost,
-            "certificate_path": self.path,
-            "witnesses": self.witnesses,
-        }
+        return deepcopy(
+            {
+                **report,
+                "format": FORMAT,
+                "loss": self.loss,
+                "known": known,
+                "deletion": self.record["reason"],
+                "reason": None if selected is None else [known[i] for i in selected],
+                "selected": selected,
+                "size": self.cost,
+                "certificate_path": self.path,
+                "witnesses": self.witnesses,
+            }
+        )
 
     def files(self, *, legacy_vcd=False):
         data = super().files(legacy_vcd=legacy_vcd)
