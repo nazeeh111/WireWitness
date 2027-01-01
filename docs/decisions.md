@@ -2,6 +2,12 @@
 
 This is an index of decisions that affect interpretation of evidence. For commands, start at [installation](install.md) and [replay](verification.md). Each receipt describes one run. Build locally to check it again.
 
+## 2027-01-01 · Keep one credit bit in the price proof
+
+The optional [two-phase search](phase.md) keeps the earlier planner as the default. Separating the packed route from the Z3 price lets a saved experiment replay without a solver. A common cost bound holds for adaptive tests. The controller, prior, lower bound, decoder and command and reply blocks for a [specific 23-clock example](identification-proof.md#the-broadcaster-download) have concrete AnTT statements. The [external hardware miter](../integration/fanout/refine.py) tests the separate RTL boundary.
+
+Preserve the [first SPI comparison](../benchmarks/trial/phase/admission.json). At the 31-unit coefficient limit only five of 85 cases met their bounds. After seeing the results we widened coefficients and counted actual frontier work. The [new results](../benchmarks/trial/phase.md) are post hoc. They do not replace the first evaluation. A controller with two independent absorbing branches still leaves a two-clock gap in the structural price.
+
 ## 2026-12-30 · Charge a repeated visit once per entrance
 
 The AXI buffer can require the same connector word on the way to two distinct exits. A [reserve at one state](identification-proof.md#finding-small-certificates) can pay for that return. Try the extra price only on unresolved instances. Keep the earlier route on ties and preserve the old schedule for already issued measurements. The native checks validate the finite prices independently of route discovery.

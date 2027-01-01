@@ -104,6 +104,18 @@ Four tables agree on the seven enabled readings. Words `0001` and `1010` are fre
 - Reuse the **same VCD files, order, history override and direct budget** when returning answers or replaying. Even a timestamp in a VCD header changes its digest. Use `faster/readback.sv` with `--raw-budget 9` throughout for the faster test. The transcript binds the response format to the experiment. The user still establishes that the same physical device was measured.
 - A budget below `minimum_direct` gives `within_budget: false` and shows the least sufficient access. The cap applies to the new drive. `clock_optimal` means the proposed length meets the checked lower bound at `clock_bound_at_direct`. A gap leaves optimality open. A bounded ordering search can return a longer valid drive.
 
+## Spend more search on an open gap
+
+If `clock_lower` is below `clocks`, try [`--tighten`](phase.md). It keeps the same inputs and direct allowance. It first looks for a strictly shorter drive. If a gap remains it can ask Z3 for a [two-phase price](identification-proof.md#two-phase-prices). The default uses the earlier planner. The option does not change the reference trial.
+
+The [packed search](../src/wirewitness/trial_packed.py) groups all credited subsets at a controller state, quiet flag and remaining optional allowance into one integer. Each bit names one subset. A masked shift adds one newly earned word to many subsets at once. A non-quiet move that would spend an optional direct reading can also pass without spending it. The algorithm reserves all unavoidable direct readings before starting. It reconstructs a drive by following predecessor bits through breadth-first layers.
+
+This is still exponential in the number of free words. It can decline above 16 free words, 1,024 controller moves, a search horizon of 256 clocks, a conservative 64 MiB layer estimate or 500,000 forward arc visits. Unwinding can inspect these frontiers again. The layer estimate is not a process memory limit. Search exhaustion alone establishes no minimum.
+
+The separate [price search](../src/wirewitness/trial_anchor.py) uses the numerically greatest free word, up to 1,024 moves, and integer coefficients from 0 through 255. Missing Z3, a proposal timeout or a question too large for the optional checker leaves the old bound available. Malformed proposals and failed native checks are errors. If the interval stays open, the upper endpoint is a working drive and a faster one may exist.
+
+When refinement runs, `tighten.json` records the prior interval and an optional new certificate. Each `levels` row lists the state, ordinary levels before and after the distinguished word earns credit, then the two quiet levels in the same order. A null certificate means the previous bound still applies. Replay rebuilds the deterministic drive, validates the saved integers and reconstructs the native tasks without Z3. Returning a readback automatically selects the corresponding drive, including earlier versions. Keep all original project options, VCD bytes and the requested direct allowance identical. The header identifies the experiment, and the reader checks each requested measurement.
+
 ## Read the evidence
 
 Open `report.html` to inspect the pin table, compare two possible alarms and trace each forced word back to its measurements. A diagnosis with readback can switch between the original evidence and the combined result. The ZIP contains the diagnosis and its native proof. Preserve the original inputs separately. Replaying an export with a page checks the exact HTML bytes. Older exports and ZIPs without a page remain valid.

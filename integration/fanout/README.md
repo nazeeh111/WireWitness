@@ -2,6 +2,10 @@
 
 Can output 0 accept a beat while output 1 also has data but cannot advance? Four handshake pins suffice. In display order they are `valid1 valid0 ready1 ready0`. The event is `1101`. With one shared input and two initially empty FIFOs, the words `1000` through `1011` occur only after this event. Those words describe a backlog at output 1 alone. A sticky bit already set cannot expose an extra firing on any of them.
 
+[Explore the new 23-clock recovery](https://nazeeh111.github.io/WireWitness/phase.html) · [Replay the ZIP and inspect the minimum](../../docs/phase.md) · [Every direct allowance](../../benchmarks/trial/phase.md)
+
+The results below preserve the original experiment and the 25-clock default. Subsequent work used this design to develop `trial-diagnose --tighten`. It recovers the same two alarm words in 23 clocks at 12 direct readings or 19 clocks at 15. The new [AnTT example](../../docs/identification-proof.md#the-broadcaster-download) covers the 12-direct case.
+
 ## Reproduce the experiment
 
 Run from the repository root with the [project tools](../../docs/install.md). Stage the checked sources together in a fresh directory. This reuses the existing FIFO file. The original test deliberately uses a search limit of zero and retains all four pins.
@@ -54,6 +58,14 @@ cmp integration/fanout/physical.json build/fanout-physical.json
 ```
 
 Use a fresh output directory. Omit `--out` to keep only the JSON. In the retained directory, open `reference/report.html` and `fault/report.html` to inspect each capture and its follow-up. The saved netlist is the last mapping. Separate placement reports remain for all nine runs.
+
+## Check all continuations
+
+Run `python3 -B tools/phase_lab.py --pdr` from the repository root. It regenerates the issued drive and alarm, checks the browser ZIP and runs [a product machine](refine.py) using Yosys and ABC. Each of 240 state and input combinations must select the correct successor and pin word. The Icarus fixture proposes the 52 additional input choices that collapse onto the 188 listed transitions. The script checks exact projected set equality and every representative drive.
+
+The miter forces one initial reset. On every subsequent tick it checks the control tag, legal state range, pins, three original user outputs, valid, alarm and the sticky state before the edge. Its independent sticky update includes the new hit or clears on reset. Later resets and all three stimulus bits are unconstrained. Changing one initially omitted drive's destination or omitting the hit at 7 must produce a counterexample. In the [Linux run](https://github.com/nazeeh111/WireWitness/actions/runs/53064377155) ABC reported frames 2 and 4, respectively.
+
+This unbounded result concerns the binary synchronous product constructed by Yosys and solved by ABC. The AnTT proof uses the explicitly quoted graph. The graph expansion, HDL semantics, AIG lowering and ABC verdict remain separate trust boundaries. The three user outputs omit the payload. The fixed source byte, FIFO depth and wrapper matter.
 
 ## Sources
 

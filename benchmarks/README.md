@@ -12,6 +12,8 @@ Each RTL observation result has a specified sampling window and entry condition.
 
 On [Project F](../integration/line_trial/README.md), two conditions on the same pins require eight and zero direct readings respectively. The [prefix study](trial/prefix.md) compares lower bounds over 10,192 small cases, including 156 where overlapping faults give a strictly better certificate than pairwise separation. It also records eight larger cases where the additional search returned no improvement.
 
+[Recovering an unknown alarm](trial/phase.md) compares the default and optional planners on every direct budget for two controllers. The first SPI evaluation closed only five of 85 intervals. See the preserved inputs, wider price study and corrected results.
+
 [Independent trial search](trial/README.md) compares a direct-only test, a search over surviving alarm functions and a planner that tracks the groups of differences still to be tested. It includes raw timings, process memory controls, a pricing ablation and native replay for seven designs and two families. The independent reference is faster on several small inputs.
 
 The [AXI traffic comparison](../integration/axis_scan/trial/README.md) also varies the reset and source stability rules. The [width converter holdout](../integration/width_trial/README.md) keeps all ten first-contact failures and the ten results after compiler changes. The latter study includes simulation of ordinary stream outputs, enumeration of the alternative alarms and 18 iCE40 routing runs. With identical legal pin words, a widener requires four direct readings and a narrower converter can use just two sticky readings.

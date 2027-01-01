@@ -8,6 +8,8 @@ An [independently written monitor](../examples/trial/branch_test/device.sv) stan
 
 ## Read the report in a minute
 
+For offline use, open `docs/recover.html` from the distribution.
+
 1. Choose **Capture only**. One direct alarm reading at edge 31 leaves 14 of 15 legal words open. Here they can vary independently, so 16,384 alarm tables fit.
 2. Select `0000` in the alarm table. Both hypothetical alarms pass the calibration test. Only one fires at `0000`. The proposed drive clears sticky on edge 1 and reads it after edge 2. That reading distinguishes the two.
 3. Choose **With readback**. The recorded zero on edge 2 excludes the reference. Select `0111`. Both predicted sticky traces are already high by edge 4. Only the direct alarm reading on that edge exposes the unexpected hit.

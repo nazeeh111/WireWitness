@@ -6,6 +6,8 @@ The [prefix cover study](prefix.md) separately measures the lower bound for tota
 
 [Single-word prices](capacity.md) bound how much a reading can reveal. The same calculation suggests a drive and a clock proof. See the 127-word graph, small exhaustive controls and examples where the bound is loose.
 
+[How short can a follow-up test be?](phase.md) The two-phase comparison reports all 103 broadcaster budgets, all 85 budgets on a separate SPI task and a counterexample. It keeps the original results alongside a post hoc correction.
+
 For the inverse question, [identify a trigger from incomplete measurements](identification.md). Recovering a whole table can take more readings than testing a single reference. The comparison includes adaptive queries, legal drive lengths and a case where bounded search stops early.
 
 [How much can the follow-up cost?](entry.md) compares measured captures across releases, every pair of retained readings on the three external labs and a new two-sink broadcaster. The held-out graph remains difficult.

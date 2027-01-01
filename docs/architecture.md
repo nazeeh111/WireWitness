@@ -87,6 +87,8 @@ The heuristic spends at most 32,767 nodes and a width-scaled budget of eight mil
 
 For a particular capture, the missing data may exist elsewhere in the same run. [Adaptive readback](readings.md) first asks for the cheapest fixed set and then finds a policy whose next bit can depend on earlier answers. The adversary uses real compatible executions to rule out cheaper policies.
 
+If the trigger table itself is unknown, [trial diagnosis](identify.md) reconstructs the possible tables from enabled readings. It can [search many follow-up drives at once](../src/wirewitness/trial_packed.py). [Local price inequalities](../src/wirewitness/trial_anchor.py) give a separately checked clock bound. The browser can display the score along the chosen drive, while replay checks each move in the controller graph.
+
 ## Recognize existing copies
 
 For a free binary signal on an unconditional shift chain, the [line extractor](../src/wirewitness/pipeline.py) works directly on the graph of register updates. Each observation carries an age relative to the source. [Plan purchases](../src/wirewitness/erasures.py) over the ages that can arrive in time. A compact dynamic program retires a shared age as soon as no later purchase can use it. The [proof matrix](../src/wirewitness/coverage_matrix.py) checks lower bounds on the two moves out of each retained row.
