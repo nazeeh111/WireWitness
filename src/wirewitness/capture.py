@@ -2,7 +2,8 @@
 
 This is a deliberately small, strict reader. It resolves names once, retains
 only requested signals, and samples values *before* any change at a positive
-clock timestamp. No interpolation across a clock gap or unknown transition.
+clock timestamp. Optional post samples are additional panel facts and never
+replace the pre-edge data. No interpolation across a clock gap.
 """
 
 from __future__ import annotations
@@ -12,6 +13,7 @@ from dataclasses import dataclass
 
 from .common import Error
 from .rtl import guarded_read
+from .settled import PostPanel
 from .spec import fields, integer, nets, require
 
 MAX_BYTES = 32 * 1024 * 1024
@@ -32,12 +34,18 @@ class Fact:
     cycle: int
     value: bool
     ref: int
+    post: bool = False
 
     def literal(self):
         return self.ref if self.value else -self.ref
 
     def report(self):
-        return {"signal": self.signal, "cycle": self.cycle, "value": int(self.value)}
+        return {
+            "signal": self.signal,
+            "cycle": self.cycle,
+            "value": int(self.value),
+            **({"phase": "post"} if self.post else {}),
+        }
 
 
 @dataclass
@@ -46,6 +54,10 @@ class Capture:
     times: list[int]
     facts: list[Fact]
     unknown: int
+    post: PostPanel | None = None
+
+    def supplement(self):
+        return self.post.summary() if self.post else {}
 
 
 def read_bytes(file):
@@ -65,7 +77,8 @@ def options(spec, scope="", clock=None, skip=0, mapping=None, reset=None):
 
 
 def validate(settings):
-    fields(settings, ("clock", "skip", "map", "reset", "present"), "capture settings")
+    fields(settings, ("clock", "skip", "map", "reset", "present", "post", "hold"), "capture settings")
+    require("post" in settings or "hold" not in settings, "--hold requires --post")
     require({"clock", "skip", "map", "reset"} <= set(settings), "Incomplete capture settings")
     integer(settings["skip"], "skip", 0, 10**8)
     mapping = settings["map"]
@@ -253,6 +266,7 @@ def edges(
     presence=None,
     audit=None,
     distinct=False,
+    post=None,
 ):
     """Yield raw pre-edge data without unrolling a graph for every clock.
 
@@ -260,6 +274,10 @@ def edges(
     consumes the whole VCD and must account for every retained edge.
     """
     validate(settings)
+    require(
+        ("post" in settings) == (post is not None) and (not post or window),
+        "Post samples require a bounded capture",
+    )
     require(0 < len(data) <= MAX_BYTES, "Use a nonempty VCD of at most 32 MiB")
     tokens = (m.group() for m in re.finditer(r"\S+", data.decode("utf-8")))
     names, widths = header(tokens)
@@ -327,7 +345,10 @@ def edges(
             seen.add(label)
             selected.append((label, wire, key, pos))
     if window:
-        require(len(selected) * (w.spec.last + 1) <= 32768, "Select at most 32,768 sampled bits")
+        require(
+            len(selected) * (w.spec.last + 1) + len(settings.get("post", [])) <= 32768,
+            "Select at most 32,768 sampled bits",
+        )
     else:
         require(len(selected) <= 128, "A continuous capture supports at most 128 channels")
         require(not after_reset or rst, "Reset anchoring requires a measured reset signal")
@@ -356,6 +377,7 @@ def edges(
     previous = {}
     started = False
     skipped = 0
+    retained = 0
     last_reset = None
     # A short assertion can reset just the asynchronous part of a
     # controller. Even after many ordinary edges the resulting state
@@ -417,6 +439,9 @@ def edges(
                             if flag != "1":
                                 value = "x"
                         readings.append((label, wire, value))
+                    if post:
+                        post.observe(retained, at, selected, previous, updates, rst)
+                        retained += 1
                     yield at, readings
                 last_reset = reset_value
         if guard_entry and not started and rst in updates:
@@ -434,8 +459,18 @@ def edges(
 def sample(w, data: bytes, settings, *, distinct=False):
     times, facts = [], []
     missing = 0
+    post = None
+    if "post" in settings:
+        validate(settings)
+        post = PostPanel(w, settings)
     stream = edges(
-        w, data, settings, after_reset=w.spec.start == "reset", window=True, distinct=distinct
+        w,
+        data,
+        settings,
+        after_reset=w.spec.start == "reset",
+        window=True,
+        distinct=distinct or bool(post),
+        post=post,
     )
     for t, (at, row) in enumerate(stream):
         times.append(at)
@@ -445,8 +480,12 @@ def sample(w, data: bytes, settings, *, distinct=False):
             else:
                 ref = guarded_read(w.circuit, wire, t)
                 facts.append(Fact(label, t, value == "1", ref))
+        if post and t in post.times:
+            row = post.refs[t]
+            missing += len(post.times[t]) - len(row)
+            facts.extend(Fact(label, t, value, ref, post=True) for label, value, ref in row)
         if len(times) == w.spec.last + 1:
-            return Capture(settings, times, facts, missing)
+            return Capture(settings, times, facts, missing, post)
     raise Error(
         f"Found {len(times)} selected rising edges. Need {w.spec.last + 1} after skipping {settings['skip']}."
     )

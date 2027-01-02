@@ -351,6 +351,11 @@ def capture_inputs(args):
         require(sep and key and path and key not in mapping, "Provide each --probe once as NET=PATH")
         mapping[key] = path
     settings = options(project.spec, args.scope, args.clock, args.skip, mapping, args.reset_net)
+    if args.post:
+        settings["post"] = sorted(args.post)
+    if args.hold:
+        require(args.post, "--hold requires --post")
+        settings["hold"] = sorted(args.hold)
     return project, read_bytes(args.capture), settings
 
 
@@ -392,6 +397,9 @@ def resolve(args):
     print(
         f"  {report['event']} at cycle {report['target_cycle']}  ·  {report['known_bits']} known bits"
     )
+    from .settled import describe as describe_post
+
+    describe_post(report)
     if args.available:
         print(
             f"  {len(result.menu)} available bits  ·  {report['omitted_unknown']} extra X/Z samples omitted"
@@ -475,6 +483,9 @@ def diagnose(args):
     print(f"{project.spec.top}  ·  {verdict}" + ("" if result.trees else "  [UNCHECKED]"))
     print(f"  {r['event']}  ·  VCD time {r['edge_times'][r['target_cycle']]} before the rising edge")
     print(f"  {r['known_bits']} measured bits  ·  {r['unknown_bits']} wildcard bits")
+    from .settled import describe as describe_post
+
+    describe_post(r)
     print("  " + ", ".join(f"{k} = {v}" for k, v in settings["map"].items()))
     if project.spec.reset:
         print(
@@ -495,7 +506,8 @@ def diagnose(args):
         else:
             print("  Irredundant reason" if r["reason"] else "  The model alone fixes this outcome")
         for f in r["reason"] or []:
-            print(f"    cycle {f['cycle']}  {f['signal']} = {f['value']}")
+            phase = " post" if f.get("phase") else ""
+            print(f"    cycle {f['cycle']}{phase}  {f['signal']} = {f['value']}")
     if result.trees:
         print(f"  Rattle accepted {r['questions']} obligations")
     if args.out or args.replay:
@@ -663,6 +675,19 @@ def parser():
             )
             c.add_argument(
                 "--replay", type=Path, help="rebuild and verify a guard without projection search"
+            )
+        if name in ("diagnose", "resolve"):
+            c.add_argument(
+                "--post",
+                action="append",
+                metavar="BIT@CYCLE",
+                help="also use this mapped bit after the rising edge. Assumes settling within that VCD timestamp",
+            )
+            c.add_argument(
+                "--hold",
+                action="append",
+                metavar="INPUT",
+                help="assume this data input stays stable through requested post samples. Others may change",
             )
         if name == "diagnose":
             c.add_argument(

@@ -216,6 +216,7 @@ class Resolution:
             "assume": list(s.assume),
             "settings": copy.deepcopy(c.settings),
             "sampling_phase": "before_rising_edge",
+            **c.supplement(),
             "edge_times": list(c.times),
             "known_bits": len(c.facts),
             "unknown_bits": c.unknown,
@@ -260,6 +261,7 @@ class Resolution:
             self.w,
             self._record["fixed"],
             extra=[*self.capture.settings["map"], *(x[0] for x in self.menu)],
+            post=self.capture.post,
         )
         files = {
             "resolution.json": canonical(self._record),
