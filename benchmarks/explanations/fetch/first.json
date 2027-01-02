@@ -1,0 +1,443 @@
+{
+  "source": "a5a7b0d9eef158d40ff1ead8c08924333421c2a5",
+  "workflow_commit": "196ac4c9dac6a51ec8cd67960dcbadf76f01f343",
+  "run": 53221941840,
+  "job": 164814442440,
+  "calibration": "One measured CLI invocation per condition on a Linux Actions runner. The frozen development commit used the released 0.14.0 Rattle binaries, 120 seconds per analysis or external check and the default fuel of 100,000 nodes per question. Wall times exclude replay. The panel has exactly four pre-edge samples. Here failure denotes a signature match. Manual refers to the explicit --read menu in the protocol, with no answers supplied. Recorded uses --available. Only frontier uses the incident to select policies. Transcript is SHA-256 of closed.ww.",
+  "conditions": {
+    "frontier": {
+      "all_readings_status": "failure",
+      "bytes": 181257,
+      "cmd": [
+        "./ww",
+        "resolve",
+        "build/fetch/project.json",
+        "build/fetch/fetch.vcd",
+        "--scope",
+        "bench.scope",
+        "--skip",
+        "1",
+        "--reset-net",
+        "bench.scope.rst",
+        "--timeout",
+        "120",
+        "--json",
+        "--available",
+        "beat=bench.scope.beat",
+        "--available",
+        "upper2=bench.scope.upper2",
+        "--available",
+        "low6=bench.scope.low6",
+        "--frontier"
+      ],
+      "code": 0,
+      "fixed_cost": 6,
+      "fixed_readings": [
+        0,
+        2,
+        3,
+        5,
+        8,
+        10
+      ],
+      "frontier": [
+        {
+          "lower_nodes": 420,
+          "offset": 10,
+          "path": [
+            [
+              3,
+              1
+            ],
+            [
+              5,
+              1
+            ],
+            [
+              10,
+              0
+            ]
+          ],
+          "spent": 3,
+          "through": 12,
+          "tree": [
+            3,
+            [
+              0,
+              [
+                8,
+                false,
+                [
+                  10,
+                  true,
+                  false
+                ]
+              ],
+              [
+                2,
+                false,
+                [
+                  10,
+                  true,
+                  false
+                ]
+              ]
+            ],
+            [
+              5,
+              false,
+              [
+                10,
+                true,
+                false
+              ]
+            ]
+          ],
+          "worst": 4
+        }
+      ],
+      "known_bits": 4,
+      "ms": 838,
+      "path": [
+        [
+          0,
+          0
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          5,
+          1
+        ],
+        [
+          10,
+          0
+        ]
+      ],
+      "proof": "rattle",
+      "questions": 84,
+      "replay": true,
+      "spent": 4,
+      "status": "failure",
+      "transcript": "8d60a5d8c3439ba2e63db1643e5ab71940d75f804e463a37c05d6ccb1d602e16",
+      "tree": [
+        0,
+        [
+          3,
+          [
+            8,
+            false,
+            [
+              10,
+              true,
+              false
+            ]
+          ],
+          [
+            5,
+            false,
+            [
+              10,
+              true,
+              false
+            ]
+          ]
+        ],
+        [
+          2,
+          false,
+          [
+            10,
+            true,
+            false
+          ]
+        ]
+      ],
+      "worst_cost": 4
+    },
+    "recorded": {
+      "all_readings_status": "failure",
+      "bytes": 111707,
+      "cmd": [
+        "./ww",
+        "resolve",
+        "build/fetch/project.json",
+        "build/fetch/fetch.vcd",
+        "--scope",
+        "bench.scope",
+        "--skip",
+        "1",
+        "--reset-net",
+        "bench.scope.rst",
+        "--timeout",
+        "120",
+        "--json",
+        "--available",
+        "beat=bench.scope.beat",
+        "--available",
+        "upper2=bench.scope.upper2",
+        "--available",
+        "low6=bench.scope.low6"
+      ],
+      "code": 0,
+      "fixed_cost": 6,
+      "fixed_readings": [
+        0,
+        2,
+        3,
+        5,
+        8,
+        10
+      ],
+      "known_bits": 4,
+      "ms": 614,
+      "path": [
+        [
+          0,
+          0
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          5,
+          1
+        ],
+        [
+          10,
+          0
+        ]
+      ],
+      "proof": "rattle",
+      "questions": 52,
+      "replay": true,
+      "spent": 4,
+      "status": "failure",
+      "transcript": "97ea1cae9ade1bed3e0a8ff65f39d7d024ff5b6921b56d945ad3944a9ef480af",
+      "tree": [
+        0,
+        [
+          3,
+          [
+            8,
+            false,
+            [
+              10,
+              true,
+              false
+            ]
+          ],
+          [
+            5,
+            false,
+            [
+              10,
+              true,
+              false
+            ]
+          ]
+        ],
+        [
+          2,
+          false,
+          [
+            10,
+            true,
+            false
+          ]
+        ]
+      ],
+      "worst_cost": 4
+    },
+    "manual": {
+      "bytes": 97605,
+      "cmd": [
+        "./ww",
+        "resolve",
+        "build/fetch/project.json",
+        "build/fetch/fetch.vcd",
+        "--scope",
+        "bench.scope",
+        "--skip",
+        "1",
+        "--reset-net",
+        "bench.scope.rst",
+        "--timeout",
+        "120",
+        "--json",
+        "--read",
+        "beat@0=1",
+        "--read",
+        "upper2@0=1",
+        "--read",
+        "low6@0=1",
+        "--read",
+        "beat@1=1",
+        "--read",
+        "upper2@1=1",
+        "--read",
+        "low6@1=1",
+        "--read",
+        "beat@2=1",
+        "--read",
+        "upper2@2=1",
+        "--read",
+        "low6@2=1",
+        "--read",
+        "beat@3=1",
+        "--read",
+        "upper2@3=1",
+        "--read",
+        "low6@3=1"
+      ],
+      "code": 0,
+      "fixed_cost": 6,
+      "fixed_readings": [
+        0,
+        1,
+        3,
+        4,
+        7,
+        11
+      ],
+      "known_bits": 4,
+      "ms": 501,
+      "path": [],
+      "proof": "rattle",
+      "questions": 40,
+      "replay": true,
+      "spent": 0,
+      "status": "ask",
+      "transcript": "1ede7c91e5d38c035fcd2ccd28e53888452b9139ee2fbe5818eb1c6251c1966e",
+      "tree": [
+        0,
+        [
+          3,
+          [
+            7,
+            false,
+            [
+              11,
+              true,
+              false
+            ]
+          ],
+          [
+            4,
+            false,
+            [
+              11,
+              true,
+              false
+            ]
+          ]
+        ],
+        [
+          1,
+          false,
+          [
+            11,
+            true,
+            false
+          ]
+        ]
+      ],
+      "worst_cost": 4
+    },
+    "panel": {
+      "bytes": 4632,
+      "cmd": [
+        "./ww",
+        "diagnose",
+        "build/fetch/project.json",
+        "build/fetch/fetch.vcd",
+        "--scope",
+        "bench.scope",
+        "--skip",
+        "1",
+        "--reset-net",
+        "bench.scope.rst",
+        "--timeout",
+        "120",
+        "--json"
+      ],
+      "code": 0,
+      "known_bits": 4,
+      "ms": 537,
+      "proof": "rattle",
+      "questions": 2,
+      "replay": true,
+      "status": "ambiguous",
+      "transcript": "a9aff142e6e281f80ab339c19ed245c2dc5b6e09615e2b75266dc31f55f8cb10",
+      "witnesses": {
+        "bad": {
+          "beat": [
+            "0",
+            "0",
+            "1",
+            "1"
+          ],
+          "complete": [
+            "0",
+            "0",
+            "0",
+            "1"
+          ],
+          "low6": [
+            "0",
+            "0",
+            "0",
+            "0"
+          ],
+          "upper2": [
+            "1",
+            "0",
+            "1",
+            "1"
+          ],
+          "word": [
+            "00000000011011110000000000000000",
+            "00000000000100110000000000000000",
+            "00000000011011110000000000000000",
+            "00000000000000000000000001101111"
+          ]
+        },
+        "clear": {
+          "beat": [
+            "0",
+            "0",
+            "1",
+            "1"
+          ],
+          "complete": [
+            "0",
+            "0",
+            "0",
+            "1"
+          ],
+          "low6": [
+            "0",
+            "0",
+            "0",
+            "1"
+          ],
+          "upper2": [
+            "1",
+            "0",
+            "1",
+            "1"
+          ],
+          "word": [
+            "00000000011011110000000000000000",
+            "00000000000100110000000000000000",
+            "00000000011011110000000000000000",
+            "00000000010000000000000001101111"
+          ]
+        }
+      }
+    }
+  }
+}
