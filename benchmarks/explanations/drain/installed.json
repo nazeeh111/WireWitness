@@ -1,0 +1,376 @@
+{
+  "direct": {
+    "drives": 4096,
+    "eda": {
+      "attachment": {
+        "dut_ports": 9,
+        "pin_bits": 3
+      },
+      "dut_preservation": {
+        "dut_output_bits": 5,
+        "state_bits": 7,
+        "tap_bus_bits": 3
+      },
+      "integration_elaborated": true,
+      "integration_replay": true,
+      "monitor_replay": true,
+      "observer_equivalence": {
+        "pin_bits": 3,
+        "samples": 4,
+        "word_bits": 12
+      },
+      "source_replay": true,
+      "yosys_sat_checks": 6
+    },
+    "expected_sha256": "9f579557c8465695aa4580b9413a0e1a5441533c423925b0d3c7e942dc3d16a8",
+    "files": {
+      "attached.sv": "160bce9762adce94522a304ea62a93a1a42e615348a67f54ebcfde8ef7409e45",
+      "check.sv": "da2e606b68f9964fe66460ff8b962496dc343d5a0c7e14738d78dd45bcacc5f2",
+      "closed.ww": "6cab14c90898d834a3f15e58e053cd01118248c6bb92d2e4df3c2235ea228c0e",
+      "instrumented.sv": "385ee3be0ad581f45219a9c3e0535737c12c5e1330f7fe33a82278f50c861c83",
+      "monitor.sv": "6af4bc79456c41573402484e6e4be93e9d2ea777b057282150797e7525b74b98",
+      "replay_tb.sv": "2b8ed549a1dcb7381a26f431f793e8f8689304a6c854b14b3add18b52d815f07",
+      "source_tb.sv": "6dad2d3ce80cc3604e8b9b2791942edaca4b3aab90c08c06a6e1a58fc89ec54c"
+    },
+    "incident": "certain",
+    "mapping": {
+      "carry": 1,
+      "cells": {
+        "SB_CARRY": 1,
+        "SB_DFF": 8,
+        "SB_DFFESR": 4,
+        "SB_LUT4": 15
+      },
+      "ff": 12,
+      "lut4": 15,
+      "ram": 0,
+      "route": {
+        "clock_mhz": {
+          "clk$SB_IO_IN_$glb_clk": 222.321
+        },
+        "logic_cells": 27,
+        "part": "iCE40-HX8K-CT256",
+        "pin_constraints": false,
+        "seed": 1,
+        "target_mhz": 48,
+        "unconstrained_io": true
+      }
+    },
+    "metrics": {
+      "and_nodes": 45,
+      "depth": 7,
+      "history_ff": 8,
+      "wires": 3
+    },
+    "order": [
+      "mark",
+      "pop",
+      "push"
+    ],
+    "questions": 27,
+    "samples_per_drive": 4,
+    "standalone": null,
+    "truth_sha256": null,
+    "windows": {
+      "certain": 704,
+      "clear": 3392
+    },
+    "write_checks": [
+      {
+        "question": 25,
+        "register": "queue.mem[0]",
+        "wire": 12,
+        "x_inputs": 2
+      },
+      {
+        "question": 26,
+        "register": "queue.mem[1]",
+        "wire": 14,
+        "x_inputs": 2
+      }
+    ]
+  },
+  "early": {
+    "drives": 4096,
+    "eda": {
+      "attachment": {
+        "dut_ports": 9,
+        "pin_bits": 3
+      },
+      "dut_preservation": {
+        "dut_output_bits": 5,
+        "state_bits": 7,
+        "tap_bus_bits": 3
+      },
+      "guard_replay": true,
+      "integration_elaborated": true,
+      "observer_equivalence": {
+        "pin_bits": 3,
+        "samples": 4,
+        "word_bits": 12
+      },
+      "source_replay": true,
+      "yosys_sat_checks": 5
+    },
+    "expected_sha256": "77ef66ba701fcfd16d4881b8901e95f9c0fbb1e57664db16e7590ddaceec0a73",
+    "files": {
+      "attached.sv": "e17948b842f01c3bfbb0a350189894b62838da1b13b25ebe1c290fd70398f502",
+      "check.sv": "456204dfa0bb003cc76e411b9977b81c3d8da3e6eaae42e17c5093cca05bfd07",
+      "closed.ww": "68ccc71643beaf46a53c7ba7a1c7e34f7f85d23a4c94f49c8c79da45c460ddbc",
+      "guard.sv": "a4d103f65b981b819d99842299f94705ad9642001fcd2ac32ff173397870a4d1",
+      "instrumented.sv": "456a831de8f590939098fe85ffde24cf62c2bdcf5015e8cc43ca3c6b52e3f456",
+      "replay_tb.sv": "df13411e392623a135782f8beca5577e948d00752069c8f0151260940c18d97e",
+      "source_tb.sv": "702b9adf813e15f6d2fdbe45cba6664c206f8b7cd7475061ddfedc85b8d1f2f5"
+    },
+    "incident": "ambiguous",
+    "mapping": {
+      "carry": 1,
+      "cells": {
+        "SB_CARRY": 1,
+        "SB_DFF": 9,
+        "SB_DFFESR": 3,
+        "SB_LUT4": 18
+      },
+      "ff": 12,
+      "lut4": 18,
+      "ram": 0,
+      "route": {
+        "clock_mhz": {
+          "clk$SB_IO_IN_$glb_clk": 350.508
+        },
+        "logic_cells": 30,
+        "part": "iCE40-HX8K-CT256",
+        "pin_constraints": false,
+        "seed": 1,
+        "target_mhz": 48,
+        "unconstrained_io": true
+      }
+    },
+    "metrics": {
+      "and_nodes": 175,
+      "depth": 19,
+      "history_ff": 9,
+      "wires": 3
+    },
+    "order": [
+      "empty",
+      "mark",
+      "push"
+    ],
+    "questions": 396,
+    "samples_per_drive": 4,
+    "standalone": {
+      "ambiguous": 164,
+      "clear": 252,
+      "inconsistent": 3680
+    },
+    "truth_sha256": "5830cca70159ac8f0206ec7d8245357649e68ced79dffea12d2d7dcb81ce0cc0",
+    "windows": {
+      "ambiguous": 1888,
+      "clear": 2208
+    },
+    "write_checks": [
+      {
+        "question": 394,
+        "register": "queue.mem[0]",
+        "wire": 12,
+        "x_inputs": 2
+      },
+      {
+        "question": 395,
+        "register": "queue.mem[1]",
+        "wire": 14,
+        "x_inputs": 2
+      }
+    ]
+  },
+  "flags": {
+    "drives": 4096,
+    "eda": {
+      "attachment": {
+        "dut_ports": 9,
+        "pin_bits": 2
+      },
+      "dut_preservation": {
+        "dut_output_bits": 5,
+        "state_bits": 7,
+        "tap_bus_bits": 2
+      },
+      "guard_replay": true,
+      "integration_elaborated": true,
+      "observer_equivalence": {
+        "pin_bits": 2,
+        "samples": 4,
+        "word_bits": 8
+      },
+      "source_replay": true,
+      "yosys_sat_checks": 5
+    },
+    "expected_sha256": "0bc35d6ec5c289ecc47e9daee48645cb9cd36d027a08146ae6bc74e3e8844628",
+    "files": {
+      "attached.sv": "492eac8676238ce7986b3ef48d4372db76534dc82b3eef96da2c995fe9da6529",
+      "check.sv": "17d003f08e5df574c7c0264c14400eff548f33927ee36f173698a00f78e0eda8",
+      "closed.ww": "ba07fde012bbc6360c4bca52dddf7a1f097dd3ba7915f8e49d4d90bbfb38eab7",
+      "guard.sv": "5c361839b62d12e8951c98c63e869dcbf2928160360c51a5e2d72c42bd8d3c2b",
+      "instrumented.sv": "65657f2d3aef4497e0ef718e405c55546f764c51265b3fee4fdee23c095455c3",
+      "replay_tb.sv": "a518fd2a4e9dec46e1c70bce53036dcbe97379581ebd526b0fa69f26d2513126",
+      "source_tb.sv": "2dd2f1085686a375ebf695054f69f7a8bbc74d451a653fae694db02f9f5de55a"
+    },
+    "incident": "ambiguous",
+    "mapping": {
+      "carry": 1,
+      "cells": {
+        "SB_CARRY": 1,
+        "SB_DFF": 6,
+        "SB_DFFESR": 3,
+        "SB_LUT4": 10
+      },
+      "ff": 9,
+      "lut4": 10,
+      "ram": 0,
+      "route": {
+        "clock_mhz": {
+          "clk$SB_IO_IN_$glb_clk": 290.613
+        },
+        "logic_cells": 19,
+        "part": "iCE40-HX8K-CT256",
+        "pin_constraints": false,
+        "seed": 1,
+        "target_mhz": 48,
+        "unconstrained_io": true
+      }
+    },
+    "metrics": {
+      "and_nodes": 52,
+      "depth": 11,
+      "history_ff": 6,
+      "wires": 2
+    },
+    "order": [
+      "empty",
+      "full"
+    ],
+    "questions": 127,
+    "samples_per_drive": 4,
+    "standalone": {
+      "ambiguous": 8,
+      "clear": 4,
+      "inconsistent": 244
+    },
+    "truth_sha256": "5f28c38b84eb17410c13abcec15f42e744bb3d2bf255daeb326bcb36e49542c4",
+    "windows": {
+      "ambiguous": 2816,
+      "clear": 1280
+    },
+    "write_checks": [
+      {
+        "question": 125,
+        "register": "queue.mem[0]",
+        "wire": 12,
+        "x_inputs": 2
+      },
+      {
+        "question": 126,
+        "register": "queue.mem[1]",
+        "wire": 14,
+        "x_inputs": 2
+      }
+    ]
+  },
+  "late": {
+    "drives": 32768,
+    "eda": {
+      "attachment": {
+        "dut_ports": 9,
+        "pin_bits": 3
+      },
+      "dut_preservation": {
+        "dut_output_bits": 5,
+        "state_bits": 7,
+        "tap_bus_bits": 3
+      },
+      "guard_replay": true,
+      "integration_elaborated": true,
+      "observer_equivalence": {
+        "pin_bits": 3,
+        "samples": 5,
+        "word_bits": 15
+      },
+      "source_replay": true,
+      "yosys_sat_checks": 5
+    },
+    "expected_sha256": "98fbc15bc6857b8aff88f9f91c4c923dbf8f537472f92a6d43b51639e2675e4f",
+    "files": {
+      "attached.sv": "e17948b842f01c3bfbb0a350189894b62838da1b13b25ebe1c290fd70398f502",
+      "check.sv": "06f6fcaecc75a2a94b783c7b324b90afc88e3f8fe33729a1912ac44caddaa836",
+      "closed.ww": "4e527881e05350915965d8bc9b4d3fadbda67b7db623b212ee4317d6521d7a65",
+      "guard.sv": "787b03529ff8dd0a963623f916130ada0cf4020428dcf36b30ce89b6eee8b443",
+      "instrumented.sv": "456a831de8f590939098fe85ffde24cf62c2bdcf5015e8cc43ca3c6b52e3f456",
+      "replay_tb.sv": "05cd4e0f45a99bc43c616576d0ac06641fb7fc73b8b95fd3506479624946c236",
+      "source_tb.sv": "a8ff99b46f861d86b94b266c50697e9f758ff72430bfcd4ed9f394deda3b9176"
+    },
+    "incident": "certain",
+    "mapping": {
+      "carry": 1,
+      "cells": {
+        "SB_CARRY": 1,
+        "SB_DFF": 12,
+        "SB_DFFESR": 3,
+        "SB_LUT4": 40
+      },
+      "ff": 15,
+      "lut4": 40,
+      "ram": 0,
+      "route": {
+        "clock_mhz": {
+          "clk$SB_IO_IN_$glb_clk": 302.939
+        },
+        "logic_cells": 55,
+        "part": "iCE40-HX8K-CT256",
+        "pin_constraints": false,
+        "seed": 1,
+        "target_mhz": 48,
+        "unconstrained_io": true
+      }
+    },
+    "metrics": {
+      "and_nodes": 332,
+      "depth": 24,
+      "history_ff": 12,
+      "wires": 3
+    },
+    "order": [
+      "empty",
+      "mark",
+      "push"
+    ],
+    "questions": 994,
+    "samples_per_drive": 5,
+    "standalone": {
+      "ambiguous": 504,
+      "certain": 240,
+      "clear": 1432,
+      "inconsistent": 30592
+    },
+    "truth_sha256": "73b7b8892973a5b1c5cdbd1b8b3034dcc73fd260244786aa0a9f1e523bf19f0d",
+    "windows": {
+      "ambiguous": 1328,
+      "certain": 240,
+      "clear": 2528
+    },
+    "write_checks": [
+      {
+        "question": 992,
+        "register": "queue.mem[0]",
+        "wire": 12,
+        "x_inputs": 2
+      },
+      {
+        "question": 993,
+        "register": "queue.mem[1]",
+        "wire": 14,
+        "x_inputs": 2
+      }
+    ]
+  }
+}
