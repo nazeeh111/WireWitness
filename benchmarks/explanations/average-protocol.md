@@ -1,0 +1,11 @@
+# Testing the mean number of reads at a fixed guarantee
+
+The initial policies were optimized for the maximum number of reads, or for that maximum together with one particular recording. On the SERV panel the first policy spent 2,432 reads across 768 feasible vectors. A protocol-aware backward scan spent 1,792 at the same worst case. The [comparison](policies.json) includes similar gaps and ties on other components. Those examples motivated a separate, opt-in cost objective.
+
+The [first implementation](https://github.com/nazeeh111/WireWitness/commit/34b9804971cd9f3fb4631270bf618dd66225f626) of `--uniform` keeps the original worst-depth limit. It charges exactly once per distinct feasible answer vector when computing a total, independent of the number of internal executions that give those answers. It has no empirical frequency prior. The original answer and the policy with smallest total are kept separately. An optimized mean can cost more on an individual incident.
+
+## Additional panels
+
+Use the already recorded RTL sweeps for CORE-V, SERV, the two-slot FIFO and the two-slot readback memory. Only pre-edge data qualify here. Keep the original panel channels and offer all original auxiliary bits at unit cost. Remove the panel that motivated the first comparison on each design and all panels with constant outcome. Serialize each remaining primary observation as a string of zeros and ones in chronological order, with names in project order at each clock. Choose the lexicographically smallest and largest such strings, once each. If none qualify, say so. For each picked panel take the numerically smallest matching input drive for the VCD. Do not condition the policy on its auxiliary values.
+
+Keep both the first result and the eventual verified result, including any failure. Use 120 seconds per analysis or checker invocation and the default 100,000-node native limit per question. Repeat the full projected table comparison and check every policy path. Report total reads at the best worst depth and actual reads on the nominated vector. This is a new set of panels on known circuits, selected after the original simulations. It is neither a new RTL corpus nor external blinding.
