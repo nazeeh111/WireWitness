@@ -22,6 +22,37 @@ ROOT = Path(__file__).resolve().parents[1]
 REVISION = "3237c1496bb7566637d2bacf51c67d8c984d4e56"
 JOBS = [
     (
+        "readback",
+        "theory/readback/Lib.antt",
+        (),
+        (
+            "transfer",
+            "inhibited",
+            "answer",
+            "settled",
+            "recorded",
+            "sufficient",
+            "rivals",
+            "collision",
+            "lower",
+            "minimum",
+        ),
+    ),
+    (
+        "aggregate",
+        "theory/aggregate/Lib.antt",
+        (),
+        (
+            "ceiling",
+            "leaf",
+            "exhausted",
+            "partition",
+            "lower",
+            "impossible",
+            "minimum",
+        ),
+    ),
+    (
         "writes",
         "theory/writes/Lib.antt",
         (),
@@ -1970,6 +2001,11 @@ def check(args, folder):
         # Mount each dependency once, in order, keeping the nominal
         # horizon row type and prior proof objects shared across imports.
         chain = {
+            "readback": (
+                "rails",
+                "writes",
+            ),
+            "aggregate": ("priority",),
             "writes": ("rails",),
             "refill": (
                 "axis",

@@ -1,0 +1,191 @@
+-- A lower bound on the sum of reads over a population, subject to a
+-- separate worst-case cap. Each list entry has unit weight. Distinct
+-- feasible answer vectors listed once give the uniform objective.
+from std.Bool use Bool, true, false, cond
+from std.List use List, [], ◌∷◌, length
+from std.Logic use inl, inr, ◌⊎◌
+from std.Nat use ℕ, zero, suc, ◌+◌, ◌*◌, ◌≤◌, ◌<◌, add_assoc, add_comm, add_right_comm,
+    suc-add, zero-le, le_antisymm, le_refl, le_step, le_trans, le_of_eq, add-le-add, le-add_left,
+    le-add_right, le_of_suc-le-suc, not-suc-le-zero, not-suc-le_self
+from std.Path use ap, refl, sym, subst, ◌≡◌, ◌∙◌
+from priority use Policy, report, ask, run
+
+-- Addition computes on the right. Moving the unit charge to the front
+-- leaves the two child totals separate.
+charge : (n a b d : ℕ) →
+    n + (a + b) + (1 + d) ≡ suc n + (a + b + d)
+charge n a b d = sym (add_assoc (n + (a + b)) 1 d) ∙
+    ap (λ v. v + d) (sym (suc-add n (a + b))) ∙ add_assoc (suc n) (a + b) d
+
+debit : (d k : ℕ) → 1 + d ≤ suc k → d ≤ k
+debit d k ok = le_of_suc-le-suc (le_trans (le_of_eq (add_comm d 1)) ok)
+
+mod _ {X Q : Type 0} (bit : Q → X → Bool) (label : X → Bool) where
+    abbrev pub read : Policy Q → X → Bool × ℕ
+    read = run bit (λ _. 1)
+
+    abbrev pub total : Policy Q → List X → ℕ
+    total t [] = 0
+    total t (x ∷ xs) = total t xs + (read t x).1
+
+    -- Exactness and the cap concern the rows actually present. A policy
+    -- can repeat a test or have arbitrary unreachable subtrees.
+    abbrev pub Fits : Policy Q → List X → ℕ → Type 0
+    Fits t [] k = Unit {0}
+    Fits t (x ∷ xs) k = ((read t x).0 ≡ label x) × ((read t x).1 ≤ k) × Fits t xs k
+
+    pub ceiling : (t : Policy Q) (xs : List X) (k : ℕ) → Fits t xs k → total t xs ≤ k * length xs
+    ceiling t [] k ok = zero-le
+    ceiling t (x ∷ xs) k ok = add-le-add (ceiling t xs k ok.2) ok.1
+
+    raise : (t : Policy Q) (xs : List X) (k : ℕ) → Fits t xs k → Fits t xs (suc k)
+    raise t [] k ok = tt
+    raise t (x ∷ xs) k ok = (ok.0,le_step ok.1,raise t xs k ok.2)
+
+    abbrev pub Mixed : List X → Type 0
+    Mixed xs = (b : Bool) (k : ℕ) → Fits (report b) xs k → ⊥
+
+    pub leaf : (b : Bool) (xs : List X) → total (report b) xs ≡ 0
+    leaf b [] = refl
+    leaf b (x ∷ xs) = leaf b xs
+
+    pub exhausted : (xs : List X) → Mixed xs → (t : Policy Q) → Fits t xs 0 → ⊥
+    exhausted xs mix (report b) ok = mix b 0 ok
+    exhausted [] mix (ask q h l) ok = mix false 0 tt
+    exhausted (x ∷ xs) mix (ask q h l) ok =
+        let d = (cond (bit q x) (read h x) (read l x)).1 in
+        not-suc-le-zero (le_trans (le_of_eq (add_comm d 1)) ok.1)
+
+    abbrev pub high : Q → List X → List X
+    high q [] = []
+    high q (x ∷ xs) = cond (bit q x) (x ∷ high q xs) (high q xs)
+
+    abbrev pub low : Q → List X → List X
+    low q [] = []
+    low q (x ∷ xs) = cond (bit q x) (low q xs) (x ∷ low q xs)
+
+    abbrev pub Split : Policy Q → Policy Q → ℕ → List X → List X → ℕ → ℕ → Type 0
+    Split h l k ys zs n v = Fits h ys k × Fits l zs k ×
+        (v ≡ n + (total h ys + total l zs))
+
+    grow : (h l : Policy Q) (k : ℕ) (ys zs : List X) (n v : ℕ) (x : X) (b : Bool) →
+        Split h l k ys zs n v →
+        (cond b (read h x) (read l x)).0 ≡ label x →
+        1 + (cond b (read h x) (read l x)).1 ≤ suc k →
+        Split h l k (cond b (x ∷ ys) ys) (cond b zs (x ∷ zs)) (suc n)
+            (v + (1 + (cond b (read h x) (read l x)).1))
+    grow h l k ys zs n v x true tail correct enough =
+        let a = total h ys in
+        let b = total l zs in
+        let d = (read h x).1 in
+        ((correct,debit d k enough,tail.0),tail.1,
+         ap (λ r. r + (1 + d)) tail.2 ∙ charge n a b d ∙
+         ap (λ r. suc n + r) (add_right_comm a b d))
+    grow h l k ys zs n v x false tail correct enough =
+        let a = total h ys in
+        let b = total l zs in
+        let d = (read l x).1 in
+        (tail.0,(correct,debit d k enough,tail.1),
+         ap (λ r. r + (1 + d)) tail.2 ∙ charge n a b d ∙
+         ap (λ r. suc n + r) (add_assoc a b d))
+
+    pub partition : (q : Q) (h l : Policy Q) (k : ℕ) (xs : List X) →
+        Fits (ask q h l) xs (suc k) →
+        Split h l k (high q xs) (low q xs) (length xs) (total (ask q h l) xs)
+    partition q h l k [] ok = (tt,tt,refl)
+    partition q h l k (x ∷ xs) ok =
+        grow h l k (high q xs) (low q xs) (length xs) (total (ask q h l) xs) x (bit q x)
+            (partition q h l k xs ok.2) ok.0 ok.1
+
+    overflow : (t : Policy Q) (xs : List X) (k n : ℕ) → Fits t xs k →
+        n ≤ total t xs → k * length xs < n → ⊥
+    overflow t xs k n ok lo gap =
+        not-suc-le_self (k * length xs) (le_trans gap (le_trans lo (ceiling t xs k ok)))
+
+    -- Entry is the relation represented by the table. It may include
+    -- the implicit zero bound for every population and budget. Only
+    -- positive claims require a mixed population and split evidence.
+    -- Each split cites bounds on both filtered lists. A bound above
+    -- k times the list length certifies an impossible child, so the
+    -- other child can use zero. No numeric infinity is assumed.
+    mod _ (Entry : List X → ℕ → ℕ → Type 0) where
+        abbrev pub Reply : List X → ℕ → ℕ → Q → Type 0
+        Reply xs k n q =
+            (high q xs ≡ xs) ⊎ (low q xs ≡ xs) ⊎
+            ((a : ℕ) × (b : ℕ) × Entry (high q xs) k a × Entry (low q xs) k b ×
+             ((n ≤ length xs + (a + b)) ⊎ (k * length (high q xs) < a) ⊎
+                                           (k * length (low q xs) < b)))
+
+        abbrev pub Tests : List X → ℕ → ℕ → Type 0
+        Tests xs zero n = Unit {0}
+        Tests xs (suc k) n = (q : Q) → Reply xs k n q
+
+        abbrev pub Valid : Type 0
+        Valid = (xs : List X) (k n : ℕ) → Entry xs k n →
+            (n ≡ 0) ⊎ (Mixed xs × Tests xs k n)
+
+        abbrev pub Lower : Policy Q → Type 0
+        Lower t = (xs : List X) (k n : ℕ) → Entry xs k n → Fits t xs k → n ≤ total t xs
+
+        constant : (t : Policy Q) (xs ys : List X) (k n : ℕ) →
+            Lower t → Entry xs (suc k) n → Fits t ys k → ys ≡ xs → n ≤ total t ys
+        constant t xs ys k n ih node ok same =
+            ih ys (suc k) n (subst (λ zs. Entry zs (suc k) n) (sym same) node)
+                (raise t ys k ok)
+
+        combine : (xs : List X) (k n : ℕ) (q : Q) (h l : Policy Q) →
+            Lower h → Lower l → Entry xs (suc k) n →
+            Fits h (high q xs) k → Fits l (low q xs) k → Reply xs k n q →
+            n ≤ length xs + (total h (high q xs) + total l (low q xs))
+        combine xs k n q h l left right node fitH fitL (inl same) =
+            le_trans (constant h xs (high q xs) k n left node fitH same)
+                (le_trans (le-add_right (total h (high q xs)) (total l (low q xs)))
+                          (le-add_left (total h (high q xs) + total l (low q xs)) (length xs)))
+        combine xs k n q h l left right node fitH fitL (inr (inl same)) =
+            le_trans (constant l xs (low q xs) k n right node fitL same)
+                (le_trans (le-add_left (total l (low q xs)) (total h (high q xs)))
+                          (le-add_left (total h (high q xs) + total l (low q xs)) (length xs)))
+        combine xs k n q h l left right node fitH fitL (inr (inr parts)) =
+            let hi = left (high q xs) k parts.0 parts.2 fitH in
+            let lo = right (low q xs) k parts.1 parts.3 fitL in
+            elim parts.4 [
+                inl enough ↦ le_trans enough
+                    (add-le-add (le_refl (length xs)) (add-le-add hi lo))
+              | inr stop ↦ elim stop [
+                  inl gap ↦ absurd (overflow h (high q xs) k parts.0 fitH hi gap)
+                | inr gap ↦ absurd (overflow l (low q xs) k parts.1 fitL lo gap) ] ]
+
+        -- Induction on the competing policy permits an arbitrary number
+        -- of useless tests. A constant test reuses this very entry on the
+        -- smaller policy. Every other test uses both exact partitions.
+        pub lower : Valid → (t : Policy Q) → Lower t
+        lower valid (report b) xs k n node ok =
+            elim (valid xs k n node) [
+                inl z ↦ le_trans (le_of_eq z) zero-le
+              | inr p ↦ absurd (p.0 b k ok) ]
+        lower valid (ask q h l) xs zero n node ok =
+            elim (valid xs zero n node) [
+                inl z ↦ le_trans (le_of_eq z) zero-le
+              | inr p ↦ absurd (exhausted xs p.0 (ask q h l) ok) ]
+        lower valid (ask q h l) xs (suc k) n node ok =
+            let pair = partition q h l k xs ok in
+            elim (valid xs (suc k) n node) [
+                inl z ↦ le_trans (le_of_eq z) zero-le
+              | inr p ↦ le_trans
+                    (combine xs k n q h l (lower valid h) (lower valid l) node pair.0 pair.1 (p.1 q))
+                    (le_of_eq (sym pair.2)) ]
+
+        pub impossible : Valid → (xs : List X) (k n : ℕ) → Entry xs k n →
+            k * length xs < n → (t : Policy Q) → Fits t xs k → ⊥
+        impossible valid xs k n node gap t ok =
+            overflow t xs k n ok (lower valid t xs k n node ok) gap
+
+        -- To minimize mean reads at the best possible worst case, take
+        -- k from a separate minimax proof. The denominator is common to
+        -- all trees when xs is fixed and nonempty.
+        pub minimum : Valid → (xs : List X) (k n : ℕ) → Entry xs k n →
+            (p : Policy Q) → Fits p xs k → total p xs ≤ n →
+            (total p xs ≡ n) × ((t : Policy Q) → Fits t xs k → total p xs ≤ total t xs)
+        minimum valid xs k n node p ok upper =
+            (le_antisymm upper (lower valid p xs k n node ok),
+             λ t fits. le_trans upper (lower valid t xs k n node fits))

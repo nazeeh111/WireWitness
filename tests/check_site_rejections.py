@@ -191,6 +191,39 @@ WRITES = [
     ("Lib.antt", "model", "reference (λ b. update b x.0 x.1 x.2 (q b)) xs", "reference q xs"),
 ]
 
+READBACK = [
+    ("Lib.antt", "transfer", "((not blocked.2,x.0.2,x.1.2),u.2)", "((true,x.0.2,x.1.2),u.2)"),
+    ("Lib.antt", "source", "(seen x).3 && get_or ys 3 zeroes", "(seen x).3 && get_or ys 4 zeroes"),
+    (
+        "Lib.antt",
+        "recorded",
+        "observed = (false,false,true,true)",
+        "observed = (false,false,true,false)",
+    ),
+    (
+        "Lib.antt",
+        "rivals",
+        "rivals last markers = (swap,refl,refl,refl,refl)",
+        "rivals last markers = (other,refl,refl,refl,refl)",
+    ),
+    ("Lib.antt", "lower", "Forces xs → 3 ≤ length xs", "Forces xs → 4 ≤ length xs"),
+    ("Lib.antt", "final", "&& get_or ys 4 zeroes x.0.3", "&& get_or ys 3 zeroes x.0.3"),
+]
+
+AGGREGATE = [
+    ("Lib.antt", "ceiling", "total t xs ≤ k * length xs", "total t xs ≤ k"),
+    ("Lib.antt", "partition", "Fits (ask q h l) xs (suc k) →", "Fits (ask q h l) xs (suc (suc k)) →"),
+    ("Lib.antt", "constant", "(raise t ys k ok)", "ok"),
+    ("Lib.antt", "combine", "(n ≤ length xs + (a + b))", "(n ≤ suc (length xs) + (a + b))"),
+    (
+        "Lib.antt",
+        "impossible",
+        "k * length xs < n → (t : Policy Q)",
+        "k * length xs ≤ n → (t : Policy Q)",
+    ),
+    ("Lib.antt", "minimum", "total p xs ≤ total t xs", "suc (total p xs) ≤ total t xs"),
+]
+
 REASON = [
     ("Lib.antt", "test", "not lost && not (beq a b)", "not (beq a b)"),
     ("Lib.antt", "reference", "nor [] = true", "nor [] = false"),
@@ -497,6 +530,8 @@ if __name__ == "__main__":
         check(Path(name), "visits", VISITS)
         check(Path(name), "diagnose", DIAGNOSE)
         check(Path(name), "reason", REASON)
+        check(Path(name), "readback", READBACK)
+        check(Path(name), "aggregate", AGGREGATE)
         check(Path(name), "writes", WRITES)
         check(Path(name), "fetchcase", FETCHCASE)
         check(Path(name), "refill", REFILL)
