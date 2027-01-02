@@ -1,0 +1,1426 @@
+{
+  "after": {
+    "blind": {
+      "distribution": {
+        "3": 128
+      },
+      "leaves": 8,
+      "path": [
+        [
+          4,
+          1
+        ],
+        [
+          7,
+          0
+        ],
+        [
+          3,
+          1
+        ]
+      ],
+      "total": 384,
+      "worst": 3
+    },
+    "drive": 2498,
+    "events": 64,
+    "expert": {
+      "last_write": {
+        "distribution": {
+          "2": 64,
+          "3": 64
+        },
+        "leaves": 6,
+        "path": [
+          [
+            8,
+            0
+          ],
+          [
+            5,
+            1
+          ],
+          [
+            3,
+            1
+          ]
+        ],
+        "total": 320,
+        "worst": 3
+      }
+    },
+    "matching": 128,
+    "menu": [
+      "mark@0",
+      "pop@0",
+      "push@0",
+      "mark@1",
+      "pop@1",
+      "push@1",
+      "mark@2",
+      "pop@2",
+      "push@2",
+      "mark@3",
+      "pop@3",
+      "push@3"
+    ],
+    "prefix_clear_event": [
+      [
+        64,
+        64
+      ],
+      [
+        32,
+        32
+      ],
+      [
+        16,
+        16
+      ],
+      [
+        0,
+        16
+      ]
+    ],
+    "reference": {
+      "fixed": [
+        [
+          0,
+          3,
+          4,
+          6,
+          7
+        ],
+        [
+          0,
+          3,
+          4,
+          6,
+          8
+        ],
+        [
+          0,
+          3,
+          5,
+          6,
+          7
+        ],
+        [
+          0,
+          3,
+          5,
+          6,
+          8
+        ]
+      ],
+      "frontier": [
+        [
+          3,
+          3
+        ]
+      ],
+      "here": [
+        [
+          3,
+          4,
+          7
+        ],
+        [
+          3,
+          4,
+          8
+        ],
+        [
+          3,
+          5,
+          7
+        ],
+        [
+          3,
+          5,
+          8
+        ]
+      ],
+      "least_total_at_minimax": 320,
+      "states": 243
+    },
+    "tailored": [
+      {
+        "distribution": {
+          "3": 128
+        },
+        "leaves": 8,
+        "path": [
+          [
+            4,
+            1
+          ],
+          [
+            7,
+            0
+          ],
+          [
+            3,
+            1
+          ]
+        ],
+        "total": 384,
+        "worst": 3
+      }
+    ],
+    "vectors": 128
+  },
+  "data": {
+    "blind": {
+      "distribution": {
+        "1": 128,
+        "2": 128
+      },
+      "leaves": 3,
+      "path": [
+        [
+          3,
+          1
+        ],
+        [
+          6,
+          0
+        ]
+      ],
+      "total": 384,
+      "worst": 2
+    },
+    "drive": 924,
+    "events": 64,
+    "expert": {
+      "reverse": {
+        "distribution": {
+          "1": 128,
+          "2": 128
+        },
+        "leaves": 3,
+        "path": [
+          [
+            6,
+            0
+          ],
+          [
+            3,
+            1
+          ]
+        ],
+        "total": 384,
+        "worst": 2
+      }
+    },
+    "matching": 256,
+    "menu": [
+      "low6@0",
+      "upper2@0",
+      "low6@1",
+      "upper2@1",
+      "low6@2",
+      "upper2@2",
+      "low6@3",
+      "upper2@3"
+    ],
+    "prefix_clear_event": [
+      [
+        192,
+        64
+      ],
+      [
+        64,
+        64
+      ],
+      [
+        0,
+        64
+      ]
+    ],
+    "reference": {
+      "fixed": [
+        [
+          3,
+          6
+        ]
+      ],
+      "frontier": [
+        [
+          2,
+          2
+        ]
+      ],
+      "here": [
+        [
+          3,
+          6
+        ]
+      ],
+      "least_total_at_minimax": 384,
+      "states": 8
+    },
+    "tailored": [
+      {
+        "distribution": {
+          "1": 128,
+          "2": 128
+        },
+        "leaves": 3,
+        "path": [
+          [
+            3,
+            1
+          ],
+          [
+            6,
+            0
+          ]
+        ],
+        "total": 384,
+        "worst": 2
+      }
+    ],
+    "vectors": 256
+  },
+  "drain": {
+    "blind": {
+      "distribution": {
+        "3": 256,
+        "4": 256
+      },
+      "leaves": 12,
+      "path": [
+        [
+          4,
+          1
+        ],
+        [
+          7,
+          0
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          10,
+          1
+        ]
+      ],
+      "total": 1792,
+      "worst": 4
+    },
+    "drive": 2498,
+    "events": 128,
+    "expert": {
+      "last_write": {
+        "distribution": {
+          "1": 256,
+          "3": 128,
+          "4": 128
+        },
+        "leaves": 7,
+        "path": [
+          [
+            10,
+            1
+          ],
+          [
+            8,
+            0
+          ],
+          [
+            5,
+            1
+          ],
+          [
+            3,
+            1
+          ]
+        ],
+        "total": 1152,
+        "worst": 4
+      }
+    },
+    "matching": 512,
+    "menu": [
+      "mark@0",
+      "pop@0",
+      "push@0",
+      "mark@1",
+      "pop@1",
+      "push@1",
+      "mark@2",
+      "pop@2",
+      "push@2",
+      "mark@3",
+      "pop@3",
+      "push@3"
+    ],
+    "prefix_clear_event": [
+      [
+        384,
+        128
+      ],
+      [
+        192,
+        64
+      ],
+      [
+        96,
+        32
+      ],
+      [
+        32,
+        32
+      ],
+      [
+        0,
+        32
+      ]
+    ],
+    "reference": {
+      "fixed": [
+        [
+          0,
+          3,
+          4,
+          6,
+          7,
+          10
+        ],
+        [
+          0,
+          3,
+          4,
+          6,
+          8,
+          10
+        ],
+        [
+          0,
+          3,
+          5,
+          6,
+          7,
+          10
+        ],
+        [
+          0,
+          3,
+          5,
+          6,
+          8,
+          10
+        ]
+      ],
+      "frontier": [
+        [
+          4,
+          4
+        ]
+      ],
+      "here": [
+        [
+          3,
+          4,
+          7,
+          10
+        ],
+        [
+          3,
+          4,
+          8,
+          10
+        ],
+        [
+          3,
+          5,
+          7,
+          10
+        ],
+        [
+          3,
+          5,
+          8,
+          10
+        ]
+      ],
+      "least_total_at_minimax": 1152,
+      "states": 674
+    },
+    "tailored": [
+      {
+        "distribution": {
+          "3": 256,
+          "4": 256
+        },
+        "leaves": 12,
+        "path": [
+          [
+            4,
+            1
+          ],
+          [
+            7,
+            0
+          ],
+          [
+            3,
+            1
+          ],
+          [
+            10,
+            1
+          ]
+        ],
+        "total": 1792,
+        "worst": 4
+      }
+    ],
+    "vectors": 512
+  },
+  "fetch": {
+    "blind": {
+      "distribution": {
+        "2": 128,
+        "3": 384,
+        "4": 256
+      },
+      "leaves": 9,
+      "path": [
+        [
+          0,
+          0
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          5,
+          1
+        ],
+        [
+          10,
+          0
+        ]
+      ],
+      "total": 2432,
+      "worst": 4
+    },
+    "drive": 924,
+    "events": 192,
+    "expert": {
+      "middle": {
+        "distribution": {
+          "1": 384,
+          "3": 128,
+          "4": 256
+        },
+        "leaves": 7,
+        "path": [
+          [
+            10,
+            0
+          ],
+          [
+            3,
+            1
+          ],
+          [
+            5,
+            1
+          ]
+        ],
+        "total": 1792,
+        "worst": 4
+      },
+      "reverse": {
+        "distribution": {
+          "1": 384,
+          "3": 128,
+          "4": 256
+        },
+        "leaves": 7,
+        "path": [
+          [
+            10,
+            0
+          ],
+          [
+            6,
+            0
+          ],
+          [
+            3,
+            1
+          ],
+          [
+            5,
+            1
+          ]
+        ],
+        "total": 1792,
+        "worst": 4
+      }
+    },
+    "matching": 768,
+    "menu": [
+      "beat@0",
+      "low6@0",
+      "upper2@0",
+      "beat@1",
+      "low6@1",
+      "upper2@1",
+      "beat@2",
+      "low6@2",
+      "upper2@2",
+      "beat@3",
+      "low6@3",
+      "upper2@3"
+    ],
+    "prefix_clear_event": [
+      [
+        576,
+        192
+      ],
+      [
+        384,
+        128
+      ],
+      [
+        192,
+        64
+      ],
+      [
+        64,
+        64
+      ],
+      [
+        0,
+        64
+      ]
+    ],
+    "reference": {
+      "fixed": [
+        [
+          0,
+          2,
+          3,
+          5,
+          8,
+          10
+        ],
+        [
+          0,
+          2,
+          5,
+          6,
+          8,
+          10
+        ],
+        [
+          2,
+          3,
+          5,
+          6,
+          8,
+          10
+        ]
+      ],
+      "frontier": [
+        [
+          4,
+          3
+        ]
+      ],
+      "here": [
+        [
+          3,
+          5,
+          10
+        ]
+      ],
+      "least_total_at_minimax": 1792,
+      "states": 530
+    },
+    "tailored": [
+      {
+        "distribution": {
+          "2": 128,
+          "3": 384,
+          "4": 256
+        },
+        "leaves": 9,
+        "path": [
+          [
+            3,
+            1
+          ],
+          [
+            5,
+            1
+          ],
+          [
+            10,
+            0
+          ]
+        ],
+        "total": 2432,
+        "worst": 4
+      }
+    ],
+    "vectors": 768
+  },
+  "fresh": {
+    "blind": {
+      "distribution": {
+        "2": 256,
+        "3": 256
+      },
+      "leaves": 6,
+      "path": [
+        [
+          0,
+          0
+        ],
+        [
+          5,
+          1
+        ],
+        [
+          10,
+          0
+        ]
+      ],
+      "total": 1280,
+      "worst": 3
+    },
+    "drive": 924,
+    "events": 128,
+    "expert": {
+      "reverse": {
+        "distribution": {
+          "1": 256,
+          "3": 256
+        },
+        "leaves": 5,
+        "path": [
+          [
+            10,
+            0
+          ],
+          [
+            3,
+            1
+          ],
+          [
+            5,
+            1
+          ]
+        ],
+        "total": 1024,
+        "worst": 3
+      }
+    },
+    "matching": 512,
+    "menu": [
+      "beat@0",
+      "low6@0",
+      "upper2@0",
+      "beat@1",
+      "low6@1",
+      "upper2@1",
+      "beat@2",
+      "low6@2",
+      "upper2@2",
+      "beat@3",
+      "low6@3",
+      "upper2@3"
+    ],
+    "prefix_clear_event": [
+      [
+        384,
+        128
+      ],
+      [
+        192,
+        64
+      ],
+      [
+        64,
+        64
+      ],
+      [
+        0,
+        64
+      ]
+    ],
+    "reference": {
+      "fixed": [
+        [
+          0,
+          2,
+          5,
+          10
+        ],
+        [
+          2,
+          3,
+          5,
+          10
+        ]
+      ],
+      "frontier": [
+        [
+          3,
+          3
+        ]
+      ],
+      "here": [
+        [
+          0,
+          5,
+          10
+        ],
+        [
+          3,
+          5,
+          10
+        ]
+      ],
+      "least_total_at_minimax": 1024,
+      "states": 74
+    },
+    "tailored": [
+      {
+        "distribution": {
+          "2": 256,
+          "3": 256
+        },
+        "leaves": 6,
+        "path": [
+          [
+            0,
+            0
+          ],
+          [
+            5,
+            1
+          ],
+          [
+            10,
+            0
+          ]
+        ],
+        "total": 1280,
+        "worst": 3
+      }
+    ],
+    "vectors": 512
+  },
+  "held": {
+    "blind": {
+      "distribution": {
+        "1": 128,
+        "2": 128
+      },
+      "leaves": 3,
+      "path": [
+        [
+          5,
+          1
+        ],
+        [
+          10,
+          0
+        ]
+      ],
+      "total": 384,
+      "worst": 2
+    },
+    "drive": 924,
+    "events": 64,
+    "expert": {
+      "reverse": {
+        "distribution": {
+          "1": 128,
+          "2": 128
+        },
+        "leaves": 3,
+        "path": [
+          [
+            10,
+            0
+          ],
+          [
+            5,
+            1
+          ]
+        ],
+        "total": 384,
+        "worst": 2
+      }
+    },
+    "matching": 256,
+    "menu": [
+      "beat@0",
+      "low6@0",
+      "upper2@0",
+      "beat@1",
+      "low6@1",
+      "upper2@1",
+      "beat@2",
+      "low6@2",
+      "upper2@2",
+      "beat@3",
+      "low6@3",
+      "upper2@3"
+    ],
+    "prefix_clear_event": [
+      [
+        192,
+        64
+      ],
+      [
+        64,
+        64
+      ],
+      [
+        0,
+        64
+      ]
+    ],
+    "reference": {
+      "fixed": [
+        [
+          5,
+          10
+        ]
+      ],
+      "frontier": [
+        [
+          2,
+          2
+        ]
+      ],
+      "here": [
+        [
+          5,
+          10
+        ]
+      ],
+      "least_total_at_minimax": 384,
+      "states": 8
+    },
+    "tailored": [
+      {
+        "distribution": {
+          "1": 128,
+          "2": 128
+        },
+        "leaves": 3,
+        "path": [
+          [
+            5,
+            1
+          ],
+          [
+            10,
+            0
+          ]
+        ],
+        "total": 384,
+        "worst": 2
+      }
+    ],
+    "vectors": 256
+  },
+  "queue": {
+    "blind": {
+      "distribution": {
+        "2": 24,
+        "3": 24,
+        "4": 35,
+        "5": 51
+      },
+      "leaves": 14,
+      "path": [
+        [
+          1,
+          1
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          5,
+          1
+        ],
+        [
+          9,
+          1
+        ]
+      ],
+      "total": 515,
+      "worst": 5
+    },
+    "drive": 25735,
+    "events": 56,
+    "expert": {
+      "count": {
+        "distribution": {
+          "1": 45,
+          "3": 12,
+          "4": 26,
+          "5": 51
+        },
+        "leaves": 11,
+        "path": [
+          [
+            9,
+            1
+          ],
+          [
+            1,
+            1
+          ],
+          [
+            3,
+            1
+          ],
+          [
+            5,
+            1
+          ]
+        ],
+        "total": 440,
+        "worst": 5
+      },
+      "shortcut": {
+        "distribution": {
+          "2": 46,
+          "3": 15,
+          "4": 8,
+          "5": 18,
+          "6": 32,
+          "7": 15
+        },
+        "leaves": 23,
+        "path": [
+          [
+            2,
+            0
+          ],
+          [
+            4,
+            0
+          ]
+        ],
+        "total": 556,
+        "worst": 7
+      }
+    },
+    "matching": 134,
+    "menu": [
+      "pulse0@0",
+      "pulse1@0",
+      "pulse0@1",
+      "pulse1@1",
+      "pulse0@2",
+      "pulse1@2",
+      "pulse0@3",
+      "pulse1@3",
+      "pulse0@4",
+      "pulse1@4"
+    ],
+    "prefix_clear_event": [
+      [
+        78,
+        56
+      ],
+      [
+        33,
+        42
+      ],
+      [
+        12,
+        28
+      ],
+      [
+        3,
+        14
+      ],
+      [
+        0,
+        14
+      ]
+    ],
+    "reference": {
+      "fixed": [
+        [
+          1,
+          3,
+          5,
+          7,
+          9
+        ]
+      ],
+      "frontier": [
+        [
+          5,
+          4
+        ],
+        [
+          7,
+          2
+        ]
+      ],
+      "here": [
+        [
+          2,
+          4
+        ],
+        [
+          2,
+          6
+        ],
+        [
+          4,
+          6
+        ]
+      ],
+      "least_total_at_minimax": 440,
+      "states": 3809
+    },
+    "tailored": [
+      {
+        "distribution": {
+          "2": 24,
+          "3": 24,
+          "4": 35,
+          "5": 51
+        },
+        "leaves": 14,
+        "path": [
+          [
+            1,
+            1
+          ],
+          [
+            3,
+            1
+          ],
+          [
+            5,
+            1
+          ],
+          [
+            9,
+            1
+          ]
+        ],
+        "total": 515,
+        "worst": 5
+      },
+      {
+        "distribution": {
+          "2": 16,
+          "3": 16,
+          "4": 24,
+          "5": 28,
+          "6": 35,
+          "7": 15
+        },
+        "leaves": 29,
+        "path": [
+          [
+            2,
+            0
+          ],
+          [
+            4,
+            0
+          ]
+        ],
+        "total": 631,
+        "worst": 7
+      }
+    ],
+    "vectors": 134
+  },
+  "readback": {
+    "blind": {
+      "distribution": {
+        "3": 128
+      },
+      "leaves": 8,
+      "path": [
+        [
+          1,
+          0
+        ],
+        [
+          7,
+          1
+        ],
+        [
+          2,
+          1
+        ]
+      ],
+      "total": 384,
+      "worst": 3
+    },
+    "drive": 242,
+    "events": 64,
+    "expert": {
+      "last_write": {
+        "distribution": {
+          "3": 128
+        },
+        "leaves": 8,
+        "path": [
+          [
+            7,
+            1
+          ],
+          [
+            3,
+            1
+          ],
+          [
+            2,
+            1
+          ]
+        ],
+        "total": 384,
+        "worst": 3
+      }
+    },
+    "matching": 128,
+    "menu": [
+      "mark@0",
+      "slot@0",
+      "mark@1",
+      "slot@1",
+      "mark@2",
+      "slot@2",
+      "mark@3",
+      "slot@3"
+    ],
+    "prefix_clear_event": [
+      [
+        64,
+        64
+      ],
+      [
+        32,
+        32
+      ],
+      [
+        16,
+        16
+      ],
+      [
+        0,
+        16
+      ]
+    ],
+    "reference": {
+      "fixed": [
+        [
+          0,
+          1,
+          2,
+          7
+        ],
+        [
+          0,
+          2,
+          3,
+          7
+        ]
+      ],
+      "frontier": [
+        [
+          3,
+          3
+        ]
+      ],
+      "here": [
+        [
+          1,
+          2,
+          7
+        ],
+        [
+          2,
+          3,
+          7
+        ]
+      ],
+      "least_total_at_minimax": 384,
+      "states": 81
+    },
+    "tailored": [
+      {
+        "distribution": {
+          "3": 128
+        },
+        "leaves": 8,
+        "path": [
+          [
+            1,
+            0
+          ],
+          [
+            7,
+            1
+          ],
+          [
+            2,
+            1
+          ]
+        ],
+        "total": 384,
+        "worst": 3
+      }
+    ],
+    "vectors": 128
+  },
+  "spare": {
+    "blind": {
+      "distribution": {
+        "3": 64
+      },
+      "leaves": 8,
+      "path": [
+        [
+          3,
+          1
+        ],
+        [
+          5,
+          0
+        ],
+        [
+          2,
+          1
+        ]
+      ],
+      "total": 192,
+      "worst": 3
+    },
+    "drive": 2498,
+    "events": 64,
+    "expert": {
+      "last_write": {
+        "distribution": {
+          "2": 32,
+          "3": 32
+        },
+        "leaves": 6,
+        "path": [
+          [
+            5,
+            0
+          ],
+          [
+            3,
+            1
+          ],
+          [
+            2,
+            1
+          ]
+        ],
+        "total": 160,
+        "worst": 3
+      }
+    },
+    "matching": 128,
+    "menu": [
+      "mark@0",
+      "push@0",
+      "mark@1",
+      "push@1",
+      "mark@2",
+      "push@2",
+      "mark@3",
+      "push@3"
+    ],
+    "prefix_clear_event": [
+      [
+        64,
+        64
+      ],
+      [
+        32,
+        32
+      ],
+      [
+        16,
+        16
+      ],
+      [
+        0,
+        16
+      ]
+    ],
+    "reference": {
+      "fixed": [
+        [
+          0,
+          2,
+          3,
+          4,
+          5
+        ]
+      ],
+      "frontier": [
+        [
+          3,
+          3
+        ]
+      ],
+      "here": [
+        [
+          2,
+          3,
+          5
+        ]
+      ],
+      "least_total_at_minimax": 160,
+      "states": 243
+    },
+    "tailored": [
+      {
+        "distribution": {
+          "3": 64
+        },
+        "leaves": 8,
+        "path": [
+          [
+            3,
+            1
+          ],
+          [
+            5,
+            0
+          ],
+          [
+            2,
+            1
+          ]
+        ],
+        "total": 192,
+        "worst": 3
+      }
+    ],
+    "vectors": 64
+  }
+}
