@@ -1,0 +1,800 @@
+{
+  "source": "50abada4698e4442b9db8043c0d71ff166d1da9a",
+  "workflow_commit": "10130ec44b53528993b2afae404df67f6e20d467",
+  "run": 53226523711,
+  "job": 164829355075,
+  "calibration": "Post samples use the final level within the same simulated timestamp. The first run with pre-edge samples only lives in fetch/first.json. The condition labelled unsafe omits the beat wire and does not assume a hold. One Linux Actions run at the indicated commit, 120 seconds per analysis or check, 100,000 default proof nodes. Times exclude replay. The sha or transcript field is SHA-256 of closed.ww.",
+  "conditions": {
+    "unstable": {
+      "bytes": 4990,
+      "cmd": [
+        "./ww",
+        "diagnose",
+        "build/fetch/project.json",
+        "build/fetch/fetch.vcd",
+        "--scope",
+        "bench.scope",
+        "--skip",
+        "1",
+        "--reset-net",
+        "bench.scope.rst",
+        "--timeout",
+        "120",
+        "--json",
+        "--probe",
+        "complete=bench.scope.complete",
+        "--probe",
+        "upper2=bench.scope.upper2",
+        "--probe",
+        "low6=bench.scope.low6",
+        "--post",
+        "complete@1"
+      ],
+      "code": 0,
+      "known_bits": 13,
+      "ms": 130,
+      "post_contract": {
+        "held_inputs": [],
+        "other_data_inputs": "independent_of_pre_edge_and_next_cycle",
+        "reset": "inactive",
+        "state": "after_one_rising_edge",
+        "timing": "settled_within_same_vcd_timestamp"
+      },
+      "post_samples": [
+        {
+          "cycle": 1,
+          "signal": "complete",
+          "time": 25000,
+          "value": 1
+        }
+      ],
+      "proof": "rattle",
+      "questions": 2,
+      "reason": [],
+      "replay": true,
+      "status": "ambiguous",
+      "transcript": "a82bc3c241f086766dc1bbdd0b7cbc12acd141846ded315ba2b1c4999b9f13a0",
+      "witnesses": {
+        "bad": {
+          "beat": [
+            "0",
+            "1",
+            "0",
+            "1"
+          ],
+          "complete": [
+            "0",
+            "0",
+            "0",
+            "1"
+          ],
+          "low6": [
+            "1",
+            "0",
+            "1",
+            "0"
+          ],
+          "upper2": [
+            "0",
+            "1",
+            "1",
+            "0"
+          ],
+          "word": [
+            "00000000000100110000000001000000",
+            "00000000011011110000000000000000",
+            "00000000010000000000000001101111",
+            "00000000000000000000000001101111"
+          ]
+        },
+        "clear": {
+          "beat": [
+            "1",
+            "0",
+            "0",
+            "1"
+          ],
+          "complete": [
+            "0",
+            "0",
+            "0",
+            "1"
+          ],
+          "low6": [
+            "1",
+            "0",
+            "1",
+            "0"
+          ],
+          "upper2": [
+            "0",
+            "1",
+            "1",
+            "0"
+          ],
+          "word": [
+            "00000000000100110000000001000000",
+            "00000000000000000000000000010011",
+            "00000000010000000000000000010011",
+            "00000000000000000000000000010011"
+          ]
+        }
+      }
+    },
+    "reason": {
+      "bytes": 57909,
+      "certificate_path": "optimum",
+      "cmd": [
+        "./ww",
+        "diagnose",
+        "build/fetch/project.json",
+        "build/fetch/fetch.vcd",
+        "--scope",
+        "bench.scope",
+        "--skip",
+        "1",
+        "--reset-net",
+        "bench.scope.rst",
+        "--timeout",
+        "120",
+        "--json",
+        "--probe",
+        "complete=bench.scope.complete",
+        "--probe",
+        "upper2=bench.scope.upper2",
+        "--probe",
+        "low6=bench.scope.low6",
+        "--post",
+        "complete@1",
+        "--hold",
+        "beat",
+        "--minimum"
+      ],
+      "code": 0,
+      "known_bits": 13,
+      "ms": 367,
+      "post_contract": {
+        "held_inputs": [
+          "beat"
+        ],
+        "other_data_inputs": "independent_of_pre_edge_and_next_cycle",
+        "reset": "inactive",
+        "state": "after_one_rising_edge",
+        "timing": "settled_within_same_vcd_timestamp"
+      },
+      "post_samples": [
+        {
+          "cycle": 1,
+          "signal": "complete",
+          "time": 25000,
+          "value": 1
+        }
+      ],
+      "proof": "rattle",
+      "questions": 28,
+      "reason": [
+        {
+          "cycle": 1,
+          "signal": "upper2",
+          "value": 1
+        },
+        {
+          "cycle": 1,
+          "phase": "post",
+          "signal": "complete",
+          "value": 1
+        },
+        {
+          "cycle": 3,
+          "signal": "complete",
+          "value": 1
+        },
+        {
+          "cycle": 3,
+          "signal": "low6",
+          "value": 0
+        }
+      ],
+      "replay": true,
+      "size": 4,
+      "status": "failure",
+      "transcript": "495675dbb6f1a9d955237fa2a832165db9ffe9313d38647b33e30075a6e4cf23"
+    },
+    "settled": {
+      "all_readings_status": "failure",
+      "bytes": 60701,
+      "cmd": [
+        "./ww",
+        "resolve",
+        "build/fetch/project.json",
+        "build/fetch/fetch.vcd",
+        "--scope",
+        "bench.scope",
+        "--skip",
+        "1",
+        "--reset-net",
+        "bench.scope.rst",
+        "--timeout",
+        "120",
+        "--json",
+        "--available",
+        "upper2=bench.scope.upper2",
+        "--available",
+        "low6=bench.scope.low6",
+        "--post",
+        "complete@1",
+        "--hold",
+        "beat",
+        "--frontier"
+      ],
+      "code": 0,
+      "fixed_cost": 2,
+      "fixed_readings": [
+        3,
+        6
+      ],
+      "frontier": [
+        {
+          "lower_nodes": 14,
+          "offset": 7,
+          "path": [
+            [
+              3,
+              1
+            ],
+            [
+              6,
+              0
+            ]
+          ],
+          "spent": 2,
+          "through": 8,
+          "tree": [
+            3,
+            false,
+            [
+              6,
+              true,
+              false
+            ]
+          ],
+          "worst": 2
+        }
+      ],
+      "known_bits": 5,
+      "ms": 526,
+      "path": [
+        [
+          3,
+          1
+        ],
+        [
+          6,
+          0
+        ]
+      ],
+      "post_contract": {
+        "held_inputs": [
+          "beat"
+        ],
+        "other_data_inputs": "independent_of_pre_edge_and_next_cycle",
+        "reset": "inactive",
+        "state": "after_one_rising_edge",
+        "timing": "settled_within_same_vcd_timestamp"
+      },
+      "post_samples": [
+        {
+          "cycle": 1,
+          "signal": "complete",
+          "time": 25000,
+          "value": 1
+        }
+      ],
+      "proof": "rattle",
+      "questions": 47,
+      "replay": true,
+      "spent": 2,
+      "status": "failure",
+      "transcript": "ffece0ef0fcbd8e322e9f921be63f699f788e9e3a68eb27cea0f1bc3ca9f97c7",
+      "tree": [
+        3,
+        false,
+        [
+          6,
+          true,
+          false
+        ]
+      ],
+      "worst_cost": 2
+    },
+    "unsafe": {
+      "all_readings_status": "ambiguous",
+      "bytes": 17400,
+      "cmd": [
+        "./ww",
+        "resolve",
+        "build/fetch/project.json",
+        "build/fetch/fetch.vcd",
+        "--scope",
+        "bench.scope",
+        "--skip",
+        "1",
+        "--reset-net",
+        "bench.scope.rst",
+        "--timeout",
+        "120",
+        "--json",
+        "--available",
+        "upper2=bench.scope.upper2",
+        "--available",
+        "low6=bench.scope.low6",
+        "--post",
+        "complete@1"
+      ],
+      "code": 0,
+      "fixed_cost": null,
+      "fixed_readings": null,
+      "known_bits": 5,
+      "ms": 182,
+      "post_contract": {
+        "held_inputs": [],
+        "other_data_inputs": "independent_of_pre_edge_and_next_cycle",
+        "reset": "inactive",
+        "state": "after_one_rising_edge",
+        "timing": "settled_within_same_vcd_timestamp"
+      },
+      "post_samples": [
+        {
+          "cycle": 1,
+          "signal": "complete",
+          "time": 25000,
+          "value": 1
+        }
+      ],
+      "proof": "rattle",
+      "questions": 6,
+      "replay": true,
+      "spent": 0,
+      "status": "hidden",
+      "transcript": "0da4c2ac95c6f719bec9bbf327bf92709046e7e7e85f6370a9942a1c735594b5",
+      "tree": null,
+      "worst_cost": null
+    },
+    "no_ack": {
+      "all_readings_status": "ambiguous",
+      "bytes": 17170,
+      "cmd": [
+        "./ww",
+        "resolve",
+        "build/fetch/project.json",
+        "build/fetch/fetch.vcd",
+        "--scope",
+        "bench.scope",
+        "--skip",
+        "1",
+        "--reset-net",
+        "bench.scope.rst",
+        "--timeout",
+        "120",
+        "--json",
+        "--available",
+        "upper2=bench.scope.upper2",
+        "--available",
+        "low6=bench.scope.low6"
+      ],
+      "code": 0,
+      "fixed_cost": null,
+      "fixed_readings": null,
+      "known_bits": 4,
+      "ms": 180,
+      "proof": "rattle",
+      "questions": 6,
+      "replay": true,
+      "spent": 0,
+      "status": "hidden",
+      "transcript": "cc548161823ec4d8d5276095198b3ee48d60a9207bdffa105b1cad54ac0692fc",
+      "tree": null,
+      "worst_cost": null
+    },
+    "held": {
+      "all_readings_status": "failure",
+      "bytes": 61754,
+      "cmd": [
+        "./ww",
+        "resolve",
+        "build/fetch/project.json",
+        "build/fetch/fetch.vcd",
+        "--scope",
+        "bench.scope",
+        "--skip",
+        "1",
+        "--reset-net",
+        "bench.scope.rst",
+        "--timeout",
+        "120",
+        "--json",
+        "--available",
+        "beat=bench.scope.beat",
+        "--available",
+        "upper2=bench.scope.upper2",
+        "--available",
+        "low6=bench.scope.low6",
+        "--post",
+        "complete@1",
+        "--hold",
+        "beat",
+        "--frontier"
+      ],
+      "code": 0,
+      "fixed_cost": 2,
+      "fixed_readings": [
+        5,
+        10
+      ],
+      "frontier": [
+        {
+          "lower_nodes": 14,
+          "offset": 11,
+          "path": [
+            [
+              5,
+              1
+            ],
+            [
+              10,
+              0
+            ]
+          ],
+          "spent": 2,
+          "through": 12,
+          "tree": [
+            5,
+            false,
+            [
+              10,
+              true,
+              false
+            ]
+          ],
+          "worst": 2
+        }
+      ],
+      "known_bits": 5,
+      "ms": 508,
+      "path": [
+        [
+          5,
+          1
+        ],
+        [
+          10,
+          0
+        ]
+      ],
+      "post_contract": {
+        "held_inputs": [
+          "beat"
+        ],
+        "other_data_inputs": "independent_of_pre_edge_and_next_cycle",
+        "reset": "inactive",
+        "state": "after_one_rising_edge",
+        "timing": "settled_within_same_vcd_timestamp"
+      },
+      "post_samples": [
+        {
+          "cycle": 1,
+          "signal": "complete",
+          "time": 25000,
+          "value": 1
+        }
+      ],
+      "proof": "rattle",
+      "questions": 47,
+      "replay": true,
+      "spent": 2,
+      "status": "failure",
+      "transcript": "019e56d548d7fa23deb002db3ebf277a3a9280a925bc46683df90a137686f9f0",
+      "tree": [
+        5,
+        false,
+        [
+          10,
+          true,
+          false
+        ]
+      ],
+      "worst_cost": 2
+    },
+    "unheld": {
+      "all_readings_status": "failure",
+      "bytes": 108524,
+      "cmd": [
+        "./ww",
+        "resolve",
+        "build/fetch/project.json",
+        "build/fetch/fetch.vcd",
+        "--scope",
+        "bench.scope",
+        "--skip",
+        "1",
+        "--reset-net",
+        "bench.scope.rst",
+        "--timeout",
+        "120",
+        "--json",
+        "--available",
+        "beat=bench.scope.beat",
+        "--available",
+        "upper2=bench.scope.upper2",
+        "--available",
+        "low6=bench.scope.low6",
+        "--post",
+        "complete@1",
+        "--frontier"
+      ],
+      "code": 0,
+      "fixed_cost": 4,
+      "fixed_readings": [
+        0,
+        2,
+        5,
+        10
+      ],
+      "frontier": [
+        {
+          "lower_nodes": 60,
+          "offset": 10,
+          "path": [
+            [
+              0,
+              0
+            ],
+            [
+              5,
+              1
+            ],
+            [
+              10,
+              0
+            ]
+          ],
+          "spent": 3,
+          "through": 12,
+          "tree": [
+            0,
+            [
+              5,
+              false,
+              [
+                10,
+                true,
+                false
+              ]
+            ],
+            [
+              2,
+              false,
+              [
+                10,
+                true,
+                false
+              ]
+            ]
+          ],
+          "worst": 3
+        }
+      ],
+      "known_bits": 5,
+      "ms": 560,
+      "path": [
+        [
+          0,
+          0
+        ],
+        [
+          5,
+          1
+        ],
+        [
+          10,
+          0
+        ]
+      ],
+      "post_contract": {
+        "held_inputs": [],
+        "other_data_inputs": "independent_of_pre_edge_and_next_cycle",
+        "reset": "inactive",
+        "state": "after_one_rising_edge",
+        "timing": "settled_within_same_vcd_timestamp"
+      },
+      "post_samples": [
+        {
+          "cycle": 1,
+          "signal": "complete",
+          "time": 25000,
+          "value": 1
+        }
+      ],
+      "proof": "rattle",
+      "questions": 55,
+      "replay": true,
+      "spent": 3,
+      "status": "failure",
+      "transcript": "6f2824d6cc49b418fac149cc7bf46dcfdbe17bd5a21bc348cebed4d6fa22e1be",
+      "tree": [
+        0,
+        [
+          5,
+          false,
+          [
+            10,
+            true,
+            false
+          ]
+        ],
+        [
+          2,
+          false,
+          [
+            10,
+            true,
+            false
+          ]
+        ]
+      ],
+      "worst_cost": 3
+    },
+    "pre": {
+      "all_readings_status": "failure",
+      "bytes": 181257,
+      "cmd": [
+        "./ww",
+        "resolve",
+        "build/fetch/project.json",
+        "build/fetch/fetch.vcd",
+        "--scope",
+        "bench.scope",
+        "--skip",
+        "1",
+        "--reset-net",
+        "bench.scope.rst",
+        "--timeout",
+        "120",
+        "--json",
+        "--available",
+        "beat=bench.scope.beat",
+        "--available",
+        "upper2=bench.scope.upper2",
+        "--available",
+        "low6=bench.scope.low6",
+        "--frontier"
+      ],
+      "code": 0,
+      "fixed_cost": 6,
+      "fixed_readings": [
+        0,
+        2,
+        3,
+        5,
+        8,
+        10
+      ],
+      "frontier": [
+        {
+          "lower_nodes": 420,
+          "offset": 10,
+          "path": [
+            [
+              3,
+              1
+            ],
+            [
+              5,
+              1
+            ],
+            [
+              10,
+              0
+            ]
+          ],
+          "spent": 3,
+          "through": 12,
+          "tree": [
+            3,
+            [
+              0,
+              [
+                8,
+                false,
+                [
+                  10,
+                  true,
+                  false
+                ]
+              ],
+              [
+                2,
+                false,
+                [
+                  10,
+                  true,
+                  false
+                ]
+              ]
+            ],
+            [
+              5,
+              false,
+              [
+                10,
+                true,
+                false
+              ]
+            ]
+          ],
+          "worst": 4
+        }
+      ],
+      "known_bits": 4,
+      "ms": 1223,
+      "path": [
+        [
+          0,
+          0
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          5,
+          1
+        ],
+        [
+          10,
+          0
+        ]
+      ],
+      "proof": "rattle",
+      "questions": 84,
+      "replay": true,
+      "spent": 4,
+      "status": "failure",
+      "transcript": "8d60a5d8c3439ba2e63db1643e5ab71940d75f804e463a37c05d6ccb1d602e16",
+      "tree": [
+        0,
+        [
+          3,
+          [
+            8,
+            false,
+            [
+              10,
+              true,
+              false
+            ]
+          ],
+          [
+            5,
+            false,
+            [
+              10,
+              true,
+              false
+            ]
+          ]
+        ],
+        [
+          2,
+          false,
+          [
+            10,
+            true,
+            false
+          ]
+        ]
+      ],
+      "worst_cost": 4
+    }
+  }
+}

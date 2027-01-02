@@ -1,0 +1,1098 @@
+{
+  "source": "3dd73ef73405ab9d96dd99353ba568d9220c089a",
+  "workflow_commit": "6323e64a97e06dfabb3c373a39b4a9df398557d1",
+  "run": 53230592018,
+  "job": 164842521092,
+  "calibration": "First recheck of all six refused calls in drain/first.json, then two runs without pop. A separate full monitor attempt exposed an empty-head context comparison in Icarus, retained below. The monitor project replaced observed with push, pop, mark only. One Linux Actions run at the indicated commit, 120 seconds per analysis or check, 100,000 default proof nodes. Times exclude replay. The sha or transcript field is SHA-256 of closed.ww.",
+  "conditions": {
+    "no_pop_after": {
+      "all_readings_status": "failure",
+      "bytes": 99131,
+      "cmd": [
+        "./ww",
+        "resolve",
+        "build/drain/project.json",
+        "build/drain/drain.vcd",
+        "--scope",
+        "bench.scope",
+        "--skip",
+        "1",
+        "--reset-net",
+        "bench.scope.rst",
+        "--timeout",
+        "120",
+        "--json",
+        "--available",
+        "push=bench.scope.push",
+        "--available",
+        "mark=bench.scope.mark",
+        "--post",
+        "empty@3",
+        "--frontier"
+      ],
+      "code": 0,
+      "fixed_cost": 5,
+      "fixed_readings": [
+        0,
+        2,
+        3,
+        4,
+        5
+      ],
+      "frontier": [
+        {
+          "lower_nodes": 155,
+          "offset": 6,
+          "path": [
+            [
+              3,
+              1
+            ],
+            [
+              5,
+              0
+            ],
+            [
+              2,
+              1
+            ]
+          ],
+          "spent": 3,
+          "through": 8,
+          "tree": [
+            3,
+            [
+              5,
+              [
+                0,
+                false,
+                true
+              ],
+              [
+                4,
+                false,
+                true
+              ]
+            ],
+            [
+              5,
+              [
+                2,
+                false,
+                true
+              ],
+              [
+                4,
+                false,
+                true
+              ]
+            ]
+          ],
+          "worst": 3
+        }
+      ],
+      "known_bits": 9,
+      "ms": 689,
+      "path": [
+        [
+          3,
+          1
+        ],
+        [
+          5,
+          0
+        ],
+        [
+          2,
+          1
+        ]
+      ],
+      "post_contract": {
+        "held_inputs": [],
+        "other_data_inputs": "independent_of_pre_edge_and_next_cycle",
+        "reset": "inactive",
+        "state": "after_one_rising_edge",
+        "timing": "settled_within_same_vcd_timestamp"
+      },
+      "post_samples": [
+        {
+          "cycle": 3,
+          "signal": "empty",
+          "time": 45000,
+          "value": 1
+        }
+      ],
+      "proof": "rattle",
+      "questions": 204,
+      "replay": true,
+      "spent": 3,
+      "status": "failure",
+      "transcript": "f339e0ba96ce7d981a53a67604b87d93aa582873003f77351e5aaf367c4adfc8",
+      "tree": [
+        3,
+        [
+          5,
+          [
+            0,
+            false,
+            true
+          ],
+          [
+            4,
+            false,
+            true
+          ]
+        ],
+        [
+          5,
+          [
+            2,
+            false,
+            true
+          ],
+          [
+            4,
+            false,
+            true
+          ]
+        ]
+      ],
+      "worst_cost": 3,
+      "write_checks": [
+        {
+          "question": 109,
+          "register": "queue.mem[0]",
+          "wire": 12,
+          "x_inputs": 2
+        },
+        {
+          "question": 110,
+          "register": "queue.mem[1]",
+          "wire": 14,
+          "x_inputs": 2
+        }
+      ]
+    },
+    "no_pop": {
+      "all_readings_status": "ambiguous",
+      "bytes": 10587,
+      "cmd": [
+        "./ww",
+        "resolve",
+        "build/drain/project.json",
+        "build/drain/drain.vcd",
+        "--scope",
+        "bench.scope",
+        "--skip",
+        "1",
+        "--reset-net",
+        "bench.scope.rst",
+        "--timeout",
+        "120",
+        "--json",
+        "--available",
+        "push=bench.scope.push",
+        "--available",
+        "mark=bench.scope.mark"
+      ],
+      "code": 0,
+      "fixed_cost": null,
+      "fixed_readings": null,
+      "known_bits": 8,
+      "ms": 258,
+      "proof": "rattle",
+      "questions": 8,
+      "replay": true,
+      "spent": 0,
+      "status": "hidden",
+      "transcript": "a41638142cb07dda4d9517320f07ed4ac48ebc64baf03dd2bb19e6537bef5729",
+      "tree": null,
+      "worst_cost": null,
+      "write_checks": [
+        {
+          "question": 4,
+          "register": "queue.mem[0]",
+          "wire": 12,
+          "x_inputs": 2
+        },
+        {
+          "question": 5,
+          "register": "queue.mem[1]",
+          "wire": 14,
+          "x_inputs": 2
+        }
+      ]
+    },
+    "priority": {
+      "all_readings_status": "failure",
+      "bytes": 105448,
+      "cmd": [
+        "./ww",
+        "resolve",
+        "build/drain/project.json",
+        "build/drain/drain.vcd",
+        "--scope",
+        "bench.scope",
+        "--skip",
+        "1",
+        "--reset-net",
+        "bench.scope.rst",
+        "--timeout",
+        "120",
+        "--json",
+        "--available",
+        "push=bench.scope.push",
+        "--available",
+        "pop=bench.scope.pop",
+        "--available",
+        "mark=bench.scope.mark",
+        "--post",
+        "empty@3",
+        "--frontier"
+      ],
+      "code": 0,
+      "fixed_cost": 5,
+      "fixed_readings": [
+        0,
+        3,
+        4,
+        6,
+        7
+      ],
+      "frontier": [
+        {
+          "lower_nodes": 139,
+          "offset": 10,
+          "path": [
+            [
+              4,
+              1
+            ],
+            [
+              7,
+              0
+            ],
+            [
+              3,
+              1
+            ]
+          ],
+          "spent": 3,
+          "through": 12,
+          "tree": [
+            4,
+            [
+              7,
+              [
+                0,
+                false,
+                true
+              ],
+              [
+                6,
+                false,
+                true
+              ]
+            ],
+            [
+              7,
+              [
+                3,
+                false,
+                true
+              ],
+              [
+                6,
+                false,
+                true
+              ]
+            ]
+          ],
+          "worst": 3
+        }
+      ],
+      "known_bits": 9,
+      "ms": 673,
+      "path": [
+        [
+          4,
+          1
+        ],
+        [
+          7,
+          0
+        ],
+        [
+          3,
+          1
+        ]
+      ],
+      "post_contract": {
+        "held_inputs": [],
+        "other_data_inputs": "independent_of_pre_edge_and_next_cycle",
+        "reset": "inactive",
+        "state": "after_one_rising_edge",
+        "timing": "settled_within_same_vcd_timestamp"
+      },
+      "post_samples": [
+        {
+          "cycle": 3,
+          "signal": "empty",
+          "time": 45000,
+          "value": 1
+        }
+      ],
+      "proof": "rattle",
+      "questions": 203,
+      "replay": true,
+      "spent": 3,
+      "status": "failure",
+      "transcript": "cb9b7ba256216c04f8bb27595be83d54b0d253ac305634ab2149e4070c48d9ff",
+      "tree": [
+        4,
+        [
+          7,
+          [
+            0,
+            false,
+            true
+          ],
+          [
+            6,
+            false,
+            true
+          ]
+        ],
+        [
+          7,
+          [
+            3,
+            false,
+            true
+          ],
+          [
+            6,
+            false,
+            true
+          ]
+        ]
+      ],
+      "worst_cost": 3,
+      "write_checks": [
+        {
+          "question": 109,
+          "register": "queue.mem[0]",
+          "wire": 12,
+          "x_inputs": 2
+        },
+        {
+          "question": 110,
+          "register": "queue.mem[1]",
+          "wire": 14,
+          "x_inputs": 2
+        }
+      ]
+    },
+    "after": {
+      "all_readings_status": "failure",
+      "bytes": 60930,
+      "cmd": [
+        "./ww",
+        "resolve",
+        "build/drain/project.json",
+        "build/drain/drain.vcd",
+        "--scope",
+        "bench.scope",
+        "--skip",
+        "1",
+        "--reset-net",
+        "bench.scope.rst",
+        "--timeout",
+        "120",
+        "--json",
+        "--available",
+        "push=bench.scope.push",
+        "--available",
+        "pop=bench.scope.pop",
+        "--available",
+        "mark=bench.scope.mark",
+        "--post",
+        "empty@3"
+      ],
+      "code": 0,
+      "fixed_cost": 5,
+      "fixed_readings": [
+        0,
+        3,
+        4,
+        6,
+        7
+      ],
+      "known_bits": 9,
+      "ms": 532,
+      "path": [
+        [
+          4,
+          1
+        ],
+        [
+          7,
+          0
+        ],
+        [
+          3,
+          1
+        ]
+      ],
+      "post_contract": {
+        "held_inputs": [],
+        "other_data_inputs": "independent_of_pre_edge_and_next_cycle",
+        "reset": "inactive",
+        "state": "after_one_rising_edge",
+        "timing": "settled_within_same_vcd_timestamp"
+      },
+      "post_samples": [
+        {
+          "cycle": 3,
+          "signal": "empty",
+          "time": 45000,
+          "value": 1
+        }
+      ],
+      "proof": "rattle",
+      "questions": 134,
+      "replay": true,
+      "spent": 3,
+      "status": "failure",
+      "transcript": "046ead7c860f423811fed867cf79079584a9b9e708610df7c2ad879e4fd2aa06",
+      "tree": [
+        4,
+        [
+          7,
+          [
+            0,
+            false,
+            true
+          ],
+          [
+            6,
+            false,
+            true
+          ]
+        ],
+        [
+          7,
+          [
+            3,
+            false,
+            true
+          ],
+          [
+            6,
+            false,
+            true
+          ]
+        ]
+      ],
+      "worst_cost": 3,
+      "write_checks": [
+        {
+          "question": 109,
+          "register": "queue.mem[0]",
+          "wire": 12,
+          "x_inputs": 2
+        },
+        {
+          "question": 110,
+          "register": "queue.mem[1]",
+          "wire": 14,
+          "x_inputs": 2
+        }
+      ]
+    },
+    "settled": {
+      "bytes": 4256,
+      "cmd": [
+        "./ww",
+        "diagnose",
+        "build/drain/project.json",
+        "build/drain/drain.vcd",
+        "--scope",
+        "bench.scope",
+        "--skip",
+        "1",
+        "--reset-net",
+        "bench.scope.rst",
+        "--timeout",
+        "120",
+        "--json",
+        "--post",
+        "empty@3"
+      ],
+      "code": 0,
+      "known_bits": 9,
+      "ms": 199,
+      "post_contract": {
+        "held_inputs": [],
+        "other_data_inputs": "independent_of_pre_edge_and_next_cycle",
+        "reset": "inactive",
+        "state": "after_one_rising_edge",
+        "timing": "settled_within_same_vcd_timestamp"
+      },
+      "post_samples": [
+        {
+          "cycle": 3,
+          "signal": "empty",
+          "time": 45000,
+          "value": 1
+        }
+      ],
+      "proof": "rattle",
+      "questions": 4,
+      "reason": [],
+      "replay": true,
+      "status": "ambiguous",
+      "transcript": "9a59797330e2815244a84024e834a574e18c3c11cb350ba24f89fbdfab2338c9",
+      "witnesses": {
+        "bad": {
+          "empty": [
+            "1",
+            "0",
+            "0",
+            "0"
+          ],
+          "full": [
+            "0",
+            "0",
+            "0",
+            "0"
+          ],
+          "head": [
+            "1",
+            "1",
+            "1",
+            "1"
+          ],
+          "mark": [
+            "1",
+            "0",
+            "0",
+            "0"
+          ],
+          "pop": [
+            "0",
+            "0",
+            "0",
+            "1"
+          ],
+          "push": [
+            "1",
+            "0",
+            "0",
+            "0"
+          ]
+        },
+        "clear": {
+          "empty": [
+            "1",
+            "0",
+            "0",
+            "0"
+          ],
+          "full": [
+            "0",
+            "0",
+            "0",
+            "0"
+          ],
+          "head": [
+            "1",
+            "1",
+            "0",
+            "0"
+          ],
+          "mark": [
+            "1",
+            "0",
+            "0",
+            "0"
+          ],
+          "pop": [
+            "0",
+            "1",
+            "0",
+            "1"
+          ],
+          "push": [
+            "1",
+            "1",
+            "0",
+            "0"
+          ]
+        }
+      },
+      "write_checks": [
+        {
+          "question": 2,
+          "register": "queue.mem[0]",
+          "wire": 12,
+          "x_inputs": 2
+        },
+        {
+          "question": 3,
+          "register": "queue.mem[1]",
+          "wire": 14,
+          "x_inputs": 2
+        }
+      ]
+    },
+    "frontier": {
+      "all_readings_status": "failure",
+      "bytes": 118166,
+      "cmd": [
+        "./ww",
+        "resolve",
+        "build/drain/project.json",
+        "build/drain/drain.vcd",
+        "--scope",
+        "bench.scope",
+        "--skip",
+        "1",
+        "--reset-net",
+        "bench.scope.rst",
+        "--timeout",
+        "120",
+        "--json",
+        "--available",
+        "push=bench.scope.push",
+        "--available",
+        "pop=bench.scope.pop",
+        "--available",
+        "mark=bench.scope.mark",
+        "--frontier"
+      ],
+      "code": 0,
+      "fixed_cost": 6,
+      "fixed_readings": [
+        0,
+        3,
+        4,
+        6,
+        7,
+        10
+      ],
+      "frontier": [
+        {
+          "lower_nodes": 203,
+          "offset": 9,
+          "path": [
+            [
+              4,
+              1
+            ],
+            [
+              7,
+              0
+            ],
+            [
+              3,
+              1
+            ],
+            [
+              10,
+              1
+            ]
+          ],
+          "spent": 4,
+          "through": 12,
+          "tree": [
+            4,
+            [
+              7,
+              [
+                0,
+                false,
+                [
+                  10,
+                  false,
+                  true
+                ]
+              ],
+              [
+                6,
+                false,
+                [
+                  10,
+                  false,
+                  true
+                ]
+              ]
+            ],
+            [
+              7,
+              [
+                3,
+                false,
+                [
+                  10,
+                  false,
+                  true
+                ]
+              ],
+              [
+                6,
+                false,
+                [
+                  10,
+                  false,
+                  true
+                ]
+              ]
+            ]
+          ],
+          "worst": 4
+        }
+      ],
+      "known_bits": 8,
+      "ms": 666,
+      "path": [
+        [
+          4,
+          1
+        ],
+        [
+          7,
+          0
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          10,
+          1
+        ]
+      ],
+      "proof": "rattle",
+      "questions": 190,
+      "replay": true,
+      "spent": 4,
+      "status": "failure",
+      "transcript": "a4b2929b4573cf68971e3dc8b89e337074bd0bb7559fb34dbcc9a46e47a51c9d",
+      "tree": [
+        4,
+        [
+          7,
+          [
+            0,
+            false,
+            [
+              10,
+              false,
+              true
+            ]
+          ],
+          [
+            6,
+            false,
+            [
+              10,
+              false,
+              true
+            ]
+          ]
+        ],
+        [
+          7,
+          [
+            3,
+            false,
+            [
+              10,
+              false,
+              true
+            ]
+          ],
+          [
+            6,
+            false,
+            [
+              10,
+              false,
+              true
+            ]
+          ]
+        ]
+      ],
+      "worst_cost": 4,
+      "write_checks": [
+        {
+          "question": 105,
+          "register": "queue.mem[0]",
+          "wire": 12,
+          "x_inputs": 2
+        },
+        {
+          "question": 106,
+          "register": "queue.mem[1]",
+          "wire": 14,
+          "x_inputs": 2
+        }
+      ]
+    },
+    "blind": {
+      "all_readings_status": "failure",
+      "bytes": 71046,
+      "cmd": [
+        "./ww",
+        "resolve",
+        "build/drain/project.json",
+        "build/drain/drain.vcd",
+        "--scope",
+        "bench.scope",
+        "--skip",
+        "1",
+        "--reset-net",
+        "bench.scope.rst",
+        "--timeout",
+        "120",
+        "--json",
+        "--available",
+        "push=bench.scope.push",
+        "--available",
+        "pop=bench.scope.pop",
+        "--available",
+        "mark=bench.scope.mark"
+      ],
+      "code": 0,
+      "fixed_cost": 6,
+      "fixed_readings": [
+        0,
+        3,
+        4,
+        6,
+        7,
+        10
+      ],
+      "known_bits": 8,
+      "ms": 527,
+      "path": [
+        [
+          4,
+          1
+        ],
+        [
+          7,
+          0
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          10,
+          1
+        ]
+      ],
+      "proof": "rattle",
+      "questions": 122,
+      "replay": true,
+      "spent": 4,
+      "status": "failure",
+      "transcript": "65fd0fe74e9ae28a43b2f33c348a87014bfcdc00d7fbf15c03f9b5e1d8662c52",
+      "tree": [
+        4,
+        [
+          7,
+          [
+            0,
+            false,
+            [
+              10,
+              false,
+              true
+            ]
+          ],
+          [
+            6,
+            false,
+            [
+              10,
+              false,
+              true
+            ]
+          ]
+        ],
+        [
+          7,
+          [
+            3,
+            false,
+            [
+              10,
+              false,
+              true
+            ]
+          ],
+          [
+            6,
+            false,
+            [
+              10,
+              false,
+              true
+            ]
+          ]
+        ]
+      ],
+      "worst_cost": 4,
+      "write_checks": [
+        {
+          "question": 105,
+          "register": "queue.mem[0]",
+          "wire": 12,
+          "x_inputs": 2
+        },
+        {
+          "question": 106,
+          "register": "queue.mem[1]",
+          "wire": 14,
+          "x_inputs": 2
+        }
+      ]
+    },
+    "panel": {
+      "bytes": 3692,
+      "cmd": [
+        "./ww",
+        "diagnose",
+        "build/drain/project.json",
+        "build/drain/drain.vcd",
+        "--scope",
+        "bench.scope",
+        "--skip",
+        "1",
+        "--reset-net",
+        "bench.scope.rst",
+        "--timeout",
+        "120",
+        "--json"
+      ],
+      "code": 0,
+      "known_bits": 8,
+      "ms": 619,
+      "proof": "rattle",
+      "questions": 4,
+      "reason": [],
+      "replay": true,
+      "status": "ambiguous",
+      "transcript": "cc18321b17a79160825b3e36bdda1853caa013ef91d57617f09af7cb9641d3d3",
+      "witnesses": {
+        "bad": {
+          "empty": [
+            "1",
+            "0",
+            "0",
+            "0"
+          ],
+          "full": [
+            "0",
+            "0",
+            "0",
+            "0"
+          ],
+          "head": [
+            "1",
+            "0",
+            "0",
+            "1"
+          ],
+          "mark": [
+            "0",
+            "1",
+            "1",
+            "0"
+          ],
+          "pop": [
+            "0",
+            "0",
+            "1",
+            "1"
+          ],
+          "push": [
+            "1",
+            "0",
+            "1",
+            "0"
+          ]
+        },
+        "clear": {
+          "empty": [
+            "1",
+            "0",
+            "0",
+            "0"
+          ],
+          "full": [
+            "0",
+            "0",
+            "0",
+            "0"
+          ],
+          "head": [
+            "1",
+            "0",
+            "0",
+            "1"
+          ],
+          "mark": [
+            "0",
+            "1",
+            "1",
+            "0"
+          ],
+          "pop": [
+            "0",
+            "0",
+            "1",
+            "0"
+          ],
+          "push": [
+            "1",
+            "0",
+            "1",
+            "0"
+          ]
+        }
+      },
+      "write_checks": [
+        {
+          "question": 2,
+          "register": "queue.mem[0]",
+          "wire": 12,
+          "x_inputs": 2
+        },
+        {
+          "question": 3,
+          "register": "queue.mem[1]",
+          "wire": 14,
+          "x_inputs": 2
+        }
+      ]
+    }
+  },
+  "first_monitor": {
+    "error": "wirewitness — vvp exited 1.\nFATAL: source_tb.sv:31: sample_bad sample 0 net head\n       Time: 14000  Scope: ww_source_replay\n",
+    "code": 2,
+    "cmd": [
+      "./ww",
+      "build",
+      "build/drain/monitor.json",
+      "--timeout",
+      "120",
+      "--json",
+      "-o",
+      "build/fitted"
+    ]
+  }
+}
