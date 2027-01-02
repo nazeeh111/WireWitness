@@ -182,6 +182,15 @@ FETCHCASE = [
     ("Lib.antt", "unstable", "(settled early true ≡ true)", "(settled early false ≡ true)"),
 ]
 
+WRITES = [
+    ("Lib.antt", "replace", "(d r) (ok r p) i", "(d r) refl i"),
+    ("Lib.antt", "trajectory", "run s [] = [ s ]", "run s [] = []"),
+    ("Lib.antt", "rows", "AND (line slot) (input enable)", "line slot"),
+    ("Lib.antt", "stored", "eval p u (cell b) ≡", "eval p u (cell (not b)) ≡"),
+    ("Lib.antt", "exposed", "unguarded = MUX (input (old true)) datum addr", "unguarded = cell true"),
+    ("Lib.antt", "model", "reference (λ b. update b x.0 x.1 x.2 (q b)) xs", "reference q xs"),
+]
+
 REASON = [
     ("Lib.antt", "test", "not lost && not (beq a b)", "not (beq a b)"),
     ("Lib.antt", "reference", "nor [] = true", "nor [] = false"),
@@ -488,6 +497,7 @@ if __name__ == "__main__":
         check(Path(name), "visits", VISITS)
         check(Path(name), "diagnose", DIAGNOSE)
         check(Path(name), "reason", REASON)
+        check(Path(name), "writes", WRITES)
         check(Path(name), "fetchcase", FETCHCASE)
         check(Path(name), "refill", REFILL)
         check(Path(name), "lastpixel", LASTPIXEL)

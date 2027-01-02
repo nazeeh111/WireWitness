@@ -22,6 +22,20 @@ ROOT = Path(__file__).resolve().parents[1]
 REVISION = "3237c1496bb7566637d2bacf51c67d8c984d4e56"
 JOBS = [
     (
+        "writes",
+        "theory/writes/Lib.antt",
+        (),
+        (
+            "replace",
+            "trajectory",
+            "guarded",
+            "clear",
+            "stored",
+            "memory",
+            "exposed",
+        ),
+    ),
+    (
         "fetchcase",
         "theory/fetchcase/Lib.antt",
         (),
@@ -1956,6 +1970,7 @@ def check(args, folder):
         # Mount each dependency once, in order, keeping the nominal
         # horizon row type and prior proof objects shared across imports.
         chain = {
+            "writes": ("rails",),
             "refill": (
                 "axis",
                 "reason",
