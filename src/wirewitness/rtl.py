@@ -67,7 +67,7 @@ def _needs_select_guard(early):
                 bits = int(params["B_WIDTH"], 2)
                 if int(params["B_SIGNED"], 2) or size < 1 or bits >= size.bit_length():
                     needs_guard = True
-            elif kind in ("$anyseq", "$anyconst", "$allseq", "$allconst", "$pow"):
+            elif kind in ("$anyseq", "$anyconst", "$allseq", "$allconst"):
                 raise Error(f"Unsupported cell {kind} at {where}")
     return needs_guard
 
@@ -97,6 +97,27 @@ def _restore_unknowns(design):
                     continue
                 require(cell["port_directions"][key] == "input", "Multiple drivers for X")
                 cell["connections"][key] = ["x" if b in unknown else b for b in bits]
+
+
+def _check_warnings(log, expected):
+    safe = expected.copy()
+    for line in log.splitlines():
+        if safe[line] > 0:
+            safe[line] -= 1
+            continue
+        if "Warning:" in line and any(
+            key in line.lower()
+            for key in (
+                "tri-state",
+                "implicit",
+                "out of bounds",
+                "out of range",
+                "undriven",
+                "driver conflict",
+            )
+        ):
+            raise Error(line.strip())
+    require(not any(safe.values()), "Selection diagnostics changed between Yosys runs")
 
 
 def lower(spec: Spec, sources: dict[str, str], timeout=60) -> dict:
@@ -137,16 +158,20 @@ proc -noopt
 
             preflight(wd, files, hierarchy, yosys, budget, exc)
             result = execute([*yosys, "inspect.ys"], cwd=wd, timeout=budget.remaining())
+        from .discarded import compare_folded, validated_diagnostics
+
+        early = json.loads((wd / "early.json").read_bytes())
+        safe, checks = validated_diagnostics(early, result)
         guard = ""
-        if _needs_select_guard(json.loads((wd / "early.json").read_bytes())):
+        if _needs_select_guard(early):
             (wd / "select.v").write_text(SELECT_MAP)
             guard = "techmap -map select.v t:$shiftx\n"
         script = (
             prelude
             + guard
-            + """setundef -anyseq c:* w:* %u t:$mem* %d
-opt_expr -keepdc
-flatten
+            + "setundef -anyseq c:* w:* %u t:$mem* %d\nopt_expr -keepdc\n"
+            + ("write_json folded.json\n" if checks else "")
+            + """flatten
 setattr -set keep 1 w:*
 opt -keepdc -noff
 memory_map
@@ -161,20 +186,11 @@ write_json design.json
 """
         )
         (wd / "lower.ys").write_text(script)
-        result += execute([*yosys, "lower.ys"], cwd=wd, timeout=budget.remaining())
-        for line in result.splitlines():
-            if "Warning:" in line and any(
-                key in line.lower()
-                for key in (
-                    "tri-state",
-                    "implicit",
-                    "out of bounds",
-                    "out of range",
-                    "undriven",
-                    "driver conflict",
-                )
-            ):
-                raise Error(line.strip())
+        lowered = execute([*yosys, "lower.ys"], cwd=wd, timeout=budget.remaining())
+        if checks:
+            compare_folded(json.loads((wd / "folded.json").read_bytes()), checks)
+        _check_warnings(result, safe)
+        _check_warnings(lowered, safe)
         design = json.loads((wd / "design.json").read_text())
         require(spec.top in design["modules"], f"Top {spec.top!r} did not survive lowering")
         # Yosys removes the escape from a keyword such as \always. Ask
