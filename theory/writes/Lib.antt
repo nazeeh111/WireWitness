@@ -1,0 +1,120 @@
+-- A checked flag describes one combinational D input. A register step
+-- may contain several such bits. Ordinary state includes arbitrary RAM
+-- contents. Pin values can depend on the entire current state and input.
+from std.Bool use Bool, true, false, not, cond, ◌&&◌
+from std.List use List, [], ◌∷◌, map
+from std.Path use ap, refl, ◌≡◌, ◌∙◌
+from package.rails use Expr, input, unknown, inv, AND, MUX, rails, eval, rail-value
+
+mod _ {P U R : Type 0} (d : R → Expr P U) where
+    abbrev pub Clear : Type 0
+    Clear = (r : R) (p : P → Bool) → (rails p (d r)).1 ≡ false
+
+    abbrev pub value : (P → Bool) → R → Bool
+    value p r = (rails p (d r)).0
+
+    pub replace : Clear → (p : P → Bool) (u : U → Bool) →
+        (λ r. eval p u (d r)) ≡ value p
+    replace ok p u = λ i. λ r. rail-value p u (d r) (ok r p) i
+
+    mod _ {S I : Type 0} (pins : S → I → P → Bool)
+          (tick : S → I → (R → Bool) → S) where
+        -- Each edge carries its own assignment to all unknown leaves.
+        -- Tick consumes only the old state, the ordinary input and the
+        -- selected D bits. The rest of its update must be independent of U.
+        abbrev pub run : S → List (I × (U → Bool)) → List S
+        run s [] = [ s ]
+        run s (x ∷ xs) =
+            s ∷ run (tick s x.0 (λ r. eval (pins s x.0) x.1 (d r))) xs
+
+        abbrev pub replay : S → List I → List S
+        replay s [] = [ s ]
+        replay s (a ∷ xs) = s ∷ replay (tick s a (value (pins s a))) xs
+
+        pub trajectory : Clear → (s : S) (xs : List (I × (U → Bool))) →
+            run s xs ≡ replay s (map (λ x. x.0) xs)
+        trajectory ok s [] = refl
+        trajectory ok s (x ∷ xs) =
+            let p = pins s x.0 in
+            let eq = ap (λ bits. run (tick s x.0 bits) xs) (replace ok p x.1) in
+            ap (λ rest. s ∷ rest) (eq ∙ trajectory ok (tick s x.0 (value p)) xs)
+
+-- Two direct memory slots. Unknown false is the unused address and
+-- unknown true is the unused data. Neither is the previous RAM bit.
+pub data Pin : Type 0 where
+    enable address payload : Pin
+    old : Bool → Pin
+
+abbrev addr : Expr Pin Bool
+addr = MUX (unknown false) (input address) (input enable)
+abbrev datum : Expr Pin Bool
+datum = MUX (unknown true) (input payload) (input enable)
+abbrev line : Bool → Expr Pin Bool
+line false = inv addr
+line true = addr
+abbrev pub cell : Bool → Expr Pin Bool
+cell slot = MUX (input (old slot)) datum (AND (line slot) (input enable))
+
+abbrev pins-of : Bool → Bool → Bool → (Bool → Bool) → Pin → Bool
+pins-of s a d q enable = s
+pins-of s a d q address = a
+pins-of s a d q payload = d
+pins-of s a d q (old b) = q b
+
+abbrev update : Bool → Bool → Bool → Bool → Bool → Bool
+update slot s a d q = cond (s && cond slot a (not a)) d q
+
+rows : (b s a d : Bool) (q : Bool → Bool) →
+    rails (pins-of s a d q) (cell b) ≡ (update b s a d (q b),false)
+rows false false a d q = refl
+rows true false a d q = refl
+rows false true false d q = refl
+rows false true true d q = refl
+rows true true false d q = refl
+rows true true true d q = refl
+
+pub guarded : (p : Pin → Bool) (b : Bool) →
+    rails p (cell b) ≡ (update b (p enable) (p address) (p payload) (p (old b)),false)
+guarded p false = rows false (p enable) (p address) (p payload) (λ b. p (old b))
+guarded p true = rows true (p enable) (p address) (p payload) (λ b. p (old b))
+
+pub clear : Clear cell
+clear b p = ap (λ pair. pair.1) (guarded p b)
+
+pub stored : (p : Pin → Bool) (u : Bool → Bool) (b : Bool) →
+    eval p u (cell b) ≡ update b (p enable) (p address) (p payload) (p (old b))
+stored p u b = rail-value p u (cell b) (clear b p) ∙ ap (λ pair. pair.0) (guarded p b)
+
+-- A two-slot store with chronological (enable, address, data) triples.
+-- The initial two bits are arbitrary. The reference update has no Xs.
+abbrev pub Write : Type 0
+Write = Bool × Bool × Bool
+abbrev connect : (Bool → Bool) → Write → Pin → Bool
+connect q x = pins-of x.0 x.1 x.2 q
+abbrev install : (Bool → Bool) → Write → (Bool → Bool) → Bool → Bool
+install q x bits = bits
+
+abbrev pub reference : (Bool → Bool) → List Write → List (Bool → Bool)
+reference q [] = [ q ]
+reference q (x ∷ xs) = q ∷ reference (λ b. update b x.0 x.1 x.2 (q b)) xs
+
+model : (q : Bool → Bool) (xs : List Write) →
+    replay cell connect install q xs ≡ reference q xs
+model q [] = refl
+model q (x ∷ xs) =
+    let eq = ap (λ bits. replay cell connect install bits xs)
+        (λ i. λ b. (guarded (connect q x) b i).0) in
+    ap (λ rest. q ∷ rest) (eq ∙ model (λ b. update b x.0 x.1 x.2 (q b)) xs)
+
+pub memory : (q : Bool → Bool) (xs : List (Write × (Bool → Bool))) →
+    run cell connect install q xs ≡ reference q (map (λ x. x.0) xs)
+memory q xs = trajectory cell connect install clear q xs ∙ model q (map (λ x. x.0) xs)
+
+-- Dropping the outer enable lets the unused fields change the high slot.
+abbrev unguarded : Expr Pin Bool
+unguarded = MUX (input (old true)) datum addr
+
+pub exposed :
+    (eval (λ _. false) (λ _. false) unguarded ≡ false) ×
+    (eval (λ _. false) (λ _. true) unguarded ≡ true)
+exposed = (refl,refl)

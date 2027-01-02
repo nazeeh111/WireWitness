@@ -18510,6 +18510,115 @@
       "sha256": "2e90c4cdeed5f4897825c33e3a6e445a94547d9444a3d2c30446b0824976e25a",
       "source": "theory/wires/Lib.antt"
     },
+    "writes": {
+      "claims": {
+        "clear": {
+          "axioms": [],
+          "content": {
+            "lines": 22,
+            "sha256": "bc5ceb50ea7288982d5fbd4f1d030c6602a528acc9facde40381311b8f21aba3"
+          },
+          "dependencies": 33,
+          "kernels": [
+            "new",
+            "proved"
+          ],
+          "native_items": 0,
+          "statement": "f1c7023d8eee93549f51183f7b371d92e550af6d6b54157d07a1402ba308cc09"
+        },
+        "exposed": {
+          "axioms": [],
+          "content": {
+            "lines": 14,
+            "sha256": "14c48d359544255d1a9172dcbdd5d526ef8a4de22f1ac97770c7c91d0606253e"
+          },
+          "dependencies": 16,
+          "kernels": [
+            "new",
+            "proved"
+          ],
+          "native_items": 0,
+          "statement": "474e700b1731184b560ef2968e3f58314249ab5285407b10714e5504d8144b7b"
+        },
+        "guarded": {
+          "axioms": [],
+          "content": {
+            "lines": 22,
+            "sha256": "c5e51202ecc5d18111bf7fb7d98912661bda53aa6840d0f840bf0161c0da6789"
+          },
+          "dependencies": 28,
+          "kernels": [
+            "new",
+            "proved"
+          ],
+          "native_items": 0,
+          "statement": "050d7d817ea6f619a731688899d2afe4360eb5d58d5ab894c4a0ef049f9e7821"
+        },
+        "memory": {
+          "axioms": [],
+          "content": {
+            "lines": 24,
+            "sha256": "41992a7cc34f3170cc4689a8778d146c90c3b09e3578e8a0cc2999fc9841da85"
+          },
+          "dependencies": 95,
+          "kernels": [
+            "new",
+            "proved"
+          ],
+          "native_items": 0,
+          "statement": "32d900626fc7eee16a350ee7932e2baf69034f1a365dde1a253314256b1750ca"
+        },
+        "replace": {
+          "axioms": [],
+          "content": {
+            "lines": 19,
+            "sha256": "727de0bc3aa836541cfbfb95eea898813ad3b5db7005d94bedbaeef9c3159298"
+          },
+          "dependencies": 62,
+          "kernels": [
+            "new",
+            "proved"
+          ],
+          "native_items": 0,
+          "statement": "146e86ee588a0f2e433e12db40cdb8be48c1aa296ed04e99532b0307cdc9ad92"
+        },
+        "stored": {
+          "axioms": [],
+          "content": {
+            "lines": 16,
+            "sha256": "1b6781e816c8ea768f8c0393dcaeb68e122eefa8d5c7c59cfd8d7cf3624b5884"
+          },
+          "dependencies": 77,
+          "kernels": [
+            "new",
+            "proved"
+          ],
+          "native_items": 0,
+          "statement": "1cd9e8e069c0edabedb3e5893e970262de5662a5f49ad6a2826ed040a3737fee"
+        },
+        "trajectory": {
+          "axioms": [],
+          "content": {
+            "lines": 23,
+            "sha256": "f3d88727105048de99df58048f104035e8b4ec58efea885d5a128717230a0cff"
+          },
+          "dependencies": 69,
+          "kernels": [
+            "new",
+            "proved"
+          ],
+          "native_items": 0,
+          "statement": "cf4fc041cd4a27f4458509631cd83de05c85fb53f9eb737da57eec4e64d33734"
+        }
+      },
+      "declarations": 25,
+      "extensions": [],
+      "imports": {
+        "theory/rails/Lib.antt": "81711a4f7baad5d61a506f44a2bf88aa9c735656cf21fb0cc03b95da7b6966ac"
+      },
+      "sha256": "23cac3a183c1557cd1448b996f291ebd77b73f86053a183368578976ea2c010b",
+      "source": "theory/writes/Lib.antt"
+    },
     "ww": {
       "claims": {
         "accepted-sound": {
