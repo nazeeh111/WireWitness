@@ -82,6 +82,11 @@ WireWitness is an independent project.
 Source-only RTL fixtures
 ------------------------
 
+The unmodified memory module in benchmarks/explanations/readback/fifomem.v
+is from the dpretet/async_fifo project. Its original MIT permission notice
+accompanies it in benchmarks/explanations/readback/LICENSE.
+https://github.com/dpretet/async_fifo/blob/606b27ebf9e3c754205d5b6b044c027cd2e84f14/rtl/fifomem.v
+
 The CORE-V MCU event queue and arbiter in integration/event_queue/
 are copyright 2018 ETH Zurich and University of Bologna. The two
 upstream sources retain their headers. soc_event_arbiter_2.sv is a

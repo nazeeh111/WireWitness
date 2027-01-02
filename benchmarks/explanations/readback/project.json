@@ -1,0 +1,11 @@
+{
+  "top": "readback",
+  "sources": ["fifomem.v", "readback.sv"],
+  "clock": "clk",
+  "reset": {"signal": "rst", "active": 1},
+  "start": "reset",
+  "history": 3,
+  "delay": 0,
+  "event": "seen && stored",
+  "observed": ["blocked", "seen"]
+}
