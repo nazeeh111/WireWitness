@@ -63,7 +63,21 @@ class RecordedResolution(Resolution):
         super().__init__(project, data, settings, offers, timeout=timeout, record=plan)
         self.binding = identity(project, data, settings, self.extra)
         self.whole = Diagnosis(project, data, complete, timeout=timeout, record=proof, distinct=True)
-        self.problems.extend(self.whole.problems)
+        # Both the planned queries and the full diagnosis may use checked
+        # memory updates. Keep one native proof for each identical question.
+        existing = {item["wire"]: item for item in self.writes.get("write_checks", [])}
+        additions = {item["question"]: item for item in self.whole.writes.get("write_checks", [])}
+        for index, question in enumerate(self.whole.problems):
+            if index in additions:
+                item = additions[index]
+                prior = existing.get(item["wire"])
+                if prior:
+                    require(self.problems[prior["question"]] == question, "Conflicting write checks")
+                    continue
+                self.writes.setdefault("write_checks", []).append(
+                    {**item, "question": len(self.problems)}
+                )
+            self.problems.append(question)
         self.word = "".join(str(int(f.value)) for f in facts)
         self._answers = ""
         if self.whole.status != "inconsistent" and self.worst is not None:

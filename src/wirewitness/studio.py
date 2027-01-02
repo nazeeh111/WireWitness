@@ -36,7 +36,7 @@ def analyze(
     design = lower(spec, sources, seconds)
     if inspect:
         return {"nets": Circuit(design, spec).inventory()}
-    project = Project(cfg, sources, design=design, seconds=seconds)
+    project = Project(cfg, sources, design=design, seconds=seconds, masked_writes=True)
     if capture is not None:
         from .diagnosis import Diagnosis
 

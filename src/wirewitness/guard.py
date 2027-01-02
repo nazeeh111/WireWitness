@@ -77,16 +77,20 @@ def replay_tb(w, d, traces):
 
 class Guard:
     def __init__(self, project, selected=(), timeout=120, record=None):
+        project.check_origin(project.origin)
         self.project = project
         self.w = w = project.window
         if record is None:
             record = images.propose(w, sorted(selected), Budget(timeout))
         self.record = record
         self.detector, self.problems = images.reconstruct(w, record)
+        from .writes import attach
+
+        self.writes = attach(w.circuit, self.problems)
         self.trees = None
         self.mapping = None
         self.eda = {}
-        self.traces = runs(w, {"samples": record["samples"], "pairs": []})
+        self.traces = runs(w, {"samples": record["samples"], "pairs": []}, compare_source=True)
         self._hardware = None
 
     def certify(self, timeout=120, trees=None, limit=100000):
@@ -131,6 +135,7 @@ class Guard:
             "history": s.history,
             "delay": s.delay,
             **reach.summary(self.w),
+            **self.writes,
             "start": s.start,
             "observed": list(s.observed),
             "selected": self.record["selected"],

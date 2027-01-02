@@ -58,7 +58,7 @@ class PostPanel:
         self.circuit = c
         # Unroll in isolation. At cycle t+1 only the primary data inputs
         # are new. The register values are functions of cycles through t.
-        self.shadow = Circuit(c.design, c.spec)
+        self.shadow = Circuit(c.design, c.spec, masked_writes=c.writes is not None)
 
     def observe(self, t, at, selected, previous, updates, reset):
         if t not in self.times:
@@ -106,6 +106,10 @@ class PostPanel:
                 pin = name[len(prefix) :]
                 key = f"in:{t}:{pin}" if pin in self.held else f"post:{t}:{pin}"
                 remap[i] = c.graph.var(key)
+        if self.shadow.writes:
+            from .writes import bind
+
+            bind(c, self.shadow)
         refs = c.graph.import_from(source, roots, remap)
         self.refs[t] = [
             (label, value == "1", ref) for (label, value, _), ref in zip(targets, refs, strict=True)
