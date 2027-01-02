@@ -1,0 +1,225 @@
+-- A second budget for one recorded input. The extra row and question
+-- exist only in the optimization problem. The deployed policy sees
+-- ordinary readings. Both proofs allow repeated questions and zero fees.
+from std.Bool use Bool, true, false, not, cond, true≢false, false≢true
+from std.Logic use inl, inr, ◌⊎◌, ◌↔◌
+from std.Nat use ℕ, ◌+◌, ◌-◌, ◌≤◌, add_assoc, add_comm, zero-add,
+    le_refl, le_trans, le-add_left, le_of_eq, add-le-add, add-sub_of_le, add-le-add_iff_right
+from std.Option use Option, none, some
+from std.Path use ap, refl, sym, ◌≡◌, ◌∙◌
+
+pub data Policy (Q : Type 0) : Type 0 where
+    report : Bool → Policy Q
+    ask : Q → Policy Q → Policy Q → Policy Q
+
+abbrev pub Result : Type 0
+Result = Bool × ℕ
+
+abbrev pay : ℕ → Result → Result
+pay k r = (r.0,k + r.1)
+
+mod _ {X Q : Type 0} (bit : Q → X → Bool) (price : Q → ℕ) where
+    abbrev pub run : Policy Q → X → Result
+    run (report b) x = (b,0)
+    run (ask q high low) x = pay (price q) (cond (bit q x) (run high x) (run low x))
+
+    abbrev pub Fits : (X → Bool) → Policy Q → ℕ → Type 0
+    Fits label t w = (x : X) → ((run t x).0 ≡ label x) × ((run t x).1 ≤ w)
+
+-- A real row pays its original charge or it goes to the same leaf as
+-- the recorded row and pays that leaf's charge plus d. The latter can
+-- happen only in a subtree still marked as containing the recorded path.
+abbrev Change : ℕ → Bool → Result → Result → Result → Type 0
+Change d mark old focus new = (new.0 ≡ old.0) ×
+    ((new.1 ≡ old.1) ⊎ ((mark ≡ true) × (new.1 ≡ focus.1 + d)))
+
+shift : (k d : ℕ) (m : Bool) (x a y : Result) → Change d m x a y →
+    Change d m (pay k x) (pay k a) (pay k y)
+shift k d m x a y (ok,inl same) = (ok,inl (ap (λ n. k + n) same))
+shift k d m x a y (ok,inr extra) =
+    (ok,inr (extra.0,ap (λ n. k + n) extra.1 ∙ sym (add_assoc k a.1 d)))
+
+apart : (d : ℕ) (m : Bool) (x a b y : Result) → Change d false x a y → Change d m x b y
+apart d m x a b y (ok,inl same) = (ok,inl same)
+apart d m x a b y (ok,inr extra) = absurd (false≢true extra.0)
+
+branches : (k d : ℕ) (m u v : Bool) (x y a b h l : Result) →
+    Change d (cond v m false) x a h → Change d (cond v false m) y b l →
+    Change d m (pay k (cond u x y)) (pay k (cond v a b)) (pay k (cond u h l))
+branches k d m true true x y a b h l p q = shift k d m x a h p
+branches k d m false false x y a b h l p q = shift k d m y b l q
+branches k d m true false x y a b h l p q = shift k d m x b h (apart d m x a b h p)
+branches k d m false true x y a b h l p q = shift k d m y a l (apart d m y b a l q)
+
+abbrev flip : ℕ → Result → Result
+flip d r = (not r.0,r.1 + d)
+
+shadow : (d k : ℕ) (v : Bool) (a b : Result) (h l : Bool → Result) →
+    h true ≡ flip d a → l true ≡ flip d b →
+    pay k (cond v (h (cond v true false)) (l (cond v false true))) ≡
+        flip d (pay k (cond v a b))
+shadow d k true a b h l p q = ap (pay k) p ∙ ap (λ n. (not a.0,n)) (sym (add_assoc k a.1 d))
+shadow d k false a b h l p q = ap (pay k) q ∙ ap (λ n. (not b.0,n)) (sym (add_assoc k b.1 d))
+
+-- Follow the false branch at every flag and remove its cost.
+abbrev pub erase : {Q : Type 0} → Policy (Option Q) → Policy Q
+erase (report b) = report b
+erase (ask none h l) = erase l
+erase (ask (some q) h l) = ask q (erase h) (erase l)
+
+abbrev pub Saving : Result → Result → Type 0
+Saving x y = (x.0 ≡ y.0) × (x.1 ≤ y.1)
+
+save : (k : ℕ) (x y : Result) → Saving x y → Saving (pay k x) (pay k y)
+save k x y p = (p.0,add-le-add (le_refl k) p.1)
+
+continue : (k : ℕ) (b : Bool) (x y h l : Result) → Saving x h → Saving y l →
+    Saving (pay k (cond b x y)) (pay k (cond b h l))
+continue k true x y h l p q = save k x h p
+continue k false x y h l p q = save k y l q
+
+-- Until a flag separates the two inputs their ordinary answers coincide.
+abbrev pub Split : ℕ → Result → Result → Result → Type 0
+Split d x y z = (y.0 ≡ z.0) ⊎ (x.1 + d ≤ y.1)
+
+prefix : (k d : ℕ) (x y z : Result) → Split d x y z →
+    Split d (pay k x) (pay k y) (pay k z)
+prefix k d x y z (inl same) = inl same
+prefix k d x y z (inr paid) =
+    inr (le_trans (le_of_eq (add_assoc k x.1 d)) (add-le-add (le_refl k) paid))
+
+joint : (k d : ℕ) (b : Bool) (x y h l u v : Result) → Split d x h u → Split d y l v →
+    Split d (pay k (cond b x y)) (pay k (cond b h l)) (pay k (cond b u v))
+joint k d true x y h l u v p q = prefix k d x h u p
+joint k d false x y h l u v p q = prefix k d y l v q
+
+opposite : (b : Bool) → b ≡ not b → ⊥
+opposite true p = true≢false p
+opposite false p = false≢true p
+
+mod _ {X Q : Type 0} (bit : Q → X → Bool) (price : Q → ℕ)
+      (label : X → Bool) (a : X) (d : ℕ) where
+    -- On both sides, "some" is ordinary. The added input none agrees
+    -- with a on every ordinary question and has the opposite label.
+    abbrev pub read : Option Q → Option X → Bool
+    read none none = true
+    read none (some x) = false
+    read (some q) none = bit q a
+    read (some q) (some x) = bit q x
+
+    abbrev pub fee : Option Q → ℕ
+    fee none = d
+    fee (some q) = price q
+
+    abbrev pub target : Option X → Bool
+    target none = not (label a)
+    target (some x) = label x
+
+    abbrev pub base : Policy Q → X → Result
+    base = run bit price
+
+    abbrev pub extended : Policy (Option Q) → Option X → Result
+    extended = run read fee
+
+    -- Only the branch followed by a retains the mark. The other leaves
+    -- are ordinary reports, even if their predicted label is identical.
+    abbrev pub attach : Policy Q → Bool → Policy (Option Q)
+    attach (report b) false = report b
+    attach (report b) true = ask none (report (not b)) (report b)
+    attach (ask q h l) m = ask (some q)
+        (attach h (cond (bit q a) m false)) (attach l (cond (bit q a) false m))
+
+    real : (t : Policy Q) (m : Bool) (x : X) →
+        Change d m (base t x) (base t a) (extended (attach t m) (some x))
+    real (report b) false x = (refl,inl refl)
+    real (report b) true x = (refl,inr (refl,sym (zero-add d)))
+    real (ask q h l) m x =
+        let hi = cond (bit q a) m false in
+        let lo = cond (bit q a) false m in
+        branches (price q) d m (bit q x) (bit q a)
+            (base h x) (base l x) (base h a) (base l a)
+            (extended (attach h hi) (some x)) (extended (attach l lo) (some x))
+            (real h hi x) (real l lo x)
+
+    opponent : (t : Policy Q) → extended (attach t true) none ≡ flip d (base t a)
+    opponent (report b) = ap (λ n. (not b,n)) (sym (zero-add d))
+    opponent (ask q h l) = shadow d (price q) (bit q a) (base h a) (base l a)
+        (λ m. extended (attach h m) none) (λ m. extended (attach l m) none)
+        (opponent h) (opponent l)
+
+    pub extend : (t : Policy Q) (w : ℕ) → Fits bit price label t w →
+        (base t a).1 + d ≤ w → Fits read fee target (attach t true) w
+    extend t w ok cap none =
+        let p = opponent t in
+        (ap (λ r. r.0) p ∙ ap not (ok a).0, le_trans (le_of_eq (ap (λ r. r.1) p)) cap)
+    extend t w ok cap (some x) =
+        let p = real t true x in
+        (p.0 ∙ (ok x).0,elim p.1 [
+            inl same ↦ le_trans (le_of_eq same) (ok x).1
+          | inr extra ↦ le_trans (le_of_eq extra.1) cap ])
+
+    abbrev pub plain : Policy (Option Q) → X → Result
+    plain t = base (erase t)
+
+    pub projection : (t : Policy (Option Q)) (x : X) → Saving (plain t x) (extended t (some x))
+    projection (report b) x = (refl,le_refl 0)
+    projection (ask none h l) x =
+        let p = projection l x in
+        (p.0,le_trans p.1 (le-add_left (extended l (some x)).1 d))
+    projection (ask (some q) h l) x =
+        continue (price q) (bit q x) (plain h x) (plain l x)
+            (extended h (some x)) (extended l (some x)) (projection h x) (projection l x)
+
+    -- A correct policy cannot give the same answer to a and its opposite.
+    -- If the flag is asked repeatedly, erasing it can save more than d.
+    pub payment : (t : Policy (Option Q)) → Split d (plain t a) (extended t (some a)) (extended t none)
+    payment (report b) = inl refl
+    payment (ask none h l) =
+        inr (le_trans (le_of_eq (add_comm (plain l a).1 d))
+            (add-le-add (le_refl d) (projection l a).1))
+    payment (ask (some q) h l) =
+        joint (price q) d (bit q a) (plain h a) (plain l a)
+            (extended h (some a)) (extended l (some a)) (extended h none) (extended l none)
+            (payment h) (payment l)
+
+    abbrev pub Budget : Policy (Option Q) → ℕ → Type 0
+    Budget = Fits read fee target
+
+    pub strip : (t : Policy (Option Q)) (w : ℕ) → Budget t w →
+        Fits bit price label (erase t) w × ((plain t a).1 + d ≤ w)
+    strip t w ok =
+        let p = ok (some a) in
+        ((λ x. let r = projection t x in let f = ok (some x) in
+            (r.0 ∙ f.0,le_trans r.1 f.1)),
+         elim (payment t) [
+            inl same ↦ absurd (opposite (label a) (sym p.0 ∙ same ∙ (ok none).0))
+          | inr paid ↦ le_trans paid p.1 ])
+
+    abbrev pub Augmented : ℕ → Type 0
+    Augmented w = (t : Policy (Option Q)) × Budget t w
+
+    -- Existence at a budget gives a minimax equivalence without any
+    -- assumption that the sets of inputs or questions are enumerable.
+    pub reduction : (w : ℕ) → Augmented w ↔
+        ((t : Policy Q) × Fits bit price label t w × ((run bit price t a).1 + d ≤ w))
+    reduction w =
+        ((λ p. let q = strip p.0 w p.1 in (erase p.0,q.0,q.1)),
+         λ p. (attach p.0 true,extend p.0 w p.1 p.2))
+
+-- The additional question costs the difference between the global limit w
+-- and the tighter cap c for the selected input a.
+mod _ {X Q : Type 0} (bit : Q → X → Bool) (price : Q → ℕ) (label : X → Bool) (a : X) where
+    abbrev pub TwoCaps : ℕ → ℕ → Type 0
+    TwoCaps w c = (t : Policy Q) × Fits bit price label t w × ((run bit price t a).1 ≤ c)
+
+    pub caps : (w c : ℕ) → c ≤ w → Augmented bit price label a (w - c) w ↔ TwoCaps w c
+    caps w c le =
+        let iff = reduction bit price label a (w - c) w in
+        let eq = add-sub_of_le le in
+        ((λ h. let p = iff.0 h in
+            (p.0,p.1,(add-le-add_iff_right (w - c)).0 (le_trans p.2 (le_of_eq (sym eq))))),
+         λ p. iff.1 (p.0,p.1,le_trans ((add-le-add_iff_right (w - c)).1 p.2) (le_of_eq eq)))
+
+    pub excludes : (w c : ℕ) → c ≤ w → (Augmented bit price label a (w - c) w → ⊥) →
+        TwoCaps w c → ⊥
+    excludes w c le reject p = reject ((caps w c le).1 p)

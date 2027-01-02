@@ -68,6 +68,96 @@ VISITS = [
     ("Lib.antt", "joint", "q * k < total (bank f) cs", "q * k ≤ total (bank f) cs"),
 ]
 
+REFILL = [
+    ("Lib.antt", "checked", "quote V6 = (6,V,true)", "quote V6 = (6,V,false)"),
+    ("Lib.antt", "sufficient", "chosen = [ D5, D6, S6, D7 ]", "chosen = [ V5, D6, S6, D7 ]"),
+    ("Lib.antt", "opposing", "rival a7 = shared", "rival a7 = actual"),
+    ("Lib.antt", "checked", "loss a6 = 6", "loss a6 = 7"),
+    ("Lib.antt", "lower", "Safe xs → 4 ≤ length xs", "Safe xs → 5 ≤ length xs"),
+    (
+        "Lib.antt",
+        "sufficient",
+        "insert x = (read (before x 7) (x 7)).2.0",
+        "insert x = (read (before x 7) (x 7)).2.1",
+    ),
+]
+
+LASTPIXEL = [
+    ("Lib.antt", "timing", "pin done (row x t7) ≡", "pin done (row x t6) ≡"),
+    (
+        "Lib.antt",
+        "sufficient",
+        "chosen = [ (t5,drawing), (t7,done) ]",
+        "chosen = [ (t4,drawing), (t7,done) ]",
+    ),
+    (
+        "Lib.antt",
+        "recorded",
+        "quote t7 = (true,true,false,false,true)",
+        "quote t7 = (true,true,false,false,false)",
+    ),
+    ("Lib.antt", "rivals", "rivals t1 = inr refl", "rivals t1 = inl refl"),
+    ("Lib.antt", "lower", "Forces xs → 2 ≤ length xs", "Forces xs → 3 ≤ length xs"),
+    (
+        "Lib.antt",
+        "ambiguous-low",
+        "(pin done (row held t7) ≡ false)",
+        "(pin done (row held t7) ≡ true)",
+    ),
+    ("Lib.antt", "alternative", "Forces [ (t5,oe), (t7,done) ]", "Forces [ (t5,busy), (t7,done) ]"),
+]
+
+PRIORITY = [
+    ("Lib.antt", "opponent", "read none none = true", "read none none = false"),
+    ("Lib.antt", "real", "(report (not b)) (report b)", "(report (not b)) (report (not b))"),
+    ("Lib.antt", "projection", "erase (ask none h l) = erase l", "erase (ask none h l) = erase h"),
+    ("Lib.antt", "payment", "Split d (plain t a)", "Split (d + 1) (plain t a)"),
+    ("Lib.antt", "strip", "target none = not (label a)", "target none = label a"),
+    ("Lib.antt", "caps", "(w - c) w ↔ TwoCaps w c", "(c - w) w ↔ TwoCaps w c"),
+]
+
+DISPATCH = [
+    (
+        "Lib.antt",
+        "feasible",
+        "quote t4 = (true,true,false,true)",
+        "quote t4 = (true,true,false,false)",
+    ),
+    ("Lib.antt", "sufficient", "chosen = [ (A,t1), (A,t2) ]", "chosen = [ (A,t1), (B,t2) ]"),
+    ("Lib.antt", "account", "alert x.0 t4 && not (req x.0 t4)", "alert x.0 t4 && not (tag x t4)"),
+    ("Lib.antt", "lower", "Forces xs → 2 ≤ length xs", "Forces xs → 3 ≤ length xs"),
+    (
+        "Lib.antt",
+        "sensitivity",
+        "low t4 = (third.0,(false,true,true,true,false))",
+        "low t4 = (third.0,(false,true,true,false,false))",
+    ),
+    ("Lib.antt", "fixed-lower", "Exact xs → 5 ≤ length xs", "Exact xs → 6 ≤ length xs"),
+    ("Lib.antt", "single", "rival (A,t1) = first", "rival (A,t1) = second"),
+]
+
+INCIDENT = [
+    ("Lib.antt", "policies", "(cost count actual ≡ 4)", "(cost count actual ≡ 3)"),
+    ("Lib.antt", "worst", "Exact t → Expensive t 5", "Exact t → Expensive t 6"),
+    ("Lib.antt", "incident", "Exact t → 2 ≤ cost t actual", "Exact t → 3 ≤ cost t actual"),
+    (
+        "Lib.antt",
+        "frontier",
+        "((2 ≤ cost t actual) × Expensive t 7)",
+        "((2 ≤ cost t actual) × Expensive t 8)",
+    ),
+    ("Lib.antt", "correct", "full w = threshold w (w t4)", "full w = threshold w true"),
+]
+
+QUEUE = [
+    ("Lib.antt", "alerts", "D.alert w D.t3 ≡ four w", "D.alert w D.t2 ≡ four w"),
+    ("Lib.antt", "event", "D.deficit x ≡ I.deficit (view x)", "D.deficit x ≡ I.full (word x.0)"),
+    ("Lib.antt", "answer", "cell (I.a t) = (D.A,slot t)", "cell (I.a t) = (D.B,slot t)"),
+    ("Lib.antt", "policies", "Worst I.shortcut 7", "Worst I.shortcut 6"),
+    ("Lib.antt", "frontier", "Expensive t 7)", "Expensive t 8)"),
+    ("Lib.antt", "actual", "view D.actual ≡ I.actual", "view (D.actual.1,D.actual.0) ≡ I.actual"),
+]
+
 REASON = [
     ("Lib.antt", "test", "not lost && not (beq a b)", "not (beq a b)"),
     ("Lib.antt", "reference", "nor [] = true", "nor [] = false"),
@@ -374,6 +464,12 @@ if __name__ == "__main__":
         check(Path(name), "visits", VISITS)
         check(Path(name), "diagnose", DIAGNOSE)
         check(Path(name), "reason", REASON)
+        check(Path(name), "refill", REFILL)
+        check(Path(name), "lastpixel", LASTPIXEL)
+        check(Path(name), "priority", PRIORITY)
+        check(Path(name), "dispatch", DISPATCH)
+        check(Path(name), "incident", INCIDENT)
+        check(Path(name), "queue", QUEUE)
         check(Path(name), "strategy", STRATEGY)
         check(Path(name), "clock", CLOCK)
         check(Path(name), "cutoff", CUTOFF)

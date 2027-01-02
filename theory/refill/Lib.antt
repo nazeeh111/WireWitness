@@ -1,0 +1,241 @@
+-- Eight AXI Stream cycles sampled before the active edge. Only the
+-- control pins enter this claim. The host compares the quotation with
+-- the VCD and binds the separate axis control model to the RTL.
+from std.Bool use Bool, true, false, false≢true, true≢false, not, ◌&&◌, ◌||◌
+from std.List use List, [], ◌∷◌, map, get_or, length
+use std.List.Memᴰ as M
+from std.Logic use inl, inr, ◌⊎◌
+from std.Nat use ℕ, zero, suc, ◌≤◌, add-le-add, le_refl, le_trans, zero-le
+from std.Option use some
+from std.Path use ap, refl, sym, ◌≡◌, ◌∙◌
+from axis use Pair, Triple, Row, initial, tick, read
+from reason use One, Robust, upper, nor, mark
+from firsthit use Occurs, total, fee, collect
+
+-- D, V are downstream ready and valid. R, S are upstream ready and valid.
+-- A choice is any list of these 28 known facts. Unknowns are absent.
+pub data Pin : Type 0 where
+    D V R S : Pin
+
+pub data Cell : Type 0 where
+    D0 V0 R0 S0 D1 V1 R1 S1 : Cell
+    D2 V2 R2 D3 V3 S3 : Cell
+    D4 V4 S4 D5 V5 S5 : Cell
+    D6 V6 R6 S6 D7 V7 R7 S7 : Cell
+
+abbrev pub quote : Cell → ℕ × Pin × Bool
+quote D0 = (0,D,false)
+quote V0 = (0,V,false)
+quote R0 = (0,R,false)
+quote S0 = (0,S,false)
+quote D1 = (1,D,false)
+quote V1 = (1,V,false)
+quote R1 = (1,R,true)
+quote S1 = (1,S,true)
+quote D2 = (2,D,false)
+quote V2 = (2,V,true)
+quote R2 = (2,R,true)
+quote D3 = (3,D,false)
+quote V3 = (3,V,true)
+quote S3 = (3,S,false)
+quote D4 = (4,D,false)
+quote V4 = (4,V,true)
+quote S4 = (4,S,false)
+quote D5 = (5,D,true)
+quote V5 = (5,V,true)
+quote S5 = (5,S,false)
+quote D6 = (6,D,true)
+quote V6 = (6,V,true)
+quote R6 = (6,R,true)
+quote S6 = (6,S,false)
+quote D7 = (7,D,true)
+quote V7 = (7,V,false)
+quote R7 = (7,R,true)
+quote S7 = (7,S,false)
+
+abbrev time : Cell → ℕ
+time i = (quote i).0
+
+abbrev seen : Cell → Bool
+seen i = (quote i).2
+
+-- Every sequence of eight binary SD pairs occurs as such a prefix.
+abbrev pub Drive : Type 0
+Drive = ℕ → Pair
+
+abbrev before : Drive → ℕ → Triple
+before x zero = initial
+before x (suc n) = tick false (before x n) (x n)
+
+abbrev pin : Pin → Row → Bool
+pin D w = w.1.1
+pin V w = w.0.1
+pin R w = w.1.0
+pin S w = w.0.0
+
+abbrev pub value : Drive → Cell → Bool
+value x i = pin (quote i).1 (read (before x (time i)) (x (time i)))
+
+abbrev pub insert : Drive → Bool
+insert x = (read (before x 7) (x 7)).2.0
+
+abbrev pub Safe : List Cell → Type 0
+Safe = Robust seen value time (λ x. insert x ≡ true) (λ _. One)
+
+-- Erasure masks for the lower bound. Any single row may be lost.
+abbrev erase : ℕ → ℕ → Bool
+erase zero zero = true
+erase zero (suc b) = false
+erase (suc a) zero = false
+erase (suc a) (suc b) = erase a b
+
+same : (a b : ℕ) → erase a b ≡ true → a ≡ b
+same zero zero h = refl
+same zero (suc b) h = absurd (false≢true h)
+same (suc a) zero h = absurd (false≢true h)
+same (suc a) (suc b) h = ap suc (same a b h)
+
+single : (a : ℕ) → One (erase a)
+single a i j h k = sym (same a i h) ∙ same a j k
+
+-- An insertion on the last edge requires valid output and a stall.
+needs : (r v s d : Bool) → r && not (d || not v) && s ≡ true →
+    (v ≡ true) × (d ≡ false)
+needs false v s d on = absurd (false≢true on)
+needs true v s true on = absurd (false≢true on)
+needs true false s false on = absurd (false≢true on)
+needs true true s false on = (refl,refl)
+
+-- D5 forces R6. Then D6 drains the output with S6 low.
+ready : (q : Triple) (u : Pair) → u.1 ≡ true → (tick false q u).0 ≡ true
+ready q u d = ap (λ b. (tick false q (u.0,b)).0) d
+
+drained : (q : Triple) (u : Pair) → q.0 ≡ true → u.1 ≡ true → u.0 ≡ false →
+    (tick false q u).1 ≡ false
+drained q u r d s = λ t. (tick false (r t,q.1,q.2) (s t,d t)).1
+
+cases : (b : Bool) → (b ≡ false) ⊎ (b ≡ true)
+cases false = inl refl
+cases true = inr refl
+
+earlier : (m : ℕ → Bool) → One m → m 7 ≡ true →
+    (j : ℕ) → erase 7 j ≡ false → m j ≡ false
+earlier m one lost j apart = elim (cases (m j)) [
+    inl off ↦ off
+  | inr on ↦ absurd (false≢true (sym apart ∙ ap (erase 7) (sym (one 7 j lost on)))) ]
+
+abbrev pub chosen : List Cell
+chosen = [ D5, D6, S6, D7 ]
+
+pub sufficient : Safe chosen
+sufficient x on m one fits =
+    let q = before x 7 in
+    let req = needs q.0 q.1 (x 7).0 (x 7).1 on in
+    elim (cases (m 7)) [
+        inl kept ↦ true≢false (fits D7 (M.tail (M.tail (M.tail (M.head refl)))) kept ∙ req.1)
+      | inr lost ↦ let prior = earlier m one lost in
+            let d = sym (fits D5 (M.head refl) (prior 5 refl)) in
+            let r = ready (before x 5) (x 5) d in
+            let d' = sym (fits D6 (M.tail (M.head refl)) (prior 6 refl)) in
+            let s = sym (fits S6 (M.tail (M.tail (M.head refl))) (prior 6 refl)) in
+            false≢true (sym (drained (before x 6) (x 6) r d' s) ∙ req.0) ]
+
+-- Chronological pairs SD, with S as the high bit of each pair.
+abbrev sd : List Pair → Drive
+sd xs t = get_or xs t (false,false)
+
+abbrev pub actual : Drive
+actual = sd [ (false,false), (true,false), (true,false), (false,false),
+              (false,false), (false,true), (false,true), (false,true) ]
+
+pub data Challenge : Type 0 where
+    a7 b7 c7 a6 : Challenge
+
+abbrev shared : Drive
+shared = sd [ (false,false), (true,false), (true,false), (false,false),
+              (false,false), (false,true), (false,false), (true,false) ]
+
+abbrev pub rival : Challenge → Drive
+rival a7 = shared
+rival b7 = sd [ (false,false), (true,false), (true,false), (false,false),
+                (false,false), (false,true), (true,true), (true,false) ]
+rival c7 = sd [ (false,false), (true,false), (true,false), (false,false),
+                (false,false), (false,false), (false,true), (true,false) ]
+rival a6 = shared
+
+pub opposing : (k : Challenge) → insert (rival k) ≡ true
+opposing a7 = refl
+opposing b7 = refl
+opposing c7 = refl
+opposing a6 = refl
+
+abbrev loss : Challenge → ℕ
+loss a6 = 6
+loss _ = 7
+
+abbrev differs : Challenge → Cell → Bool
+differs k i = mark (erase (loss k) (time i)) (seen i) (value (rival k) i)
+
+abbrev tasks : List Challenge
+tasks = [ a7, b7, c7, a6 ]
+
+abbrev bill : Cell → ℕ
+bill = fee differs (λ _. 1) tasks
+
+-- After masking the rival disagreements occupy four disjoint sets:
+-- {D6}, {S6}, {D5,R6}, {D7,V7,S7}. Check every quoted cell against
+-- the feasible drive and bound its contribution to the four tasks.
+checked : (i : Cell) → (seen i ≡ value actual i) × (bill i ≤ 1)
+checked D0 = (refl,zero-le)
+checked V0 = (refl,zero-le)
+checked R0 = (refl,zero-le)
+checked S0 = (refl,zero-le)
+checked D1 = (refl,zero-le)
+checked V1 = (refl,zero-le)
+checked R1 = (refl,zero-le)
+checked S1 = (refl,zero-le)
+checked D2 = (refl,zero-le)
+checked V2 = (refl,zero-le)
+checked R2 = (refl,zero-le)
+checked D3 = (refl,zero-le)
+checked V3 = (refl,zero-le)
+checked S3 = (refl,zero-le)
+checked D4 = (refl,zero-le)
+checked V4 = (refl,zero-le)
+checked S4 = (refl,zero-le)
+checked D5 = (refl,le_refl 1)
+checked V5 = (refl,zero-le)
+checked S5 = (refl,zero-le)
+checked D6 = (refl,le_refl 1)
+checked V6 = (refl,zero-le)
+checked R6 = (refl,le_refl 1)
+checked S6 = (refl,le_refl 1)
+checked D7 = (refl,le_refl 1)
+checked V7 = (refl,le_refl 1)
+checked R7 = (refl,zero-le)
+checked S7 = (refl,le_refl 1)
+
+pub feasible : (insert actual ≡ false) × ((i : Cell) → seen i ≡ value actual i)
+feasible = (refl,λ i. (checked i).0)
+
+paid : (xs : List Cell) → total bill xs ≤ length xs
+paid [] = zero-le
+paid (i ∷ xs) = add-le-add (paid xs) (checked i).1
+
+locate : (b : Cell → Bool) (xs : List Cell) → nor (map b xs) ≡ false → Occurs b xs
+locate b [] off = absurd (true≢false off)
+locate b (i ∷ xs) off = elim (cases (b i)) [
+    inl low ↦ inr (locate b xs (ap (λ v. nor (v ∷ map b xs)) (sym low) ∙ off))
+  | inr high ↦ inl high ]
+
+pub required : (xs : List Cell) → Safe xs → (k : Challenge) → Occurs (differs k) xs
+required xs ok k = locate (differs k) xs
+    (upper seen value time (λ x. insert x ≡ true) (λ _. One) xs ok
+        (some (rival k,opposing k,erase (loss k),single (loss k))))
+
+pub lower : (xs : List Cell) → Safe xs → 4 ≤ length xs
+lower xs ok = le_trans (collect differs (λ _. 1) tasks xs (λ k _. required xs ok k)) (paid xs)
+
+pub minimum : Safe chosen × (length chosen ≡ 4) ×
+    ((xs : List Cell) → Safe xs → length chosen ≤ length xs)
+minimum = (sufficient,refl,lower)

@@ -1,0 +1,284 @@
+-- CORE-V event queues, five pre-edge samples after a common reset.
+-- Ready is a measured input. It is low on 0..3, so neither queue can
+-- retire and the arbiter keeps its reset priority on A. We need only
+-- the pre-edge counts, never the state after the last transfer.
+from std.Bool use Bool, false, true, not, beq, ◌&&◌, ◌||◌, false≢true, true≢false
+from std.List use List, [], ◌∷◌, length
+from std.Logic use inl, inr, ◌⊎◌
+from std.Nat use ℕ, ◌≤◌, zero-le, suc-le-suc, add-le-add, le_refl, le_trans
+from std.Path use refl, ap, sym, ◌≡◌, ◌∙◌
+from firsthit use Occurs, total, fee, collect
+
+pub data Time : Type 0 where
+    t0 t1 t2 t3 t4 : Time
+pub data Lane : Type 0 where
+    A B : Lane
+pub data Count : Type 0 where
+    empty one two full : Count
+
+abbrev pub Word : Type 0
+Word = Bool × Bool × Bool × Bool × Bool
+abbrev pub Drive : Type 0
+Drive = Word × Word
+abbrev pub Cell : Type 0
+Cell = Lane × Time
+
+abbrev at : Word → Time → Bool
+at w t0 = w.0
+at w t1 = w.1
+at w t2 = w.2
+at w t3 = w.3
+at w t4 = w.4
+
+abbrev pub read : Drive → Cell → Bool
+read x (A,t) = at x.0 t
+read x (B,t) = at x.1 t
+
+-- The two-bit counter saturates. Every sampled high counts, even
+-- on consecutive clocks. The warning samples the count before arrival.
+abbrev arrive : Count → Bool → Count
+arrive q false = q
+arrive empty true = one
+arrive one true = two
+arrive two true = full
+arrive full true = full
+
+abbrev pub before : Word → Time → Count
+before w t0 = empty
+before w t1 = arrive empty w.0
+before w t2 = arrive (arrive empty w.0) w.1
+before w t3 = arrive (arrive (arrive empty w.0) w.1) w.2
+before w t4 = arrive (arrive (arrive (arrive empty w.0) w.1) w.2) w.3
+
+abbrev pending : Count → Bool
+pending empty = false
+pending _ = true
+
+abbrev filled : Count → Bool
+filled full = true
+filled _ = false
+
+abbrev pub alert : Word → Time → Bool
+alert w t = filled (before w t) && at w t
+
+-- At reset priority, grant[0] is request[0] and grant[1] is
+-- request[1] inhibited by request[0]. The terminal ready bit is high.
+abbrev req : Word → Time → Bool
+req w t = pending (before w t)
+
+abbrev tag : Drive → Time → Bool
+tag x t = not (req x.0 t) && req x.1 t
+
+abbrev pub deficit : Drive → Bool
+deficit x = (alert x.0 t4 && not (req x.0 t4)) || (alert x.1 t4 && not (tag x t4))
+
+abbrev pub Row : Type 0
+Row = Bool × Bool × Bool × Bool
+abbrev pub panel : Drive → Time → Row
+panel x t = (at (false,false,false,false,true) t, req x.0 t || req x.1 t,
+             tag x t, alert x.0 t || alert x.1 t)
+
+-- Columns ready, valid, tag, warning.
+abbrev pub quote : Time → Row
+quote t0 = (false,false,false,false)
+quote t1 = (false,true,false,false)
+quote t2 = (false,true,false,false)
+quote t3 = (false,true,false,false)
+quote t4 = (true,true,false,true)
+
+abbrev trace : (Time → Row) → Row × Row × Row × Row × Row
+trace f = (f t0, f t1, f t2, f t3, f t4)
+
+abbrev pub Fits : Drive → Type 0
+Fits x = trace (panel x) ≡ trace quote
+
+abbrev pub actual : Drive
+actual = ((true,false,false,false,true),(true,true,true,false,true))
+
+pub feasible : Fits actual × (deficit actual ≡ true)
+feasible = (refl,refl)
+
+-- A warning on A alone is compatible with correct accounting.
+-- With a transfer to A, the decisive test is the alert on B.
+route : (a b e f : Bool) → a || b ≡ true → not a && b ≡ false →
+    ((e && not a) || (f && not (not a && b))) ≡ f
+route false false e f v g = absurd (false≢true v)
+route false true e f v g = absurd (true≢false g)
+route true b false false v g = refl
+route true b false true v g = refl
+route true b true false v g = refl
+route true b true true v g = refl
+
+pub account : (x : Drive) → Fits x → deficit x ≡ alert x.1 t4
+account x ok = route (req x.0 t4) (req x.1 t4) (alert x.0 t4) (alert x.1 t4)
+    (λ i. (ok i).4.1) (λ i. (ok i).4.2)
+
+-- Two quiet slots on A leave at most two earlier arrivals there.
+quiet : (p q r : Bool) → alert (p,false,false,q,r) t4 ≡ false
+quiet false false r = refl
+quiet false true r = refl
+quiet true false r = refl
+quiet true true r = refl
+
+pub shortcut : (x : Drive) → Fits x → read x (A,t1) ≡ false → read x (A,t2) ≡ false →
+    deficit x ≡ true
+shortcut x ok h k =
+    let off = (λ i. alert (x.0.0,h i,k i,x.0.3,x.0.4) t4) ∙
+              quiet x.0.0 x.0.3 x.0.4 in
+    account x ok ∙ sym (ap (λ e. e || alert x.1 t4) off) ∙ (λ i. (ok i).4.3)
+
+abbrev pub Match : Drive → Drive → List Cell → Type 0
+Match x y [] = Unit {0}
+Match x y (i ∷ xs) = (read x i ≡ read y i) × Match x y xs
+
+abbrev pub Forces : List Cell → Type 0
+Forces xs = (x : Drive) → Fits x → Match x actual xs → deficit x ≡ true
+
+abbrev pub chosen : List Cell
+chosen = [ (A,t1), (A,t2) ]
+
+pub sufficient : Forces chosen
+sufficient x ok h = shortcut x ok h.0 h.1.0
+
+-- Three histories with no deficit cover all ten one-sample answers.
+-- In each history A is full and its final arrival is acknowledged.
+abbrev first : Drive
+first = ((true,false,true,true,true),(false,true,true,false,true))
+abbrev second : Drive
+second = ((true,true,false,true,true),(true,false,true,false,true))
+abbrev third : Drive
+third = ((true,true,true,false,true),(true,true,false,false,true))
+
+abbrev rival : Cell → Drive
+rival (A,t1) = first
+rival (A,t2) = second
+rival (B,t2) = first
+rival _ = third
+
+pub opposed : Fits actual × Fits third × (deficit actual ≡ true) × (deficit third ≡ false)
+opposed = (refl,refl,refl,refl)
+
+pub single : (i : Cell) → Fits (rival i) × (deficit (rival i) ≡ false) ×
+    (read (rival i) i ≡ read actual i)
+single (A,t0) = (refl,refl,refl)
+single (A,t1) = (refl,refl,refl)
+single (A,t2) = (refl,refl,refl)
+single (A,t3) = (refl,refl,refl)
+single (A,t4) = (refl,refl,refl)
+single (B,t0) = (refl,refl,refl)
+single (B,t1) = (refl,refl,refl)
+single (B,t2) = (refl,refl,refl)
+single (B,t3) = (refl,refl,refl)
+single (B,t4) = (refl,refl,refl)
+
+pub lower : (xs : List Cell) → Forces xs → 2 ≤ length xs
+lower [] ok = absurd (false≢true (ok third refl tt))
+lower (i ∷ []) ok = let p = single i in
+    absurd (false≢true (sym p.1 ∙ ok (rival i) p.0 (p.2,tt)))
+lower (i ∷ j ∷ xs) ok = suc-le-suc (suc-le-suc zero-le)
+
+pub minimum : Forces chosen × (length chosen ≡ 2) ×
+    ((xs : List Cell) → Forces xs → length chosen ≤ length xs)
+minimum = (sufficient,refl,lower)
+
+-- An exact fixed request must separate every pair of compatible drives.
+-- This quantifies over arbitrary lists of cells, allowing repeats.
+abbrev pub Exact : List Cell → Type 0
+Exact xs = (x y : Drive) → Fits x → Fits y → Match x y xs → deficit x ≡ deficit y
+
+abbrev pub unserved : List Cell
+unserved = [ (B,t0), (B,t1), (B,t2), (B,t3), (B,t4) ]
+
+pub fixed : Exact unserved
+fixed x y p q h =
+    let eq : x.1 ≡ y.1 = λ i. (h.0 i,h.1.0 i,h.1.1.0 i,h.1.1.1.0 i,h.1.1.1.1.0 i) in
+    account x p ∙ ap (λ b. alert b t4) eq ∙ sym (account y q)
+
+-- Fix A = 11101, so the warning is present regardless of B.
+-- In each challenge, B alone changes the outcome. The only difference
+-- between the two ten-bit recordings is the challenged sample.
+abbrev high : Time → Drive
+high t0 = (third.0,(true,false,true,true,true))
+high _ = (third.0,(false,true,true,true,true))
+
+abbrev low : Time → Drive
+low t0 = (third.0,(false,false,true,true,true))
+low t1 = (third.0,(false,false,true,true,true))
+low t2 = (third.0,(false,true,false,true,true))
+low t3 = (third.0,(false,true,true,false,true))
+low t4 = (third.0,(false,true,true,true,false))
+
+abbrev different : Time → Cell → Bool
+different t i = not (beq (read (high t) i) (read (low t) i))
+
+abbrev mask : Time → Lane → Word
+mask t a = (different t (a,t0), different t (a,t1), different t (a,t2),
+            different t (a,t3), different t (a,t4))
+
+abbrev basis : Time → Word
+basis t0 = (true,false,false,false,false)
+basis t1 = (false,true,false,false,false)
+basis t2 = (false,false,true,false,false)
+basis t3 = (false,false,false,true,false)
+basis t4 = (false,false,false,false,true)
+
+pub sensitivity : (t : Time) → Fits (high t) × Fits (low t) ×
+    (deficit (high t) ≡ true) × (deficit (low t) ≡ false) ×
+    (mask t A ≡ (false,false,false,false,false)) × (mask t B ≡ basis t)
+sensitivity t0 = (refl,refl,refl,refl,refl,refl)
+sensitivity t1 = (refl,refl,refl,refl,refl,refl)
+sensitivity t2 = (refl,refl,refl,refl,refl,refl)
+sensitivity t3 = (refl,refl,refl,refl,refl,refl)
+sensitivity t4 = (refl,refl,refl,refl,refl,refl)
+
+compare : (x y : Bool) → (x ≡ y) ⊎ (not (beq x y) ≡ true)
+compare false false = inl refl
+compare false true = inr refl
+compare true false = inr refl
+compare true true = inl refl
+
+locate : (t : Time) (xs : List Cell) →
+    Match (high t) (low t) xs ⊎ Occurs (different t) xs
+locate t [] = inl tt
+locate t (i ∷ xs) = elim (compare (read (high t) i) (read (low t) i)) [
+    inr h ↦ inr (inl h)
+  | inl h ↦ elim (locate t xs) [
+        inl rest ↦ inl (h,rest)
+      | inr rest ↦ inr (inr rest) ] ]
+
+pub necessary : (xs : List Cell) → Exact xs → (t : Time) → Occurs (different t) xs
+necessary xs ok t =
+    let c = sensitivity t in
+    elim (locate t xs) [
+        inl same ↦ absurd (true≢false (sym c.2 ∙ ok (high t) (low t) c.0 c.1 same ∙ c.3))
+      | inr found ↦ found ]
+
+abbrev times : List Time
+times = [ t0, t1, t2, t3, t4 ]
+
+abbrev bill : Cell → ℕ
+bill = fee different (λ _. 1) times
+
+unit : (i : Cell) → bill i ≤ 1
+unit (A,t0) = zero-le
+unit (A,t1) = zero-le
+unit (A,t2) = zero-le
+unit (A,t3) = zero-le
+unit (A,t4) = zero-le
+unit (B,t0) = le_refl 1
+unit (B,t1) = le_refl 1
+unit (B,t2) = le_refl 1
+unit (B,t3) = le_refl 1
+unit (B,t4) = le_refl 1
+
+paid : (xs : List Cell) → total bill xs ≤ length xs
+paid [] = zero-le
+paid (i ∷ xs) = add-le-add (paid xs) (unit i)
+
+pub fixed-lower : (xs : List Cell) → Exact xs → 5 ≤ length xs
+fixed-lower xs ok = le_trans
+    (collect different (λ _. 1) times xs (λ t _. necessary xs ok t)) (paid xs)
+
+pub fixed-minimum : Exact unserved × (length unserved ≡ 5) ×
+    ((xs : List Cell) → Exact xs → length unserved ≤ length xs)
+fixed-minimum = (fixed,refl,fixed-lower)

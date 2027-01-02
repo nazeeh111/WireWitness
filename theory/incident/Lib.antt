@@ -1,0 +1,609 @@
+-- CORE-V event queues, five chronological samples from the captured panel.
+-- A is the served lane (pulse0). B is the unserved lane (pulse1).
+-- Panel is a hypothesis on the available histories, not an RTL importer.
+-- Each question costs one cell. No assumption of distinct queries is needed.
+--
+-- The two costs are reads on this particular incident and worst-case
+-- reads over the panel. The frontier is (4,5) and (2,7). A short incident
+-- path must read A twice before a second B read. A competing full A can
+-- force these two questions in addition to all five B questions.
+from std.Bool use Bool, false, true, cond, ◌&&◌, false≢true, true≢false
+from std.List use List, [], ◌∷◌, length
+from std.Logic use inl, inr, ◌⊎◌
+from std.Nat use ℕ, zero, suc, ◌≤◌, ◌+◌, zero-le, le_refl, le_step, le_trans, le_of_eq
+from std.Nat use suc-le-suc, add-le-add, suc-add, le_of_suc-le-suc, not-suc-le-zero
+from std.Path use refl, ap, subst, sym, ◌≡◌, ◌∙◌
+from firsthit use Listed, Occurs, total, fee, collect
+
+pub data Time : Type 0 where
+    t0 t1 t2 t3 t4 : Time
+
+abbrev pub Word : Type 0
+Word = Time → Bool
+
+abbrev pub Run : Type 0
+Run = Word × Word
+
+-- If three or more of the first four samples are high, return r.
+abbrev threshold : Word → Bool → Bool
+threshold w r =
+    let both = cond (w t3) r false in
+    let three = cond (w t0) both false in
+    cond (w t1)
+        (cond (w t2) (cond (w t0) r both) three)
+        (cond (w t2) three false)
+
+abbrev pub full : Word → Bool
+full w = threshold w (w t4)
+
+abbrev allowed : Word → Type 0
+allowed w = (w t0 && w t1 && w t2 && w t3) ≡ false
+
+-- No earlier warning, and at least one full queue receives a pulse
+-- on the final sample. A was pending at sample 1.
+abbrev pub Panel : Run → Type 0
+Panel x = (x.0 t0 ≡ true) × allowed x.0 × allowed x.1 ×
+    ((full x.0 ≡ true) ⊎ (full x.1 ≡ true))
+
+abbrev pub deficit : Run → Bool
+deficit x = full x.1
+
+pub data Query : Type 0 where
+    a b : Time → Query
+
+abbrev pub read : Run → Query → Bool
+read x (a i) = x.0 i
+read x (b i) = x.1 i
+
+pub data Policy : Type 0 where
+    report : Bool → Policy
+    ask : Query → Policy → Policy → Policy
+
+abbrev pub result : Policy → Run → Bool
+result (report v) x = v
+result (ask q h l) x = cond (read x q) (result h x) (result l x)
+
+abbrev pub path : Policy → Run → List Query
+path (report v) x = []
+path (ask q h l) x = q ∷ cond (read x q) (path h x) (path l x)
+
+abbrev pub cost : Policy → Run → ℕ
+cost t x = length (path t x)
+
+abbrev pub Exact : Policy → Type 0
+Exact t = (x : Run) → Panel x → result t x ≡ deficit x
+
+abbrev pub Worst : Policy → ℕ → Type 0
+Worst t n = (x : Run) → Panel x → cost t x ≤ n
+
+abbrev pub Expensive : Policy → ℕ → Type 0
+Expensive t n = (x : Run) × Panel x × (n ≤ cost t x)
+
+abbrev quiet : Word
+quiet t0 = true
+quiet t4 = true
+quiet _ = false
+
+-- A full lane with its only zero at 1, 2 or 3.
+pub data Gap : Type 0 where
+    g1 g2 g3 : Gap
+
+abbrev pulse : Gap → Word
+pulse g1 t1 = false
+pulse g2 t2 = false
+pulse g3 t3 = false
+pulse _ _ = true
+
+abbrev pub actual : Run
+actual = (quiet,pulse g3)
+
+pub recorded : Panel actual × (deficit actual ≡ true)
+recorded = ((refl,refl,refl,inr refl),refl)
+
+-- A minimax policy. Inspect B1, B2 and possibly B0 before looking at
+-- the remaining samples. Three early highs make B3 unnecessary.
+abbrev pub count : Policy
+count =
+    let last = ask (b t4) (report true) (report false) in
+    let both = ask (b t3) last (report false) in
+    let three = ask (b t0) both (report false) in
+    ask (b t1)
+        (ask (b t2) (ask (b t0) last both) three)
+        (ask (b t2) three (report false))
+
+abbrev pub shortcut : Policy
+shortcut = ask (a t1) count (ask (a t2) count (report true))
+
+same : (x : Bool) → cond x true false ≡ x
+same true = refl
+same false = refl
+
+correct : Exact count
+correct x p = ap (threshold x.1) (same (x.1 t4))
+
+cases : (v : Bool) → (v ≡ true) ⊎ (v ≡ false)
+cases true = inl refl
+cases false = inr refl
+
+two-quiet : (x : Run) → Panel x → x.0 t1 ≡ false → x.0 t2 ≡ false → true ≡ deficit x
+two-quiet x p h k =
+    let clear : full x.0 ≡ false = rw (h,k) refl in
+    elim p.3 [
+    inl alarm ↦ absurd (false≢true (sym clear ∙ alarm))
+  | inr signal ↦ sym signal ]
+
+fast : Exact shortcut
+fast x p = elim (cases (x.0 t1)) [
+    inl y ↦ rw y (correct x p)
+  | inr n ↦ elim (cases (x.0 t2)) [
+        inl y ↦ rw (n,y) (correct x p)
+      | inr m ↦ rw (n,m) (two-quiet x p n m) ] ]
+
+abbrev larger : ℕ → ℕ → ℕ
+larger zero m = m
+larger (suc n) zero = suc n
+larger (suc n) (suc m) = suc (larger n m)
+
+bounds : (n m : ℕ) → (n ≤ larger n m) × (m ≤ larger n m)
+bounds zero m = (zero-le,le_refl m)
+bounds (suc n) zero = (le_refl (suc n),zero-le)
+bounds (suc n) (suc m) = (suc-le-suc (bounds n m).0,suc-le-suc (bounds n m).1)
+
+abbrev depth : Policy → ℕ
+depth (report v) = 0
+depth (ask q h l) = suc (larger (depth h) (depth l))
+
+height : (t : Policy) → Worst t (depth t)
+height (report v) x p = zero-le
+height (ask q h l) x p = elim (cases (read x q)) [
+    inl y ↦ rw y (suc-le-suc (le_trans (height h x p) (bounds (depth h) (depth l)).0))
+  | inr n ↦ rw n (suc-le-suc (le_trans (height l x p) (bounds (depth h) (depth l)).1)) ]
+
+pub policies : (Exact count × Worst count 5 × (cost count actual ≡ 4)) ×
+    (Exact shortcut × Worst shortcut 7 × (cost shortcut actual ≡ 2))
+policies = ((correct,height count,refl),(fast,height shortcut,refl))
+
+-- A deterministic policy asks the same questions until the first
+-- differing answer. It gives the same verdict if there is no difference.
+abbrev Link : Run → Run → Bool → Bool → List Query → List Query → Type 0
+Link x y v w [] [] = v ≡ w
+Link x y v w [] (r ∷ rs) = ⊥
+Link x y v w (q ∷ qs) [] = ⊥
+Link x y v w (q ∷ qs) (r ∷ rs) =
+    (q ≡ r) × (read x q ≡ read y q → Link x y v w qs rs)
+
+abbrev Joined : Policy → Run → Run → Type 0
+Joined t x y = Link x y (result t x) (result t y) (path t x) (path t y)
+
+join : (t : Policy) (x y : Run) → Joined t x y
+join (report v) x y = refl
+join (ask q h l) x y = (refl, λ eq. step (join h x y) (join l x y) (read x q) (read y q) eq)
+  where
+    step : Joined h x y → Joined l x y → (s u : Bool) → s ≡ u →
+        Link x y (cond s (result h x) (result l x)) (cond u (result h y) (result l y))
+            (cond s (path h x) (path l x)) (cond u (path h y) (path l y))
+    step high low true true e = high
+    step high low true false e = absurd (true≢false e)
+    step high low false true e = absurd (false≢true e)
+    step high low false false e = low
+
+abbrev Throughout : (Query → Type 0) → List Query → Type 0
+Throughout p [] = Unit {0}
+Throughout p (q ∷ qs) = p q × Throughout p qs
+
+mod _ {x y : Run} {v w : Bool} where
+    coincide : (qs rs : List Query) → Link x y v w qs rs →
+        Throughout (λ q. read x q ≡ read y q) qs → (qs ≡ rs) × (v ≡ w)
+    coincide [] [] link e = (refl,link)
+    coincide [] (r ∷ rs) link e = absurd link
+    coincide (q ∷ qs) [] link e = absurd link
+    coincide (q ∷ qs) (r ∷ rs) link e =
+        let tails = coincide qs rs (link.1 e.0) e.1 in
+        ((λ i. link.0 i ∷ tails.0 i),tails.1)
+
+abbrev eq : Time → Time → Bool
+eq t0 t0 = true
+eq t1 t1 = true
+eq t2 t2 = true
+eq t3 t3 = true
+eq t4 t4 = true
+eq _ _ = false
+
+abbrev hit : Time → Query → Bool
+hit i (a j) = false
+hit i (b j) = eq i j
+
+abbrev Seen : Time → List Query → Type 0
+Seen i = Occurs (hit i)
+
+abbrev Skip : Time → List Query → Type 0
+Skip i = Throughout (λ q. hit i q ≡ false)
+
+check : (i : Time) (qs : List Query) → Seen i qs ⊎ Skip i qs
+check i [] = inr tt
+check i (q ∷ qs) = elim (cases (hit i q)) [
+    inl on ↦ inl (inl on)
+  | inr off ↦ elim (check i qs) [
+        inl seen ↦ inl (inr seen)
+      | inr skipped ↦ inr (off,skipped) ] ]
+
+clash : (i : Time) (qs : List Query) → Seen i qs → Skip i qs → ⊥
+clash i [] seen off = seen
+clash i (q ∷ qs) (inl h) off = true≢false (sym h ∙ off.0)
+clash i (q ∷ qs) (inr tail) off = clash i qs tail off.1
+
+abbrev A : Query → ℕ
+A (a _) = 1
+A (b _) = 0
+
+abbrev B : Query → ℕ
+B (a _) = 0
+B (b _) = 1
+
+account : (qs : List Query) → total B qs + total A qs ≤ length qs
+account [] = zero-le
+account ((a i) ∷ qs) = suc-le-suc (account qs)
+account ((b i) ∷ qs) = le_trans (le_of_eq (suc-add (total B qs) (total A qs))) (suc-le-suc (account qs))
+
+abbrev unit : Time → ℕ
+unit i = 1
+
+-- A fee of one per distinct required B position. A queries earn nothing.
+bill : (is : List Time) → ((q : Query) → fee hit unit is q ≤ B q) →
+    (qs : List Query) → ((i : Time) → Listed i is → Seen i qs) →
+    total unit is ≤ total B qs
+bill is cheap qs all = le_trans (collect hit unit is qs all) (paid qs)
+  where
+    paid : (es : List Query) → total (fee hit unit is) es ≤ total B es
+    paid [] = zero-le
+    paid (q ∷ es) = add-le-add (paid es) (cheap q)
+
+abbrev budget : List Time
+budget = [ t0,t1,t2,t3,t4 ]
+
+five : (qs : List Query) → ((i : Time) → Seen i qs) → 5 ≤ total B qs
+five qs all = bill budget rate qs (λ i _. all i)
+  where
+    rate : (q : Query) → fee hit unit budget q ≤ B q
+    rate (a i) = zero-le
+    rate (b t0) = le_refl 1
+    rate (b t1) = le_refl 1
+    rate (b t2) = le_refl 1
+    rate (b t3) = le_refl 1
+    rate (b t4) = le_refl 1
+
+abbrev ones : List Time
+ones = [ t0,t1,t2,t4 ]
+
+four : (qs : List Query) → ((i : Time) → pulse g3 i ≡ true → Seen i qs) →
+    4 ≤ length qs
+four qs all = le_trans (bill ones rate qs (λ i h. all i (listed i h))) (counted qs)
+  where
+    listed : (i : Time) → Listed i ones → pulse g3 i ≡ true
+    listed i (inl e) = ap (pulse g3) e
+    listed i (inr (inl e)) = ap (pulse g3) e
+    listed i (inr (inr (inl e))) = ap (pulse g3) e
+    listed i (inr (inr (inr (inl e)))) = ap (pulse g3) e
+    listed i (inr (inr (inr (inr fail)))) = absurd fail
+    rate : (q : Query) → fee hit unit ones q ≤ B q
+    rate (a i) = zero-le
+    rate (b t0) = le_refl 1
+    rate (b t1) = le_refl 1
+    rate (b t2) = le_refl 1
+    rate (b t3) = zero-le
+    rate (b t4) = le_refl 1
+    counted : (es : List Query) → total B es ≤ length es
+    counted [] = zero-le
+    counted ((a i) ∷ es) = le_step (counted es)
+    counted ((b i) ∷ es) = suc-le-suc (counted es)
+
+-- Fix A to a full lane. A positive B word has one early zero. Turning
+-- off any of its high bits gives an admissible negative on this same A.
+abbrev out : Gap → Time
+out g1 = t1
+out g2 = t2
+out g3 = t3
+
+abbrev cut : Gap → Time → Word
+cut i j k = cond (eq j k) false (pulse i k)
+
+active : (i : Gap) → (pulse i t0 ≡ true) × allowed (pulse i) × (full (pulse i) ≡ true)
+active g1 = (refl,refl,refl)
+active g2 = (refl,refl,refl)
+active g3 = (refl,refl,refl)
+
+off : (i : Gap) (j : Time) → pulse i j ≡ true →
+    allowed (cut i j) × (full (cut i j) ≡ false)
+off g1 t0 h = (refl,refl)
+off g1 t1 h = absurd (false≢true h)
+off g1 t2 h = (refl,refl)
+off g1 t3 h = (refl,refl)
+off g1 t4 h = (refl,refl)
+off g2 t0 h = (refl,refl)
+off g2 t1 h = (refl,refl)
+off g2 t2 h = absurd (false≢true h)
+off g2 t3 h = (refl,refl)
+off g2 t4 h = (refl,refl)
+off g3 t0 h = (refl,refl)
+off g3 t1 h = (refl,refl)
+off g3 t2 h = (refl,refl)
+off g3 t3 h = absurd (false≢true h)
+off g3 t4 h = (refl,refl)
+
+abbrev pos : Gap → Gap → Run
+pos c i = (pulse c,pulse i)
+
+available : (c i : Gap) → Panel (pos c i)
+available c i = ((active c).0,(active c).1,(active i).1,inl (active c).2)
+
+-- A path on the actual trace need only agree with the full A choice
+-- at the positions it reads. It too must then inspect every high B bit.
+abbrev MatchA : Word → Gap → Query → Type 0
+MatchA w c (a i) = w i ≡ pulse c i
+MatchA w c (b i) = Unit {0}
+
+agrees : (w : Word) (c i : Gap) (j : Time) (qs : List Query) →
+    Throughout (MatchA w c) qs → Skip j qs →
+    Throughout (λ q. read (w,pulse i) q ≡ read (pulse c,cut i j) q) qs
+agrees w c i j [] ok skip = tt
+agrees w c i j ((a k) ∷ qs) ok skip = (ok.0,agrees w c i j qs ok.1 skip.1)
+agrees w c i j ((b k) ∷ qs) ok skip =
+    (rw (skip.0) refl,agrees w c i j qs ok.1 skip.1)
+
+must : (t : Policy) → Exact t → (w : Word) (c i : Gap) → Panel (w,pulse i) →
+    Throughout (MatchA w c) (path t (w,pulse i)) →
+    (j : Time) → pulse i j ≡ true → Seen j (path t (w,pulse i))
+must t ok w c i valid same-A j high =
+    let x : Run = (w,pulse i) in
+    let y : Run = (pulse c,cut i j) in
+    let good : Panel y = ((active c).0,(active c).1,(off i j high).0,inl (active c).2) in
+    elim (check j (path t x)) [
+        inl seen ↦ seen
+      | inr skip ↦ let h = agrees w c i j (path t x) same-A skip in
+            let m = coincide (path t x) (path t y) (join t x y) h in
+            absurd (true≢false (sym (ok x valid ∙ (active i).2) ∙ m.1 ∙ ok y good ∙ (off i j high).1)) ]
+
+trivial : (c : Gap) (qs : List Query) → Throughout (MatchA (pulse c) c) qs
+trivial c [] = tt
+trivial c ((a j) ∷ qs) = (refl,trivial c qs)
+trivial c ((b j) ∷ qs) = (tt,trivial c qs)
+
+highs : (t : Policy) → Exact t → (c i : Gap) (j : Time) →
+    pulse i j ≡ true → Seen j (path t (pos c i))
+highs t ok c i = must t ok (pulse c) c i (available c i) (trivial c (path t (pos c i)))
+
+zero-slot : (i : Gap) (j : Time) → pulse i j ≡ false → out i ≡ j
+zero-slot g1 t1 h = refl
+zero-slot g2 t2 h = refl
+zero-slot g3 t3 h = refl
+zero-slot g1 t0 h = absurd (true≢false h)
+zero-slot g1 t2 h = absurd (true≢false h)
+zero-slot g1 t3 h = absurd (true≢false h)
+zero-slot g1 t4 h = absurd (true≢false h)
+zero-slot g2 t0 h = absurd (true≢false h)
+zero-slot g2 t1 h = absurd (true≢false h)
+zero-slot g2 t3 h = absurd (true≢false h)
+zero-slot g2 t4 h = absurd (true≢false h)
+zero-slot g3 t0 h = absurd (true≢false h)
+zero-slot g3 t1 h = absurd (true≢false h)
+zero-slot g3 t2 h = absurd (true≢false h)
+zero-slot g3 t4 h = absurd (true≢false h)
+
+-- Once the policy reads the zero as well, five B cells were necessary
+-- on this path. A response that differs off the path gives no discount.
+billed : (t : Policy) → Exact t → (c i : Gap) → Seen (out i) (path t (pos c i)) →
+    5 ≤ total B (path t (pos c i))
+billed t ok c i seen = five (path t (pos c i)) (λ j. elim (cases (pulse i j)) [
+    inl h ↦ highs t ok c i j h
+  | inr z ↦ subst (λ k. Seen k (path t (pos c i))) (zero-slot i j z) seen ])
+
+-- A common all-high comparison word is used to align paths only.
+-- The word itself need not be allowed by the panel.
+abbrev white : Run → Run
+white x = (x.0,λ _. true)
+
+same-white : (c i : Gap) (qs : List Query) → Skip (out i) qs →
+    Throughout (λ q. read (pos c i) q ≡ read (white (pos c i)) q) qs
+same-white c i [] avoid = tt
+same-white c i ((a k) ∷ qs) avoid = (refl,same-white c i qs avoid.1)
+same-white c i ((b k) ∷ qs) avoid = (mark k avoid.0,same-white c i qs avoid.1)
+  where
+    self : (j : Time) → eq j j ≡ true
+    self t0 = refl
+    self t1 = refl
+    self t2 = refl
+    self t3 = refl
+    self t4 = refl
+    mark : (j : Time) → eq (out i) j ≡ false → pulse i j ≡ true
+    mark j diff = elim (cases (pulse i j)) [
+        inl h ↦ h
+      | inr low ↦ absurd (false≢true (sym diff ∙ ap (λ k. eq k j) (zero-slot i j low) ∙ self j)) ]
+
+-- Two positive rows with distinct zeros cannot both avoid their own
+-- zero. Otherwise their paths both equal the path on the same white row,
+-- but the second row was required to read the first row's zero.
+aligned : (t : Policy) (c i : Gap) → Skip (out i) (path t (pos c i)) →
+    path t (pos c i) ≡ path t (white (pos c i))
+aligned t c i avoid =
+    let x = pos c i in
+    (coincide (path t x) (path t (white x)) (join t x (white x))
+        (same-white c i (path t x) avoid)).0
+
+pair : (t : Policy) → Exact t → (c i : Gap) → pulse i t3 ≡ true →
+    Skip t3 (path t (pos c g3)) → 5 ≤ total B (path t (pos c i))
+pair t ok c i high skip = elim (check (out i) (path t (pos c i))) [
+    inl seen ↦ billed t ok c i seen
+  | inr miss ↦ let agree = aligned t c i miss ∙ sym (aligned t c g3 skip) in
+        absurd (clash t3 (path t (pos c g3))
+            (subst (Seen t3) agree (highs t ok c i t3 high)) skip) ]
+
+-- Every path of length at most three on the incident must contain
+-- two A questions. With just one such question, a full lane A can
+-- still agree with every A answer. Then B's four high bits are essential.
+abbrev choose : Time → Gap
+choose t2 = g2
+choose t3 = g3
+choose _ = g1
+
+fits : (j : Time) → quiet j ≡ pulse (choose j) j
+fits t0 = refl
+fits t1 = refl
+fits t2 = refl
+fits t3 = refl
+fits t4 = refl
+
+none-A : (qs : List Query) → total A qs ≤ 0 → (c : Gap) → Throughout (MatchA quiet c) qs
+none-A [] bound c = tt
+none-A ((a i) ∷ qs) bound c = absurd (not-suc-le-zero bound)
+none-A ((b i) ∷ qs) bound c = (tt,none-A qs bound c)
+
+dilemma : (qs : List Query) → (2 ≤ total A qs) ⊎ ((c : Gap) × Throughout (MatchA quiet c) qs)
+dilemma [] = inr (g1,tt)
+dilemma ((b i) ∷ qs) = elim (dilemma qs) [
+    inl two ↦ inl two
+  | inr has ↦ inr (has.0,(tt,has.1)) ]
+dilemma ((a i) ∷ qs) = elim (size (total A qs)) [
+    inl zero-A ↦ inr (choose i,(fits i,none-A qs zero-A (choose i)))
+  | inr more ↦ inl (suc-le-suc more) ]
+  where
+    size : (n : ℕ) → (n ≤ 0) ⊎ (1 ≤ n)
+    size zero = inl zero-le
+    size (suc n) = inr (suc-le-suc zero-le)
+
+pub either : (t : Policy) → Exact t → (2 ≤ total A (path t actual)) ⊎ (4 ≤ cost t actual)
+either t ok = elim (dilemma (path t actual)) [
+    inl two ↦ inl two
+  | inr has ↦ inr (four (path t actual) (must t ok quiet has.0 g3 recorded.0 has.1)) ]
+
+combined : (t : Policy) (c i : Gap) (n : ℕ) → n ≤ total A (path t (pos c i)) →
+    5 ≤ total B (path t (pos c i)) → Expensive t (5 + n)
+combined t c i n paid probes =
+    (pos c i,available c i,le_trans (add-le-add probes paid) (account (path t (pos c i))))
+
+pub worst : (t : Policy) → Exact t → Expensive t 5
+worst t ok = elim (check t3 (path t (pos g1 g3))) [
+    inl seen ↦ combined t g1 g3 0 zero-le (billed t ok g1 g3 seen)
+  | inr miss ↦ combined t g1 g1 0 zero-le (pair t ok g1 g1 refl miss) ]
+
+-- A competitor matching the first A question and the one intervening
+-- B answer must also reach a second A question. The answer to that
+-- second A question need not agree.
+mod _ {x y : Run} {v w : Bool} where
+    peel : (q : Query) (qs rs : List Query) → Link x y v w (q ∷ qs) rs →
+        (ss : List Query) × (rs ≡ q ∷ ss) × (read x q ≡ read y q → Link x y v w qs ss)
+    peel q qs [] h = absurd h
+    peel q qs (r ∷ rs) h = (rs,ap (λ z. z ∷ rs) (sym h.0),h.1)
+
+    first2 : (q r : Query) (qs rs : List Query) → Link x y v w (q ∷ r ∷ qs) rs →
+        read x q ≡ read y q → (ss : List Query) × (rs ≡ q ∷ r ∷ ss)
+    first2 q r qs rs h eq1 =
+        let p = peel q (r ∷ qs) rs h in
+        let u = peel r qs p.0 (p.2 eq1) in
+        (u.0,p.1 ∙ ap (λ z. q ∷ z) u.1)
+
+    first3 : (q r s : Query) (qs rs : List Query) → Link x y v w (q ∷ r ∷ s ∷ qs) rs →
+        read x q ≡ read y q → read x r ≡ read y r →
+        (ss : List Query) × (rs ≡ q ∷ r ∷ s ∷ ss)
+    first3 q r s qs rs h eq1 eq2 =
+        let p = peel q (r ∷ s ∷ qs) rs h in
+        let u = first2 r s qs p.0 (p.2 eq1) eq2 in
+        (u.0,p.1 ∙ ap (λ z. q ∷ z) u.1)
+
+-- Remember the B reading too. If its answer is zero, the candidate
+-- with gap 3 has already read its own zero and must pay five B reads.
+abbrev Two : Time → List Query → Type 0
+Two j rs = (2 ≤ total A rs) × (pulse g3 j ≡ false → Seen t3 rs)
+
+abbrev Lead : Policy → Gap → Time → Type 0
+Lead t c j = (i : Gap) → pulse g3 j ≡ pulse i j → Two j (path t (pos c i))
+
+alternative : (j : Time) → pulse g3 j ≡ true →
+    (i : Gap) × (pulse i t3 ≡ true) × (pulse g3 j ≡ pulse i j)
+alternative t0 h = (g2,refl,refl)
+alternative t1 h = (g2,refl,refl)
+alternative t2 h = (g1,refl,refl)
+alternative t3 h = absurd (false≢true h)
+alternative t4 h = (g2,refl,refl)
+
+charge : (t : Policy) → Exact t → (c : Gap) (j : Time) → Lead t c j → Expensive t 7
+charge t ok c j lead =
+    let standard = lead g3 refl in
+    let paid = combined t c g3 2 standard.0 in
+    elim (check t3 (path t (pos c g3))) [
+        inl seen ↦ paid (billed t ok c g3 seen)
+      | inr miss ↦ elim (cases (pulse g3 j)) [
+            inr low ↦ paid (billed t ok c g3 (standard.1 low))
+          | inl high ↦ let alt = alternative j high in
+                combined t c alt.0 2 (lead alt.0 alt.2).0 (pair t ok c alt.0 alt.1 miss) ] ]
+
+abbrev Via : Policy → List Query → Type 0
+Via t qs = (c i : Gap) → Link actual (pos c i) (result t actual) (result t (pos c i))
+    qs (path t (pos c i))
+
+zero3 : (j : Time) → pulse g3 j ≡ false → hit t3 (b j) ≡ true
+zero3 j low = sym (ap (eq t3) (zero-slot g3 j low))
+
+-- These are the only three short prefixes reaching a second A query.
+aa : (t : Policy) (s r : Time) (qs : List Query) → Via t (a s ∷ a r ∷ qs) →
+    Lead t (choose s) t4
+aa t s r qs via i e =
+    let p = first2 (a s) (a r) qs (path t (pos (choose s) i)) (via (choose s) i) (fits s) in
+    subst (Two t4) (sym p.1) (suc-le-suc (suc-le-suc zero-le),λ h. absurd (true≢false h))
+
+aba : (t : Policy) (s j r : Time) (qs : List Query) → Via t (a s ∷ b j ∷ a r ∷ qs) →
+    Lead t (choose s) j
+aba t s j r qs via i e =
+    let p = first3 (a s) (b j) (a r) qs (path t (pos (choose s) i)) (via (choose s) i) (fits s) e in
+    subst (Two j) (sym p.1)
+        (suc-le-suc (suc-le-suc zero-le),λ h. inr (inl (zero3 j h)))
+
+baa : (t : Policy) (j s r : Time) (qs : List Query) → Via t (b j ∷ a s ∷ a r ∷ qs) →
+    Lead t (choose s) j
+baa t j s r qs via i e =
+    let p = first3 (b j) (a s) (a r) qs (path t (pos (choose s) i)) (via (choose s) i) e (fits s) in
+    subst (Two j) (sym p.1) (suc-le-suc (suc-le-suc zero-le),λ h. inl (zero3 j h))
+
+short : (t : Policy) → Exact t → (qs : List Query) → Via t qs →
+    2 ≤ total A qs → total B qs ≤ 1 → Expensive t 7
+short t ok [] via money room = absurd (not-suc-le-zero money)
+short t ok (a i ∷ []) via money room = absurd (not-suc-le-zero (le_of_suc-le-suc money))
+short t ok (b i ∷ []) via money room = absurd (not-suc-le-zero money)
+short t ok (a i ∷ a j ∷ qs) via money room = charge t ok (choose i) t4 (aa t i j qs via)
+short t ok (b i ∷ b j ∷ qs) via money room = absurd (not-suc-le-zero (le_of_suc-le-suc room))
+short t ok (a i ∷ b j ∷ []) via money room = absurd (not-suc-le-zero (le_of_suc-le-suc money))
+short t ok (b i ∷ a j ∷ []) via money room = absurd (not-suc-le-zero (le_of_suc-le-suc money))
+short t ok (a i ∷ b j ∷ a k ∷ qs) via money room = charge t ok (choose i) j (aba t i j k qs via)
+short t ok (b i ∷ a j ∷ a k ∷ qs) via money room = charge t ok (choose j) i (baa t i j k qs via)
+short t ok (a i ∷ b j ∷ b k ∷ qs) via money room = absurd (not-suc-le-zero (le_of_suc-le-suc room))
+short t ok (b i ∷ a j ∷ b k ∷ qs) via money room = absurd (not-suc-le-zero (le_of_suc-le-suc room))
+
+short-or-long : (n : ℕ) → (4 ≤ n) ⊎ (n ≤ 3)
+short-or-long zero = inr zero-le
+short-or-long (suc zero) = inr (suc-le-suc zero-le)
+short-or-long (suc (suc zero)) = inr (suc-le-suc (suc-le-suc zero-le))
+short-or-long (suc (suc (suc zero))) = inr (le_refl 3)
+short-or-long (suc (suc (suc (suc n)))) = inl (suc-le-suc (suc-le-suc (suc-le-suc (suc-le-suc zero-le))))
+
+pub incident : (t : Policy) → Exact t → 2 ≤ cost t actual
+incident t ok = elim (either t ok) [
+    inl paid ↦ le_trans (add-le-add zero-le paid) (account (path t actual))
+  | inr paid ↦ le_trans (le_step (le_step (le_refl 2))) paid ]
+
+trade : (t : Policy) → Exact t → (4 ≤ cost t actual) ⊎ Expensive t 7
+trade t ok = elim (either t ok) [
+    inr paid ↦ inl paid
+  | inl paid ↦ elim (short-or-long (cost t actual)) [
+        inl enough ↦ inl enough
+      | inr cheap ↦ let qs = path t actual in
+            let cap : total B qs + 2 ≤ 3 =
+                le_trans (add-le-add (le_refl (total B qs)) paid) (le_trans (account qs) cheap) in
+            inr (short t ok qs (λ c i. join t actual (pos c i))
+                paid (le_of_suc-le-suc (le_of_suc-le-suc cap))) ] ]
+
+-- Every exact policy is weakly dominated by one of the two policies
+-- above. The expensive trace is itself a panel-compatible execution.
+pub frontier : (t : Policy) → Exact t →
+    ((4 ≤ cost t actual) × Expensive t 5) ⊎ ((2 ≤ cost t actual) × Expensive t 7)
+frontier t ok = elim (trade t ok) [
+    inl many ↦ inl (many,worst t ok)
+  | inr hard ↦ inr (incident t ok,hard) ]
