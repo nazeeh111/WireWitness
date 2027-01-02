@@ -64,6 +64,7 @@ class RecordedResolution(Resolution):
         self.binding = identity(project, data, settings, self.extra)
         self.whole = Diagnosis(project, data, complete, timeout=timeout, record=proof, distinct=True)
         self.problems.extend(self.whole.problems)
+        self.word = "".join(str(int(f.value)) for f in facts)
         self._answers = ""
         if self.whole.status != "inconsistent" and self.worst is not None:
             while True:
@@ -73,7 +74,7 @@ class RecordedResolution(Resolution):
                         step["status"] == self.whole.status, "Policy and complete capture disagree"
                     )
                     break
-                self._answers += str(int(facts[step["next"]].value))
+                self._answers += self.word[step["next"]]
 
     def report(self):
         out = super().report()
