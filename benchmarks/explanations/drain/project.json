@@ -1,0 +1,11 @@
+{
+  "top": "drain",
+  "sources": ["sfifo.v", "drain.sv"],
+  "clock": "clk",
+  "reset": {"signal": "rst", "active": 1},
+  "start": "reset",
+  "history": 3,
+  "delay": 0,
+  "event": "pop && !empty && head",
+  "observed": ["empty", "full"]
+}
