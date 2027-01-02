@@ -54,9 +54,12 @@ class Netlist:
 
 
 class Project(Netlist):
-    def __init__(self, cfg, sources, *, design=None, seconds=90, port_aliases=False):
+    def __init__(
+        self, cfg, sources, *, design=None, seconds=90, port_aliases=False, masked_writes=False
+    ):
         super().__init__(cfg, sources, design=design, seconds=seconds)
-        self.circuit = Circuit(self.design, self.spec)
+        self.masked_writes = masked_writes and self.spec.start == "reset"
+        self.circuit = Circuit(self.design, self.spec, masked_writes=self.masked_writes)
         self.port_aliases = port_aliases
         self.window = Window(self.circuit, origin=self.origin, port_aliases=port_aliases)
 
@@ -64,11 +67,16 @@ class Project(Netlist):
         """Rebuild just the lazy graph. Source elaboration can be safely reused."""
         self.check_origin(self.origin)
         return Project(
-            deepcopy(self.cfg), self.sources, design=self.design, port_aliases=self.port_aliases
+            deepcopy(self.cfg),
+            self.sources,
+            design=self.design,
+            port_aliases=self.port_aliases,
+            masked_writes=self.masked_writes,
         )
 
     def search(self, budget, shrink=True, *, full_model=False, min_data=False, counter=False):
         w = self.window
+        self.check_origin(self.origin)
         plan = find_plan(w, budget, shrink=shrink)
         candidate = synthesize(w, plan, budget)
         record, d, cost, problems = prepare(w, plan, candidate, budget, full_model=full_model)
@@ -78,6 +86,7 @@ class Project(Netlist):
         return result
 
     def reconstruct(self, record):
+        self.check_origin(self.origin)
         if isinstance(record, dict) and "memory" in record:
             base = dict(record)
             memory = base.pop("memory")
@@ -99,7 +108,10 @@ class Result:
         self.detector = detector
         self.cost = cost
         self.problems = problems
-        self.traces = runs(self.w, record)
+        self.traces = runs(self.w, record, compare_source=True)
+        from .writes import attach
+
+        self.writes = attach(project.circuit, self.problems)
         self.proofs = None
         self.eda = {}
         self.mapping = None
@@ -215,6 +227,7 @@ class Result:
             "clock": s.clock,
             "reset": self.project.cfg.get("reset"),
             **reach.summary(w),
+            **self.writes,
             "start": s.start,
             "assume": list(s.assume),
             "history": s.history,

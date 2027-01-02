@@ -5,7 +5,7 @@ from __future__ import annotations
 from itertools import chain
 
 from .common import Error
-from .hardware import probe_map, shape
+from .hardware import probe_map, property_sv, shape
 from .logic import bit
 from .rtl import Circuit, port_labels
 
@@ -14,14 +14,59 @@ def signed_word(bits, values):
     return "".join("1" if bit(values, x) else "0" for x in reversed(bits))
 
 
-def runs(w, record, extra=(), *, post=None):
+def operands(w):
+    """Record exactly which source samples the temporal event reads."""
+    names = {}
+
+    def name(key, age):
+        return names.setdefault((key, w.spec.history - age), f"ww_arg_{len(names)}")
+
+    expr = property_sv(w.expr, name, 0)
+    return names, expr
+
+
+def varying_context(w, c, channels, base, assignment, trace):
+    """Find incidental display bits that change with the initial memory.
+
+    Allow variation only outside the event, assumptions and all probe rows.
+    Flip the affected initial bits, keeping reset, every stimulus and all
+    other state fixed. Require agreement at every required source sample.
+    """
+    alternative = dict(assignment)
+    initialized = {
+        wire
+        for net in c.module["netnames"].values()
+        if "init" in net.get("attributes", {})
+        for wire in net["bits"]
+    }
+    for q in c.writes.keys() - initialized:
+        name = f"q:{q}"
+        if name in alternative:
+            alternative[name] = not alternative[name]
+    other = c.graph.evaluate(alternative)
+    used, _ = operands(w)
+    constraints = {k for expr in w.constraints for k in expr.names()}
+    changes = []
+    for name, frames in base.items():
+        for t, refs in enumerate(frames):
+            value = signed_word(refs, other)
+            if value == trace[name][t]:
+                continue
+            if channels[name]["kind"] != "context" or (name, t) in used or name in constraints:
+                return []
+            changes.append({"signal": name, "cycle": t, "other": value})
+    return changes
+
+
+def runs(w, record, extra=(), *, post=None, compare_source=False):
     """Complete unconstrained state and input bits with 0 only for display.
 
     Use a separate graph, so expanding an unobserved signal cannot change
     the claim, its primary input order or the code of an earlier proof.
     """
     s = w.spec
-    c = Circuit(w.circuit.design, s)
+    writes = getattr(w.circuit, "writes", None)
+    c = Circuit(w.circuit.design, s, masked_writes=writes is not None)
     channels = {}
 
     def add(name, role):
@@ -55,7 +100,8 @@ def runs(w, record, extra=(), *, post=None):
             events.append(None)
 
     def evaluate(model):
-        values = c.graph.evaluate({k: model.get(k, False) for k in c.graph.names.values()})
+        assignment = {k: model.get(k, False) for k in c.graph.names.values()}
+        values = c.graph.evaluate(assignment)
         trace = {k: [signed_word(refs, values) for refs in frames] for k, frames in base.items()}
         tap = {k: ["1" if bit(values, x) else "0" for x in refs] for k, refs in probes.items()}
         pulse = ["x" if x is None else ("1" if bit(values, x) else "0") for x in events]
@@ -77,6 +123,8 @@ def runs(w, record, extra=(), *, post=None):
             "event": pulse,
             "reset_inputs": at(model, -1) if s.start == "reset" else {},
         }
+        if compare_source and writes:
+            run["varying_context"] = varying_context(w, c, channels, base, assignment, trace)
         if post:
             run["post"] = post.waveform(model, trace)
         if w.domain:
@@ -96,6 +144,10 @@ def runs(w, record, extra=(), *, post=None):
         }
         for p in record["pairs"]
     ]
+    if c.writes:
+        from .writes import bind
+
+        bind(w.circuit, c, display=True)
     return {"signals": list(channels.values()), "pairs": pairs, "samples": samples}
 
 
@@ -228,10 +280,14 @@ def source_tb(w, traces, integration=False):
                 f'        if (ww_orig.{name} !== ww_result_{name}) $fatal(1, "Wrapper changed {name}");'
             )
         code.append("    ww_instrumented ww_copy(" + ", ".join(conns) + ");")
+    args, event = operands(w) if getattr(w.circuit, "writes", None) else ({}, None)
+    for (key, _), var in args.items():
+        code.append(f"    reg [{len(w.circuit.wires(key)) - 1}:0] {var};")
     code += ["    initial begin", f"        {s.clock} = 0;"]
     tick = f"        #5 {s.clock} = 1; #5 {s.clock} = 0;"
     for name, bad, run in executions(traces):
         code += [f"        // {name}", f"        {s.reset} = 1'b{s.active};"]
+        variation = {(x["signal"], x["cycle"]): x["other"] for x in run.get("varying_context", [])}
         for key, value in run["reset_inputs"].items():
             code.append(f"        {key} = {literal(value)};")
         code += [tick, f"        {s.reset} = 1'b{1 - s.active};"]
@@ -245,14 +301,33 @@ def source_tb(w, traces, integration=False):
             code.append("        #4;")
             for key, seq in run["signals"].items():
                 if key in run["reset_inputs"]:
+                    if (key, t) in args:
+                        code.append(f"        {args[key, t]} = {key};")
                     continue
                 original = key
                 if key.endswith("[0]") and len(w.circuit.names.get(key[:-3], ())) == 1:
                     original = key[:-3]
+                if (key, t) in args:
+                    code.append(f"        {args[key, t]} = ww_orig.{original};")
+                actual = f"ww_orig.{original}"
+                expected = literal(seq[t])
+                if (key, t) in variation:
+                    other = variation[key, t]
+                    mask = literal(
+                        "".join(str(int(a == b)) for a, b in zip(seq[t], other, strict=True))
+                    )
+                    code.append(
+                        f"        // Unused context varies with initial memory. Compare mask {mask}."
+                    )
+                    actual, expected = f"({actual} & {mask})", f"({expected} & {mask})"
                 code += [
-                    f"        if (ww_orig.{original} !== {literal(seq[t])})",
+                    f"        if ({actual} !== {expected})",
                     f'            $fatal(1, "{name} sample {t} net {key}");',
                 ]
+            if event is not None and t == s.history:
+                code.append(
+                    f"""        if (({event}) !== 1'b{int(bad)}) $fatal(1, "Source event {name}");"""
+                )
             if integration:
                 code += compare
             if integration and (not w.domain or t == s.last):

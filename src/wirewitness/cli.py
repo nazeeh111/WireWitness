@@ -226,7 +226,7 @@ def build(args):
     if not args.explore and proof.executable() is None:
         raise Error("Checked builds need the native Rattle kernel. Run ./ww doctor or pass --explore.")
     cfg, sources = load(args)
-    project = Project(cfg, sources, seconds=args.timeout)
+    project = Project(cfg, sources, seconds=args.timeout, masked_writes=True)
     budget = Budget(seconds=args.timeout, max_calls=args.calls, max_leaves=args.fuel)
     result = project.search(
         budget, full_model=args.full_model, min_data=args.min_data, counter=args.counter
@@ -247,7 +247,7 @@ def build(args):
 
 
 def verify(args):
-    project = Project(*load(args), seconds=args.timeout)
+    project = Project(*load(args), seconds=args.timeout, masked_writes=True)
     result = verify_bundle(project, args.bundle, eda=not args.no_eda, timeout=args.timeout)
     if args.full_model and result.certificate_path not in ("optimum", "hidden"):
         raise Error(
@@ -261,7 +261,9 @@ def sweep(args):
     base = None
     results = []
     for delay in range(args.through + 1):
-        project = Project({**cfg, "delay": delay}, src, design=base, seconds=args.timeout)
+        project = Project(
+            {**cfg, "delay": delay}, src, design=base, seconds=args.timeout, masked_writes=True
+        )
         base = project.design
         results.append(project.search(Budget(seconds=args.timeout), full_model=args.full_model))
     if not args.explore:
@@ -344,7 +346,7 @@ def capture_inputs(args):
 
     if args.replay and (getattr(args, "explore", False) or args.out):
         raise Error("Use --replay by itself with the original project, capture and sampling options")
-    project = Project(*load(args), seconds=args.timeout)
+    project = Project(*load(args), seconds=args.timeout, masked_writes=True)
     mapping = {}
     for arg in args.probe:
         key, sep, path = arg.partition("=")
@@ -521,7 +523,7 @@ def guard(args):
         raise Error("A checked guard needs the native kernel. Run ./ww doctor or choose --explore.")
     if bool(args.replay) == bool(args.out):
         raise Error("Choose either --out for a new guard or --replay for existing evidence")
-    p = Project(*load(args), seconds=args.timeout)
+    p = Project(*load(args), seconds=args.timeout, masked_writes=True)
     if args.replay:
         if args.explore or args.action or args.synth or args.route:
             raise Error("Replay takes the selection from the bundle and always requires Rattle")
