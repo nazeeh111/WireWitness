@@ -1,0 +1,177 @@
+-- Four active edges in the readback VCD. Reset has cleared both validity
+-- flags. The data bits remain arbitrary. Words are oldest first. Each
+-- sampled blocked bit disables the write proposed at that same edge.
+from std.Bool use Bool, true, false, not, cond, beq, ◌&&◌, true≢false, false≢true
+from std.List use List, [], ◌∷◌, get_or, length
+from std.Nat use ◌≤◌, zero-le, suc-le-suc
+from std.Path use ap, refl, sym, ◌≡◌, ◌∙◌
+use writes as W
+
+abbrev pub Word : Type 0
+Word = Bool × Bool × Bool × Bool
+abbrev pub Drive : Type 0
+Drive = Word × Word
+abbrev RAM : Type 0
+RAM = Bool → Bool
+abbrev zeroes : RAM
+zeroes = λ _. false
+abbrev pub Choices : Type 0
+Choices = RAM × RAM × RAM × RAM
+
+abbrev pub blocked : Word
+blocked = (false,false,true,false)
+abbrev pub observed : Word
+observed = (false,false,true,true)
+abbrev pub actual : Drive
+actual = ((false,true,true,true),(false,true,false,false))
+
+abbrev updates : Word → Word → List W.Write
+updates a d = [ (not blocked.0,a.0,d.0), (not blocked.1,a.1,d.1),
+    (not blocked.2,a.2,d.2), (not blocked.3,a.3,d.3) ]
+
+abbrev steps : Drive → Choices → List (W.Write × RAM)
+steps x u = [ ((not blocked.0,x.0.0,x.1.0),u.0), ((not blocked.1,x.0.1,x.1.1),u.1),
+    ((not blocked.2,x.0.2,x.1.2),u.2), ((not blocked.3,x.0.3,x.1.3),u.3) ]
+
+-- The 0 endpoint of W.memory is the guarded circuit run, including its
+-- initial state. The 1 endpoint uses direct updates and no unknowns.
+abbrev pub guarded : Drive → RAM → Choices → List RAM
+guarded x q u = W.memory q (steps x u) 0
+
+pub transfer : (x : Drive) (q : RAM) (u : Choices) →
+    guarded x q u ≡ W.reference q (updates x.0 x.1)
+transfer x q u = W.memory q (steps x u)
+
+-- Both cells retain their old values across the blocked edge 2, even
+-- if the proposed update targets the slot consumed next.
+pub inhibited : (x : Drive) (q : RAM) (u : Choices) →
+    get_or (guarded x q u) 2 zeroes ≡ get_or (guarded x q u) 3 zeroes
+inhibited x q u =
+    let h = transfer x q u in
+    ap (λ ys. get_or ys 2 zeroes) h ∙ sym (ap (λ ys. get_or ys 3 zeroes) h)
+
+-- Validity is the same addressed update with constant data one.
+abbrev valid : Drive → List RAM
+valid x = W.reference zeroes (updates x.0 (true,true,true,true))
+abbrev pub seen : Drive → Word
+seen x = (get_or (valid x) 0 zeroes x.0.0, get_or (valid x) 1 zeroes x.0.1,
+    get_or (valid x) 2 zeroes x.0.2, get_or (valid x) 3 zeroes x.0.3)
+abbrev pub Fits : Drive → Type 0
+Fits x = seen x ≡ observed
+
+abbrev prior : Drive → List RAM → Bool
+prior x ys = (seen x).3 && get_or ys 3 zeroes x.0.3
+abbrev later : Drive → List RAM → Bool
+later x ys = get_or (valid x) 4 zeroes x.0.3 && get_or ys 4 zeroes x.0.3
+abbrev pub event : Drive → RAM → Choices → Bool
+event x q u = prior x (guarded x q u)
+
+-- The first two updates went to distinct slots because seen was low on
+-- edge 1. The blocked third write cannot change either one. Only the
+-- matching marker needs to be read after asking slot at 0 and 3.
+abbrev pub policy : Drive → Bool
+policy x = cond (beq x.0.0 x.0.3) x.1.0 x.1.1
+
+source : (x : Drive) (q : RAM) → Fits x → prior x (W.reference q (updates x.0 x.1)) ≡ policy x
+source ((false,false,c,d),m) q h = absurd (true≢false (λ i. (h i).1))
+source ((true,true,c,d),m) q h = absurd (true≢false (λ i. (h i).1))
+source ((false,true,c,false),m) q h = refl
+source ((false,true,c,true),m) q h = refl
+source ((true,false,c,false),m) q h = refl
+source ((true,false,c,true),m) q h = refl
+
+pub answer : (x : Drive) (q : RAM) (u : Choices) → Fits x → event x q u ≡ policy x
+answer x q u h = ap (prior x) (transfer x q u) ∙ source x q h
+
+final : (x : Drive) (q : RAM) → later x (W.reference q (updates x.0 x.1)) ≡ x.1.3
+final ((a,b,c,false),m) q = refl
+final ((a,b,c,true),m) q = refl
+
+pub settled : (x : Drive) (q : RAM) (u : Choices) → later x (guarded x q u) ≡ x.1.3
+settled x q u = ap (later x) (transfer x q u) ∙ final x q
+
+pub recorded : (q : RAM) (u : Choices) →
+    Fits actual × (event actual q u ≡ true) × (later actual (guarded actual q u) ≡ false)
+recorded q u = (refl,answer actual q u refl,settled actual q u)
+
+pub data Cell : Type 0 where
+    s0 s1 s2 s3 m0 m1 m2 m3 : Cell
+pub data Group : Type 0 where
+    earlier last markers : Group
+
+-- Group whole vectors for a stronger counterexample. The padding in
+-- these internal words is never exposed as a query.
+abbrev block : Drive → Group → Word
+block x earlier = (x.0.0,x.0.1,x.0.2,false)
+block x last = (x.0.3,false,false,false)
+block x markers = x.1
+abbrev group : Cell → Group
+group s0 = earlier
+group s1 = earlier
+group s2 = earlier
+group s3 = last
+group _ = markers
+abbrev pick : Cell → Word → Bool
+pick s0 w = w.0
+pick s1 w = w.1
+pick s2 w = w.2
+pick s3 w = w.0
+pick m0 w = w.0
+pick m1 w = w.1
+pick m2 w = w.2
+pick m3 w = w.3
+abbrev pub read : Drive → Cell → Bool
+read x i = pick i (block x (group i))
+
+abbrev pub Match : Drive → List Cell → Type 0
+Match x [] = Unit {0}
+Match x (i ∷ xs) = (read x i ≡ read actual i) × Match x xs
+abbrev pub Forces : List Cell → Type 0
+Forces xs = (x : Drive) (q : RAM) (u : Choices) → Fits x → Match x xs → event x q u ≡ true
+abbrev pub chosen : List Cell
+chosen = [ s0, s3, m1 ]
+
+pub sufficient : Forces chosen
+sufficient x q u h p = answer x q u h ∙
+    (λ i. cond (beq (p.0 i) (p.1.0 i)) x.1.0 (p.1.1.0 i))
+
+-- Change only the earlier slots, the last slot or the second marker.
+abbrev swap : Drive
+swap = ((true,false,true,true),actual.1)
+abbrev other : Drive
+other = ((false,true,true,false),actual.1)
+abbrev clear : Drive
+clear = (actual.0,(false,false,false,false))
+
+pub rivals : (a b : Group) → (x : Drive) × Fits x × (policy x ≡ false) ×
+    (block x a ≡ block actual a) × (block x b ≡ block actual b)
+rivals earlier earlier = (clear,refl,refl,refl,refl)
+rivals earlier last = (clear,refl,refl,refl,refl)
+rivals earlier markers = (other,refl,refl,refl,refl)
+rivals last earlier = (clear,refl,refl,refl,refl)
+rivals last last = (clear,refl,refl,refl,refl)
+rivals last markers = (swap,refl,refl,refl,refl)
+rivals markers earlier = (other,refl,refl,refl,refl)
+rivals markers last = (swap,refl,refl,refl,refl)
+rivals markers markers = (swap,refl,refl,refl,refl)
+
+pub collision : (i j : Cell) (q : RAM) (u : Choices) →
+    (x : Drive) × Fits x × (event x q u ≡ false) × Match x [ i, j ]
+collision i j q u =
+    let r = rivals (group i) (group j) in
+    (r.0,r.1,answer r.0 q u r.1 ∙ r.2,(ap (pick i) r.3,(ap (pick j) r.4,tt)))
+
+abbrev seed : Choices
+seed = (zeroes,zeroes,zeroes,zeroes)
+pub lower : (xs : List Cell) → Forces xs → 3 ≤ length xs
+lower [] ok = let h = collision m0 m0 zeroes seed in
+    absurd (false≢true (sym h.2 ∙ ok h.0 zeroes seed h.1 tt))
+lower (i ∷ []) ok = let h = collision i i zeroes seed in
+    absurd (false≢true (sym h.2 ∙ ok h.0 zeroes seed h.1 (h.3.0,tt)))
+lower (i ∷ j ∷ []) ok = let h = collision i j zeroes seed in
+    absurd (false≢true (sym h.2 ∙ ok h.0 zeroes seed h.1 h.3))
+lower (i ∷ j ∷ k ∷ xs) ok = suc-le-suc (suc-le-suc (suc-le-suc zero-le))
+
+pub minimum : Forces chosen × (length chosen ≡ 3) ×
+    ((xs : List Cell) → Forces xs → length chosen ≤ length xs)
+minimum = (sufficient,refl,lower)
