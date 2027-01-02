@@ -357,6 +357,8 @@ def capture_inputs(args):
 def resolve(args):
     from .resolution import Resolution
 
+    if args.frontier and not args.available:
+        raise Error("--frontier requires channels from this VCD with --available")
     if args.available and args.answers is not None:
         raise Error("--available takes the answers from this VCD. Omit --answers.")
     project, data, settings = capture_inputs(args)
@@ -365,6 +367,10 @@ def resolve(args):
         from .recorded import RecordedResolution
 
         factory, menu = RecordedResolution, args.available
+        if args.frontier:
+            from .priority import IncidentFrontier
+
+            factory = IncidentFrontier
     if args.replay:
         result = factory.replay(project, data, settings, menu, args.replay, args.timeout)
     else:
@@ -419,6 +425,14 @@ def resolve(args):
             print(f"  Continue with --answers {prefix}0 or --answers {prefix}1")
         else:
             print(f"  Outcome  {report['status']}  ·  Spent {report['spent']}")
+    if args.frontier:
+        print("  Retrospective policies chosen with knowledge of this recording")
+        for point in report["frontier"]:
+            labels = [f"{result.menu[q][0]}@{result.menu[q][1]}={b}" for q, b in point["path"]]
+            print(
+                f"    {point['spent']} here, at most {point['worst']} on any compatible run  "
+                + "  ".join(labels)
+            )
     print("  Read from this same execution. A new capture may have different hidden state.")
     if result.trees:
         print(f"  Rattle accepted {report['questions']} circuit obligations")
@@ -665,6 +679,11 @@ def parser():
                 help="require a joint native optimum or obstruction when the full capture excludes an outcome",
             )
         if name == "resolve":
+            c.add_argument(
+                "--frontier",
+                action="store_true",
+                help="compare policies tailored to these recorded answers with their worst-case costs",
+            )
             offers = c.add_mutually_exclusive_group(required=True)
             offers.add_argument(
                 "--available",
