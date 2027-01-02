@@ -1,0 +1,434 @@
+{
+  "source": "3a677f97be419432b520daa863b3de8c4e037bac",
+  "previous": "35d949cb5151a853574ed30f1b07faa7095772c4",
+  "workflow_commit": "c94421e8480dacf1fa213c995faaddecfcb80cf0",
+  "run": 53232747681,
+  "job": 164849415536,
+  "sweep": "e2d6ab88e5f4bc01666b36878ae4c886a85946e31653bd44a7a73724584f78f8",
+  "calibration": "First CLI calls on one Linux Actions runner for each checkout with 120 seconds per analysis or check and default native search fuel. The old_ prefix identifies the direct parent checkout. Wall times exclude replay. The sweep exercised each of 4,096 binary drive histories with all four starting RAM images. Here failure means seen && stored was true before the fourth rise.",
+  "conditions": {
+    "old_frontier": {
+      "cmd": [
+        "build/parent/ww",
+        "resolve",
+        "build/readback/project.json",
+        "build/readback/readback.vcd",
+        "--scope",
+        "bench.scope",
+        "--skip",
+        "1",
+        "--reset-net",
+        "bench.scope.rst",
+        "--timeout",
+        "120",
+        "--json",
+        "--available",
+        "slot=bench.scope.slot",
+        "--available",
+        "mark=bench.scope.mark",
+        "--frontier"
+      ],
+      "code": 2,
+      "error": "wirewitness — Unknown or high-impedance constant 'x' reaches the selected cone\n",
+      "ms": 136
+    },
+    "old_blind": {
+      "cmd": [
+        "build/parent/ww",
+        "resolve",
+        "build/readback/project.json",
+        "build/readback/readback.vcd",
+        "--scope",
+        "bench.scope",
+        "--skip",
+        "1",
+        "--reset-net",
+        "bench.scope.rst",
+        "--timeout",
+        "120",
+        "--json",
+        "--available",
+        "slot=bench.scope.slot",
+        "--available",
+        "mark=bench.scope.mark"
+      ],
+      "code": 2,
+      "error": "wirewitness — Unknown or high-impedance constant 'x' reaches the selected cone\n",
+      "ms": 140
+    },
+    "old_panel": {
+      "cmd": [
+        "build/parent/ww",
+        "diagnose",
+        "build/readback/project.json",
+        "build/readback/readback.vcd",
+        "--scope",
+        "bench.scope",
+        "--skip",
+        "1",
+        "--reset-net",
+        "bench.scope.rst",
+        "--timeout",
+        "120",
+        "--json"
+      ],
+      "code": 2,
+      "error": "wirewitness — Unknown or high-impedance constant 'x' reaches the selected cone\n",
+      "ms": 360
+    },
+    "frontier": {
+      "all_readings_status": "failure",
+      "bytes": 61130,
+      "cmd": [
+        "./ww",
+        "resolve",
+        "build/readback/project.json",
+        "build/readback/readback.vcd",
+        "--scope",
+        "bench.scope",
+        "--skip",
+        "1",
+        "--reset-net",
+        "bench.scope.rst",
+        "--timeout",
+        "120",
+        "--json",
+        "--available",
+        "slot=bench.scope.slot",
+        "--available",
+        "mark=bench.scope.mark",
+        "--frontier"
+      ],
+      "code": 0,
+      "fixed_cost": 4,
+      "fixed_readings": [
+        0,
+        1,
+        2,
+        7
+      ],
+      "frontier": [
+        {
+          "lower_nodes": 115,
+          "offset": 6,
+          "path": [
+            [
+              1,
+              0
+            ],
+            [
+              7,
+              1
+            ],
+            [
+              2,
+              1
+            ]
+          ],
+          "spent": 3,
+          "through": 8,
+          "tree": [
+            1,
+            [
+              7,
+              [
+                0,
+                false,
+                true
+              ],
+              [
+                2,
+                false,
+                true
+              ]
+            ],
+            [
+              7,
+              [
+                2,
+                false,
+                true
+              ],
+              [
+                0,
+                false,
+                true
+              ]
+            ]
+          ],
+          "worst": 3
+        }
+      ],
+      "known_bits": 8,
+      "ms": 534,
+      "path": [
+        [
+          1,
+          0
+        ],
+        [
+          7,
+          1
+        ],
+        [
+          2,
+          1
+        ]
+      ],
+      "proof": "rattle",
+      "questions": 60,
+      "replay": true,
+      "spent": 3,
+      "status": "failure",
+      "transcript": "0bf666f93f5848814e00f6f3bf435e873e2514143faa79c303711e009d26b96a",
+      "tree": [
+        1,
+        [
+          7,
+          [
+            0,
+            false,
+            true
+          ],
+          [
+            2,
+            false,
+            true
+          ]
+        ],
+        [
+          7,
+          [
+            2,
+            false,
+            true
+          ],
+          [
+            0,
+            false,
+            true
+          ]
+        ]
+      ],
+      "worst_cost": 3,
+      "write_checks": [
+        {
+          "question": 27,
+          "register": "ram.mem[0]",
+          "wire": 10,
+          "x_inputs": 2
+        },
+        {
+          "question": 28,
+          "register": "ram.mem[1]",
+          "wire": 12,
+          "x_inputs": 2
+        }
+      ]
+    },
+    "blind": {
+      "all_readings_status": "failure",
+      "bytes": 38937,
+      "cmd": [
+        "./ww",
+        "resolve",
+        "build/readback/project.json",
+        "build/readback/readback.vcd",
+        "--scope",
+        "bench.scope",
+        "--skip",
+        "1",
+        "--reset-net",
+        "bench.scope.rst",
+        "--timeout",
+        "120",
+        "--json",
+        "--available",
+        "slot=bench.scope.slot",
+        "--available",
+        "mark=bench.scope.mark"
+      ],
+      "code": 0,
+      "fixed_cost": 4,
+      "fixed_readings": [
+        0,
+        1,
+        2,
+        7
+      ],
+      "known_bits": 8,
+      "ms": 443,
+      "path": [
+        [
+          1,
+          0
+        ],
+        [
+          7,
+          1
+        ],
+        [
+          2,
+          1
+        ]
+      ],
+      "proof": "rattle",
+      "questions": 38,
+      "replay": true,
+      "spent": 3,
+      "status": "failure",
+      "transcript": "c490b568c99d5d7756a01b31f2acbbc6335d66125c8bf854e85c5528ccb88308",
+      "tree": [
+        1,
+        [
+          7,
+          [
+            0,
+            false,
+            true
+          ],
+          [
+            2,
+            false,
+            true
+          ]
+        ],
+        [
+          7,
+          [
+            2,
+            false,
+            true
+          ],
+          [
+            0,
+            false,
+            true
+          ]
+        ]
+      ],
+      "worst_cost": 3,
+      "write_checks": [
+        {
+          "question": 27,
+          "register": "ram.mem[0]",
+          "wire": 10,
+          "x_inputs": 2
+        },
+        {
+          "question": 28,
+          "register": "ram.mem[1]",
+          "wire": 12,
+          "x_inputs": 2
+        }
+      ]
+    },
+    "panel": {
+      "bytes": 3238,
+      "cmd": [
+        "./ww",
+        "diagnose",
+        "build/readback/project.json",
+        "build/readback/readback.vcd",
+        "--scope",
+        "bench.scope",
+        "--skip",
+        "1",
+        "--reset-net",
+        "bench.scope.rst",
+        "--timeout",
+        "120",
+        "--json"
+      ],
+      "code": 0,
+      "known_bits": 8,
+      "ms": 557,
+      "proof": "rattle",
+      "questions": 4,
+      "reason": [],
+      "replay": true,
+      "status": "ambiguous",
+      "transcript": "98c6defabff2850fc298c0c8459796dc5baa4612947e46d72ef259f92ed3c4d8",
+      "witnesses": {
+        "bad": {
+          "blocked": [
+            "0",
+            "0",
+            "1",
+            "0"
+          ],
+          "mark": [
+            "1",
+            "1",
+            "1",
+            "0"
+          ],
+          "seen": [
+            "0",
+            "0",
+            "1",
+            "1"
+          ],
+          "slot": [
+            "0",
+            "1",
+            "1",
+            "1"
+          ],
+          "stored": [
+            "1",
+            "0",
+            "1",
+            "1"
+          ]
+        },
+        "clear": {
+          "blocked": [
+            "0",
+            "0",
+            "1",
+            "0"
+          ],
+          "mark": [
+            "1",
+            "0",
+            "1",
+            "0"
+          ],
+          "seen": [
+            "0",
+            "0",
+            "1",
+            "1"
+          ],
+          "slot": [
+            "0",
+            "1",
+            "1",
+            "1"
+          ],
+          "stored": [
+            "1",
+            "0",
+            "0",
+            "0"
+          ]
+        }
+      },
+      "write_checks": [
+        {
+          "question": 2,
+          "register": "ram.mem[0]",
+          "wire": 10,
+          "x_inputs": 2
+        },
+        {
+          "question": 3,
+          "register": "ram.mem[1]",
+          "wire": 12,
+          "x_inputs": 2
+        }
+      ]
+    }
+  }
+}
