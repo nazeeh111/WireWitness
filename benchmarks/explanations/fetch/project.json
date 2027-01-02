@@ -1,0 +1,11 @@
+{
+  "top": "fetch",
+  "sources": ["serv_aligner.v", "fetch.sv"],
+  "clock": "clk",
+  "reset": {"signal": "rst", "active": 1},
+  "start": "reset",
+  "history": 3,
+  "delay": 0,
+  "event": "complete && (word == 32'h0000006f)",
+  "observed": ["complete"]
+}
