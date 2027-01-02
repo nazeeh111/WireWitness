@@ -1,0 +1,216 @@
+-- Project F draw_line_1d with x0 = 0 and x1 = 3. Start after a
+-- synchronous reset. Each input pair gives (req, oe) at one rising edge.
+-- Ignore x while idle, since a new request always loads x0. The done
+-- register reports the preceding edge's accepted last pixel.
+from std.Bool use Bool, true, false, not, cond, ◌&&◌, false≢true, true≢false
+from std.List use List, [], ◌∷◌, length, get_or
+from std.Logic use inl, inr, ◌⊎◌
+from std.Nat use ℕ, zero, suc, ◌≤◌, zero-le, suc-le-suc
+from std.Path use ap, refl, sym, ◌≡◌, ◌∙◌
+
+pub data State : Type 0 where
+    idle p0 p1 p2 p3 : State
+
+abbrev pub Pair : Type 0
+Pair = Bool × Bool
+
+abbrev pub tick : State → Pair → State
+tick idle u = cond u.0 p0 idle
+tick p0 u = cond u.1 p1 p0
+tick p1 u = cond u.1 p2 p1
+tick p2 u = cond u.1 p3 p2
+tick p3 u = cond u.1 idle p3
+
+abbrev active : State → Bool
+active idle = false
+active _ = true
+
+abbrev last : State → Bool
+last p3 = true
+last _ = false
+
+abbrev stalled : State → Pair → Bool
+stalled q u = active q && not u.1 && last q
+
+abbrev pub Drive : Type 0
+Drive = ℕ → Pair
+
+abbrev pub before : Drive → ℕ → State
+before x zero = idle
+before x (suc n) = tick (before x n) (x n)
+
+abbrev completed : Drive → ℕ → Bool
+completed x zero = false
+completed x (suc n) = last (before x n) && (x n).1
+
+abbrev pub event : Drive → Bool
+event x = stalled (before x 5) (x 5)
+
+pub data Time : Type 0 where
+    t0 t1 t2 t3 t4 t5 t6 t7 : Time
+
+abbrev number : Time → ℕ
+number t0 = 0
+number t1 = 1
+number t2 = 2
+number t3 = 3
+number t4 = 4
+number t5 = 5
+number t6 = 6
+number t7 = 7
+
+pub data Pin : Type 0 where
+    req oe drawing busy done : Pin
+
+abbrev pub Cell : Type 0
+Cell = Time × Pin
+
+abbrev pub Row : Type 0
+Row = Bool × Bool × Bool × Bool × Bool
+
+abbrev pin : Pin → Row → Bool
+pin req r = r.0
+pin oe r = r.1
+pin drawing r = r.2
+pin busy r = r.3
+pin done r = r.4
+
+abbrev pub row : Drive → Time → Row
+row x t =
+    let n = number t in
+    let b = active (before x n) in
+    ( (x n).0, (x n).1, b && (x n).1, b, completed x n )
+
+-- All 40 pre-edge cells, columns req, oe, drawing, busy, done.
+abbrev pub quote : Time → Row
+quote t0 = (true,true,false,false,false)
+quote t1 = (false,true,true,true,false)
+quote t2 = (false,true,true,true,false)
+quote t3 = (false,false,false,true,false)
+quote t4 = (false,true,true,true,false)
+quote t5 = (false,false,false,true,false)
+quote t6 = (false,true,true,true,false)
+quote t7 = (true,true,false,false,true)
+
+abbrev pub Matches : Drive → List Cell → Type 0
+Matches x [] = Unit {0}
+Matches x (i ∷ xs) = (pin i.1 (row x i.0) ≡ pin i.1 (quote i.0)) × Matches x xs
+
+abbrev pub Forces : List Cell → Type 0
+Forces xs = (x : Drive) → Matches x xs → event x ≡ true
+
+-- No drawing means that a last pixel present at the next edge must
+-- already have been pending. A new line cannot start at its last pixel.
+still : (q : State) (r e : Bool) → active q && e ≡ false →
+    last (tick q (r,e)) ≡ stalled q (r,e)
+still idle false e off = refl
+still idle true e off = refl
+still p0 r false off = refl
+still p1 r false off = refl
+still p2 r false off = refl
+still p3 r false off = refl
+still p0 r true off = absurd (true≢false off)
+still p1 r true off = absurd (true≢false off)
+still p2 r true off = absurd (true≢false off)
+still p3 r true off = absurd (true≢false off)
+
+-- This identity also explains why a low done need not settle the question.
+pub timing : (x : Drive) → pin drawing (row x t5) ≡ false →
+    pin done (row x t7) ≡ (event x && pin oe (row x t6))
+timing x h = ap (λ b. b && (x 6).1) (still (before x 5) (x 5).0 (x 5).1 h)
+
+on : (a b : Bool) → a && b ≡ true → a ≡ true
+on false b h = h
+on true b h = refl
+
+abbrev pub chosen : List Cell
+chosen = [ (t5,drawing), (t7,done) ]
+
+pub sufficient : Forces chosen
+sufficient x h = on (event x) (x 6).1 (sym (timing x h.0) ∙ h.1.0)
+
+off : (b : Bool) → b && false ≡ false
+off false = refl
+off true = refl
+
+pub alternative : Forces [ (t5,oe), (t7,done) ]
+alternative x h = sufficient x
+    (ap (λ e. active (before x 5) && e) h.0 ∙ off (active (before x 5)), h.1)
+
+abbrev drive : List Pair → Drive
+drive xs t = get_or xs t (false,false)
+
+abbrev pub actual : Drive
+actual = drive [ (true,true), (false,true), (false,true), (false,false),
+                 (false,true), (false,false), (false,true), (true,true) ]
+
+recorded : (t : Time) → row actual t ≡ quote t
+recorded t0 = refl
+recorded t1 = refl
+recorded t2 = refl
+recorded t3 = refl
+recorded t4 = refl
+recorded t5 = refl
+recorded t6 = refl
+recorded t7 = refl
+
+pub feasible : (event actual ≡ true) × ((t : Time) → row actual t ≡ quote t)
+feasible = (refl, recorded)
+
+-- behind loses an enable at edge 1. shifted moves the pause from
+-- edge 5 to edge 4. Every complete row agrees with at least one rival.
+abbrev pub behind : Drive
+behind = drive [ (true,true), (false,false), (false,true), (false,false),
+                 (false,true), (false,false), (false,true), (true,true) ]
+
+abbrev pub shifted : Drive
+shifted = drive [ (true,true), (false,true), (false,true), (false,false),
+                  (false,false), (false,true), (false,true), (true,true) ]
+
+pub rivals : (t : Time) →
+    ((row behind t ≡ quote t) ⊎ (row shifted t ≡ quote t))
+rivals t0 = inl refl
+rivals t1 = inr refl
+rivals t2 = inl refl
+rivals t3 = inl refl
+rivals t4 = inl refl
+rivals t5 = inl refl
+rivals t6 = inl refl
+rivals t7 = inr refl
+
+pub lower : (xs : List Cell) → Forces xs → 2 ≤ length xs
+lower [] ok = absurd (false≢true (ok behind tt))
+lower (i ∷ []) ok = elim (rivals i.0) [
+    inl a ↦ absurd (false≢true (ok behind (ap (pin i.1) a,tt)))
+  | inr b ↦ absurd (false≢true (ok shifted (ap (pin i.1) b,tt))) ]
+lower (i ∷ j ∷ xs) ok = suc-le-suc (suc-le-suc zero-le)
+
+pub minimum : Forces chosen × (length chosen ≡ 2) ×
+    ((xs : List Cell) → Forces xs → length chosen ≤ length xs)
+minimum = (sufficient,refl,lower)
+
+-- A second pause at 6 hides completion. These two runs have the same
+-- entire row at 5 and a low done at 7. Only one stalls on the last pixel.
+abbrev pub held : Drive
+held = drive [ (true,true), (false,true), (false,true), (false,false),
+               (false,true), (false,false), (false,false), (true,true) ]
+
+pub ambiguous-low : (row held t5 ≡ quote t5) × (row behind t5 ≡ quote t5) ×
+    (pin done (row held t7) ≡ false) × (pin done (row behind t7) ≡ false) ×
+    (before held 5 ≡ p3) × (before behind 5 ≡ p2) ×
+    (event held ≡ true) × (event behind ≡ false)
+ambiguous-low = (refl,refl,refl,refl,refl,refl,refl,refl)
+
+-- Even retaining every busy and done sample leaves those runs indistinguishable.
+abbrev summary : Row → Pair
+summary r = (pin busy r,pin done r)
+
+pub ambiguous-status : (t : Time) → summary (row held t) ≡ summary (row behind t)
+ambiguous-status t0 = refl
+ambiguous-status t1 = refl
+ambiguous-status t2 = refl
+ambiguous-status t3 = refl
+ambiguous-status t4 = refl
+ambiguous-status t5 = refl
+ambiguous-status t6 = refl
+ambiguous-status t7 = refl

@@ -1,0 +1,238 @@
+-- Transfer the incident policy bounds to the five pre-edge queue rows.
+-- Ready = 00001 is measured. All ten pulse inputs remain arbitrary.
+from std.Bool use Bool, true, false, false≢true, true≢false, cond, ◌&&◌, ◌||◌
+from std.List use List, ◌∷◌, [], length
+from std.Logic use inl, inr, ◌⊎◌, ◌↔◌
+from std.Nat use ℕ, ◌≤◌
+from std.Path use refl, sym, ap, subst, ◌∙◌, ◌≡◌
+use dispatch as D
+use incident as I
+
+-- Converting five explicit samples to a function on five indices loses
+-- no histories. In particular a lower-bound witness transports back.
+abbrev word : D.Word → I.Word
+word w I.t0 = w.0
+word w I.t1 = w.1
+word w I.t2 = w.2
+word w I.t3 = w.3
+word w I.t4 = w.4
+
+abbrev tuple : I.Word → D.Word
+tuple w = (w I.t0,w I.t1,w I.t2,w I.t3,w I.t4)
+
+abbrev pub view : D.Drive → I.Run
+view x = (word x.0, word x.1)
+
+abbrev pub drive : I.Run → D.Drive
+drive x = (tuple x.0, tuple x.1)
+
+index : (w : I.Word) (t : I.Time) → word (tuple w) t ≡ w t
+index w I.t0 = refl
+index w I.t1 = refl
+index w I.t2 = refl
+index w I.t3 = refl
+index w I.t4 = refl
+
+pub inverse : (x : I.Run) → view (drive x) ≡ x
+inverse x = λ i. ((λ t. index x.0 t i),(λ t. index x.1 t i))
+
+pub actual : view D.actual ≡ I.actual
+actual = inverse I.actual
+
+-- Before the fourth sample no lane can warn. At the fourth all three
+-- earlier arrivals and the current pulse are needed. At the fifth the
+-- test is exactly the threshold used by the policy. Check each prefix
+-- of one lane once, leaving its last pulse free.
+abbrev four : D.Word → Bool
+four w = w.0 && w.1 && w.2 && w.3
+
+pub alerts : (w : D.Word) →
+    (D.alert w D.t1 ≡ false) × (D.alert w D.t2 ≡ false) ×
+    (D.alert w D.t3 ≡ four w) × (D.alert w D.t4 ≡ I.full (word w))
+alerts (false,false,false,false,e) = (refl,refl,refl,refl)
+alerts (false,false,false,true,e) = (refl,refl,refl,refl)
+alerts (false,false,true,false,e) = (refl,refl,refl,refl)
+alerts (false,false,true,true,e) = (refl,refl,refl,refl)
+alerts (false,true,false,false,e) = (refl,refl,refl,refl)
+alerts (false,true,false,true,e) = (refl,refl,refl,refl)
+alerts (false,true,true,false,e) = (refl,refl,refl,refl)
+alerts (false,true,true,true,e) = (refl,refl,refl,refl)
+alerts (true,false,false,false,e) = (refl,refl,refl,refl)
+alerts (true,false,false,true,e) = (refl,refl,refl,refl)
+alerts (true,false,true,false,e) = (refl,refl,refl,refl)
+alerts (true,false,true,true,e) = (refl,refl,refl,refl)
+alerts (true,true,false,false,e) = (refl,refl,refl,refl)
+alerts (true,true,false,true,e) = (refl,refl,refl,refl)
+alerts (true,true,true,false,e) = (refl,refl,refl,refl)
+alerts (true,true,true,true,e) = (refl,refl,refl,refl)
+
+-- Valid high and tag low at time 1 force A's first arrival.
+abbrev lead : Bool → D.Word → D.Word
+lead a x = (a,x.1,x.2,x.3,x.4)
+
+initial : (a b : Bool) (x y : D.Word) → D.Fits (lead a x,lead b y) → a ≡ true
+initial true b x y p = refl
+initial false true x y p = absurd (true≢false (λ i. (p i).1.2))
+initial false false x y p = absurd (false≢true (λ i. (p i).1.1))
+
+-- With no retirement before time 4, A then stays pending regardless
+-- of B. Every later row shows valid and a grant to A.
+abbrev control : D.Drive → D.Time → Bool × Bool
+control x t = ((D.panel x t).1,(D.panel x t).2)
+
+abbrev held : D.Drive → Type 0
+held x = (control x D.t1 ≡ (true,false)) × (control x D.t2 ≡ (true,false)) ×
+    (control x D.t3 ≡ (true,false)) × (control x D.t4 ≡ (true,false))
+
+pending : (a b c d : Bool) (y : D.Word) → held ((true,a,b,c,d),y)
+pending false false false d y = (refl,refl,refl,refl)
+pending false false true d y = (refl,refl,refl,refl)
+pending false true false d y = (refl,refl,refl,refl)
+pending false true true d y = (refl,refl,refl,refl)
+pending true false false d y = (refl,refl,refl,refl)
+pending true false true d y = (refl,refl,refl,refl)
+pending true true false d y = (refl,refl,refl,refl)
+pending true true true d y = (refl,refl,refl,refl)
+
+merge : {a b c d : Bool} → a ≡ c → b ≡ d → (a || b) ≡ (c || d)
+merge h k = λ i. h i || k i
+
+quiet : (a b : Bool) → a || b ≡ false → (a ≡ false) × (b ≡ false)
+quiet false b p = (refl,p)
+quiet true b p = absurd (true≢false p)
+
+signal : (a b : Bool) → a || b ≡ true → (a ≡ true) ⊎ (b ≡ true)
+signal false b p = inr p
+signal true b p = inl refl
+
+loud : (a b : Bool) → (a ≡ true) ⊎ (b ≡ true) → a || b ≡ true
+loud false b (inl p) = absurd (false≢true p)
+loud false b (inr p) = p
+loud true b p = refl
+
+sound : (x : D.Drive) → D.Fits x → I.Panel (view x)
+sound x p =
+    let a = alerts x.0 in
+    let b = alerts x.1 in
+    let off = quiet (four x.0) (four x.1)
+        (sym (merge a.2 b.2) ∙ (λ i. (p i).3.3)) in
+    let on = signal (I.full (word x.0)) (I.full (word x.1))
+        (sym (merge a.3 b.3) ∙ (λ i. (p i).4.3)) in
+    (initial x.0.0 x.1.0 x.0 x.1 p,off.0,off.1,on)
+
+complete : (x : D.Drive) → I.Panel (view x) → D.Fits x
+complete x p =
+    let a = alerts x.0 in
+    let b = alerts x.1 in
+    let c = subst (λ v. held (lead v x.0,x.1)) (sym p.0)
+        (pending x.0.1 x.0.2 x.0.3 x.0.4 x.1) in
+    let off = merge a.2 b.2 ∙ merge p.1 p.2 in
+    let on = merge a.3 b.3 ∙ loud (I.full (word x.0)) (I.full (word x.1)) p.3 in
+    λ i. (D.quote D.t0,
+          (false,(c.0 i).0,(c.0 i).1,merge a.0 b.0 i),
+          (false,(c.1 i).0,(c.1 i).1,merge a.1 b.1 i),
+          (false,(c.2 i).0,(c.2 i).1,off i),
+          (true,(c.3 i).0,(c.3 i).1,on i))
+
+pub equivalent : (x : D.Drive) → D.Fits x ↔ I.Panel (view x)
+equivalent x = (sound x,complete x)
+
+pub event : (x : D.Drive) → D.Fits x → D.deficit x ≡ I.deficit (view x)
+event x p = D.account x p ∙ (alerts x.1).3
+
+abbrev slot : I.Time → D.Time
+slot I.t0 = D.t0
+slot I.t1 = D.t1
+slot I.t2 = D.t2
+slot I.t3 = D.t3
+slot I.t4 = D.t4
+
+abbrev pub cell : I.Query → D.Cell
+cell (I.a t) = (D.A,slot t)
+cell (I.b t) = (D.B,slot t)
+
+pub answer : (x : D.Drive) (q : I.Query) → D.read x (cell q) ≡ I.read (view x) q
+answer x (I.a I.t0) = refl
+answer x (I.a I.t1) = refl
+answer x (I.a I.t2) = refl
+answer x (I.a I.t3) = refl
+answer x (I.a I.t4) = refl
+answer x (I.b I.t0) = refl
+answer x (I.b I.t1) = refl
+answer x (I.b I.t2) = refl
+answer x (I.b I.t3) = refl
+answer x (I.b I.t4) = refl
+
+-- Evaluate the very same decision tree by reading physical queue cells.
+-- Preserve the full query path, including repeated reads and their costs.
+abbrev pub result : I.Policy → D.Drive → Bool
+result (I.report y) x = y
+result (I.ask q h l) x = cond (D.read x (cell q)) (result h x) (result l x)
+
+abbrev pub path : I.Policy → D.Drive → List I.Query
+path (I.report y) x = []
+path (I.ask q h l) x = q ∷ cond (D.read x (cell q)) (path h x) (path l x)
+
+abbrev pub cost : I.Policy → D.Drive → ℕ
+cost t x = length (path t x)
+
+pub walk : (t : I.Policy) (x : D.Drive) →
+    (result t x ≡ I.result t (view x)) × (path t x ≡ I.path t (view x))
+walk (I.report y) x = (refl,refl)
+walk (I.ask q h l) x =
+    let a = answer x q in
+    let hi = walk h x in
+    let lo = walk l x in
+    ((λ i. cond (a i) (hi.0 i) (lo.0 i)), λ i. q ∷ cond (a i) (hi.1 i) (lo.1 i))
+
+abbrev pub Exact : I.Policy → Type 0
+Exact t = (x : D.Drive) → D.Fits x → result t x ≡ D.deficit x
+
+abbrev pub Worst : I.Policy → ℕ → Type 0
+Worst t n = (x : D.Drive) → D.Fits x → cost t x ≤ n
+
+abbrev pub Expensive : I.Policy → ℕ → Type 0
+Expensive t n = (x : D.Drive) × D.Fits x × (n ≤ cost t x)
+
+recover : (x : I.Run) → I.Panel x → D.Fits (drive x)
+recover x p = complete (drive x) (subst I.Panel (sym (inverse x)) p)
+
+pub transfer : (t : I.Policy) → Exact t ↔ I.Exact t
+transfer t = (up,down)
+  where
+    up : Exact t → I.Exact t
+    up ok x p =
+        let y = drive x in
+        let r = recover x p in
+        let good = sym (walk t y).0 ∙ ok y r ∙ event y r in
+        subst (λ u. I.result t u ≡ I.deficit u) (inverse x) good
+    down : I.Exact t → Exact t
+    down ok x p = (walk t x).0 ∙ ok (view x) (sound x p) ∙ sym (event x p)
+
+bound : (t : I.Policy) (n : ℕ) → I.Worst t n → Worst t n
+bound t n ok x p = subst (λ k. k ≤ n) (sym (ap length (walk t x).1))
+    (ok (view x) (sound x p))
+
+charge : (t : I.Policy) (n : ℕ) → I.Expensive t n → Expensive t n
+charge t n high =
+    let x = drive high.0 in
+    let paid = ap length (walk t x).1 ∙ ap (I.cost t) (inverse high.0) in
+    (x,recover high.0 high.1,subst (λ k. n ≤ k) (sym paid) high.2)
+
+pub incident-cost : (t : I.Policy) → cost t D.actual ≡ I.cost t I.actual
+incident-cost t = ap length (walk t D.actual).1 ∙ ap (I.cost t) actual
+
+-- Both upper bounds are on all queue histories with exactly the measured
+-- ready, valid, tag and warning levels. Each lower witness is such a drive.
+pub policies : (Exact I.count × Worst I.count 5 × (cost I.count D.actual ≡ 4)) ×
+    (Exact I.shortcut × Worst I.shortcut 7 × (cost I.shortcut D.actual ≡ 2))
+policies = (((transfer I.count).1 I.policies.0.0, bound I.count 5 I.policies.0.1,
+             incident-cost I.count ∙ I.policies.0.2),
+            ((transfer I.shortcut).1 I.policies.1.0, bound I.shortcut 7 I.policies.1.1,
+             incident-cost I.shortcut ∙ I.policies.1.2))
+
+pub frontier : (t : I.Policy) → Exact t →
+    ((4 ≤ cost t D.actual) × Expensive t 5) ⊎ ((2 ≤ cost t D.actual) × Expensive t 7)
+frontier t ok = elim (I.frontier t ((transfer t).0 ok)) [
+    inl p ↦ inl (subst (λ k. 4 ≤ k) (sym (incident-cost t)) p.0,charge t 5 p.1)
+  | inr p ↦ inr (subst (λ k. 2 ≤ k) (sym (incident-cost t)) p.0,charge t 7 p.1) ]
