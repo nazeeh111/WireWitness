@@ -54,9 +54,12 @@ class Netlist:
 
 
 class Project(Netlist):
-    def __init__(self, cfg, sources, *, design=None, seconds=90, port_aliases=False):
+    def __init__(
+        self, cfg, sources, *, design=None, seconds=90, port_aliases=False, masked_writes=False
+    ):
         super().__init__(cfg, sources, design=design, seconds=seconds)
-        self.circuit = Circuit(self.design, self.spec)
+        self.masked_writes = masked_writes and self.spec.start == "reset"
+        self.circuit = Circuit(self.design, self.spec, writes={} if self.masked_writes else None)
         self.port_aliases = port_aliases
         self.window = Window(self.circuit, origin=self.origin, port_aliases=port_aliases)
 
@@ -64,7 +67,11 @@ class Project(Netlist):
         """Rebuild just the lazy graph. Source elaboration can be safely reused."""
         self.check_origin(self.origin)
         return Project(
-            deepcopy(self.cfg), self.sources, design=self.design, port_aliases=self.port_aliases
+            deepcopy(self.cfg),
+            self.sources,
+            design=self.design,
+            port_aliases=self.port_aliases,
+            masked_writes=self.masked_writes,
         )
 
     def search(self, budget, shrink=True, *, full_model=False, min_data=False, counter=False):
@@ -100,6 +107,9 @@ class Result:
         self.cost = cost
         self.problems = problems
         self.traces = runs(self.w, record)
+        from .writes import attach
+
+        self.writes = attach(project.circuit, self.problems)
         self.proofs = None
         self.eda = {}
         self.mapping = None
@@ -215,6 +225,7 @@ class Result:
             "clock": s.clock,
             "reset": self.project.cfg.get("reset"),
             **reach.summary(w),
+            **self.writes,
             "start": s.start,
             "assume": list(s.assume),
             "history": s.history,

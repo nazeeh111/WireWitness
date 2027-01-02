@@ -198,6 +198,9 @@ class Diagnosis:
             budget = budget or Budget(timeout)
             record = propose(w, self.capture, budget)
         self.problems = reconstruct(w, self.capture, record)
+        from .writes import attach
+
+        self.writes = attach(w.circuit, self.problems)
         if search:
             guide(self.problems, budget)
         self.record = record
@@ -218,6 +221,7 @@ class Diagnosis:
         return {
             "format": FORMAT,
             **reach.summary(self.project.window),
+            **self.writes,
             "binding": self.binding,
             "status": self.status,
             "settings": c.settings,

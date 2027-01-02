@@ -284,7 +284,7 @@ class _Unknown(Error):
 
 
 class Circuit:
-    def __init__(self, design, spec: Spec):
+    def __init__(self, design, spec: Spec, *, writes=None):
         self.design, self.spec = design, spec
         self.module = m = design["modules"][spec.top]
         self.ports = m["ports"]
@@ -354,6 +354,8 @@ class Circuit:
         self.graph = Graph()
         self.cache = {}
         self._mux_visits = 0
+        # Only callers that attach the extra write questions may opt in.
+        self.writes = writes
 
     def control(self, name):
         p = self.ports.get(name)
@@ -405,7 +407,21 @@ class Circuit:
         elif t <= 0 and first == -1 and wire in self.async_init:
             value = self.async_init[wire]
         elif wire in self.ff:
-            value = self.graph.var(f"q:{wire}") if t == first else self.read(self.ff[wire], t - 1)
+            if t == first:
+                value = self.graph.var(f"q:{wire}")
+            else:
+                driver = self.ff[wire]
+                try:
+                    value = self.read(driver, t - 1)
+                except _Unknown:
+                    kind, inputs = self.gates.get(driver, (None, ()))
+                    if self.writes is None or kind != "$_MUX_" or wire not in inputs[:2]:
+                        raise
+                    if wire not in self.writes:
+                        from .writes import Write
+
+                        self.writes[wire] = Write(self, wire)
+                    value = self.writes[wire].at(self, t - 1)
         elif wire in self.gates:
             kind, args = self.gates[wire]
             if kind in ("$_MUX_", "$_NMUX_"):
@@ -469,8 +485,8 @@ class Circuit:
             value = branch(int(s == TRUE)) if abs(s) == 1 else self.graph.mux(s, branch(1), branch(0))
         return -value if kind == "$_NMUX_" else value
 
-    def gate(self, kind, a, b=None):
-        g = self.graph
+    def gate(self, kind, a, b=None, *, graph=None):
+        g = self.graph if graph is None else graph
         if kind == "$_NOT_":
             return -a
         if kind == "$_BUF_":

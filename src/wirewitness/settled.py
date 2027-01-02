@@ -58,7 +58,7 @@ class PostPanel:
         self.circuit = c
         # Unroll in isolation. At cycle t+1 only the primary data inputs
         # are new. The register values are functions of cycles through t.
-        self.shadow = Circuit(c.design, c.spec)
+        self.shadow = Circuit(c.design, c.spec, writes=c.writes)
 
     def observe(self, t, at, selected, previous, updates, reset):
         if t not in self.times:

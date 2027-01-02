@@ -21,7 +21,8 @@ def runs(w, record, extra=(), *, post=None):
     the claim, its primary input order or the code of an earlier proof.
     """
     s = w.spec
-    c = Circuit(w.circuit.design, s)
+    writes = getattr(w.circuit, "writes", None)
+    c = Circuit(w.circuit.design, s, writes=dict(writes) if writes else None)
     channels = {}
 
     def add(name, role):
@@ -96,6 +97,8 @@ def runs(w, record, extra=(), *, post=None):
         }
         for p in record["pairs"]
     ]
+    if writes and c.writes.keys() - writes.keys():
+        raise Error("A display signal requires a separate check of an unrelated write")
     return {"signals": list(channels.values()), "pairs": pairs, "samples": samples}
 
 

@@ -170,6 +170,9 @@ class Resolution:
         if not search:
             _, fixed, problems = materialize(w, record["fixed"])
         self.fixed, self.worst, self.problems = check_policy(w, fixed, problems, record["adaptive"])
+        from .writes import attach
+
+        self.writes = attach(w.circuit, self.problems)
         if search:
             guide(self.problems, budget)
         self.trees = None
@@ -212,6 +215,7 @@ class Resolution:
             "event": s.event,
             "target_cycle": s.history,
             **reach.summary(self.w),
+            **self.writes,
             "start": s.start,
             "assume": list(s.assume),
             "settings": copy.deepcopy(c.settings),
