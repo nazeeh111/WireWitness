@@ -22,6 +22,26 @@ ROOT = Path(__file__).resolve().parents[1]
 REVISION = "3237c1496bb7566637d2bacf51c67d8c984d4e56"
 JOBS = [
     (
+        "fetchcase",
+        "theory/fetchcase/Lib.antt",
+        (),
+        (
+            "source",
+            "answer",
+            "feasible",
+            "sufficient",
+            "collision",
+            "lower",
+            "minimum",
+            "held-beat",
+            "held-sufficient",
+            "necessary",
+            "held-lower",
+            "held-minimum",
+            "unstable",
+        ),
+    ),
+    (
         "refill",
         "theory/refill/Lib.antt",
         (),
