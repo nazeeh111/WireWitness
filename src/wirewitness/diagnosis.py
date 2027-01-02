@@ -202,7 +202,12 @@ class Diagnosis:
             guide(self.problems, budget)
         self.record = record
         self.status = NAMES[classification(record["samples"])]
-        self.traces = runs(w, {"samples": record["samples"], "pairs": []}, extra=settings["map"])
+        self.traces = runs(
+            w,
+            {"samples": record["samples"], "pairs": []},
+            extra=settings["map"],
+            post=self.capture.post,
+        )
         self.trees = None
 
     def certify(self, timeout=120, trees=None):
@@ -217,6 +222,7 @@ class Diagnosis:
             "status": self.status,
             "settings": c.settings,
             "edge_times": c.times,
+            **c.supplement(),
             "known_bits": len(c.facts),
             "unknown_bits": c.unknown,
             "reason": [c.facts[i].report() for i in self.record["reason"]],

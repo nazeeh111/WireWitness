@@ -240,7 +240,10 @@ class Explanation(Diagnosis):
         if self.opponents:
             w = self.project.window
             traces = runs(
-                w, {"samples": self.opponents, "pairs": []}, extra=self.capture.settings["map"]
+                w,
+                {"samples": self.opponents, "pairs": []},
+                extra=self.capture.settings["map"],
+                post=self.capture.post,
             )
             data["opponents.vcd"] = vcd(w, traces, legacy=legacy_vcd).encode()
         return data
@@ -263,7 +266,7 @@ def describe(report):
         index = report["witnesses"][0]["lost"][0]
         f = report["known"][index]
         lost = {
-            "bit": f"{f['signal']} at cycle {f['cycle']}",
+            "bit": f"{f['signal']} at cycle {f['cycle']}" + (" post" if f.get("phase") else ""),
             "edge": f"all data at cycle {f['cycle']}",
             "wire": f"{f['signal']} across the recording",
         }[loss]

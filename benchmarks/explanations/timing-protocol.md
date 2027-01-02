@@ -1,0 +1,9 @@
+# Transfer test for an extra observation at a clock edge
+
+A reviewer of the [split fetch experiment](fetch/PROTOCOL.md) pointed out that a scope cursor can show more than the levels captured just before rising edges. An extra level on an existing wire can be useful. A combinational output can also change because a primary input changed. Treating that input as held without evidence can give a false diagnosis.
+
+This commit fixes the implementation and comparison before the planner author opens another design. An independent contributor prepared a fixture with manifest SHA-256 `c37f3f7b36d081d2467126285ea4879d902f39f72d1789c5f9825a2bc5687b8c`. The contributor was asked to create an engineering question and a waveform without using WireWitness or selecting an outcome from a sweep. Both stages happened inside the project.
+
+Keep the original waveform, reset, window, pin mappings, data model and engineering question. Test the ordinary panel first. Then add the specified settled observations, allowing fresh data at the edge. If the fixture guarantees specific inputs are held, repeat with those guarantees and identify each such assumption. Record failures and unchanged results too. A post sample costs one extra fact when minimizing a record. In a policy comparison that includes the extra panel sample, count paid auxiliary reads separately and keep the size of the given panel visible.
+
+Keep the first CLI results with a 120 second analysis or proof limit and default search fuel. Replay successful bundles. Compare against a practical protocol-aware reading and an independent exhaustive check of the small binary population. Show the strongest indistinguishable pair available whenever the evidence cannot settle the event. Separate the conditional digital model from any physical assumption about propagation delay or sampling hardware.

@@ -14,7 +14,7 @@ def signed_word(bits, values):
     return "".join("1" if bit(values, x) else "0" for x in reversed(bits))
 
 
-def runs(w, record, extra=()):
+def runs(w, record, extra=(), *, post=None):
     """Complete unconstrained state and input bits with 0 only for display.
 
     Use a separate graph, so expanding an unobserved signal cannot change
@@ -77,6 +77,8 @@ def runs(w, record, extra=()):
             "event": pulse,
             "reset_inputs": at(model, -1) if s.start == "reset" else {},
         }
+        if post:
+            run["post"] = post.waveform(model, trace)
         if w.domain:
             path = w.domain.path(model)
             run["state_path"] = path
@@ -125,6 +127,7 @@ def vcd(w, traces, *, legacy=False):
             labels = port_labels(name, net)
             covered.update([name + "[0]"] if labels == [name] else labels)
     signals = []
+    post = {}
     for title, _, run in executions(traces):
         code.append(f"$scope module {title} $end")
         event = "ww_event"
@@ -144,6 +147,9 @@ def vcd(w, traces, *, legacy=False):
                 span = " " + shape(meta).strip()
             code.append(f"$var wire {len(values[0])} {key} \\{name}{span} $end")
             signals.append((key, values))
+            if name != event:
+                for row in run.get("post", ()):
+                    post.setdefault(row["cycle"], []).append((key, row["signals"][name]))
         code.append("$upscope $end")
     code += ["$upscope $end", "$enddefinitions $end"]
     for t in range(w.spec.last + 1):
@@ -151,6 +157,8 @@ def vcd(w, traces, *, legacy=False):
         for name, seq in signals:
             code.append(f"{seq[t]}{name}" if len(seq[t]) == 1 else f"b{seq[t]} {name}")
         code.extend([f"#{t * 10 + 5}", "1c"])
+        for name, word in post.get(t, ()):
+            code.append(f"{word}{name}" if len(word) == 1 else f"b{word} {name}")
     code.extend([f"#{(w.spec.last + 1) * 10}", "0c", "0t", "0d", ""])
     return "\n".join(code)
 
