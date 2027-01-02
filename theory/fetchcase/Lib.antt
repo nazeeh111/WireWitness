@@ -1,0 +1,209 @@
+-- SERV split fetch at PC 2. Each active edge sees (beat,upper2,low6)
+-- just before the rise. The memory can choose all three bits afresh.
+-- In this alphabet the saved high half equals 0x006f iff upper2 is set,
+-- and the arriving low half equals zero iff low6 is clear.
+from std.Bool use Bool, false, true, not, ◌&&◌, false≢true, true≢false
+from std.List use List, [], ◌∷◌, length
+from std.Logic use inl, inr, ◌⊎◌
+from std.Nat use ◌≤◌, zero-le, suc-le-suc
+from std.Path use refl, sym, ◌≡◌, ◌∙◌
+
+pub data Time : Type 0 where
+    t0 t1 t2 t3 : Time
+pub data Pin : Type 0 where
+    beat upper2 low6 : Pin
+
+abbrev pub Word : Type 0
+Word = Bool × Bool × Bool × Bool
+abbrev pub History : Type 0
+History = Bool × Word × Word × Word
+abbrev pub Cell : Type 0
+Cell = Pin × Time
+
+abbrev wire : History → Pin → Word
+wire x beat = x.1
+wire x upper2 = x.2
+wire x low6 = x.3
+
+abbrev at : Word → Time → Bool
+at w t0 = w.0
+at w t1 = w.1
+at w t2 = w.2
+at w t3 = w.3
+
+abbrev pub read : History → Cell → Bool
+read x i = at (wire x i.0) i.1
+
+-- (ctrl_misal, lower_hw == 0x006f). Reset clears only ctrl_misal.
+-- Every acknowledgement stores the current high half and toggles phase.
+abbrev pub State : Type 0
+State = Bool × Bool
+abbrev pub tick : State → Bool → Bool → State
+tick q false h = q
+tick q true h = (not q.0,h)
+
+abbrev after0 : History → State
+after0 x = tick (false,x.0) x.1.0 x.2.0
+abbrev after1 : History → State
+after1 x = tick (after0 x) x.1.1 x.2.1
+
+abbrev pub before : History → Time → State
+before x t0 = (false,x.0)
+before x t1 = after0 x
+before x t2 = after1 x
+before x t3 = tick (after1 x) x.1.2 x.2.2
+
+abbrev pub complete : History → Time → Bool
+complete x t = (before x t).0 && at x.1 t
+abbrev pub panel : History → Word
+panel x = (complete x t0, complete x t1, complete x t2, complete x t3)
+abbrev pub Fits : History → Type 0
+Fits x = panel x ≡ (false,false,false,true)
+abbrev pub signature : History → Bool
+signature x = complete x t3 && ((before x t3).1 && not x.3.3)
+
+-- A beat without completion at 1 starts a transfer. Another beat
+-- at 2 would complete it, contradicting the observed low strobe.
+carry : (q : State) (a h b k : Bool) → q.0 && a ≡ false →
+    (tick q a h).0 && b ≡ false → a ≡ true →
+    tick (tick q a h) b k ≡ (true,h)
+carry q false h b k p r s = absurd (false≢true s)
+carry (true,u) true h b k p r s = absurd (true≢false p)
+carry (false,u) true h true k p r s = absurd (true≢false r)
+carry (false,u) true h false k p r s = refl
+
+pub source : (x : History) → Fits x → read x (beat,t1) ≡ true →
+    before x t3 ≡ (true,read x (upper2,t1))
+source x ok h = carry (before x t1) x.1.1 x.2.1 x.1.2 x.2.2
+    (λ i. (ok i).1) (λ i. (ok i).2) h
+
+pub answer : (x : History) → Fits x → read x (beat,t1) ≡ true →
+    signature x ≡ (read x (upper2,t1) && not (read x (low6,t3)))
+answer x ok h = λ i. (ok i).3 && (((source x ok h) i).1 && not x.3.3)
+
+-- The VCD in wire order. u is the unconstrained saved-data comparison.
+abbrev pub actual : Bool → History
+actual u = (u,(false,true,false,true),(false,true,true,false),(true,false,true,false))
+
+pub feasible : (u : Bool) → Fits (actual u) × (signature (actual u) ≡ true)
+feasible u = (refl,refl)
+
+abbrev pub Match : History → List Cell → Type 0
+Match x [] = Unit {0}
+Match x (i ∷ xs) = (read x i ≡ read (actual false) i) × Match x xs
+
+abbrev pub Forces : List Cell → Type 0
+Forces xs = (x : History) → Fits x → Match x xs → signature x ≡ true
+
+abbrev pub chosen : List Cell
+chosen = [ (beat,t1), (upper2,t1), (low6,t3) ]
+
+pub sufficient : Forces chosen
+sufficient x ok h = answer x ok h.0 ∙ (λ i. h.1.0 i && not (h.1.1.0 i))
+
+-- Each rival changes only one auxiliary wire. Move the accepted
+-- beat earlier, change its saved data, or change the final half.
+abbrev pub early : History
+early = (false,(true,false,false,true),(actual false).2,(actual false).3)
+abbrev pub first : History
+first = (false,(actual false).1,(false,false,true,false),(actual false).3)
+abbrev pub last : History
+last = (false,(actual false).1,(actual false).2,(true,false,true,true))
+
+-- Even two complete auxiliary waveforms always admit a negative rival.
+pub collision : (p q : Pin) → (x : History) × Fits x × (signature x ≡ false) ×
+    (wire x p ≡ wire (actual false) p) × (wire x q ≡ wire (actual false) q)
+collision beat beat = (last,refl,refl,refl,refl)
+collision beat upper2 = (last,refl,refl,refl,refl)
+collision beat low6 = (first,refl,refl,refl,refl)
+collision upper2 beat = (last,refl,refl,refl,refl)
+collision upper2 upper2 = (early,refl,refl,refl,refl)
+collision upper2 low6 = (early,refl,refl,refl,refl)
+collision low6 beat = (first,refl,refl,refl,refl)
+collision low6 upper2 = (early,refl,refl,refl,refl)
+collision low6 low6 = (early,refl,refl,refl,refl)
+
+pub lower : (xs : List Cell) → Forces xs → 3 ≤ length xs
+lower [] ok = absurd (false≢true (ok early refl tt))
+lower (i ∷ []) ok = let h = collision i.0 i.0 in
+    absurd (false≢true (sym h.2 ∙ ok h.0 h.1 ((λ k. at (h.3 k) i.1),tt)))
+lower (i ∷ j ∷ []) ok = let h = collision i.0 j.0 in
+    absurd (false≢true (sym h.2 ∙ ok h.0 h.1
+        ((λ k. at (h.3 k) i.1),((λ k. at (h.4 k) j.1),tt))))
+lower (i ∷ j ∷ k ∷ xs) ok = suc-le-suc (suc-le-suc (suc-le-suc zero-le))
+
+pub minimum : Forces chosen × (length chosen ≡ 3) ×
+    ((xs : List Cell) → Forces xs → length chosen ≤ length xs)
+minimum = (sufficient,refl,lower)
+
+-- Separate sampling contract. Add the settled completion after edge 1
+-- to the given panel. The memory must hold beat through that reading.
+abbrev pub settled : History → Bool → Bool
+settled x sample = (before x t2).0 && sample
+abbrev pub held : History → Bool
+held x = settled x (read x (beat,t1))
+
+on : (a b : Bool) → a && b ≡ true → b ≡ true
+on false b h = absurd (false≢true h)
+on true b h = h
+
+pub held-beat : (x : History) → held x ≡ true → read x (beat,t1) ≡ true
+held-beat x = on (before x t2).0 (read x (beat,t1))
+
+abbrev pub Settles : List Cell → Type 0
+Settles xs = (x : History) → Fits x → held x ≡ true → Match x xs → signature x ≡ true
+
+abbrev pub data-only : List Cell
+data-only = [ (upper2,t1), (low6,t3) ]
+
+pub held-sufficient : Settles data-only
+held-sufficient x ok h m = sufficient x ok (held-beat x h,m)
+
+-- The two data bits are individually indispensable. Each negative
+-- rival matches even the augmented panel and every other auxiliary bit.
+abbrev Only : History → Cell → Type 0
+Only x j = (i : Cell) → (read x i ≡ read (actual false) i) ⊎ (i ≡ j)
+
+high : Only first (upper2,t1)
+high (beat,t) = inl refl
+high (low6,t) = inl refl
+high (upper2,t0) = inl refl
+high (upper2,t1) = inr refl
+high (upper2,t2) = inl refl
+high (upper2,t3) = inl refl
+
+low : Only last (low6,t3)
+low (beat,t) = inl refl
+low (upper2,t) = inl refl
+low (low6,t0) = inl refl
+low (low6,t1) = inl refl
+low (low6,t2) = inl refl
+low (low6,t3) = inr refl
+
+abbrev Rival : History → Cell → Type 0
+Rival x j = Fits x × (held x ≡ true) × (signature x ≡ false) × Only x j
+pub necessary : Rival first (upper2,t1) × Rival last (low6,t3)
+necessary = ((refl,refl,refl,high),(refl,refl,refl,low))
+
+avoid : (p : Pin) → (x : History) × Fits x × (held x ≡ true) × (signature x ≡ false) ×
+    (wire x p ≡ wire (actual false) p)
+avoid beat = (last,refl,refl,refl,refl)
+avoid upper2 = (last,refl,refl,refl,refl)
+avoid low6 = (first,refl,refl,refl,refl)
+
+pub held-lower : (xs : List Cell) → Settles xs → 2 ≤ length xs
+held-lower [] ok = absurd (false≢true (ok last refl refl tt))
+held-lower (i ∷ []) ok = let h = avoid i.0 in
+    absurd (false≢true (sym h.3 ∙ ok h.0 h.1 h.2 ((λ k. at (h.4 k) i.1),tt)))
+held-lower (i ∷ j ∷ xs) ok = suc-le-suc (suc-le-suc zero-le)
+
+pub held-minimum : ((u : Bool) → held (actual u) ≡ true) ×
+    Settles data-only × (length data-only ≡ 2) ×
+    ((xs : List Cell) → Settles xs → length data-only ≤ length xs)
+held-minimum = ((λ _. refl),held-sufficient,refl,held-lower)
+
+-- Without the hold, a rising acknowledgement after the edge can fake
+-- the extra reading even though the saved data came from edge 0.
+pub unstable : Fits early × (read early (beat,t1) ≡ false) ×
+    (settled early true ≡ true) × Match early data-only × (signature early ≡ false)
+unstable = (refl,refl,refl,(refl,(refl,tt)),refl)

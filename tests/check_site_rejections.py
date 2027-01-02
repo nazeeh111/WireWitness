@@ -158,6 +158,30 @@ QUEUE = [
     ("Lib.antt", "actual", "view D.actual ≡ I.actual", "view (D.actual.1,D.actual.0) ≡ I.actual"),
 ]
 
+FETCHCASE = [
+    (
+        "Lib.antt",
+        "source",
+        "before x t3 ≡ (true,read x (upper2,t1))",
+        "before x t3 ≡ (true,read x (upper2,t2))",
+    ),
+    (
+        "Lib.antt",
+        "sufficient",
+        "chosen = [ (beat,t1), (upper2,t1), (low6,t3) ]",
+        "chosen = [ (beat,t2), (upper2,t1), (low6,t3) ]",
+    ),
+    (
+        "Lib.antt",
+        "collision",
+        "early = (false,(true,false,false,true)",
+        "early = (false,(false,true,false,true)",
+    ),
+    ("Lib.antt", "lower", "Forces xs → 3 ≤ length xs", "Forces xs → 4 ≤ length xs"),
+    ("Lib.antt", "held-lower", "Settles xs → 2 ≤ length xs", "Settles xs → 3 ≤ length xs"),
+    ("Lib.antt", "unstable", "(settled early true ≡ true)", "(settled early false ≡ true)"),
+]
+
 REASON = [
     ("Lib.antt", "test", "not lost && not (beq a b)", "not (beq a b)"),
     ("Lib.antt", "reference", "nor [] = true", "nor [] = false"),
@@ -464,6 +488,7 @@ if __name__ == "__main__":
         check(Path(name), "visits", VISITS)
         check(Path(name), "diagnose", DIAGNOSE)
         check(Path(name), "reason", REASON)
+        check(Path(name), "fetchcase", FETCHCASE)
         check(Path(name), "refill", REFILL)
         check(Path(name), "lastpixel", LASTPIXEL)
         check(Path(name), "priority", PRIORITY)
