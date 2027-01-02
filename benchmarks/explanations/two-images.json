@@ -1,0 +1,759 @@
+{
+  "source": "1347edc5ef99b4cf46645ae9b16f2c46e508cca3",
+  "workflow_commit": "34b9804971cd9f3fb4631270bf618dd66225f626",
+  "run": 53236690085,
+  "job": 164862239049,
+  "calibration": "First run of --uniform using an independent projection of each outcome. All cases replayed. Same feasible vectors as the follow-up in averages.json. Each wall time is one invocation including startup and proof checking before replay. peak_kib is maximum resident set size reported by GNU time. No assertion of timing stability across runners.",
+  "cases": {
+    "after": {
+      "bytes": 95600,
+      "checked": true,
+      "cmd": [
+        "./ww",
+        "resolve",
+        "build/drain/project.json",
+        "build/drain/drain.vcd",
+        "--scope",
+        "bench.scope",
+        "--skip",
+        "1",
+        "--reset-net",
+        "bench.scope.rst",
+        "--timeout",
+        "120",
+        "--json",
+        "--available",
+        "push=bench.scope.push",
+        "--available",
+        "pop=bench.scope.pop",
+        "--available",
+        "mark=bench.scope.mark",
+        "--post",
+        "empty@3",
+        "--uniform"
+      ],
+      "distribution": {
+        "2": 64,
+        "3": 64
+      },
+      "evidence": 11535,
+      "exit": 0,
+      "ms": 1165,
+      "peak_kib": 31408,
+      "questions": 503,
+      "replay": true,
+      "transcript": "3eb4d90b81fcbfe6297d0a028bc63b1094847d87747325ddc48a2c218ceba026",
+      "uniform": {
+        "bounds": 97,
+        "event_vectors": 64,
+        "original_total": 384,
+        "path": [
+          [
+            7,
+            0
+          ],
+          [
+            4,
+            1
+          ],
+          [
+            3,
+            1
+          ]
+        ],
+        "spent": 3,
+        "total": 320,
+        "tree": [
+          7,
+          [
+            4,
+            [
+              0,
+              false,
+              true
+            ],
+            [
+              3,
+              false,
+              true
+            ]
+          ],
+          [
+            6,
+            false,
+            true
+          ]
+        ],
+        "vectors": 128,
+        "worst": 3
+      }
+    },
+    "data": {
+      "bytes": 56411,
+      "checked": true,
+      "cmd": [
+        "./ww",
+        "resolve",
+        "build/fetch/project.json",
+        "build/fetch/fetch.vcd",
+        "--scope",
+        "bench.scope",
+        "--skip",
+        "1",
+        "--reset-net",
+        "bench.scope.rst",
+        "--timeout",
+        "120",
+        "--json",
+        "--available",
+        "upper2=bench.scope.upper2",
+        "--available",
+        "low6=bench.scope.low6",
+        "--post",
+        "complete@1",
+        "--hold",
+        "beat",
+        "--uniform"
+      ],
+      "distribution": {
+        "1": 128,
+        "2": 128
+      },
+      "evidence": 1808,
+      "exit": 0,
+      "ms": 933,
+      "peak_kib": 31664,
+      "questions": 59,
+      "replay": true,
+      "transcript": "e5ac92ea01aef47891060af66dd4a45b06af8eb7b43f642bafd48d5d9838383a",
+      "uniform": {
+        "bounds": 15,
+        "event_vectors": 64,
+        "original_total": 384,
+        "path": [
+          [
+            3,
+            1
+          ],
+          [
+            6,
+            0
+          ]
+        ],
+        "spent": 2,
+        "total": 384,
+        "tree": [
+          3,
+          false,
+          [
+            6,
+            true,
+            false
+          ]
+        ],
+        "vectors": 256,
+        "worst": 2
+      }
+    },
+    "drain": {
+      "bytes": 101271,
+      "checked": true,
+      "cmd": [
+        "./ww",
+        "resolve",
+        "build/drain/project.json",
+        "build/drain/drain.vcd",
+        "--scope",
+        "bench.scope",
+        "--skip",
+        "1",
+        "--reset-net",
+        "bench.scope.rst",
+        "--timeout",
+        "120",
+        "--json",
+        "--available",
+        "push=bench.scope.push",
+        "--available",
+        "pop=bench.scope.pop",
+        "--available",
+        "mark=bench.scope.mark",
+        "--uniform"
+      ],
+      "distribution": {
+        "1": 256,
+        "3": 128,
+        "4": 128
+      },
+      "evidence": 20482,
+      "exit": 0,
+      "ms": 1012,
+      "peak_kib": 31364,
+      "questions": 451,
+      "replay": true,
+      "transcript": "b2552c6b7a07110a2d7c1f3f78637a2e06b65e3e13d6c17750e48091d1c714d0",
+      "uniform": {
+        "bounds": 685,
+        "event_vectors": 128,
+        "original_total": 1792,
+        "path": [
+          [
+            10,
+            1
+          ],
+          [
+            7,
+            0
+          ],
+          [
+            4,
+            1
+          ],
+          [
+            3,
+            1
+          ]
+        ],
+        "spent": 4,
+        "total": 1152,
+        "tree": [
+          10,
+          false,
+          [
+            7,
+            [
+              4,
+              [
+                0,
+                false,
+                true
+              ],
+              [
+                3,
+                false,
+                true
+              ]
+            ],
+            [
+              6,
+              false,
+              true
+            ]
+          ]
+        ],
+        "vectors": 512,
+        "worst": 4
+      }
+    },
+    "fetch": {
+      "bytes": 755085,
+      "checked": true,
+      "cmd": [
+        "./ww",
+        "resolve",
+        "build/fetch/project.json",
+        "build/fetch/fetch.vcd",
+        "--scope",
+        "bench.scope",
+        "--skip",
+        "1",
+        "--reset-net",
+        "bench.scope.rst",
+        "--timeout",
+        "120",
+        "--json",
+        "--available",
+        "beat=bench.scope.beat",
+        "--available",
+        "upper2=bench.scope.upper2",
+        "--available",
+        "low6=bench.scope.low6",
+        "--uniform"
+      ],
+      "distribution": {
+        "1": 384,
+        "3": 128,
+        "4": 256
+      },
+      "evidence": 290879,
+      "exit": 0,
+      "ms": 4146,
+      "peak_kib": 50404,
+      "questions": 5627,
+      "replay": true,
+      "transcript": "31a502ce98e8034c1d630fbb0598d00db5cab109498f2aa29898268abbc4b340",
+      "uniform": {
+        "bounds": 1158,
+        "event_vectors": 192,
+        "original_total": 2432,
+        "path": [
+          [
+            10,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            3,
+            1
+          ],
+          [
+            5,
+            1
+          ]
+        ],
+        "spent": 4,
+        "total": 1792,
+        "tree": [
+          10,
+          [
+            0,
+            [
+              3,
+              [
+                8,
+                false,
+                true
+              ],
+              [
+                5,
+                false,
+                true
+              ]
+            ],
+            [
+              2,
+              false,
+              true
+            ]
+          ],
+          false
+        ],
+        "vectors": 768,
+        "worst": 4
+      }
+    },
+    "fresh": {
+      "bytes": 714828,
+      "checked": true,
+      "cmd": [
+        "./ww",
+        "resolve",
+        "build/fetch/project.json",
+        "build/fetch/fetch.vcd",
+        "--scope",
+        "bench.scope",
+        "--skip",
+        "1",
+        "--reset-net",
+        "bench.scope.rst",
+        "--timeout",
+        "120",
+        "--json",
+        "--available",
+        "beat=bench.scope.beat",
+        "--available",
+        "upper2=bench.scope.upper2",
+        "--available",
+        "low6=bench.scope.low6",
+        "--post",
+        "complete@1",
+        "--uniform"
+      ],
+      "distribution": {
+        "1": 256,
+        "3": 256
+      },
+      "evidence": 275914,
+      "exit": 0,
+      "ms": 3909,
+      "peak_kib": 46944,
+      "questions": 5616,
+      "replay": true,
+      "transcript": "a1c801ad114e06b9270d91bb123a74ba898b348638366f0fc794de1f348c7022",
+      "uniform": {
+        "bounds": 143,
+        "event_vectors": 128,
+        "original_total": 1280,
+        "path": [
+          [
+            10,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            5,
+            1
+          ]
+        ],
+        "spent": 3,
+        "total": 1024,
+        "tree": [
+          10,
+          [
+            0,
+            [
+              5,
+              false,
+              true
+            ],
+            [
+              2,
+              false,
+              true
+            ]
+          ],
+          false
+        ],
+        "vectors": 512,
+        "worst": 3
+      }
+    },
+    "held": {
+      "bytes": 681762,
+      "checked": true,
+      "cmd": [
+        "./ww",
+        "resolve",
+        "build/fetch/project.json",
+        "build/fetch/fetch.vcd",
+        "--scope",
+        "bench.scope",
+        "--skip",
+        "1",
+        "--reset-net",
+        "bench.scope.rst",
+        "--timeout",
+        "120",
+        "--json",
+        "--available",
+        "beat=bench.scope.beat",
+        "--available",
+        "upper2=bench.scope.upper2",
+        "--available",
+        "low6=bench.scope.low6",
+        "--post",
+        "complete@1",
+        "--hold",
+        "beat",
+        "--uniform"
+      ],
+      "distribution": {
+        "1": 128,
+        "2": 128
+      },
+      "evidence": 273975,
+      "exit": 0,
+      "ms": 3509,
+      "peak_kib": 47720,
+      "questions": 5615,
+      "replay": true,
+      "transcript": "b8174c1abcb55060bf66d3d941b156198e882190b14b033a3a7058b0be963930",
+      "uniform": {
+        "bounds": 15,
+        "event_vectors": 64,
+        "original_total": 384,
+        "path": [
+          [
+            5,
+            1
+          ],
+          [
+            10,
+            0
+          ]
+        ],
+        "spent": 2,
+        "total": 384,
+        "tree": [
+          5,
+          false,
+          [
+            10,
+            true,
+            false
+          ]
+        ],
+        "vectors": 256,
+        "worst": 2
+      }
+    },
+    "queue": {
+      "bytes": 254479,
+      "checked": true,
+      "cmd": [
+        "./ww",
+        "resolve",
+        "integration/event_queue/project.json",
+        "integration/event_queue/dispatch.vcd",
+        "--scope",
+        "bench.scope",
+        "--skip",
+        "1",
+        "--reset-net",
+        "bench.scope.rst_n",
+        "--timeout",
+        "120",
+        "--json",
+        "--available",
+        "pulse0=bench.scope.pulse0",
+        "--available",
+        "pulse1=bench.scope.pulse1",
+        "--uniform"
+      ],
+      "distribution": {
+        "1": 45,
+        "3": 12,
+        "4": 26,
+        "5": 51
+      },
+      "evidence": 39264,
+      "exit": 0,
+      "ms": 2114,
+      "peak_kib": 33480,
+      "questions": 1482,
+      "replay": true,
+      "transcript": "9d58147ac1e3d55cd014050b008c42955bb2ad112b4fc2bbb667b00411c0a323",
+      "uniform": {
+        "bounds": 1239,
+        "event_vectors": 56,
+        "original_total": 515,
+        "path": [
+          [
+            9,
+            1
+          ],
+          [
+            1,
+            1
+          ],
+          [
+            3,
+            1
+          ],
+          [
+            5,
+            1
+          ]
+        ],
+        "spent": 4,
+        "total": 440,
+        "tree": [
+          9,
+          false,
+          [
+            1,
+            [
+              3,
+              false,
+              [
+                5,
+                false,
+                [
+                  7,
+                  false,
+                  true
+                ]
+              ]
+            ],
+            [
+              3,
+              [
+                5,
+                false,
+                [
+                  7,
+                  false,
+                  true
+                ]
+              ],
+              [
+                5,
+                [
+                  7,
+                  false,
+                  true
+                ],
+                true
+              ]
+            ]
+          ]
+        ],
+        "vectors": 134,
+        "worst": 5
+      }
+    },
+    "readback": {
+      "bytes": 51518,
+      "checked": true,
+      "cmd": [
+        "./ww",
+        "resolve",
+        "build/readback/project.json",
+        "build/readback/readback.vcd",
+        "--scope",
+        "bench.scope",
+        "--skip",
+        "1",
+        "--reset-net",
+        "bench.scope.rst",
+        "--timeout",
+        "120",
+        "--json",
+        "--available",
+        "slot=bench.scope.slot",
+        "--available",
+        "mark=bench.scope.mark",
+        "--uniform"
+      ],
+      "distribution": {
+        "3": 128
+      },
+      "evidence": 3501,
+      "exit": 0,
+      "ms": 639,
+      "peak_kib": 31288,
+      "questions": 59,
+      "replay": true,
+      "transcript": "181e8c9b365d09a818840c3e45a5d6a3e16e906f8f22de6d8842b9fdf562220f",
+      "uniform": {
+        "bounds": 97,
+        "event_vectors": 64,
+        "original_total": 384,
+        "path": [
+          [
+            1,
+            0
+          ],
+          [
+            7,
+            1
+          ],
+          [
+            2,
+            1
+          ]
+        ],
+        "spent": 3,
+        "total": 384,
+        "tree": [
+          1,
+          [
+            7,
+            [
+              0,
+              false,
+              true
+            ],
+            [
+              2,
+              false,
+              true
+            ]
+          ],
+          [
+            7,
+            [
+              2,
+              false,
+              true
+            ],
+            [
+              0,
+              false,
+              true
+            ]
+          ]
+        ],
+        "vectors": 128,
+        "worst": 3
+      }
+    },
+    "spare": {
+      "bytes": 124954,
+      "checked": true,
+      "cmd": [
+        "./ww",
+        "resolve",
+        "build/drain/project.json",
+        "build/drain/drain.vcd",
+        "--scope",
+        "bench.scope",
+        "--skip",
+        "1",
+        "--reset-net",
+        "bench.scope.rst",
+        "--timeout",
+        "120",
+        "--json",
+        "--available",
+        "push=bench.scope.push",
+        "--available",
+        "mark=bench.scope.mark",
+        "--post",
+        "empty@3",
+        "--uniform"
+      ],
+      "distribution": {
+        "2": 32,
+        "3": 32
+      },
+      "evidence": 18325,
+      "exit": 0,
+      "ms": 1051,
+      "peak_kib": 31416,
+      "questions": 655,
+      "replay": true,
+      "transcript": "ba55f0d58d5cd4c2a122256544d34745a3ca0d2100c8f5751efe2fd83bacfdc7",
+      "uniform": {
+        "bounds": 71,
+        "event_vectors": 32,
+        "original_total": 192,
+        "path": [
+          [
+            5,
+            0
+          ],
+          [
+            3,
+            1
+          ],
+          [
+            2,
+            1
+          ]
+        ],
+        "spent": 3,
+        "total": 160,
+        "tree": [
+          5,
+          [
+            3,
+            [
+              0,
+              false,
+              true
+            ],
+            [
+              2,
+              false,
+              true
+            ]
+          ],
+          [
+            4,
+            false,
+            true
+          ]
+        ],
+        "vectors": 64,
+        "worst": 3
+      }
+    }
+  }
+}

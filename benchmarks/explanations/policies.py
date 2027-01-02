@@ -59,7 +59,7 @@ def inputs(name, drive):
     return {k: format(drive, f"0{n * 3}b")[i::3] for i, k in enumerate(signals)}
 
 
-def cases(folder):
+def cases(folder, tables=None):
     """Use the recorded panel only. Return drive IDs, never the computed internal state."""
     unpack = runpy.run_path
     queue = unpack(str(QUEUE / "fixture.py"))["checked_sweep"]()
@@ -78,6 +78,8 @@ def cases(folder):
             sha((folder / name / "sweep.txt").read_bytes()) == load(name + "/first.json")["sweep"],
             name,
         )
+    if tables is not None:
+        tables.update(queue=queue, fetch=fetch, drain=drain, readback=ram)
     selected = {}
     for line in queue:
         _, index, front, events = line.split()

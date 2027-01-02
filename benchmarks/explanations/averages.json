@@ -1,0 +1,1262 @@
+{
+  "cases": {
+    "after": {
+      "bounds": 97,
+      "bytes": 73649,
+      "cap": 3,
+      "capture": "11888ab0594102abd5a5c121831581357749b0b06079dd1e99ca482a042a5742",
+      "drive": 2498,
+      "event_vectors": 64,
+      "initial": {
+        "distribution": {
+          "3": 128
+        },
+        "leaves": 8,
+        "path": [
+          [
+            4,
+            1
+          ],
+          [
+            7,
+            0
+          ],
+          [
+            3,
+            1
+          ]
+        ],
+        "total": 384,
+        "worst": 3
+      },
+      "minimum": 320,
+      "ms": 729,
+      "panel": null,
+      "questions": 288,
+      "replay": true,
+      "rss_kib": 31448,
+      "table_bytes": 4955,
+      "transcript": "8e7badecbccca771adf67292e1fe5ed20090a30ae8d50bad1e1095b7c7415d4e",
+      "tree": [
+        7,
+        [
+          4,
+          [
+            0,
+            false,
+            true
+          ],
+          [
+            3,
+            false,
+            true
+          ]
+        ],
+        [
+          6,
+          false,
+          true
+        ]
+      ],
+      "uniform": {
+        "distribution": {
+          "2": 64,
+          "3": 64
+        },
+        "leaves": 6,
+        "path": [
+          [
+            7,
+            0
+          ],
+          [
+            4,
+            1
+          ],
+          [
+            3,
+            1
+          ]
+        ],
+        "total": 320,
+        "worst": 3
+      },
+      "vectors": 128
+    },
+    "data": {
+      "bounds": 15,
+      "bytes": 48497,
+      "cap": 2,
+      "capture": "4f521fd5cd23f5df55dadeb670cf794edddc45c9eb8bc1daee1e7b8cedde35d4",
+      "drive": 924,
+      "event_vectors": 64,
+      "initial": {
+        "distribution": {
+          "1": 128,
+          "2": 128
+        },
+        "leaves": 3,
+        "path": [
+          [
+            3,
+            1
+          ],
+          [
+            6,
+            0
+          ]
+        ],
+        "total": 384,
+        "worst": 2
+      },
+      "minimum": 384,
+      "ms": 727,
+      "panel": null,
+      "questions": 44,
+      "replay": true,
+      "rss_kib": 31492,
+      "table_bytes": 1007,
+      "transcript": "50cff104c35c965dccca5786caba74092ece1698e013c2f106e771b936b1ebd1",
+      "tree": [
+        3,
+        false,
+        [
+          6,
+          true,
+          false
+        ]
+      ],
+      "uniform": {
+        "distribution": {
+          "1": 128,
+          "2": 128
+        },
+        "leaves": 3,
+        "path": [
+          [
+            3,
+            1
+          ],
+          [
+            6,
+            0
+          ]
+        ],
+        "total": 384,
+        "worst": 2
+      },
+      "vectors": 256
+    },
+    "drain": {
+      "bounds": 685,
+      "bytes": 81585,
+      "cap": 4,
+      "capture": "11888ab0594102abd5a5c121831581357749b0b06079dd1e99ca482a042a5742",
+      "drive": 2498,
+      "event_vectors": 128,
+      "initial": {
+        "distribution": {
+          "3": 256,
+          "4": 256
+        },
+        "leaves": 12,
+        "path": [
+          [
+            4,
+            1
+          ],
+          [
+            7,
+            0
+          ],
+          [
+            3,
+            1
+          ],
+          [
+            10,
+            1
+          ]
+        ],
+        "total": 1792,
+        "worst": 4
+      },
+      "minimum": 1152,
+      "ms": 726,
+      "panel": null,
+      "questions": 260,
+      "replay": true,
+      "rss_kib": 31448,
+      "table_bytes": 14031,
+      "transcript": "974780b5ef219f10b5cca949711ae8dd7ed17e456f6bd0b26221704cbdd2079a",
+      "tree": [
+        10,
+        false,
+        [
+          7,
+          [
+            4,
+            [
+              0,
+              false,
+              true
+            ],
+            [
+              3,
+              false,
+              true
+            ]
+          ],
+          [
+            6,
+            false,
+            true
+          ]
+        ]
+      ],
+      "uniform": {
+        "distribution": {
+          "1": 256,
+          "3": 128,
+          "4": 128
+        },
+        "leaves": 7,
+        "path": [
+          [
+            10,
+            1
+          ],
+          [
+            7,
+            0
+          ],
+          [
+            4,
+            1
+          ],
+          [
+            3,
+            1
+          ]
+        ],
+        "total": 1152,
+        "worst": 4
+      },
+      "vectors": 512
+    },
+    "drain-1": {
+      "bounds": 111,
+      "bytes": 51061,
+      "cap": 3,
+      "capture": "ea3e458a8c65d128723a89e510edf1cf62d3fef4d8d047b5dd9a98a68d2dc732",
+      "drive": 2080,
+      "event_vectors": 64,
+      "initial": {
+        "distribution": {
+          "2": 128,
+          "3": 128
+        },
+        "leaves": 6,
+        "path": [
+          [
+            4,
+            0
+          ],
+          [
+            0,
+            0
+          ]
+        ],
+        "total": 640,
+        "worst": 3
+      },
+      "minimum": 512,
+      "ms": 646,
+      "panel": "10000001",
+      "questions": 233,
+      "replay": true,
+      "rss_kib": 31284,
+      "table_bytes": 5223,
+      "transcript": "3e4a3135fec1229247203a8cc55d746a5839a4a6d905961e161cc2e944e11b81",
+      "tree": [
+        10,
+        false,
+        [
+          4,
+          [
+            0,
+            false,
+            true
+          ],
+          [
+            3,
+            false,
+            true
+          ]
+        ]
+      ],
+      "uniform": {
+        "distribution": {
+          "1": 128,
+          "3": 128
+        },
+        "leaves": 5,
+        "path": [
+          [
+            10,
+            0
+          ]
+        ],
+        "total": 512,
+        "worst": 3
+      },
+      "vectors": 256
+    },
+    "drain-2": {
+      "bounds": 17,
+      "bytes": 31162,
+      "cap": 2,
+      "capture": "10c714b9c49b7fd04d65ed6de483a7aca98867eaa10768c7f1e4011cc06e84f2",
+      "drive": 32,
+      "event_vectors": 128,
+      "initial": {
+        "distribution": {
+          "1": 256,
+          "2": 256
+        },
+        "leaves": 3,
+        "path": [
+          [
+            6,
+            0
+          ]
+        ],
+        "total": 768,
+        "worst": 2
+      },
+      "minimum": 768,
+      "ms": 610,
+      "panel": "10101000",
+      "questions": 177,
+      "replay": true,
+      "rss_kib": 31028,
+      "table_bytes": 3669,
+      "transcript": "a9a53f3e1067f93778deee0784f61a98f38f5792da67ece7483bd0ef7bb32b45",
+      "tree": [
+        6,
+        false,
+        [
+          10,
+          false,
+          true
+        ]
+      ],
+      "uniform": {
+        "distribution": {
+          "1": 256,
+          "2": 256
+        },
+        "leaves": 3,
+        "path": [
+          [
+            6,
+            0
+          ]
+        ],
+        "total": 768,
+        "worst": 2
+      },
+      "vectors": 512
+    },
+    "fetch": {
+      "bounds": 1158,
+      "bytes": 117336,
+      "cap": 4,
+      "capture": "4f521fd5cd23f5df55dadeb670cf794edddc45c9eb8bc1daee1e7b8cedde35d4",
+      "drive": 924,
+      "event_vectors": 192,
+      "initial": {
+        "distribution": {
+          "2": 128,
+          "3": 384,
+          "4": 256
+        },
+        "leaves": 9,
+        "path": [
+          [
+            0,
+            0
+          ],
+          [
+            3,
+            1
+          ],
+          [
+            5,
+            1
+          ],
+          [
+            10,
+            0
+          ]
+        ],
+        "total": 2432,
+        "worst": 4
+      },
+      "minimum": 1792,
+      "ms": 812,
+      "panel": null,
+      "questions": 126,
+      "replay": true,
+      "rss_kib": 31672,
+      "table_bytes": 19811,
+      "transcript": "e8b5207d1a1f182b6899f7c85c0ee06c27caf08514aeef48c27cee48874a1682",
+      "tree": [
+        10,
+        [
+          0,
+          [
+            3,
+            [
+              8,
+              false,
+              true
+            ],
+            [
+              5,
+              false,
+              true
+            ]
+          ],
+          [
+            2,
+            false,
+            true
+          ]
+        ],
+        false
+      ],
+      "uniform": {
+        "distribution": {
+          "1": 384,
+          "3": 128,
+          "4": 256
+        },
+        "leaves": 7,
+        "path": [
+          [
+            10,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            3,
+            1
+          ],
+          [
+            5,
+            1
+          ]
+        ],
+        "total": 1792,
+        "worst": 4
+      },
+      "vectors": 768
+    },
+    "fetch-1": {
+      "bounds": 15,
+      "bytes": 44097,
+      "cap": 2,
+      "capture": "5b2e5476a678883d41be23f7b674fcc08ea6934780d5f9f230a45020950ef6a2",
+      "drive": 2340,
+      "event_vectors": 64,
+      "initial": {
+        "distribution": {
+          "1": 128,
+          "2": 128
+        },
+        "leaves": 3,
+        "path": [
+          [
+            8,
+            0
+          ]
+        ],
+        "total": 384,
+        "worst": 2
+      },
+      "minimum": 384,
+      "ms": 688,
+      "panel": "0101",
+      "questions": 100,
+      "replay": true,
+      "rss_kib": 31144,
+      "table_bytes": 2795,
+      "transcript": "5d96187fa41409c56283a184fea67cd973366e63c8271d1b4ff1444ac9e09156",
+      "tree": [
+        8,
+        false,
+        [
+          10,
+          true,
+          false
+        ]
+      ],
+      "uniform": {
+        "distribution": {
+          "1": 128,
+          "2": 128
+        },
+        "leaves": 3,
+        "path": [
+          [
+            8,
+            0
+          ]
+        ],
+        "total": 384,
+        "worst": 2
+      },
+      "vectors": 256
+    },
+    "fresh": {
+      "bounds": 143,
+      "bytes": 79505,
+      "cap": 3,
+      "capture": "4f521fd5cd23f5df55dadeb670cf794edddc45c9eb8bc1daee1e7b8cedde35d4",
+      "drive": 924,
+      "event_vectors": 128,
+      "initial": {
+        "distribution": {
+          "2": 256,
+          "3": 256
+        },
+        "leaves": 6,
+        "path": [
+          [
+            0,
+            0
+          ],
+          [
+            5,
+            1
+          ],
+          [
+            10,
+            0
+          ]
+        ],
+        "total": 1280,
+        "worst": 3
+      },
+      "minimum": 1024,
+      "ms": 760,
+      "panel": null,
+      "questions": 119,
+      "replay": true,
+      "rss_kib": 31656,
+      "table_bytes": 4855,
+      "transcript": "9e355f7a1de95c698e617d3e34ce7f3779caf217bbf32df6d7c1e90abeb6ee22",
+      "tree": [
+        10,
+        [
+          0,
+          [
+            5,
+            false,
+            true
+          ],
+          [
+            2,
+            false,
+            true
+          ]
+        ],
+        false
+      ],
+      "uniform": {
+        "distribution": {
+          "1": 256,
+          "3": 256
+        },
+        "leaves": 5,
+        "path": [
+          [
+            10,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            5,
+            1
+          ]
+        ],
+        "total": 1024,
+        "worst": 3
+      },
+      "vectors": 512
+    },
+    "held": {
+      "bounds": 15,
+      "bytes": 50078,
+      "cap": 2,
+      "capture": "4f521fd5cd23f5df55dadeb670cf794edddc45c9eb8bc1daee1e7b8cedde35d4",
+      "drive": 924,
+      "event_vectors": 64,
+      "initial": {
+        "distribution": {
+          "1": 128,
+          "2": 128
+        },
+        "leaves": 3,
+        "path": [
+          [
+            5,
+            1
+          ],
+          [
+            10,
+            0
+          ]
+        ],
+        "total": 384,
+        "worst": 2
+      },
+      "minimum": 384,
+      "ms": 701,
+      "panel": null,
+      "questions": 112,
+      "replay": true,
+      "rss_kib": 31184,
+      "table_bytes": 2856,
+      "transcript": "bc8bcca06e81d13d364bf005a094a3256b16dd0a9b5a2ff88ad660165fe212fb",
+      "tree": [
+        5,
+        false,
+        [
+          10,
+          true,
+          false
+        ]
+      ],
+      "uniform": {
+        "distribution": {
+          "1": 128,
+          "2": 128
+        },
+        "leaves": 3,
+        "path": [
+          [
+            5,
+            1
+          ],
+          [
+            10,
+            0
+          ]
+        ],
+        "total": 384,
+        "worst": 2
+      },
+      "vectors": 256
+    },
+    "queue": {
+      "bounds": 1239,
+      "bytes": 217030,
+      "cap": 5,
+      "capture": "fce90af2bbf6cd138afc89c1ff3660cdfe7c64b96ec1fdc4fa6055c76c03f510",
+      "drive": 25735,
+      "event_vectors": 56,
+      "initial": {
+        "distribution": {
+          "2": 24,
+          "3": 24,
+          "4": 35,
+          "5": 51
+        },
+        "leaves": 14,
+        "path": [
+          [
+            1,
+            1
+          ],
+          [
+            3,
+            1
+          ],
+          [
+            5,
+            1
+          ],
+          [
+            9,
+            1
+          ]
+        ],
+        "total": 515,
+        "worst": 5
+      },
+      "minimum": 440,
+      "ms": 1358,
+      "panel": null,
+      "questions": 871,
+      "replay": true,
+      "rss_kib": 31668,
+      "table_bytes": 28847,
+      "transcript": "5d41de6a2f16d09e51b1d27b6c4674cc85737b5532d136360f1986f4726757c8",
+      "tree": [
+        9,
+        false,
+        [
+          1,
+          [
+            3,
+            false,
+            [
+              5,
+              false,
+              [
+                7,
+                false,
+                true
+              ]
+            ]
+          ],
+          [
+            3,
+            [
+              5,
+              false,
+              [
+                7,
+                false,
+                true
+              ]
+            ],
+            [
+              5,
+              [
+                7,
+                false,
+                true
+              ],
+              true
+            ]
+          ]
+        ]
+      ],
+      "uniform": {
+        "distribution": {
+          "1": 45,
+          "3": 12,
+          "4": 26,
+          "5": 51
+        },
+        "leaves": 11,
+        "path": [
+          [
+            9,
+            1
+          ],
+          [
+            1,
+            1
+          ],
+          [
+            3,
+            1
+          ],
+          [
+            5,
+            1
+          ]
+        ],
+        "total": 440,
+        "worst": 5
+      },
+      "vectors": 134
+    },
+    "queue-1": {
+      "bounds": 64,
+      "bytes": 130366,
+      "cap": 4,
+      "capture": "8e5758605940289da1faa36a9a34e35a18fdd36d029bd83cc220ad370c0ebed4",
+      "drive": 2341,
+      "event_vectors": 8,
+      "initial": {
+        "distribution": {
+          "1": 8,
+          "2": 4,
+          "3": 2,
+          "4": 9
+        },
+        "leaves": 5,
+        "path": [
+          [
+            3,
+            0
+          ]
+        ],
+        "total": 58,
+        "worst": 4
+      },
+      "minimum": 58,
+      "ms": 1241,
+      "panel": "00000000010001001101",
+      "questions": 849,
+      "replay": true,
+      "rss_kib": 31668,
+      "table_bytes": 11806,
+      "transcript": "04c65f5931efc98a4f877c3e3bf1ee50a959a0ae38df59f4d8466c9e274cef0a",
+      "tree": [
+        3,
+        false,
+        [
+          5,
+          false,
+          [
+            7,
+            false,
+            [
+              9,
+              false,
+              true
+            ]
+          ]
+        ]
+      ],
+      "uniform": {
+        "distribution": {
+          "1": 8,
+          "2": 4,
+          "3": 2,
+          "4": 9
+        },
+        "leaves": 5,
+        "path": [
+          [
+            3,
+            0
+          ]
+        ],
+        "total": 58,
+        "worst": 4
+      },
+      "vectors": 23
+    },
+    "queue-2": {
+      "bounds": 64,
+      "bytes": 129813,
+      "cap": 4,
+      "capture": "2db0c55fed53fca286e14b6a91e99f94c3c84590c8ed78e1a377e2103157fd41",
+      "drive": 15141,
+      "event_vectors": 8,
+      "initial": {
+        "distribution": {
+          "1": 8,
+          "2": 4,
+          "3": 2,
+          "4": 9
+        },
+        "leaves": 5,
+        "path": [
+          [
+            3,
+            0
+          ]
+        ],
+        "total": 58,
+        "worst": 4
+      },
+      "minimum": 58,
+      "ms": 1194,
+      "panel": "10001110010001001101",
+      "questions": 836,
+      "replay": true,
+      "rss_kib": 31672,
+      "table_bytes": 11684,
+      "transcript": "9109e570ef434f4b1b9751be3675e888568df36c2e0e23549eedaf14c3add713",
+      "tree": [
+        3,
+        false,
+        [
+          5,
+          false,
+          [
+            7,
+            false,
+            [
+              9,
+              false,
+              true
+            ]
+          ]
+        ]
+      ],
+      "uniform": {
+        "distribution": {
+          "1": 8,
+          "2": 4,
+          "3": 2,
+          "4": 9
+        },
+        "leaves": 5,
+        "path": [
+          [
+            3,
+            0
+          ]
+        ],
+        "total": 58,
+        "worst": 4
+      },
+      "vectors": 23
+    },
+    "readback": {
+      "bounds": 97,
+      "bytes": 43886,
+      "cap": 3,
+      "capture": "d6851ff8a19048b98e57eccc08da78c3b4bf06a62616513699cd0802b612e206",
+      "drive": 242,
+      "event_vectors": 64,
+      "initial": {
+        "distribution": {
+          "3": 128
+        },
+        "leaves": 8,
+        "path": [
+          [
+            1,
+            0
+          ],
+          [
+            7,
+            1
+          ],
+          [
+            2,
+            1
+          ]
+        ],
+        "total": 384,
+        "worst": 3
+      },
+      "minimum": 384,
+      "ms": 608,
+      "panel": null,
+      "questions": 50,
+      "replay": true,
+      "rss_kib": 31320,
+      "table_bytes": 2124,
+      "transcript": "f0fb616c283b99aa4cb5372fd850f96006272e681dbb9cfee1ecceeaafe11a75",
+      "tree": [
+        1,
+        [
+          7,
+          [
+            0,
+            false,
+            true
+          ],
+          [
+            2,
+            false,
+            true
+          ]
+        ],
+        [
+          7,
+          [
+            2,
+            false,
+            true
+          ],
+          [
+            0,
+            false,
+            true
+          ]
+        ]
+      ],
+      "uniform": {
+        "distribution": {
+          "3": 128
+        },
+        "leaves": 8,
+        "path": [
+          [
+            1,
+            0
+          ],
+          [
+            7,
+            1
+          ],
+          [
+            2,
+            1
+          ]
+        ],
+        "total": 384,
+        "worst": 3
+      },
+      "vectors": 128
+    },
+    "readback-1": {
+      "bounds": 373,
+      "bytes": 68294,
+      "cap": 4,
+      "capture": "16fd22e889912b6281e8d1d6795414bb45764aea3c137851dc46e664553f5223",
+      "drive": 128,
+      "event_vectors": 64,
+      "initial": {
+        "distribution": {
+          "4": 128
+        },
+        "leaves": 16,
+        "path": [
+          [
+            1,
+            0
+          ],
+          [
+            5,
+            0
+          ],
+          [
+            7,
+            0
+          ],
+          [
+            4,
+            0
+          ]
+        ],
+        "total": 512,
+        "worst": 4
+      },
+      "minimum": 448,
+      "ms": 662,
+      "panel": "00000101",
+      "questions": 68,
+      "replay": true,
+      "rss_kib": 31264,
+      "table_bytes": 5871,
+      "transcript": "796368a7c54211425c4df035180bd31ae70db099e35dd26bf78a284eedf835f1",
+      "tree": [
+        5,
+        [
+          7,
+          [
+            4,
+            false,
+            true
+          ],
+          [
+            1,
+            [
+              2,
+              false,
+              true
+            ],
+            [
+              0,
+              false,
+              true
+            ]
+          ]
+        ],
+        [
+          7,
+          [
+            1,
+            [
+              0,
+              false,
+              true
+            ],
+            [
+              2,
+              false,
+              true
+            ]
+          ],
+          [
+            4,
+            false,
+            true
+          ]
+        ]
+      ],
+      "uniform": {
+        "distribution": {
+          "3": 64,
+          "4": 64
+        },
+        "leaves": 12,
+        "path": [
+          [
+            5,
+            0
+          ],
+          [
+            7,
+            0
+          ],
+          [
+            4,
+            0
+          ]
+        ],
+        "total": 448,
+        "worst": 4
+      },
+      "vectors": 128
+    },
+    "readback-2": {
+      "bounds": 1,
+      "bytes": 24465,
+      "cap": 1,
+      "capture": "35b3a52d370c33fca058a47c1936ff3d506a81a7db091a02e39e71becda46ad4",
+      "drive": 2308,
+      "event_vectors": 64,
+      "initial": {
+        "distribution": {
+          "1": 128
+        },
+        "leaves": 2,
+        "path": [
+          [
+            4,
+            0
+          ]
+        ],
+        "total": 128,
+        "worst": 1
+      },
+      "minimum": 128,
+      "ms": 600,
+      "panel": "10100011",
+      "questions": 24,
+      "replay": true,
+      "rss_kib": 31288,
+      "table_bytes": 615,
+      "transcript": "e52572f543f60bba4c4467fd8a37d5dd17a95ed36cd08b996a80b18f567c7422",
+      "tree": [
+        4,
+        false,
+        true
+      ],
+      "uniform": {
+        "distribution": {
+          "1": 128
+        },
+        "leaves": 2,
+        "path": [
+          [
+            4,
+            0
+          ]
+        ],
+        "total": 128,
+        "worst": 1
+      },
+      "vectors": 128
+    },
+    "spare": {
+      "bounds": 71,
+      "bytes": 86681,
+      "cap": 3,
+      "capture": "11888ab0594102abd5a5c121831581357749b0b06079dd1e99ca482a042a5742",
+      "drive": 2498,
+      "event_vectors": 32,
+      "initial": {
+        "distribution": {
+          "3": 64
+        },
+        "leaves": 8,
+        "path": [
+          [
+            3,
+            1
+          ],
+          [
+            5,
+            0
+          ],
+          [
+            2,
+            1
+          ]
+        ],
+        "total": 192,
+        "worst": 3
+      },
+      "minimum": 160,
+      "ms": 776,
+      "panel": null,
+      "questions": 370,
+      "replay": true,
+      "rss_kib": 31420,
+      "table_bytes": 6974,
+      "transcript": "fd14d7d56857366da0f3ab50a948ebfaa26d14efae655d9380c4dbc1887fba73",
+      "tree": [
+        5,
+        [
+          3,
+          [
+            0,
+            false,
+            true
+          ],
+          [
+            2,
+            false,
+            true
+          ]
+        ],
+        [
+          4,
+          false,
+          true
+        ]
+      ],
+      "uniform": {
+        "distribution": {
+          "2": 32,
+          "3": 32
+        },
+        "leaves": 6,
+        "path": [
+          [
+            5,
+            0
+          ],
+          [
+            3,
+            1
+          ],
+          [
+            2,
+            1
+          ]
+        ],
+        "total": 160,
+        "worst": 3
+      },
+      "vectors": 64
+    }
+  },
+  "eligible_alternatives": {
+    "drain": 7,
+    "fetch": 1,
+    "queue": 29,
+    "readback": 37
+  }
+}

@@ -364,6 +364,8 @@ def capture_inputs(args):
 def resolve(args):
     from .resolution import Resolution
 
+    if args.uniform and not args.available:
+        raise Error("--uniform requires channels from this VCD with --available")
     if args.frontier and not args.available:
         raise Error("--frontier requires channels from this VCD with --available")
     if args.available and args.answers is not None:
@@ -378,6 +380,10 @@ def resolve(args):
             from .priority import IncidentFrontier
 
             factory = IncidentFrontier
+        elif args.uniform:
+            from .uniform import UniformResolution
+
+            factory = UniformResolution
     if args.replay:
         result = factory.replay(project, data, settings, menu, args.replay, args.timeout)
     else:
@@ -435,6 +441,14 @@ def resolve(args):
             print(f"  Continue with --answers {prefix}0 or --answers {prefix}1")
         else:
             print(f"  Outcome  {report['status']}  ·  Spent {report['spent']}")
+    if args.uniform:
+        u = report["uniform"]
+        print(f"  Equal weight for each of {u['vectors']} feasible answer vectors")
+        print(
+            f"  Total {u['original_total']} → {u['total']} reads  ·  Worst case {u['worst']}  ·  {u['spent']} here"
+        )
+        labels = [f"{result.menu[q][0]}@{result.menu[q][1]}={b}" for q, b in u["path"]]
+        print("  Uniform policy  " + ("  ".join(labels) or "No readings needed"))
     if args.frontier:
         print("  Retrospective policies chosen with knowledge of this recording")
         for point in report["frontier"]:
@@ -706,7 +720,13 @@ def parser():
                 help="require a joint native optimum or obstruction when the full capture excludes an outcome",
             )
         if name == "resolve":
-            c.add_argument(
+            compare = c.add_mutually_exclusive_group()
+            compare.add_argument(
+                "--uniform",
+                action="store_true",
+                help="minimize total reads over distinct feasible answer vectors at the same worst cost (up to 12 bits)",
+            )
+            compare.add_argument(
                 "--frontier",
                 action="store_true",
                 help="compare policies tailored to these recorded answers with their worst-case costs",
